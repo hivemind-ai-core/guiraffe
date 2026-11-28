@@ -29,7 +29,7 @@ jobs:
         run: |
           echo 'Server=https://archive.archlinux.org/repos/2026/11/21/$repo/os/$arch' > /etc/pacman.d/mirrorlist
           for attempt in 1 2 3 4; do
-            if pacman -Syyuu --noconfirm --needed --disable-download-timeout base-devel git python clang cmake alsa-lib openssl libxcb libx11 libxkbcommon libxkbcommon-x11 wayland vulkan-icd-loader vulkan-swrast mesa fontconfig freetype2 libgit2 adwaita-fonts cantarell-fonts gsfonts noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-bitstream-vera ttf-dejavu ttf-fira-code ttf-liberation ttf-opensans > /tmp/pacman.log 2>&1; then
+            if pacman -Syyuu --noconfirm --needed --disable-download-timeout base-devel git python clang cmake alsa-lib openssl libxcb libx11 libxkbcommon libxkbcommon-x11 wayland vulkan-icd-loader vulkan-swrast mesa valgrind fontconfig freetype2 libgit2 adwaita-fonts cantarell-fonts gsfonts noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-bitstream-vera ttf-dejavu ttf-fira-code ttf-liberation ttf-opensans > /tmp/pacman.log 2>&1; then
               tail -n 2 /tmp/pacman.log
               exit 0
             fi
@@ -79,7 +79,7 @@ jobs:
         run: |
           echo 'Server=https://archive.archlinux.org/repos/2026/11/21/$repo/os/$arch' > /etc/pacman.d/mirrorlist
           for attempt in 1 2 3 4; do
-            if pacman -Syyuu --noconfirm --needed --disable-download-timeout base-devel git python clang cmake alsa-lib openssl libxcb libx11 libxkbcommon libxkbcommon-x11 wayland vulkan-icd-loader vulkan-swrast mesa fontconfig freetype2 libgit2 adwaita-fonts cantarell-fonts gsfonts noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-bitstream-vera ttf-dejavu ttf-fira-code ttf-liberation ttf-opensans > /tmp/pacman.log 2>&1; then
+            if pacman -Syyuu --noconfirm --needed --disable-download-timeout base-devel git python clang cmake alsa-lib openssl libxcb libx11 libxkbcommon libxkbcommon-x11 wayland vulkan-icd-loader vulkan-swrast mesa valgrind fontconfig freetype2 libgit2 adwaita-fonts cantarell-fonts gsfonts noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-bitstream-vera ttf-dejavu ttf-fira-code ttf-liberation ttf-opensans > /tmp/pacman.log 2>&1; then
               tail -n 2 /tmp/pacman.log
               exit 0
             fi
@@ -127,80 +127,51 @@ jobs:
             target/size-sweep
             target/leak
   instructions:
-    env:
-      IAI_CALLGRIND_HOME: ${{ github.workspace }}/target/iai
     runs-on: ubuntu-24.04
+    # Instruction counts include the C library (its allocator most of all), so they are measured
+    # in the image the other jobs use. The limits in the benchmarks were measured there too.
+    container:
+      image: archlinux@sha256:d4594bb2300cba11f41c2f27923eb56f63d9988909c402f9c95517d1e362c899
+      # Callgrind runs each benchmark with address randomisation off, which docker's default
+      # seccomp profile forbids (setarch: Operation not permitted).
+      options: --ulimit nofile=65536:65536 --security-opt seccomp=unconfined
     steps:
+      # The dated archive is slow and rate-limited: keep the packages between runs, let slow
+      # downloads finish, and retry. Change the key together with the snapshot date.
+      - uses: actions/cache@v4
+        with:
+          path: /var/cache/pacman/pkg
+          key: arch-packages-2026-11-21-v1
+      - name: Pinned system packages and fonts
+        shell: bash
+        run: |
+          echo 'Server=https://archive.archlinux.org/repos/2026/11/21/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          for attempt in 1 2 3 4; do
+            if pacman -Syyuu --noconfirm --needed --disable-download-timeout base-devel git python clang cmake alsa-lib openssl libxcb libx11 libxkbcommon libxkbcommon-x11 wayland vulkan-icd-loader vulkan-swrast mesa valgrind fontconfig freetype2 libgit2 adwaita-fonts cantarell-fonts gsfonts noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-bitstream-vera ttf-dejavu ttf-fira-code ttf-liberation ttf-opensans > /tmp/pacman.log 2>&1; then
+              tail -n 2 /tmp/pacman.log
+              exit 0
+            fi
+            echo "::warning title=Package install::attempt $attempt failed: $(tail -n 3 /tmp/pacman.log | tr '\n' ' ')"
+            sleep $((attempt * 30))
+          done
+          cat /tmp/pacman.log
+          echo "::error title=Package install::$(tail -n 20 /tmp/pacman.log | sed 's/%/%25/g' | tr '\n' '\r' | sed 's/\r/%0A/g')"
+          exit 1
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The container runs as root and the checkout belongs to the runner's user. The gate runs git.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: dtolnay/rust-toolchain@1.98.0
       - uses: Swatinem/rust-cache@v2
-      - name: Linux dependencies and Callgrind
-        run: sudo apt-get update && sudo apt-get install -y valgrind build-essential pkg-config clang cmake libasound2-dev libssl-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev libfontconfig1-dev libfreetype6-dev libegl1-mesa-dev libgit2-dev
       - run: cargo install iai-callgrind-runner --version 0.16.1 --locked
-      - name: Establish base instruction counts
-        id: base
+      - name: Instruction gate (hard limits, and 2 percent over the base)
         env:
           # A pull request compares with its base, a push with the commit it replaced.
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        shell: bash
-        run: |
-          if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            echo "::warning::No base commit (new branch or rewritten history): instruction counts are not compared."
-            exit 0
-          fi
-          git worktree add --detach "$RUNNER_TEMP/guiraffe-base" "$BASE_SHA"
-          if test -f "$RUNNER_TEMP/guiraffe-base"/bench/benches/instructions.rs; then
-            cd "$RUNNER_TEMP/guiraffe-base"
-            cargo bench --locked -p guiraffe-bench --features instruction-counts --bench instructions -- --save-baseline=pr_base
-            cargo clean
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::The base predates the benchmarks: instruction counts are not compared."
-          fi
-      - name: Instruction gate (2 percent)
-        if: steps.base.outputs.ready == 'true'
-        run: cargo bench --locked -p guiraffe-bench --features instruction-counts --bench instructions -- --baseline=pr_base --save-summary=json
-      - name: Instruction counts without a base
-        if: steps.base.outputs.ready != 'true'
-        run: cargo bench --locked -p guiraffe-bench --features instruction-counts --bench instructions -- --save-summary=json
+        run: bash .github/scripts/instructions.sh
       - name: Mounted frame instruction scaling
-        env:
-          IAI_CALLGRIND_HOME: ${{ github.workspace }}/target/iai/frame-scale
-        shell: bash
-        run: |
-          mkdir -p "$IAI_CALLGRIND_HOME"
-          log="$RUNNER_TEMP/frame-scale.log"
-          if ! cargo bench --locked -p guiraffe-bench --features instruction-counts --bench production_frames -- --save-summary=json > "$log" 2>&1; then
-            cat "$log"
-            tail -n 25 "$log" | cut -c1-280 | python3 -c 'import sys; print("::error title=Frame scaling benchmark::" + sys.stdin.read().replace("%", "%25").replace("\n", "%0A"))'
-            exit 1
-          fi
-          cat "$log"
-          python3 - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          root = Path(os.environ["IAI_CALLGRIND_HOME"]) / "guiraffe-bench/production_frames/frames"
-
-          def instructions(case):
-              report = json.loads((root / case / "summary.json").read_text())
-              summary = report["profiles"][0]["summaries"]["total"]["summary"]
-              metrics = summary["Callgrind"]["Ir"]["metrics"]
-              current = metrics["Left"] if "Left" in metrics else metrics["Both"][0]
-              return current["Int"]
-
-          for component in ("datagrid", "code"):
-              small = instructions(f"{component}_frame_100k")
-              large = instructions(f"{component}_frame_10m")
-              counts = f"{component} instructions: 100k={small}, 10M={large}"
-              print(f"::notice title=Frame scaling::{counts}")
-              if small <= 0 or large <= 0 or large * 100 > small * 102:
-                  print(f"::error title=Frame scaling::{counts}. Growth exceeds 2% or counts are invalid")
-                  raise SystemExit(1)
-          PY
+        run: bash .github/scripts/frame-scale.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

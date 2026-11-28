@@ -35,10 +35,12 @@ A failed CI test run lists the failing tests and differences as annotations on t
 
 Before any push to GitHub, `scripts/ci-local.sh` must pass. It runs the `checks` and `gpui-fast`
 jobs in docker as CI does. The image, package snapshot, Rust version, environment and commands are
-read from ci.yml.
+read from ci.yml. `--all` runs every job of the workflow. Use it before pushing a change to the
+benchmarks, the workflow or its scripts, or to performance-sensitive code.
 
 ```sh
 scripts/ci-local.sh                    # formatting, clippy and the tests of both jobs
+scripts/ci-local.sh --all              # also deny, size-and-leaks and instructions
 scripts/ci-local.sh --regen-lavapipe   # rewrite the lavapipe overrides, then check again
 ```
 
@@ -48,13 +50,18 @@ one for each image that lavapipe draws outside the tolerance of its GPU golden. 
 override it changes next to the GPU golden. The two may differ only in anti-aliasing. A difference
 in colour or layout is a bug or a stale GPU golden, so fix that instead of committing the override.
 
-`--job checks` or `--job gpui-fast` runs one job. `--only '--test render'` narrows the workspace
+`--job <name>` runs one job. `--only '--test render'` narrows the workspace
 tests while iterating and skips the other steps, so it does not count as a pass.
 
 Build output goes to docker volumes, one target per job and checkout, and step logs go to
 `target/ci-local/<job>/`. `scripts/ci-local.sh --clean` deletes the checkout's volumes. The first
-run builds the image and both targets. The other CI jobs (`deny`, `size-and-leaks`,
-`instructions`) are not covered.
+run builds the images and the targets.
+
+The `instructions` job compares with the commit a push replaces. Locally it applies the hard
+limits only, unless `--base <commit>` names that commit. The limits are measured in the CI image,
+because the counts include the C library's allocator and differ between distributions.
+`size-and-leaks` runs on the runner's Ubuntu with unpinned packages, and `deny` uses the newest
+cargo-deny, so those two can still differ slightly from GitHub.
 
 ## Mounted size sweep
 
