@@ -1221,6 +1221,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only selection for Rust hosts; documents receive selection-change.",
     ),
     (
+        "timeline::DopeSheet::set_row_header",
+        "Hosts build native controls for a visible channel header.",
+    ),
+    (
+        "timeline::DopeSheet::set_row_overlay",
+        "Hosts supply native row elements and live telemetry entities.",
+    ),
+    (
+        "timeline::DopeSheet::set_key_edit_locked",
+        "A Rust host protects its source-driven channel independently of the document's user lock.",
+    ),
+    (
         "timeline::DopeSheet::set_value_formatter",
         "A value formatter trait implementation is application-owned Rust code.",
     ),

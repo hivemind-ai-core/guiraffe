@@ -248,6 +248,10 @@ impl CurveView {
         self.drag = None;
         cx.notify();
     }
+    pub(crate) fn is_editable(&self) -> bool {
+        self.editable
+    }
+
     pub fn set_tangent_mode(&mut self, mode: crate::TangentMode) {
         self.tangent_mode = mode;
     }
