@@ -120,7 +120,7 @@ impl SegmentedAction {
 /// [`selected`](GuiraffeTheme::selected) token when an app sets one, else the raised
 /// neutral chip with body text as before.
 pub fn segment_selection(theme: &GuiraffeTheme) -> (Rgb, Rgb) {
-    if theme.selected.is_none() {
+    if !theme.has_selected() {
         let s = theme.surfaces();
         return (s.raised, s.text);
     }

@@ -339,14 +339,10 @@ pub fn contrast_checks(t: &GuiraffeTheme) -> Vec<ContrastCheck> {
     );
     // The selection token, when the app sets one: the fill stands out from every surface a
     // selection sits on and its text reads.
-    if t.selected.is_some() {
+    // An exact fill (`selected_exact`) is reported too, though it is used as is.
+    if t.has_selected() {
         let sel = t.selected_colors(None);
-        for (name, ground) in [
-            ("body", s.body),
-            ("surface", s.surface),
-            ("chrome", s.chrome),
-            ("track", s.track),
-        ] {
+        for (name, ground) in t.selected_grounds() {
             push(
                 format!("Selected token on {name}"),
                 sel.fill,
@@ -597,7 +593,7 @@ mod tests {
                             .iter()
                             .filter(|c| c.label.starts_with("Selected token"))
                             .count(),
-                        5
+                        4
                     );
                     bad.extend(
                         checks
@@ -655,6 +651,80 @@ mod tests {
                 .shades()
                 .contains(&dark.selected_colors(None).fill)
         );
+    }
+
+    /// A light ramp like Passage's (#201): orange 9 clears 3:1 on body, surface and chrome
+    /// but only 2.96:1 on the track, which is not a ground, so the token keeps its hue.
+    fn passage_like_light() -> GuiraffeTheme {
+        let h = Rgb::hex;
+        GuiraffeTheme {
+            selected: Some(ColorName::Orange),
+            surfaces_light: crate::SurfaceShades {
+                body: h(0xdde3ea),
+                surface: h(0xeaeef3),
+                raised: h(0xf7f9fb),
+                sunken: h(0xcfd7e1),
+                chrome: h(0xd2dae4),
+                border: h(0xa9b5c3),
+                outline: h(0x7e8ea2),
+                hover: h(0xdfe4ea),
+                track: h(0xcfd7e1),
+                text: h(0x111821),
+                dimmed: h(0x4f5b69),
+            },
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn selected_token_keeps_orange_when_only_the_track_misses() {
+        let t = passage_like_light();
+        let s = t.surfaces();
+        let o9 = ColorName::Orange.shade(9);
+        assert!(o9.contrast(s.track) < NON_TEXT_MIN, "the track misses");
+        let sel = t.selected_colors(None);
+        assert_eq!(sel.fill, o9);
+        assert!(sel.foreground.contrast(sel.fill) >= TEXT_MIN);
+        let checks = contrast_checks(&t);
+        let token: Vec<_> = checks
+            .iter()
+            .filter(|c| c.label.starts_with("Selected token"))
+            .collect();
+        assert_eq!(token.len(), 4);
+        assert!(token.iter().all(|c| c.passes()), "{token:?}");
+        assert!(!token.iter().any(|c| c.label.contains("track")));
+    }
+
+    #[test]
+    fn selected_exact_is_used_as_is_with_a_readable_foreground() {
+        // Orange 5 on a light ramp would fail 3:1 everywhere; exact skips the walk.
+        for fill in [
+            ColorName::Orange.shade(5),
+            ColorName::Orange.shade(9),
+            Rgb::hex(0x1a1a1a),
+        ] {
+            for scheme in [Scheme::Light, Scheme::Dark] {
+                let t = GuiraffeTheme {
+                    scheme,
+                    selected: Some(ColorName::Teal),
+                    selected_exact: Some(fill),
+                    ..Default::default()
+                };
+                assert!(t.has_selected());
+                let sel = t.selected_colors(None);
+                assert_eq!(sel.fill, fill, "exact beats the family token");
+                assert!(sel.foreground.contrast(fill) >= TEXT_MIN);
+                // A per-instance colour still beats it.
+                assert!(
+                    ColorName::Teal
+                        .shades()
+                        .contains(&t.selected_colors(Some(ColorName::Teal)).fill)
+                );
+                // The pressable selected state takes it too.
+                let c = t.press_colors(Variant::Filled, None);
+                assert_eq!(c.selected.background, fill);
+            }
+        }
     }
 
     #[test]
