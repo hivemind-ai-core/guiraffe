@@ -633,6 +633,118 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
     ),
     (
+        "components::CanvasState::event Click",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event DragBegin",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event DragCancel",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event DragEnd",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event DragUpdate",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event FocusItem",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event Hover",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event HoverMove",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::OverflowToolbar",
+        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+    ),
+    (
+        "components::OverflowToolbar::item",
+        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+    ),
+    (
+        "components::OverflowToolbar::items",
+        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+    ),
+    (
+        "components::OverflowToolbar::new",
+        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+    ),
+    (
+        "components::OverflowToolbar::size",
+        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+    ),
+    (
+        "components::OverflowToolbar::spacing",
+        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+    ),
+    (
+        "components::fn more_button",
+        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+    ),
+    (
+        "components::SegmentedControl::control_id",
+        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
+    ),
+    (
+        "components::SegmentedControl::event SegmentedSelected",
+        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
+    ),
+    (
+        "components::SegmentedControl::min_width",
+        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
+    ),
+    (
+        "components::SegmentedControl::natural_width",
+        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
+    ),
+    (
+        "components::SegmentedControl::overflow",
+        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
+    ),
+    (
+        "components::SegmentedControl::perform",
+        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
+    ),
+    (
+        "components::SegmentedControl::register",
+        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
+    ),
+    (
+        "components::SegmentedControl::register_later",
+        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
+    ),
+    (
+        "components::SegmentedControl::set_overflow",
+        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
+    ),
+    (
+        "components::SegmentedControl::set_selected",
+        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
+    ),
+    (
+        "components::Tabs::overflowed",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
+        "components::Tabs::set_overflow",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
+        "components::TabsOptions::field overflow",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
         "components::Tabs::store",
         "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
     ),

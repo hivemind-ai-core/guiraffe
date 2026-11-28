@@ -18,6 +18,7 @@ mod widget_specs;
 pub mod accordion;
 pub mod avatar_group;
 pub mod burger;
+pub mod canvas;
 pub mod color_swatch;
 pub mod controls;
 pub mod copy_button;
@@ -32,6 +33,7 @@ pub mod loader;
 pub mod mapping;
 pub mod meter;
 pub mod misc;
+pub mod overflow;
 pub mod paper;
 pub mod ring;
 pub mod segmented;
@@ -50,6 +52,7 @@ pub use accordion::{
 };
 pub use avatar_group::{AvatarGroup, Person};
 pub use burger::Burger;
+pub use canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem};
 pub use color_swatch::{ColorSwatch, SwatchSelected, check_color};
 pub use copy_button::CopyButton;
 pub use expanding_list::{ExpandingList, ExpandingListChange};
@@ -63,9 +66,14 @@ pub use meter::{
     MeterOptions, MeterZone, Orientation,
 };
 pub use misc::{Blockquote, Indicator, IndicatorPosition, Pill};
+pub use overflow::{
+    OverflowRow, OverflowSplit, OverflowState, OverflowToolbar, ToolbarItem, overflow_split,
+};
 pub use paper::{Card, CardSection, Paper};
 pub use ring::{RingProgress, arc_spans};
-pub use segmented::{SegmentedControl, SegmentedEvent};
+pub use segmented::{
+    SegmentedAction, SegmentedControl, SegmentedEvent, SegmentedOverflow, SegmentedSelected,
+};
 pub use speed_dial::{DialAction, DialArc, DialLayout, SpeedDial, SpeedDialEvent};
 pub use spoiler::Spoiler;
 pub use step_grid::{

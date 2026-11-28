@@ -1,0 +1,498 @@
+//! Canvas (issues 21 and 22): hover per item, drags with a threshold, cursors, one undo
+//! step per drag through a store, virtual items on the bus and in the accessibility tree.
+use std::{cell::RefCell, rc::Rc, time::Instant};
+
+use gpui_kit::{
+    Bounds, Context, CursorStyle, Entity, Focusable, IntoElement, Modifiers, MouseButton,
+    ParentElement, Pixels, Point, Render, Role, Styled, TestAppContext, VisualTestContext, Window,
+    div, point, px, size,
+    test::{TestQueryExt, TestWindowExt},
+};
+use guiraffe_components::canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem, canvas_item_id};
+use guiraffe_core::{
+    protocol::{Action, ActionBus, ActionError, Capabilities, Outcome, Source, names},
+    widget_value::Value,
+};
+use guiraffe_state::{Event, Fx, Store};
+use guiraffe_test::render::RenderCounter;
+
+/// Two 40×40 cells side by side at (0,0) and (50,0), local to the canvas.
+fn cell_at(p: Point<Pixels>) -> Option<u32> {
+    let (x, y) = (f32::from(p.x), f32::from(p.y));
+    if !(0. ..40.).contains(&y) {
+        return None;
+    }
+    if (0. ..40.).contains(&x) {
+        Some(0)
+    } else if (50. ..90.).contains(&x) {
+        Some(1)
+    } else {
+        None
+    }
+}
+
+struct Host {
+    state: Entity<CanvasState<u32>>,
+    renders: RenderCounter,
+}
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.renders.hit();
+        div().size_full().p(px(10.)).child(
+            Canvas::new("grid", &self.state, cx)
+                .hit_test(cell_at)
+                .cursor(|item, dragging| match (item, dragging) {
+                    (_, true) => CursorStyle::ClosedHand,
+                    (Some(_), false) => CursorStyle::PointingHand,
+                    (None, false) => CursorStyle::Arrow,
+                })
+                .w(px(200.))
+                .h(px(100.)),
+        )
+    }
+}
+
+type Log = Rc<RefCell<Vec<CanvasEvent<u32>>>>;
+
+fn mount(
+    cx: &mut TestAppContext,
+) -> (
+    Entity<CanvasState<u32>>,
+    RenderCounter,
+    Log,
+    &mut VisualTestContext,
+) {
+    cx.update(guiraffe_components::init);
+    let log: Log = Rc::default();
+    let renders = RenderCounter::new();
+    let r = renders.clone();
+    let l = log.clone();
+    let mut state = None;
+    let (_, vcx) = cx.add_window_view(|_, cx| {
+        let s = CanvasState::<u32>::new(cx);
+        cx.subscribe(&s, move |_, _, e: &CanvasEvent<u32>, _| {
+            l.borrow_mut().push(e.clone())
+        })
+        .detach();
+        state = Some(s.clone());
+        Host {
+            state: s,
+            renders: r,
+        }
+    });
+    vcx.simulate_resize(size(px(400.), px(200.)));
+    vcx.run_until_parked();
+    let state = state.unwrap_or_else(|| panic!("mounted"));
+    (state, renders, log, vcx)
+}
+
+/// Window position of a local canvas point (the canvas sits at (10, 10)).
+fn at(x: f32, y: f32) -> Point<Pixels> {
+    point(px(10. + x), px(10. + y))
+}
+
+fn local(x: f32, y: f32) -> Point<Pixels> {
+    point(px(x), px(y))
+}
+
+#[gpui_kit::test]
+fn hover_reports_item_changes_and_moving_within_an_item_rerenders_nothing(cx: &mut TestAppContext) {
+    let (_, renders, log, vcx) = mount(cx);
+    vcx.simulate_mouse_move(at(5., 5.), None, Modifiers::default());
+    let after_enter = renders.get();
+    vcx.simulate_mouse_move(at(20., 20.), None, Modifiers::default());
+    vcx.simulate_mouse_move(at(30., 10.), None, Modifiers::default());
+    assert_eq!(
+        renders.get(),
+        after_enter,
+        "moves within cell 0 re-render nothing"
+    );
+    vcx.simulate_mouse_move(at(60., 10.), None, Modifiers::default());
+    vcx.simulate_mouse_move(at(150., 80.), None, Modifiers::default());
+    let hovers: Vec<_> = log
+        .borrow()
+        .iter()
+        .filter_map(|e| match e {
+            CanvasEvent::Hover(h) => Some((h.left, h.entered)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        hovers,
+        [(None, Some(0)), (Some(0), Some(1)), (Some(1), None)]
+    );
+}
+
+#[gpui_kit::test]
+fn a_short_press_clicks_and_a_long_one_drags_in_local_coordinates(cx: &mut TestAppContext) {
+    let (_, _, log, vcx) = mount(cx);
+    vcx.simulate_mouse_down(at(5., 5.), MouseButton::Left, Modifiers::default());
+    vcx.simulate_mouse_move(at(7., 6.), Some(MouseButton::Left), Modifiers::default());
+    vcx.simulate_mouse_up(at(7., 6.), MouseButton::Left, Modifiers::default());
+    let clicks: Vec<_> = log
+        .borrow()
+        .iter()
+        .filter_map(|e| match e {
+            CanvasEvent::Click(c) => Some((c.item, c.position)),
+            CanvasEvent::DragBegin(_) => panic!("2 px is under the threshold"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(clicks, [(Some(0), local(7., 6.))]);
+    log.borrow_mut().clear();
+
+    let shift = Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+    vcx.simulate_mouse_down(at(55., 5.), MouseButton::Left, shift);
+    vcx.simulate_mouse_move(at(70., 5.), Some(MouseButton::Left), shift);
+    // Captured: the pointer leaves the canvas and the drag goes on.
+    vcx.simulate_mouse_move(
+        at(300., 150.),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    vcx.simulate_mouse_up(at(300., 150.), MouseButton::Left, Modifiers::default());
+    let drags: Vec<_> = log
+        .borrow()
+        .iter()
+        .filter_map(|e| match e {
+            CanvasEvent::DragBegin(d) => Some((
+                "begin",
+                d.item,
+                d.start,
+                d.position,
+                d.start_modifiers.shift,
+                d.modifiers.shift,
+            )),
+            CanvasEvent::DragUpdate(d) => Some((
+                "update",
+                d.item,
+                d.start,
+                d.position,
+                d.start_modifiers.shift,
+                d.modifiers.shift,
+            )),
+            CanvasEvent::DragEnd(d) => Some((
+                "end",
+                d.item,
+                d.start,
+                d.position,
+                d.start_modifiers.shift,
+                d.modifiers.shift,
+            )),
+            CanvasEvent::Click(_) => panic!("a drag is not a click"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        drags,
+        [
+            ("begin", Some(1), local(55., 5.), local(70., 5.), true, true),
+            (
+                "update",
+                Some(1),
+                local(55., 5.),
+                local(300., 150.),
+                true,
+                false
+            ),
+            (
+                "end",
+                Some(1),
+                local(55., 5.),
+                local(300., 150.),
+                true,
+                false
+            ),
+        ]
+    );
+}
+
+#[gpui_kit::test]
+fn escape_cancels_a_drag(cx: &mut TestAppContext) {
+    let (state, _, log, vcx) = mount(cx);
+    vcx.simulate_mouse_down(at(5., 5.), MouseButton::Left, Modifiers::default());
+    vcx.simulate_mouse_move(at(30., 5.), Some(MouseButton::Left), Modifiers::default());
+    assert!(
+        vcx.update(|w, cx| state.read(cx).focus_handle(cx).is_focused(w)),
+        "a press focuses the canvas"
+    );
+    vcx.simulate_keystrokes("escape");
+    vcx.simulate_mouse_up(at(30., 5.), MouseButton::Left, Modifiers::default());
+    let kinds: Vec<_> = log
+        .borrow()
+        .iter()
+        .filter_map(|e| match e {
+            CanvasEvent::DragBegin(_) => Some("begin"),
+            CanvasEvent::DragCancel(_) => Some("cancel"),
+            CanvasEvent::DragEnd(_) => Some("end"),
+            CanvasEvent::Click(_) => Some("click"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        ["begin", "cancel"],
+        "no end and no click after cancel"
+    );
+}
+
+#[gpui_kit::test]
+fn the_cursor_follows_the_hovered_item_and_the_drag(cx: &mut TestAppContext) {
+    let (state, _, _, vcx) = mount(cx);
+    let cursor = |vcx: &mut VisualTestContext| {
+        vcx.update(|w, cx| {
+            w.render_frame(cx);
+            Some(state.read(cx).cursor())
+        })
+    };
+    vcx.simulate_mouse_move(at(150., 80.), None, Modifiers::default());
+    assert_eq!(cursor(vcx), Some(CursorStyle::Arrow));
+    vcx.simulate_mouse_move(at(5., 5.), None, Modifiers::default());
+    assert_eq!(cursor(vcx), Some(CursorStyle::PointingHand));
+    vcx.simulate_mouse_down(at(5., 5.), MouseButton::Left, Modifiers::default());
+    vcx.simulate_mouse_move(at(30., 5.), Some(MouseButton::Left), Modifiers::default());
+    assert_eq!(cursor(vcx), Some(CursorStyle::ClosedHand));
+    vcx.simulate_mouse_up(at(150., 80.), MouseButton::Left, Modifiers::default());
+    assert_eq!(cursor(vcx), Some(CursorStyle::Arrow));
+}
+
+// --- One undo step per drag ---------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq)]
+struct Note {
+    x: f32,
+}
+
+#[derive(Debug)]
+struct MoveTo(f32);
+impl Event<Note> for MoveTo {
+    fn handle(self, fx: &mut Fx<'_, Note>) {
+        fx.update(|n| n.x = self.0);
+    }
+}
+
+#[gpui_kit::test]
+fn a_drag_is_one_undo_step(cx: &mut TestAppContext) {
+    let (state, _, _, vcx) = mount(cx);
+    let store = vcx.update(|_, cx| {
+        let store = Store::new(Note { x: 0. }, cx);
+        store.enable_undo(50, cx);
+        store
+    });
+    let s = store.clone();
+    vcx.update(|_, cx| {
+        cx.subscribe(&state, move |_, e: &CanvasEvent<u32>, cx| match e {
+            CanvasEvent::DragBegin(_) => s.begin_undo_group(cx),
+            CanvasEvent::DragUpdate(d) => s.dispatch_now(MoveTo(f32::from(d.delta().x)), cx),
+            CanvasEvent::DragEnd(d) => {
+                s.dispatch_now(MoveTo(f32::from(d.delta().x)), cx);
+                s.end_undo_group(cx);
+            }
+            _ => {}
+        })
+        .detach()
+    });
+    vcx.simulate_mouse_down(at(5., 5.), MouseButton::Left, Modifiers::default());
+    for x in [20., 40., 60., 80.] {
+        vcx.simulate_mouse_move(at(x, 5.), Some(MouseButton::Left), Modifiers::default());
+    }
+    vcx.simulate_mouse_up(at(100., 5.), MouseButton::Left, Modifiers::default());
+    vcx.run_until_parked();
+    assert_eq!(vcx.update(|_, cx| store.state(cx).x), 95.);
+    vcx.update(|_, cx| store.dispatch_now(guiraffe_state::UndoEvent, cx));
+    vcx.run_until_parked();
+    assert_eq!(
+        vcx.update(|_, cx| store.state(cx).x),
+        0.,
+        "one undo reverts the whole drag"
+    );
+    assert!(!vcx.update(|_, cx| store.can_undo(cx)));
+}
+
+// --- Virtual items ------------------------------------------------------------
+
+fn cells(n: u64) -> Vec<VirtualItem> {
+    (0..n)
+        .map(|k| {
+            VirtualItem::new(
+                k,
+                Bounds::new(local(k as f32 * 50., 0.), size(px(40.), px(40.))),
+                Role::Button,
+                format!("Step {}", k + 1),
+            )
+            .checked(k % 2 == 0)
+            .capabilities(Capabilities::ACTIVATE)
+        })
+        .collect()
+}
+
+#[gpui_kit::test]
+fn items_register_on_the_bus_reach_the_host_and_unregister(cx: &mut TestAppContext) {
+    let (state, _, log, vcx) = mount(cx);
+    let seen: Rc<RefCell<Vec<(u64, String, Source)>>> = Rc::default();
+    let s = seen.clone();
+    vcx.update(|_, cx| {
+        state.update(cx, |c, cx| {
+            c.register("drums/grid");
+            c.on_item_action(move |key, action: &Action, source, _, _| {
+                s.borrow_mut().push((key, action.name.to_string(), source));
+                Ok(Outcome::EMPTY)
+            });
+            c.set_items(cells(3), cx);
+        })
+    });
+    vcx.update(|w, cx| w.render_frame(cx));
+    vcx.run_until_parked();
+    let id = |vcx: &mut VisualTestContext, k| vcx.update(|_, cx| state.read(cx).item_id(k));
+    let two = id(vcx, 2).unwrap_or_else(|| panic!("registered"));
+    let kinds = vcx.update(|w, cx| {
+        ActionBus::controls(w, cx)
+            .filter(|(_, kind, _)| *kind == "canvas-item")
+            .count()
+    });
+    assert_eq!(kinds, 3);
+    let snap = vcx
+        .update(|w, cx| ActionBus::query(two, w, cx))
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(
+        (snap.label.as_deref(), snap.checked),
+        (Some("Step 3"), Some(true))
+    );
+    let activate = Action {
+        name: names::ACTIVATE.into(),
+        payload: Value::Null,
+    };
+    vcx.update(|w, cx| ActionBus::dispatch(two, &activate, Source::Mcp, w, cx))
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(*seen.borrow(), [(2, "activate".to_string(), Source::Mcp)]);
+    // Focus over the bus moves keyboard focus to the item.
+    let focus = Action {
+        name: names::FOCUS.into(),
+        payload: Value::Null,
+    };
+    vcx.update(|w, cx| ActionBus::dispatch(two, &focus, Source::Script, w, cx))
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(vcx.update(|_, cx| state.read(cx).focused_item()), Some(2));
+    assert!(log.borrow().iter().any(|e| matches!(
+        e,
+        CanvasEvent::FocusItem {
+            key: Some(2),
+            source: Source::Script
+        }
+    )));
+    // Removing an item unregisters it; the others keep their ids.
+    let zero = id(vcx, 0);
+    vcx.update(|_, cx| state.update(cx, |c, cx| c.set_items(cells(2), cx)));
+    vcx.update(|w, cx| w.render_frame(cx));
+    vcx.run_until_parked();
+    assert_eq!(id(vcx, 0), zero, "diffed by key");
+    assert_eq!(
+        vcx.update(|w, cx| ActionBus::query(two, w, cx)),
+        Err(ActionError::UnknownTarget)
+    );
+    assert_eq!(
+        vcx.update(|_, cx| state.read(cx).focused_item()),
+        None,
+        "focus left the removed item"
+    );
+}
+
+#[gpui_kit::test]
+fn arrow_keys_move_focus_between_items_in_host_order(cx: &mut TestAppContext) {
+    let (state, _, _, vcx) = mount(cx);
+    let activated: Rc<RefCell<Vec<(u64, Source)>>> = Rc::default();
+    let a = activated.clone();
+    vcx.update(|_, cx| {
+        state.update(cx, |c, cx| {
+            c.register("drums/grid");
+            c.on_item_action(move |key, _, source, _, _| {
+                a.borrow_mut().push((key, source));
+                Ok(Outcome::EMPTY)
+            });
+            // Host order differs from key order.
+            let mut items = cells(3);
+            items.swap(0, 2);
+            c.set_items(items, cx);
+        })
+    });
+    vcx.update(|w, cx| {
+        w.render_frame(cx);
+        state.read(cx).focus_handle(cx).focus(w, cx);
+    });
+    vcx.run_until_parked();
+    let focused = |vcx: &mut VisualTestContext| vcx.update(|_, cx| state.read(cx).focused_item());
+    vcx.simulate_keystrokes("right");
+    assert_eq!(focused(vcx), Some(2), "the first in host order");
+    vcx.simulate_keystrokes("right");
+    assert_eq!(focused(vcx), Some(1));
+    vcx.simulate_keystrokes("end");
+    assert_eq!(focused(vcx), Some(0));
+    vcx.simulate_keystrokes("left");
+    assert_eq!(focused(vcx), Some(1));
+    vcx.simulate_keystrokes("enter");
+    assert_eq!(*activated.borrow(), [(1, Source::Keyboard)]);
+}
+
+#[gpui_kit::test]
+fn items_are_accessibility_nodes_with_roles_and_labels(cx: &mut TestAppContext) {
+    let (state, _, _, vcx) = mount(cx);
+    vcx.update(|_, cx| state.update(cx, |c, cx| c.set_items(cells(3), cx)));
+    vcx.update(|w, cx| {
+        w.render_frame(cx);
+        let node = w.find(canvas_item_id(1));
+        assert_eq!(node.role(), Some(Role::Button));
+        assert_eq!(node.label(), Some("Step 2"));
+        let b = node.bounds();
+        assert_eq!((f32::from(b.origin.x), f32::from(b.size.width)), (60., 40.));
+        assert_eq!(w.find_by_label("Step 3").role(), Some(Role::Button));
+    });
+}
+
+#[gpui_kit::test]
+fn ten_thousand_items_register_and_page(cx: &mut TestAppContext) {
+    let (state, _, _, vcx) = mount(cx);
+    let items: Vec<VirtualItem> = (0..10_000u64)
+        .map(|k| {
+            VirtualItem::new(
+                k,
+                Bounds::new(
+                    local((k % 100) as f32 * 2., (k / 100) as f32),
+                    size(px(2.), px(1.)),
+                ),
+                Role::Button,
+                format!("Cell {k}"),
+            )
+        })
+        .collect();
+    vcx.update(|_, cx| {
+        state.update(cx, |c, cx| {
+            c.register("big/grid");
+            c.set_items(items.clone(), cx);
+        })
+    });
+    let start = Instant::now();
+    vcx.update(|w, cx| w.render_frame(cx));
+    let first = start.elapsed();
+    let count = vcx.update(|w, cx| {
+        ActionBus::controls(w, cx)
+            .filter(|(_, kind, _)| *kind == "canvas-item")
+            .count()
+    });
+    assert_eq!(count, 10_000);
+    // An unchanged set registers nothing new.
+    vcx.update(|_, cx| state.update(cx, |c, cx| c.set_items(items, cx)));
+    let start = Instant::now();
+    vcx.update(|w, cx| w.render_frame(cx));
+    let again = start.elapsed();
+    eprintln!(
+        "canvas: 10k items, first frame with registration {first:?}, unchanged frame {again:?}"
+    );
+    let page = vcx.update(|_, cx| state.read(cx).snapshot_page(9_990, 50));
+    assert_eq!(page.len(), 10);
+    assert_eq!(page[0].0, 9_990);
+    assert_eq!(page[0].1.label.as_deref(), Some("Cell 9990"));
+}

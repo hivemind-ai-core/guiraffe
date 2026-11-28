@@ -20,6 +20,18 @@
   [Stores and binding](docs/guides/stores.md).
 - `#[component(stateful)]`: components with their own state, registered on the action bus.
 - `Event::source` and `EventRecord::source`; `ActionBus::current_source`.
+- Overflow rows (`guiraffe_components::overflow`): `overflow_split`, `OverflowRow`, a "…"
+  `more_button` and `OverflowToolbar`. Items that don't fully fit move into a menu; the
+  selected and focused items are swapped in. `Tabs` overflows by default, horizontal rows
+  and vertical strips alike (`TabsOptions::overflow`, `Tabs::overflowed`).
+- `SegmentedControl` overflow modes (`set_overflow`: Clip, Scroll, Wrap, Menu), a measured
+  `min_width`, bus registration (`register`, `register_later`: `select`, `next`,
+  `previous`), `SegmentedSelected { index, source }` and the non-echoing `set_selected`.
+- `Canvas` and `CanvasState` (`guiraffe_components::canvas`): local coordinates, hover per
+  hit item, click versus drag with a threshold (modifiers at the start and live, pointer
+  capture, Escape cancels), a cursor per item or drag, and accessible virtual items
+  (`VirtualItem`) registered on the action bus at `<path>/<key>`, with arrow-key focus
+  between them and paged snapshots. The pure gesture machine is `canvas::gesture`.
 
 ### Changed
 

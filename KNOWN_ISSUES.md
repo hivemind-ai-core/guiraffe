@@ -138,11 +138,31 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
 
 ### Tabs
 
-- Sizes cover the Xs/Sm/Md scale (Lg and Xl clamp to Md). Tabs has no built-in overflow
-  yet: it waits for the shared overflow row (#19), which will drive `set_hidden` and the
-  `trailing` slot. Until then hosts that overflow keep their own scroll container.
-- A vertical strip has a fixed width and ellipsizes labels; it does not scroll, so a strip
-  taller than its panel clips its last tabs until #19 covers vertical rows too.
+- Sizes cover the Xs/Sm/Md scale (Lg and Xl clamp to Md).
+- Overflowed tabs are not in the accessibility tree while hidden; the "…" button (named
+  "More tabs") is, and arrowing to a hidden tab swaps it into the row. The "…" menu lists
+  what was hidden when it opened; a resize while it is open does not update it.
+
+### Overflow rows and SegmentedControl
+
+- `OverflowRow` lays out every item at its natural size and paints only those that fit,
+  so a row of thousands of items still lays them all out; it is meant for tab, segment and
+  toolbar rows, not lists (virtualise those).
+- `SegmentedControl::min_width` is measured from the labels' shaped widths at the first
+  frame, so it is `None` before the control has painted once.
+- `SegmentedControl::select` still emits `SegmentedEvent::Changed` for programmatic
+  selection, as in 0.2; `set_selected` is the non-echoing host write.
+
+### Canvas
+
+- `Canvas` lives in `guiraffe-components` for now (the foreman may move it to layout).
+- Modifier changes mid-drag reach the canvas through its focus (a press focuses it); a drag
+  started while another element keeps focus sees modifier changes only on the next move.
+- Every virtual item is one bus endpoint entity and one accessibility node in the element
+  tree; 10k items register in one frame (the test prints the cost) but are laid out on
+  every render of the host view. Nothing pages the accessibility nodes yet.
+- No existing hand-rolled gesture (timeline locks, Flow pan) was ported to `Canvas`: those
+  crates belong to other workers.
 - `TabsEvent::Reselected` comes from pointer and keyboard activation only; a bus `select`
   of the selected tab changes nothing, so it emits nothing.
 

@@ -1,0 +1,1104 @@
+//! Canvas: a custom-drawn area with local coordinates, hover per hit item, drag gestures,
+//! a cursor per item or gesture, and accessible virtual items on the action bus.
+//!
+//! A Control: [`CanvasState`] (an entity emitting [`CanvasEvent`]) holds the pointer state
+//! and the virtual items; [`Canvas::new`] renders it with the host's paint closure, hit
+//! test and cursor. Every position the host sees is local to the canvas.
+//!
+//! - **Hover**: [`CanvasEvent::Hover`] when the item under the pointer changes. A move
+//!   within the same item emits nothing and re-renders nothing (opt into
+//!   [`CanvasEvent::HoverMove`] with [`CanvasState::set_hover_moves`]).
+//! - **Gestures** ([`gesture`]): a press released within the threshold is a
+//!   [`CanvasEvent::Click`]; past it, [`CanvasEvent::DragBegin`], `DragUpdate` (pointer
+//!   or modifier changes, with the modifiers held at the start and now), then `DragEnd`,
+//!   or `DragCancel` on Escape or [`CanvasState::cancel`]. The canvas has pointer capture
+//!   while a button is down. A host wraps one drag in one undo step: open a group on
+//!   begin (`Store::begin_undo_group`), write on update, close it on end, and close and
+//!   undo it on cancel.
+//! - **Cursor**: [`Canvas::cursor`] picks it from the hovered item, or the drag's
+//!   subject while dragging (it then holds over the whole window).
+//! - **Virtual items** ([`VirtualItem`], [`CanvasState::set_items`]): a stable key,
+//!   local bounds, role, label, value and state. Items are diffed by key. Once the canvas
+//!   has a path ([`CanvasState::register`]), each item registers on the [`ActionBus`] at
+//!   `<path>/<key>` (kind `canvas-item`) with its snapshot and the host's actions
+//!   ([`CanvasState::on_item_action`]); removed items unregister. The canvas itself
+//!   registers at `<path>` (kind `canvas`): `focus` (a key), `next` and `previous`, and a
+//!   snapshot whose value is the item count; [`CanvasState::snapshot_page`] pages item
+//!   snapshots. Each item is an accessibility node with its role and label, and keyboard
+//!   focus moves between items with the arrow keys in host order (Home/End jump,
+//!   Enter/Space activate).
+//!
+//! Keyboard-first: a press focuses the canvas, so Escape and the arrows reach it.
+
+pub mod gesture;
+
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
+
+use gpui_kit::{
+    AnyElement, App, AppContext, BorderStyle, Bounds, ContentMask, Context, CursorStyle,
+    DispatchPhase, Element, ElementId, Entity, EntityId, EventEmitter, FocusHandle, Focusable,
+    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement,
+    KeyDownEvent, LayoutId, ModifiersChangedEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement, Pixels, Point, Refineable, Role, SharedString, Style, StyleRefinement, Styled,
+    TestSupportExt, WeakEntity, Window, div, outline, prelude::*,
+};
+use guiraffe_core::{
+    GuiraffeTheme, StateKind, Variant,
+    protocol::{
+        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
+        Outcome, Source, names,
+    },
+    widget_value::Value,
+};
+
+pub use gesture::{Click, DRAG_THRESHOLD, Drag, Gesture, GestureStep, Hover, HoverChange};
+
+/// A virtual item's stable key, chosen by the host.
+pub type ItemKey = u64;
+
+/// One accessible, addressable item drawn by the host (a note, a drum cell).
+#[derive(Debug, Clone, PartialEq)]
+pub struct VirtualItem {
+    pub key: ItemKey,
+    /// Local to the canvas.
+    pub bounds: Bounds<Pixels>,
+    pub role: Role,
+    pub label: SharedString,
+    pub value: Option<SharedString>,
+    pub selected: Option<bool>,
+    pub checked: Option<bool>,
+    pub disabled: bool,
+    /// The shared actions the host answers for it ([`CanvasState::on_item_action`]).
+    /// `focus` is always offered.
+    pub capabilities: Capabilities,
+}
+
+impl VirtualItem {
+    pub fn new(
+        key: ItemKey,
+        bounds: Bounds<Pixels>,
+        role: Role,
+        label: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            key,
+            bounds,
+            role,
+            label: label.into(),
+            value: None,
+            selected: None,
+            checked: None,
+            disabled: false,
+            capabilities: Capabilities::empty(),
+        }
+    }
+    pub fn value(mut self, value: impl Into<SharedString>) -> Self {
+        self.value = Some(value.into());
+        self
+    }
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = Some(selected);
+        self
+    }
+    pub fn checked(mut self, checked: bool) -> Self {
+        self.checked = Some(checked);
+        self
+    }
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+    pub fn capabilities(mut self, capabilities: Capabilities) -> Self {
+        self.capabilities = capabilities;
+        self
+    }
+
+    fn snapshot(&self, focused: bool) -> ControlSnapshot {
+        ControlSnapshot {
+            value: self.value.as_ref().map(|v| Value::Str(v.clone())),
+            checked: self.checked,
+            selected: self.selected.map(|s| {
+                if s {
+                    Rc::from([0].as_slice())
+                } else {
+                    Rc::from([].as_slice())
+                }
+            }),
+            disabled: Some(self.disabled),
+            focused: Some(focused),
+            label: Some(Rc::from(self.label.as_ref())),
+            ..Default::default()
+        }
+    }
+}
+
+/// What the canvas reports. Positions are local.
+#[derive(Debug, Clone, PartialEq)]
+pub enum CanvasEvent<H> {
+    /// The item under the pointer changed (also to or from none).
+    Hover(HoverChange<H>),
+    /// The pointer moved within the hovered item (opt-in).
+    HoverMove {
+        item: Option<H>,
+        position: Point<Pixels>,
+    },
+    Click(Click<H>),
+    DragBegin(Drag<H>),
+    DragUpdate(Drag<H>),
+    DragEnd(Drag<H>),
+    DragCancel(Drag<H>),
+    /// Keyboard focus moved to another virtual item.
+    FocusItem {
+        key: Option<ItemKey>,
+        source: Source,
+    },
+}
+
+/// Answers a bus action on a virtual item.
+pub type ItemHandler =
+    Rc<dyn Fn(ItemKey, &Action, Source, &mut Window, &mut App) -> Result<Outcome, ActionError>>;
+
+struct Entry<H: 'static> {
+    item: VirtualItem,
+    /// The bus endpoint, once registered.
+    endpoint: Option<(Entity<CanvasItem<H>>, ControlId)>,
+}
+
+/// Pointer and item state, shared with the element without an entity write, so a pointer
+/// move that changes nothing invalidates nothing.
+struct Core<H: 'static> {
+    gesture: Gesture<H>,
+    hover: Hover<H>,
+    hover_moves: bool,
+    bounds: Bounds<Pixels>,
+    /// The cursor the last paint set, and the view that painted it.
+    cursor: CursorStyle,
+    view: Option<EntityId>,
+    order: Vec<ItemKey>,
+    items: HashMap<ItemKey, Entry<H>>,
+    /// Items without a bus endpoint yet.
+    pending: bool,
+    focused: Option<ItemKey>,
+    path: Option<SharedString>,
+    id: Option<(ControlId, gpui_kit::WindowId)>,
+    handler: Option<ItemHandler>,
+    navigation: bool,
+}
+
+/// The canvas's state entity. See the [module docs](self).
+pub struct CanvasState<H: 'static> {
+    core: Rc<RefCell<Core<H>>>,
+    focus: FocusHandle,
+}
+
+impl<H: 'static> EventEmitter<CanvasEvent<H>> for CanvasState<H> {}
+
+impl<H: 'static> Focusable for CanvasState<H> {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+/// The next key in host order from `current` (`None`: the first or last).
+pub fn step_focus(order: &[ItemKey], current: Option<ItemKey>, forward: bool) -> Option<ItemKey> {
+    let at = current.and_then(|k| order.iter().position(|o| *o == k));
+    match (at, forward) {
+        (None, true) => order.first().copied(),
+        (None, false) => order.last().copied(),
+        (Some(i), true) => order.get(i + 1).or(order.get(i)).copied(),
+        (Some(i), false) => order.get(i.saturating_sub(1)).copied(),
+    }
+}
+
+impl<H: Clone + PartialEq + 'static> CanvasState<H> {
+    pub fn new(cx: &mut App) -> Entity<Self> {
+        cx.new(|cx| Self {
+            core: Rc::new(RefCell::new(Core {
+                gesture: Gesture::default(),
+                hover: Hover::default(),
+                hover_moves: false,
+                bounds: Bounds::default(),
+                cursor: CursorStyle::Arrow,
+                view: None,
+                order: Vec::new(),
+                items: HashMap::new(),
+                pending: false,
+                focused: None,
+                path: None,
+                id: None,
+                handler: None,
+                navigation: true,
+            })),
+            focus: cx.focus_handle(),
+        })
+    }
+
+    /// The drag threshold in pixels (default [`DRAG_THRESHOLD`]); takes effect at the next
+    /// press.
+    pub fn set_threshold(&mut self, threshold: f32) {
+        let mut core = self.core.borrow_mut();
+        if !core.gesture.is_active() {
+            core.gesture = Gesture::new(threshold);
+        }
+    }
+
+    /// Emit [`CanvasEvent::HoverMove`] for moves within an item.
+    pub fn set_hover_moves(&mut self, enabled: bool) {
+        self.core.borrow_mut().hover_moves = enabled;
+    }
+
+    /// Arrow-key focus traversal between virtual items (on by default).
+    pub fn set_item_navigation(&mut self, enabled: bool) {
+        self.core.borrow_mut().navigation = enabled;
+    }
+
+    /// The hovered item.
+    pub fn hovered(&self) -> Option<H> {
+        self.core.borrow().hover.item().cloned()
+    }
+
+    /// The drag in progress.
+    pub fn drag(&self) -> Option<Drag<H>> {
+        self.core.borrow().gesture.drag().cloned()
+    }
+
+    /// The cursor the last paint set (from [`Canvas::cursor`]).
+    pub fn cursor(&self) -> CursorStyle {
+        self.core.borrow().cursor
+    }
+
+    /// The canvas's bounds as last painted (window space).
+    pub fn bounds(&self) -> Bounds<Pixels> {
+        self.core.borrow().bounds
+    }
+
+    /// Cancel a drag in progress (emits [`CanvasEvent::DragCancel`]).
+    pub fn cancel(&mut self, cx: &mut Context<Self>) {
+        let step = self.core.borrow_mut().gesture.cancel();
+        if let GestureStep::Cancel(drag) = step {
+            cx.emit(CanvasEvent::DragCancel(drag));
+        }
+    }
+
+    /// Give the canvas a bus path (window-free): it registers there, and its items at
+    /// `<path>/<key>`, in the window it paints in.
+    pub fn register(&mut self, path: impl Into<SharedString>) {
+        let mut core = self.core.borrow_mut();
+        core.path = Some(path.into());
+        core.pending = true;
+    }
+
+    /// The canvas's bus handle once registered.
+    pub fn control_id(&self) -> Option<ControlId> {
+        self.core.borrow().id.map(|(id, _)| id)
+    }
+
+    /// The bus handle of item `key` once registered.
+    pub fn item_id(&self, key: ItemKey) -> Option<ControlId> {
+        let core = self.core.borrow();
+        core.items.get(&key)?.endpoint.as_ref().map(|(_, id)| *id)
+    }
+
+    /// Answer bus actions on items (other than `focus`, which the canvas handles).
+    pub fn on_item_action(
+        &mut self,
+        handler: impl Fn(
+            ItemKey,
+            &Action,
+            Source,
+            &mut Window,
+            &mut App,
+        ) -> Result<Outcome, ActionError>
+        + 'static,
+    ) {
+        self.core.borrow_mut().handler = Some(Rc::new(handler));
+    }
+
+    /// Replace the virtual items (window-free host write), diffed by key: unchanged items
+    /// keep their registration, removed ones unregister, new ones register at the next
+    /// paint. Later duplicates of a key are dropped. Notifies only on a change.
+    pub fn set_items(
+        &mut self,
+        items: impl IntoIterator<Item = VirtualItem>,
+        cx: &mut Context<Self>,
+    ) {
+        let mut changed = false;
+        {
+            let mut core = self.core.borrow_mut();
+            let mut old = std::mem::take(&mut core.items);
+            let mut order = Vec::new();
+            for item in items {
+                if core.items.contains_key(&item.key) {
+                    continue;
+                }
+                let key = item.key;
+                order.push(key);
+                let entry = match old.remove(&key) {
+                    Some(mut entry) => {
+                        if entry.item != item {
+                            changed = true;
+                            entry.item = item;
+                        }
+                        entry
+                    }
+                    None => {
+                        changed = true;
+                        core.pending = true;
+                        Entry {
+                            item,
+                            endpoint: None,
+                        }
+                    }
+                };
+                core.items.insert(key, entry);
+            }
+            // Dropping an entry releases its endpoint, which unregisters it.
+            changed |= !old.is_empty() || order != core.order;
+            core.order = order;
+            if core.focused.is_some_and(|k| !core.items.contains_key(&k)) {
+                core.focused = None;
+            }
+        }
+        if changed {
+            cx.notify();
+        }
+    }
+
+    /// The items in host order.
+    pub fn items(&self) -> Vec<VirtualItem> {
+        let core = self.core.borrow();
+        core.order
+            .iter()
+            .filter_map(|k| core.items.get(k).map(|e| e.item.clone()))
+            .collect()
+    }
+
+    pub fn item_count(&self) -> usize {
+        self.core.borrow().order.len()
+    }
+
+    /// The item with keyboard focus.
+    pub fn focused_item(&self) -> Option<ItemKey> {
+        self.core.borrow().focused
+    }
+
+    /// Move keyboard focus to `key` (or none); emits [`CanvasEvent::FocusItem`] on a change.
+    pub fn focus_item(
+        &mut self,
+        key: Option<ItemKey>,
+        source: Source,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let changed = {
+            let mut core = self.core.borrow_mut();
+            let key = key.filter(|k| core.items.contains_key(k));
+            let changed = core.focused != key;
+            core.focused = key;
+            changed
+        };
+        if changed {
+            let key = self.core.borrow().focused;
+            cx.emit(CanvasEvent::FocusItem { key, source });
+            cx.notify();
+        }
+        changed
+    }
+
+    /// Snapshots of up to `limit` items from `offset` in host order (for large canvases).
+    pub fn snapshot_page(&self, offset: usize, limit: usize) -> Vec<(ItemKey, ControlSnapshot)> {
+        let core = self.core.borrow();
+        core.order
+            .iter()
+            .skip(offset)
+            .take(limit)
+            .filter_map(|k| {
+                core.items
+                    .get(k)
+                    .map(|e| (*k, e.item.snapshot(core.focused == Some(*k))))
+            })
+            .collect()
+    }
+
+    fn item_snapshot(&self, key: ItemKey) -> Option<ControlSnapshot> {
+        let core = self.core.borrow();
+        core.items
+            .get(&key)
+            .map(|e| e.item.snapshot(core.focused == Some(key)))
+    }
+}
+
+/// The canvas's own bus actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasAction {
+    Focus(ItemKey),
+    Next,
+    Previous,
+}
+
+impl<H: Clone + PartialEq + 'static> Observe for CanvasState<H> {
+    type Snapshot = ControlSnapshot;
+    fn snapshot(&self, _: &App) -> ControlSnapshot {
+        let core = self.core.borrow();
+        ControlSnapshot {
+            value: Some(Value::Num(core.order.len() as f64)),
+            selected: core
+                .focused
+                .and_then(|k| core.order.iter().position(|o| *o == k))
+                .map(|i| Rc::from([i].as_slice())),
+            ..Default::default()
+        }
+    }
+}
+
+fn key_payload(action: &Action) -> Result<ItemKey, ActionError> {
+    let v = match &action.payload {
+        Value::Num(n) => *n,
+        p => p
+            .field(&[SharedString::new_static("key")])
+            .as_f64()
+            .ok_or(ActionError::Invalid("item key"))?,
+    };
+    (v >= 0.0 && v.fract() == 0.0 && v <= 9_007_199_254_740_992.0)
+        .then_some(v as ItemKey)
+        .ok_or(ActionError::Invalid("item key"))
+}
+
+impl<H: Clone + PartialEq + 'static> Drive for CanvasState<H> {
+    type Action = CanvasAction;
+    type Output = ();
+    fn decode(action: &Action) -> Result<CanvasAction, ActionError> {
+        match action.name.as_ref() {
+            names::FOCUS => Ok(CanvasAction::Focus(key_payload(action)?)),
+            names::NEXT => Ok(CanvasAction::Next),
+            names::PREVIOUS => Ok(CanvasAction::Previous),
+            _ => Err(ActionError::Unsupported),
+        }
+    }
+    fn apply(
+        &mut self,
+        action: CanvasAction,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), ActionError> {
+        let source = ActionBus::current_source(cx).unwrap_or(Source::Host);
+        let key = match action {
+            CanvasAction::Focus(key) => {
+                if !self.core.borrow().items.contains_key(&key) {
+                    return Err(ActionError::Invalid("no item with that key"));
+                }
+                Some(key)
+            }
+            CanvasAction::Next | CanvasAction::Previous => {
+                let core = self.core.borrow();
+                step_focus(&core.order, core.focused, action == CanvasAction::Next)
+            }
+        };
+        self.focus_item(key, source, cx);
+        Ok(())
+    }
+}
+
+/// A virtual item's bus endpoint.
+pub struct CanvasItem<H: 'static> {
+    canvas: WeakEntity<CanvasState<H>>,
+    key: ItemKey,
+}
+
+impl<H: Clone + PartialEq + 'static> Observe for CanvasItem<H> {
+    type Snapshot = ControlSnapshot;
+    fn snapshot(&self, cx: &App) -> ControlSnapshot {
+        self.canvas
+            .upgrade()
+            .and_then(|c| c.read(cx).item_snapshot(self.key))
+            .unwrap_or_default()
+    }
+}
+
+impl<H: Clone + PartialEq + 'static> Drive for CanvasItem<H> {
+    type Action = Action;
+    type Output = Outcome;
+    fn decode(action: &Action) -> Result<Action, ActionError> {
+        Ok(action.clone())
+    }
+    fn apply(
+        &mut self,
+        action: Action,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<Outcome, ActionError> {
+        let canvas = self.canvas.upgrade().ok_or(ActionError::UnknownTarget)?;
+        let key = self.key;
+        let source = ActionBus::current_source(cx).unwrap_or(Source::Host);
+        let (exists, disabled, handler) = {
+            let core = canvas.read(cx).core.borrow();
+            let item = core.items.get(&key);
+            (
+                item.is_some(),
+                item.is_some_and(|e| e.item.disabled),
+                core.handler.clone(),
+            )
+        };
+        if !exists {
+            return Err(ActionError::UnknownTarget);
+        }
+        if action.name.as_ref() == names::FOCUS {
+            canvas.update(cx, |c, cx| c.focus_item(Some(key), source, cx));
+            return Ok(Outcome::EMPTY);
+        }
+        if disabled {
+            return Err(ActionError::Disabled);
+        }
+        let handler = handler.ok_or(ActionError::Unsupported)?;
+        // Outside any canvas update, so the handler may write the canvas.
+        handler(key, &action, source, window, cx)
+    }
+}
+
+/// Element id of item `key`'s accessibility node.
+pub fn canvas_item_id(key: ItemKey) -> ElementId {
+    ElementId::NamedInteger("canvas-item".into(), key)
+}
+
+type HitTest<H> = Rc<dyn Fn(Point<Pixels>) -> Option<H>>;
+type Painter = Rc<dyn Fn(Bounds<Pixels>, &mut Window, &mut App)>;
+type CursorFn<H> = Rc<dyn Fn(Option<&H>, bool) -> CursorStyle>;
+
+/// Renders a [`CanvasState`]. Size it with the `Styled` methods.
+pub struct Canvas<H: 'static> {
+    id: ElementId,
+    state: Entity<CanvasState<H>>,
+    core: Rc<RefCell<Core<H>>>,
+    focus: FocusHandle,
+    hit: Option<HitTest<H>>,
+    paint: Option<Painter>,
+    cursor: Option<CursorFn<H>>,
+    style: StyleRefinement,
+}
+
+impl<H: Clone + PartialEq + 'static> Canvas<H> {
+    pub fn new(id: impl Into<ElementId>, state: &Entity<CanvasState<H>>, cx: &App) -> Self {
+        let s = state.read(cx);
+        Self {
+            id: id.into(),
+            state: state.clone(),
+            core: s.core.clone(),
+            focus: s.focus.clone(),
+            hit: None,
+            paint: None,
+            cursor: None,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// The item at a local position.
+    pub fn hit_test(mut self, f: impl Fn(Point<Pixels>) -> Option<H> + 'static) -> Self {
+        self.hit = Some(Rc::new(f));
+        self
+    }
+
+    /// Paint the canvas; the bounds are in window space (local origin at `bounds.origin`).
+    pub fn paint(mut self, f: impl Fn(Bounds<Pixels>, &mut Window, &mut App) + 'static) -> Self {
+        self.paint = Some(Rc::new(f));
+        self
+    }
+
+    /// The cursor for the hovered item (or, while dragging, the drag's subject; the flag
+    /// says which).
+    pub fn cursor(mut self, f: impl Fn(Option<&H>, bool) -> CursorStyle + 'static) -> Self {
+        self.cursor = Some(Rc::new(f));
+        self
+    }
+}
+
+impl<H: 'static> Styled for Canvas<H> {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+/// Emit up to two events from one input, in one entity update (none: no update).
+fn emit<H: Clone + PartialEq + 'static>(
+    state: &Entity<CanvasState<H>>,
+    first: Option<CanvasEvent<H>>,
+    second: Option<CanvasEvent<H>>,
+    cx: &mut App,
+) {
+    if first.is_none() && second.is_none() {
+        return;
+    }
+    state.update(cx, |_, cx| {
+        for e in [first, second].into_iter().flatten() {
+            cx.emit(e);
+        }
+    });
+}
+
+fn step_event<H>(step: GestureStep<H>) -> Option<CanvasEvent<H>> {
+    match step {
+        GestureStep::None => None,
+        GestureStep::Begin(d) => Some(CanvasEvent::DragBegin(d)),
+        GestureStep::Update(d) => Some(CanvasEvent::DragUpdate(d)),
+        GestureStep::End(d) => Some(CanvasEvent::DragEnd(d)),
+        GestureStep::Cancel(d) => Some(CanvasEvent::DragCancel(d)),
+        GestureStep::Click(c) => Some(CanvasEvent::Click(c)),
+    }
+}
+
+/// The cursor the core's state asks for.
+fn resolve<H: Clone + PartialEq>(core: &Core<H>, cursor: Option<&CursorFn<H>>) -> CursorStyle {
+    let Some(f) = cursor else {
+        return CursorStyle::Arrow;
+    };
+    if core.gesture.is_active() {
+        f(core.gesture.subject(), core.gesture.is_dragging())
+    } else {
+        f(core.hover.item(), false)
+    }
+}
+
+/// Repaint the view that drew the canvas when its cursor must change.
+fn recheck_cursor<H: Clone + PartialEq>(
+    core: &RefCell<Core<H>>,
+    cursor: Option<&CursorFn<H>>,
+    cx: &mut App,
+) {
+    let (want, have, view) = {
+        let core = core.borrow();
+        (resolve(&core, cursor), core.cursor, core.view)
+    };
+    if want != have
+        && let Some(view) = view
+    {
+        cx.notify(view);
+    }
+}
+
+fn activate_focused<H: Clone + PartialEq + 'static>(
+    state: &Entity<CanvasState<H>>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let id = {
+        let s = state.read(cx);
+        let core = s.core.borrow();
+        core.focused
+            .and_then(|k| core.items.get(&k))
+            .and_then(|e| e.endpoint.as_ref().map(|(_, id)| *id))
+    };
+    if let Some(id) = id {
+        let action = Action {
+            name: SharedString::new_static(names::ACTIVATE),
+            payload: Value::Null,
+        };
+        ActionBus::dispatch(id, &action, Source::Keyboard, window, cx).ok();
+    }
+}
+
+impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
+    type Element = AnyElement;
+
+    fn into_element(self) -> AnyElement {
+        let state = self.state.clone();
+        let core = self.core.clone();
+        let keys = {
+            let state = state.clone();
+            let core = core.clone();
+            move |e: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+                let key = e.keystroke.key.as_str();
+                if key == "escape" {
+                    let step = core.borrow_mut().gesture.cancel();
+                    if let Some(event) = step_event(step) {
+                        cx.stop_propagation();
+                        emit(&state, Some(event), None, cx);
+                    }
+                    return;
+                }
+                let (navigation, order_empty) = {
+                    let c = core.borrow();
+                    (c.navigation, c.order.is_empty())
+                };
+                if !navigation || order_empty {
+                    return;
+                }
+                let next = {
+                    let c = core.borrow();
+                    match key {
+                        "down" | "right" => Some(step_focus(&c.order, c.focused, true)),
+                        "up" | "left" => Some(step_focus(&c.order, c.focused, false)),
+                        "home" => Some(c.order.first().copied()),
+                        "end" => Some(c.order.last().copied()),
+                        _ => None,
+                    }
+                };
+                match next {
+                    Some(next) => {
+                        cx.stop_propagation();
+                        state.update(cx, |s, cx| s.focus_item(next, Source::Keyboard, cx));
+                        if let Some(view) = core.borrow().view {
+                            cx.notify(view);
+                        }
+                    }
+                    None if key == "enter" || key == "space" => {
+                        cx.stop_propagation();
+                        activate_focused(&state, window, cx);
+                    }
+                    None => {}
+                }
+            }
+        };
+        let modifiers = {
+            let state = state.clone();
+            let core = core.clone();
+            move |e: &ModifiersChangedEvent, _: &mut Window, cx: &mut App| {
+                let step = core.borrow_mut().gesture.modifiers(e.modifiers);
+                emit(&state, step_event(step), None, cx);
+            }
+        };
+        // One accessibility node per item, at its bounds.
+        let nodes: Vec<AnyElement> = {
+            let c = core.borrow();
+            c.order
+                .iter()
+                .filter_map(|k| c.items.get(k))
+                .map(|e| {
+                    let item = &e.item;
+                    let b = item.bounds;
+                    div()
+                        .id(canvas_item_id(item.key))
+                        .test_support()
+                        .role(item.role)
+                        .aria_label(item.label.clone())
+                        .when_some(item.selected, |d, s| d.aria_selected(s))
+                        .when_some(item.checked, |d, c| {
+                            d.aria_toggled(if c {
+                                gpui_kit::Toggled::True
+                            } else {
+                                gpui_kit::Toggled::False
+                            })
+                        })
+                        .absolute()
+                        .left(b.origin.x)
+                        .top(b.origin.y)
+                        .w(b.size.width)
+                        .h(b.size.height)
+                        .into_any_element()
+                })
+                .collect()
+        };
+        let element = CanvasElement {
+            state: self.state.clone(),
+            core: self.core.clone(),
+            focus: self.focus.clone(),
+            hit: self.hit,
+            paint: self.paint,
+            cursor: self.cursor,
+            hitbox: None,
+        };
+        let mut root = div()
+            .id(self.id)
+            .track_focus(&self.focus)
+            .key_context("GrCanvas")
+            .on_key_down(keys)
+            .on_modifiers_changed(modifiers)
+            .relative()
+            .overflow_hidden()
+            .child(element)
+            .children(nodes);
+        root.style().refine(&self.style);
+        root.into_any_element()
+    }
+}
+
+/// Paints the host's drawing, owns the hitbox, routes pointer input and sets the cursor.
+struct CanvasElement<H: 'static> {
+    state: Entity<CanvasState<H>>,
+    core: Rc<RefCell<Core<H>>>,
+    focus: FocusHandle,
+    hit: Option<HitTest<H>>,
+    paint: Option<Painter>,
+    cursor: Option<CursorFn<H>>,
+    hitbox: Option<Hitbox>,
+}
+
+impl<H: Clone + PartialEq + 'static> IntoElement for CanvasElement<H> {
+    type Element = Self;
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl<H: Clone + PartialEq + 'static> CanvasElement<H> {
+    /// Register the canvas and any new items on the bus of the window it paints in.
+    fn register(&self, window: &Window, cx: &mut App) {
+        let wid = window.window_handle().window_id();
+        let (path, needs_self, pending) = {
+            let core = self.core.borrow();
+            (
+                core.path.clone(),
+                core.id.is_none_or(|(_, w)| w != wid),
+                core.pending,
+            )
+        };
+        let Some(path) = path else { return };
+        if !pending && !needs_self {
+            return;
+        }
+        if needs_self {
+            if let Some((old, _)) = self.core.borrow().id {
+                ActionBus::unregister(old, &self.state, window, cx);
+            }
+            let id = ActionBus::register(
+                &path,
+                &self.state,
+                "canvas",
+                Capabilities::FOCUS | Capabilities::NEXT | Capabilities::PREVIOUS,
+                window,
+                cx,
+            );
+            self.core.borrow_mut().id = Some((id, wid));
+        }
+        let todo: Vec<(ItemKey, Capabilities)> = {
+            let core = self.core.borrow();
+            core.order
+                .iter()
+                .filter_map(|k| core.items.get(k).map(|e| (*k, e)))
+                .filter(|(_, e)| e.endpoint.is_none())
+                .map(|(k, e)| (k, e.item.capabilities | Capabilities::FOCUS))
+                .collect()
+        };
+        let weak = self.state.downgrade();
+        for (key, capabilities) in todo {
+            let endpoint = cx.new(|_| CanvasItem {
+                canvas: weak.clone(),
+                key,
+            });
+            let id = ActionBus::register(
+                &format!("{path}/{key}"),
+                &endpoint,
+                "canvas-item",
+                capabilities,
+                window,
+                cx,
+            );
+            if let Some(entry) = self.core.borrow_mut().items.get_mut(&key) {
+                entry.endpoint = Some((endpoint, id));
+            }
+        }
+        self.core.borrow_mut().pending = false;
+    }
+}
+
+impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let mut style = Style::default();
+        style.refine(&StyleRefinement::default().absolute().inset_0());
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        _: &mut App,
+    ) {
+        self.core.borrow_mut().bounds = bounds;
+        self.hitbox = Some(window.insert_hitbox(bounds, HitboxBehavior::Normal));
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.register(window, cx);
+        let Some(hitbox) = self.hitbox.clone() else {
+            return;
+        };
+        if let Some(paint) = &self.paint {
+            window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                paint(bounds, window, cx)
+            });
+        }
+        // The focused item's ring (keyboard focus only).
+        let focused = {
+            let core = self.core.borrow();
+            core.focused
+                .and_then(|k| core.items.get(&k))
+                .map(|e| e.item.bounds)
+        };
+        if let Some(b) = focused
+            && self.focus.is_focused(window)
+        {
+            let ring = GuiraffeTheme::global(cx)
+                .state(StateKind::FocusRing, Variant::Default, None)
+                .border
+                .to_hsla();
+            let b = Bounds::new(b.origin + bounds.origin, b.size);
+            window.paint_quad(outline(b, ring, BorderStyle::Solid));
+        }
+        // The cursor: over the hitbox, or the whole window while a button is down.
+        let style = {
+            let mut core = self.core.borrow_mut();
+            core.view = Some(window.current_view());
+            let style = resolve(&core, self.cursor.as_ref());
+            core.cursor = style;
+            (style, core.gesture.is_active())
+        };
+        match style {
+            (style, true) => window.set_window_cursor_style(style),
+            (style, false) => window.set_cursor_style(style, &hitbox),
+        }
+
+        let origin = bounds.origin;
+        let (state, core, hit, cursor, focus) = (
+            self.state.clone(),
+            self.core.clone(),
+            self.hit.clone(),
+            self.cursor.clone(),
+            self.focus.clone(),
+        );
+        let hit_at =
+            move |hit: &Option<HitTest<H>>, p: Point<Pixels>| hit.as_ref().and_then(|f| f(p));
+        {
+            let (core, hit, cursor, hitbox) =
+                (core.clone(), hit.clone(), cursor.clone(), hitbox.clone());
+            window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
+                if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
+                    return;
+                }
+                if core.borrow().gesture.is_active() {
+                    return;
+                }
+                let p = e.position - origin;
+                let item = hit_at(&hit, p);
+                core.borrow_mut()
+                    .gesture
+                    .press(item, e.button, p, e.modifiers, e.click_count);
+                // Keyboard-first: the press focuses the canvas (Escape, arrows).
+                focus.focus(window, cx);
+                recheck_cursor(&core, cursor.as_ref(), cx);
+            });
+        }
+        {
+            let (state, core, hit, cursor, hitbox) = (
+                state.clone(),
+                core.clone(),
+                hit.clone(),
+                cursor.clone(),
+                hitbox.clone(),
+            );
+            window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
+                if phase != DispatchPhase::Bubble {
+                    return;
+                }
+                let p = e.position - origin;
+                let active = core.borrow().gesture.is_active();
+                if active {
+                    // Captured: moves anywhere in the window drive the gesture.
+                    let step = core.borrow_mut().gesture.move_to(p, e.modifiers);
+                    let event = step_event(step);
+                    let changed = event.is_some();
+                    emit(&state, event, None, cx);
+                    if changed {
+                        recheck_cursor(&core, cursor.as_ref(), cx);
+                    }
+                    return;
+                }
+                let item = if hitbox.is_hovered(window) {
+                    hit_at(&hit, p)
+                } else {
+                    None
+                };
+                let (change, moves) = {
+                    let mut c = core.borrow_mut();
+                    let change = c.hover.update(item.clone());
+                    (change, c.hover_moves)
+                };
+                let moved = (moves && hitbox.is_hovered(window))
+                    .then(|| CanvasEvent::HoverMove { item, position: p });
+                let hovered = change.is_some();
+                emit(&state, change.map(CanvasEvent::Hover), moved, cx);
+                if hovered {
+                    recheck_cursor(&core, cursor.as_ref(), cx);
+                }
+            });
+        }
+        window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
+            if phase != DispatchPhase::Bubble || !core.borrow().gesture.is_active() {
+                return;
+            }
+            let p = e.position - origin;
+            let step = core.borrow_mut().gesture.release(e.button, p, e.modifiers);
+            let item = if hitbox.is_hovered(window) {
+                hit_at(&hit, p)
+            } else {
+                None
+            };
+            let change = core.borrow_mut().hover.update(item);
+            emit(&state, step_event(step), change.map(CanvasEvent::Hover), cx);
+            recheck_cursor(&core, cursor.as_ref(), cx);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn focus_steps_in_host_order_and_stops_at_the_ends() {
+        let order = [5, 3, 9];
+        assert_eq!(step_focus(&order, None, true), Some(5));
+        assert_eq!(step_focus(&order, None, false), Some(9));
+        assert_eq!(step_focus(&order, Some(5), true), Some(3));
+        assert_eq!(step_focus(&order, Some(9), true), Some(9));
+        assert_eq!(step_focus(&order, Some(5), false), Some(5));
+        assert_eq!(
+            step_focus(&order, Some(42), true),
+            Some(5),
+            "a stale key restarts"
+        );
+        assert_eq!(step_focus(&[], None, true), None);
+    }
+
+    #[test]
+    fn item_snapshots_carry_label_value_and_state() {
+        let item = VirtualItem::new(1, Bounds::default(), Role::Button, "C4")
+            .value("velocity 100")
+            .selected(true)
+            .checked(false);
+        let s = item.snapshot(true);
+        assert_eq!(s.label.as_deref(), Some("C4"));
+        assert_eq!(s.value, Some(Value::Str("velocity 100".into())));
+        assert_eq!(s.selected.as_deref(), Some([0].as_slice()));
+        assert_eq!(
+            (s.checked, s.focused, s.disabled),
+            (Some(false), Some(true), Some(false))
+        );
+    }
+}
