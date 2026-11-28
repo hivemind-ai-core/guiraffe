@@ -438,6 +438,7 @@ impl Render for TimeRuler {
         let mut root = div()
             .id("time-ruler")
             .test_support()
+            .debug_selector(|| "time-ruler".into())
             .relative()
             .w_full()
             .h(px(24.))
