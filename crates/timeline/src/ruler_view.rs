@@ -394,8 +394,15 @@ impl Render for TimeRuler {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_parts(window, cx);
         let theme = GuiraffeTheme::global(cx).clone();
-        let style = SelectionStyle::themed(&theme);
+        let mut style = SelectionStyle::themed(&theme);
         let m = self.selected.get(cx);
+        if !m.loop_enabled {
+            let neutral = theme.surfaces().dimmed.to_hsla();
+            style.fill = gpui_kit::Hsla {
+                a: style.fill.a,
+                ..neutral
+            };
+        }
         let axis = self.axis;
         let preview = self.gesture.as_ref().map(|g| g.action(axis, m));
         let format = m.format;
