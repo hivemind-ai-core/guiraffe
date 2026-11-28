@@ -396,6 +396,8 @@ pub enum ChannelFlag {
 pub struct DopeDoc {
     channels: Arc<Vec<Arc<DopeChannel>>>,
     pub selection: Arc<BTreeSet<KeyRef>>,
+    /// Selected value segments, each by the key it starts at.
+    pub selected_segments: Arc<BTreeSet<KeyRef>>,
     pub playhead: f64,
     /// The highest key id in use, so inserted keys get fresh ids.
     next_key: u64,
@@ -414,6 +416,8 @@ impl PartialEq for DopeDoc {
                     .all(|(a, b)| Arc::ptr_eq(a, b) || a == b));
         channels
             && (Arc::ptr_eq(&self.selection, &other.selection) || self.selection == other.selection)
+            && (Arc::ptr_eq(&self.selected_segments, &other.selected_segments)
+                || self.selected_segments == other.selected_segments)
             && self.playhead == other.playhead
             && self.next_key == other.next_key
             && self.time_bounds == other.time_bounds
@@ -480,7 +484,20 @@ pub enum DopeChange {
     Seek {
         time: f64,
     },
+    /// Keys scaled in time around `anchor` (factor after clamping to the time bounds).
+    KeysScaled {
+        keys: Vec<KeyRef>,
+        anchor: f64,
+        factor: f64,
+    },
+    /// Keys pasted (inserted, or written over a key at the same time); they are selected.
+    KeysPasted {
+        keys: Vec<KeyRef>,
+    },
 }
+
+/// One copied key: its channel, its time after the earliest copied key, and the key.
+pub type CopiedKey = (ChannelId, f64, Key);
 
 /// A user edit: what pointer, keyboard and bus clients send. Times are already snapped by
 /// the view; the model only checks them.
@@ -548,6 +565,26 @@ pub enum DopeAction {
         on: bool,
     },
     Seek(f64),
+    /// Replace the selection with these value segments, each named by the key it starts at
+    /// (`add`: toggle them in the segment selection, keeping the keys).
+    SelectSegments {
+        segments: Vec<KeyRef>,
+        add: bool,
+    },
+    /// Scale key times around `anchor`: `t' = anchor + (t - anchor) * factor` (`factor >
+    /// 0`). Clamped to the time bounds; refused if a key lands on another.
+    ScaleKeys {
+        keys: Vec<KeyRef>,
+        anchor: f64,
+        factor: f64,
+    },
+    /// Insert copied keys at `at` plus their offsets (see [`DopeDoc::copy`]). A key at the
+    /// same time is written over; keys outside the time bounds, or for a channel that is
+    /// missing, a group or locked, are skipped. The pasted keys become the selection.
+    PasteKeys {
+        keys: Vec<CopiedKey>,
+        at: f64,
+    },
 }
 
 impl DopeAction {
@@ -555,7 +592,10 @@ impl DopeAction {
     pub fn undoable(&self) -> bool {
         !matches!(
             self,
-            Self::Select { .. } | Self::SetChannelFlag { .. } | Self::Seek(_)
+            Self::Select { .. }
+                | Self::SelectSegments { .. }
+                | Self::SetChannelFlag { .. }
+                | Self::Seek(_)
         )
     }
 }
@@ -566,6 +606,7 @@ impl DopeDoc {
         let mut doc = Self {
             channels: Arc::new(Vec::new()),
             selection: Arc::default(),
+            selected_segments: Arc::default(),
             playhead: 0.0,
             next_key: 0,
             time_bounds: None,
@@ -737,6 +778,63 @@ impl DopeDoc {
                 .collect();
             self.selection = Arc::new(kept);
         }
+        if self.selected_segments.iter().any(|k| !self.is_segment(*k)) {
+            let kept = self
+                .selected_segments
+                .iter()
+                .copied()
+                .filter(|k| self.is_segment(*k))
+                .collect();
+            self.selected_segments = Arc::new(kept);
+        }
+    }
+
+    /// Whether `key` starts a value segment (a value channel's key with a key after it).
+    pub fn is_segment(&self, key: KeyRef) -> bool {
+        self.channel(key.channel).is_some_and(|c| {
+            c.kind == ChannelKind::Value
+                && c.curve
+                    .index_of(key.key)
+                    .is_some_and(|i| i + 1 < c.curve.keys().len())
+        })
+    }
+
+    /// Copy `keys` (missing ones skipped), each with its time after the earliest one, in
+    /// time order. Paste them with [`DopeAction::PasteKeys`].
+    pub fn copy(&self, keys: &[KeyRef]) -> Vec<CopiedKey> {
+        let mut out: Vec<CopiedKey> = keys
+            .iter()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .filter_map(|k| Some((k.channel, self.key(*k)?.key)))
+            .map(|(c, key)| (c, key.t, key))
+            .collect();
+        let first = out.iter().map(|(_, t, _)| *t).fold(f64::INFINITY, f64::min);
+        for (_, t, _) in &mut out {
+            *t -= first;
+        }
+        out.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+        out
+    }
+
+    /// `factor` limited so scaling `keys` around `anchor` keeps every key at 0 or later and
+    /// inside the time bounds. 1 (no change) when no factor above 0 fits.
+    pub fn clamp_factor(&self, keys: &[KeyRef], anchor: f64, factor: f64) -> f64 {
+        let (lo, hi) = match self.time_bounds {
+            Some((lo, hi)) => (lo.max(0.0), hi),
+            None => (0.0, f64::INFINITY),
+        };
+        let mut limit = f64::INFINITY;
+        for k in keys {
+            let Some(key) = self.key(*k) else { continue };
+            let d = key.key.t - anchor;
+            if d > 0.0 {
+                limit = limit.min((hi - anchor) / d);
+            } else if d < 0.0 {
+                limit = limit.min((anchor - lo) / -d);
+            }
+        }
+        if limit > 0.0 { factor.min(limit) } else { 1.0 }
     }
 
     fn fresh_key(&mut self) -> KeyId {
@@ -813,6 +911,7 @@ impl DopeDoc {
                 for c in keys.iter().map(|k| k.channel).collect::<BTreeSet<_>>() {
                     self.channel_mut(c)?.curve.resort();
                 }
+                self.prune_selection();
                 Some(DopeChange::KeysRetimed { keys, delta })
             }
             DopeAction::DuplicateKeys { keys, delta } => {
@@ -1005,11 +1104,130 @@ impl DopeDoc {
                 } else {
                     keys.collect()
                 };
-                if next == *self.selection {
+                // Replacing the selection replaces segments too.
+                let segments = !add && !self.selected_segments.is_empty();
+                if next == *self.selection && !segments {
                     return None;
                 }
                 self.selection = Arc::new(next);
+                if segments {
+                    self.selected_segments = Arc::default();
+                }
                 Some(DopeChange::SelectionChanged)
+            }
+            DopeAction::SelectSegments { segments, add } => {
+                let segments = segments.into_iter().filter(|k| self.is_segment(*k));
+                let next: BTreeSet<KeyRef> = if add {
+                    let mut set = (*self.selected_segments).clone();
+                    for k in segments {
+                        if !set.remove(&k) {
+                            set.insert(k);
+                        }
+                    }
+                    set
+                } else {
+                    segments.collect()
+                };
+                let keys = !add && !self.selection.is_empty();
+                if next == *self.selected_segments && !keys {
+                    return None;
+                }
+                self.selected_segments = Arc::new(next);
+                if keys {
+                    self.selection = Arc::default();
+                }
+                Some(DopeChange::SelectionChanged)
+            }
+            DopeAction::ScaleKeys {
+                keys,
+                anchor,
+                factor,
+            } => {
+                if !(anchor.is_finite() && factor.is_finite() && factor > 0.0) {
+                    return None;
+                }
+                let keys = self.movable(keys);
+                let factor = self.clamp_factor(&keys, anchor, factor);
+                if factor == 1.0 {
+                    return None;
+                }
+                let moves = self.check_destinations(&keys, |t| anchor + (t - anchor) * factor)?;
+                if moves
+                    .iter()
+                    .all(|(k, to)| self.key(*k).is_some_and(|key| key.key.t == *to))
+                {
+                    return None;
+                }
+                for (k, to) in moves {
+                    if let Some(key) = self.channel_mut(k.channel)?.curve.key_mut(k.key) {
+                        key.key.t = to;
+                    }
+                }
+                for c in keys.iter().map(|k| k.channel).collect::<BTreeSet<_>>() {
+                    self.channel_mut(c)?.curve.resort();
+                }
+                self.prune_selection();
+                Some(DopeChange::KeysScaled {
+                    keys,
+                    anchor,
+                    factor,
+                })
+            }
+            DopeAction::PasteKeys { keys, at } => {
+                if !at.is_finite() {
+                    return None;
+                }
+                let mut pasted = BTreeSet::new();
+                for (channel, offset, mut key) in keys {
+                    let t = at + offset;
+                    let inside = self
+                        .time_bounds
+                        .is_none_or(|(lo, hi)| (lo..=hi).contains(&t));
+                    let Some(c) = self.channel(channel) else {
+                        continue;
+                    };
+                    if !t.is_finite() || t < 0.0 || !inside || c.group || !self.editable(channel) {
+                        continue;
+                    }
+                    key.t = t;
+                    match c.kind {
+                        ChannelKind::Keys => key.v = 0.0,
+                        ChannelKind::Value => key.v = c.curve.bounds.clamp(key.v),
+                        ChannelKind::Toggle => {
+                            key.v = if key.v >= 0.5 { 1.0 } else { 0.0 };
+                            key.interp = Interp::Constant;
+                        }
+                    }
+                    if !key.v.is_finite() {
+                        continue;
+                    }
+                    let existing = c.curve.at_time(t).map(|k| k.id);
+                    let id = match existing {
+                        Some(id) => {
+                            if let Some(k) = self.channel_mut(channel)?.curve.key_mut(id) {
+                                k.key = key;
+                            }
+                            id
+                        }
+                        None => {
+                            let id = self.fresh_key();
+                            if !self.channel_mut(channel)?.curve.insert(DopeKey { id, key }) {
+                                continue;
+                            }
+                            id
+                        }
+                    };
+                    pasted.insert(KeyRef { channel, key: id });
+                }
+                if pasted.is_empty() {
+                    return None;
+                }
+                self.selection = Arc::new(pasted.clone());
+                self.selected_segments = Arc::default();
+                self.prune_selection();
+                Some(DopeChange::KeysPasted {
+                    keys: pasted.into_iter().collect(),
+                })
             }
             DopeAction::SetChannelFlag { channel, flag, on } => {
                 let c = self.channel(channel)?;
@@ -1056,14 +1274,27 @@ impl DopeDoc {
     /// Destinations for moving `keys` by `delta`, or `None` if any is invalid or lands on
     /// a key that isn't moving.
     fn check_moves(&self, keys: &[KeyRef], delta: f64) -> Option<Vec<(KeyRef, f64)>> {
-        if keys.is_empty() || !delta.is_finite() || delta == 0.0 {
+        if !delta.is_finite() || delta == 0.0 {
+            return None;
+        }
+        self.check_destinations(keys, |t| t + delta)
+    }
+
+    /// Destinations `to(t)` for `keys`, or `None` if any is invalid or lands on a key that
+    /// isn't moving.
+    fn check_destinations(
+        &self,
+        keys: &[KeyRef],
+        dest: impl Fn(f64) -> f64,
+    ) -> Option<Vec<(KeyRef, f64)>> {
+        if keys.is_empty() {
             return None;
         }
         let moving: BTreeSet<KeyRef> = keys.iter().copied().collect();
         let mut landing = BTreeSet::new();
         let mut moves = Vec::with_capacity(keys.len());
         for k in keys {
-            let to = self.key(*k)?.key.t + delta;
+            let to = dest(self.key(*k)?.key.t);
             if !to.is_finite() || to < 0.0 || !landing.insert((k.channel, to.to_bits())) {
                 return None;
             }
@@ -1104,6 +1335,12 @@ pub mod action_names {
     pub const SELECT: &str = guiraffe_core::protocol::names::SELECT;
     pub const SET_CHANNEL_FLAG: &str = "set_channel_flag";
     pub const SEEK: &str = "seek";
+    /// `{segments: [{channel, key}], add}`
+    pub const SELECT_SEGMENTS: &str = "select_segments";
+    /// `{keys: [{channel, key}], anchor, factor}`
+    pub const SCALE_KEYS: &str = "scale_keys";
+    /// `{at, keys: [{channel, offset, time, value, interpolation, inHandle, outHandle, tension}]}`
+    pub const PASTE_KEYS: &str = "paste_keys";
 }
 
 fn record(fields: Vec<(&'static str, Value)>) -> Value {
@@ -1181,6 +1418,56 @@ fn parse_flag(name: Option<&str>) -> Result<ChannelFlag, ActionError> {
     })
 }
 
+/// A key's erased fields: `{time, value, interpolation, inHandle, outHandle, tension}`.
+fn key_fields_of(k: &Key) -> Vec<(&'static str, Value)> {
+    let pair = |(a, b): (f64, f64)| Value::List([Value::Num(a), Value::Num(b)].into());
+    vec![
+        ("time", Value::Num(k.t)),
+        ("value", Value::Num(k.v)),
+        ("interpolation", Value::Str(k.interp.name().into())),
+        ("inHandle", pair(k.in_handle)),
+        ("outHandle", pair(k.out_handle)),
+        ("tension", Value::Num(k.tension)),
+    ]
+}
+
+fn parse_key(k: &Value) -> Result<Key, ActionError> {
+    let pair = |v: &Value| -> (f64, f64) {
+        let at = |i| v.list_get(i).and_then(Value::as_f64).unwrap_or(0.0);
+        (at(0), at(1))
+    };
+    let mut key = Key::new(
+        num(k, "time")?,
+        num(k, "value")?,
+        get(k, "interpolation")
+            .as_str()
+            .and_then(Interp::from_name)
+            .unwrap_or(Interp::Linear),
+    );
+    key.in_handle = pair(get(k, "inHandle"));
+    key.out_handle = pair(get(k, "outHandle"));
+    if let Some(tension) = get(k, "tension").as_f64() {
+        key = key.with_tension(tension);
+    }
+    Ok(key)
+}
+
+fn parse_list<T>(
+    value: &Value,
+    name: &'static str,
+    item: impl Fn(&Value) -> Result<T, ActionError>,
+) -> Result<Vec<T>, ActionError> {
+    let list = get(value, name);
+    let n = list.list_len().ok_or(ActionError::Invalid(name))?;
+    (0..n)
+        .map(|i| {
+            list.list_get(i)
+                .ok_or(ActionError::Invalid(name))
+                .and_then(&item)
+        })
+        .collect()
+}
+
 impl DopeAction {
     /// The erased form a bus client sends.
     pub fn to_action(&self) -> Action {
@@ -1244,23 +1531,7 @@ impl DopeAction {
                     ("channel", Value::Num(channel.0 as f64)),
                     (
                         "keys",
-                        Value::List(
-                            keys.iter()
-                                .map(|k| {
-                                    let pair = |(a, b): (f64, f64)| {
-                                        Value::List([Value::Num(a), Value::Num(b)].into())
-                                    };
-                                    record(vec![
-                                        ("time", Value::Num(k.t)),
-                                        ("value", Value::Num(k.v)),
-                                        ("interpolation", Value::Str(k.interp.name().into())),
-                                        ("inHandle", pair(k.in_handle)),
-                                        ("outHandle", pair(k.out_handle)),
-                                        ("tension", Value::Num(k.tension)),
-                                    ])
-                                })
-                                .collect(),
-                        ),
+                        Value::List(keys.iter().map(|k| record(key_fields_of(k))).collect()),
                     ),
                 ]),
             ),
@@ -1277,6 +1548,44 @@ impl DopeAction {
                 ]),
             ),
             Self::Seek(t) => (SEEK, record(vec![("time", Value::Num(*t))])),
+            Self::SelectSegments { segments, add } => (
+                SELECT_SEGMENTS,
+                record(vec![
+                    ("segments", key_list(segments)),
+                    ("add", Value::Bool(*add)),
+                ]),
+            ),
+            Self::ScaleKeys {
+                keys,
+                anchor,
+                factor,
+            } => (
+                SCALE_KEYS,
+                record(vec![
+                    ("keys", key_list(keys)),
+                    ("anchor", Value::Num(*anchor)),
+                    ("factor", Value::Num(*factor)),
+                ]),
+            ),
+            Self::PasteKeys { keys, at } => (
+                PASTE_KEYS,
+                record(vec![
+                    ("at", Value::Num(*at)),
+                    (
+                        "keys",
+                        Value::List(
+                            keys.iter()
+                                .map(|(channel, offset, key)| {
+                                    let mut f = key_fields_of(key);
+                                    f.push(("channel", Value::Num(channel.0 as f64)));
+                                    f.push(("offset", Value::Num(*offset)));
+                                    record(f)
+                                })
+                                .collect(),
+                        ),
+                    ),
+                ]),
+            ),
         };
         Action {
             name: SharedString::new_static(name),
@@ -1327,33 +1636,7 @@ impl DopeAction {
             },
             SET_CURVE => Self::SetCurve {
                 channel: ChannelId(id(p, "channel")?),
-                keys: {
-                    let list = get(p, "keys");
-                    let n = list.list_len().ok_or(ActionError::Invalid("keys"))?;
-                    let pair = |v: &Value| -> (f64, f64) {
-                        let at = |i| v.list_get(i).and_then(Value::as_f64).unwrap_or(0.0);
-                        (at(0), at(1))
-                    };
-                    (0..n)
-                        .map(|i| {
-                            let k = list.list_get(i).ok_or(ActionError::Invalid("keys"))?;
-                            let mut key = Key::new(
-                                num(k, "time")?,
-                                num(k, "value")?,
-                                get(k, "interpolation")
-                                    .as_str()
-                                    .and_then(Interp::from_name)
-                                    .unwrap_or(Interp::Linear),
-                            );
-                            key.in_handle = pair(get(k, "inHandle"));
-                            key.out_handle = pair(get(k, "outHandle"));
-                            if let Some(tension) = get(k, "tension").as_f64() {
-                                key = key.with_tension(tension);
-                            }
-                            Ok(key)
-                        })
-                        .collect::<Result<Vec<_>, _>>()?
-                },
+                keys: parse_list(p, "keys", parse_key)?,
             },
             SELECT => Self::Select {
                 keys: parse_keys(p)?,
@@ -1368,6 +1651,25 @@ impl DopeAction {
                 Some(t) if t.is_finite() => t,
                 _ => num(p, "time")?,
             }),
+            SELECT_SEGMENTS => Self::SelectSegments {
+                segments: parse_list(p, "segments", key_ref)?,
+                add: get(p, "add").as_bool().unwrap_or(false),
+            },
+            SCALE_KEYS => Self::ScaleKeys {
+                keys: parse_keys(p)?,
+                anchor: num(p, "anchor")?,
+                factor: num(p, "factor")?,
+            },
+            PASTE_KEYS => Self::PasteKeys {
+                at: num(p, "at")?,
+                keys: parse_list(p, "keys", |k| {
+                    Ok((
+                        ChannelId(id(k, "channel")?),
+                        num(k, "offset")?,
+                        parse_key(k)?,
+                    ))
+                })?,
+            },
             _ => return Err(ActionError::Unsupported),
         })
     }
@@ -1438,6 +1740,19 @@ impl From<&DopeChange> for Value {
                 ("on", Value::Bool(*on)),
             ]),
             DopeChange::Seek { time } => record(vec![kind("seek"), ("time", Value::Num(*time))]),
+            DopeChange::KeysScaled {
+                keys,
+                anchor,
+                factor,
+            } => record(vec![
+                kind("keysScaled"),
+                ("keys", key_list(keys)),
+                ("anchor", Value::Num(*anchor)),
+                ("factor", Value::Num(*factor)),
+            ]),
+            DopeChange::KeysPasted { keys } => {
+                record(vec![kind("keysPasted"), ("keys", key_list(keys))])
+            }
         }
     }
 }
@@ -1558,6 +1873,17 @@ host_event!(
     /// Host write: expand the groups above a channel so its row shows.
     RevealChannel(ChannelId),
     |m, id| m.reveal(id)
+);
+host_event!(
+    /// Host write: the selected value segments, each by the key it starts at (keys that
+    /// don't start a segment are dropped).
+    SetSegmentSelection(Vec<KeyRef>),
+    |m, keys| {
+        let keys: BTreeSet<KeyRef> = keys.into_iter().filter(|k| m.is_segment(*k)).collect();
+        if keys != *m.selected_segments {
+            m.selected_segments = Arc::new(keys);
+        }
+    }
 );
 host_event!(
     /// Host write: the selection (keys that don't exist are dropped).
@@ -2184,6 +2510,179 @@ mod tests {
             !d.set_time_bounds(Some((f64::NAN, 1.0))),
             "not finite: none"
         );
+    }
+
+    #[test]
+    fn segment_and_key_selections_replace_each_other_and_add_within_their_own() {
+        let mut d = doc();
+        assert_eq!(
+            d.apply(DopeAction::SelectSegments {
+                segments: vec![k(10, 3), k(20, 5), k(30, 7)],
+                add: false,
+            }),
+            None,
+            "the last key, a toggle and a marker start no value segment"
+        );
+        d.apply(DopeAction::Select {
+            keys: vec![k(30, 7)],
+            add: false,
+        });
+        assert_eq!(
+            d.apply(DopeAction::SelectSegments {
+                segments: vec![k(10, 1)],
+                add: false,
+            }),
+            Some(DopeChange::SelectionChanged)
+        );
+        assert!(d.selection.is_empty(), "replacing segments clears keys");
+        d.apply(DopeAction::SelectSegments {
+            segments: vec![k(10, 2)],
+            add: true,
+        });
+        assert_eq!(d.selected_segments.len(), 2);
+        d.apply(DopeAction::Select {
+            keys: vec![k(30, 7)],
+            add: true,
+        });
+        assert_eq!(d.selected_segments.len(), 2, "adding keys keeps segments");
+        assert_eq!(
+            d.apply(DopeAction::Select {
+                keys: vec![k(30, 7)],
+                add: false,
+            }),
+            Some(DopeChange::SelectionChanged),
+            "same keys, but the segments go"
+        );
+        assert!(d.selected_segments.is_empty());
+        // A segment whose end key goes is dropped.
+        d.apply(DopeAction::SelectSegments {
+            segments: vec![k(10, 2)],
+            add: false,
+        });
+        d.apply(DopeAction::RemoveKeys(vec![k(10, 3)]));
+        assert!(d.selected_segments.is_empty());
+        assert!(
+            !DopeAction::SelectSegments {
+                segments: vec![],
+                add: false
+            }
+            .undoable()
+        );
+    }
+
+    #[test]
+    fn scaling_keys_around_an_anchor_clamps_to_bounds_and_refuses_collisions() {
+        let mut d = doc();
+        // Keys 1 (t 0), 2 (t 2), 3 (t 4) around 0: double.
+        assert_eq!(
+            d.apply(DopeAction::ScaleKeys {
+                keys: vec![k(10, 2), k(10, 3)],
+                anchor: 0.0,
+                factor: 2.0,
+            }),
+            Some(DopeChange::KeysScaled {
+                keys: vec![k(10, 2), k(10, 3)],
+                anchor: 0.0,
+                factor: 2.0,
+            })
+        );
+        let times = |d: &DopeDoc| -> Vec<f64> {
+            d.channel(ChannelId(10))
+                .map(|c| c.curve.keys().iter().map(|k| k.key.t).collect())
+                .unwrap_or_default()
+        };
+        assert_eq!(times(&d), [0.0, 4.0, 8.0]);
+        // Within bounds 0..6, scaling 4..8 around 4 by 2 stops at the end: factor 0.5.
+        d.set_time_bounds(Some((0.0, 6.0)));
+        let Some(DopeChange::KeysScaled { factor, .. }) = d.apply(DopeAction::ScaleKeys {
+            keys: vec![k(10, 2), k(10, 3)],
+            anchor: 4.0,
+            factor: 2.0,
+        }) else {
+            panic!("scale");
+        };
+        assert_eq!(factor, 0.5);
+        assert_eq!(times(&d), [0.0, 4.0, 6.0]);
+        // Squashing key 3 onto key 2 (which isn't moving) is refused.
+        assert_eq!(
+            d.apply(DopeAction::ScaleKeys {
+                keys: vec![k(10, 3)],
+                anchor: 4.0,
+                factor: 1e-12,
+            })
+            .map(|_| ()),
+            Some(()),
+            "a tiny factor still separates them"
+        );
+        for factor in [0.0, -1.0, f64::NAN, 1.0] {
+            assert_eq!(
+                d.apply(DopeAction::ScaleKeys {
+                    keys: vec![k(10, 1), k(10, 2)],
+                    anchor: 0.0,
+                    factor,
+                }),
+                None,
+                "{factor}"
+            );
+        }
+    }
+
+    #[test]
+    fn copy_and_paste_keep_relative_timing_and_overwrite_same_time_keys() {
+        let mut d = doc();
+        let copied = d.copy(&[k(10, 3), k(10, 2), k(30, 7), k(10, 99)]);
+        let offsets: Vec<(u64, f64)> = copied.iter().map(|(c, t, _)| (c.0, *t)).collect();
+        assert_eq!(offsets, [(30, 0.0), (10, 1.5), (10, 3.5)]);
+        // Paste at 2.5 within bounds 0..5.5: 30@2.5, 10@4 (writes over key 3), 10@6 dropped.
+        d.set_time_bounds(Some((0.0, 5.5)));
+        let Some(DopeChange::KeysPasted { keys }) = d.apply(DopeAction::PasteKeys {
+            keys: copied,
+            at: 2.5,
+        }) else {
+            panic!("paste");
+        };
+        assert_eq!(keys.len(), 2);
+        assert!(keys.contains(&k(10, 3)), "written over, id kept");
+        assert_eq!(
+            d.key(k(10, 3)).map(|k| (k.key.t, k.key.v)),
+            Some((4.0, 10.0))
+        );
+        assert!(
+            d.channel(ChannelId(30))
+                .is_some_and(|c| c.curve.at_time(2.5).is_some())
+        );
+        assert_eq!(*d.selection, keys.iter().copied().collect(), "selected");
+        assert_eq!(
+            d.apply(DopeAction::PasteKeys {
+                keys: vec![(ChannelId(1), 0.0, Key::new(0.0, 0.0, Interp::Linear))],
+                at: 1.0,
+            }),
+            None,
+            "a group takes no keys"
+        );
+    }
+
+    #[test]
+    fn new_erased_actions_round_trip() {
+        let mut key = Key::new(1.0, 0.5, Interp::Bezier);
+        key.out_handle = (0.25, 0.1);
+        for action in [
+            DopeAction::SelectSegments {
+                segments: vec![k(1, 2)],
+                add: true,
+            },
+            DopeAction::ScaleKeys {
+                keys: vec![k(1, 2), k(3, 4)],
+                anchor: 1.5,
+                factor: 0.75,
+            },
+            DopeAction::PasteKeys {
+                keys: vec![(ChannelId(7), 0.5, key)],
+                at: 2.0,
+            },
+        ] {
+            assert_eq!(DopeAction::decode(&action.to_action()), Ok(action));
+        }
     }
 
     #[test]

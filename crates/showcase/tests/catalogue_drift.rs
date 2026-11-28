@@ -1337,6 +1337,58 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only scroll offset for Rust host overlays.",
     ),
     (
+        "timeline::DopeSheet::row_rect",
+        "Read-only row geometry for Rust host overlays.",
+    ),
+    (
+        "timeline::DopeSheet::set_modifiers",
+        "A Rust host input option; documents use the default gestures.",
+    ),
+    (
+        "timeline::DopeSheet::modifiers",
+        "Read-only input option for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::set_key_map",
+        "A Rust host input option; documents use the default key map.",
+    ),
+    (
+        "timeline::DopeSheet::key_map",
+        "Read-only input option for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::set_transform_box",
+        "A Rust host display option; documents always show the transform box.",
+    ),
+    (
+        "timeline::DopeSheet::selected_segments",
+        "Read-only segment selection for Rust hosts; documents receive selection-change.",
+    ),
+    (
+        "timeline::DopeSheet::hovered",
+        "Read-only pointer state for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::copy_selected",
+        "A Rust host clipboard command; the rendered key map copies.",
+    ),
+    (
+        "timeline::DopeSheet::paste",
+        "A Rust host clipboard command; the rendered key map pastes.",
+    ),
+    (
+        "timeline::DopeSheet::event KeysScaled",
+        "Rust hosts observe scales; documents receive channel changes.",
+    ),
+    (
+        "timeline::DopeSheet::event KeysPasted",
+        "Rust hosts observe pastes; documents receive channel changes.",
+    ),
+    (
+        "timeline::DopeSheet::event SegmentClicked",
+        "Rust hosts observe segment clicks; documents receive selection-change.",
+    ),
+    (
         "timeline::BarCurveView::draw_to",
         "Native pointer gesture. Documents supply bar values and receive indexed changes.",
     ),

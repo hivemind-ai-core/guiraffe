@@ -164,7 +164,7 @@ impl RenderOnce for DopeDocument {
                         DopeEvent::KeysRetimed { .. } => 0,
                         DopeEvent::SelectionChanged => 1,
                         DopeEvent::ChannelChanged { .. } => 3,
-                        DopeEvent::Seek(_) => return,
+                        DopeEvent::Seek(_) | DopeEvent::SegmentClicked { .. } => return,
                         _ => 2,
                     };
                     let Some(handler) = state.handlers[index].clone() else {
