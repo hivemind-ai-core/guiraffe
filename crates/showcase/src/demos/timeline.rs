@@ -188,10 +188,10 @@ fn scope(window: &mut Window, cx: &mut App) -> AnyView {
     let (mut phase, mut noise) = (0.0f32, Noise(0x9e37_79b9));
     let step = std::f32::consts::TAU / RATE;
     let fill = move |buffer: &SampleBuffer| {
-        for frame in block.chunks_exact_mut(2) {
+        for [left, right] in block.as_chunks_mut::<2>().0 {
             phase = (phase + step) % (std::f32::consts::TAU * 100.0);
-            frame[0] = 0.8 * (440.0 * phase).sin();
-            frame[1] = 0.5 * (660.0 * phase).sin() + 0.2 * noise.next();
+            *left = 0.8 * (440.0 * phase).sin();
+            *right = 0.5 * (660.0 * phase).sin() + 0.2 * noise.next();
         }
         buffer.push_interleaved(&block);
     };
