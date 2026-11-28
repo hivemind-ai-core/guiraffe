@@ -18,6 +18,10 @@
 ### Changed
 
 - `EventRecord` has a `source` field. Code that builds an `EventRecord` must set it.
+- Flow draws its overview when more than 256 visible cards would be shorter than
+  `FlowOptions::overview_card_height` (new, 16 px by default; `0.` keeps cards). A fitted
+  1,024-node graph uses 12 MiB instead of 96 MiB. A `FlowOptions` literal without `..Default::default()`
+  must set the new field.
 
 ## 0.2.0 (unreleased)
 

@@ -1049,6 +1049,16 @@ mod mounted {
         Ok((VisualTestContext::from_window(handle, &cx), view))
     }
 
+    /// Close the window and run what its release wakes, so the process exits with an empty
+    /// test scheduler. A woken task waits in the scheduler's queue, and its schedule
+    /// closure holds the scheduler, so a task left there at exit is a reference cycle
+    /// that keeps itself, the scheduler and the future's state alive. Valgrind then reports
+    /// all of it as lost (markdown's parser task holds the whole parsed document).
+    fn close(mut window: VisualTestContext) {
+        window.update(|window, _| window.remove_window());
+        window.run_until_parked();
+    }
+
     fn settle(window: &mut VisualTestContext) {
         window.run_until_parked();
         window.executor().advance_clock(FRAME);
@@ -1764,6 +1774,8 @@ mod mounted {
             },
             mount,
         );
+        drop((view, state));
+        close(window);
         Ok(())
     }
 
@@ -2111,6 +2123,8 @@ mod mounted {
             settle(&mut window);
             Ok(())
         });
+        drop((producer, view, state));
+        close(window);
         Ok(())
     }
     #[cfg(all(test, target_os = "linux"))]

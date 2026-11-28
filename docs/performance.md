@@ -175,6 +175,31 @@ the warmed RSS limit and returned failure. The development-profile runs quantify
 source of growth on this host. The earlier release measurements for both backends
 remain in the 0.2 table.
 
+### Flow overview for illegible cards
+
+The mounted size sweep fitted every Flow grid on mount, at about zoom 0.05, where a
+72-pixel-tall card is under 4 pixels tall. The overview needed 4,096 nodes or more, so a
+smaller graph drew every node as a full card and every edge as a full mesh. Memory and mount time grew with the graph until the overview took over at 4,096
+nodes. At 1,024 nodes massif attributed 28 MB to edge paths, 10 MB to layout nodes and 8 MB
+to element arenas. Commit ee3b4740 (2026-11-25, before #150) measured the same as
+eaca78f6, so the later flow changes did not cause it. It surfaced when the sweep began
+checking every size.
+
+The canvas now draws the overview when more than 256 nodes are visible and the tallest is
+shorter than `FlowOptions::overview_card_height` (16 pixels by default) on screen. Smaller
+graphs, such as a 50-node chain at fit zoom, keep full cards.
+
+The probes ran on 2026-11-28 on a Ryzen 7 8745HS under Linux, headless, upstream backend, release,
+`limits flow`, one fresh process each, on a busy host. RSS is the peak over an empty window.
+Budgets are 200 ms mount and 64 MiB plus 1.25 × raw.
+
+| Nodes | Mount ms before | Mount ms after | RSS MiB before | RSS MiB after |
+|---:|---:|---:|---:|---:|
+| 512 | 61.8 | 10.6 | 50.7 | 8.7 |
+| 1,024 | 121.5 | 13.1 | 95.9 | 11.9 |
+| 2,048 | 312.9 | 10.6 | 124.2 | 10.9 |
+| 4,096 | 10.6 | 11.6 | 13.5 | 13.7 |
+
 ### Controlled component sweep
 
 The release worktree retains the upstream and fast soak executables in
