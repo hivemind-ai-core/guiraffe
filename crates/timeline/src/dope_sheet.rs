@@ -671,6 +671,7 @@ impl DopeSheet {
     }
     fn frame_step(&self) -> f64 {
         match self.format {
+            TimeFormat::Musical { ticks_per_beat, .. } => 1. / f64::from(ticks_per_beat.max(1)),
             TimeFormat::Frames(fps) if fps > 0. => 1. / fps,
             _ => 1.,
         }

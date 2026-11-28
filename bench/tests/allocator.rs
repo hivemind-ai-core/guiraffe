@@ -4,6 +4,57 @@ use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 #[test]
+fn ruler_dynamic_paint_commands_do_not_allocate() -> anyhow::Result<()> {
+    use guiraffe_timeline::{Axis, Layer, plot::PlotContext, ruler_view::RulerOverlay};
+    let p = PlotContext {
+        x: Axis::new(0., 1000., 800.),
+        y: None,
+        height: 24.,
+        row_height: 0.,
+        row_offset: 0.,
+        header: true,
+    };
+    let mut commands = Vec::with_capacity(2);
+    let (_, counts) = count_allocations(|| {
+        for i in 1..1000 {
+            commands.clear();
+            RulerOverlay {
+                range: Some(0.0..f64::from(i)),
+                playhead: f64::from(i),
+            }
+            .prepaint(&p, &mut commands);
+            std::hint::black_box(&commands);
+        }
+    })?;
+    assert_eq!(counts.allocations, 0);
+    Ok(())
+}
+
+#[test]
+fn ruler_edits_reuse_locator_storage() -> anyhow::Result<()> {
+    use guiraffe_timeline::{
+        TimeFormat,
+        ruler_model::{LocatorId, RulerAction, RulerModel},
+    };
+    let mut model = RulerModel::new(0.0..1000., TimeFormat::Seconds);
+    let id = LocatorId(7);
+    model.apply(RulerAction::AddLocator {
+        id,
+        name: "Verse".into(),
+        time: 0.,
+    });
+    let (_, counts) = count_allocations(|| {
+        for i in 1..1000 {
+            let time = f64::from(i);
+            std::hint::black_box(model.apply(RulerAction::SetRange { range: 0.0..time }));
+            std::hint::black_box(model.apply(RulerAction::MoveLocator { id, time }));
+        }
+    })?;
+    assert_eq!(counts.allocations, 0);
+    Ok(())
+}
+
+#[test]
 fn counts_frame_allocations_and_resets() -> anyhow::Result<()> {
     let (value, counts) = count_allocations(|| std::hint::black_box(Box::new(42_u64)))?;
     assert_eq!(counts.allocations, 1);

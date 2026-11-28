@@ -6,6 +6,31 @@
 //! ui! { div { {TracksView::new(tracks, TimeFormat::Seconds, 10.0, cx)} } }
 //! ```
 
+fn document_time_format(
+    node: &dyn guiraffe_core::widget_catalog::WidgetNode,
+    format: usize,
+    fps: usize,
+    resolution: usize,
+) -> TimeFormat {
+    let positive = |i, default| {
+        node.prop(i)
+            .as_f64()
+            .unwrap_or(default)
+            .clamp(1., f64::from(u32::MAX)) as u32
+    };
+    match node.prop(format).as_str() {
+        Some("frames") => {
+            TimeFormat::Frames(node.prop(fps).as_f64().unwrap_or(30.).clamp(1., 240.))
+        }
+        Some("days") => TimeFormat::Days,
+        Some("musical") => TimeFormat::Musical {
+            ticks_per_beat: positive(resolution, 480.),
+            beats_per_bar: positive(resolution + 1, 4.),
+        },
+        _ => TimeFormat::Seconds,
+    }
+}
+
 pub mod axis;
 pub mod clips;
 pub mod curve_view;
@@ -28,6 +53,9 @@ pub(crate) fn visible<'a, T>(
     let hi = items.partition_point(|i| start(i) <= axis.end());
     items.get(lo..hi.max(lo)).unwrap_or(&[])
 }
+pub mod ruler_model;
+pub mod ruler_view;
+pub use ruler_view::{RulerEvent, TimeRuler};
 pub mod tracks_model;
 pub mod tracks_view;
 

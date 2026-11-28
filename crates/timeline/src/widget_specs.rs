@@ -33,7 +33,11 @@ pub static TRACKS: WidgetSpec = WidgetSpec {
     summary: "Named tracks of clips on a shared time axis with seek, move and resize.",
     props: &[
         prop("tracks", "timeline-tracks", "[]"),
-        choice("time-format", "\"seconds\"", &["seconds", "frames", "days"]),
+        choice(
+            "time-format",
+            "\"seconds\"",
+            &["seconds", "frames", "days", "musical"],
+        ),
         PropSpec {
             range: Some((1.0, 240.0)),
             ..prop("frames-per-second", "number", "30")
@@ -55,6 +59,8 @@ pub static TRACKS: WidgetSpec = WidgetSpec {
         choice("global-lock-style", "\"none\"", LOCK),
         prop("selected", "track-selection", "null"),
         choice("header", "\"default\"", &["default", "hidden"]),
+        prop("ticks-per-beat", "integer", "480"),
+        prop("beats-per-bar", "integer", "4"),
     ],
     accepts_children: false,
     events: &[
@@ -121,7 +127,11 @@ pub static DOPE_SHEET: WidgetSpec = WidgetSpec {
     summary: "Hierarchical keyframe timing editor with selectable channels and frame snapping.",
     props: &[
         prop("channels", "dope-channels", "[]"),
-        choice("time-format", "\"seconds\"", &["seconds", "frames", "days"]),
+        choice(
+            "time-format",
+            "\"seconds\"",
+            &["seconds", "frames", "days", "musical"],
+        ),
         PropSpec {
             range: Some((1.0, 240.0)),
             ..prop("frames-per-second", "number", "30")
@@ -134,6 +144,8 @@ pub static DOPE_SHEET: WidgetSpec = WidgetSpec {
         prop("focusable", "boolean", "null"),
         choice("lock-style", "\"badge\"", LOCK),
         prop("playhead", "number", "0"),
+        prop("ticks-per-beat", "integer", "480"),
+        prop("beats-per-bar", "integer", "4"),
     ],
     accepts_children: false,
     events: &[
@@ -204,6 +216,14 @@ pub static CURVE_EDITOR: WidgetSpec = WidgetSpec {
         ),
         prop("selection", "track-selection", "null"),
         choice("fit", "\"none\"", &["none", "visible", "normalize"]),
+        choice(
+            "time-format",
+            "\"seconds\"",
+            &["seconds", "frames", "days", "musical"],
+        ),
+        prop("frames-per-second", "number", "30"),
+        prop("ticks-per-beat", "integer", "480"),
+        prop("beats-per-bar", "integer", "4"),
     ],
     accepts_children: false,
     events: &[

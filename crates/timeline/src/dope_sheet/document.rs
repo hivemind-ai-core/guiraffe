@@ -120,13 +120,7 @@ impl DopeDocument {
         Self {
             key: node.state_id(),
             channels: node.prop(0).clone(),
-            format: match node.prop(1).as_str() {
-                Some("frames") => {
-                    TimeFormat::Frames(node.prop(2).as_f64().unwrap_or(30.).clamp(1., 240.))
-                }
-                Some("days") => TimeFormat::Days,
-                _ => TimeFormat::Seconds,
-            },
+            format: crate::document_time_format(node, 1, 2, 8),
             length: node
                 .prop(3)
                 .as_f64()

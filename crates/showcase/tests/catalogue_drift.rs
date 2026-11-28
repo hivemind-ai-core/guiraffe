@@ -1485,6 +1485,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "The rendered view scrolls its own rows.",
     ),
     (
+        "timeline::TracksView::set_time_ruler",
+        "Mounts a shared native ruler entity.",
+    ),
+    (
         "timeline::TracksView::select_many",
         "Window-free host write of a selection of stable clip keys.",
     ),
