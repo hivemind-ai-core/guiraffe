@@ -434,3 +434,148 @@ fn keyboard_navigation_scrolls_the_virtualised_list(cx: &mut TestAppContext) {
     })
     .expect("window");
 }
+
+/// A window with a drop target and an anchored command bar popover.
+struct PopHost {
+    state: Entity<SpotlightState>,
+    focus: FocusHandle,
+    dropped: Log,
+}
+
+impl Render for PopHost {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let dropped = self.dropped.clone();
+        div()
+            .size_full()
+            .track_focus(&self.focus)
+            .child(
+                div()
+                    .id("drop-target")
+                    .test_support()
+                    .absolute()
+                    .right_0()
+                    .bottom_0()
+                    .size(px(160.))
+                    .on_drop(move |drag: &SpotlightDrag, _, _| {
+                        dropped.borrow_mut().push(drag.id.to_string())
+                    }),
+            )
+            .child(SpotlightPopover::new(&self.state))
+    }
+}
+
+fn popover_window(cx: &mut TestAppContext, log: &Log) -> (WindowHandle<PopHost>, Log) {
+    cx.update(crate::init);
+    let dropped = Log::default();
+    let drops = dropped.clone();
+    let log = log.clone();
+    let handle = cx
+        .update(|cx| {
+            cx.open_window(
+                gpui_kit::WindowOptions {
+                    window_bounds: Some(gpui_kit::WindowBounds::Windowed(gpui_kit::Bounds::new(
+                        point(px(0.), px(0.)),
+                        gpui_kit::size(px(1000.), px(700.)),
+                    ))),
+                    ..Default::default()
+                },
+                move |window, cx| {
+                    let state = palette(window, cx, &log);
+                    state.update(cx, |s, cx| {
+                        let draggable = actions()
+                            .into_iter()
+                            .map(|a| {
+                                let drag = a.id != "push";
+                                a.draggable(drag)
+                            })
+                            .collect();
+                        s.set_actions(draggable, cx)
+                    });
+                    let focus = cx.focus_handle();
+                    focus.focus(window, cx);
+                    cx.new(|_| PopHost {
+                        state,
+                        focus,
+                        dropped: drops,
+                    })
+                },
+            )
+        })
+        .expect("window");
+    (handle, dropped)
+}
+
+#[gpui_kit::test]
+fn anchored_popover_is_non_modal_and_restores_focus(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let (handle, _) = popover_window(cx, &log);
+    cx.update_window(handle.into(), |root, window, cx| {
+        let host = root.downcast::<PopHost>().expect("host");
+        let (state, focus) = {
+            let h = host.read(cx);
+            (h.state.clone(), h.focus.clone())
+        };
+        window.render_frame(cx);
+        assert!(window.try_find("spotlight-popover").is_none(), "closed");
+        state.update(cx, |s, cx| s.open_at(point(px(40.), px(40.)), window, cx));
+        window.render_frame(cx);
+        assert!(window.try_find("spotlight-popover").is_some());
+        assert!(input_focus(&state, cx).is_focused(window));
+        assert!(state.read(cx).is_open());
+        // Escape closes and focus goes back.
+        window.press("escape", cx);
+        assert!(!state.read(cx).is_open());
+        assert!(focus.is_focused(window));
+        // A press outside closes too; the rest of the window keeps working (no scrim).
+        state.update(cx, |s, cx| s.open_at(point(px(40.), px(40.)), window, cx));
+        window.render_frame(cx);
+        window.click("drop-target", cx);
+        assert!(!state.read(cx).is_open());
+        // Enter runs the highlighted action and closes.
+        state.update(cx, |s, cx| s.open_at(point(px(40.), px(40.)), window, cx));
+        window.render_frame(cx);
+        window.press("enter", cx);
+        assert!(!state.read(cx).is_open());
+    })
+    .expect("window");
+    cx.run_until_parked();
+    let log = log.borrow();
+    assert_eq!(log.iter().filter(|e| *e == "opened").count(), 3);
+    assert_eq!(log.iter().filter(|e| *e == "closed").count(), 3);
+    assert!(log.iter().any(|e| e == "run open"));
+}
+
+#[gpui_kit::test]
+fn draggable_rows_drag_out_with_their_id(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let (handle, dropped) = popover_window(cx, &log);
+    cx.update_window(handle.into(), |root, window, cx| {
+        let host = root.downcast::<PopHost>().expect("host");
+        let state = host.read(cx).state.clone();
+        state.update(cx, |s, cx| s.open_at(point(px(40.), px(40.)), window, cx));
+        window.render_frame(cx);
+        // Row 1 is "Open file" (row 0 is the File header).
+        window.drag_to(("spotlight-row", 1usize), "drop-target", cx);
+    })
+    .expect("window");
+    cx.run_until_parked();
+    assert_eq!(*dropped.borrow(), ["open"]);
+    assert!(
+        !log.borrow().iter().any(|e| e.starts_with("run")),
+        "a drag is not an activation"
+    );
+}
+
+#[test]
+fn only_enabled_draggable_actions_carry_a_drag_payload() {
+    let base = SpotlightAction::new("a", "Alpha");
+    assert_eq!(base.drag(), None);
+    assert_eq!(
+        base.clone().draggable(true).drag(),
+        Some(SpotlightDrag {
+            id: "a".into(),
+            title: "Alpha".into()
+        })
+    );
+    assert_eq!(base.draggable(true).disabled(true).drag(), None);
+}

@@ -4,7 +4,10 @@
 //! [`SpotlightState`] is the Control (API conventions §1): it owns the actions, the query, the
 //! selection and recents, emits [`SpotlightEvent`]s and renders the panel. Open it as a
 //! window overlay (centered in the upper third over the theme scrim, focus restored on
-//! close) with [`SpotlightState::open`], or embed it with [`Spotlight::new`].
+//! close) with [`SpotlightState::open`], embed it with [`Spotlight::new`], or anchor it
+//! next to a button as a non-modal popover with [`SpotlightState::open_at`] and
+//! [`SpotlightPopover`] (no scrim and no focus trap; Escape or a press outside closes it).
+//! Rows of [`SpotlightAction::draggable`] actions can be dragged out as a [`SpotlightDrag`].
 //!
 //! ```no_run
 //! use gpui_kit::{AppContext, Window, App};
@@ -40,7 +43,7 @@ pub(crate) mod document;
 mod gpui_tests;
 mod model;
 
-pub use action::{Shortcut, SpotlightAction, SpotlightLabels};
+pub use action::{Shortcut, SpotlightAction, SpotlightDrag, SpotlightLabels};
 pub use model::{ActionIndex, FilterFn, Row, RowHeights, SpotlightModel, visible_rows};
 
 use crate::{
@@ -128,6 +131,10 @@ pub struct SpotlightState {
     labels: SpotlightLabels,
     on_activate: Option<ActivateFn>,
     overlay: Option<OverlayId>,
+    /// Window position of an open anchored popover.
+    anchor: Option<gpui_kit::Point<Pixels>>,
+    /// Focus to restore when the anchored popover closes.
+    restore: Option<gpui_kit::FocusHandle>,
     loading: bool,
     width: Option<Pixels>,
     max_list_height: Option<Pixels>,
@@ -161,6 +168,8 @@ impl SpotlightState {
             labels,
             on_activate: None,
             overlay: None,
+            anchor: None,
+            restore: None,
             loading: false,
             width: None,
             max_list_height: None,
@@ -415,7 +424,55 @@ impl SpotlightState {
         &self.model
     }
     pub fn is_open(&self) -> bool {
-        self.overlay.is_some()
+        self.overlay.is_some() || self.anchor.is_some()
+    }
+    /// The position of an open anchored popover.
+    pub fn anchor(&self) -> Option<gpui_kit::Point<Pixels>> {
+        self.anchor
+    }
+
+    /// Open as a non-modal popover at `position` (window coordinates, typically a button's
+    /// bottom-left corner). Render [`SpotlightPopover`] somewhere in the window for it to
+    /// appear. The query is cleared and the input focused; focus returns on close. The rest
+    /// of the window stays interactive, so rows can be dragged out onto it.
+    pub fn open_at(
+        &mut self,
+        position: gpui_kit::Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.overlay.is_some() {
+            return;
+        }
+        let reopened = self.anchor.is_some();
+        self.anchor = Some(position);
+        if !reopened {
+            let input_focus = gpui_kit::Focusable::focus_handle(self.input.read(cx), cx);
+            self.restore = window.focused(cx).filter(|f| *f != input_focus);
+            self.input.update(cx, |input, cx| {
+                input.set_value("", window, cx);
+                input.focus(window, cx);
+            });
+            self.apply_query("", cx);
+            if self.model.select_first() {
+                self.after_selection_changed(cx);
+            }
+            self.scroll.set_offset(point(px(0.), px(0.)));
+            cx.emit(SpotlightEvent::Opened);
+        }
+        cx.notify();
+    }
+
+    /// Close an anchored popover; focus returns to where it was when it opened.
+    pub fn close_anchored(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.anchor.take().is_none() {
+            return;
+        }
+        if let Some(previous) = self.restore.take() {
+            previous.focus(window, cx);
+        }
+        cx.emit(SpotlightEvent::Closed);
+        cx.notify();
     }
     pub fn input(&self) -> &Entity<InputState> {
         &self.input
@@ -494,6 +551,7 @@ impl SpotlightState {
     }
     /// Close the overlay (focus returns to where it was before opening).
     pub fn close(this: &Entity<Self>, window: &mut Window, cx: &mut App) {
+        this.update(cx, |this, cx| this.close_anchored(window, cx));
         let overlay = this.update(cx, |this, _| this.overlay.take());
         if let Some(overlay) = overlay {
             let _ = OverlayHost::close(window, cx, overlay);
@@ -609,6 +667,7 @@ impl SpotlightState {
             }
             cx.emit(SpotlightEvent::Closed);
         }
+        self.close_anchored(window, cx);
         self.model.record_recent(&id);
         self.sync_selection_marker();
         cx.emit(SpotlightEvent::Activated(id.clone()));
@@ -868,6 +927,12 @@ impl SpotlightState {
                             .bg(p.accent.to_hsla()),
                     );
                 }
+                if let Some(drag) = action.drag() {
+                    option = option.on_drag(drag, |drag: &SpotlightDrag, _, _, cx| {
+                        let drag = drag.clone();
+                        cx.new(|_| DragGhost(drag))
+                    });
+                }
                 if disabled {
                     option = option.cursor_not_allowed();
                 } else {
@@ -1105,6 +1170,14 @@ impl Render for SpotlightState {
                     this.activate_selected(window, cx)
                 }),
             )
+            // The anchored popover is not in the overlay stack: it handles Escape itself,
+            // before the input sees it.
+            .capture_key_down(cx.listener(|this, e: &gpui_kit::KeyDownEvent, window, cx| {
+                if this.anchor.is_some() && e.keystroke.key == "escape" {
+                    this.close_anchored(window, cx);
+                    cx.stop_propagation();
+                }
+            }))
             .w_full()
             .flex()
             .flex_col()
@@ -1142,6 +1215,74 @@ impl Render for SpotlightState {
             .when(!self.model.rows().is_empty(), |panel| {
                 panel.child(self.render_footer(&p))
             })
+    }
+}
+
+/// The drag preview of a row dragged out of the command bar.
+struct DragGhost(SpotlightDrag);
+
+impl Render for DragGhost {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = GuiraffeTheme::global(cx);
+        let p = Palette::new(theme);
+        div()
+            .px(px(Size::Sm.spacing()))
+            .py(px(Size::Xs.spacing() * 0.5))
+            .rounded(px(Size::Sm.radius()))
+            .bg(p.body.to_hsla())
+            .border_1()
+            .border_color(p.accent.to_hsla())
+            .text_color(p.text.to_hsla())
+            .text_size(px(Size::Sm.font_size()))
+            .shadow(shadows(theme))
+            .child(self.0.title.clone())
+    }
+}
+
+/// Renders an anchored [`SpotlightState`] (opened with [`SpotlightState::open_at`]) as a
+/// non-modal popover above the window's content; nothing while it is closed. A press
+/// outside it closes it.
+#[derive(IntoElement)]
+pub struct SpotlightPopover {
+    state: Entity<SpotlightState>,
+}
+
+impl SpotlightPopover {
+    pub fn new(state: &Entity<SpotlightState>) -> Self {
+        Self {
+            state: state.clone(),
+        }
+    }
+}
+
+impl RenderOnce for SpotlightPopover {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (anchor, width) = {
+            let state = self.state.read(cx);
+            (state.anchor, state.panel_width())
+        };
+        let Some(anchor) = anchor else {
+            return div().into_any_element();
+        };
+        let close = self.state.downgrade();
+        gpui_kit::deferred(
+            gpui_kit::anchored()
+                .position(anchor)
+                .snap_to_window_with_margin(px(Size::Xs.spacing()))
+                .child(
+                    div()
+                        .id("spotlight-popover")
+                        .test_support()
+                        .occlude()
+                        .w(width)
+                        .on_mouse_down_out(move |_, window, cx| {
+                            let _ = close.update(cx, |state, cx| state.close_anchored(window, cx));
+                        })
+                        .child(self.state),
+                ),
+        )
+        .with_priority(1)
+        .into_any_element()
     }
 }
 
