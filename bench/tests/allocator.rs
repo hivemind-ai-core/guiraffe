@@ -1721,3 +1721,205 @@ fn dashed_edges_repaint_without_extra_allocations() -> anyhow::Result<()> {
     );
     Ok(())
 }
+
+// Scope and Spectrum (0.3.2 #26, #27): fed from a shared buffer, only the trace repaints
+
+#[test]
+fn scope_and_spectrum_reductions_allocate_nothing_per_frame() -> anyhow::Result<()> {
+    use guiraffe_timeline::{
+        SampleBuffer, ScopeOptions, SpectrumOptions, Trigger, scope::ScopeColumns,
+        spectrum::SpectrumState,
+    };
+    // 48 kHz at 60 frames a second: 800 frames per block, a 4096-sample window.
+    let samples = SampleBuffer::new(2, 8192);
+    let block: Vec<f32> = (0..1600).map(|i| ((i as f32) * 0.01).sin()).collect();
+    let options = ScopeOptions::default()
+        .channels(2)
+        .window(4096)
+        .trigger(Trigger::RisingZero);
+    let mut columns = ScopeColumns::new();
+    let bins = SampleBuffer::new(1, 2049);
+    let magnitudes: Vec<f32> = (0..2049).map(|k| 1.0 / (k as f32 + 1.0)).collect();
+    let spectrum = SpectrumOptions::default();
+    let mut state = SpectrumState::new();
+    let frame = |columns: &mut ScopeColumns, state: &mut SpectrumState| {
+        samples.push_interleaved(&block);
+        columns.update(&samples, &options, 600, true);
+        bins.replace(&magnitudes);
+        state.advance(&bins, &spectrum, 1.0 / 60.0);
+        std::hint::black_box(state.fold(&spectrum, 600));
+    };
+    frame(&mut columns, &mut state);
+    let (_, counts) = count_allocations(|| {
+        for _ in 0..240 {
+            frame(&mut columns, &mut state);
+        }
+    })?;
+    assert_eq!(counts.allocations, 0, "four seconds of frames");
+    Ok(())
+}
+
+struct SignalWall {
+    child: gpui_kit::AnyView,
+    renders: std::rc::Rc<std::cell::Cell<usize>>,
+}
+impl gpui_kit::Render for SignalWall {
+    fn render(
+        &mut self,
+        _: &mut gpui_kit::Window,
+        _: &mut gpui_kit::Context<Self>,
+    ) -> impl gpui_kit::IntoElement {
+        use gpui_kit::{ParentElement, Styled};
+        self.renders.set(self.renders.get() + 1);
+        gpui_kit::div()
+            .w(gpui_kit::px(600.))
+            .h(gpui_kit::px(160.))
+            .child(self.child.clone())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Signal {
+    /// A scope over a window of this many samples.
+    Scope(usize),
+    /// A spectrum of this many bins.
+    Spectrum(usize),
+    /// One fed stereo meter, the reference.
+    Meter,
+}
+
+/// One idle and two fed frames of one signal view, after warm-up, and the parent's renders.
+fn signal_frames(
+    signal: Signal,
+) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
+    use gpui_kit::AppContext;
+    use guiraffe_components::{Level, Meter, MeterOptions};
+    use guiraffe_timeline::{SampleBuffer, Scope, ScopeOptions, Spectrum, SpectrumOptions};
+    let text = gpui_kit::platform::current_platform(true).text_system();
+    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+        text,
+        std::sync::Arc::new(gpui_kit::assets::Assets),
+        || Ok(None),
+    );
+    let renders = std::rc::Rc::new(std::cell::Cell::new(0));
+    let counter = renders.clone();
+    let mut buffer = None;
+    let mut meter = None;
+    let window = app.open_window(
+        gpui_kit::size(gpui_kit::px(800.), gpui_kit::px(400.)),
+        |_, cx| {
+            guiraffe_timeline::init(cx);
+            guiraffe_components::init(cx);
+            let child: gpui_kit::AnyView = match signal {
+                Signal::Scope(window) => {
+                    let b = SampleBuffer::new(1, window * 2);
+                    let view = Scope::new(&b, ScopeOptions::default().window(window), cx);
+                    buffer = Some(b);
+                    view.into()
+                }
+                Signal::Spectrum(bins) => {
+                    let b = SampleBuffer::new(1, bins);
+                    let view = Spectrum::new(&b, SpectrumOptions::default(), cx);
+                    buffer = Some(b);
+                    view.into()
+                }
+                Signal::Meter => {
+                    let view = Meter::new(MeterOptions::stereo(), cx);
+                    meter = Some(view.read(cx).feed());
+                    view.into()
+                }
+            };
+            cx.new(|_| SignalWall {
+                child,
+                renders: counter,
+            })
+        },
+    )?;
+    let block: Vec<f32> = (0..800).map(|i| ((i as f32) * 0.05).sin()).collect();
+    let bins: Vec<f32> = match signal {
+        Signal::Spectrum(n) => (0..n).map(|k| 1.0 / (k as f32 + 1.0)).collect(),
+        _ => Vec::new(),
+    };
+    let mut tick = 0u32;
+    let mut frame = |app: &mut gpui_kit::HeadlessAppContext, feed: bool| {
+        tick += 1;
+        app.update_window(window.into(), |_, w, cx| {
+            if feed {
+                if let Some(b) = &buffer {
+                    match signal {
+                        Signal::Spectrum(_) => b.replace(&bins),
+                        _ => b.push_interleaved(&block),
+                    }
+                    b.publish(cx);
+                }
+                if let Some(f) = &meter {
+                    let wobble = (tick % 24) as f32;
+                    f.set_stereo(
+                        Level::new(-30.0 + wobble, -36.0 + wobble),
+                        Level::new(-28.0 + wobble, -34.0),
+                    );
+                    f.publish(cx);
+                }
+            }
+            w.draw(cx).clear(cx)
+        })
+    };
+    for _ in 0..8 {
+        frame(&mut app, true)?;
+        app.run_until_parked();
+    }
+    let before = renders.get();
+    let (idle, idle_counts) = count_allocations(|| frame(&mut app, false))?;
+    idle?;
+    let (fed, fed_counts) = count_allocations(|| frame(&mut app, true))?;
+    fed?;
+    let (again, again_counts) = count_allocations(|| frame(&mut app, true))?;
+    again?;
+    Ok((
+        [idle_counts, fed_counts, again_counts],
+        renders.get() - before,
+    ))
+}
+
+#[test]
+fn a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs() -> anyhow::Result<()> {
+    let (meter, _) = signal_frames(Signal::Meter)?;
+    let (small, small_parent) = signal_frames(Signal::Scope(512))?;
+    let (large, large_parent) = signal_frames(Signal::Scope(4096))?;
+    let (spectrum, spectrum_parent) = signal_frames(Signal::Spectrum(2049))?;
+    eprintln!(
+        "signal frames: meter {meter:?}, scope 512 {small:?}, scope 4096 {large:?}, spectrum 2049 {spectrum:?}"
+    );
+    if gpui_kit::GPUI_FAST {
+        assert_eq!(
+            (small_parent, large_parent, spectrum_parent),
+            (0, 0, 0),
+            "the parent never renders"
+        );
+        assert_eq!(
+            (small[0].allocations, large[0].allocations),
+            (0, 0),
+            "an idle scope frame allocates nothing"
+        );
+        assert!(close(large[1].allocations, large[2].allocations));
+        assert!(
+            close(small[1].allocations, large[1].allocations),
+            "the window size costs no allocation"
+        );
+        // The per-view re-render cost of gpui-fast (KNOWN_ISSUES), and nothing per sample or
+        // per bin: within a fed meter's frame.
+        for (name, fed) in [("scope", large[1]), ("spectrum", spectrum[1])] {
+            assert!(
+                fed.allocations <= meter[1].allocations + 2,
+                "{name}: {} allocations, a meter {}",
+                fed.allocations,
+                meter[1].allocations
+            );
+        }
+    } else {
+        // Upstream redraws the window every frame (KNOWN_ISSUES); fed frames stay stable.
+        assert!(close(large[1].allocations, large[2].allocations));
+        assert!(close(spectrum[1].allocations, spectrum[2].allocations));
+    }
+    Ok(())
+}
