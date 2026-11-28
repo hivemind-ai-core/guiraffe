@@ -115,6 +115,31 @@ pub enum Primitive {
         text: String,
         ink: Ink,
     },
+    /// A bezier tangent handle: a line from the key at `anchor` to a grip at `at`. `active`
+    /// draws the grip larger (hovered or dragged). Hit-test grips with [`pick_handle`].
+    Handle {
+        anchor: (f64, f64),
+        at: (f64, f64),
+        ink: Ink,
+        active: bool,
+    },
+}
+
+/// Half the side of a handle grip, in pixels; [`HANDLE_GRIP_ACTIVE`] when active.
+pub const HANDLE_GRIP: f64 = 3.0;
+pub const HANDLE_GRIP_ACTIVE: f64 = 4.5;
+/// Pixel radius within which a press grabs a handle grip.
+pub const HANDLE_GRAB: f64 = 7.0;
+
+/// The handle grip nearest to `(x, y)` within [`HANDLE_GRAB`], as an index into `grips`.
+pub fn pick_handle(grips: impl IntoIterator<Item = (f64, f64)>, x: f64, y: f64) -> Option<usize> {
+    grips
+        .into_iter()
+        .enumerate()
+        .map(|(i, (gx, gy))| (i, (gx - x).hypot(gy - y)))
+        .filter(|(_, d)| *d <= HANDLE_GRAB)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(i, _)| i)
 }
 #[derive(Clone, Copy)]
 pub struct PlotContext {
@@ -490,59 +515,103 @@ impl PlotSurface {
                         })
                     },
                     move |b, commands, window, cx| {
-                        let at = |x: f64, y: f64| {
-                            point(b.origin.x + px(x as f32), b.origin.y + px(y as f32))
-                        };
-                        for command in commands {
-                            match command {
-                                Primitive::Line { from, to, ink } => {
-                                    let mut path = PathBuilder::stroke(px(1.));
-                                    path.move_to(at(from.0, from.1));
-                                    path.line_to(at(to.0, to.1));
-                                    if let Ok(path) = path.build() {
-                                        window.paint_path(path, ink.color(&theme, background));
-                                    }
-                                }
-                                Primitive::Rect { x, y, w, h, ink } => {
-                                    window.paint_quad(gpui_kit::fill(
-                                        gpui_kit::Bounds::new(
-                                            at(x, y),
-                                            size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
-                                        ),
-                                        ink.color(&theme, background),
-                                    ));
-                                }
-                                Primitive::Text { x, y, text, ink } => {
-                                    let color = ink.color(&theme, background);
-                                    let shaped = window.text_system().shape_line(
-                                        text.clone().into(),
-                                        px(11.),
-                                        &[gpui_kit::TextRun {
-                                            len: text.len(),
-                                            font: gpui_kit::Font::default(),
-                                            color,
-                                            background_color: None,
-                                            underline: None,
-                                            strikethrough: None,
-                                        }],
-                                        None,
-                                    );
-                                    let _ = shaped.paint(
-                                        at(x, y),
-                                        px(16.),
-                                        gpui_kit::TextAlign::Left,
-                                        None,
-                                        window,
-                                        cx,
-                                    );
-                                }
-                            }
-                        }
+                        paint(&commands, b, &theme, background, window, cx)
                     },
                 )
                 .size_full(),
             )
             .into_any_element()
+    }
+}
+
+/// Paint plot primitives in `bounds` (coordinates are relative to its origin), resolving
+/// inks against `background`. What [`PlotSurface::element`] runs; a view with its own canvas
+/// (handles over a graph) calls it in its paint pass.
+pub fn paint(
+    commands: &[Primitive],
+    bounds: Bounds<Pixels>,
+    theme: &GuiraffeTheme,
+    background: Rgb,
+    window: &mut gpui_kit::Window,
+    cx: &mut gpui_kit::App,
+) {
+    let at = |x: f64, y: f64| {
+        point(
+            bounds.origin.x + px(x as f32),
+            bounds.origin.y + px(y as f32),
+        )
+    };
+    let stroke = |window: &mut gpui_kit::Window, from: (f64, f64), to: (f64, f64), color| {
+        let mut path = PathBuilder::stroke(px(1.));
+        path.move_to(at(from.0, from.1));
+        path.line_to(at(to.0, to.1));
+        if let Ok(path) = path.build() {
+            window.paint_path(path, color);
+        }
+    };
+    for command in commands {
+        match command {
+            Primitive::Line { from, to, ink } => {
+                stroke(window, *from, *to, ink.color(theme, background));
+            }
+            Primitive::Rect { x, y, w, h, ink } => {
+                window.paint_quad(gpui_kit::fill(
+                    gpui_kit::Bounds::new(
+                        at(*x, *y),
+                        size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
+                    ),
+                    ink.color(theme, background),
+                ));
+            }
+            Primitive::Handle {
+                anchor,
+                at: grip,
+                ink,
+                active,
+            } => {
+                let color = ink.color(theme, background);
+                stroke(window, *anchor, *grip, color);
+                let r = if *active {
+                    HANDLE_GRIP_ACTIVE
+                } else {
+                    HANDLE_GRIP
+                };
+                window.paint_quad(
+                    gpui_kit::fill(
+                        gpui_kit::Bounds::new(
+                            at(grip.0 - r, grip.1 - r),
+                            size(px((2. * r) as f32), px((2. * r) as f32)),
+                        ),
+                        color,
+                    )
+                    .corner_radii(px(r as f32)),
+                );
+            }
+            Primitive::Text { x, y, text, ink } => {
+                let color = ink.color(theme, background);
+                let shaped = window.text_system().shape_line(
+                    text.clone().into(),
+                    px(11.),
+                    &[gpui_kit::TextRun {
+                        len: text.len(),
+                        font: gpui_kit::Font::default(),
+                        color,
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
+                    }],
+                    None,
+                );
+                let _ = shaped.paint(
+                    at(*x, *y),
+                    px(16.),
+                    gpui_kit::TextAlign::Left,
+                    None,
+                    window,
+                    cx,
+                );
+            }
+        }
     }
 }
 

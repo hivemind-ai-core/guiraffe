@@ -14,6 +14,11 @@
   [Stores and binding](docs/guides/stores.md).
 - `#[component(stateful)]`: components with their own state, registered on the action bus.
 - `Event::source` and `EventRecord::source`; `ActionBus::current_source`.
+- Timeline: `DopeCurves`, the dope sheet's graph mode over the sheet's store and selection
+  (host evaluator, per-channel value axes, bezier handles on every selected key, draw and
+  erase tools); `value_axis` (log and taper axes) on `CurveView`; `frame_keys`/`frame_time`;
+  `Primitive::Handle` on plot surfaces; `set_tab_navigation(false)` to keep Tab from the
+  root's focus traversal. New `DopeAction`s `MoveKeys`, `MoveHandle` and `DrawKeys`.
 
 ### Changed
 
