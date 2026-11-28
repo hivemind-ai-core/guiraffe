@@ -59,8 +59,8 @@ impl GuiraffeTheme {
             pressed: st(StateKind::Pressed),
             // The theme's selection token, when set, colours a selected pressable of the
             // primary (`color` unset); otherwise the primary's selected state as before.
-            selected: match (color, self.selected) {
-                (None, Some(_)) => {
+            selected: match (color, self.has_selected()) {
+                (None, true) => {
                     let sel = self.selected_colors(None);
                     StateColors {
                         foreground: sel.foreground,

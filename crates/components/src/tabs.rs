@@ -515,7 +515,7 @@ pub struct TabSelection {
 /// set, the primary underline and the raised neutral chip as before; with either, the
 /// contrast-checked [`GuiraffeTheme::selected_colors`] for the underline and the chip alike.
 pub fn tab_selection(theme: &GuiraffeTheme, color: Option<ColorName>) -> TabSelection {
-    if color.or(theme.selected).is_none() {
+    if color.is_none() && !theme.has_selected() {
         let s = theme.surfaces();
         return TabSelection {
             indicator: theme.variant(None, Variant::Filled).background,

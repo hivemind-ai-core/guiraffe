@@ -94,6 +94,30 @@ fn the_token_colours_every_selection_and_an_instance_overrides_tabs() {
     }
 }
 
+/// #201: an exact fill reaches every selection as is, with no token family set.
+#[test]
+fn an_exact_fill_colours_every_selection_as_is() {
+    let fill = ColorName::Orange.shade(5);
+    for scheme in [Scheme::Light, Scheme::Dark] {
+        let t = GuiraffeTheme {
+            scheme,
+            selected_exact: Some(fill),
+            ..Default::default()
+        };
+        let sel = t.selected_colors(None);
+        assert_eq!(sel.fill, fill);
+        let tabs = tab_selection(&t, None);
+        assert_eq!(
+            (tabs.indicator, tabs.chip, tabs.chip_label),
+            (fill, fill, sel.foreground)
+        );
+        assert_eq!(segment_selection(&t), (fill, sel.foreground));
+        // A per-instance colour on a row still wins.
+        let teal = tab_selection(&t, Some(ColorName::Teal));
+        assert!(ColorName::Teal.shades().contains(&teal.indicator));
+    }
+}
+
 #[test]
 fn semantic_button_variants_keep_their_colour() {
     for v in [

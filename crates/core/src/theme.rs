@@ -39,6 +39,11 @@ pub struct GuiraffeTheme {
     /// one of them as it is with the primary. Resolve it with
     /// [`selected_colors`](Self::selected_colors).
     pub selected: Option<ColorName>,
+    /// An exact selection fill, used as is: no contrast walk and no gray fallback, for a
+    /// host whose palette is already checked (its foreground is still picked to read at
+    /// 4.5:1). Beats [`selected`](Self::selected); a per-instance colour still beats it.
+    /// `None` (the default) leaves the token as above.
+    pub selected_exact: Option<Rgb>,
 }
 
 /// The fill of a selected or "on" element and the content on it, from
@@ -181,6 +186,7 @@ impl Default for GuiraffeTheme {
             surfaces_light: SurfaceShades::LIGHT,
             surfaces_dark: SurfaceShades::DARK,
             selected: None,
+            selected_exact: None,
         }
     }
 }
@@ -338,15 +344,45 @@ impl GuiraffeTheme {
         (fill, crate::variant::filled_foreground(color, fill))
     }
 
-    /// The selection colour of `color`, else of the theme's [`selected`](Self::selected)
-    /// token: the shade of that family nearest the theme's primary shade whose fill clears
-    /// 3:1 against every surface a selection sits on (body, surface, chrome, track) and
-    /// carries text at 4.5:1, searching away from the body (darker on light, lighter on
-    /// dark). A family with no such shade falls back to gray, then to the body text.
+    /// Whether the app set a selection colour: [`selected`](Self::selected) or
+    /// [`selected_exact`](Self::selected_exact).
+    pub fn has_selected(&self) -> bool {
+        self.selected.is_some() || self.selected_exact.is_some()
+    }
+
+    /// The surfaces a selection fill must clear 3:1 against
+    /// with their names: body, surface and chrome, where the Tabs underline and bar,
+    /// the "on" buttons and the controls holding a chip are drawn.
+    pub fn selected_grounds(&self) -> [(&'static str, Rgb); 3] {
+        let s = self.surfaces();
+        [
+            ("body", s.body),
+            ("surface", s.surface),
+            ("chrome", s.chrome),
+        ]
+    }
+
+    /// The selection colour of `color`, else the theme's
+    /// [`selected_exact`](Self::selected_exact) fill as is, else of its
+    /// [`selected`](Self::selected) token: the shade of that family nearest the theme's
+    /// primary shade whose fill clears 3:1 against the [`selected_grounds`](Self::selected_grounds)
+    /// (body, surface, chrome) and carries text at 4.5:1, searching away from the body (darker
+    /// on light, lighter on dark). A family with no such shade falls back to gray, then to
+    /// the body text.
     ///
-    /// With neither set, the primary's selected state as before (a theme that never sets
+    /// The track is not a ground: the segment and pill chips on it are told apart by their
+    /// label (4.5:1) and their shape, as the default raised chip is, which clears only the
+    /// surface step there.
+    ///
+    /// With none set, the primary's selected state as before (a theme that never sets
     /// the token paints exactly what it always did).
     pub fn selected_colors(&self, color: Option<ColorName>) -> SelectedColors {
+        if let (None, Some(fill)) = (color, self.selected_exact) {
+            return SelectedColors {
+                fill,
+                foreground: crate::variant::filled_foreground(ColorName::Gray, fill),
+            };
+        }
         let Some(family) = color.or(self.selected) else {
             let c = self.state(
                 crate::state::StateKind::Selected,
@@ -358,8 +394,7 @@ impl GuiraffeTheme {
                 foreground: c.foreground,
             };
         };
-        let s = self.surfaces();
-        let grounds = [s.body, s.surface, s.chrome, s.track];
+        let grounds = self.selected_grounds().map(|(_, g)| g);
         let base = match self.scheme {
             Scheme::Light => self.primary_shade_light,
             Scheme::Dark => self.primary_shade_dark,
@@ -394,9 +429,12 @@ impl GuiraffeTheme {
                     },
                 )
             })
-            .unwrap_or(SelectedColors {
-                fill: s.text,
-                foreground: s.body,
+            .unwrap_or_else(|| {
+                let s = self.surfaces();
+                SelectedColors {
+                    fill: s.text,
+                    foreground: s.body,
+                }
             })
     }
 
@@ -452,6 +490,7 @@ static DEFAULT: GuiraffeTheme = GuiraffeTheme {
     surfaces_light: SurfaceShades::LIGHT,
     surfaces_dark: SurfaceShades::DARK,
     selected: None,
+    selected_exact: None,
 };
 
 /// Install `theme` and push its primary color, radius and scheme into Controls' theme so

@@ -552,7 +552,7 @@ pub fn takes_selected_color(variant: ButtonVariant) -> bool {
 /// with a raw Kit `Button::selected(true)` can pass its variant through it too.
 pub fn selected_variant(variant: ButtonVariant, cx: &App) -> ButtonVariant {
     let theme = guiraffe_core::GuiraffeTheme::global(cx);
-    if theme.selected.is_none() || !takes_selected_color(variant) {
+    if !theme.has_selected() || !takes_selected_color(variant) {
         return variant;
     }
     let sel = theme.selected_colors(None);
