@@ -58,7 +58,7 @@ pub mod ruler_view;
 pub mod scope;
 pub mod signal;
 pub mod spectrum;
-pub use ruler_view::{RulerEvent, TimeRuler};
+pub use ruler_view::{LocatorEvent, LocatorGesture, RulerEvent, TimeRuler};
 pub mod tracks_model;
 pub mod tracks_view;
 

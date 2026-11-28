@@ -283,12 +283,23 @@ fn time_ruler(window: &mut Window, cx: &mut App) -> AnyView {
         name: "Verse".into(),
         time: 4.,
     });
+    model.apply(RulerAction::AddLocator {
+        id: LocatorId(2),
+        name: "Chorus".into(),
+        time: 20.,
+    });
+    model.apply(RulerAction::RecolorLocator {
+        id: LocatorId(2),
+        color: Some(ColorName::Grape),
+    });
     model.apply(RulerAction::SetRange { range: 8.0..16.0 });
     let store = ruler_store(model, 100, cx);
     let ruler = TimeRuler::new(store, Axis::new(0., 32., 640.), cx);
+    ruler.update(cx, |r, cx| r.set_loop_toggle(true, cx));
     TimeRuler::register(&ruler, "showcase.time-ruler", window, cx);
     let log = EventLog::new(cx);
     EventLog::watch::<RulerEvent, _>(&log, &ruler, cx);
+    EventLog::watch::<LocatorEvent, _>(&log, &ruler, cx);
     hold(ruler, "Loop and locators", 24., log, cx)
 }
 
