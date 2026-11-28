@@ -196,6 +196,9 @@ impl Interaction {
             .as_ref()
             .and_then(|g| g.preview(id, self.editor.graph(), self.grid))
     }
+    /// The connectable port of `kind` under world point `at`, topmost node first. A
+    /// [`display_only`](guiraffe_flow_core::Handle::display_only) port is never picked, so it
+    /// starts no connection and takes no drop.
     pub fn handle_at(&mut self, at: Point, kind: HandleKind) -> Option<Endpoint> {
         // Keep tiny handles easy to pick while covering the full visible dot at high zoom.
         let radius = (9. / self.viewport.zoom).max(crate::HANDLE_RADIUS);
@@ -216,11 +219,9 @@ impl Interaction {
                 origin: self.preview(*id).unwrap_or(node.pos),
                 size: node.size,
             };
-            if let Some(h) = node
-                .handles
-                .iter()
-                .find(|h| h.kind == kind && h.position(rect).distance(at) <= radius)
-            {
+            if let Some(h) = node.handles.iter().find(|h| {
+                h.kind == kind && h.connectable() && h.position(rect).distance(at) <= radius
+            }) {
                 return Some(Endpoint::new(*id, h.id.clone()));
             }
         }

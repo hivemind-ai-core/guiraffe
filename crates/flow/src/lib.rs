@@ -211,6 +211,10 @@ pub struct PortAnchor {
     pub side: core::Side,
     /// Whether the position lies on the canvas.
     pub visible: bool,
+    /// Whether the port takes connections: false for a
+    /// [`display_only`](core::Handle::display_only) port. Hosts hit-testing their own cable
+    /// drops skip ports that are not connectable.
+    pub connectable: bool,
 }
 struct Stamp {
     scene: std::sync::Arc<core::Scene>,
@@ -414,6 +418,7 @@ impl FlowViewport {
             position,
             side: handle.side,
             visible: frame.bounds.contains(&position),
+            connectable: handle.connectable(),
         })
     }
 

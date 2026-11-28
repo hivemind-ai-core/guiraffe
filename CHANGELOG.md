@@ -4,6 +4,11 @@
 
 ### Added
 
+- Flow display-only ports (#197): `Handle::display_only(true)` draws a port muted, keeps its
+  tooltip and refuses connection gestures, drops and `validate_connection`
+  (`FlowError::DisplayOnlyPort`). `Graph::open_inputs` / `Scene::open_inputs` list the open
+  inputs, never display-only ones; `PortAnchor::connectable`.
+
 - `KnobControl` and `NumberFieldControl`, and `mapping::{ValueMapping, ValueMap}`, a value mapping
   (linear/log/exp, units, typed parsing) shared with `SliderControl`. See
   [Parameters](docs/guides/parameters.md).

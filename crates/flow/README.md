@@ -126,6 +126,12 @@ scheme to keep 3:1 against the canvas, so typed edges and ports stay distinct in
 - `Handle::color`, `Handle::ring` (`PortRing::Dot`, or `Ring`: hollow until connected or
   hovered, then filled) and `Handle::tooltip`. A ring keeps the dot's hit target and anchor.
   Connection state is shown for a node's first 64 ports.
+- `Handle::display_only(true)` (#197): a port shown but not connectable, such as an implicit
+  input the host drives itself. It is drawn as a hollow ring in the theme's dimmed colour, keeps
+  its tooltip, starts no connection gesture, takes no drop, and `Graph::validate_connection`
+  refuses it (`FlowError::DisplayOnlyPort`). It is never an open input
+  (`Graph::open_inputs`, `Scene::open_inputs`), and `PortAnchor::connectable` is false for it,
+  for hosts hit-testing their own cable drops. Edges already on it are kept.
 - `Node::frame`: `NodeFrame::Rounded` (default), `Pill`, or `None`, for a renderer that draws the
   whole node; with `None` the renderer shows selection itself (`Node::selected`).
 - `Graph::hide_markers` draws no edge markers, for graphs whose direction is plain from their
