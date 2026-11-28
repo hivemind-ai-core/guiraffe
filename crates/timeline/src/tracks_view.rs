@@ -162,6 +162,24 @@ pub struct ClipPointer {
     pub axis: Axis,
 }
 
+/// A cross-track drop under the pointer, as the host's drop filter sees it (see
+/// [`TracksView::set_drop_filter`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClipDrop {
+    /// The dragged clip, on its own track.
+    pub clip: ClipRef,
+    /// The track under the pointer.
+    pub track: TrackId,
+    /// Where the clip would start there.
+    pub start: f64,
+    /// Whether the drop copies (Alt or Ctrl held) rather than moves.
+    pub copy: bool,
+}
+
+/// The host's verdict on a cross-track drop: `true` allows it. It runs on every pointer
+/// move that changes track, so keep it cheap.
+pub type DropFilter = Rc<dyn Fn(&ClipDrop, &App) -> bool>;
+
 /// First refusal on pointer events inside a clip: the interaction counterpart of
 /// [`ClipPainter`], set with [`TracksView::set_clip_content_handler`].
 ///
@@ -380,6 +398,10 @@ pub struct TracksView {
     resizable: bool,
     /// Clip drags may change track (and copy with Alt or Ctrl).
     cross_track: bool,
+    drop_filter: Option<DropFilter>,
+    /// The cross-track drop under the pointer, when it would be refused (by the host's
+    /// filter or because the clip does not fit there).
+    refused: Option<ClipDrop>,
     header: HeaderMode,
     painter: Option<Rc<dyn ClipPainter>>,
     /// Reused between paints, so the painter can run without borrowing the view.
@@ -511,6 +533,8 @@ impl TracksView {
                 editable: true,
                 resizable: false,
                 cross_track: false,
+                drop_filter: None,
+                refused: None,
                 header: HeaderMode::Default,
                 painter: None,
                 paint_jobs: Rc::default(),
@@ -887,12 +911,30 @@ impl TracksView {
     /// Let a clip drag change track: dropping it on another row moves it there, and holding
     /// Alt or Ctrl during the drag copies it (onto its own track too). The drop commits one
     /// [`TracksAction::TransferClip`] and emits [`TracksEvent::ClipTransferred`]; a drop
-    /// where the clip would overlap another commits nothing. Off by default.
+    /// where the clip would overlap another commits nothing. Off by default. The host can
+    /// refuse tracks with [`TracksView::set_drop_filter`].
     pub fn set_cross_track_drag(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.cross_track != on {
             self.cross_track = on;
             cx.notify();
         }
+    }
+
+    /// Let the host refuse cross-track drops: `filter` sees each drop target while the drag
+    /// is over it (the clip, the track under the pointer, the start and whether it copies)
+    /// and returns whether it is allowed. A refused target shows a not-allowed cursor, no
+    /// preview, and a release there commits nothing. A drop where the clip would overlap
+    /// another is refused the same way. Moves within the clip's own track are not filtered.
+    /// The filter gates pointer drags only: actions sent through the bus or
+    /// [`TracksView::perform`] are the host's own.
+    pub fn set_drop_filter(&mut self, filter: Option<DropFilter>, cx: &mut Context<Self>) {
+        self.drop_filter = filter;
+        cx.notify();
+    }
+
+    /// The cross-track drop under the pointer, when the active drag would be refused there.
+    pub fn refused_drop(&self) -> Option<ClipDrop> {
+        self.refused
     }
 
     /// Vertical scroll offset of the rows.
@@ -1048,6 +1090,7 @@ impl TracksView {
                 .map(|(index, _)| row.track.clips()[index].id)
         });
         self.preview = None;
+        self.refused = None;
         self.drag = self.grab(track, x, cx).map(|(clip, grab)| Drag::Clip {
             clip: ClipRef::new(id, clip),
             grab,
@@ -1198,14 +1241,35 @@ impl TracksView {
                 height: crate::tracks_model::clamp_height(from_h + (y - from_y)),
             },
         };
-        let mut probe = self.model(cx).clone();
-        let next = probe.apply(action.clone()).map(|_| action);
-        if next != self.preview {
-            self.preview = next;
-            true
-        } else {
-            false
-        }
+        let drop = match action {
+            TracksAction::TransferClip {
+                clip,
+                track,
+                start,
+                copy,
+            } => Some(ClipDrop {
+                clip,
+                track,
+                start,
+                copy,
+            }),
+            _ => None,
+        };
+        let allowed = match (drop, &self.drop_filter) {
+            (Some(drop), Some(filter)) => filter(&drop, cx),
+            _ => true,
+        };
+        let next = allowed
+            .then(|| {
+                let mut probe = self.model(cx).clone();
+                probe.apply(action.clone()).map(|_| action)
+            })
+            .flatten();
+        let refused = drop.filter(|_| next.is_none());
+        let changed = next != self.preview || refused != self.refused;
+        self.preview = next;
+        self.refused = refused;
+        changed
     }
 
     /// Continue the active clip drag to body-local pixel `x` (the change shows as a
@@ -1226,6 +1290,7 @@ impl TracksView {
     /// End the drag, taking the action to commit.
     fn take_commit(&mut self) -> Option<TracksAction> {
         self.drag = None;
+        self.refused = None;
         self.preview.take()
     }
 
@@ -1234,6 +1299,7 @@ impl TracksView {
         self.marquee = None;
         self.drag = None;
         self.preview = None;
+        self.refused = None;
     }
 
     /// End the drag and commit its change (one action).
@@ -1324,6 +1390,19 @@ impl TracksView {
                 track, start, copy, ..
             }) => Some((track, start, copy)),
             _ => None,
+        }
+    }
+
+    /// The body's cursor: the row resize, a refused drop, or the grab under the pointer.
+    fn cursor(&self) -> gpui_kit::CursorStyle {
+        match self.drag {
+            Some(Drag::Resize { .. }) => gpui_kit::CursorStyle::ResizeUpDown,
+            _ if self.hover_resize => gpui_kit::CursorStyle::ResizeUpDown,
+            Some(Drag::Clip { .. }) if self.refused.is_some() => {
+                gpui_kit::CursorStyle::OperationNotAllowed
+            }
+            Some(Drag::Clip { grab, .. }) => crate::edit::cursor_for(Some(grab)),
+            None => crate::edit::cursor_for(self.hover),
         }
     }
 
@@ -1912,14 +1991,7 @@ impl Render for TracksView {
         let body = this.body.clone();
         let owner = cx.entity_id();
         let header_w = this.header.width();
-        let cursor = if this.hover_resize || matches!(this.drag, Some(Drag::Resize { .. })) {
-            gpui_kit::CursorStyle::ResizeUpDown
-        } else {
-            crate::edit::cursor_for(match this.drag {
-                Some(Drag::Clip { grab, .. }) => Some(grab),
-                _ => this.hover,
-            })
-        };
+        let cursor = this.cursor();
         let on = |view: &WeakEntity<Self>,
                   f: fn(&mut Self, &mut Context<Self>) -> Option<TracksAction>| {
             let view = view.clone();
@@ -2412,6 +2484,62 @@ mod tests {
                 },
                 TracksEvent::Seek(4.0),
             ]
+        );
+    }
+
+    #[test]
+    fn a_refused_cross_track_drop_shows_not_allowed_and_commits_nothing() {
+        let cx = gpui_kit::TestAppContext::single();
+        let tracks = vec![("A".into(), track()), ("B".into(), Track::default())];
+        let view = cx.update(|cx| TracksView::new(tracks, TimeFormat::Seconds, 10.0, cx));
+        let seen = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let log = seen.clone();
+        let filter: DropFilter = Rc::new(move |drop: &ClipDrop, _: &App| {
+            log.borrow_mut().push(*drop);
+            drop.copy
+        });
+        view.update(&mut cx.clone(), |v, cx| {
+            v.set_cross_track_drag(true, cx);
+            v.set_drop_filter(Some(filter), cx);
+            let x = |v: &TracksView, t: f64| v.axis().x(t);
+            assert!(v.press(0, x(v, 2.0), cx));
+            assert_eq!(v.cursor(), gpui_kit::CursorStyle::OpenHand);
+            // Over track B (rows are 40 px): the filter refuses moves there.
+            assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, false)), cx));
+            let refused = ClipDrop {
+                clip: ClipRef::new(0, 1),
+                track: TrackId(1),
+                start: 2.0,
+                copy: false,
+            };
+            assert_eq!(v.refused_drop(), Some(refused));
+            assert_eq!(v.transfer_preview(), None, "no preview on a refused track");
+            assert_eq!(v.cursor(), gpui_kit::CursorStyle::OperationNotAllowed);
+            assert!(!v.drag_preview_at(x(v, 3.0), 61.0, Some((61.0, false)), cx));
+            // Back on its own track the move previews again and is not filtered.
+            let calls = seen.borrow().len();
+            assert!(v.drag_preview_at(x(v, 3.0), 20.0, Some((20.0, false)), cx));
+            assert_eq!((v.refused_drop(), seen.borrow().len()), (None, calls));
+            assert_eq!(v.cursor(), gpui_kit::CursorStyle::OpenHand);
+            // A copy is allowed: the preview follows the pointer to B live.
+            assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, true)), cx));
+            assert_eq!(v.transfer_preview(), Some((TrackId(1), 2.0, true)));
+            // Back to the refused move, then release: nothing is committed.
+            assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, false)), cx));
+            v.release(cx);
+            assert_eq!(v.refused_drop(), None);
+            assert_eq!(v.cursor(), gpui_kit::CursorStyle::Arrow);
+            assert_eq!(v.tracks(cx)[0].track.clips().len(), 2);
+            assert!(v.tracks(cx)[1].track.clips().is_empty());
+        });
+        assert_eq!(
+            seen.borrow().first(),
+            Some(&ClipDrop {
+                clip: ClipRef::new(0, 1),
+                track: TrackId(1),
+                start: 2.0,
+                copy: false,
+            })
         );
     }
 

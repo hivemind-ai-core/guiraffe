@@ -90,12 +90,14 @@ impl Track {
                 .all(|c| end <= c.start + 1e-12 || start >= c.end() - 1e-12)
     }
 
-    /// Insert a clip with a source offset (a moved or copied clip) if it fits; returns its
-    /// new id.
+    /// Insert a clip with a source offset (how far into its media it starts) if it fits;
+    /// returns its new id. A negative offset is clamped to 0. A left-edge trim can extend the
+    /// clip back by up to its offset (see [`Track::trim`]).
     pub fn insert_span(&mut self, start: f64, len: f64, source_offset: f64) -> Option<u32> {
         if !source_offset.is_finite() {
             return None;
         }
+        let source_offset = source_offset.max(0.0);
         let end = start + len;
         if !(start.is_finite() && end.is_finite()) || len < MIN_LEN || end <= start {
             return None;
@@ -127,6 +129,25 @@ impl Track {
         Some(self.next_id)
     }
 
+    /// Set how far into its media clip `id` starts (clamped to 0 and up), so a trimmed
+    /// start can be extended back out to the media start. Returns whether it changed;
+    /// a missing clip or a non-finite offset changes nothing.
+    pub fn set_source_offset(&mut self, id: u32, offset: f64) -> bool {
+        let Some(i) = self.find(id) else { return false };
+        if !offset.is_finite() {
+            return false;
+        }
+        let offset = offset.max(0.0);
+        let Some(clip) = self.clips.get_mut(i) else {
+            return false;
+        };
+        if clip.source_offset == offset {
+            return false;
+        }
+        clip.source_offset = offset;
+        true
+    }
+
     /// The clip with this id.
     pub fn clip(&self, id: u32) -> Option<&Clip> {
         self.find(id).map(|i| &self.clips[i])
@@ -138,7 +159,8 @@ impl Track {
     }
 
     /// Trim an edge to time `t`, clamped to neighbours and a minimum length. Trimming the
-    /// start also advances the source offset so the content stays in place. The end has no
+    /// start also advances the source offset so the content stays in place; extending it
+    /// back stops at the media start (the offset reaches 0) and at time 0. The end has no
     /// content limit: a clip's length is the host's data, so an end trim may extend past
     /// its media (only the next clip stops it).
     pub fn trim(&mut self, id: u32, edge: Edge, t: f64) -> bool {
@@ -185,9 +207,11 @@ impl Track {
         match edge {
             Edge::Start => {
                 let end = c.end();
+                // A clip placed before time 0 is not pulled forward by the time-0 stop.
                 let s = t
                     .max(lo)
-                    .max(end - c.len - c.source_offset)
+                    .max(c.start - c.source_offset)
+                    .max(c.start.min(0.0))
                     .min(end - MIN_LEN);
                 c.source_offset += s - c.start;
                 c.len = end - s;
@@ -285,6 +309,46 @@ mod tests {
         assert!(!t.move_clip(a, 10.0), "boxed in by b: no change");
         assert_eq!(t.clips()[0].start, 0.0, "cannot jump over b");
         assert!(t.is_valid());
+    }
+
+    #[test]
+    fn a_host_source_offset_lets_the_start_extend_back_to_the_media_start_and_time_zero() {
+        let mut t = Track::default();
+        let a = t.insert(0.0, 1.0).unwrap_or(0);
+        let b = t.insert(10.0, 2.0).unwrap_or(0);
+        assert!(
+            !t.trim(b, Edge::Start, 8.0),
+            "no offset: the start cannot extend"
+        );
+        assert!(t.set_source_offset(b, 3.0));
+        assert!(!t.set_source_offset(b, 3.0), "unchanged");
+        assert!(!t.set_source_offset(b, f64::NAN) && !t.set_source_offset(99, 1.0));
+        assert!(t.trim(b, Edge::Start, 8.0));
+        let c = t.clips()[1];
+        assert_eq!((c.start, c.len, c.source_offset), (8.0, 4.0, 1.0));
+        assert!(t.trim(b, Edge::Start, 0.0));
+        let c = t.clips()[1];
+        assert_eq!(
+            (c.start, c.len, c.source_offset),
+            (7.0, 5.0, 0.0),
+            "stops at the media start"
+        );
+        // A negative offset clamps to 0; a long offset stops at time 0 (and at neighbours).
+        assert!(!t.set_source_offset(a, -4.0) && t.clips()[0].source_offset == 0.0);
+        assert!(t.remove(a).is_some());
+        assert!(t.set_source_offset(b, 20.0));
+        assert!(t.trim(b, Edge::Start, -5.0));
+        let c = t.clips()[0];
+        assert_eq!((c.start, c.len, c.source_offset), (0.0, 12.0, 13.0));
+        let d = t.insert_span(20.0, 1.0, -2.0).unwrap_or(0);
+        assert_eq!(t.clip(d).map(|c| c.source_offset), Some(0.0));
+        // A clip the host placed before 0 is neither pulled forward nor extended further.
+        let mut early = Track::default();
+        let e = early.insert_span(-2.0, 4.0, 1.0).unwrap_or(0);
+        assert!(!early.trim(e, Edge::Start, -10.0));
+        assert!(early.trim(e, Edge::Start, -1.0));
+        assert_eq!(early.clips()[0].start, -1.0);
+        assert!(t.is_valid() && early.is_valid());
     }
 
     #[test]
