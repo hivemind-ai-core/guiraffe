@@ -18,6 +18,13 @@ pub fn entries() -> Vec<Entry> {
     vec![
         Entry {
             krate: "timeline",
+            name: "Loop and locator ruler",
+            summary: "Drag a loop, resize either edge, or move a named locator on a musical timeline.",
+            covers: &["TimeRuler"],
+            demo: time_ruler,
+        },
+        Entry {
+            krate: "timeline",
             name: "Event timeline · Git history",
             summary: "Follow a release from branch to merge, with tags and multiple events at the same position.",
             covers: &["EventTimeline", "EventTimelineState"],
@@ -90,6 +97,27 @@ fn hold<V: Render>(
     cx: &mut App,
 ) -> AnyView {
     cx.new(|_| Holder(e, label, h, log)).into()
+}
+
+fn time_ruler(window: &mut Window, cx: &mut App) -> AnyView {
+    use ruler_model::{LocatorId, RulerAction, RulerModel, ruler_store};
+    let format = TimeFormat::Musical {
+        ticks_per_beat: 480,
+        beats_per_bar: 4,
+    };
+    let mut model = RulerModel::new(0.0..32.0, format);
+    model.apply(RulerAction::AddLocator {
+        id: LocatorId(1),
+        name: "Verse".into(),
+        time: 4.,
+    });
+    model.apply(RulerAction::SetRange { range: 8.0..16.0 });
+    let store = ruler_store(model, 100, cx);
+    let ruler = TimeRuler::new(store, Axis::new(0., 32., 640.), cx);
+    TimeRuler::register(&ruler, "showcase.time-ruler", window, cx);
+    let log = EventLog::new(cx);
+    EventLog::watch::<RulerEvent, _>(&log, &ruler, cx);
+    hold(ruler, "Loop and locators", 24., log, cx)
 }
 
 const DAY: f64 = 86_400.0;

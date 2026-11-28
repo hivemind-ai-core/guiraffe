@@ -75,6 +75,84 @@ fn drag(
     vcx.simulate_mouse_up(b, MouseButton::Left, Default::default());
     vcx.run_until_parked();
 }
+#[gpui_kit::test]
+fn ruler_drags_commit_one_undo_step(cx: &mut TestAppContext) {
+    use guiraffe_state::UndoEvent;
+    use guiraffe_timeline::ruler_model::*;
+    let store = cx.update(|cx| ruler_store(RulerModel::new(0.0..16., TimeFormat::Seconds), 8, cx));
+    let (ruler, _, vcx) = mount(cx, |cx| {
+        TimeRuler::new(store.clone(), Axis::new(0., 16., 800.), cx)
+    });
+    let count = Rc::new(Cell::new(0));
+    let observed = count.clone();
+    let _sub = vcx.update(|window, cx| {
+        TimeRuler::register(&ruler, "test.ruler", window, cx);
+        cx.subscribe(&ruler, move |_, event: &RulerEvent, _| {
+            assert_eq!(event.source, guiraffe_core::protocol::Source::Pointer);
+            observed.set(observed.get() + 1);
+        })
+    });
+    let b = vcx.debug_bounds("time-ruler").expect("mounted ruler");
+    let p = |x| point(b.origin.x + px(x), b.origin.y + px(12.));
+    drag(vcx, p(50.), p(200.));
+    vcx.update(|_, cx| {
+        assert_eq!(store.state(cx).loop_range, Some(1.0..4.0));
+        store.dispatch_now(UndoEvent, cx);
+        assert!(store.state(cx).loop_range.is_none());
+        assert!(!store.can_undo(cx));
+        store.dispatch_now(SetRuler(RulerAction::SetRange { range: 1.0..4.0 }), cx);
+        store.dispatch_now(
+            SetRuler(RulerAction::AddLocator {
+                id: LocatorId(9),
+                name: "A".into(),
+                time: 6.,
+            }),
+            cx,
+        );
+    });
+    assert_eq!(count.get(), 1);
+    drag(vcx, p(200.), p(250.));
+    vcx.update(|_, cx| {
+        assert_eq!(store.state(cx).loop_range, Some(1.0..5.0));
+        store.dispatch_now(UndoEvent, cx);
+        assert_eq!(store.state(cx).loop_range, Some(1.0..4.0));
+        assert!(!store.can_undo(cx));
+    });
+    drag(vcx, p(300.), p(350.));
+    vcx.update(|_, cx| {
+        assert_eq!(store.state(cx).locators[&LocatorId(9)].time, 7.);
+        store.dispatch_now(UndoEvent, cx);
+        assert_eq!(store.state(cx).locators[&LocatorId(9)].time, 6.);
+        assert!(!store.can_undo(cx));
+    });
+    assert_eq!(count.get(), 3);
+    drop(_sub);
+    vcx.update(|window, cx| {
+        use guiraffe_core::protocol::{Action, ActionBus, ControlId, Source};
+        let id = ControlId::lookup("test.ruler/locators/9", cx).expect("locator target");
+        assert_eq!(
+            ActionBus::query(id, window, cx)
+                .expect("registered locator snapshot")
+                .label
+                .as_deref(),
+            Some("A")
+        );
+        ActionBus::dispatch(
+            id,
+            &Action {
+                name: "set_value".into(),
+                payload: 8.0.into(),
+            },
+            Source::Mcp,
+            window,
+            cx,
+        )
+        .expect("locator accepts a finite time");
+        assert_eq!(store.state(cx).locators[&LocatorId(9)].time, 8.);
+        assert!(ControlId::lookup("test.ruler/range", cx).is_some());
+    });
+}
+
 fn dope(cx: &mut App) -> Entity<DopeSheet> {
     DopeSheet::new(
         vec![Channel::group(

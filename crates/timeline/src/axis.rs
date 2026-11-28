@@ -11,6 +11,12 @@ pub enum TimeFormat {
     Frames(f64),
     /// Calendar days (time in seconds since the epoch, UTC).
     Days,
+    /// Time is measured in beats. The host converts between beats and seconds at its tempo.
+    /// Zero resolution or meter is treated as one.
+    Musical {
+        ticks_per_beat: u32,
+        beats_per_bar: u32,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -114,6 +120,30 @@ impl Axis {
                 let frames = (target * fps).max(1.0);
                 nice_125(frames) / fps
             }
+            TimeFormat::Musical {
+                ticks_per_beat,
+                beats_per_bar,
+            } => {
+                let bar = f64::from(beats_per_bar.max(1));
+                if target > 1.0 {
+                    return bar * nice_125((target / bar).max(1.0));
+                }
+                let mut ticks = ticks_per_beat.max(1);
+                let mut step = 1.0;
+                while ticks > 1 {
+                    let divisor = [2, 3, 5]
+                        .into_iter()
+                        .find(|d| ticks.is_multiple_of(*d))
+                        .unwrap_or(ticks);
+                    let subdivision = step / f64::from(divisor);
+                    if subdivision < target {
+                        break;
+                    }
+                    ticks /= divisor;
+                    step = subdivision;
+                }
+                step
+            }
             TimeFormat::Days => {
                 const DAY: f64 = 86_400.0;
                 [
@@ -213,6 +243,22 @@ pub fn snap(t: f64, grid: Option<f64>, targets: &[f64], threshold: f64) -> (f64,
 pub fn label(t: f64, format: TimeFormat) -> String {
     match format {
         TimeFormat::Frames(fps) if fps > 0.0 => format!("{}", (t * fps).round() as i64),
+        TimeFormat::Musical {
+            ticks_per_beat,
+            beats_per_bar,
+        } => {
+            let resolution = i128::from(ticks_per_beat.max(1));
+            let meter = i128::from(beats_per_bar.max(1));
+            let ticks = (t * resolution as f64).round() as i64;
+            let ticks = i128::from(ticks);
+            let beat = ticks.div_euclid(resolution);
+            format!(
+                "{}:{}:{}",
+                beat.div_euclid(meter) + 1,
+                beat.rem_euclid(meter) + 1,
+                ticks.rem_euclid(resolution)
+            )
+        }
         TimeFormat::Days => {
             let days = (t / 86_400.0).floor() as i64;
             let (y, m, d) = civil_from_days(days);
@@ -346,6 +392,40 @@ mod tests {
         );
         assert_eq!(snap(1.3, Some(0.5), &[], 0.1), (1.3, false));
         assert_eq!(snap(2.0, None, &[], 1.0), (2.0, false));
+    }
+
+    #[test]
+    fn musical_labels_and_spacing() {
+        for ticks in [480, 960] {
+            for meter in [4, 7] {
+                let format = TimeFormat::Musical {
+                    ticks_per_beat: ticks,
+                    beats_per_bar: meter,
+                };
+                assert_eq!(label(0., format), "1:1:0");
+                assert_eq!(label(3.5, format), format!("1:4:{}", ticks / 2));
+                assert_eq!(
+                    label(1000., format),
+                    format!("{}:{}:0", 1000 / meter + 1, 1000 % meter + 1)
+                );
+                for (span, step) in [(0.25, 0.25), (1., 1.), (3., f64::from(meter))] {
+                    assert_eq!(Axis::new(0., span, 100.).tick_step(100., format), step);
+                }
+                let t = 3.0 + 1. / f64::from(ticks);
+                assert_eq!(
+                    crate::channels::snap_time(t + 0.1 / f64::from(ticks), format),
+                    t
+                );
+            }
+        }
+    }
+    proptest::proptest! {
+        #[test]
+        fn musical_labels_sort_by_position(a in -1000.0..1000f64, delta in 0.0..200f64) {
+            let parse = |t| label(t,TimeFormat::Musical {ticks_per_beat:480,beats_per_bar:7})
+                .split(':').map(|n|n.parse::<i64>().expect("numeric musical coordinate")).collect::<Vec<_>>();
+            proptest::prop_assert!(parse(a)<=parse(a+delta));
+        }
     }
 
     #[test]

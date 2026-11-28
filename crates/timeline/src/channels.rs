@@ -180,6 +180,10 @@ impl Channel {
 }
 pub fn snap_time(t: f64, format: TimeFormat) -> f64 {
     match format {
+        TimeFormat::Musical { ticks_per_beat, .. } => {
+            let resolution = f64::from(ticks_per_beat.max(1));
+            (t * resolution).round() / resolution
+        }
         TimeFormat::Frames(fps) if fps.is_finite() && fps > 0. => (t * fps).round() / fps,
         _ => t,
     }

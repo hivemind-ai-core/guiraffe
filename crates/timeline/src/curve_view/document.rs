@@ -123,6 +123,7 @@ enum Fit {
 
 #[derive(IntoElement)]
 struct CurveDocument {
+    format: crate::TimeFormat,
     key: ElementId,
     curves: Value,
     bounds: [f64; 4],
@@ -144,6 +145,7 @@ impl CurveDocument {
         };
         let selection = node.prop(8);
         Self {
+            format: crate::document_time_format(node, 10, 11, 12),
             key: node.state_id(),
             curves: node.prop(0).clone(),
             bounds: [number(1, 0.), number(2, 10.), number(3, 0.), number(4, 1.)],
@@ -169,6 +171,7 @@ impl CurveDocument {
 }
 
 struct CurveDocumentState {
+    format: crate::TimeFormat,
     view: Entity<CurveView>,
     curves: Value,
     bounds: [f64; 4],
@@ -223,6 +226,7 @@ impl RenderOnce for CurveDocument {
                 },
             );
             CurveDocumentState {
+                format: crate::TimeFormat::Seconds,
                 view,
                 curves: self.curves.clone(),
                 bounds: self.bounds,
@@ -235,6 +239,14 @@ impl RenderOnce for CurveDocument {
         state.update(cx, |state, cx| {
             state.handlers = self.handlers;
             state.view.update(cx, |view, cx| {
+                if state.format != self.format {
+                    state.format = self.format;
+                    let mut surface = crate::PlotSurface::timeline(view.surface.axis, self.format);
+                    surface.range = view.surface.range;
+                    surface.surface = view.surface.surface;
+                    view.surface = surface;
+                    cx.notify();
+                }
                 let curves_changed = state.curves != self.curves;
                 if curves_changed {
                     state.curves = self.curves;

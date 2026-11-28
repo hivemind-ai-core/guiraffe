@@ -191,7 +191,13 @@ impl Layer for Gridlines {
         if self.x {
             let major = p.x.tick_step(90., self.format);
             let calendar = matches!(self.format, TimeFormat::Days) && major >= 30. * 86_400.;
-            let step = if self.minor { major / 5. } else { major };
+            let step = if !self.minor {
+                major
+            } else if matches!(self.format, TimeFormat::Musical { .. }) {
+                p.x.tick_step(18., self.format)
+            } else {
+                major / 5.
+            };
             let ticks = if calendar {
                 p.x.major_ticks(90., self.format)
             } else {
