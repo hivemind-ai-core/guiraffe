@@ -72,7 +72,8 @@ pub use overflow::{
 pub use paper::{Card, CardSection, Paper};
 pub use ring::{RingProgress, arc_spans};
 pub use segmented::{
-    SegmentedAction, SegmentedControl, SegmentedEvent, SegmentedOverflow, SegmentedSelected,
+    SegmentedAction, SegmentedControl, SegmentedEvent, SegmentedItem, SegmentedOverflow,
+    SegmentedSelected,
 };
 pub use speed_dial::{DialAction, DialArc, DialLayout, SpeedDial, SpeedDialEvent};
 pub use spoiler::Spoiler;
