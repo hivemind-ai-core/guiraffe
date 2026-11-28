@@ -44,15 +44,15 @@ impl Render for Host {
     }
 }
 
-fn open(
-    cx: &mut TestAppContext,
-    reduced: bool,
-) -> (
+/// The host, its moved and neighbour probes, and its window.
+type Opened<'a> = (
     Entity<Host>,
     Rc<Cell<f32>>,
     Rc<Cell<f32>>,
-    &mut VisualTestContext,
-) {
+    &'a mut VisualTestContext,
+);
+
+fn open(cx: &mut TestAppContext, reduced: bool) -> Opened<'_> {
     cx.update(|cx| {
         init(cx);
         MotionPrefs::set(
