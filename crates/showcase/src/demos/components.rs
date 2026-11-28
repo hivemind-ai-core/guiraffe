@@ -98,7 +98,7 @@ pub fn entries() -> Vec<Entry> {
         Entry {
             krate: "components",
             name: "Meter",
-            summary: "Peak, RMS, hold and clip latch; gain reduction; stereo; LUFS; MeterBank for mixers.",
+            summary: "Peak, RMS, hold and clip latch; gain reduction; stereo; LUFS; MeterBank and its placed cells for mixers.",
             covers: &["Meter", "MeterBank"],
             demo: meter,
         },
@@ -545,6 +545,34 @@ fn step_grid(_: &mut Window, cx: &mut App) -> AnyView {
 struct MeterDemo {
     meters: Vec<Entity<Meter>>,
     bank: Entity<MeterBank>,
+    strips: Vec<Entity<CellStrip>>,
+    placed: Entity<MeterBank>,
+}
+
+/// A mixer strip holding one of a bank's cells: it renders once, and the bank paints the
+/// meter there each frame.
+struct CellStrip {
+    name: &'static str,
+    cell: usize,
+    cells: MeterCells,
+}
+
+impl gpui_kit::Render for CellStrip {
+    fn render(&mut self, _: &mut Window, cx: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+        let s = guiraffe_core::GuiraffeTheme::global(cx).surfaces();
+        div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(6.))
+            .p(px(8.))
+            .w(px(64.))
+            .rounded(px(4.))
+            .border_1()
+            .border_color(s.border.to_hsla())
+            .child(div().text_size(px(11.)).child(self.name))
+            .child(self.cells.cell(self.cell))
+    }
 }
 
 impl gpui_kit::Render for MeterDemo {
@@ -557,6 +585,15 @@ impl gpui_kit::Render for MeterDemo {
                     .gap(px(24.))
                     .items_start()
                     .children(self.meters.iter().cloned()),
+            ),
+            example(
+                "MeterBank cells: one bank's meters placed in four separate strips",
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .children(self.strips.iter().cloned())
+                    // The bank's one view, after the strips: it paints every cell.
+                    .child(self.placed.clone()),
             ),
             example(
                 "MeterBank: eight stereo channels in one view",
@@ -597,7 +634,39 @@ fn meter(_: &mut Window, cx: &mut App) -> AnyView {
             Level::new(level - 2., level - 8.),
         );
     }
-    cx.new(|_| MeterDemo { meters, bank }).into()
+    let placed = MeterBank::new(
+        4,
+        MeterOptions {
+            length: 100.,
+            thickness: 6.,
+            ticks: Vec::new(),
+            ..MeterOptions::stereo()
+        },
+        cx,
+    );
+    for (i, feed) in MeterBank::feeds(&placed, cx).iter().enumerate() {
+        let level = -30. + i as f32 * 8.;
+        feed.set_stereo(
+            Level::new(level, level - 6.),
+            Level::new(level - 3., level - 9.),
+        );
+    }
+    let cells = MeterBank::cells(&placed, cx);
+    let strips = ["Drums", "Bass", "Keys", "Vox"]
+        .into_iter()
+        .enumerate()
+        .map(|(cell, name)| {
+            let cells = cells.clone();
+            cx.new(|_| CellStrip { name, cell, cells })
+        })
+        .collect();
+    cx.new(|_| MeterDemo {
+        meters,
+        bank,
+        strips,
+        placed,
+    })
+    .into()
 }
 
 struct PanelDemo {

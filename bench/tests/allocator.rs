@@ -1375,6 +1375,147 @@ fn a_meter_bank_costs_one_view_whatever_its_size() -> anyhow::Result<()> {
     Ok(())
 }
 
+// MeterBank cells (#200): one bank's meters placed in many host containers
+
+struct CellHost {
+    /// The bank's cells, or `None` for plain divs of a cell's size (the baseline).
+    cells: Option<guiraffe_components::MeterCells>,
+    indices: std::ops::Range<usize>,
+    renders: std::rc::Rc<std::cell::Cell<usize>>,
+}
+impl gpui_kit::Render for CellHost {
+    fn render(
+        &mut self,
+        _: &mut gpui_kit::Window,
+        _: &mut gpui_kit::Context<Self>,
+    ) -> impl gpui_kit::IntoElement {
+        use gpui_kit::{IntoElement, ParentElement, Styled, px};
+        self.renders.set(self.renders.get() + 1);
+        gpui_kit::div()
+            .flex()
+            .gap(px(4.))
+            .p(px(4.))
+            .children(self.indices.clone().map(|i| match &self.cells {
+                Some(cells) => cells.cell(i).into_any_element(),
+                None => gpui_kit::div().w(px(8.)).h(px(60.)).into_any_element(),
+            }))
+    }
+}
+
+/// One idle and two fed frames of a bank of `n` meters after `hosts` host views, after
+/// warm-up, and the hosts' and their parent's renders across them. `placed`: the hosts hold
+/// the bank's cells; otherwise plain divs, and the bank paints its meters side by side.
+fn placed_meter_frames(
+    n: usize,
+    hosts: usize,
+    placed: bool,
+) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
+    use gpui_kit::AppContext;
+    use guiraffe_components::{Level, MeterBank, MeterOptions};
+    let text = gpui_kit::platform::current_platform(true).text_system();
+    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+        text,
+        std::sync::Arc::new(gpui_kit::assets::Assets),
+        || Ok(None),
+    );
+    let renders = std::rc::Rc::new(std::cell::Cell::new(0));
+    let mut feeds = Vec::new();
+    let counter = renders.clone();
+    let window = app.open_window(
+        gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(900.)),
+        |_, cx| {
+            guiraffe_components::init(cx);
+            let options = MeterOptions {
+                length: 60.,
+                thickness: 3.,
+                ..MeterOptions::stereo()
+            };
+            let bank = MeterBank::new(n, options, cx);
+            feeds = MeterBank::feeds(&bank, cx);
+            let cells = placed.then(|| MeterBank::cells(&bank, cx));
+            let per = n / hosts;
+            let mut children: Vec<gpui_kit::AnyView> = (0..hosts)
+                .map(|h| {
+                    let (cells, renders) = (cells.clone(), counter.clone());
+                    cx.new(|_| CellHost {
+                        cells,
+                        indices: h * per..(h + 1) * per,
+                        renders,
+                    })
+                    .into()
+                })
+                .collect();
+            children.push(bank.into());
+            cx.new(|_| MeterWall {
+                children,
+                renders: counter.clone(),
+            })
+        },
+    )?;
+    let mut tick = 0u32;
+    let mut frame = |app: &mut gpui_kit::HeadlessAppContext, feed: bool| {
+        tick += 1;
+        app.update_window(window.into(), |_, w, cx| {
+            if feed {
+                for (i, f) in feeds.iter().enumerate() {
+                    let wobble = ((tick as usize + i * 7) % 24) as f32;
+                    f.set_stereo(
+                        Level::new(-30.0 + wobble, -36.0 + wobble),
+                        Level::new(-28.0 + wobble, -34.0),
+                    );
+                    f.publish(cx);
+                }
+            }
+            w.draw(cx).clear(cx)
+        })
+    };
+    for _ in 0..8 {
+        frame(&mut app, true)?;
+        app.run_until_parked();
+    }
+    let before = renders.get();
+    let (idle, idle_counts) = count_allocations(|| frame(&mut app, false))?;
+    idle?;
+    let (fed, fed_counts) = count_allocations(|| frame(&mut app, true))?;
+    fed?;
+    let (again, again_counts) = count_allocations(|| frame(&mut app, true))?;
+    again?;
+    app.run_until_parked();
+    Ok((
+        [idle_counts, fed_counts, again_counts],
+        renders.get() - before,
+    ))
+}
+
+#[test]
+fn meter_bank_cells_in_many_hosts_cost_one_view_and_never_render_the_hosts() -> anyhow::Result<()> {
+    for (n, hosts) in [(16, 4), (128, 32), (128, 128)] {
+        let (cells, renders) = placed_meter_frames(n, hosts, true)?;
+        // The same window with plain divs in the hosts and the bank's meters side by side:
+        // the frame's cost around the one view repainted grows with the window (gpui-fast
+        // copies the rest of the frame), so the cells are measured against it.
+        let (side_by_side, _) = placed_meter_frames(n, hosts, false)?;
+        eprintln!(
+            "meter bank cells: {n} in {hosts} hosts {cells:?}, side by side {side_by_side:?}"
+        );
+        if gpui_kit::GPUI_FAST {
+            assert_eq!(renders, 0, "neither the hosts nor their parent render");
+            assert_eq!(cells[0].allocations, 0, "an idle frame allocates nothing");
+            assert!(
+                close(cells[1].allocations, cells[2].allocations),
+                "stable frame to frame"
+            );
+            assert!(
+                close(cells[1].allocations, side_by_side[1].allocations),
+                "placed cells cost what a side-by-side bank does: one view's repaint"
+            );
+        } else {
+            assert!(close(cells[1].allocations, cells[2].allocations));
+        }
+    }
+    Ok(())
+}
+
 // StepGrid (0.3.1 #6): one-pass cells, a fed playhead and toggles without a parent render
 
 struct StepHost {

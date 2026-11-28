@@ -4,6 +4,11 @@
 
 ### Added
 
+- `MeterBank` cells (#200): `MeterBank::cells` gives `MeterCells`, whose `cell(index)` is an
+  element the host places in its own containers (mixer strips, track header rows). The bank's
+  one view still paints every meter per frame, where its cell was drawn; the hosts are not
+  rendered again. `MeterBank::cell_bounds` reports where a cell was drawn.
+
 - Flow display-only ports (#197): `Handle::display_only(true)` draws a port muted, keeps its
   tooltip and refuses connection gestures, drops and `validate_connection`
   (`FlowError::DisplayOnlyPort`). `Graph::open_inputs` / `Scene::open_inputs` list the open

@@ -21,10 +21,10 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui_kit::{
-    App, AppContext, Bounds, Context, Element, ElementId, Entity, EntityId, EventEmitter,
-    GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, Length, MouseButton,
-    ParentElement, Pixels, Render, SharedString, Style, Styled, WeakEntity, Window, div, point,
-    prelude::*, px, relative, size,
+    App, AppContext, Bounds, ContentMask, Context, Element, ElementId, Entity, EntityId,
+    EventEmitter, GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, Length,
+    MouseButton, ParentElement, Pixels, Render, SharedString, Style, Styled, WeakEntity, Window,
+    div, point, prelude::*, px, relative, size,
 };
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Rgb, Scheme,
@@ -977,7 +977,8 @@ impl Render for Meter {
 /// Many meters in one view: a mixer's worth of meters costs one view's repaint per frame,
 /// whatever their number. Each meter has its own [`MeterFeed`]; publishing any of them
 /// repaints the bank once. The documented choice for mixers. Meters share one
-/// [`MeterOptions`] (without scale labels or LUFS readouts) and sit side by side.
+/// [`MeterOptions`] (without scale labels or LUFS readouts) and sit side by side, or each in
+/// a container of the host's own through [`MeterBank::cells`].
 pub struct MeterBank {
     options: Rc<MeterOptions>,
     cells: Vec<Rc<MeterCell>>,
@@ -988,6 +989,11 @@ pub struct MeterBank {
     colors: Option<(GuiraffeTheme, Colors)>,
     gap: f32,
     id: Option<ControlId>,
+    /// Set once the host takes the bank's cells ([`MeterBank::cells`]): the bank then paints
+    /// each meter where its cell was drawn instead of side by side.
+    placed: Option<Rc<Placed>>,
+    /// Repaints the bank when a cell moves or goes away.
+    _watch: Option<gpui_kit::Task<()>>,
 }
 
 impl EventEmitter<ClipReset> for MeterBank {}
@@ -1005,7 +1011,68 @@ impl MeterBank {
             colors: None,
             gap: 6.0,
             id: None,
+            placed: None,
+            _watch: None,
         })
+    }
+
+    /// The bank's cells, to place one by one in the host's own containers (a mixer strip, a
+    /// track header row): [`MeterCells::cell`] is a plain element the host puts anywhere.
+    /// The bank still does all the per-frame work: publishing a feed repaints the bank's one
+    /// view, which paints every cell where it was last drawn, and the hosts holding the cells
+    /// are not rendered again.
+    ///
+    /// Once the cells are taken the bank draws nothing in its own place: render the bank's
+    /// view after the hosts (a later sibling, so its meters paint over their backgrounds) and
+    /// where no ancestor clips it; each cell is clipped as its host clips it. When a host
+    /// moves a cell (scrolls, resizes), an idle bank repaints it on the next frame; a fed
+    /// bank paints it in place on the same frame. A cell the host stops drawing disappears.
+    pub fn cells(view: &Entity<Self>, cx: &mut App) -> MeterCells {
+        view.update(cx, |bank, cx| {
+            let placed = match &bank.placed {
+                Some(placed) => placed.clone(),
+                None => {
+                    let placed = Rc::new(Placed {
+                        slots: std::cell::RefCell::new(CellSlots::new(bank.cells.len())),
+                        changed: Cell::new(false),
+                        waker: Cell::new(None),
+                    });
+                    let watched = placed.clone();
+                    bank._watch = Some(cx.spawn(async move |this, cx| {
+                        loop {
+                            std::future::poll_fn(|task| {
+                                if watched.changed.replace(false) {
+                                    std::task::Poll::Ready(())
+                                } else {
+                                    watched.waker.set(Some(task.waker().clone()));
+                                    std::task::Poll::Pending
+                                }
+                            })
+                            .await;
+                            if this.update(cx, |_, cx| cx.notify()).is_err() {
+                                break;
+                            }
+                        }
+                    }));
+                    bank.placed = Some(placed.clone());
+                    cx.notify();
+                    placed
+                }
+            };
+            MeterCells {
+                placed,
+                options: bank.options.clone(),
+                width: bank.width(),
+                count: bank.cells.len(),
+                owner: cx.weak_entity(),
+            }
+        })
+    }
+
+    /// Where meter `index`'s cell was last drawn (window coordinates), if it is placed.
+    pub fn cell_bounds(&self, index: usize) -> Option<Bounds<Pixels>> {
+        let placed = self.placed.as_ref()?;
+        placed.slots.borrow().place(index).map(|p| p.bounds)
     }
 
     /// Meter `index`'s feed.
@@ -1163,6 +1230,7 @@ impl Render for MeterBank {
             width: self.width(),
             gap: self.gap,
             owner: cx.weak_entity(),
+            placed: self.placed.clone(),
         }
     }
 }
@@ -1175,6 +1243,8 @@ struct BankElement {
     width: f32,
     gap: f32,
     owner: WeakEntity<MeterBank>,
+    /// Placed cells: paint each where it was drawn, take no room here.
+    placed: Option<Rc<Placed>>,
 }
 
 /// Depth of a meter's clip area from its top (vertical) or right end (horizontal).
@@ -1224,6 +1294,14 @@ impl Element for BankElement {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
+        if self.placed.is_some() {
+            let style = Style {
+                position: gpui_kit::Position::Absolute,
+                size: size(px(0.).into(), px(0.).into()),
+                ..Style::default()
+            };
+            return (window.request_layout(style, [], cx), ());
+        }
         let n = self.frames.borrow().len() as f32;
         let extent = n * self.width + (n - 1.0).max(0.0) * self.gap;
         let length: Length = if self.options.fill {
@@ -1261,6 +1339,28 @@ impl Element for BankElement {
         window: &mut Window,
         _: &mut App,
     ) {
+        if let Some(placed) = &self.placed {
+            let c = self.colors;
+            let slots = placed.slots.borrow();
+            for (i, frame) in self.frames.borrow().iter().enumerate() {
+                let Some(place) = slots.place(i) else {
+                    continue;
+                };
+                window.with_content_mask(Some(ContentMask { bounds: place.mask }), |window| {
+                    paint(
+                        place.bounds,
+                        &self.options,
+                        *frame,
+                        c.zones,
+                        c.clip,
+                        c.gr,
+                        c.track,
+                        window,
+                    );
+                });
+            }
+            return;
+        }
         let vertical = self.options.orientation == Orientation::Vertical;
         let step = self.width + self.gap;
         for (i, frame) in self.frames.borrow().iter().enumerate() {
@@ -1312,6 +1412,288 @@ impl Element for BankElement {
             }
         });
     }
+}
+
+/// Where a placed cell was last drawn: its bounds and its host's clip, in window coordinates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct CellPlace {
+    bounds: Bounds<Pixels>,
+    mask: Bounds<Pixels>,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct Slot {
+    place: Option<CellPlace>,
+    /// The lease of the cell element drawn last; 0 for none.
+    lease: u64,
+}
+
+/// Which cell is drawn where. Pure: a cell element records its place on every prepaint under
+/// its lease (its element state), and releases it when the host stops drawing it.
+#[derive(Debug, Default)]
+struct CellSlots {
+    slots: Vec<Slot>,
+    leases: u64,
+}
+
+impl CellSlots {
+    fn new(count: usize) -> Self {
+        Self {
+            slots: vec![Slot::default(); count],
+            leases: 0,
+        }
+    }
+
+    /// A new lease, for a cell drawn for the first time.
+    fn lease(&mut self) -> u64 {
+        self.leases += 1;
+        self.leases
+    }
+
+    /// Cell `index` drawn at `place` under `lease`. True when what the bank paints changed.
+    fn record(&mut self, index: usize, lease: u64, place: CellPlace) -> bool {
+        let Some(slot) = self.slots.get_mut(index) else {
+            return false;
+        };
+        let changed = slot.place != Some(place);
+        *slot = Slot {
+            place: Some(place),
+            lease,
+        };
+        changed
+    }
+
+    /// The cell drawn under `lease` is gone: hide it, unless another drawing took it over.
+    fn release(&mut self, index: usize, lease: u64) -> bool {
+        match self.slots.get_mut(index) {
+            Some(slot) if slot.lease == lease && slot.place.is_some() => {
+                *slot = Slot::default();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn place(&self, index: usize) -> Option<CellPlace> {
+        self.slots.get(index).and_then(|s| s.place)
+    }
+}
+
+/// A placed bank's shared slots, and the signal that repaints the bank when one changes.
+struct Placed {
+    slots: std::cell::RefCell<CellSlots>,
+    changed: Cell<bool>,
+    waker: Cell<Option<std::task::Waker>>,
+}
+
+impl Placed {
+    fn signal(&self) {
+        self.changed.set(true);
+        if let Some(waker) = self.waker.take() {
+            waker.wake();
+        }
+    }
+}
+
+/// A cell element's state: held while the host keeps drawing the cell, and dropped by GPUI
+/// with the element state once it stops, which hides the cell.
+struct CellLease {
+    placed: Rc<Placed>,
+    index: usize,
+    lease: u64,
+}
+
+impl Drop for CellLease {
+    fn drop(&mut self) {
+        let hidden = self
+            .placed
+            .slots
+            .try_borrow_mut()
+            .is_ok_and(|mut slots| slots.release(self.index, self.lease));
+        if hidden {
+            self.placed.signal();
+        }
+    }
+}
+
+/// A placed bank's cells ([`MeterBank::cells`]): cheap to clone, kept by the host and used in
+/// its renders without reading the bank (so a bank repaint never renders the host).
+#[derive(Clone)]
+pub struct MeterCells {
+    placed: Rc<Placed>,
+    options: Rc<MeterOptions>,
+    width: f32,
+    count: usize,
+    owner: WeakEntity<MeterBank>,
+}
+
+impl MeterCells {
+    /// Meter `index`'s cell: an element the host places anywhere. It takes the meter's size
+    /// (its thickness across, `MeterOptions::length` along, or the parent's length when
+    /// filling) and paints nothing itself; the bank paints the meter there. A click in its
+    /// clip area resets that meter's latch. Draw each cell in one place at a time.
+    pub fn cell(&self, index: usize) -> MeterBankCell {
+        MeterBankCell {
+            cells: self.clone(),
+            index,
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.count
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.count == 0
+    }
+}
+
+/// One placed meter of a [`MeterBank`] (see [`MeterCells::cell`]).
+pub struct MeterBankCell {
+    cells: MeterCells,
+    index: usize,
+}
+
+impl IntoElement for MeterBankCell {
+    type Element = Self;
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl Element for MeterBankCell {
+    type RequestLayoutState = ();
+    type PrepaintState = Option<gpui_kit::Hitbox>;
+    fn id(&self) -> Option<ElementId> {
+        Some(ElementId::NamedInteger(
+            SharedString::new_static("meter-cell"),
+            self.index as u64,
+        ))
+    }
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let o = &self.cells.options;
+        let across: Length = px(self.cells.width).into();
+        let along: Length = if o.fill {
+            relative(1.).into()
+        } else {
+            px(o.length).into()
+        };
+        let style = Style {
+            size: if o.orientation == Orientation::Vertical {
+                size(across, along)
+            } else {
+                size(along, across)
+            },
+            flex_shrink: 0.,
+            ..Style::default()
+        };
+        (window.request_layout(style, [], cx), ())
+    }
+    fn prepaint(
+        &mut self,
+        global_id: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        _: &mut App,
+    ) -> Option<gpui_kit::Hitbox> {
+        let global_id = global_id?;
+        if self.index >= self.cells.count {
+            return None;
+        }
+        let place = CellPlace {
+            bounds,
+            mask: window.content_mask().bounds,
+        };
+        let placed = &self.cells.placed;
+        let index = self.index;
+        let changed = window.with_element_state(global_id, |lease: Option<CellLease>, _| {
+            let lease = match lease {
+                Some(lease) if lease.index == index && Rc::ptr_eq(&lease.placed, placed) => lease,
+                other => {
+                    // Another bank's cell drawn at this element path last frame: release it
+                    // before leasing this one.
+                    drop(other);
+                    let lease = placed.slots.borrow_mut().lease();
+                    CellLease {
+                        placed: placed.clone(),
+                        index,
+                        lease,
+                    }
+                }
+            };
+            let changed = placed.slots.borrow_mut().record(index, lease.lease, place);
+            (changed, lease)
+        });
+        if changed {
+            placed.signal();
+        }
+        Some(window.insert_hitbox(bounds, gpui_kit::HitboxBehavior::Normal))
+    }
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        hitbox: &mut Option<gpui_kit::Hitbox>,
+        window: &mut Window,
+        _: &mut App,
+    ) {
+        let Some(hitbox) = hitbox.take() else {
+            return;
+        };
+        // A click in the clip area resets this meter, through the bank.
+        let owner = self.cells.owner.clone();
+        let index = self.index;
+        let orientation = self.cells.options.orientation;
+        window.on_mouse_event(move |e: &gpui_kit::MouseDownEvent, phase, window, cx| {
+            if phase != gpui_kit::DispatchPhase::Bubble
+                || e.button != MouseButton::Left
+                || !hitbox.is_hovered(window)
+            {
+                return;
+            }
+            if cell_clip_hit(bounds, (e.position.x, e.position.y), orientation) {
+                MeterBank::route_reset(&owner, index, window, cx);
+            }
+        });
+    }
+}
+
+/// Whether the window point `(x, y)` is in the clip area of a meter cell at `bounds`. Pure.
+fn cell_clip_hit(
+    bounds: Bounds<Pixels>,
+    (x, y): (Pixels, Pixels),
+    orientation: Orientation,
+) -> bool {
+    let local = (
+        f32::from(x - bounds.origin.x),
+        f32::from(y - bounds.origin.y),
+    );
+    let (width, length) = match orientation {
+        Orientation::Vertical => (bounds.size.width, bounds.size.height),
+        Orientation::Horizontal => (bounds.size.height, bounds.size.width),
+    };
+    bank_clip_hit(
+        local,
+        1,
+        f32::from(width),
+        0.0,
+        f32::from(length),
+        orientation,
+    )
+    .is_some()
 }
 
 #[cfg(test)]
@@ -1469,6 +1851,52 @@ mod tests {
         let h = |p| bank_clip_hit(p, 2, 10.0, 6.0, 160.0, Orientation::Horizontal);
         assert_eq!(h((155.0, 20.0)), Some(1), "the right end of the second row");
         assert_eq!(h((20.0, 20.0)), None);
+    }
+
+    fn place(x: f32, y: f32) -> CellPlace {
+        let bounds = Bounds::new(point(px(x), px(y)), size(px(22.), px(80.)));
+        CellPlace {
+            bounds,
+            mask: bounds,
+        }
+    }
+
+    #[test]
+    fn cell_slots_record_places_and_drop_released_cells() {
+        let mut slots = CellSlots::new(3);
+        let a = slots.lease();
+        assert!(slots.record(0, a, place(10., 10.)), "first drawn");
+        assert!(!slots.record(0, a, place(10., 10.)), "drawn again in place");
+        assert!(slots.record(0, a, place(14., 10.)), "moved");
+        assert_eq!(slots.place(0), Some(place(14., 10.)));
+        assert!(
+            !slots.record(7, a, place(0., 0.)),
+            "out of range is ignored"
+        );
+        assert!(slots.place(1).is_none(), "never drawn");
+        // Drawn somewhere else under a new lease: the old one's release changes nothing.
+        let b = slots.lease();
+        assert_ne!(a, b);
+        assert!(slots.record(0, b, place(60., 10.)));
+        assert!(!slots.release(0, a));
+        assert_eq!(slots.place(0), Some(place(60., 10.)));
+        assert!(slots.release(0, b), "the cell is gone");
+        assert!(slots.place(0).is_none());
+        assert!(!slots.release(0, b), "released once");
+    }
+
+    #[test]
+    fn a_cells_clip_area_is_its_far_end() {
+        let bounds = Bounds::new(point(px(100.), px(50.)), size(px(22.), px(80.)));
+        let hit = |x: f32, y: f32| cell_clip_hit(bounds, (px(x), px(y)), Orientation::Vertical);
+        assert!(hit(105., 55.), "the top of a vertical cell");
+        assert!(hit(121., 61.));
+        assert!(!hit(105., 90.), "the middle");
+        assert!(!hit(95., 55.), "left of it");
+        let wide = Bounds::new(point(px(0.), px(0.)), size(px(80.), px(6.)));
+        let h = |x: f32, y: f32| cell_clip_hit(wide, (px(x), px(y)), Orientation::Horizontal);
+        assert!(h(75., 3.), "the right end of a horizontal cell");
+        assert!(!h(10., 3.));
     }
 
     #[test]
