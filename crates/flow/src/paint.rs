@@ -1548,6 +1548,81 @@ mod tests {
         }
     }
 
+    /// Visible (nodes, edges) after the first fit of a `nodes`-node grid with two edges each.
+    fn fitted_counts(
+        cx: &mut gpui_kit::TestAppContext,
+        nodes: u64,
+        card_height: f32,
+    ) -> (usize, usize) {
+        use gpui_kit::{AppContext, WindowOptions, test::TestWindowExt};
+        let graph = Graph::from_parts(
+            (0..nodes).map(|id| {
+                Node::new(
+                    id,
+                    format!("Node {id}"),
+                    WorldPoint::new((id % 100) as f32 * 240., (id / 100) as f32 * 150.),
+                )
+            }),
+            (0..nodes * 2)
+                .map(|id| Edge::new(id, id % nodes, (id % nodes + 1 + id / nodes) % nodes)),
+        )
+        .expect("graph");
+        let (window, view) = cx.update(|cx| {
+            guiraffe_core::init(cx);
+            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+                cx.new(|cx| {
+                    crate::FlowViewport::new(graph, cx)
+                        .expect("flow")
+                        .options(crate::FlowOptions {
+                            overview_card_height: card_height,
+                            ..Default::default()
+                        })
+                })
+            })
+            .expect("window")
+        });
+        for _ in 0..3 {
+            window
+                .update(cx, |_, window, cx| window.render_frame(cx))
+                .expect("frame");
+            cx.run_until_parked();
+        }
+        view.read_with(cx, |view, _| {
+            let zoom = view.viewport().zoom;
+            assert!(zoom < 0.2, "the grid fits zoomed out, at {zoom}");
+            view.visible_counts()
+        })
+    }
+
+    #[gpui_kit::test]
+    fn small_graph_at_fit_zoom_keeps_full_cards(cx: &mut gpui_kit::TestAppContext) {
+        // Passage-sized chains: cards stay however small the fit makes them.
+        assert_eq!(fitted_counts(cx, 50, 16.), (50, 100));
+    }
+
+    #[gpui_kit::test]
+    fn many_illegible_cards_at_fit_zoom_draw_the_overview(cx: &mut gpui_kit::TestAppContext) {
+        assert_eq!(fitted_counts(cx, 1_024, 16.), (0, 0));
+    }
+
+    #[gpui_kit::test]
+    fn zero_overview_card_height_keeps_cards(cx: &mut gpui_kit::TestAppContext) {
+        assert_eq!(fitted_counts(cx, 1_024, 0.).0, 1_024);
+    }
+
+    #[test]
+    fn cards_illegible_uses_the_tallest_visible_card() {
+        let mut tall = Node::new(2, "", WorldPoint::default());
+        tall.size = WorldPoint::new(160., 400.);
+        let graph =
+            Graph::from_parts([Node::new(1, "", WorldPoint::default()), tall], []).expect("graph");
+        // 72 px and 400 px cards at zoom 0.1: 7.2 and 40 px on screen.
+        assert!(crate::cards_illegible(&graph, &[1], 0.1, 16.));
+        assert!(!crate::cards_illegible(&graph, &[1, 2], 0.1, 16.));
+        assert!(!crate::cards_illegible(&graph, &[1], 0.1, 0.));
+        assert!(!crate::cards_illegible(&graph, &[], 0.1, 16.));
+    }
+
     #[test]
     fn review_10_second_frame_over_2048_edges_has_no_misses() {
         let graph = Graph::from_parts(

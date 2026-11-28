@@ -202,6 +202,7 @@ impl FlowDocument {
                 toolbar: flag(4, true),
                 snap_grid: (grid.is_finite() && grid > 0.0).then_some(grid),
                 fit_on_init: flag(6, true),
+                ..FlowOptions::default()
             },
             policy: ConnectionPolicy {
                 allow_self: flag(7, false),
