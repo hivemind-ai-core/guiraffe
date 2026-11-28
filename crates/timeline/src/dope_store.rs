@@ -285,6 +285,8 @@ pub struct DopeChannel {
     pub collapsed: bool,
     pub muted: bool,
     pub locked: bool,
+    /// Host-owned key-edit lock. The channel lock button cannot release it.
+    pub key_edit_locked: bool,
     pub visible: bool,
     /// Expanded into a curve-editor lane.
     pub expanded: bool,
@@ -304,6 +306,7 @@ impl DopeChannel {
             collapsed: false,
             muted: false,
             locked: false,
+            key_edit_locked: false,
             visible: true,
             expanded: false,
         }
@@ -586,7 +589,7 @@ impl DopeDoc {
             let Some(c) = at.and_then(|id| self.channel(id)) else {
                 return at.is_none();
             };
-            if c.locked {
+            if c.locked || c.key_edit_locked {
                 return false;
             }
             at = c.parent;
@@ -1316,22 +1319,30 @@ pub fn dope_store(doc: DopeDoc, undo: impl Into<HistoryLimits>, cx: &mut App) ->
         |d: &DopeDoc| Arc::clone(&d.channels),
         |d: &mut DopeDoc, channels| {
             // Keep the current view flags; undo restores content only.
-            let flags: HashMap<ChannelId, (bool, bool, bool, bool, bool)> = d
-                .channels
-                .iter()
-                .map(|c| {
-                    (
-                        c.id,
-                        (c.collapsed, c.expanded, c.muted, c.locked, c.visible),
-                    )
-                })
-                .collect();
+            let view_flags = |c: &DopeChannel| {
+                [
+                    c.collapsed,
+                    c.expanded,
+                    c.muted,
+                    c.locked,
+                    c.visible,
+                    c.key_edit_locked,
+                ]
+            };
+            let flags: HashMap<_, _> = d.channels.iter().map(|c| (c.id, view_flags(c))).collect();
             let restored = channels
                 .iter()
                 .map(|c| match flags.get(&c.id) {
-                    Some(&f) if f != (c.collapsed, c.expanded, c.muted, c.locked, c.visible) => {
+                    Some(&current) if current != view_flags(c) => {
                         let mut c = (**c).clone();
-                        (c.collapsed, c.expanded, c.muted, c.locked, c.visible) = f;
+                        [
+                            c.collapsed,
+                            c.expanded,
+                            c.muted,
+                            c.locked,
+                            c.visible,
+                            c.key_edit_locked,
+                        ] = current;
                         Arc::new(c)
                     }
                     _ => Arc::clone(c),
@@ -1381,6 +1392,17 @@ macro_rules! host_event {
         }
     };
 }
+
+host_event!(
+    /// Set a host-owned key-edit lock without emitting a user action or recording undo.
+    SetKeyEditLocked(ChannelId, bool),
+    |m, id, locked| {
+        if m.channel(id).is_some_and(|c| c.key_edit_locked != locked)
+            && let Some(c) = m.channel_mut(id) {
+            c.key_edit_locked = locked;
+        }
+    }
+);
 
 host_event!(
     /// Host write: replace the channels, diffed by id (see [`DopeDoc::set_channels`]).
@@ -1721,6 +1743,31 @@ mod tests {
         assert!(
             after[3].0 > 7 && after[3].1 == 7.0,
             "a new key gets a fresh id"
+        );
+    }
+
+    #[test]
+    fn user_unlock_cannot_release_a_host_key_lock() {
+        let mut channel = value(10, &[(1, 0., 1., Interp::Linear)]);
+        channel.key_edit_locked = true;
+        channel.locked = true;
+        let mut doc = DopeDoc::new(vec![channel]);
+        let id = ChannelId(10);
+        assert!(
+            doc.apply(DopeAction::SetChannelFlag {
+                channel: id,
+                flag: ChannelFlag::Locked,
+                on: false
+            })
+            .is_some()
+        );
+        assert!(!doc.editable(id));
+        assert!(
+            doc.apply(DopeAction::SetKeyValue {
+                key: KeyRef::new(10, 1),
+                value: 2.
+            })
+            .is_none()
         );
     }
 

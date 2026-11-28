@@ -134,6 +134,7 @@ pub static DOPE_SHEET: WidgetSpec = WidgetSpec {
         prop("focusable", "boolean", "null"),
         choice("lock-style", "\"badge\"", LOCK),
         prop("playhead", "number", "0"),
+        prop("right-click-cycles-interp", "boolean", "true"),
     ],
     accepts_children: false,
     events: &[

@@ -688,3 +688,167 @@ fn constant_linear_and_bezier_segments_light_and_dark() {
         assert_snapshot(name, &img, &cfg).unwrap_or_else(|e| panic!("{e:#}"));
     }
 }
+
+#[gpui_kit::test]
+fn host_lock_and_secondary_click_policy(cx: &mut TestAppContext) {
+    let mut m = mount(cx, true);
+    m.vcx.update(|_, cx| {
+        m.sheet.update(cx, |sheet, cx| {
+            sheet.set_key_edit_locked(ChannelId(10), true, cx);
+            sheet.set_right_click_cycles_interp(false, cx);
+        })
+    });
+    assert!(m.events.borrow().is_empty());
+    let (a, b) = (m.at(1., 0, 0.), m.at(1.5, 0, 0.));
+    m.drag(a, b, Modifiers::default());
+    assert_eq!(m.doc().key(KeyRef::new(10, 2)).map(|k| k.key.t), Some(1.));
+    m.vcx.update(|_, cx| {
+        m.sheet.update(cx, |sheet, cx| {
+            sheet.set_key_edit_locked(ChannelId(10), false, cx)
+        })
+    });
+    m.log.actions.borrow_mut().clear();
+    let p = m.at(0.25, 0, 0.);
+    m.vcx
+        .simulate_mouse_down(p, MouseButton::Right, Modifiers::default());
+    m.vcx
+        .simulate_mouse_up(p, MouseButton::Right, Modifiers::default());
+    assert!(m.names().is_empty());
+    assert_eq!(
+        m.doc().key(KeyRef::new(10, 1)).map(|k| k.key.interp),
+        Some(Interp::Linear)
+    );
+}
+
+#[gpui_kit::test]
+fn native_row_slots_build_only_visible_channels(cx: &mut TestAppContext) {
+    use gpui_kit::prelude::*;
+    let mut m = mount(cx, false);
+    let headers = Rc::new(RefCell::new(Vec::new()));
+    let overlays = Rc::new(RefCell::new(Vec::new()));
+    m.vcx.update(|_, cx| {
+        m.store.dispatch_now(
+            SetChannels(
+                (0..100)
+                    .map(|i| DopeChannel::keys(i, "row", vec![]))
+                    .collect(),
+            ),
+            cx,
+        );
+        m.sheet.update(cx, |sheet, cx| {
+            let seen = headers.clone();
+            sheet.set_row_header(
+                px(100.),
+                Some(Rc::new(move |id, _, _| {
+                    seen.borrow_mut().push(id);
+                    Some(
+                        div()
+                            .size_full()
+                            .debug_selector(move || format!("host-header-{}", id.0))
+                            .into_any_element(),
+                    )
+                })),
+                cx,
+            );
+            let seen = overlays.clone();
+            sheet.set_row_overlay(
+                Some(Rc::new(move |id, _, _| {
+                    seen.borrow_mut().push(id);
+                    Some(
+                        div()
+                            .size_full()
+                            .debug_selector(move || format!("host-overlay-{}", id.0))
+                            .into_any_element(),
+                    )
+                })),
+                cx,
+            );
+        });
+    });
+    m.vcx.run_until_parked();
+    let header = m.vcx.debug_bounds("host-header-0").expect("visible header");
+    let overlay = m
+        .vcx
+        .debug_bounds("host-overlay-0")
+        .expect("visible overlay");
+    let body = m.body();
+    assert_eq!(header.right(), body.left());
+    assert_eq!(overlay.origin, body.origin);
+    assert_eq!(overlay.size, size(body.size.width, px(ROW_H)));
+    for seen in [&headers, &overlays] {
+        assert!(seen.borrow().contains(&ChannelId(0)));
+        assert!(seen.borrow().iter().all(|id| id.0 < 15));
+        seen.borrow_mut().clear();
+    }
+    m.vcx.simulate_event(gpui_kit::ScrollEvent {
+        position: body.center(),
+        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-ROW_H * 20.))),
+        ..Default::default()
+    });
+    m.vcx.run_until_parked();
+    for seen in [headers, overlays] {
+        assert!(seen.borrow().contains(&ChannelId(20)));
+        assert!(seen.borrow().iter().all(|id| id.0 < 35));
+    }
+    let scrolled = m
+        .vcx
+        .debug_bounds("host-overlay-20")
+        .expect("scrolled overlay");
+    assert_eq!(scrolled.origin, body.origin);
+}
+
+#[gpui_kit::test]
+fn telemetry_repaint_reuses_native_sheet_and_preserves_pointer_edits(cx: &mut TestAppContext) {
+    use gpui_kit::prelude::*;
+    use guiraffe_timeline::plot::{Layer, PlotContext, Primitive};
+    use std::cell::Cell;
+    struct Counter(Rc<Cell<usize>>);
+    impl Layer for Counter {
+        fn prepaint(&self, _: &PlotContext, _: &mut Vec<Primitive>) {
+            self.0.set(self.0.get() + 1);
+        }
+    }
+    struct Meter(Rc<Cell<usize>>);
+    impl Render for Meter {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.0.set(self.0.get() + 1);
+            div().size_full()
+        }
+    }
+    let mut m = mount(cx, true);
+    let native = Rc::new(Cell::new(0));
+    let renders = Rc::new(Cell::new(0));
+    let meter = m.vcx.update(|_, cx| cx.new(|_| Meter(renders.clone())));
+    m.vcx.update(|_, cx| {
+        m.sheet.update(cx, |sheet, cx| {
+            sheet.add_layer(Counter(native.clone()), cx);
+            let meter = meter.clone();
+            sheet.set_row_overlay(
+                Some(Rc::new(move |id, _, _| {
+                    (id == ChannelId(10)).then(|| meter.clone().into_any_element())
+                })),
+                cx,
+            );
+        })
+    });
+    m.vcx.run_until_parked();
+    let before = (native.get(), renders.get());
+    assert!(before.0 > 0 && before.1 > 0);
+    m.vcx.update(|_, cx| meter.update(cx, |_, cx| cx.notify()));
+    m.vcx.run_until_parked();
+    assert!(renders.get() > before.1);
+    assert_eq!(
+        native.get(),
+        before.0,
+        "meter refresh repainted the native sheet"
+    );
+    let p = m.at(0.25, 0, 0.);
+    m.vcx
+        .simulate_mouse_down(p, MouseButton::Right, Modifiers::default());
+    m.vcx
+        .simulate_mouse_up(p, MouseButton::Right, Modifiers::default());
+    assert_eq!(
+        m.doc().key(KeyRef::new(10, 1)).map(|k| k.key.interp),
+        Some(Interp::Bezier)
+    );
+}
