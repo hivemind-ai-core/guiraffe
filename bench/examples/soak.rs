@@ -191,13 +191,21 @@ fn flow(
 
 /// Shut a test app down and say whether that released it.
 ///
-/// A window from `add_window_view` is owned by the app's quit handlers and holds the app in turn,
-/// so only `quit` breaks that cycle. Without it the whole app is abandoned at exit, and the leak
-/// check then reports all of it as lost or as possibly lost, depending on stale pointers.
+/// The leak check reads what is left at exit, so a scenario must leave nothing behind that a
+/// real app would free. Two things need help in a test app:
+/// - a window from `add_window_view` is owned by the app's quit handlers and holds the app in
+///   turn, so only `quit` breaks that cycle;
+/// - dropping the app cancels its tasks, and a cancelled task is freed when the scheduler next
+///   runs it, so the scheduler runs once more afterwards.
+///
+/// Otherwise whatever was pending at the last frame is abandoned, and the amount differs between
+/// a short and a long run, which reads as a leak.
 fn release(cx: TestAppContext) -> bool {
     let app = std::rc::Rc::downgrade(&cx.app);
+    let executor = cx.executor();
     cx.quit();
     drop(cx);
+    executor.run_until_parked();
     app.strong_count() == 0
 }
 
@@ -2354,7 +2362,37 @@ mod mounted {
 
 #[cfg(test)]
 mod teardown_tests {
-    use super::Result;
+    use super::{Result, release};
+    use gpui_kit::{AppContext, TestAppContext, TestDispatcher};
+    use std::{cell::Cell, rc::Rc, time::Duration};
+
+    struct Dropped(Rc<Cell<bool>>);
+    impl Drop for Dropped {
+        fn drop(&mut self) {
+            self.0.set(true);
+        }
+    }
+
+    // A view that is waiting on a timer or a channel at the last frame must not count as lost.
+    #[test]
+    fn release_frees_a_task_that_was_still_pending() {
+        let cx = TestAppContext::build(TestDispatcher::new(0), Some("release"));
+        let dropped = Rc::new(Cell::new(false));
+        let guard = Dropped(dropped.clone());
+        let owner = cx.update(|cx| {
+            let timer = cx.background_executor().timer(Duration::from_secs(3_600));
+            let task = cx.spawn(async move |_| {
+                timer.await;
+                drop(guard);
+            });
+            cx.new(|_| task)
+        });
+        cx.run_until_parked();
+        assert!(!dropped.get(), "the task is still waiting");
+        drop(owner);
+        assert!(release(cx));
+        assert!(dropped.get(), "the pending task was abandoned");
+    }
 
     // The leak check reads what is left at exit, so a scenario has to release its app.
     #[test]

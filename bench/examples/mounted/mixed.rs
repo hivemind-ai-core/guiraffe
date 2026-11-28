@@ -531,6 +531,14 @@ pub fn run(short: bool) -> Result<()> {
             times.clear();
         }
     }
+    drop((
+        tabs, grid, code, chart, flow, markdown, chat, tree, property, reply,
+    ));
+    let cx = window.cx.clone();
+    drop(window);
+    if !crate::release(cx) {
+        return Err("the mixed app is still held after quit".into());
+    }
     if failed && profile_frames.is_none() {
         return Err("mixed soak exceeded the 50 ms frame or 2% warmed RSS budget".into());
     }
