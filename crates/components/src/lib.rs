@@ -18,6 +18,7 @@ mod widget_specs;
 pub mod accordion;
 pub mod avatar_group;
 pub mod burger;
+pub mod canvas;
 pub mod color_swatch;
 pub mod controls;
 pub mod copy_button;
@@ -51,6 +52,7 @@ pub use accordion::{
 };
 pub use avatar_group::{AvatarGroup, Person};
 pub use burger::Burger;
+pub use canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem};
 pub use color_swatch::{ColorSwatch, SwatchSelected, check_color};
 pub use copy_button::CopyButton;
 pub use expanding_list::{ExpandingList, ExpandingListChange};

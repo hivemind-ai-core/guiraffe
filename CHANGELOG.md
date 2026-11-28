@@ -21,6 +21,11 @@
 - `SegmentedControl` overflow modes (`set_overflow`: Clip, Scroll, Wrap, Menu), a measured
   `min_width`, bus registration (`register`, `register_later`: `select`, `next`,
   `previous`), `SegmentedSelected { index, source }` and the non-echoing `set_selected`.
+- `Canvas` and `CanvasState` (`guiraffe_components::canvas`): local coordinates, hover per
+  hit item, click versus drag with a threshold (modifiers at the start and live, pointer
+  capture, Escape cancels), a cursor per item or drag, and accessible virtual items
+  (`VirtualItem`) registered on the action bus at `<path>/<key>`, with arrow-key focus
+  between them and paged snapshots. The pure gesture machine is `canvas::gesture`.
 
 ### Changed
 

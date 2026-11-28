@@ -421,6 +421,38 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
     ),
     (
+        "components::CanvasState::event Click",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event DragBegin",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event DragCancel",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event DragEnd",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event DragUpdate",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event FocusItem",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event Hover",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "components::CanvasState::event HoverMove",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
         "components::OverflowToolbar",
         "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
     ),

@@ -153,6 +153,19 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
 - `SegmentedControl::select` still emits `SegmentedEvent::Changed` for programmatic
   selection, as in 0.2; `set_selected` is the non-echoing host write.
 
+### Canvas
+
+- `Canvas` lives in `guiraffe-components` for now (the foreman may move it to layout).
+- Modifier changes mid-drag reach the canvas through its focus (a press focuses it); a drag
+  started while another element keeps focus sees modifier changes only on the next move.
+- Every virtual item is one bus endpoint entity and one accessibility node in the element
+  tree; 10k items register in one frame (the test prints the cost) but are laid out on
+  every render of the host view. Nothing pages the accessibility nodes yet.
+- No existing hand-rolled gesture (timeline locks, Flow pan) was ported to `Canvas`: those
+  crates belong to other workers.
+- `TabsEvent::Reselected` comes from pointer and keyboard activation only; a bus `select`
+  of the selected tab changes nothing, so it emits nothing.
+
 ### Spotlight popover
 
 - The anchored popover is not in the overlay stack: it handles Escape and outside presses
