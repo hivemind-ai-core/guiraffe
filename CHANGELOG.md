@@ -37,8 +37,17 @@
   erase tools); `value_axis` (log and taper axes) on `CurveView`; `frame_keys`/`frame_time`;
   `Primitive::Handle` on plot surfaces; `set_tab_navigation(false)` to keep Tab from the
   root's focus traversal. New `DopeAction`s `MoveKeys`, `MoveHandle` and `DrawKeys`.
+- Theme: a `selected` token apart from primary (`GuiraffeTheme::selected`,
+  `selected_colors`, `SelectedColors`), contrast-checked at 3:1 like the menu highlight. It
+  colours the segmented control's selection, the Tabs indicator (underline, vertical, pill;
+  per row `TabsOptions::selected_color`, `Tabs::set_selected_color`, `tab_selection`) and
+  the "on" state of latched buttons and toggle chips (`controls::selected_variant`,
+  `takes_selected_color`); semantic variants keep their colour. Unset, nothing changes.
 
 ### Changed
+
+- `GuiraffeTheme` has a `selected` field. A `GuiraffeTheme` literal without
+  `..Default::default()` must set it (`None` keeps the previous look).
 
 - `EventRecord` has a `source` field. Code that builds an `EventRecord` must set it.
 - Flow draws its overview when more than 256 visible cards would be shorter than

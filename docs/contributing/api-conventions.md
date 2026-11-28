@@ -68,6 +68,14 @@ A Component never hides an `Entity` inside itself. When something needs state, i
 - Coloured ink on a surface (meter zones, plot lines) uses `readable_shade(color, preferred,
   background, 3.0)`: the nearest shade that clears 3:1 (WCAG 1.4.11), so a family never
   vanishes on a light or dark well. Exact per-scheme shades and `Rgb`s stay available.
+- "Selected" and "on" are their own token, apart from primary (focus rings, slider fills,
+  filled buttons): `GuiraffeTheme::selected` (a `ColorName`, `None` by default), resolved
+  with `selected_colors(color)` to a fill that clears 3:1 on body, surface, chrome and track
+  and a foreground at 4.5:1. The segmented control's selection, the Tabs indicator
+  (underline, vertical bar, pill chip; per row `TabsOptions::selected_color` /
+  `Tabs::set_selected_color`), latched buttons and checked toggle chips of the neutral,
+  ghost and primary variants (`controls::selected_variant`), and selected `Press` controls
+  of the primary take it. Unset, each paints exactly as before.
 - Widgets implement `Styled` so callers can always override styles last.
 - Per-component theme defaults (`theme.defaults::<Button>()`) are data and can be serialized.
 - Light and dark schemes are both first-class. Every widget has a visual snapshot in both (§10).

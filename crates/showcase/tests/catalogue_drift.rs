@@ -1053,6 +1053,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
     ),
     (
+        "components::TabsOptions::field selected_color",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet. Documents colour selections through the theme's selected token.",
+    ),
+    (
+        "components::Tabs::selected_color",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
+        "components::Tabs::set_selected_color",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
         "overlays::SpotlightState::open",
         "Opens the palette in the host window's overlay stack with focus restore. Documents mount the same panel inline.",
     ),

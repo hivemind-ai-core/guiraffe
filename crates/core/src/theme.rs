@@ -33,6 +33,22 @@ pub struct GuiraffeTheme {
     pub surfaces_light: SurfaceShades,
     /// The neutral surface ladder of the dark scheme.
     pub surfaces_dark: SurfaceShades,
+    /// The colour of "selected" and "on", apart from [`primary`](Self::primary): the
+    /// segmented control's selection, the Tabs indicator (underline, vertical and pill) and
+    /// the selected state of ghost and toggle buttons. `None` (the default) leaves every
+    /// one of them as it is with the primary. Resolve it with
+    /// [`selected_colors`](Self::selected_colors).
+    pub selected: Option<ColorName>,
+}
+
+/// The fill of a selected or "on" element and the content on it, from
+/// [`GuiraffeTheme::selected_colors`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SelectedColors {
+    /// The selection fill: the Tabs underline, the segment chip, the "on" button.
+    pub fill: Rgb,
+    /// Text and icons on `fill`.
+    pub foreground: Rgb,
 }
 
 /// One scheme's neutral surface ladder. Adjacent levels (body and surface, surface and
@@ -164,6 +180,7 @@ impl Default for GuiraffeTheme {
             contrast: crate::state::Contrast::Standard,
             surfaces_light: SurfaceShades::LIGHT,
             surfaces_dark: SurfaceShades::DARK,
+            selected: None,
         }
     }
 }
@@ -321,6 +338,68 @@ impl GuiraffeTheme {
         (fill, crate::variant::filled_foreground(color, fill))
     }
 
+    /// The selection colour of `color`, else of the theme's [`selected`](Self::selected)
+    /// token: the shade of that family nearest the theme's primary shade whose fill clears
+    /// 3:1 against every surface a selection sits on (body, surface, chrome, track) and
+    /// carries text at 4.5:1, searching away from the body (darker on light, lighter on
+    /// dark). A family with no such shade falls back to gray, then to the body text.
+    ///
+    /// With neither set, the primary's selected state as before (a theme that never sets
+    /// the token paints exactly what it always did).
+    pub fn selected_colors(&self, color: Option<ColorName>) -> SelectedColors {
+        let Some(family) = color.or(self.selected) else {
+            let c = self.state(
+                crate::state::StateKind::Selected,
+                crate::variant::Variant::Filled,
+                None,
+            );
+            return SelectedColors {
+                fill: c.background,
+                foreground: c.foreground,
+            };
+        };
+        let s = self.surfaces();
+        let grounds = [s.body, s.surface, s.chrome, s.track];
+        let base = match self.scheme {
+            Scheme::Light => self.primary_shade_light,
+            Scheme::Dark => self.primary_shade_dark,
+        }
+        .min(9);
+        // Steps away from the body, starting at the theme's shade (no allocation: this runs
+        // on every render of a selection).
+        let light = self.scheme == Scheme::Light;
+        let shades = move || {
+            (0..10u8)
+                .filter(move |step| {
+                    if light {
+                        base + step <= 9
+                    } else {
+                        *step <= base
+                    }
+                })
+                .map(move |step| if light { base + step } else { base - step })
+        };
+        [family, ColorName::Gray]
+            .into_iter()
+            .flat_map(|family| shades().map(move |shade| (family, family.shade(shade))))
+            .find_map(|(family, fill)| {
+                let stands_out = grounds
+                    .iter()
+                    .all(|g| fill.contrast(*g) >= crate::state::NON_TEXT_MIN + CONTRAST_MARGIN);
+                let text = crate::variant::filled_foreground(family, fill);
+                (stands_out && text.contrast(fill) >= crate::state::TEXT_MIN).then_some(
+                    SelectedColors {
+                        fill,
+                        foreground: text,
+                    },
+                )
+            })
+            .unwrap_or(SelectedColors {
+                fill: s.text,
+                foreground: s.body,
+            })
+    }
+
     /// Every neutral colour comes from the scheme's [`SurfaceShades`], so an app that supplies
     /// its own ramp (`surfaces_light`/`surfaces_dark`) repaints every GUIraffe component and,
     /// through [`apply`], the Kit widgets.
@@ -372,6 +451,7 @@ static DEFAULT: GuiraffeTheme = GuiraffeTheme {
     contrast: crate::state::Contrast::Standard,
     surfaces_light: SurfaceShades::LIGHT,
     surfaces_dark: SurfaceShades::DARK,
+    selected: None,
 };
 
 /// Install `theme` and push its primary color, radius and scheme into Controls' theme so
