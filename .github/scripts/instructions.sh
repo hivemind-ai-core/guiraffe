@@ -15,7 +15,10 @@ else
   # A plain copy of the base, so nothing is written to the repository.
   base=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/guiraffe-base.XXXXXX")
   git archive "$base_sha" | tar -x -C "$base"
-  (cd "$base" && "${bench[@]}" --save-baseline=pr_base)
+  # The base is measured only to compare against: its own hard limits don't fail this job
+  # (a limit it exceeds is checked again on this revision below).
+  (cd "$base" && "${bench[@]}" --save-baseline=pr_base) || \
+    echo "::warning::The base revision exceeds a hard limit; comparing against its counts anyway."
   rm -rf "$base"
   compare=(--baseline=pr_base)
 fi
