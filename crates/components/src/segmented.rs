@@ -36,7 +36,7 @@ use gpui_kit::{
     px,
 };
 use guiraffe_core::{
-    A11yDisabledExt, ColorName, GuiraffeTheme, Size, StateKind, Variant,
+    A11yDisabledExt, ColorName, GuiraffeTheme, Rgb, Size, StateKind, Variant,
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Source, names,
@@ -114,6 +114,18 @@ impl SegmentedAction {
             payload,
         }
     }
+}
+
+/// The selected segment's chip and its label: the theme's
+/// [`selected`](GuiraffeTheme::selected) token when an app sets one, else the raised
+/// neutral chip with body text as before.
+pub fn segment_selection(theme: &GuiraffeTheme) -> (Rgb, Rgb) {
+    if theme.selected.is_none() {
+        let s = theme.surfaces();
+        return (s.raised, s.text);
+    }
+    let sel = theme.selected_colors(None);
+    (sel.fill, sel.foreground)
 }
 
 /// A segment's box: window space while recording, relative to the indicator's container
@@ -727,6 +739,7 @@ impl Render for SegmentedControl {
             .border;
         let off = theme.state(StateKind::Disabled, Variant::Default, None);
         let quiet = theme.press_colors(Variant::Subtle, Some(ColorName::Gray));
+        let (chip, chip_text) = segment_selection(theme);
         let tab = !disabled && guiraffe_core::tab_stop(self.focusable);
         let ring_on = guiraffe_core::ring_visible(&self.focus, window);
         let count = self.items.len();
@@ -747,7 +760,7 @@ impl Render for SegmentedControl {
                 .w(px(width))
                 .h(px(height))
                 .rounded(r)
-                .bg(hsla(s.raised))
+                .bg(hsla(chip))
                 .shadow(shadows(Size::Xs, cx))
         });
         let segments = self.items.iter().enumerate().map(|(i, label)| {
@@ -788,7 +801,7 @@ impl Render for SegmentedControl {
                     } else {
                         let (hover, pressed) = (quiet.hover.background, quiet.pressed);
                         el.cursor_pointer()
-                            .text_color(hsla(if on { s.text } else { s.dimmed }))
+                            .text_color(hsla(if on { chip_text } else { s.dimmed }))
                             // The selected segment sits on the raised indicator: no tint.
                             .when(!on, |el| {
                                 el.hover(move |st| st.text_color(hsla(s.text)).bg(hsla(hover)))

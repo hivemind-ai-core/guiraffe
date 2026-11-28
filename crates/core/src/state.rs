@@ -337,6 +337,30 @@ pub fn contrast_checks(t: &GuiraffeTheme) -> Vec<ContrastCheck> {
         highlight,
         TEXT_MIN,
     );
+    // The selection token, when the app sets one: the fill stands out from every surface a
+    // selection sits on and its text reads.
+    if t.selected.is_some() {
+        let sel = t.selected_colors(None);
+        for (name, ground) in [
+            ("body", s.body),
+            ("surface", s.surface),
+            ("chrome", s.chrome),
+            ("track", s.track),
+        ] {
+            push(
+                format!("Selected token on {name}"),
+                sel.fill,
+                ground,
+                NON_TEXT_MIN,
+            );
+        }
+        push(
+            "Selected token text".into(),
+            sel.foreground,
+            sel.fill,
+            TEXT_MIN,
+        );
+    }
     let f = t.state(StateKind::FocusRing, Variant::Default, None);
     push("Focus ring".into(), f.border, s.body, NON_TEXT_MIN);
     // The semantic surfaces of Kit follow the same rules as the primary: the
@@ -550,6 +574,86 @@ mod tests {
             "{} contrast failures:\n{}",
             bad.len(),
             bad.join("\n")
+        );
+    }
+
+    /// The selection token passes 3:1 (fill on every surface it sits on) and 4.5:1 (its
+    /// text) for every family, scheme and contrast level, with no exemption.
+    #[test]
+    fn selected_token_meets_the_floors_for_every_family() {
+        let mut bad = Vec::new();
+        for contrast in [Contrast::Standard, Contrast::High] {
+            for scheme in [Scheme::Light, Scheme::Dark] {
+                for selected in ColorName::ALL {
+                    let t = GuiraffeTheme {
+                        scheme,
+                        contrast,
+                        selected: Some(selected),
+                        ..Default::default()
+                    };
+                    let checks = contrast_checks(&t);
+                    assert_eq!(
+                        checks
+                            .iter()
+                            .filter(|c| c.label.starts_with("Selected token"))
+                            .count(),
+                        5
+                    );
+                    bad.extend(
+                        checks
+                            .into_iter()
+                            .filter(|c| c.label.starts_with("Selected token") && !c.passes())
+                            .map(|c| format!("{scheme:?}/{selected:?}/{contrast:?}: {}", c.label)),
+                    );
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    #[test]
+    fn selected_token_unset_is_the_primary_selection() {
+        for scheme in [Scheme::Light, Scheme::Dark] {
+            let t = GuiraffeTheme {
+                scheme,
+                ..Default::default()
+            };
+            let sel = t.selected_colors(None);
+            let old = t.state(StateKind::Selected, Variant::Filled, None);
+            assert_eq!((sel.fill, sel.foreground), (old.background, old.foreground));
+            assert!(
+                !contrast_checks(&t)
+                    .iter()
+                    .any(|c| c.label.starts_with("Selected token"))
+            );
+        }
+    }
+
+    #[test]
+    fn selected_token_keeps_its_hue_and_an_override_wins() {
+        let orange = GuiraffeTheme {
+            selected: Some(ColorName::Orange),
+            ..Default::default()
+        };
+        // Orange 6 fails 3:1 on white; the walk keeps orange and goes darker.
+        let sel = orange.selected_colors(None);
+        assert!(ColorName::Orange.shades().contains(&sel.fill));
+        assert_ne!(sel.fill, orange.primary_color());
+        // A per-instance colour beats the token.
+        let teal = orange.selected_colors(Some(ColorName::Teal));
+        assert!(ColorName::Teal.shades().contains(&teal.fill));
+        // And works without a token.
+        let plain = GuiraffeTheme::default().selected_colors(Some(ColorName::Teal));
+        assert_eq!(plain, teal);
+        // Dark: lighter shades, still the family.
+        let dark = GuiraffeTheme {
+            scheme: Scheme::Dark,
+            ..orange
+        };
+        assert!(
+            ColorName::Orange
+                .shades()
+                .contains(&dark.selected_colors(None).fill)
         );
     }
 

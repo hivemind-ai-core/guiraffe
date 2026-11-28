@@ -32,7 +32,7 @@ use gpui_kit::{
     assets::IconName, component::Icon, div, prelude::*, px,
 };
 use guiraffe_core::{
-    GuiraffeTheme, Size, StateKind, Variant,
+    ColorName, GuiraffeTheme, Rgb, Size, StateKind, Variant,
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Outcome, Source, names,
@@ -441,6 +441,9 @@ pub struct TabsOptions {
     pub reselect_events: bool,
     /// Move tabs that don't fit into a trailing "…" menu (default). Off, the row clips.
     pub overflow: bool,
+    /// The selection colour of this row: the underline, the strip's bar and the pill chip.
+    /// `None` follows the theme's [`selected`](GuiraffeTheme::selected) token.
+    pub selected_color: Option<ColorName>,
 }
 
 impl Default for TabsOptions {
@@ -453,6 +456,7 @@ impl Default for TabsOptions {
             strip_width: None,
             reselect_events: false,
             overflow: true,
+            selected_color: None,
         }
     }
 }
@@ -487,6 +491,43 @@ impl TabsOptions {
     pub fn overflow(mut self, enabled: bool) -> Self {
         self.overflow = enabled;
         self
+    }
+    /// This row's selection colour, over the theme's
+    /// [`selected`](GuiraffeTheme::selected) token.
+    pub fn selected_color(mut self, color: ColorName) -> Self {
+        self.selected_color = Some(color);
+        self
+    }
+}
+
+/// What a selected tab paints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TabSelection {
+    /// The underline of a row and the bar on a vertical strip's inner edge.
+    pub indicator: Rgb,
+    /// The pill variant's chip.
+    pub chip: Rgb,
+    /// The selected pill's label on the chip.
+    pub chip_label: Rgb,
+}
+
+/// The selection colours of a row in `color` (`None`: the theme's token). With neither
+/// set, the primary underline and the raised neutral chip as before; with either, the
+/// contrast-checked [`GuiraffeTheme::selected_colors`] for the underline and the chip alike.
+pub fn tab_selection(theme: &GuiraffeTheme, color: Option<ColorName>) -> TabSelection {
+    if color.or(theme.selected).is_none() {
+        let s = theme.surfaces();
+        return TabSelection {
+            indicator: theme.variant(None, Variant::Filled).background,
+            chip: s.raised,
+            chip_label: s.text,
+        };
+    }
+    let sel = theme.selected_colors(color);
+    TabSelection {
+        indicator: sel.fill,
+        chip: sel.fill,
+        chip_label: sel.foreground,
     }
 }
 
@@ -680,6 +721,20 @@ impl Tabs {
         self.options.variant
     }
 
+    /// Change this row's selection colour (`None` follows the theme's token); a
+    /// window-free host write that notifies only on a change.
+    pub fn set_selected_color(&mut self, color: Option<ColorName>, cx: &mut Context<Self>) {
+        if self.options.selected_color != color {
+            self.options.selected_color = color;
+            cx.notify();
+        }
+    }
+
+    /// This row's own selection colour, if it has one.
+    pub fn selected_color(&self) -> Option<ColorName> {
+        self.options.selected_color
+    }
+
     /// Keep these tabs out of the row (an overflow row lists them in its menu). They stay
     /// selectable over the bus.
     pub fn set_hidden(&mut self, hidden: impl IntoIterator<Item = TabId>, cx: &mut Context<Self>) {
@@ -822,7 +877,8 @@ impl Render for Tabs {
         let doc = self.doc(cx).clone();
         let theme = GuiraffeTheme::global(cx).clone();
         let s = theme.surfaces();
-        let accent = theme.variant(None, Variant::Filled).background.to_hsla();
+        let selection = tab_selection(&theme, self.options.selected_color);
+        let accent = selection.indicator.to_hsla();
         let hover = theme
             .state(StateKind::Hover, Variant::Subtle, None)
             .background
@@ -840,7 +896,8 @@ impl Render for Tabs {
         let badge_fg = theme.variant(None, Variant::Light).foreground.to_hsla();
         let m = tab_metrics(self.options.size);
         let pill = self.options.variant == TabsVariant::Pill;
-        let raised = s.raised.to_hsla();
+        let (chip, chip_label) = (selection.chip.to_hsla(), selection.chip_label.to_hsla());
+        let coloured = self.options.selected_color.or(theme.selected).is_some();
         let radius = theme.default_radius.radius();
         // Pills sit inside the track's padding, so they are a little shorter than the row.
         let inset = if pill { (m.gap / 3.).max(2.) } else { 0. };
@@ -950,9 +1007,11 @@ impl Render for Tabs {
                         })
                     },
                 )
-                .when(pill && selected, |d| d.bg(raised))
+                .when(pill && selected, |d| d.bg(chip))
                 .text_color(if tab.disabled {
                     disabled
+                } else if selected && pill {
+                    chip_label
                 } else if selected {
                     s.text.to_hsla()
                 } else {
@@ -961,7 +1020,10 @@ impl Render for Tabs {
                 .when(selected, |d| d.font_weight(gpui_kit::FontWeight::SEMIBOLD))
                 .when(!tab.disabled, |d| {
                     d.cursor_pointer()
-                        .hover(move |st| st.bg(hover))
+                        // A coloured chip keeps its fill under the pointer.
+                        .when(!(pill && selected && coloured), |d| {
+                            d.hover(move |st| st.bg(hover))
+                        })
                         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                         .on_click(select)
                 })
