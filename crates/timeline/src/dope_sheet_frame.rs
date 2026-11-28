@@ -25,7 +25,7 @@ impl DopeSheet {
             self.surface.fit(a, b, FRAME_MARGIN);
             self.pending_fit = None;
         } else {
-            self.pending_fit = Some((a, b));
+            self.pending_fit = Some((a, b, FRAME_MARGIN));
         }
         cx.notify();
     }

@@ -189,7 +189,19 @@ fn flow(
     Ok(())
 }
 
-fn timeline(run: impl FnOnce(&mut dyn FnMut(usize) -> Result<()>)) {
+/// Shut a test app down and say whether that released it.
+///
+/// A window from `add_window_view` is owned by the app's quit handlers and holds the app in turn,
+/// so only `quit` breaks that cycle. Without it the whole app is abandoned at exit, and the leak
+/// check then reports all of it as lost or as possibly lost, depending on stale pointers.
+fn release(cx: TestAppContext) -> bool {
+    let app = std::rc::Rc::downgrade(&cx.app);
+    cx.quit();
+    drop(cx);
+    app.strong_count() == 0
+}
+
+fn timeline(run: impl FnOnce(&mut dyn FnMut(usize) -> Result<()>)) -> Result<()> {
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("timeline_soak"));
     cx.update(|cx| {
         guiraffe_core::init(cx);
@@ -232,6 +244,11 @@ fn timeline(run: impl FnOnce(&mut dyn FnMut(usize) -> Result<()>)) {
         finish_replay_frame(window);
         Ok(())
     });
+    if release(cx) {
+        Ok(())
+    } else {
+        Err("the timeline app is still held after quit".into())
+    }
 }
 
 fn streaming_spec(stream: Stream<u32>) -> ChartSpec {
@@ -413,7 +430,7 @@ fn run_component(component: &str, short: bool, no_minimap: bool) -> Result<()> {
         "flow" => flow(no_minimap, mount_started, |frame, mount| {
             result = sample(frame, mount, short)
         })?,
-        "timeline" => timeline(|frame| result = sample(frame, mount_started.elapsed(), short)),
+        "timeline" => timeline(|frame| result = sample(frame, mount_started.elapsed(), short))?,
         "chart-line" => charts(false, false, |frame, mount| {
             result = sample(frame, mount, short)
         })?,
@@ -1030,6 +1047,16 @@ mod mounted {
             open_soak_window(options, cx, build)
         })?;
         Ok((VisualTestContext::from_window(handle, &cx), view))
+    }
+
+    /// Close the window and run what its release wakes, so the process exits with an empty
+    /// test scheduler. A woken task waits in the scheduler's queue, and its schedule
+    /// closure holds the scheduler, so a task left there at exit is a reference cycle
+    /// that keeps itself, the scheduler and the future's state alive. Valgrind then reports
+    /// all of it as lost (markdown's parser task holds the whole parsed document).
+    fn close(mut window: VisualTestContext) {
+        window.update(|window, _| window.remove_window());
+        window.run_until_parked();
     }
 
     fn settle(window: &mut VisualTestContext) {
@@ -1747,6 +1774,8 @@ mod mounted {
             },
             mount,
         );
+        drop((view, state));
+        close(window);
         Ok(())
     }
 
@@ -2094,6 +2123,8 @@ mod mounted {
             settle(&mut window);
             Ok(())
         });
+        drop((producer, view, state));
+        close(window);
         Ok(())
     }
     #[cfg(all(test, target_os = "linux"))]
@@ -2318,6 +2349,26 @@ mod mounted {
             assert_eq!(chat_small, chat_large);
             Ok(())
         }
+    }
+}
+
+#[cfg(test)]
+mod teardown_tests {
+    use super::Result;
+
+    // The leak check reads what is left at exit, so a scenario has to release its app.
+    #[test]
+    fn timeline_scenario_releases_its_app() -> Result<()> {
+        let mut frames = Ok(());
+        super::timeline(|frame| {
+            for i in 0..8 {
+                frames = frame(i);
+                if frames.is_err() {
+                    break;
+                }
+            }
+        })?;
+        frames
     }
 }
 

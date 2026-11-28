@@ -3,6 +3,11 @@
 mod button;
 #[path = "dope_sheet_frame.rs"]
 mod frame;
+#[path = "dope_sheet_input.rs"]
+mod input;
+#[path = "dope_sheet_orient.rs"]
+mod orient;
+pub use input::{DopeCommand, DopeKeyMap, DopeModifiers, GestureModifier, KeyChord};
 #[path = "dope_sheet_strip.rs"]
 mod strip;
 use crate::plot::append_diamond;
@@ -28,8 +33,8 @@ pub const RULER_H: f32 = 28.;
 pub use crate::channels::{Channel, KeyShape, snap_time};
 use crate::dope_store::ApplyDopeAction;
 pub use crate::dope_store::{
-    ChannelCurve, ChannelFlag, ChannelId, ChannelKind, DopeAction, DopeChange, DopeChannel,
-    DopeDoc, DopeKey, HandleSide, KeyId, KeyMove, KeyRef, NumberFormat, ValueBounds,
+    ChannelCurve, ChannelFlag, ChannelId, ChannelKind, CopiedKey, DopeAction, DopeChange,
+    DopeChannel, DopeDoc, DopeKey, HandleSide, KeyId, KeyMove, KeyRef, NumberFormat, ValueBounds,
     ValueFormatter, dope_store,
 };
 use guiraffe_core::protocol::{
@@ -41,6 +46,9 @@ use std::sync::Arc;
 
 /// Height of an expanded value channel's curve lane.
 pub const LANE_H: f32 = 140.;
+
+/// The margin each side of a fitted time range, as a fraction of it.
+const FIT_MARGIN: f64 = 0.03;
 
 /// A user action was applied (one per edit). Host writes to the store never emit these.
 #[derive(Debug, Clone, PartialEq)]
@@ -110,6 +118,21 @@ pub enum DopeEvent {
         keys: Vec<KeyRef>,
         removed: Vec<KeyRef>,
     },
+    KeysScaled {
+        keys: Vec<KeyRef>,
+        anchor: f64,
+        factor: f64,
+    },
+    KeysPasted {
+        keys: Vec<KeyRef>,
+    },
+    /// A click (no drag) on a value segment, named by the key it starts at. The sheet then
+    /// selects it (`add`: toggles it in the segment selection).
+    SegmentClicked {
+        key: KeyRef,
+        add: bool,
+        source: Source,
+    },
 }
 
 impl From<DopeChange> for DopeEvent {
@@ -149,6 +172,16 @@ impl From<DopeChange> for DopeEvent {
                 keys,
                 removed,
             },
+            DopeChange::KeysScaled {
+                keys,
+                anchor,
+                factor,
+            } => Self::KeysScaled {
+                keys,
+                anchor,
+                factor,
+            },
+            DopeChange::KeysPasted { keys } => Self::KeysPasted { keys },
         }
     }
 }
@@ -166,6 +199,25 @@ enum Gesture {
         end: (f64, f32),
         add: bool,
         base: std::collections::BTreeSet<(usize, u64)>,
+        /// The value segment under the press: a release without a drag selects it.
+        segment: Option<KeyRef>,
+        /// The pointer left the press point.
+        moved: bool,
+    },
+    /// Drag copies of the selection, previewed on a copy of the document.
+    Duplicate {
+        origin: f64,
+        keys: Vec<KeyRef>,
+        delta: f64,
+    },
+    /// Drag a transform-box side: scale the selection around the opposite side.
+    Scale {
+        keys: Vec<KeyRef>,
+        anchor: f64,
+        /// The dragged side's time at the press, and the pointer time then.
+        edge: f64,
+        origin: f64,
+        factor: f64,
     },
     /// Alt-drag a value key vertically.
     Value {
@@ -207,7 +259,23 @@ pub struct DopeSheet {
     format: TimeFormat,
     drag: Option<Gesture>,
     body: Rc<Cell<Bounds<Pixels>>>,
-    pending_fit: Option<(f64, f64)>,
+    /// A view to fit at the next layout: `(start, end, margin)`.
+    pending_fit: Option<(f64, f64, f64)>,
+    /// A time to bring into view after the pending fit.
+    pending_reveal: Option<f64>,
+    /// A channel row to scroll into view once the body has a height.
+    pending_row: Option<ChannelId>,
+    /// Take keyboard focus at the next frame (a window-free host request).
+    pending_focus: bool,
+    /// Page the view to keep the playhead in sight.
+    follow: bool,
+    /// The playhead follow last saw: it pages only when the playhead moves, so the user
+    /// can still pan away.
+    followed: Option<f64>,
+    /// A ruler drag is seeking.
+    scrubbing: bool,
+    /// Shade time outside the host's time bounds.
+    shade_out_of_bounds: bool,
     offset: f64,
     editable: bool,
     focusable: Option<bool>,
@@ -240,6 +308,48 @@ pub struct DopeSheet {
     segments: bool,
     /// Tab and Shift-Tab move focus (the root's binding); off, they stay with the host.
     tab_navigation: bool,
+    modifiers: DopeModifiers,
+    key_map: DopeKeyMap,
+    /// What Copy (the key map) took, for Paste.
+    clipboard: Vec<CopiedKey>,
+    hover: Option<Hover>,
+    /// Show the transform box on multi-key selections (on by default).
+    transform_box: bool,
+    /// The document a duplicate or scale drag previews; it keeps the derived cache's
+    /// channel pointers alive until the gesture ends.
+    preview: Option<DopeDoc>,
+}
+
+/// Padding between the selection's outer keys and the transform box's sides.
+const BOX_PAD: f64 = 10.;
+/// How far from a transform-box side a press grabs it.
+const HANDLE_GRAB: f64 = 3.;
+
+/// The transform box in body coordinates, with the times of its outer keys.
+#[derive(Debug, Clone, Copy)]
+struct TransformBox {
+    x0: f64,
+    x1: f64,
+    t0: f64,
+    t1: f64,
+    top: f64,
+    bottom: f64,
+}
+
+/// What the pointer is over, for the hover tint.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DopeHover {
+    Key(KeyRef),
+    /// A value segment, by the key it starts at.
+    Segment(KeyRef),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Hover {
+    target: DopeHover,
+    /// Display row and, for a key, its time.
+    row: usize,
+    t: f64,
 }
 impl EventEmitter<DopeEvent> for DopeSheet {}
 impl Focusable for DopeSheet {
@@ -444,7 +554,14 @@ impl DopeSheet {
                 format,
                 drag: None,
                 body: Rc::default(),
-                pending_fit: Some((0., length.max(1e-3))),
+                pending_fit: Some((0., length.max(1e-3), FIT_MARGIN)),
+                pending_reveal: None,
+                pending_row: None,
+                pending_focus: false,
+                follow: false,
+                followed: None,
+                scrubbing: false,
+                shade_out_of_bounds: true,
                 offset: 0.,
                 editable: true,
                 focusable: None,
@@ -465,6 +582,12 @@ impl DopeSheet {
                 readout: String::new(),
                 segments: true,
                 tab_navigation: true,
+                modifiers: DopeModifiers::default(),
+                key_map: DopeKeyMap::default(),
+                clipboard: Vec::new(),
+                hover: None,
+                transform_box: true,
+                preview: None,
             };
             sheet.sync(cx);
             sheet
@@ -494,7 +617,12 @@ impl DopeSheet {
 
     /// Rebuild the render cache from the document: only channels whose allocation changed.
     fn sync(&mut self, cx: &App) {
-        let doc = self.doc.get(cx);
+        let doc = self.doc.get(cx).clone();
+        self.sync_with(&doc);
+    }
+
+    /// Rebuild the render cache from `doc` (the store's, or a gesture preview).
+    fn sync_with(&mut self, doc: &DopeDoc) {
         let channels = doc.channels();
         let same_shape = channels.len() == self.derived.channels.len()
             && channels.len() == self.model.channels.len();
@@ -579,6 +707,27 @@ impl DopeSheet {
         self.derived.channels.clear();
         self.derived.selection = None;
         self.sync(cx);
+        // After the cache points at the store's channels again.
+        self.preview = None;
+    }
+
+    /// Preview `action` on a copy of the document: the cache shows its result until the
+    /// gesture ends. Returns false (keeping the last preview) when the action is refused.
+    fn preview(&mut self, action: DopeAction, cx: &App) -> bool {
+        let mut next = self.doc(cx).clone();
+        if next.apply(action).is_none() {
+            return false;
+        }
+        // Key times may move under an unchanged selection: rebuild it too.
+        self.derived.selection = None;
+        self.sync_with(&next);
+        self.preview = Some(next);
+        true
+    }
+
+    /// The document on screen: a gesture's preview, else the store's.
+    fn shown<'a>(&'a self, cx: &'a App) -> &'a DopeDoc {
+        self.preview.as_ref().unwrap_or_else(|| self.doc.get(cx))
     }
 
     /// Apply a user action: what the bus, the pointer and the keyboard all run. Emits one
@@ -790,6 +939,106 @@ impl DopeSheet {
     pub fn playhead(&self, cx: &App) -> f64 {
         self.doc(cx).playhead
     }
+
+    /// Show `start..end` across the body (no margin). Before the first layout it replaces
+    /// the initial fit. Ignored unless both are finite and `end > start`.
+    pub fn set_view(&mut self, start: f64, end: f64, cx: &mut Context<Self>) {
+        if !(start.is_finite() && end.is_finite() && end > start) {
+            return;
+        }
+        self.pending_reveal = None;
+        if self.pending_fit.is_some() {
+            self.pending_fit = Some((start, end, 0.));
+        } else {
+            self.surface.fit(start, end, 0.);
+        }
+        cx.notify();
+    }
+
+    /// Pan (without zooming) so `t` shows, centred; nothing happens when it already shows.
+    pub fn scroll_to_time(&mut self, t: f64, cx: &mut Context<Self>) {
+        if self.pending_fit.is_some() {
+            self.pending_reveal = Some(t);
+            cx.notify();
+        } else if let Some(start) = orient::reveal_start(&self.surface.axis, t) {
+            self.surface.axis.start = start;
+            cx.notify();
+        }
+    }
+
+    /// Follow the playhead: when it leaves the view (playback or a host seek), the view
+    /// pages so it starts at the playhead. Paused while a pointer gesture runs. Off by
+    /// default.
+    pub fn set_follow_playhead(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.follow != on {
+            self.follow = on;
+            self.followed = None;
+            cx.notify();
+        }
+    }
+
+    pub fn follow_playhead(&self) -> bool {
+        self.follow
+    }
+
+    /// Bring `channel`'s row into view: expand the groups above it, scroll the least to
+    /// show it and put the keyboard cursor on it. A host write: no [`DopeEvent`]. Returns
+    /// whether the channel exists.
+    pub fn scroll_to_row(&mut self, channel: ChannelId, cx: &mut Context<Self>) -> bool {
+        if self.doc(cx).channel(channel).is_none() {
+            return false;
+        }
+        self.store
+            .dispatch_now(crate::dope_store::RevealChannel(channel), cx);
+        self.sync(cx);
+        if let Some(row) = self.row_of(channel, cx) {
+            self.cursor_row = row;
+            if self.body_height() > 0. {
+                self.scroll_row_into_view(row, self.body_height());
+            } else {
+                self.pending_row = Some(channel);
+            }
+        }
+        cx.notify();
+        true
+    }
+
+    /// [`DopeSheet::scroll_to_row`], then take keyboard focus at the next frame (no window
+    /// needed), so the keyboard map acts on the row.
+    pub fn focus_channel(&mut self, channel: ChannelId, cx: &mut Context<Self>) -> bool {
+        let found = self.scroll_to_row(channel, cx);
+        if found {
+            self.pending_focus = true;
+        }
+        found
+    }
+
+    /// The display row showing `channel`.
+    fn row_of(&self, channel: ChannelId, cx: &App) -> Option<usize> {
+        let index = self.doc(cx).index_of(channel)?;
+        self.model.rows().iter().position(|r| r.channel == index)
+    }
+
+    /// Limit keys to `bounds` (such as a clip's `0..=length`): insert, toggle, retime,
+    /// duplicate and curve edits clamp into it, including drag previews. A host write; see
+    /// [`crate::dope_store::SetTimeBounds`].
+    pub fn set_time_bounds(&mut self, bounds: Option<(f64, f64)>, cx: &mut Context<Self>) {
+        self.store
+            .dispatch_now(crate::dope_store::SetTimeBounds(bounds), cx);
+        cx.notify();
+    }
+
+    pub fn time_bounds(&self, cx: &App) -> Option<(f64, f64)> {
+        self.doc(cx).time_bounds()
+    }
+
+    /// Shade time outside the time bounds with the theme's recess ink (on by default).
+    pub fn set_out_of_bounds_shade(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.shade_out_of_bounds != on {
+            self.shade_out_of_bounds = on;
+            cx.notify();
+        }
+    }
     fn frame_step(&self) -> f64 {
         match self.format {
             TimeFormat::Musical { ticks_per_beat, .. } => 1. / f64::from(ticks_per_beat.max(1)),
@@ -831,33 +1080,33 @@ impl DopeSheet {
 
     // On a hit, report whether the selection needs repainting. Starting a
     // drag on an already selected key changes only the pending gesture.
-    fn press_key(&mut self, row: usize, x: f64, add: bool, cx: &App) -> Option<bool> {
+    /// The key (display channel index and time) nearest body-local `x` on `row`, within
+    /// [`KEY_GRAB`].
+    fn key_hit(&self, row: usize, x: f64) -> Option<(usize, f64)> {
         let channel = self.model.rows().get(row).map(|r| r.channel).unwrap_or(row);
-        let nearest = self
-            .model
-            .channels
-            .get(channel)
-            .filter(|c| c.visible)
-            .and_then(|c| {
-                let keys = if c.group {
-                    self.model.summary_keys(channel)
-                } else {
-                    c.keys()
-                };
-                let axis = self.surface.axis;
-                let index = keys.partition_point(|time| axis.x(*time) < x);
-                [
-                    index.checked_sub(1).and_then(|i| keys.get(i)),
-                    keys.get(index),
-                ]
-                .into_iter()
-                .flatten()
-                .copied()
-                .map(|t| (t, (axis.x(t) - x).abs()))
-                .filter(|(_, distance)| *distance <= KEY_GRAB)
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-            });
-        let (t, _) = nearest?;
+        let c = self.model.channels.get(channel).filter(|c| c.visible)?;
+        let keys = if c.group {
+            self.model.summary_keys(channel)
+        } else {
+            c.keys()
+        };
+        let axis = self.surface.axis;
+        let index = keys.partition_point(|time| axis.x(*time) < x);
+        [
+            index.checked_sub(1).and_then(|i| keys.get(i)),
+            keys.get(index),
+        ]
+        .into_iter()
+        .flatten()
+        .copied()
+        .map(|t| (t, (axis.x(t) - x).abs()))
+        .filter(|(_, distance)| *distance <= KEY_GRAB)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(t, _)| (channel, t))
+    }
+
+    fn press_key(&mut self, row: usize, x: f64, add: bool, cx: &App) -> Option<bool> {
+        let (channel, t) = self.key_hit(row, x)?;
         let changed = add || !self.model.selected.contains(&(channel, t.to_bits()));
         if changed {
             if self.model.channels[channel].group {
@@ -874,22 +1123,100 @@ impl DopeSheet {
         Some(changed)
     }
 
-    /// Continue a key drag to body-local `x`: a preview until [`DopeSheet::release`].
+    /// Continue a key, duplicate or transform-box drag to body-local `x`: a preview until
+    /// [`DopeSheet::release`].
     pub fn drag_to(&mut self, x: f64, cx: &mut Context<Self>) {
-        let Some(Gesture::Keys { last, keys, delta }) = self.drag.clone() else {
-            return;
-        };
         if !self.editable {
             return;
         }
-        let step = snap_time(self.surface.axis.t(x) - last, self.format);
-        if self.model.translate(step, self.format) {
-            self.drag = Some(Gesture::Keys {
-                last: last + step,
+        let t = self.surface.axis.t(x);
+        match self.drag.clone() {
+            Some(Gesture::Keys { last, keys, delta }) => {
+                // Measured from where the drag started, within the host's time bounds.
+                let origin = last - delta;
+                let total = snap_time(t - origin, self.format);
+                let step = self.doc(cx).clamp_delta(&keys, total) - delta;
+                if step != 0. && self.model.translate(step, self.format) {
+                    self.drag = Some(Gesture::Keys {
+                        last: last + step,
+                        keys,
+                        delta: delta + step,
+                    });
+                    cx.notify();
+                }
+            }
+            Some(Gesture::Duplicate {
+                origin,
                 keys,
-                delta: delta + step,
-            });
-            cx.notify();
+                delta,
+            }) => {
+                let total = self
+                    .doc(cx)
+                    .clamp_delta(&keys, snap_time(t - origin, self.format));
+                if total == delta {
+                    return;
+                }
+                let shown = if total == 0. {
+                    self.resync(cx);
+                    true
+                } else {
+                    self.preview(
+                        DopeAction::DuplicateKeys {
+                            keys: keys.clone(),
+                            delta: total,
+                        },
+                        cx,
+                    )
+                };
+                if shown {
+                    self.drag = Some(Gesture::Duplicate {
+                        origin,
+                        keys,
+                        delta: total,
+                    });
+                    cx.notify();
+                }
+            }
+            Some(Gesture::Scale {
+                keys,
+                anchor,
+                edge,
+                origin,
+                factor,
+            }) => {
+                let side = edge - anchor;
+                let moved = snap_time(edge + t - origin, self.format);
+                // At least a frame from the anchor, on the side it started.
+                let span = ((moved - anchor) * side.signum()).max(self.frame_step());
+                let next = self.doc(cx).clamp_factor(&keys, anchor, span / side.abs());
+                if next == factor {
+                    return;
+                }
+                let shown = if next == 1. {
+                    self.resync(cx);
+                    true
+                } else {
+                    self.preview(
+                        DopeAction::ScaleKeys {
+                            keys: keys.clone(),
+                            anchor,
+                            factor: next,
+                        },
+                        cx,
+                    )
+                };
+                if shown {
+                    self.drag = Some(Gesture::Scale {
+                        keys,
+                        anchor,
+                        edge,
+                        origin,
+                        factor: next,
+                    });
+                    cx.notify();
+                }
+            }
+            _ => {}
         }
     }
 
@@ -899,9 +1226,31 @@ impl DopeSheet {
             Gesture::Keys { keys, delta, .. } => {
                 (delta != 0.).then_some(DopeAction::RetimeKeys { keys, delta })
             }
+            Gesture::Box {
+                segment: Some(segment),
+                moved: false,
+                add,
+                ..
+            } => Some(DopeAction::SelectSegments {
+                segments: vec![segment],
+                add,
+            }),
             Gesture::Box { .. } => Some(DopeAction::Select {
                 keys: self.derived_selection(cx),
                 add: false,
+            }),
+            Gesture::Duplicate { keys, delta, .. } => {
+                (delta != 0.).then_some(DopeAction::DuplicateKeys { keys, delta })
+            }
+            Gesture::Scale {
+                keys,
+                anchor,
+                factor,
+                ..
+            } => (factor != 1.).then_some(DopeAction::ScaleKeys {
+                keys,
+                anchor,
+                factor,
             }),
             Gesture::Value {
                 key, value, from_v, ..
@@ -928,6 +1277,12 @@ impl DopeSheet {
             f64::from(f32::from(p.x - b.origin.x)),
             f32::from(p.y - b.origin.y),
         )
+    }
+    /// The snapped, non-negative time under a window point, its x held inside the plot.
+    fn ruler_time(&self, p: gpui_kit::Point<Pixels>) -> f64 {
+        let (x, _) = self.local(p);
+        let x = x.clamp(0., self.surface.axis.width);
+        snap_time(self.surface.axis.t(x), self.format).max(0.)
     }
     /// The row at body-local content y (offset applied), by the row tops.
     fn row_at(&self, content_y: f64) -> Option<usize> {
@@ -996,18 +1351,43 @@ impl DopeSheet {
     ) {
         let Some(sheet) = view.upgrade() else { return };
         let action = sheet.update(cx, |this, cx| {
+            // A ruler release the scrub capture missed.
+            this.scrubbing = false;
+            let m = this.modifiers;
+            let add = m.add_select.held(&e.modifiers);
+            let duplicate = m.duplicate_drag.held(&e.modifiers);
+            let value = !duplicate && m.value_drag.held(&e.modifiers);
+            let bend = !duplicate && !value && m.bend_drag.held(&e.modifiers);
             let (x, y) = this.local(e.position);
+            // A transform-box side scales the selection around the other side.
+            if let Some((anchor, edge)) = this.transform_handle(x, y) {
+                this.drag = Some(Gesture::Scale {
+                    keys: this.selected_keys(cx),
+                    anchor,
+                    edge,
+                    origin: this.surface.axis.t(x),
+                    factor: 1.,
+                });
+                return None;
+            }
             let content = f64::from(y) + this.offset;
             let Some(row) = this.row_at(content) else {
-                this.start_box(x, y, e.modifiers.shift);
+                this.start_box(x, y, add, None);
                 cx.notify();
                 return None;
             };
             this.cursor_row = row;
             let t = snap_time(this.surface.axis.t(x), this.format).max(0.);
-            if let Some(repaint) = this.press_key(row, x, e.modifiers.shift, cx) {
-                // Alt on a value key edits its value instead of its time.
-                let value_key = e.modifiers.alt
+            if let Some(repaint) = this.press_key(row, x, add, cx) {
+                if duplicate && let Some(Gesture::Keys { keys, .. }) = this.drag.take() {
+                    this.drag = Some(Gesture::Duplicate {
+                        origin: this.surface.axis.t(x),
+                        keys,
+                        delta: 0.,
+                    });
+                }
+                // The value modifier on a value key edits its value instead of its time.
+                let value_key = value
                     && this.editable
                     && this.row_channel(row, cx).is_some_and(|(_, c)| {
                         c.kind == ChannelKind::Value && this.doc(cx).editable(c.id)
@@ -1045,10 +1425,12 @@ impl DopeSheet {
             if editable && kind == ChannelKind::Toggle && !c.group {
                 return Some(DopeAction::ToggleSpan { channel: id, t });
             }
+            let segment = (kind == ChannelKind::Value)
+                .then(|| Self::segment_at(c, this.surface.axis.t(x)))
+                .flatten();
             if editable
-                && kind == ChannelKind::Value
-                && (e.modifiers.control || e.modifiers.platform)
-                && let Some(key) = Self::segment_at(c, this.surface.axis.t(x))
+                && bend
+                && let Some(key) = segment
             {
                 this.drag = Some(Gesture::Bend {
                     key,
@@ -1057,7 +1439,7 @@ impl DopeSheet {
                 });
                 return None;
             }
-            this.start_box(x, y, e.modifiers.shift);
+            this.start_box(x, y, add, segment);
             cx.notify();
             None
         });
@@ -1066,7 +1448,7 @@ impl DopeSheet {
         }
     }
 
-    fn start_box(&mut self, x: f64, y: f32, add: bool) {
+    fn start_box(&mut self, x: f64, y: f32, add: bool, segment: Option<KeyRef>) {
         if !add {
             self.model.selected.clear();
         }
@@ -1075,6 +1457,8 @@ impl DopeSheet {
             end: (x, y),
             add,
             base: self.model.selected.clone(),
+            segment,
+            moved: false,
         });
     }
 
@@ -1086,7 +1470,18 @@ impl DopeSheet {
                 end,
                 add,
                 base,
+                moved,
+                ..
             }) => {
+                // A click on a segment selects it; a few pixels of travel make a box.
+                if !*moved {
+                    let from = self.surface.axis.x(start.0);
+                    let from_y = start.1 - self.offset;
+                    if (x - from).abs() < 3. && (f64::from(y) - from_y).abs() < 3. {
+                        return;
+                    }
+                    *moved = true;
+                }
                 *end = (x, y);
                 let a = self
                     .derived
@@ -1133,63 +1528,74 @@ impl DopeSheet {
                     cx.notify();
                 }
             }
-            Some(Gesture::Keys { .. }) => self.drag_to(x, cx),
+            Some(Gesture::Keys { .. } | Gesture::Duplicate { .. } | Gesture::Scale { .. }) => {
+                self.drag_to(x, cx)
+            }
             None => {}
         }
     }
 
-    /// The keyboard map. Arrow up/down move the row cursor; `[`/`]` select the previous or
-    /// next key on it; `,`/`.` step the playhead a frame; `K` or Enter inserts at the
-    /// playhead (toggles a toggle channel there); `I` cycles the selected segments'
-    /// interpolation; Left/Right nudge, Delete removes, Ctrl+A selects all, Ctrl+D
-    /// duplicates.
+    /// The actions a key press runs, by the key map (see [`DopeKeyMap::default`]).
     fn key_actions(
         &mut self,
         e: &gpui_kit::KeyDownEvent,
         cx: &mut Context<Self>,
     ) -> Vec<DopeAction> {
-        let m = &e.keystroke.modifiers;
-        let command = m.control || m.platform;
+        let Some(command) = self
+            .key_map
+            .command(&e.keystroke.key, &e.keystroke.modifiers)
+        else {
+            return vec![];
+        };
         let keys = self.selected_keys(cx);
         let step = self.frame_step();
         let playhead = self.doc(cx).playhead;
         let row = self
             .row_channel(self.cursor_row, cx)
             .map(|(_, c)| c.clone());
-        match e.keystroke.key.as_str() {
-            "delete" | "backspace" => vec![DopeAction::RemoveKeys(keys)],
-            "left" => vec![DopeAction::RetimeKeys { keys, delta: -step }],
-            "right" => vec![DopeAction::RetimeKeys { keys, delta: step }],
-            "a" if command => vec![DopeAction::Select {
+        use DopeCommand::*;
+        match command {
+            Delete => vec![DopeAction::RemoveKeys(keys)],
+            NudgeBack => vec![DopeAction::RetimeKeys { keys, delta: -step }],
+            NudgeForward => vec![DopeAction::RetimeKeys { keys, delta: step }],
+            NudgeBackLarge => vec![DopeAction::RetimeKeys {
+                keys,
+                delta: -self.large_step(),
+            }],
+            NudgeForwardLarge => vec![DopeAction::RetimeKeys {
+                keys,
+                delta: self.large_step(),
+            }],
+            SelectAll => vec![DopeAction::Select {
                 keys: self.all_keys(cx),
                 add: false,
             }],
-            "d" if command => vec![DopeAction::DuplicateKeys { keys, delta: step }],
-            "up" | "down" => {
+            Duplicate => vec![DopeAction::DuplicateKeys { keys, delta: step }],
+            CursorUp | CursorDown => {
                 let last = self.model.rows().len().saturating_sub(1);
-                let next = if e.keystroke.key == "up" {
+                let next = if command == CursorUp {
                     self.cursor_row.saturating_sub(1)
                 } else {
                     (self.cursor_row + 1).min(last)
                 };
                 if next != self.cursor_row {
                     self.cursor_row = next;
-                    self.scroll_to_row(next);
+                    self.scroll_row_into_view(next, self.body_height());
                     cx.notify();
                 }
                 vec![]
             }
-            "," => vec![DopeAction::Seek(snap_time(
+            StepBack => vec![DopeAction::Seek(snap_time(
                 (playhead - step).max(0.),
                 self.format,
             ))],
-            "." => vec![DopeAction::Seek(snap_time(playhead + step, self.format))],
-            "[" | "]" => {
+            StepForward => vec![DopeAction::Seek(snap_time(playhead + step, self.format))],
+            PreviousKey | NextKey => {
                 let Some(c) = row.filter(|c| !c.group) else {
                     return vec![];
                 };
                 let ks = c.curve.keys();
-                let target = if e.keystroke.key == "]" {
+                let target = if command == NextKey {
                     ks.iter().find(|k| k.key.t > playhead)
                 } else {
                     ks.iter().rev().find(|k| k.key.t < playhead)
@@ -1207,7 +1613,7 @@ impl DopeSheet {
                     ]
                 })
             }
-            "k" | "enter" => match row.filter(|c| !c.group) {
+            InsertAtPlayhead => match row.filter(|c| !c.group) {
                 Some(c) if c.kind == ChannelKind::Toggle => vec![DopeAction::ToggleSpan {
                     channel: c.id,
                     t: playhead,
@@ -1219,7 +1625,7 @@ impl DopeSheet {
                 }],
                 None => vec![],
             },
-            "i" => {
+            CycleInterp => {
                 let doc = self.doc(cx);
                 keys.iter()
                     .filter_map(|k| {
@@ -1232,27 +1638,229 @@ impl DopeSheet {
                     })
                     .collect()
             }
-            _ => vec![],
+            Copy => {
+                self.clipboard = self.copy_selected(cx);
+                vec![]
+            }
+            Paste => self
+                .paste_action(self.retarget(self.clipboard.clone(), cx), playhead)
+                .into_iter()
+                .collect(),
         }
     }
 
-    fn scroll_to_row(&mut self, row: usize) {
-        let (Some(top), Some(bottom)) =
-            (self.derived.tops.get(row), self.derived.tops.get(row + 1))
-        else {
-            return;
-        };
-        let h = f64::from(f32::from(self.body.get().size.height)).max(1.);
-        if *top < self.offset {
-            self.offset = *top;
-        } else if *bottom > self.offset + h {
-            self.offset = bottom - h;
+    /// A bar in musical time, a second in frames, else ten steps.
+    fn large_step(&self) -> f64 {
+        match self.format {
+            TimeFormat::Musical { beats_per_bar, .. } => f64::from(beats_per_bar.max(1)),
+            TimeFormat::Frames(fps) if fps > 0. => 1.,
+            _ => 10. * self.frame_step(),
         }
+    }
+
+    /// Keys copied from one channel paste into the cursor row's channel instead.
+    fn retarget(&self, mut keys: Vec<CopiedKey>, cx: &App) -> Vec<CopiedKey> {
+        let one = keys
+            .first()
+            .map(|(c, ..)| *c)
+            .filter(|c| keys.iter().all(|(k, ..)| k == c));
+        if one.is_some()
+            && let Some((_, row)) = self.row_channel(self.cursor_row, cx)
+            && !row.group
+        {
+            for (c, ..) in &mut keys {
+                *c = row.id;
+            }
+        }
+        keys
+    }
+
+    fn paste_action(&self, keys: Vec<CopiedKey>, at: f64) -> Option<DopeAction> {
+        (!keys.is_empty()).then_some(DopeAction::PasteKeys { keys, at })
+    }
+
+    fn scroll_row_into_view(&mut self, row: usize, height: f64) {
+        if let (Some(top), Some(bottom)) =
+            (self.derived.tops.get(row), self.derived.tops.get(row + 1))
+        {
+            self.offset = orient::scroll_into_view(self.offset, *top, *bottom, height);
+        }
+    }
+
+    fn body_height(&self) -> f64 {
+        f64::from(f32::from(self.body.get().size.height))
     }
 
     /// The row the keyboard acts on.
     pub fn cursor_row(&self) -> usize {
         self.cursor_row
+    }
+
+    /// The vertical scroll: how far the first content row sits above the body's top.
+    pub fn offset(&self) -> f64 {
+        self.offset
+    }
+
+    /// `channel`'s key row in body coordinates (scroll applied; the curve lane of an
+    /// expanded channel is below it), or `None` when its row isn't shown.
+    pub fn row_rect(&self, channel: ChannelId, cx: &App) -> Option<Bounds<Pixels>> {
+        let row = self.row_of(channel, cx)?;
+        let top = self.derived.tops.get(row)? - self.offset;
+        Some(Bounds::new(
+            gpui_kit::point(px(0.), px(top as f32)),
+            gpui_kit::size(px(self.surface.axis.width as f32), px(ROW_H)),
+        ))
+    }
+
+    /// Which modifier starts which pointer gesture (see [`DopeModifiers`]).
+    pub fn set_modifiers(&mut self, modifiers: DopeModifiers, cx: &mut Context<Self>) {
+        self.modifiers = modifiers;
+        cx.notify();
+    }
+
+    pub fn modifiers(&self) -> DopeModifiers {
+        self.modifiers
+    }
+
+    /// Replace the key map. Keys it doesn't bind reach the host's handlers.
+    pub fn set_key_map(&mut self, key_map: DopeKeyMap, cx: &mut Context<Self>) {
+        self.key_map = key_map;
+        cx.notify();
+    }
+
+    pub fn key_map(&self) -> &DopeKeyMap {
+        &self.key_map
+    }
+
+    /// Show the transform box on selections of keys at two or more times (on by default):
+    /// dragging a side scales the keys around the other side, committed as one
+    /// [`DopeAction::ScaleKeys`].
+    pub fn set_transform_box(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.transform_box != on {
+            self.transform_box = on;
+            cx.notify();
+        }
+    }
+
+    /// The selected value segments, each by the key it starts at.
+    pub fn selected_segments(&self, cx: &App) -> Vec<KeyRef> {
+        self.doc(cx).selected_segments.iter().copied().collect()
+    }
+
+    /// What the pointer is over (drawn with the hover tint).
+    pub fn hovered(&self) -> Option<DopeHover> {
+        self.hover.map(|h| h.target)
+    }
+
+    /// The selected keys, each with its time after the earliest one (see
+    /// [`DopeDoc::copy`]). The key map's Copy keeps them for its Paste.
+    pub fn copy_selected(&self, cx: &App) -> Vec<CopiedKey> {
+        let keys = self.selected_keys(cx);
+        self.doc(cx).copy(&keys)
+    }
+
+    /// Paste copied keys at `at`, keeping their relative timing (a user action: one
+    /// [`DopeAction::PasteKeys`], one undo step).
+    pub fn paste(
+        &mut self,
+        keys: Vec<CopiedKey>,
+        at: f64,
+        cx: &mut Context<Self>,
+    ) -> Option<DopeChange> {
+        let action = self.paste_action(keys, at)?;
+        self.perform(action, cx).ok().flatten()
+    }
+
+    /// The transform box over the selection (in the cache, so it follows a preview), when
+    /// it shows: the keys span two or more times and the sheet is editable.
+    fn transform_box(&self) -> Option<TransformBox> {
+        if !self.transform_box || !self.editable || self.model.selected.len() < 2 {
+            return None;
+        }
+        let (mut t0, mut t1) = (f64::INFINITY, f64::NEG_INFINITY);
+        for (_, bits) in &self.model.selected {
+            let t = f64::from_bits(*bits);
+            t0 = t0.min(t);
+            t1 = t1.max(t);
+        }
+        if t1 <= t0 {
+            return None;
+        }
+        let mut rows = self
+            .model
+            .rows()
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| {
+                self.model
+                    .selected
+                    .range((r.channel, 0)..=(r.channel, u64::MAX))
+                    .next()
+                    .is_some()
+            })
+            .map(|(i, _)| i);
+        let first = rows.next()?;
+        let last = rows.next_back().unwrap_or(first);
+        let top = self.derived.tops.get(first)? - self.offset;
+        let bottom = self.derived.tops.get(last)? - self.offset + f64::from(ROW_H);
+        Some(TransformBox {
+            x0: self.surface.axis.x(t0) - BOX_PAD,
+            x1: self.surface.axis.x(t1) + BOX_PAD,
+            t0,
+            t1,
+            top,
+            bottom,
+        })
+    }
+
+    /// A transform-box side under body-local `(x, y)`: `(anchor, edge)` times.
+    fn transform_handle(&self, x: f64, y: f32) -> Option<(f64, f64)> {
+        let b = self.transform_box()?;
+        let y = f64::from(y);
+        if y < b.top || y > b.bottom {
+            return None;
+        }
+        if (x - b.x0).abs() <= HANDLE_GRAB {
+            Some((b.t1, b.t0))
+        } else if (x - b.x1).abs() <= HANDLE_GRAB {
+            Some((b.t0, b.t1))
+        } else {
+            None
+        }
+    }
+
+    /// The key or value segment under a window point, for the hover tint.
+    fn hover_at(&self, p: gpui_kit::Point<Pixels>, cx: &App) -> Option<Hover> {
+        let (x, y) = self.local(p);
+        let content = f64::from(y) + self.offset;
+        let row = self.row_at(content)?;
+        if content - self.derived.tops.get(row)? >= f64::from(ROW_H) {
+            return None; // over a curve lane
+        }
+        if let Some((channel, t)) = self.key_hit(row, x) {
+            return self.key_at(channel, t, cx).map(|key| Hover {
+                target: DopeHover::Key(key),
+                row,
+                t,
+            });
+        }
+        let (_, c) = self.row_channel(row, cx)?;
+        if c.kind != ChannelKind::Value || !c.visible {
+            return None;
+        }
+        let t = self.surface.axis.t(x);
+        Self::segment_at(c, t).map(|key| Hover {
+            target: DopeHover::Segment(key),
+            row,
+            t,
+        })
+    }
+
+    fn set_hover(&mut self, hover: Option<Hover>, cx: &mut Context<Self>) {
+        if self.hover.map(|h| (h.target, h.row)) != hover.map(|h| (h.target, h.row)) {
+            self.hover = hover;
+            cx.notify();
+        }
     }
 
     /// The live value while Alt-dragging a key, or the bend amount, formatted.
@@ -1898,9 +2506,38 @@ impl DopeSheet {
         let h = f64::from((f32::from(size.height) - RULER_H).max(1.));
         if w > 0. {
             self.surface.axis.set_width(w);
-            if let Some((a, b)) = self.pending_fit.take() {
-                self.surface.fit(a, b, 0.03);
+            if let Some((a, b, margin)) = self.pending_fit.take() {
+                self.surface.fit(a, b, margin);
             }
+            if let Some(start) = self
+                .pending_reveal
+                .take()
+                .and_then(|t| orient::reveal_start(&self.surface.axis, t))
+            {
+                self.surface.axis.start = start;
+            }
+            let playhead = self.doc.get(cx).playhead;
+            if self.follow
+                && self.followed != Some(playhead)
+                && self.drag.is_none()
+                && !self.scrubbing
+            {
+                self.followed = Some(playhead);
+                if let Some(start) = orient::follow_start(&self.surface.axis, playhead) {
+                    self.surface.axis.start = start;
+                }
+            }
+        }
+        if let Some(row) = self
+            .pending_row
+            .take()
+            .and_then(|channel| self.row_of(channel, cx))
+        {
+            self.scroll_row_into_view(row, h);
+        }
+        if std::mem::take(&mut self.pending_focus) {
+            let focus = self.focus.clone();
+            window.defer(cx, move |window, cx| window.focus(&focus, cx));
         }
         let total = self.derived.tops.last().copied().unwrap_or(0.);
         self.offset = self.offset.clamp(0., (total - h).max(0.));
@@ -2002,6 +2639,19 @@ impl DopeSheet {
                 rows: self.model.rows().len(),
             },
         );
+        if self.shade_out_of_bounds
+            && let Some((lo, hi)) = self.doc.get(cx).time_bounds()
+        {
+            // Far enough past any view; the layer clips to the plot.
+            let far = 1e12;
+            background.insert_layer(
+                1,
+                crate::plot::BackgroundBands {
+                    intervals: Rc::from([(lo - far, lo), (hi, hi + far)]),
+                    ink: crate::plot::Ink::Recess,
+                },
+            );
+        }
         let mut foreground = PlotSurface::new(self.surface.axis);
         foreground.add_layer(Playhead {
             time: self.doc.get(cx).playhead,
@@ -2027,6 +2677,9 @@ impl DopeSheet {
             .variant(Some(ColorName::Yellow), Variant::Filled)
             .background
             .to_hsla();
+        // Selection is an accent outline; hover is a tint.
+        let accent = crate::plot::Ink::Accent.resolve(&theme, s.body).to_hsla();
+        let tint = theme.variant(None, Variant::Light).background.to_hsla();
         let lock_style = self.lock_style;
         let tab = guiraffe_core::tab_stop(self.focusable);
         // `crate::keys::KEEPS_TAB` when the host keeps Tab.
@@ -2052,7 +2705,8 @@ impl DopeSheet {
             .bg(s.body.to_hsla())
             .text_color(s.text.to_hsla())
             .text_size(px(12.))
-            .when(tab, |el| {
+            // Bound whenever the sheet has focus, a tab stop or not (a host may focus it).
+            .map(|el| {
                 let view = owner.clone();
                 el.key_context(key_context).on_key_down(
                     move |e: &gpui_kit::KeyDownEvent, window: &mut Window, cx: &mut App| {
@@ -2100,11 +2754,12 @@ impl DopeSheet {
                                 let view = owner.clone();
                                 move |e: &MouseDownEvent, window: &mut Window, cx: &mut App| {
                                     let Some(sheet) = view.upgrade() else { return };
-                                    let t = {
-                                        let this = sheet.read(cx);
-                                        let (x, _) = this.local(e.position);
-                                        snap_time(this.surface.axis.t(x), this.format).max(0.)
-                                    };
+                                    // Held, a drag scrubs (see `scrub_capture`).
+                                    let t = sheet.update(cx, |this, cx| {
+                                        this.scrubbing = true;
+                                        cx.notify();
+                                        this.ruler_time(e.position)
+                                    });
                                     route(
                                         &view,
                                         DopeAction::Seek(t),
@@ -2114,7 +2769,16 @@ impl DopeSheet {
                                         cx,
                                     );
                                 }
-                            }),
+                            })
+                            .on_mouse_up(
+                                MouseButton::Left,
+                                cx.listener(|this, _: &gpui_kit::MouseUpEvent, _, cx| {
+                                    if this.scrubbing {
+                                        this.scrubbing = false;
+                                        cx.notify();
+                                    }
+                                }),
+                            ),
                     ),
             )
             .child(
@@ -2195,6 +2859,14 @@ impl DopeSheet {
                             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
                                 if e.pressed_button == Some(MouseButton::Left) {
                                     this.drag_move(e, cx);
+                                } else if e.pressed_button.is_none() {
+                                    let hover = this.hover_at(e.position, cx);
+                                    this.set_hover(hover, cx);
+                                }
+                            }))
+                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                if !*hovered {
+                                    this.set_hover(None, cx);
                                 }
                             }))
                             .on_mouse_up(MouseButton::Left, {
@@ -2204,6 +2876,19 @@ impl DopeSheet {
                                       cx: &mut App| {
                                     let Some(sheet) = view.upgrade() else { return };
                                     let commit = sheet.update(cx, |this, cx| {
+                                        if let Some(Gesture::Box {
+                                            segment: Some(key),
+                                            moved: false,
+                                            add,
+                                            ..
+                                        }) = this.drag
+                                        {
+                                            cx.emit(DopeEvent::SegmentClicked {
+                                                key,
+                                                add,
+                                                source: Source::Pointer,
+                                            });
+                                        }
                                         let commit = this.take_commit(cx);
                                         this.resync(cx);
                                         cx.notify();
@@ -2227,8 +2912,12 @@ impl DopeSheet {
                             ))
                             .child(segment_canvas(
                                 owner.clone(),
-                                key_normal,
-                                key_muted,
+                                SegmentInks {
+                                    ink: key_normal,
+                                    muted: key_muted,
+                                    tint,
+                                    accent,
+                                },
                                 focus_visible,
                             ))
                             .child(key_canvas(
@@ -2236,30 +2925,160 @@ impl DopeSheet {
                                 key_selected,
                                 key_muted,
                                 key_normal,
+                                tint,
                                 lock_style,
                             ))
+                            .child(transform_canvas(owner.clone(), accent))
                             .children(lanes)
                             .children(readout)
                             .child(foreground.element(theme, false, f64::from(ROW_H), self.offset)),
                     ),
-            );
+            )
+            .when(self.scrubbing, |el| el.child(scrub_capture(owner.clone())));
         guiraffe_core::focus_ring(root, focus_visible, px(0.), ring).into_any_element()
     }
 }
-/// Value segments (a mini-curve, or a bar for Constant), toggle on-bars and the keyboard row
-/// cursor, under the keys. Quads only: nothing allocates per frame.
-fn segment_canvas(
+/// The transform box over a multi-key selection: an accent outline with a bar on each
+/// side to drag.
+fn transform_canvas(
     owner: gpui_kit::WeakEntity<DopeSheet>,
-    ink: gpui_kit::Hsla,
-    muted: gpui_kit::Hsla,
-    focused: bool,
+    accent: gpui_kit::Hsla,
 ) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |b, _, window, cx| {
             let Some(owner) = owner.upgrade() else { return };
+            let Some(tb) = owner.read(cx).transform_box() else {
+                return;
+            };
+            let rect = |x: f64, y: f64, w: f64, h: f64| {
+                Bounds::new(
+                    gpui_kit::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32)),
+                    gpui_kit::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
+                )
+            };
+            let h = tb.bottom - tb.top;
+            window.paint_layer(b, |window| {
+                window.paint_quad(gpui_kit::outline(
+                    rect(tb.x0, tb.top, tb.x1 - tb.x0, h),
+                    accent,
+                    gpui_kit::BorderStyle::Solid,
+                ));
+                for x in [tb.x0, tb.x1] {
+                    window.paint_quad(
+                        gpui_kit::fill(rect(x - 2., tb.top + h / 4., 4., h / 2.), accent)
+                            .corner_radii(px(2.)),
+                    );
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_full()
+}
+
+/// While the ruler is held: every pointer move in the window seeks (one bus `seek` per new
+/// time), and the release ends the scrub.
+fn scrub_capture(owner: gpui_kit::WeakEntity<DopeSheet>) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |_, _, window, _| {
+            let view = owner.clone();
+            window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
+                if phase != gpui_kit::DispatchPhase::Capture
+                    || e.pressed_button != Some(MouseButton::Left)
+                {
+                    return;
+                }
+                let Some(sheet) = view.upgrade() else { return };
+                let (t, scrubbing, playhead) = {
+                    let this = sheet.read(cx);
+                    (
+                        this.ruler_time(e.position),
+                        this.scrubbing,
+                        this.doc(cx).playhead,
+                    )
+                };
+                if scrubbing && t != playhead {
+                    route(
+                        &view,
+                        DopeAction::Seek(t),
+                        Source::Pointer,
+                        false,
+                        window,
+                        cx,
+                    );
+                }
+            });
+            let view = owner.clone();
+            window.on_mouse_event(move |_: &gpui_kit::MouseUpEvent, phase, _, cx| {
+                if phase != gpui_kit::DispatchPhase::Capture {
+                    return;
+                }
+                if let Some(sheet) = view.upgrade()
+                    && sheet.read(cx).scrubbing
+                {
+                    sheet.update(cx, |this, cx| {
+                        this.scrubbing = false;
+                        cx.notify();
+                    });
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_full()
+}
+
+/// Value segments (a mini-curve, or a bar for Constant), toggle on-bars and the keyboard row
+/// cursor, under the keys. Quads only: nothing allocates per frame.
+#[derive(Clone, Copy)]
+struct SegmentInks {
+    ink: gpui_kit::Hsla,
+    muted: gpui_kit::Hsla,
+    /// Hovered segments.
+    tint: gpui_kit::Hsla,
+    /// Selected segments' outline.
+    accent: gpui_kit::Hsla,
+}
+
+fn segment_canvas(
+    owner: gpui_kit::WeakEntity<DopeSheet>,
+    inks: SegmentInks,
+    focused: bool,
+) -> impl IntoElement {
+    let SegmentInks {
+        ink,
+        muted,
+        tint,
+        accent,
+    } = inks;
+    canvas(
+        |_, _, _| (),
+        move |b, _, window, cx| {
+            let Some(owner) = owner.upgrade() else { return };
             let sheet = owner.read(cx);
-            let doc = sheet.doc.get(cx);
+            let doc = sheet.shown(cx);
+            let hovered = match sheet.hover {
+                Some(Hover {
+                    target: DopeHover::Segment(key),
+                    ..
+                }) => Some(key),
+                _ => None,
+            };
+            let outline = |x: f64, y: f64, w: f64, h: f64, window: &mut Window| {
+                window.paint_quad(gpui_kit::quad(
+                    Bounds::new(
+                        gpui_kit::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32)),
+                        gpui_kit::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
+                    ),
+                    px(3.),
+                    gpui_kit::transparent_black(),
+                    px(1.5),
+                    accent,
+                    gpui_kit::BorderStyle::Solid,
+                ));
+            };
             let axis = sheet.surface.axis;
             let tops = &sheet.derived.tops;
             let height = f64::from(f32::from(b.size.height));
@@ -2336,11 +3155,23 @@ fn segment_canvas(
                                 if x0 > axis.width {
                                     break;
                                 }
+                                let at = KeyRef {
+                                    channel: c.id,
+                                    key: keys[i].id,
+                                };
+                                let (l, r) = (x0.max(0.), x1.min(axis.width));
+                                if hovered == Some(at) {
+                                    quad(l, top + 2., r - l, f64::from(ROW_H) - 4., tint, window);
+                                }
+                                if !doc.selected_segments.is_empty()
+                                    && doc.selected_segments.contains(&at)
+                                {
+                                    outline(l, top + 2., r - l, f64::from(ROW_H) - 4., window);
+                                }
                                 if a.interp == crate::Interp::Constant {
                                     let mut fill = color;
                                     fill.a = 0.3;
                                     let y = y_of(a.v);
-                                    let (l, r) = (x0.max(0.), x1.min(axis.width));
                                     // A hold: a solid line at the value over a light fill,
                                     // so a hold at the bottom of the range still shows.
                                     quad(l, y, r - l, top + inset + span - y, fill, window);
@@ -2348,7 +3179,6 @@ fn segment_canvas(
                                     continue;
                                 }
                                 // A sampled mini-curve: one short column per 2 px, joined.
-                                let (l, r) = (x0.max(0.), x1.min(axis.width));
                                 let mut prev = y_of(crate::curves::segment_value(a, z, axis.t(l)));
                                 let mut x = l;
                                 while x < r {
@@ -2383,6 +3213,7 @@ fn key_canvas(
     key_selected: gpui_kit::Hsla,
     key_muted: gpui_kit::Hsla,
     key_normal: gpui_kit::Hsla,
+    tint: gpui_kit::Hsla,
     lock_style: LockStyle,
 ) -> impl IntoElement {
     canvas(
@@ -2392,6 +3223,33 @@ fn key_canvas(
                 return;
             };
             let sheet = owner.read(cx);
+            // The hovered key: a tint disc under it.
+            if let Some(Hover {
+                target: DopeHover::Key(_),
+                row,
+                t,
+            }) = sheet.hover
+                && let Some(top) = sheet.derived.tops.get(row)
+            {
+                let r = 9.;
+                let (x, y) = (
+                    sheet.surface.axis.x(t),
+                    top - sheet.offset + f64::from(ROW_H) / 2.,
+                );
+                window.paint_quad(
+                    gpui_kit::fill(
+                        Bounds::new(
+                            gpui_kit::point(
+                                b.origin.x + px((x - r) as f32),
+                                b.origin.y + px((y - r) as f32),
+                            ),
+                            gpui_kit::size(px(2. * r as f32), px(2. * r as f32)),
+                        ),
+                        tint,
+                    )
+                    .corner_radii(px(r as f32)),
+                );
+            }
             let height = f64::from(f32::from(b.size.height)).max(1.);
             let rows = viewport_rows(
                 &sheet.model,

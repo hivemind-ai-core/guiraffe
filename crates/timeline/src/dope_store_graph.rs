@@ -58,8 +58,8 @@ pub(super) mod names {
 }
 
 impl DopeDoc {
-    /// Move value keys to new times and values at once. Values clamp to the channel's
-    /// bounds; refused when a key would land on a key that isn't moving, or two on one time.
+    /// Move value keys to new times and values at once. Times clamp to the time bounds and
+    /// values to the channel's bounds; refused when a key would land on a key that isn't moving, or two on one time.
     pub(super) fn move_keys(&mut self, moves: Vec<KeyMove>) -> Option<DopeChange> {
         let mut seen = BTreeSet::new();
         let mut planned = Vec::with_capacity(moves.len());
@@ -79,7 +79,7 @@ impl DopeDoc {
             if !(m.t.is_finite() && m.v.is_finite()) || m.t < 0.0 {
                 return None;
             }
-            let t = m.t;
+            let t = self.clamp_time(m.t);
             let v = c.curve.bounds.clamp(m.v);
             if (t, v) != (key.key.t, key.key.v) {
                 planned.push(KeyMove { key: m.key, t, v });
@@ -171,7 +171,8 @@ impl DopeDoc {
     }
 
     /// Replace a value channel's keys from the first drawn time to the last with `keys`
-    /// (a simplified stroke). Values clamp to the bounds; equal times keep the last key.
+    /// (a simplified stroke). Times clamp to the time bounds and values to the channel's;
+    /// equal times keep the last key.
     pub(super) fn draw_keys(&mut self, channel: ChannelId, keys: Vec<Key>) -> Option<DopeChange> {
         let c = self.channel(channel)?;
         if c.kind != ChannelKind::Value || c.group || !self.editable(channel) {
@@ -182,6 +183,7 @@ impl DopeDoc {
             .into_iter()
             .filter(|k| k.t.is_finite() && k.v.is_finite() && k.t >= 0.0)
             .map(|mut k| {
+                k.t = self.clamp_time(k.t);
                 k.v = bounds.clamp(k.v);
                 k
             })
@@ -605,6 +607,36 @@ mod tests {
                 keys: vec![Key::new(f64::NAN, 0.0, Interp::Linear)],
             }),
             None
+        );
+    }
+
+    #[test]
+    fn moves_and_strokes_clamp_into_the_time_bounds() {
+        let mut d = doc();
+        assert!(d.set_time_bounds(Some((0.0, 2.5))));
+        assert!(
+            d.apply(DopeAction::MoveKeys(vec![KeyMove {
+                key: k(20, 4),
+                t: 9.0,
+                v: 0.5,
+            }]))
+            .is_some()
+        );
+        assert_eq!(times(&d, 20), [(2.5, 0.5)]);
+        // A stroke past the end lands its last key on the end (replacing key 3 at 2.0).
+        assert!(
+            d.apply(DopeAction::DrawKeys {
+                channel: ChannelId(10),
+                keys: vec![
+                    Key::new(1.5, 1.0, Interp::Linear),
+                    Key::new(4.0, 2.0, Interp::Linear),
+                ],
+            })
+            .is_some()
+        );
+        assert_eq!(
+            times(&d, 10),
+            [(0.0, 0.0), (1.0, 10.0), (1.5, 1.0), (2.5, 2.0)]
         );
     }
 

@@ -6,7 +6,8 @@
 Two questions, two tools:
 
 * memcheck runs every scenario twice, short and four times longer, and compares what is lost at
-  exit. A leak per interaction grows with the frame count; one-off global state doesn't. It also
+  exit. A leak per interaction grows with the frame count; one-off global state doesn't. Lost and
+  possibly lost are compared together, because the same block can be reported as either. It also
   reports invalid reads, writes and frees.
 * massif runs the mixed soak at full size and compares the live heap between the middle and the
   end of the run. This catches what memcheck can't: memory that is still referenced (caches,
@@ -191,7 +192,9 @@ def main():
             reachable = long[2]["still reachable"] - short[2]["still reachable"]
             invalid = short[3] + long[3]
             verdict = "ok"
-            if lost[1] > lost[0] + GROWTH_SLACK:
+            # Memcheck moves a block between lost and possibly lost on a stale pointer, so a
+            # leak is growth of the two together.
+            if lost[1] + possibly > lost[0] + GROWTH_SLACK:
                 verdict = "LEAK"
             elif invalid:
                 verdict = "INVALID ACCESS"

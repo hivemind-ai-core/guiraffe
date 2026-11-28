@@ -27,6 +27,10 @@ opt out; later graph edits and resizes preserve the user camera.
 See `examples/editor.rs` for a complete runnable application:
 `cargo run -p guiraffe-flow --example editor`.
 
+Zoomed out so far that more than 256 visible cards would each be shorter than
+`FlowOptions::overview_card_height` (16 px by default) on screen, the canvas draws an overview
+of node regions instead of cards and edges. Set it to `0.` to keep cards at any zoom.
+
 The canvas mounts only visible nodes and edge labels. Node entities persist while visible; GPUI paint reuse applies only when absolute
 bounds, text style and state match (a pan still changes their bounds). World-space routes and
 scene-scoped tessellated meshes are cached separately from viewport translation.

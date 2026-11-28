@@ -101,7 +101,14 @@ pub struct FlowOptions {
     pub snap_grid: Option<f32>,
     /// Fit once after the first nonempty layout, unless a camera is explicitly set.
     pub fit_on_init: bool,
+    /// Draw the overview (node regions, no cards or edges) instead of cards when more than
+    /// [`OVERVIEW_MIN_VISIBLE_NODES`] nodes are in view and the tallest of them would be
+    /// shorter than this many pixels on screen, too small to read. `0.` keeps cards at any
+    /// zoom. Graphs of 4,096 nodes or more also switch on density at zoom 0.10 or less.
+    pub overview_card_height: f32,
 }
+/// Fewer visible nodes than this always draw as cards, however far out the camera is.
+pub const OVERVIEW_MIN_VISIBLE_NODES: usize = 256;
 impl Default for FlowOptions {
     fn default() -> Self {
         Self {
@@ -112,6 +119,7 @@ impl Default for FlowOptions {
             toolbar: true,
             snap_grid: Some(20.),
             fit_on_init: true,
+            overview_card_height: 16.,
         }
     }
 }
@@ -219,6 +227,15 @@ impl Drop for FlowViewport {
             cancel.cancel();
         }
     }
+}
+/// Whether the tallest of `nodes` is shorter than `min_height` screen pixels at `zoom`.
+fn cards_illegible(graph: &Graph, nodes: &[core::NodeId], zoom: f32, min_height: f32) -> bool {
+    let tallest = nodes
+        .iter()
+        .filter_map(|id| graph.nodes.get(id))
+        .map(|node| node.size.y)
+        .fold(0f32, f32::max);
+    tallest > 0. && tallest * zoom < min_height
 }
 fn editor_for_view(graph: Graph) -> Result<core::Editor, FlowError> {
     const STAGED_SCENE_THRESHOLD: usize = 4_096;
@@ -814,16 +831,28 @@ impl Render for FlowViewport {
         // Detail gets expensive when a fit would show thousands of tiny
         // cards and edges. Test density before collecting any visible IDs.
         let area = viewport.visible(size).expand(12. / viewport.zoom);
-        let overview = viewport.zoom <= 0.10
+        let may_overview = self.interaction.gesture.is_none() && !window.is_a11y_active();
+        let mut overview = may_overview
+            && viewport.zoom <= 0.10
             && display.graph().nodes.len() >= 4_096
-            && self.interaction.gesture.is_none()
-            && !window.is_a11y_active()
             && (viewport.zoom <= 0.05 || display.node_count_exceeds(area, 1_024));
+        if !overview {
+            display.visible_candidates(area, &mut self.visible);
+            // Many cards too small to read: their full detail costs memory and mount time
+            // in proportion to the graph and shows nothing. O(visible), like the cards.
+            overview = may_overview
+                && self.visible.nodes.len() > OVERVIEW_MIN_VISIBLE_NODES
+                && cards_illegible(
+                    display.graph(),
+                    &self.visible.nodes,
+                    viewport.zoom,
+                    self.options.overview_card_height,
+                );
+        }
         if overview {
             self.visible.nodes.clear();
             self.visible.edges.clear();
         } else {
-            display.visible_candidates(area, &mut self.visible);
             self.meshes.borrow_mut().refine_edge_candidates(
                 &display,
                 viewport,

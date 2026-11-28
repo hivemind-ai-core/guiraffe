@@ -241,6 +241,218 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Store-backed step sequencer for Rust hosts; documents cannot bind a StepDoc store yet.",
     ),
     (
+        "timeline::Scope",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::buffer",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::columns",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::event Frozen",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::frozen",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::new",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::options",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::register",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::set_frozen",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::set_options",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::set_range",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::set_trigger",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::set_window",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::toggle_frozen",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::trace_id",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::trace_renders",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field background",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field channels",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field divisions",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field ink",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field range",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field surface",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field trigger",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field window",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Spectrum",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::buffer",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::event PeaksReset",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::new",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::options",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::readings",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::register",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::reset_peaks",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::set_options",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::set_peak_hold",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::set_range",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::set_sample_rate",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::set_smoothing",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::trace_id",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::trace_renders",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field background",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field ceiling_db",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field floor_db",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field ink",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field labels",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field max_hz",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field min_hz",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field octave_fraction",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field peak_hold",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field peak_ink",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field sample_rate",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field smoothing",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field surface",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field ticks",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
         "components::Meter",
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),
@@ -1297,6 +1509,98 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Rust hosts observe seeks; documents set the playhead prop.",
     ),
     (
+        "timeline::DopeSheet::set_view",
+        "A Rust host pans and zooms the native view; documents supply the length.",
+    ),
+    (
+        "timeline::DopeSheet::scroll_to_time",
+        "A Rust host pans the native view to a time.",
+    ),
+    (
+        "timeline::DopeSheet::set_follow_playhead",
+        "A Rust host display option tied to its transport.",
+    ),
+    (
+        "timeline::DopeSheet::follow_playhead",
+        "Read-only display option for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::scroll_to_row",
+        "A Rust host request that reveals a channel row; no document state.",
+    ),
+    (
+        "timeline::DopeSheet::focus_channel",
+        "A Rust host request that reveals and focuses a channel row.",
+    ),
+    (
+        "timeline::DopeSheet::set_time_bounds",
+        "Host write for a Rust host's clip range; documents set the length.",
+    ),
+    (
+        "timeline::DopeSheet::time_bounds",
+        "Read-only clip range for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::set_out_of_bounds_shade",
+        "A Rust host display option for its time bounds.",
+    ),
+    (
+        "timeline::DopeSheet::offset",
+        "Read-only scroll offset for Rust host overlays.",
+    ),
+    (
+        "timeline::DopeSheet::row_rect",
+        "Read-only row geometry for Rust host overlays.",
+    ),
+    (
+        "timeline::DopeSheet::set_modifiers",
+        "A Rust host input option; documents use the default gestures.",
+    ),
+    (
+        "timeline::DopeSheet::modifiers",
+        "Read-only input option for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::set_key_map",
+        "A Rust host input option; documents use the default key map.",
+    ),
+    (
+        "timeline::DopeSheet::key_map",
+        "Read-only input option for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::set_transform_box",
+        "A Rust host display option; documents always show the transform box.",
+    ),
+    (
+        "timeline::DopeSheet::selected_segments",
+        "Read-only segment selection for Rust hosts; documents receive selection-change.",
+    ),
+    (
+        "timeline::DopeSheet::hovered",
+        "Read-only pointer state for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::copy_selected",
+        "A Rust host clipboard command; the rendered key map copies.",
+    ),
+    (
+        "timeline::DopeSheet::paste",
+        "A Rust host clipboard command; the rendered key map pastes.",
+    ),
+    (
+        "timeline::DopeSheet::event KeysScaled",
+        "Rust hosts observe scales; documents receive channel changes.",
+    ),
+    (
+        "timeline::DopeSheet::event KeysPasted",
+        "Rust hosts observe pastes; documents receive channel changes.",
+    ),
+    (
+        "timeline::DopeSheet::event SegmentClicked",
+        "Rust hosts observe segment clicks; documents receive selection-change.",
+    ),
+    (
         "timeline::BarCurveView::draw_to",
         "Native pointer gesture. Documents supply bar values and receive indexed changes.",
     ),
@@ -1579,6 +1883,30 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::TracksView::set_clip_painter",
         "A clip painter trait implementation is application-owned Rust code.",
+    ),
+    (
+        "timeline::TracksView::set_clip_content_handler",
+        "A clip content handler trait implementation is application-owned Rust code.",
+    ),
+    (
+        "timeline::TracksView::content_captured",
+        "Read-only gesture state of the Rust content handler.",
+    ),
+    (
+        "timeline::TracksView::hit_test",
+        "Window-coordinate geometry query for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::body_bounds",
+        "Window-coordinate geometry query for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::row_bounds",
+        "Window-coordinate geometry query for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::clip_bounds",
+        "Window-coordinate geometry query for Rust hosts.",
     ),
     (
         "timeline::TracksView::header_hidden",

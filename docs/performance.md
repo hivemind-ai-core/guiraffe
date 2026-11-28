@@ -175,6 +175,31 @@ the warmed RSS limit and returned failure. The development-profile runs quantify
 source of growth on this host. The earlier release measurements for both backends
 remain in the 0.2 table.
 
+### Flow overview for illegible cards
+
+The mounted size sweep fitted every Flow grid on mount, at about zoom 0.05, where a
+72-pixel-tall card is under 4 pixels tall. The overview needed 4,096 nodes or more, so a
+smaller graph drew every node as a full card and every edge as a full mesh. Memory and mount time grew with the graph until the overview took over at 4,096
+nodes. At 1,024 nodes massif attributed 28 MB to edge paths, 10 MB to layout nodes and 8 MB
+to element arenas. Commit ee3b4740 (2026-11-25, before #150) measured the same as
+eaca78f6, so the later flow changes did not cause it. It surfaced when the sweep began
+checking every size.
+
+The canvas now draws the overview when more than 256 nodes are visible and the tallest is
+shorter than `FlowOptions::overview_card_height` (16 pixels by default) on screen. Smaller
+graphs, such as a 50-node chain at fit zoom, keep full cards.
+
+The probes ran on 2026-11-28 on a Ryzen 7 8745HS under Linux, headless, upstream backend, release,
+`limits flow`, one fresh process each, on a busy host. RSS is the peak over an empty window.
+Budgets are 200 ms mount and 64 MiB plus 1.25 × raw.
+
+| Nodes | Mount ms before | Mount ms after | RSS MiB before | RSS MiB after |
+|---:|---:|---:|---:|---:|
+| 512 | 61.8 | 10.6 | 50.7 | 8.7 |
+| 1,024 | 121.5 | 13.1 | 95.9 | 11.9 |
+| 2,048 | 312.9 | 10.6 | 124.2 | 10.9 |
+| 4,096 | 10.6 | 11.6 | 13.5 | 13.7 |
+
 ### Controlled component sweep
 
 The release worktree retains the upstream and fast soak executables in
@@ -260,6 +285,24 @@ small, never trim, so unchanged repaints still allocate nothing. After a 10,000-
 frames of 100 rows, the element-state map goes from 1,032,192 to 16,128 bytes, the access log from
 1,310,720 to 24,000, and the tab history from 524,288 to 6,400
 (`frame_storage_shrinks_back_after_10k_rows`).
+
+### Fed scope and spectrum frames
+
+A `Scope` or `Spectrum` fed through its `SampleBuffer` repaints its trace view alone; the parent
+never renders and an idle frame allocates nothing (`a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs`,
+2026-11-28, headless). Allocations per fed frame:
+
+| View | gpui-fast | Upstream |
+|---|---:|---:|
+| Fed stereo `Meter` (reference) | 53 | 72 |
+| `Scope`, 512-sample window | 45 | 112 |
+| `Scope`, 4096-sample window | 45 | 112 |
+| `Spectrum`, 2049 bins | 45 | 402 |
+
+On gpui-fast all of it is the per-view re-render cost (KNOWN_ISSUES); the window size and bin
+count add nothing, and the reduction itself allocates nothing over 240 frames
+(`scope_and_spectrum_reductions_allocate_nothing_per_frame`). Upstream redraws the whole window,
+including the grid and its labels, every frame.
 
 ## Store vs plain label-edit A/B
 

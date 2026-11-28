@@ -55,6 +55,9 @@ pub(crate) fn visible<'a, T>(
 }
 pub mod ruler_model;
 pub mod ruler_view;
+pub mod scope;
+pub mod signal;
+pub mod spectrum;
 pub use ruler_view::{RulerEvent, TimeRuler};
 pub mod tracks_model;
 pub mod tracks_view;
@@ -67,10 +70,14 @@ pub use dope_sheet::{Channel, DopeEvent, DopeSheet};
 pub use gantt::{ScheduleError, Scheduled, Task, schedule};
 pub use gantt_view::{GanttEvent, GanttView};
 pub use tracks_view::{
-    ClipPaint, ClipPainter, HeaderMode, HeaderRow, SelectionStyle, TracksEvent, TracksView,
+    ClipContentHandler, ClipPaint, ClipPainter, ClipPointer, HeaderMode, HeaderRow, SelectionStyle,
+    TracksEvent, TracksHit, TracksView,
 };
 
 pub use edit::ResizeEdges;
+pub use scope::{Scope, ScopeEvent, ScopeLayer, ScopeOptions, Trigger};
+pub use signal::SampleBuffer;
+pub use spectrum::{Spectrum, SpectrumEvent, SpectrumLayer, SpectrumOptions};
 
 /// Register the keyboard bindings of the editable views (see [`edit::init`]).
 pub fn init(cx: &mut gpui_kit::App) {
