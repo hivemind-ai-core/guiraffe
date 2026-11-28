@@ -144,6 +144,14 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
 - A vertical strip has a fixed width and ellipsizes labels; it does not scroll, so a strip
   taller than its panel clips its last tabs until #19 covers vertical rows too.
 
+### Drag and drop
+
+- A drag ghost re-renders the source from a closure: GPUI cannot snapshot an element, and it has
+  no transforms, so the ghost is translucent and shadowed but not scaled. Give the closure the
+  source's size if the element sizes from its parent.
+- Escape cancels a drag only after `guiraffe_dnd::init` (or a first `DragSource` drag) installed
+  the handler.
+
 ### Flow
 
 - A ring port shows whether it is connected for a node's first 64 ports; later ports stay hollow

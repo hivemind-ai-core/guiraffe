@@ -6,7 +6,9 @@
 //! ```
 mod board;
 mod chrome;
+mod ghost;
 pub use board::{BoardDragOverlay, Card, SortableBoard, gap_at};
+pub use ghost::{GhostStatus, GhostStyle, GhostTone};
 pub mod dock;
 pub mod sortable;
 
@@ -68,8 +70,27 @@ struct Preview {
     view: AnyView,
     constraints: Constraints,
     origin: Point<Pixels>,
-    _cancel: Subscription,
     _gesture: Rc<()>,
+}
+
+/// Keeps the app-wide Escape handler of [`cancel_drags_on_escape`] alive.
+struct EscapeCancelsDrags(#[allow(dead_code)] Subscription);
+
+impl gpui_kit::Global for EscapeCancelsDrags {}
+
+/// Makes Escape cancel any GPUI drag in progress, in every window, whoever started it
+/// (`DragSource`, a board, or a plain `on_drag`). The key is consumed only when a drag
+/// was cancelled. Idempotent; [`init`] and every `DragSource` drag call it.
+pub fn cancel_drags_on_escape(cx: &mut App) {
+    if cx.has_global::<EscapeCancelsDrags>() {
+        return;
+    }
+    let subscription = cx.intercept_keystrokes(|event, window, cx| {
+        if event.keystroke.key == "escape" && cx.stop_active_drag(window) {
+            cx.stop_propagation();
+        }
+    });
+    cx.set_global(EscapeCancelsDrags(subscription));
 }
 
 impl Render for Preview {
@@ -104,6 +125,40 @@ impl<T: 'static> DragSource<T> {
         element: E,
         preview: impl Fn(&T, &mut Window, &mut App) -> Entity<P> + 'static,
     ) -> E {
+        self.attach_with(element, move |payload, _, window, cx| {
+            preview(payload, window, cx).into()
+        })
+    }
+
+    /// Like [`DragSource::attach`], with a ghost for the preview: `render` draws the
+    /// dragged element again (the same element the source draws), translucent and lifted,
+    /// with `status` as a chip under it. The pointer keeps the place it grabbed.
+    pub fn attach_ghost<E: StatefulInteractiveElement + Styled>(
+        self,
+        element: E,
+        status: GhostStatus,
+        style: GhostStyle,
+        render: impl Fn(&T, &mut Window, &mut App) -> gpui_kit::AnyElement + 'static,
+    ) -> E {
+        let render = Rc::new(render);
+        self.attach_with(element, move |payload, grab, _, cx| {
+            let payload = payload.clone();
+            let render = render.clone();
+            cx.new(|_| ghost::Ghost {
+                render: Rc::new(move |window, cx| render(&payload, window, cx)),
+                status: status.clone(),
+                style,
+                grab,
+            })
+            .into()
+        })
+    }
+
+    fn attach_with<E: StatefulInteractiveElement + Styled>(
+        self,
+        element: E,
+        preview: impl Fn(&Rc<T>, Point<Pixels>, &mut Window, &mut App) -> AnyView + 'static,
+    ) -> E {
         let drag = Drag {
             payload: Rc::new(self.payload),
             constraints: self.constraints,
@@ -113,26 +168,17 @@ impl<T: 'static> DragSource<T> {
         let element =
             element
                 .cursor(CursorStyle::OpenHand)
-                .on_drag(drag, move |drag, _, window, cx| {
+                .on_drag(drag, move |drag, grab, window, cx| {
                     let origin = window.mouse_position();
                     drag.origin.set(origin);
                     let gesture = Rc::new(());
                     *drag.gesture.borrow_mut() = Rc::downgrade(&gesture);
-                    let view = preview(&drag.payload, window, cx).into();
-                    let window_id = window.window_handle().window_id();
-                    let cancel = cx.intercept_keystrokes(move |event, window, cx| {
-                        if window.window_handle().window_id() == window_id
-                            && event.keystroke.key == "escape"
-                            && cx.stop_active_drag(window)
-                        {
-                            cx.stop_propagation();
-                        }
-                    });
+                    let view = preview(&drag.payload, grab, window, cx);
+                    cancel_drags_on_escape(cx);
                     cx.new(|_| Preview {
                         view,
                         origin,
                         constraints: drag.constraints,
-                        _cancel: cancel,
                         _gesture: gesture,
                     })
                 });
@@ -357,6 +403,7 @@ pub fn init(cx: &mut gpui_kit::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_core::init(cx);
     }
+    cancel_drags_on_escape(cx);
     board::document::register(cx);
     dock::document::register(cx);
 }
