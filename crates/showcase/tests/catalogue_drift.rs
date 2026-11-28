@@ -1489,6 +1489,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Rust hosts open their own popup at this window position; the timeline document adapter exposes no clip menu.",
     ),
     (
+        "timeline::TracksView::event ClipTransferred",
+        "Only with set_cross_track_drag, a Rust host policy; documents keep clips on their tracks.",
+    ),
+    (
+        "timeline::TracksView::event EmptyDoubleClick",
+        "Rust hosts add the clip in their own document; the timeline document adapter has no clip insertion.",
+    ),
+    (
         "timeline::TracksView::event SelectionChanged",
         "Rust hosts observe it; documents bind the selected prop.",
     ),
@@ -1583,6 +1591,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::TracksView::set_clip_content_handler",
         "A clip content handler trait implementation is application-owned Rust code.",
+    ),
+    (
+        "timeline::TracksView::set_cross_track_drag",
+        "Cross-track drags are application Rust policy; documents keep clips on their tracks.",
+    ),
+    (
+        "timeline::TracksView::transfer_preview",
+        "Read-only gesture state for Rust hosts.",
     ),
     (
         "timeline::TracksView::content_captured",

@@ -78,6 +78,23 @@ pub enum TracksEvent {
         position: gpui_kit::Point<Pixels>,
         source: Source,
     },
+    /// A clip was dragged onto another track (or copied, with Alt or Ctrl held), see
+    /// [`TracksView::set_cross_track_drag`]. `to` is the new clip, now the selection.
+    ClipTransferred {
+        from: ClipRef,
+        to: ClipRef,
+        copy: bool,
+        source: Source,
+    },
+    /// A double-click on a row where there is no clip: the host may add one there.
+    EmptyDoubleClick {
+        track: TrackId,
+        /// The row's display position.
+        row: usize,
+        /// The time under the pointer, snapped like a clip edit.
+        time: f64,
+        source: Source,
+    },
     Seek(f64),
 }
 
@@ -93,6 +110,12 @@ impl From<TracksChange> for TracksEvent {
             TracksChange::SelectionChanged { selection, clips } => Self::SelectionChanged {
                 selected: selection,
                 clips,
+                source: Source::Host,
+            },
+            TracksChange::ClipTransferred { from, to, copy, .. } => Self::ClipTransferred {
+                from,
+                to,
+                copy,
                 source: Source::Host,
             },
             TracksChange::Seek { time } => Self::Seek(time),
@@ -355,6 +378,8 @@ pub struct TracksView {
     /// When false, nothing can be edited (seek still works).
     editable: bool,
     resizable: bool,
+    /// Clip drags may change track (and copy with Alt or Ctrl).
+    cross_track: bool,
     header: HeaderMode,
     painter: Option<Rc<dyn ClipPainter>>,
     /// Reused between paints, so the painter can run without borrowing the view.
@@ -485,6 +510,7 @@ impl TracksView {
                 locked: Default::default(),
                 editable: true,
                 resizable: false,
+                cross_track: false,
                 header: HeaderMode::Default,
                 painter: None,
                 paint_jobs: Rc::default(),
@@ -602,7 +628,9 @@ impl TracksView {
         source: Source,
         cx: &mut Context<Self>,
     ) -> Result<Option<TracksChange>, ActionError> {
-        if let TracksAction::MoveClip { clip, .. } | TracksAction::TrimClip { clip, .. } = action
+        if let TracksAction::MoveClip { clip, .. }
+        | TracksAction::TrimClip { clip, .. }
+        | TracksAction::TransferClip { clip, .. } = action
             && (!self.editable
                 || self.model(cx).row_by_id(clip.track).is_some() && self.locked.contains(&clip))
         {
@@ -620,11 +648,24 @@ impl TracksView {
         if let TracksEvent::SelectionChanged {
             source: event_source,
             ..
+        }
+        | TracksEvent::ClipTransferred {
+            source: event_source,
+            ..
         } = &mut event
         {
             *event_source = source;
         }
         cx.emit(event);
+        // A transfer also moves the selection onto the new clip.
+        if let TracksChange::ClipTransferred { to, .. } = change {
+            let clips: Arc<[ClipRef]> = self.store.state(cx).selected_clips().collect();
+            cx.emit(TracksEvent::SelectionChanged {
+                selected: Some(to),
+                clips,
+                source,
+            });
+        }
         cx.notify();
         Ok(Some(change))
     }
@@ -841,6 +882,17 @@ impl TracksView {
     pub fn set_resizable_tracks(&mut self, on: bool, cx: &mut Context<Self>) {
         self.resizable = on;
         cx.notify();
+    }
+
+    /// Let a clip drag change track: dropping it on another row moves it there, and holding
+    /// Alt or Ctrl during the drag copies it (onto its own track too). The drop commits one
+    /// [`TracksAction::TransferClip`] and emits [`TracksEvent::ClipTransferred`]; a drop
+    /// where the clip would overlap another commits nothing. Off by default.
+    pub fn set_cross_track_drag(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.cross_track != on {
+            self.cross_track = on;
+            cx.notify();
+        }
     }
 
     /// Vertical scroll offset of the rows.
@@ -1095,15 +1147,41 @@ impl TracksView {
 
     /// Continue the active drag to body-local pixel `x` (and content y `y` for a resize).
     fn drag_preview(&mut self, x: f64, y: f32, cx: &App) -> bool {
+        self.drag_preview_at(x, y, None, cx)
+    }
+
+    /// As [`Self::drag_preview`]; `across` is the content y and copy modifier of a pointer
+    /// move, which may take a clip drag to another track.
+    fn drag_preview_at(&mut self, x: f64, y: f32, across: Option<(f32, bool)>, cx: &App) -> bool {
         let Some(drag) = self.drag else { return false };
         let action = match drag {
             Drag::Clip { clip, grab } => {
                 let t = self.surface.axis.t(x);
                 match grab {
-                    Grab::Move { grab_dt } => TracksAction::MoveClip {
-                        clip,
-                        start: self.snapped(t - grab_dt),
-                    },
+                    Grab::Move { grab_dt } => {
+                        let start = self.snapped(t - grab_dt);
+                        match across.filter(|_| self.cross_track) {
+                            Some((y, copy)) => {
+                                let model = self.model(cx);
+                                let track = self
+                                    .layout
+                                    .row_at(y)
+                                    .and_then(|i| model.row(i))
+                                    .map_or(clip.track, |r| r.id);
+                                if track != clip.track || copy {
+                                    TracksAction::TransferClip {
+                                        clip,
+                                        track,
+                                        start,
+                                        copy,
+                                    }
+                                } else {
+                                    TracksAction::MoveClip { clip, start }
+                                }
+                            }
+                            None => TracksAction::MoveClip { clip, start },
+                        }
+                    }
                     Grab::Trim(edge) => TracksAction::TrimClip {
                         clip,
                         edge,
@@ -1208,6 +1286,45 @@ impl TracksView {
     pub fn fit(&mut self, start: f64, end: f64, cx: &mut Context<Self>) {
         self.pending_fit = Some((start, end));
         cx.notify();
+    }
+
+    /// Where a cross-track drag would drop its clip: a rectangle in the target row (body
+    /// origin `origin`, scrolled by `scroll`).
+    fn transfer_ghost(
+        &self,
+        origin: gpui_kit::Point<Pixels>,
+        scroll: f32,
+        model: &TracksModel,
+    ) -> Option<Bounds<Pixels>> {
+        let Some(TracksAction::TransferClip {
+            clip, track, start, ..
+        }) = self.preview
+        else {
+            return None;
+        };
+        let row = model.index_of(track)?;
+        let span = Clip {
+            start,
+            ..*model.clip(clip)?
+        };
+        Some(clip_rect(
+            origin,
+            &self.surface.axis,
+            &span,
+            self.layout.top(row) - scroll,
+            self.layout.height(row),
+        ))
+    }
+
+    /// The drop target of an active cross-track drag: the target track, the start time and
+    /// whether it is a copy.
+    pub fn transfer_preview(&self) -> Option<(TrackId, f64, bool)> {
+        match self.preview {
+            Some(TracksAction::TransferClip {
+                track, start, copy, ..
+            }) => Some((track, start, copy)),
+            _ => None,
+        }
     }
 
     /// The clip as the active preview would leave it.
@@ -1514,6 +1631,18 @@ impl TracksView {
                     Some(TracksAction::SelectMany(clips.into()))
                 }
                 (Some(row), Some(_)) => this.press_item(row, x, cx),
+                (Some(row), None) if e.click_count == 2 && this.editable => {
+                    if let Some(track) = this.model(cx).row(row).map(|r| r.id) {
+                        let time = this.snapped(this.surface.axis.t(x)).max(0.0);
+                        cx.emit(TracksEvent::EmptyDoubleClick {
+                            track,
+                            row,
+                            time,
+                            source: Source::Pointer,
+                        });
+                    }
+                    None
+                }
                 _ => {
                     this.marquee = Some(Marquee {
                         start: (x, content),
@@ -1571,7 +1700,9 @@ impl TracksView {
                 }
                 cx.notify();
             } else if e.pressed_button == Some(MouseButton::Left) && this.drag.is_some() {
-                if this.drag_preview(x, y + this.scroll_y, cx) {
+                let copy = e.modifiers.alt || e.modifiers.control;
+                let content = y + this.scroll_y;
+                if this.drag_preview_at(x, content, Some((content, copy)), cx) {
                     cx.notify();
                 }
             } else if y >= 0.0 {
@@ -2126,6 +2257,16 @@ impl Render for TracksView {
                                                     gpui_kit::BorderStyle::Solid,
                                                 ));
                                             }
+                                        }
+                                        if let Some(ghost) = view.transfer_ghost(b.origin, scroll, model) {
+                                            window.paint_quad(gpui_kit::quad(
+                                                ghost,
+                                                px(4.),
+                                                selection_style.fill,
+                                                selection_style.width,
+                                                selection_style.border,
+                                                gpui_kit::BorderStyle::Dashed,
+                                            ));
                                         }
                                         if let Some(m) = view.marquee.filter(|m| m.moved()) {
                                             let (x,y) = m.start;

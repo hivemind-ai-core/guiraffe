@@ -1223,3 +1223,203 @@ fn window_hit_tests_and_bounds_follow_rows_and_scroll(cx: &mut TestAppContext) {
         "no ninth row"
     );
 }
+
+fn drag_with(m: &mut Mounted<'_>, a: Point<Pixels>, b: Point<Pixels>, mods: gpui_kit::Modifiers) {
+    m.vcx
+        .simulate_mouse_down(a, MouseButton::Left, Default::default());
+    m.vcx.simulate_mouse_move(b, Some(MouseButton::Left), mods);
+    m.vcx.simulate_mouse_up(b, MouseButton::Left, mods);
+    m.vcx.run_until_parked();
+}
+
+fn starts(m: &mut Mounted<'_>, row: usize) -> Vec<(u32, f64)> {
+    m.model()
+        .row(row)
+        .map(|r| r.track.clips().iter().map(|c| (c.id, c.start)).collect())
+        .unwrap_or_default()
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 4, true);
+    // Show 0..10 s across the 1000 px body.
+    let store = m.store.clone();
+    m.vcx.update(|_, cx| {
+        store.dispatch_now(
+            SetView(ViewRange {
+                start: 0.0,
+                scale: 0.01,
+            }),
+            cx,
+        )
+    });
+    m.vcx.run_until_parked();
+    // Off by default: a vertical drag stays on the clip's own track.
+    let (a, b) = (m.at(2.0, 20.0), m.at(8.0, 175.0));
+    m.drag(a, b);
+    assert_eq!(
+        starts(&mut m, 0),
+        [(1, 3.0), (2, 5.0)],
+        "moved in time only, clamped by its neighbour: {:?} {:?}",
+        m.events.borrow(),
+        m.log.actions.borrow()
+    );
+    assert_eq!(starts(&mut m, 2), [(1, 1.0), (2, 5.0)]);
+    m.vcx
+        .update(|_, cx| m.store.dispatch(guiraffe_state::UndoEvent, cx));
+    m.vcx.run_until_parked();
+    m.vcx
+        .update(|_, cx| m.view.update(cx, |v, cx| v.set_cross_track_drag(true, cx)));
+    m.events.borrow_mut().clear();
+    m.log.actions.borrow_mut().clear();
+    let groups = *m.log.groups.borrow();
+
+    // Clip 1 of row 0 (1..3 s, grabbed at 2 s) dropped on row 2 at 8 s: starts at 7 s there.
+    let (a, b) = (m.at(2.0, 20.0), m.at(8.0, 175.0));
+    m.vcx
+        .simulate_mouse_down(a, MouseButton::Left, Default::default());
+    m.vcx
+        .simulate_mouse_move(b, Some(MouseButton::Left), Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(
+        m.vcx.update(|_, cx| m.view.read(cx).transfer_preview()),
+        Some((TrackId(102), 7.0, false)),
+        "a preview until release"
+    );
+    assert_eq!(starts(&mut m, 0), [(1, 1.0), (2, 5.0)]);
+    m.vcx
+        .simulate_mouse_up(b, MouseButton::Left, Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(starts(&mut m, 0), [(2, 5.0)]);
+    assert_eq!(starts(&mut m, 2), [(1, 1.0), (2, 5.0), (3, 7.0)]);
+    let to = ClipRef::new(102, 3);
+    assert_eq!(m.model().selection, Some(to));
+    let events = m.events.borrow().clone();
+    assert!(
+        events.contains(&TracksEvent::ClipTransferred {
+            from: ClipRef::new(100, 1),
+            to,
+            copy: false,
+            source: Source::Pointer,
+        }),
+        "{events:?}"
+    );
+    assert!(matches!(
+        events.last(),
+        Some(TracksEvent::SelectionChanged { selected: Some(s), source: Source::Pointer, .. }) if *s == to
+    ));
+    let names: Vec<_> = m
+        .log
+        .actions
+        .borrow()
+        .iter()
+        .map(|(source, a)| (*source, a.name.to_string()))
+        .collect();
+    assert_eq!(
+        names.last(),
+        Some(&(Source::Pointer, "transfer_clip".to_owned()))
+    );
+    assert_eq!(*m.log.groups.borrow(), groups + 1, "one batch on release");
+    // One undo step puts it back.
+    m.vcx
+        .update(|_, cx| m.store.dispatch(guiraffe_state::UndoEvent, cx));
+    m.vcx.run_until_parked();
+    assert_eq!(starts(&mut m, 0), [(1, 1.0), (2, 5.0)]);
+    assert_eq!(starts(&mut m, 2), [(1, 1.0), (2, 5.0)]);
+
+    // Alt held during the drag copies: clip 2 of row 1 (5..6 s) onto row 3 at 8 s.
+    let alt = gpui_kit::Modifiers {
+        alt: true,
+        ..Default::default()
+    };
+    let (a, b) = (m.at(5.5, 60.0), m.at(8.5, 230.0));
+    drag_with(&mut m, a, b, alt);
+    assert_eq!(
+        starts(&mut m, 1),
+        [(1, 1.0), (2, 5.0)],
+        "the original stays"
+    );
+    assert_eq!(starts(&mut m, 3), [(1, 1.0), (2, 5.0), (3, 8.0)]);
+    assert!(m.events.borrow().iter().any(|e| matches!(
+        e,
+        TracksEvent::ClipTransferred { copy: true, from, .. } if *from == ClipRef::new(101, 2)
+    )));
+
+    // A drop that would overlap commits nothing.
+    m.log.actions.borrow_mut().clear();
+    let (a, b) = (m.at(2.0, 20.0), m.at(2.0, 175.0));
+    m.drag(a, b);
+    assert_eq!(starts(&mut m, 0), [(1, 1.0), (2, 5.0)]);
+    assert_eq!(starts(&mut m, 2), [(1, 1.0), (2, 5.0)]);
+    assert!(
+        m.log
+            .actions
+            .borrow()
+            .iter()
+            .all(|(_, a)| a.name.as_ref() != "transfer_clip")
+    );
+}
+
+fn double_click(m: &mut Mounted<'_>, p: Point<Pixels>) {
+    for click_count in [1, 2] {
+        m.vcx.simulate_event(gpui_kit::MouseDownEvent {
+            button: MouseButton::Left,
+            position: p,
+            modifiers: Default::default(),
+            click_count,
+            first_mouse: false,
+        });
+        m.vcx.simulate_event(gpui_kit::MouseUpEvent {
+            button: MouseButton::Left,
+            position: p,
+            modifiers: Default::default(),
+            click_count,
+        });
+    }
+    m.vcx.run_until_parked();
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn a_double_click_on_empty_space_reports_the_track_and_time(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 4, true);
+    let p = m.at(4.0, 60.0);
+    double_click(&mut m, p);
+    let events = m.events.borrow().clone();
+    let [
+        TracksEvent::EmptyDoubleClick {
+            track,
+            row,
+            time,
+            source,
+        },
+    ] = events.as_slice()
+    else {
+        panic!("one event: {events:?}");
+    };
+    assert_eq!((*track, *row, *source), (TrackId(101), 1, Source::Pointer));
+    assert!((time - 4.0).abs() < 0.01, "{time}");
+    // On a clip it is an ordinary click.
+    m.events.borrow_mut().clear();
+    let on_clip = m.at(2.0, 60.0);
+    double_click(&mut m, on_clip);
+    assert!(
+        !m.events
+            .borrow()
+            .iter()
+            .any(|e| matches!(e, TracksEvent::EmptyDoubleClick { .. }))
+    );
+    // A view that is not editable reports nothing.
+    m.events.borrow_mut().clear();
+    m.vcx
+        .update(|_, cx| m.view.update(cx, |v, cx| v.set_editable(false, cx)));
+    double_click(&mut m, p);
+    assert!(m.events.borrow().is_empty());
+}

@@ -30,8 +30,8 @@ The model is store state. `TracksModel` holds the track rows (name, clips, heigh
 In a DataUi document, each track record may carry an `id` (its key; else its position) and a `height`, and the `header` prop is `default` or `hidden`.
 
 Clip locks (`set_locked(ClipRef, ..)`) are keyed, so they stay with a clip when its track moves. The `clip-change` payload carries `trackId` (the key) as well as `track` (the display position).
-
-Not yet: dragging a clip onto another track, and an empty-space double-click event. Hosts do both with `hit_test` on the window (see ROADMAP).
+- **Across tracks:** `set_cross_track_drag(true, cx)` lets a clip drag change track. Dropping on another row moves the clip there; holding Alt or Ctrl during the drag copies it (onto its own track too). A dashed ghost in the selection style previews the drop and `transfer_preview()` reports it. The drop commits one `TransferClip { clip, track, start, copy }` action (erased `transfer_clip` with `{track, clip, toTrack, start, copy}`), one undo step. The clip keeps its length and source offset, gets a new id on the target track and becomes the selection. The view emits `TracksEvent::ClipTransferred { from, to, copy, source }` and then `SelectionChanged`. A drop where the clip would overlap another commits nothing. Off by default.
+- **Empty space:** a double-click on a row where there is no clip emits `TracksEvent::EmptyDoubleClick { track, row, time, source }` with the time snapped like a clip edit, so the host can add a clip there. Nothing is emitted when the view is not editable.
 
 ## DopeSheet authoring
 
