@@ -180,6 +180,10 @@ pub struct ClipDrop {
 /// move that changes track, so keep it cheap.
 pub type DropFilter = Rc<dyn Fn(&ClipDrop, &App) -> bool>;
 
+/// The host's style for a cross-track drag ghost (`None`: the selection style). It runs on
+/// each paint during the drag, so keep it cheap.
+pub type GhostStyle = Rc<dyn Fn(&ClipDrop, &App) -> Option<SelectionStyle>>;
+
 /// First refusal on pointer events inside a clip: the interaction counterpart of
 /// [`ClipPainter`], set with [`TracksView::set_clip_content_handler`].
 ///
@@ -282,6 +286,20 @@ impl SelectionStyle {
         Self {
             border: accent,
             fill: Hsla { a: 0.18, ..accent },
+            width: px(2.),
+        }
+    }
+
+    /// A palette colour in the place of the accent: a border at the theme's filled shade
+    /// that clears 3:1 on the body, with a light tint of it, for a per-track or per-clip
+    /// colour such as a drag ghost (see [`TracksView::set_ghost_style`]).
+    pub fn colored(theme: &GuiraffeTheme, color: guiraffe_core::ColorName) -> Self {
+        let border = crate::plot::Ink::Color(color)
+            .resolve(theme, theme.surfaces().body)
+            .to_hsla();
+        Self {
+            border,
+            fill: Hsla { a: 0.18, ..border },
             width: px(2.),
         }
     }
@@ -399,6 +417,7 @@ pub struct TracksView {
     /// Clip drags may change track (and copy with Alt or Ctrl).
     cross_track: bool,
     drop_filter: Option<DropFilter>,
+    ghost_style: Option<GhostStyle>,
     /// The cross-track drop under the pointer, when it would be refused (by the host's
     /// filter or because the clip does not fit there).
     refused: Option<ClipDrop>,
@@ -534,6 +553,7 @@ impl TracksView {
                 resizable: false,
                 cross_track: false,
                 drop_filter: None,
+                ghost_style: None,
                 refused: None,
                 header: HeaderMode::Default,
                 painter: None,
@@ -930,6 +950,40 @@ impl TracksView {
     pub fn set_drop_filter(&mut self, filter: Option<DropFilter>, cx: &mut Context<Self>) {
         self.drop_filter = filter;
         cx.notify();
+    }
+
+    /// Style the cross-track drag ghost per drop, for example in the dragged clip's or the
+    /// target track's colour with [`SelectionStyle::colored`]. `style` sees the drop under
+    /// the pointer; `None` from it (or no style) draws the selection style.
+    pub fn set_ghost_style(&mut self, style: Option<GhostStyle>, cx: &mut Context<Self>) {
+        self.ghost_style = style;
+        cx.notify();
+    }
+
+    /// The ghost style of a drop: the host's, else the selection style.
+    fn ghost_style_for(&self, selection: SelectionStyle, cx: &App) -> SelectionStyle {
+        let (
+            Some(style),
+            Some(TracksAction::TransferClip {
+                clip,
+                track,
+                start,
+                copy,
+            }),
+        ) = (&self.ghost_style, &self.preview)
+        else {
+            return selection;
+        };
+        style(
+            &ClipDrop {
+                clip: *clip,
+                track: *track,
+                start: *start,
+                copy: *copy,
+            },
+            cx,
+        )
+        .unwrap_or(selection)
     }
 
     /// The cross-track drop under the pointer, when the active drag would be refused there.
@@ -2331,12 +2385,13 @@ impl Render for TracksView {
                                             }
                                         }
                                         if let Some(ghost) = view.transfer_ghost(b.origin, scroll, model) {
+                                            let ghost_style = view.ghost_style_for(selection_style, cx);
                                             window.paint_quad(gpui_kit::quad(
                                                 ghost,
                                                 px(4.),
-                                                selection_style.fill,
-                                                selection_style.width,
-                                                selection_style.border,
+                                                ghost_style.fill,
+                                                ghost_style.width,
+                                                ghost_style.border,
                                                 gpui_kit::BorderStyle::Dashed,
                                             ));
                                         }

@@ -1274,6 +1274,23 @@ fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
     m.vcx.run_until_parked();
     m.vcx
         .update(|_, cx| m.view.update(cx, |v, cx| v.set_cross_track_drag(true, cx)));
+    // The host styles the ghost from the drop it sees: the target track's colour.
+    let ghosts: Rc<RefCell<Vec<ClipDrop>>> = Default::default();
+    let seen = ghosts.clone();
+    m.vcx.update(|_, cx| {
+        m.view.update(cx, |v, cx| {
+            v.set_ghost_style(
+                Some(Rc::new(move |drop: &ClipDrop, cx: &gpui_kit::App| {
+                    seen.borrow_mut().push(*drop);
+                    Some(guiraffe_timeline::SelectionStyle::colored(
+                        guiraffe_core::GuiraffeTheme::global(cx),
+                        guiraffe_core::ColorName::Teal,
+                    ))
+                })),
+                cx,
+            )
+        })
+    });
     m.events.borrow_mut().clear();
     m.log.actions.borrow_mut().clear();
     let groups = *m.log.groups.borrow();
@@ -1289,6 +1306,16 @@ fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
         m.vcx.update(|_, cx| m.view.read(cx).transfer_preview()),
         Some((TrackId(102), 7.0, false)),
         "a preview until release"
+    );
+    assert_eq!(
+        ghosts.borrow().last(),
+        Some(&ClipDrop {
+            clip: ClipRef::new(100, 1),
+            track: TrackId(102),
+            start: 7.0,
+            copy: false,
+        }),
+        "the ghost style sees the drop under the pointer"
     );
     assert_eq!(starts(&mut m, 0), [(1, 1.0), (2, 5.0)]);
     m.vcx
