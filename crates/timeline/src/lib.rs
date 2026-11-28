@@ -70,8 +70,8 @@ pub use dope_sheet::{Channel, DopeEvent, DopeSheet};
 pub use gantt::{ScheduleError, Scheduled, Task, schedule};
 pub use gantt_view::{GanttEvent, GanttView};
 pub use tracks_view::{
-    ClipContentHandler, ClipPaint, ClipPainter, ClipPointer, HeaderMode, HeaderRow, SelectionStyle,
-    TracksEvent, TracksHit, TracksView,
+    ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, DropFilter, HeaderMode,
+    HeaderRow, SelectionStyle, TracksEvent, TracksHit, TracksView,
 };
 
 pub use edit::ResizeEdges;

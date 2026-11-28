@@ -14,8 +14,8 @@ use guiraffe_core::{
 use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_timeline::{
-    ClipContentHandler, ClipPaint, ClipPainter, ClipPointer, Edge, HeaderMode, TimeFormat, Track,
-    TracksEvent, TracksView,
+    ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, DropFilter, Edge,
+    HeaderMode, TimeFormat, Track, TracksEvent, TracksView,
     tracks_model::{
         ClipEdit, ClipRef, Follow, SetFollow, SetPlayhead, SetSelection, SetTracks, SetView,
         TrackId, TrackRow, TrackUpdate, TracksAction, TracksModel, ViewRange, tracks_store,
@@ -1362,6 +1362,150 @@ fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
             .iter()
             .all(|(_, a)| a.name.as_ref() != "transfer_clip")
     );
+}
+
+fn show_ten_seconds(m: &mut Mounted<'_>) {
+    let store = m.store.clone();
+    m.vcx.update(|_, cx| {
+        store.dispatch_now(
+            SetView(ViewRange {
+                start: 0.0,
+                scale: 0.01,
+            }),
+            cx,
+        )
+    });
+    m.vcx.run_until_parked();
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn a_drop_filter_refuses_tracks_while_the_preview_follows_the_pointer(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 4, true);
+    show_ten_seconds(&mut m);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let log = seen.clone();
+    // Row 2 (track 102) is the wrong kind of track for every clip.
+    let filter: DropFilter = Rc::new(move |drop: &ClipDrop, _: &gpui_kit::App| {
+        log.borrow_mut().push(*drop);
+        drop.track != TrackId(102)
+    });
+    m.vcx.update(|_, cx| {
+        m.view.update(cx, |v, cx| {
+            v.set_cross_track_drag(true, cx);
+            v.set_drop_filter(Some(filter), cx);
+        })
+    });
+    m.log.actions.borrow_mut().clear();
+    let preview = |m: &mut Mounted<'_>| {
+        m.vcx.update(|_, cx| {
+            let v = m.view.read(cx);
+            (v.transfer_preview(), v.refused_drop())
+        })
+    };
+    // Clip 1 of row 0 (1..3 s, grabbed at 2 s), carried down over rows 1, 2 and 3 at 8 s.
+    let a = m.at(2.0, 20.0);
+    m.vcx
+        .simulate_mouse_down(a, MouseButton::Left, Default::default());
+    let over_1 = m.at(8.0, 100.0);
+    m.vcx
+        .simulate_mouse_move(over_1, Some(MouseButton::Left), Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(preview(&mut m), (Some((TrackId(101), 7.0, false)), None));
+    let over_2 = m.at(8.0, 175.0);
+    m.vcx
+        .simulate_mouse_move(over_2, Some(MouseButton::Left), Default::default());
+    m.vcx.run_until_parked();
+    let refused = ClipDrop {
+        clip: ClipRef::new(100, 1),
+        track: TrackId(102),
+        start: 7.0,
+        copy: false,
+    };
+    assert_eq!(
+        preview(&mut m),
+        (None, Some(refused)),
+        "refused: no preview"
+    );
+    assert_eq!(seen.borrow().last(), Some(&refused));
+    // Released on the refused track: nothing is committed.
+    m.vcx
+        .simulate_mouse_up(over_2, MouseButton::Left, Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(preview(&mut m), (None, None));
+    assert_eq!(starts(&mut m, 0), [(1, 1.0), (2, 5.0)]);
+    assert_eq!(starts(&mut m, 2), [(1, 1.0), (2, 5.0)]);
+    assert!(
+        m.log
+            .actions
+            .borrow()
+            .iter()
+            .all(|(_, a)| a.name.as_ref() != "transfer_clip"),
+        "{:?}",
+        m.log.actions.borrow()
+    );
+
+    // The same drag carried on to row 3 drops there.
+    m.vcx
+        .simulate_mouse_down(a, MouseButton::Left, Default::default());
+    m.vcx
+        .simulate_mouse_move(over_2, Some(MouseButton::Left), Default::default());
+    let over_3 = m.at(8.0, 230.0);
+    m.vcx
+        .simulate_mouse_move(over_3, Some(MouseButton::Left), Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(preview(&mut m), (Some((TrackId(103), 7.0, false)), None));
+    m.vcx
+        .simulate_mouse_up(over_3, MouseButton::Left, Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(starts(&mut m, 0), [(2, 5.0)]);
+    assert_eq!(starts(&mut m, 3), [(1, 1.0), (2, 5.0), (3, 7.0)]);
+    assert!(m.events.borrow().iter().any(|e| matches!(
+        e,
+        TracksEvent::ClipTransferred { to, source: Source::Pointer, .. } if *to == ClipRef::new(103, 3)
+    )));
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn the_left_edge_extends_a_trimmed_clip_back_to_its_source_offset(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 1, true);
+    show_ten_seconds(&mut m);
+    // The host's audio clip 5..6 s starts 1.5 s into its asset.
+    let rows: Vec<_> = m
+        .model()
+        .rows()
+        .iter()
+        .map(|r| {
+            let mut t = r.track.clone();
+            t.set_source_offset(2, 1.5);
+            TrackUpdate::new(r.id, r.name.clone(), t)
+        })
+        .collect();
+    m.vcx.update(|_, cx| m.store.dispatch(SetTracks(rows), cx));
+    m.vcx.run_until_parked();
+    // Grab the left edge (1 px in) and pull it to 3.2 s: it stops at the asset start, 3.5 s.
+    let (a, b) = (m.at(5.01, 20.0), m.at(3.2, 20.0));
+    m.drag(a, b);
+    let clip = m.model().clip(ClipRef::new(100, 2)).copied();
+    assert_eq!(
+        clip.map(|c| (c.start, c.len, c.source_offset)),
+        Some((3.5, 2.5, 0.0))
+    );
+    assert!(m.events.borrow().iter().any(|e| matches!(
+        e,
+        TracksEvent::ClipChanged {
+            clip: 2,
+            edit: ClipEdit::Trim(Edge::Start),
+            ..
+        }
+    )));
 }
 
 fn double_click(m: &mut Mounted<'_>, p: Point<Pixels>) {

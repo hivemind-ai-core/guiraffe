@@ -2029,6 +2029,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only gesture state for Rust hosts.",
     ),
     (
+        "timeline::TracksView::set_drop_filter",
+        "A drop filter closure is application-owned Rust policy, like set_cross_track_drag.",
+    ),
+    (
+        "timeline::TracksView::refused_drop",
+        "Read-only gesture state for Rust hosts.",
+    ),
+    (
         "timeline::TracksView::content_captured",
         "Read-only gesture state of the Rust content handler.",
     ),
