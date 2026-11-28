@@ -572,11 +572,14 @@ pub enum DopeAction {
         add: bool,
     },
     /// Scale key times around `anchor`: `t' = anchor + (t - anchor) * factor` (`factor >
-    /// 0`). Clamped to the time bounds; refused if a key lands on another.
+    /// 0`). Clamped to the time bounds; refused if a key lands on another. With `snap`
+    /// (steps per time unit: frames per second, or ticks per beat) each moved key lands on
+    /// the nearest step, kept inside the bounds.
     ScaleKeys {
         keys: Vec<KeyRef>,
         anchor: f64,
         factor: f64,
+        snap: Option<f64>,
     },
     /// Insert copied keys at `at` plus their offsets (see [`DopeDoc::copy`]). A key at the
     /// same time is written over; keys outside the time bounds, or for a channel that is
@@ -1142,6 +1145,7 @@ impl DopeDoc {
                 keys,
                 anchor,
                 factor,
+                snap,
             } => {
                 if !(anchor.is_finite() && factor.is_finite() && factor > 0.0) {
                     return None;
@@ -1151,7 +1155,17 @@ impl DopeDoc {
                 if factor == 1.0 {
                     return None;
                 }
-                let moves = self.check_destinations(&keys, |t| anchor + (t - anchor) * factor)?;
+                let snap = snap.filter(|s| s.is_finite() && *s > 0.0);
+                let moves = self.check_destinations(&keys, |t| {
+                    let to = anchor + (t - anchor) * factor;
+                    match snap {
+                        // A key at the anchor doesn't move.
+                        Some(steps) if t != anchor => {
+                            self.clamp_time((to * steps).round() / steps).max(0.0)
+                        }
+                        _ => to,
+                    }
+                })?;
                 if moves
                     .iter()
                     .all(|(k, to)| self.key(*k).is_some_and(|key| key.key.t == *to))
@@ -1337,7 +1351,7 @@ pub mod action_names {
     pub const SEEK: &str = "seek";
     /// `{segments: [{channel, key}], add}`
     pub const SELECT_SEGMENTS: &str = "select_segments";
-    /// `{keys: [{channel, key}], anchor, factor}`
+    /// `{keys: [{channel, key}], anchor, factor, snap?}`
     pub const SCALE_KEYS: &str = "scale_keys";
     /// `{at, keys: [{channel, offset, time, value, interpolation, inHandle, outHandle, tension}]}`
     pub const PASTE_KEYS: &str = "paste_keys";
@@ -1559,14 +1573,18 @@ impl DopeAction {
                 keys,
                 anchor,
                 factor,
-            } => (
-                SCALE_KEYS,
-                record(vec![
+                snap,
+            } => {
+                let mut f = vec![
                     ("keys", key_list(keys)),
                     ("anchor", Value::Num(*anchor)),
                     ("factor", Value::Num(*factor)),
-                ]),
-            ),
+                ];
+                if let Some(snap) = snap {
+                    f.push(("snap", Value::Num(*snap)));
+                }
+                (SCALE_KEYS, record(f))
+            }
             Self::PasteKeys { keys, at } => (
                 PASTE_KEYS,
                 record(vec![
@@ -1659,6 +1677,7 @@ impl DopeAction {
                 keys: parse_keys(p)?,
                 anchor: num(p, "anchor")?,
                 factor: num(p, "factor")?,
+                snap: get(p, "snap").as_f64().filter(|v| v.is_finite()),
             },
             PASTE_KEYS => Self::PasteKeys {
                 at: num(p, "at")?,
@@ -2579,6 +2598,7 @@ mod tests {
                 keys: vec![k(10, 2), k(10, 3)],
                 anchor: 0.0,
                 factor: 2.0,
+                snap: None,
             }),
             Some(DopeChange::KeysScaled {
                 keys: vec![k(10, 2), k(10, 3)],
@@ -2598,6 +2618,7 @@ mod tests {
             keys: vec![k(10, 2), k(10, 3)],
             anchor: 4.0,
             factor: 2.0,
+            snap: None,
         }) else {
             panic!("scale");
         };
@@ -2609,6 +2630,7 @@ mod tests {
                 keys: vec![k(10, 3)],
                 anchor: 4.0,
                 factor: 1e-12,
+                snap: None,
             })
             .map(|_| ()),
             Some(()),
@@ -2620,11 +2642,58 @@ mod tests {
                     keys: vec![k(10, 1), k(10, 2)],
                     anchor: 0.0,
                     factor,
+                    snap: None,
                 }),
                 None,
                 "{factor}"
             );
         }
+    }
+
+    #[test]
+    fn a_snapped_scale_lands_moved_keys_on_steps_inside_the_bounds() {
+        let mut d = doc();
+        // Keys 1 (t 0), 2 (t 2), 3 (t 4) by 1.13 around 0 at 10 steps per unit:
+        // 2.26 -> 2.3, 4.52 -> 4.5; the anchor key stays.
+        assert!(
+            d.apply(DopeAction::ScaleKeys {
+                keys: vec![k(10, 1), k(10, 2), k(10, 3)],
+                anchor: 0.0,
+                factor: 1.13,
+                snap: Some(10.0),
+            })
+            .is_some()
+        );
+        let times = |d: &DopeDoc| -> Vec<f64> {
+            d.channel(ChannelId(10))
+                .map(|c| c.curve.keys().iter().map(|k| k.key.t).collect())
+                .unwrap_or_default()
+        };
+        assert_eq!(times(&d), [0.0, 2.3, 4.5]);
+        // 4.555 rounds to 4.6, past an off-grid end: it is held at the end.
+        d.set_time_bounds(Some((0.0, 4.56)));
+        assert!(
+            d.apply(DopeAction::ScaleKeys {
+                keys: vec![k(10, 3)],
+                anchor: 2.3,
+                factor: 1.025,
+                snap: Some(10.0),
+            })
+            .is_some()
+        );
+        assert_eq!(times(&d), [0.0, 2.3, 4.56]);
+        // Snapping two keys onto one step is refused.
+        let mut d = doc();
+        assert_eq!(
+            d.apply(DopeAction::ScaleKeys {
+                keys: vec![k(10, 2), k(10, 3)],
+                anchor: 0.0,
+                factor: 0.01,
+                snap: Some(10.0),
+            }),
+            None,
+            "0.02 and 0.04 both round to 0.0, where key 1 sits"
+        );
     }
 
     #[test]
@@ -2675,6 +2744,7 @@ mod tests {
                 keys: vec![k(1, 2), k(3, 4)],
                 anchor: 1.5,
                 factor: 0.75,
+                snap: Some(24.0),
             },
             DopeAction::PasteKeys {
                 keys: vec![(ChannelId(7), 0.5, key)],

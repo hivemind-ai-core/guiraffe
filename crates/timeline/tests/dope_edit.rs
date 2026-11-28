@@ -499,3 +499,77 @@ fn copy_and_paste_keep_relative_timing(cx: &mut TestAppContext) {
     assert!(pasted.is_some());
     assert_eq!(m.times(30), [3.0, 6.0]);
 }
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn gestures_keep_their_moves_and_release_outside_the_body(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    let body = m.body();
+    // Drag key 3 (t 2) out past the window's right edge and release it there.
+    let a = m.at(2.0, 0, 0.);
+    let out = point(body.right() + px(60.), a.y + px(40.));
+    m.press(a, Modifiers::default());
+    m.move_to(out, Modifiers::default());
+    assert_eq!(m.times(10), [0.0, 1.0, 2.0], "a preview until the release");
+    m.release(out, Modifiers::default());
+    let moved = m.times(10);
+    assert!(moved[2] > 3.5, "followed the pointer out: {moved:?}");
+    assert_eq!(m.names(), ["select", "retime_keys"]);
+    // A box from the marker row's empty right part, dragged out over the channel names:
+    // it still selects, and the release out there ends it.
+    let a = m.at(3.3, 2, 0.);
+    let out = point(body.left() - px(40.), a.y);
+    m.press(a, Modifiers::default());
+    m.move_to(out, Modifiers::default());
+    m.release(out, Modifiers::default());
+    assert_eq!(
+        m.doc().selection.iter().copied().collect::<Vec<_>>(),
+        [k(30, 6)]
+    );
+    assert_eq!(m.names().last().map(String::as_str), Some("select"));
+    // Released: a later move with the button up outside starts nothing.
+    let names = m.names().len();
+    m.vcx.simulate_mouse_move(out, None, Modifiers::default());
+    m.vcx.run_until_parked();
+    assert_eq!(m.names().len(), names);
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn the_transform_box_snaps_scaled_keys_to_frames(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.vcx.update(|_, cx| {
+        m.store
+            .dispatch(SetDopeSelection(vec![k(10, 1), k(10, 2), k(10, 3)]), cx)
+    });
+    m.vcx.run_until_parked();
+    // Keys at 0, 1, 2; the right side from 2 to 2.5 is a factor of 1.25: key 2 would land
+    // on 1.25, between frames (10 per second), and snaps to 1.3.
+    let (a, b) = (m.at(2.0, 0, 10.), m.at(2.5, 0, 10.));
+    m.press(a, Modifiers::default());
+    m.move_to(b, Modifiers::default());
+    assert_eq!(m.shown(0), [0.0, 1.3, 2.5], "the preview snaps too");
+    m.release(b, Modifiers::default());
+    assert_eq!(m.times(10), [0.0, 1.3, 2.5]);
+    // Out past the window's edge, released there: still one snapped scale.
+    let a = m.at(2.5, 0, 10.);
+    let out = point(m.body().right() + px(80.), a.y);
+    m.press(a, Modifiers::default());
+    m.move_to(out, Modifiers::default());
+    m.release(out, Modifiers::default());
+    let times = m.times(10);
+    assert!(times[2] > 3.5, "{times:?}");
+    assert!(
+        times
+            .iter()
+            .all(|t| ((t * 10.).round() - t * 10.).abs() < 1e-9),
+        "on frames: {times:?}"
+    );
+    assert_eq!(m.names(), ["scale_keys", "scale_keys"]);
+}
