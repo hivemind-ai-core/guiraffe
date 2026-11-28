@@ -28,10 +28,33 @@ Arch Linux image with a dated package snapshot and on a pinned Rust, both set in
 [ci.yml](../.github/workflows/ci.yml). On other fonts the screenshot tests fail.
 
 CI draws with lavapipe, which rounds a few anti-aliased pixels differently from a GPU. Where that
-exceeds the tolerance, `<name>.lavapipe.png` is compared instead, with the same tolerance. After an
-intended change to such an image, regenerate it in that image with
-`GUIRAFFE_SNAPSHOT_RENDERER=lavapipe GUIRAFFE_UPDATE_SNAPSHOTS=1`, which writes only those files.
+exceeds the tolerance, `<name>.lavapipe.png` is compared instead, with the same tolerance.
 A failed CI test run lists the failing tests and differences as annotations on the run.
+
+### Before a push
+
+Before any push to GitHub, `scripts/ci-local.sh` must pass. It runs the `checks` and `gpui-fast`
+jobs in docker as CI does. The image, package snapshot, Rust version, environment and commands are
+read from ci.yml.
+
+```sh
+scripts/ci-local.sh                    # formatting, clippy and the tests of both jobs
+scripts/ci-local.sh --regen-lavapipe   # rewrite the lavapipe overrides, then check again
+```
+
+`scripts/gate.sh --regen` writes the GPU goldens only and never the lavapipe overrides, so after a
+golden changes, run `scripts/ci-local.sh --regen-lavapipe`. It removes the overrides, then writes
+one for each image that lavapipe draws outside the tolerance of its GPU golden. Look at every
+override it changes next to the GPU golden. The two may differ only in anti-aliasing. A difference
+in colour or layout is a bug or a stale GPU golden, so fix that instead of committing the override.
+
+`--job checks` or `--job gpui-fast` runs one job. `--only '--test render'` narrows the workspace
+tests while iterating and skips the other steps, so it does not count as a pass.
+
+Build output goes to docker volumes, one target per job and checkout, and step logs go to
+`target/ci-local/<job>/`. `scripts/ci-local.sh --clean` deletes the checkout's volumes. The first
+run builds the image and both targets. The other CI jobs (`deny`, `size-and-leaks`,
+`instructions`) are not covered.
 
 ## Mounted size sweep
 
