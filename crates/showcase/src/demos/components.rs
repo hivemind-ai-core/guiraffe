@@ -111,6 +111,13 @@ pub fn entries() -> Vec<Entry> {
         },
         Entry {
             krate: "components",
+            name: "Overflow toolbar",
+            summary: "A toolbar row that moves buttons that don't fit into a trailing \"…\" menu; resize-only changes re-render nothing.",
+            covers: &["OverflowToolbar"],
+            demo: overflow_toolbar,
+        },
+        Entry {
+            krate: "components",
             name: "RingProgress",
             summary: "Multi-section ring with a center label.",
             covers: &["RingProgress"],
@@ -767,6 +774,50 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
         bank,
     })
     .into()
+}
+
+/// Ten editing tools in rows of three widths: what doesn't fit moves into the "…" menu.
+fn overflow_toolbar(_: &mut Window, cx: &mut App) -> AnyView {
+    use gpui_kit::component::{Sizable, button::Button};
+    const TOOLS: [&str; 10] = [
+        "Select",
+        "Draw",
+        "Erase",
+        "Split",
+        "Glue",
+        "Mute",
+        "Quantize",
+        "Legato",
+        "Transpose",
+        "Humanize",
+    ];
+    fn toolbar(id: &'static str) -> OverflowToolbar {
+        OverflowToolbar::new(id).items(TOOLS.iter().enumerate().map(|(i, label)| {
+            ToolbarItem::new(
+                *label,
+                Button::new((id, i)).label(*label).small().tab_stop(false),
+            )
+        }))
+    }
+    stateless(
+        |_, _| {
+            column([
+                example(
+                    "720 px wide",
+                    div().w(px(720.)).child(toolbar("overflow-wide")),
+                ),
+                example(
+                    "420 px: the tools that don't fit move into the \"…\" menu",
+                    div().w(px(420.)).child(toolbar("overflow-mid")),
+                ),
+                example(
+                    "200 px: two tools and the menu",
+                    div().w(px(200.)).child(toolbar("overflow-narrow")),
+                ),
+            ])
+        },
+        cx,
+    )
 }
 
 fn tabs_demo(_: &mut Window, cx: &mut App) -> AnyView {

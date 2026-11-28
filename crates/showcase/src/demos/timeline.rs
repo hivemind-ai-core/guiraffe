@@ -79,7 +79,172 @@ pub fn entries() -> Vec<Entry> {
             covers: &["CurveView"],
             demo: curve,
         },
+        Entry {
+            krate: "timeline",
+            name: "Scope",
+            summary: "A two-lane oscilloscope over a shared SampleBuffer, triggered on rising zero crossings. Click to freeze.",
+            covers: &["Scope"],
+            demo: scope,
+        },
+        Entry {
+            krate: "timeline",
+            name: "Spectrum",
+            summary: "Magnitude bins on a log-frequency, dB axis with smoothing and peak hold. Click to reset the peaks.",
+            covers: &["Spectrum"],
+            demo: spectrum,
+        },
     ]
+}
+
+/// A small xorshift generator, so the demo signals are the same on every run.
+struct Noise(u32);
+
+impl Noise {
+    /// Uniform in -1..1.
+    fn next(&mut self) -> f32 {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.0 = x;
+        (x as f32 / u32::MAX as f32) * 2.0 - 1.0
+    }
+}
+
+const RATE: f32 = 48_000.0;
+const TICK_MS: u64 = 33;
+
+/// A signal view fed from a timer: `fill` writes one block into `buffer`, then it publishes,
+/// so only the trace repaints.
+struct SignalDemo<V: 'static> {
+    view: Entity<V>,
+    label: &'static str,
+    log: Entity<EventLog>,
+    _task: gpui_kit::Task<()>,
+}
+
+impl<V: Render> Render for SignalDemo<V> {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        column([
+            example(
+                self.label,
+                div().w(px(720.)).h(px(220.)).child(self.view.clone()),
+            ),
+            example("Events", self.log.clone()),
+        ])
+    }
+}
+
+/// Drive `fill` every tick and publish `buffer`, for as long as the demo is open.
+fn drive<V: Render>(
+    view: Entity<V>,
+    label: &'static str,
+    log: Entity<EventLog>,
+    buffer: SampleBuffer,
+    mut fill: impl FnMut(&SampleBuffer) + 'static,
+    cx: &mut App,
+) -> AnyView {
+    fill(&buffer);
+    buffer.publish(cx);
+    cx.new(|cx: &mut Context<SignalDemo<V>>| {
+        let executor = cx.background_executor().clone();
+        let task = cx.spawn(async move |this, cx| {
+            loop {
+                executor
+                    .timer(std::time::Duration::from_millis(TICK_MS))
+                    .await;
+                fill(&buffer);
+                if this.update(cx, |_, cx| buffer.publish(cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        SignalDemo {
+            view,
+            label,
+            log,
+            _task: task,
+        }
+    })
+    .into()
+}
+
+fn scope(window: &mut Window, cx: &mut App) -> AnyView {
+    let buffer = SampleBuffer::new(2, 2048);
+    let view = Scope::new(
+        &buffer,
+        ScopeOptions::default()
+            .channels(2)
+            .window(512)
+            .trigger(Trigger::RisingZero),
+        cx,
+    );
+    Scope::register(&view, "showcase.scope", window, cx);
+    let log = EventLog::new(cx);
+    EventLog::watch::<ScopeEvent, _>(&log, &view, cx);
+    // One tick's frames, interleaved: a 440 Hz sine, and a 660 Hz sine with noise.
+    let frames = (RATE * TICK_MS as f32 / 1000.0) as usize;
+    let mut block = vec![0.0; frames * 2];
+    let (mut phase, mut noise) = (0.0f32, Noise(0x9e37_79b9));
+    let step = std::f32::consts::TAU / RATE;
+    let fill = move |buffer: &SampleBuffer| {
+        for frame in block.chunks_exact_mut(2) {
+            phase = (phase + step) % (std::f32::consts::TAU * 100.0);
+            frame[0] = 0.8 * (440.0 * phase).sin();
+            frame[1] = 0.5 * (660.0 * phase).sin() + 0.2 * noise.next();
+        }
+        buffer.push_interleaved(&block);
+    };
+    drive(
+        view,
+        "440 Hz sine and 660 Hz sine with noise, 512 samples wide",
+        log,
+        buffer,
+        fill,
+        cx,
+    )
+}
+
+fn spectrum(window: &mut Window, cx: &mut App) -> AnyView {
+    const BINS: usize = 1025;
+    let buffer = SampleBuffer::new(1, BINS);
+    let view = Spectrum::new(&buffer, SpectrumOptions::default().sample_rate(RATE), cx);
+    Spectrum::register(&view, "showcase.spectrum", window, cx);
+    let log = EventLog::new(cx);
+    EventLog::watch::<SpectrumEvent, _>(&log, &view, cx);
+    // A synthetic analysis frame (no FFT): a pink noise floor and the harmonics of a
+    // fundamental that sweeps slowly between 110 and 440 Hz.
+    let hz_per_bin = RATE / 2.0 / (BINS - 1) as f32;
+    let mut bins = vec![0.0; BINS];
+    let (mut t, mut noise) = (0.0f32, Noise(0x2545_f491));
+    let fill = move |buffer: &SampleBuffer| {
+        t += TICK_MS as f32 / 1000.0;
+        let f0 = 220.0 * 2f32.powf((t * 0.25).sin());
+        for (k, bin) in bins.iter_mut().enumerate() {
+            let hz = (k as f32 * hz_per_bin).max(1.0);
+            *bin = 0.003 * (1000.0 / hz).sqrt() * (1.0 + 0.6 * noise.next());
+        }
+        for n in 1..=12 {
+            let at = f0 * n as f32 / hz_per_bin;
+            let amplitude = 0.4 / n as f32;
+            let centre = at.round() as i64;
+            for k in centre - 2..=centre + 2 {
+                if let Some(bin) = usize::try_from(k).ok().and_then(|k| bins.get_mut(k)) {
+                    let d = k as f32 - at;
+                    *bin += amplitude * (-d * d).exp();
+                }
+            }
+        }
+        buffer.replace(&bins);
+    };
+    drive(
+        view,
+        "Harmonics of a sweeping 110-440 Hz tone over pink noise",
+        log,
+        buffer,
+        fill,
+        cx,
+    )
 }
 
 struct Holder<V: 'static>(Entity<V>, &'static str, f32, Entity<EventLog>);
