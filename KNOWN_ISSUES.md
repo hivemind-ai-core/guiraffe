@@ -87,6 +87,10 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
   The fix is a paint-only repaint (a retained element repainted without re-rendering its view):
   ROADMAP 0.5 item 5, sinks that skip the view tree, in our GPUI fork. `Meter` is its first client.
   On upstream GPUI every frame redraws the window (about 3,000 allocations here, fed or idle).
+  `MeterBank::cells` places a bank's meters in separate host containers at the same one-view
+  cost. Its limits on gpui-fast: when a host moves a cell (scroll, resize) while the bank is
+  idle, the meter is drawn at its old place for one frame (a fed bank paints it in place the
+  same frame), and the bank's view must come after the hosts and outside any clip of theirs.
 - **Mixed-soak RSS growth is predominantly retained allocator space in the upstream
   reproduction.** At peak, the default run gained 4,604 KiB RSS, including 4,600 KiB in
   the process heap. Glibc reported 4,777 KiB more free space and 245 KiB less in-use

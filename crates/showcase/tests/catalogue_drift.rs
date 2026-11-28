@@ -493,6 +493,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),
     (
+        "components::MeterBank::cell_bounds",
+        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+    ),
+    (
+        "components::MeterBank::cells",
+        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+    ),
+    (
         "components::MeterBank::clipped",
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),
