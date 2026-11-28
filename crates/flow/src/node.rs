@@ -134,6 +134,12 @@ pub(crate) fn render_card(
             .size(px(bounds.size.x))
             .rounded_full();
         let port = match handle.ring {
+            // Display-only: a hollow ring in the dimmed text colour, whatever its hue and
+            // ring, that does not fill on hover, since it takes no connections.
+            _ if handle.display_only => port
+                .border_1()
+                .border_color(surfaces.dimmed.to_hsla())
+                .bg(surfaces.surface.to_hsla()),
             PortRing::Dot => port.bg(ink),
             PortRing::Ring if index < 64 && connected & (1 << index) != 0 => port.bg(ink),
             PortRing::Ring => {

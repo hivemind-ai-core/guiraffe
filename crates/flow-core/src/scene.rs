@@ -2,7 +2,8 @@
 //! Inspired by graph-core's immutable RenderData hierarchy; edge bounds include
 //! every cached sample, including backtracking curves and self loops.
 use crate::{
-    Edge, EdgeId, EdgeType, FlowError, Graph, LayoutCancellation, LayoutError, NodeId, Point, Rect,
+    Edge, EdgeId, EdgeType, FlowError, Graph, Handle, HandleKind, LayoutCancellation, LayoutError,
+    NodeId, Point, Rect,
 };
 use std::collections::BTreeMap;
 
@@ -845,6 +846,25 @@ impl Scene {
     }
     pub fn children(&self, id: NodeId) -> &[NodeId] {
         self.children.get(&id).map_or(&[], Vec::as_slice)
+    }
+    /// Node `node`'s open inputs, as [`Graph::open_inputs`], from the incidence index: time
+    /// proportional to the node's ports times its edges. Allocates nothing.
+    pub fn open_inputs(&self, node: NodeId) -> impl Iterator<Item = &Handle> + '_ {
+        let incident = self.incident_edges(node);
+        let edges = &self.graph.edges;
+        self.graph
+            .nodes
+            .get(&node)
+            .into_iter()
+            .flat_map(|n| n.handles.iter())
+            .filter(move |h| {
+                h.kind == HandleKind::Target
+                    && h.connectable()
+                    && !incident
+                        .iter()
+                        .filter_map(|id| edges.get(id))
+                        .any(|e| e.target.node == node && e.target.handle == h.id)
+            })
     }
     pub fn incident_edges(&self, id: NodeId) -> &[EdgeId] {
         if let Some(deferred) = &self.deferred_edges {

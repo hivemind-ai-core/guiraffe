@@ -300,6 +300,11 @@ pub struct Handle {
     /// Shown when the pointer rests on the port, such as its channel layout or range.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<Name>,
+    /// Shown but not connectable: drawn muted, refuses connections (gestures, drops and
+    /// [`Graph::validate_connection`]) and is not an open input ([`Graph::open_inputs`]).
+    /// Edges already on the port are kept.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub display_only: bool,
 }
 fn is_default<T: Default + PartialEq>(value: &T) -> bool {
     *value == T::default()
@@ -314,6 +319,7 @@ impl Handle {
             color: None,
             ring: PortRing::Dot,
             tooltip: None,
+            display_only: false,
         }
     }
     /// This port in a theme palette colour (see [`Handle::color`]).
@@ -328,6 +334,16 @@ impl Handle {
     pub fn with_tooltip(mut self, tooltip: impl Into<Name>) -> Self {
         self.tooltip = Some(tooltip.into());
         self
+    }
+    /// Marks this port shown but not connectable (see [`Handle::display_only`]), such as an
+    /// implicit input the host drives itself.
+    pub fn display_only(mut self, display_only: bool) -> Self {
+        self.display_only = display_only;
+        self
+    }
+    /// Whether connections may start or end at this port: not [`Handle::display_only`].
+    pub fn connectable(&self) -> bool {
+        !self.display_only
     }
     pub fn position(&self, rect: Rect) -> Point {
         match self.side {
@@ -501,6 +517,8 @@ pub enum FlowError {
     ParentCycle,
     SelfConnection,
     DuplicateConnection,
+    /// A connection to or from a [`Handle::display_only`] port.
+    DisplayOnlyPort(Endpoint),
     Cycle,
     Rejected(String),
 }
@@ -673,12 +691,34 @@ impl Graph {
         Ok(nodes)
     }
     fn validate_endpoints(&self, source: &Endpoint, target: &Endpoint) -> Result<(), FlowError> {
-        if self.handle(source)?.1.kind != HandleKind::Source
-            || self.handle(target)?.1.kind != HandleKind::Target
-        {
+        let source_handle = self.handle(source)?.1;
+        let target_handle = self.handle(target)?.1;
+        if source_handle.kind != HandleKind::Source || target_handle.kind != HandleKind::Target {
             return Err(FlowError::WrongHandleDirection);
         }
+        for (endpoint, handle) in [(source, source_handle), (target, target_handle)] {
+            if handle.display_only {
+                return Err(FlowError::DisplayOnlyPort(endpoint.clone()));
+            }
+        }
         Ok(())
+    }
+    /// Node `node`'s open inputs: its connectable target ports with no edge, in port order.
+    /// [`Handle::display_only`] ports are never open. Empty for an unknown node. Scans the
+    /// edges; [`Scene::open_inputs`](crate::Scene::open_inputs) uses the incidence index.
+    pub fn open_inputs(&self, node: NodeId) -> impl Iterator<Item = &Handle> + '_ {
+        let edges = &self.edges;
+        self.nodes
+            .get(&node)
+            .into_iter()
+            .flat_map(|n| n.handles.iter())
+            .filter(move |h| {
+                h.kind == HandleKind::Target
+                    && h.connectable()
+                    && !edges
+                        .values()
+                        .any(|e| e.target.node == node && e.target.handle == h.id)
+            })
     }
     pub fn validate_connection(
         &self,
@@ -762,5 +802,80 @@ mod storage_tests {
         let back: Endpoint = serde_json::from_str(&json).expect("deserialize");
         assert_eq!(back, Endpoint::new(3, "in"));
         assert!(Arc::ptr_eq(&back.handle.0, &Name::from("in").0));
+    }
+
+    fn gated() -> Graph {
+        let mut envelope = Node::new(2, "Envelope", Point::new(300., 0.));
+        envelope.handles.push(
+            Handle::new("notes", HandleKind::Target, Side::Left)
+                .display_only(true)
+                .with_tooltip("Gated by the voice's notes"),
+        );
+        Graph::from_parts([Node::new(1, "Osc", Point::default()), envelope], []).expect("graph")
+    }
+
+    #[test]
+    fn display_only_ports_refuse_connections_and_are_never_open() {
+        let graph = gated();
+        let notes = Endpoint::new(2, "notes");
+        assert_eq!(
+            graph.validate_connection(
+                &Endpoint::new(1, "out"),
+                &notes,
+                ConnectionPolicy::default()
+            ),
+            Err(FlowError::DisplayOnlyPort(notes.clone()))
+        );
+        assert_eq!(
+            graph.validate_connection(
+                &Endpoint::new(1, "out"),
+                &Endpoint::new(2, "in"),
+                ConnectionPolicy::default()
+            ),
+            Ok(())
+        );
+        let open: Vec<&str> = graph.open_inputs(2).map(|h| h.id.as_str()).collect();
+        assert_eq!(open, ["in"]);
+        let mut scene_graph = graph.clone();
+        scene_graph.edges.insert(1, Edge::new(1, 1, 2));
+        assert_eq!(scene_graph.open_inputs(2).count(), 0);
+        let scene = crate::Scene::new(scene_graph).expect("scene");
+        assert_eq!(scene.open_inputs(2).count(), 0);
+        assert_eq!(
+            crate::Scene::new(graph)
+                .expect("scene")
+                .open_inputs(2)
+                .count(),
+            1
+        );
+        assert_eq!(gated().open_inputs(99).count(), 0);
+    }
+
+    #[test]
+    fn a_display_only_source_cannot_start_a_connection() {
+        let mut osc = Node::new(1, "Osc", Point::default());
+        osc.handles[1] = Handle::new("out", HandleKind::Source, Side::Right).display_only(true);
+        let graph =
+            Graph::from_parts([osc, Node::new(2, "B", Point::new(300., 0.))], []).expect("graph");
+        assert_eq!(
+            graph.validate_connection(
+                &Endpoint::new(1, "out"),
+                &Endpoint::new(2, "in"),
+                ConnectionPolicy::default()
+            ),
+            Err(FlowError::DisplayOnlyPort(Endpoint::new(1, "out")))
+        );
+    }
+
+    #[test]
+    fn display_only_round_trips_and_is_omitted_when_off() {
+        let port = Handle::new("notes", HandleKind::Target, Side::Left);
+        let off = serde_json::to_string(&port).expect("serialize");
+        assert!(!off.contains("display_only"));
+        let on = serde_json::to_string(&port.clone().display_only(true)).expect("serialize");
+        let back: Handle = serde_json::from_str(&on).expect("deserialize");
+        assert!(back.display_only && !back.connectable());
+        let old: Handle = serde_json::from_str(&off).expect("deserialize");
+        assert!(old.connectable());
     }
 }
