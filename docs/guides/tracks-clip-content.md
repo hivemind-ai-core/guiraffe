@@ -79,6 +79,19 @@ The rules:
   not offered.
 - **Cost.** With no handler set, a pointer move does no extra work.
 
+## Moving clips between tracks and adding clips
+
+`set_cross_track_drag(true, cx)` lets the user drag a clip onto another track. Holding Alt or
+Ctrl while dragging copies it instead. Press first, then hold the modifier: a Ctrl press toggles
+the selection. The drop is one `TracksAction::TransferClip` and emits
+`TracksEvent::ClipTransferred { from, to, copy, source }`. Here `to` is the new clip on the
+target track, which also becomes the selection. Apply the same move or copy to your own
+document and write the tracks back with `SetTracks` as usual. A drop that would overlap another
+clip does nothing.
+
+A double-click on empty track space emits `TracksEvent::EmptyDoubleClick { track, row, time,
+source }`. Add a clip at `time` there in your document. The view does not create clips itself.
+
 ## Hit testing in window coordinates
 
 Overlays, drop targets and window-level listeners can ask the view instead of subtracting the

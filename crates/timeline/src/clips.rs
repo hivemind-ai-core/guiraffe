@@ -68,6 +68,34 @@ impl Track {
 
     /// Insert a clip if it fits without overlapping; returns its id.
     pub fn insert(&mut self, start: f64, len: f64) -> Option<u32> {
+        self.insert_span(start, len, 0.0)
+    }
+
+    /// Remove clip `id`, returning it.
+    pub fn remove(&mut self, id: u32) -> Option<Clip> {
+        let i = self.find(id)?;
+        Some(self.clips.remove(i))
+    }
+
+    /// Whether a clip `start..start + len` fits without overlapping (ignoring clip `except`).
+    pub fn fits(&self, start: f64, len: f64, except: Option<u32>) -> bool {
+        let end = start + len;
+        start.is_finite()
+            && end.is_finite()
+            && len >= MIN_LEN
+            && self
+                .clips
+                .iter()
+                .filter(|c| Some(c.id) != except)
+                .all(|c| end <= c.start + 1e-12 || start >= c.end() - 1e-12)
+    }
+
+    /// Insert a clip with a source offset (a moved or copied clip) if it fits; returns its
+    /// new id.
+    pub fn insert_span(&mut self, start: f64, len: f64, source_offset: f64) -> Option<u32> {
+        if !source_offset.is_finite() {
+            return None;
+        }
         let end = start + len;
         if !(start.is_finite() && end.is_finite()) || len < MIN_LEN || end <= start {
             return None;
@@ -93,7 +121,7 @@ impl Track {
                 id: self.next_id,
                 start,
                 len,
-                source_offset: 0.0,
+                source_offset,
             },
         );
         Some(self.next_id)
@@ -215,6 +243,7 @@ mod tests {
             for (start, len) in inserts {
                 let end = start + len;
                 let fits = reference.iter().all(|&(a, b)| end <= a || start >= b);
+                proptest::prop_assert_eq!(track.fits(f64::from(start), f64::from(len), None), fits);
                 let actual = track.insert(f64::from(start), f64::from(len));
                 proptest::prop_assert_eq!(actual.is_some(), fits);
                 if fits {
