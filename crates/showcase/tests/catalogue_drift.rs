@@ -1581,6 +1581,30 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "A clip painter trait implementation is application-owned Rust code.",
     ),
     (
+        "timeline::TracksView::set_clip_content_handler",
+        "A clip content handler trait implementation is application-owned Rust code.",
+    ),
+    (
+        "timeline::TracksView::content_captured",
+        "Read-only gesture state of the Rust content handler.",
+    ),
+    (
+        "timeline::TracksView::hit_test",
+        "Window-coordinate geometry query for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::body_bounds",
+        "Window-coordinate geometry query for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::row_bounds",
+        "Window-coordinate geometry query for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::clip_bounds",
+        "Window-coordinate geometry query for Rust hosts.",
+    ),
+    (
         "timeline::TracksView::header_hidden",
         "Read-only state of the header prop for Rust hosts.",
     ),
