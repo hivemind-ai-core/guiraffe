@@ -8,6 +8,12 @@
   (linear/log/exp, units, typed parsing) shared with `SliderControl`. See
   [Parameters](docs/guides/parameters.md).
 
+- `Scope` and `Spectrum` (`guiraffe-timeline`): an oscilloscope (min/max per pixel column,
+  trigger, lanes) and a spectrum analyser (log-frequency and dB axes, per-bin smoothing, peak
+  hold, fractional-octave columns), fed from a shared `SampleBuffer` and repainting the trace
+  alone. `ScopeLayer`, `SpectrumLayer`, `ScopeGrid` and `SpectrumGrid` for `PlotSurface`. See
+  [Scope and spectrum](docs/guides/scope-and-spectrum.md).
+
 - Store binding (provisional): `store!`, `#[derive(Lens)]`, lenses with per-path change keys,
   `KeyedList`, and `ui!` bindings (`store(s) { … }`, `prop <= lens`, `prop <=> lens`,
   `{<= lens}`, `if <= lens`, `for row in <= list`, `on_x => Event`). See

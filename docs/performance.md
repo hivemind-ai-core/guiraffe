@@ -261,6 +261,24 @@ frames of 100 rows, the element-state map goes from 1,032,192 to 16,128 bytes, t
 1,310,720 to 24,000, and the tab history from 524,288 to 6,400
 (`frame_storage_shrinks_back_after_10k_rows`).
 
+### Fed scope and spectrum frames
+
+A `Scope` or `Spectrum` fed through its `SampleBuffer` repaints its trace view alone; the parent
+never renders and an idle frame allocates nothing (`a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs`,
+2026-11-28, headless). Allocations per fed frame:
+
+| View | gpui-fast | Upstream |
+|---|---:|---:|
+| Fed stereo `Meter` (reference) | 53 | 72 |
+| `Scope`, 512-sample window | 45 | 112 |
+| `Scope`, 4096-sample window | 45 | 112 |
+| `Spectrum`, 2049 bins | 45 | 402 |
+
+On gpui-fast all of it is the per-view re-render cost (KNOWN_ISSUES); the window size and bin
+count add nothing, and the reduction itself allocates nothing over 240 frames
+(`scope_and_spectrum_reductions_allocate_nothing_per_frame`). Upstream redraws the whole window,
+including the grid and its labels, every frame.
+
 ## Store vs plain label-edit A/B
 
 One unattended command measures what the Store costs on a label edit:

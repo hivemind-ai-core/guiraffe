@@ -241,6 +241,218 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Store-backed step sequencer for Rust hosts; documents cannot bind a StepDoc store yet.",
     ),
     (
+        "timeline::Scope",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::buffer",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::columns",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::event Frozen",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::frozen",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::new",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::options",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::register",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::set_frozen",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::set_options",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::set_range",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::set_trigger",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::set_window",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::toggle_frozen",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::trace_id",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Scope::trace_renders",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field background",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field channels",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field divisions",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field ink",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field range",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field surface",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field trigger",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::ScopeOptions::field window",
+        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+    ),
+    (
+        "timeline::Spectrum",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::buffer",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::event PeaksReset",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::new",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::options",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::readings",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::register",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::reset_peaks",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::set_options",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::set_peak_hold",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::set_range",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::set_sample_rate",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::set_smoothing",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::trace_id",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::Spectrum::trace_renders",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field background",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field ceiling_db",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field floor_db",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field ink",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field labels",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field max_hz",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field min_hz",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field octave_fraction",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field peak_hold",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field peak_ink",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field sample_rate",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field smoothing",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field surface",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
+        "timeline::SpectrumOptions::field ticks",
+        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
         "components::Meter",
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),

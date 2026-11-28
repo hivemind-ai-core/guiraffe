@@ -3887,6 +3887,7 @@ name = "guiraffe-timeline"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "guiraffe-components",
  "guiraffe-core",
  "guiraffe-icons",
  "guiraffe-state",

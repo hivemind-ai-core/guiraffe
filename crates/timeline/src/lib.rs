@@ -55,6 +55,9 @@ pub(crate) fn visible<'a, T>(
 }
 pub mod ruler_model;
 pub mod ruler_view;
+pub mod scope;
+pub mod signal;
+pub mod spectrum;
 pub use ruler_view::{RulerEvent, TimeRuler};
 pub mod tracks_model;
 pub mod tracks_view;
@@ -71,6 +74,9 @@ pub use tracks_view::{
 };
 
 pub use edit::ResizeEdges;
+pub use scope::{Scope, ScopeEvent, ScopeLayer, ScopeOptions, Trigger};
+pub use signal::SampleBuffer;
+pub use spectrum::{Spectrum, SpectrumEvent, SpectrumLayer, SpectrumOptions};
 
 /// Register the keyboard bindings of the editable views (see [`edit::init`]).
 pub fn init(cx: &mut gpui_kit::App) {
