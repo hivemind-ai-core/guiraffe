@@ -423,7 +423,7 @@ mod tests {
         #[test]
         fn musical_labels_sort_by_position(a in -1000.0..1000f64, delta in 0.0..200f64) {
             let parse = |t| label(t,TimeFormat::Musical {ticks_per_beat:480,beats_per_bar:7})
-                .split(':').map(|n|n.parse::<i64>().unwrap()).collect::<Vec<_>>();
+                .split(':').map(|n|n.parse::<i64>().expect("numeric musical coordinate")).collect::<Vec<_>>();
             proptest::prop_assert!(parse(a)<=parse(a+delta));
         }
     }

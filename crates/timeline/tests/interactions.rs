@@ -131,7 +131,10 @@ fn ruler_drags_commit_one_undo_step(cx: &mut TestAppContext) {
         use guiraffe_core::protocol::{Action, ActionBus, ControlId, Source};
         let id = ControlId::lookup("test.ruler/locators/9", cx).expect("locator target");
         assert_eq!(
-            ActionBus::query(id, window, cx).unwrap().label.as_deref(),
+            ActionBus::query(id, window, cx)
+                .expect("registered locator snapshot")
+                .label
+                .as_deref(),
             Some("A")
         );
         ActionBus::dispatch(
@@ -144,7 +147,7 @@ fn ruler_drags_commit_one_undo_step(cx: &mut TestAppContext) {
             window,
             cx,
         )
-        .unwrap();
+        .expect("locator accepts a finite time");
         assert_eq!(store.state(cx).locators[&LocatorId(9)].time, 8.);
         assert!(ControlId::lookup("test.ruler/range", cx).is_some());
     });
