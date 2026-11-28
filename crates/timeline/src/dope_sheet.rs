@@ -284,6 +284,9 @@ pub struct DopeSheet {
     /// The document a duplicate or scale drag previews; it keeps the derived cache's
     /// channel pointers alive until the gesture ends.
     preview: Option<DopeDoc>,
+    /// The last pointer move a gesture handled (the body and the window capture both see
+    /// moves inside the body).
+    last_move: Option<gpui_kit::Point<Pixels>>,
 }
 
 /// Padding between the selection's outer keys and the transform box's sides.
@@ -553,6 +556,7 @@ impl DopeSheet {
                 hover: None,
                 transform_box: true,
                 preview: None,
+                last_move: None,
             };
             sheet.sync(cx);
             sheet
@@ -993,6 +997,15 @@ impl DopeSheet {
             cx.notify();
         }
     }
+    /// Steps per time unit when the time format snaps (frames or ticks), as
+    /// [`snap_time`] rounds: scaled keys land on them.
+    fn snap_steps(&self) -> Option<f64> {
+        match self.format {
+            TimeFormat::Musical { ticks_per_beat, .. } => Some(f64::from(ticks_per_beat.max(1))),
+            TimeFormat::Frames(fps) if fps.is_finite() && fps > 0. => Some(fps),
+            _ => None,
+        }
+    }
     fn frame_step(&self) -> f64 {
         match self.format {
             TimeFormat::Musical { ticks_per_beat, .. } => 1. / f64::from(ticks_per_beat.max(1)),
@@ -1155,6 +1168,7 @@ impl DopeSheet {
                             keys: keys.clone(),
                             anchor,
                             factor: next,
+                            snap: self.snap_steps(),
                         },
                         cx,
                     )
@@ -1205,6 +1219,7 @@ impl DopeSheet {
                 keys,
                 anchor,
                 factor,
+                snap: self.snap_steps(),
             }),
             Gesture::Value {
                 key, value, from_v, ..
@@ -1397,8 +1412,47 @@ impl DopeSheet {
             cx.notify();
             None
         });
+        // The window capture is painted while a gesture runs.
+        if sheet.read(cx).drag.is_some() {
+            sheet.update(cx, |this, cx| {
+                this.last_move = None;
+                cx.notify();
+            });
+        }
         if let Some(action) = action {
             route(view, action, Source::Pointer, false, window, cx);
+        }
+    }
+
+    /// End the pointer gesture and commit it as one bus batch: from the body's mouse-up,
+    /// or from the window capture when the release is outside the body.
+    fn finish_gesture(view: &gpui_kit::WeakEntity<Self>, window: &mut Window, cx: &mut App) {
+        let Some(sheet) = view.upgrade() else { return };
+        if sheet.read(cx).drag.is_none() {
+            return;
+        }
+        let commit = sheet.update(cx, |this, cx| {
+            if let Some(Gesture::Box {
+                segment: Some(key),
+                moved: false,
+                add,
+                ..
+            }) = this.drag
+            {
+                cx.emit(DopeEvent::SegmentClicked {
+                    key,
+                    add,
+                    source: Source::Pointer,
+                });
+            }
+            let commit = this.take_commit(cx);
+            this.last_move = None;
+            this.resync(cx);
+            cx.notify();
+            commit
+        });
+        if let Some(action) = commit {
+            route(view, action, Source::Pointer, true, window, cx);
         }
     }
 
@@ -1417,6 +1471,10 @@ impl DopeSheet {
     }
 
     fn drag_move(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
+        if self.last_move == Some(e.position) {
+            return; // the window capture already delivered it
+        }
+        self.last_move = Some(e.position);
         let (x, y) = self.local(e.position);
         match &mut self.drag {
             Some(Gesture::Box {
@@ -2822,29 +2880,7 @@ impl DopeSheet {
                                 move |_: &gpui_kit::MouseUpEvent,
                                       window: &mut Window,
                                       cx: &mut App| {
-                                    let Some(sheet) = view.upgrade() else { return };
-                                    let commit = sheet.update(cx, |this, cx| {
-                                        if let Some(Gesture::Box {
-                                            segment: Some(key),
-                                            moved: false,
-                                            add,
-                                            ..
-                                        }) = this.drag
-                                        {
-                                            cx.emit(DopeEvent::SegmentClicked {
-                                                key,
-                                                add,
-                                                source: Source::Pointer,
-                                            });
-                                        }
-                                        let commit = this.take_commit(cx);
-                                        this.resync(cx);
-                                        cx.notify();
-                                        commit
-                                    });
-                                    if let Some(action) = commit {
-                                        route(&view, action, Source::Pointer, true, window, cx);
-                                    }
+                                    Self::finish_gesture(&view, window, cx)
                                 }
                             })
                             .child(
@@ -2882,7 +2918,10 @@ impl DopeSheet {
                             .child(foreground.element(theme, false, f64::from(ROW_H), self.offset)),
                     ),
             )
-            .when(self.scrubbing, |el| el.child(scrub_capture(owner.clone())));
+            .when(self.scrubbing, |el| el.child(scrub_capture(owner.clone())))
+            .when(self.drag.is_some(), |el| {
+                el.child(drag_capture(owner.clone()))
+            });
         guiraffe_core::focus_ring(root, focus_visible, px(0.), ring).into_any_element()
     }
 }
@@ -2917,6 +2956,38 @@ fn transform_canvas(
                         gpui_kit::fill(rect(x - 2., tb.top + h / 4., 4., h / 2.), accent)
                             .corner_radii(px(2.)),
                     );
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_full()
+}
+
+/// While a body gesture runs (keys, box, value, bend, duplicate, transform box): moves and
+/// the release anywhere in the window reach it, so it carries on once the pointer leaves
+/// the body.
+fn drag_capture(owner: gpui_kit::WeakEntity<DopeSheet>) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |_, _, window, _| {
+            let view = owner.clone();
+            window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+                if phase != gpui_kit::DispatchPhase::Capture
+                    || e.pressed_button != Some(MouseButton::Left)
+                {
+                    return;
+                }
+                if let Some(sheet) = view.upgrade()
+                    && sheet.read(cx).drag.is_some()
+                {
+                    sheet.update(cx, |this, cx| this.drag_move(e, cx));
+                }
+            });
+            let view = owner.clone();
+            window.on_mouse_event(move |e: &gpui_kit::MouseUpEvent, phase, window, cx| {
+                if phase == gpui_kit::DispatchPhase::Capture && e.button == MouseButton::Left {
+                    DopeSheet::finish_gesture(&view, window, cx);
                 }
             });
         },
