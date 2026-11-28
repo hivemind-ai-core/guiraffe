@@ -916,35 +916,6 @@ fn chip(label: &'static str, color: ColorName, cx: &App) -> gpui_kit::Div {
         .child(label)
 }
 
-#[cfg(test)]
-mod tooltip_tests {
-    use super::*;
-    use gpui_kit::test::TestWindowExt;
-    use gpui_kit::{TestAppContext, point};
-
-    #[gpui_kit::test]
-    fn showcase_tooltips_follow_hover_and_disappear_on_leave(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (view, vcx) = cx.add_window_view(|_, _| FloatingDemo::new());
-        vcx.update(|window, cx| window.render_frame(cx));
-        vcx.update(|window, cx| window.render_frame(cx));
-        vcx.update(|window, _| assert!(window.try_find(("showcase-tip", 0usize)).is_none()));
-        vcx.update(|window, cx| window.hover(("tooltip-trigger", 0usize), cx));
-        vcx.run_until_parked();
-        vcx.update(|window, cx| {
-            window.render_frame(cx);
-            assert!(window.try_find(("showcase-tip", 0usize)).is_some());
-        });
-        vcx.simulate_mouse_move(point(px(5.), px(5.)), None, Default::default());
-        vcx.run_until_parked();
-        assert!(!view.read_with(vcx, |view, _| view.hovered[0]));
-        vcx.update(|window, cx| {
-            window.render_frame(cx);
-            assert!(window.try_find(("showcase-tip", 0usize)).is_none());
-        });
-    }
-}
-
 /// A module browser: a button opens the command bar next to it; modules drag onto the chain.
 struct SpotlightPopoverDemo {
     state: Entity<SpotlightState>,
@@ -969,7 +940,7 @@ fn spotlight_popover(window: &mut Window, cx: &mut App) -> AnyView {
                     .group(*group)
                     .draggable(true)
             }))
-            .placeholder("Search modules")
+            .placeholder("Search modules", window, cx)
             .max_list_height(px(Size::Lg.control_height() * 5.))
             .on_activate(move |id, _, cx| EventLog::log(&ran, format!("added {id}"), cx))
     });
@@ -1021,5 +992,34 @@ impl Render for SpotlightPopoverDemo {
             ),
             example("Events", self.log.clone()),
         ])
+    }
+}
+
+#[cfg(test)]
+mod tooltip_tests {
+    use super::*;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{TestAppContext, point};
+
+    #[gpui_kit::test]
+    fn showcase_tooltips_follow_hover_and_disappear_on_leave(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (view, vcx) = cx.add_window_view(|_, _| FloatingDemo::new());
+        vcx.update(|window, cx| window.render_frame(cx));
+        vcx.update(|window, cx| window.render_frame(cx));
+        vcx.update(|window, _| assert!(window.try_find(("showcase-tip", 0usize)).is_none()));
+        vcx.update(|window, cx| window.hover(("tooltip-trigger", 0usize), cx));
+        vcx.run_until_parked();
+        vcx.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find(("showcase-tip", 0usize)).is_some());
+        });
+        vcx.simulate_mouse_move(point(px(5.), px(5.)), None, Default::default());
+        vcx.run_until_parked();
+        assert!(!view.read_with(vcx, |view, _| view.hovered[0]));
+        vcx.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find(("showcase-tip", 0usize)).is_none());
+        });
     }
 }
