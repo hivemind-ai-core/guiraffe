@@ -71,6 +71,10 @@ pub enum DopeEvent {
         key: KeyRef,
         amount: f64,
     },
+    SegmentTensionChanged {
+        key: KeyRef,
+        tension: f64,
+    },
     SpanToggled {
         channel: ChannelId,
         t: f64,
@@ -102,6 +106,9 @@ impl From<DopeChange> for DopeEvent {
                 Self::SegmentInterpChanged { key, interp }
             }
             DopeChange::SegmentBent { key, amount } => Self::SegmentBent { key, amount },
+            DopeChange::SegmentTensionChanged { key, tension } => {
+                Self::SegmentTensionChanged { key, tension }
+            }
             DopeChange::SpanToggled { channel, t, on } => Self::SpanToggled { channel, t, on },
             DopeChange::CurveEdited { channel } => Self::CurveEdited { channel },
             DopeChange::SelectionChanged => Self::SelectionChanged,

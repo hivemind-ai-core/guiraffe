@@ -38,6 +38,20 @@ impl Interp {
         }
     }
 
+    /// The mode's icon (an asset path served by `guiraffe_icons::GuiraffeAssets`), for
+    /// toolbars and menus: `Icon::empty().path(interp.icon())`.
+    pub fn icon(self) -> &'static str {
+        use guiraffe_icons::interp;
+        match self {
+            Interp::Constant => interp::HOLD,
+            Interp::Linear => interp::LINEAR,
+            Interp::Bezier => interp::BEZIER,
+            Interp::EaseIn => interp::EASE_IN,
+            Interp::EaseOut => interp::EASE_OUT,
+            Interp::EaseInOut => interp::EASE_IN_OUT,
+        }
+    }
+
     pub fn from_name(name: &str) -> Option<Interp> {
         Interp::ALL.into_iter().find(|i| i.name() == name)
     }
@@ -62,9 +76,40 @@ pub fn segment_value(a: &Key, b: &Key, t: f64) -> f64 {
         Interp::Constant => a.v,
         Interp::Linear => lerp(u),
         Interp::Bezier => bezier_segment(*a, *b, t),
-        Interp::EaseIn => lerp(u * u),
-        Interp::EaseOut => lerp(1.0 - (1.0 - u) * (1.0 - u)),
-        Interp::EaseInOut => lerp(u * u * (3.0 - 2.0 * u)),
+        Interp::EaseIn | Interp::EaseOut | Interp::EaseInOut => lerp(ease(a.interp, a.tension, u)),
+    }
+}
+
+/// The tension of a classic ease: `u²` in, `1 - (1 - u)²` out, smoothstep in-out.
+pub const DEFAULT_TENSION: f64 = 0.5;
+
+/// The eased fraction for `u` in `0..=1` at `tension` (clamped to `0..=1`): 0 is linear,
+/// [`DEFAULT_TENSION`] the classic curve, 1 the steepest. In and out use the power
+/// `2^(2·tension)` (1, 2, 4); in-out runs from linear through smoothstep to smoothstep
+/// applied twice. Monotone, and 0 and 1 map to themselves at every tension. Other modes
+/// return `u`.
+pub fn ease(interp: Interp, tension: f64, u: f64) -> f64 {
+    let u = u.clamp(0.0, 1.0);
+    let tension = if tension.is_finite() {
+        tension.clamp(0.0, 1.0)
+    } else {
+        DEFAULT_TENSION
+    };
+    let power = 2f64.powf(2.0 * tension);
+    let smooth = |x: f64| x * x * (3.0 - 2.0 * x);
+    match interp {
+        Interp::EaseIn => u.powf(power),
+        Interp::EaseOut => 1.0 - (1.0 - u).powf(power),
+        Interp::EaseInOut => {
+            if tension <= DEFAULT_TENSION {
+                let w = tension / DEFAULT_TENSION;
+                u + (smooth(u) - u) * w
+            } else {
+                let w = (tension - DEFAULT_TENSION) / (1.0 - DEFAULT_TENSION);
+                smooth(u) + (smooth(smooth(u)) - smooth(u)) * w
+            }
+        }
+        Interp::Constant | Interp::Linear | Interp::Bezier => u,
     }
 }
 
@@ -93,6 +138,9 @@ pub struct Key {
     /// Handles relative to the key: incoming (dt ≤ 0) and outgoing (dt ≥ 0).
     pub in_handle: (f64, f64),
     pub out_handle: (f64, f64),
+    /// Steepness of an eased segment (`EaseIn`, `EaseOut`, `EaseInOut`) to the next key:
+    /// 0 linear, [`DEFAULT_TENSION`] the classic ease, 1 the steepest. See [`ease`].
+    pub tension: f64,
 }
 
 impl Key {
@@ -103,7 +151,17 @@ impl Key {
             interp,
             in_handle: (0.0, 0.0),
             out_handle: (0.0, 0.0),
+            tension: DEFAULT_TENSION,
         }
+    }
+    /// The same key with an ease tension (clamped to `0..=1`; not finite keeps the default).
+    pub fn with_tension(mut self, tension: f64) -> Key {
+        self.tension = if tension.is_finite() {
+            tension.clamp(0.0, 1.0)
+        } else {
+            DEFAULT_TENSION
+        };
+        self
     }
 }
 
@@ -178,6 +236,18 @@ impl Curve {
             return false;
         }
         key.interp = interp;
+        true
+    }
+    /// Set the ease tension of the segment starting at `index` (clamped to `0..=1`).
+    pub fn set_tension(&mut self, index: usize, tension: f64) -> bool {
+        let Some(key) = self.keys.get_mut(index) else {
+            return false;
+        };
+        let next = key.with_tension(tension).tension;
+        if !tension.is_finite() || key.tension == next {
+            return false;
+        }
+        key.tension = next;
         true
     }
     pub fn set_tangent(
@@ -351,6 +421,80 @@ fn bezier_segment(a: Key, b: Key, t: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ease_tension_runs_from_linear_through_the_classic_curves_to_steeper() {
+        let eased = [Interp::EaseIn, Interp::EaseOut, Interp::EaseInOut];
+        for u in [0.0, 0.1, 0.25, 0.5, 0.7, 0.9, 1.0] {
+            for mode in eased {
+                // 0 is linear.
+                assert!((ease(mode, 0.0, u) - u).abs() < 1e-12, "{mode:?} {u}");
+            }
+            // The default reproduces the classic curves exactly.
+            assert!((ease(Interp::EaseIn, DEFAULT_TENSION, u) - u * u).abs() < 1e-12);
+            assert!(
+                (ease(Interp::EaseOut, DEFAULT_TENSION, u) - (1.0 - (1.0 - u) * (1.0 - u))).abs()
+                    < 1e-12
+            );
+            assert!(
+                (ease(Interp::EaseInOut, DEFAULT_TENSION, u) - u * u * (3.0 - 2.0 * u)).abs()
+                    < 1e-12
+            );
+        }
+        for mode in eased {
+            // Endpoints are fixed, and every tension is monotone.
+            for tension in [0.0, 0.25, 0.5, 0.75, 1.0, -3.0, 9.0, f64::NAN] {
+                assert_eq!(ease(mode, tension, 0.0), 0.0, "{mode:?} {tension}");
+                assert!(
+                    (ease(mode, tension, 1.0) - 1.0).abs() < 1e-12,
+                    "{mode:?} {tension}"
+                );
+                let mut last = 0.0;
+                for i in 0..=100 {
+                    let y = ease(mode, tension, f64::from(i) / 100.0);
+                    assert!(y >= last - 1e-12, "{mode:?} {tension} not monotone at {i}");
+                    last = y;
+                }
+            }
+        }
+        // Higher tension is steeper: further from linear at the quarter point.
+        let at = |mode, t| (ease(mode, t, 0.25) - 0.25).abs();
+        for mode in eased {
+            assert!(at(mode, 1.0) > at(mode, 0.5) && at(mode, 0.5) > at(mode, 0.25));
+        }
+        assert_eq!(
+            ease(Interp::Bezier, 1.0, 0.3),
+            0.3,
+            "non-eased modes ignore tension"
+        );
+    }
+
+    #[test]
+    fn every_mode_has_its_own_served_icon() {
+        let icons: Vec<&str> = Interp::ALL.iter().map(|i| i.icon()).collect();
+        for (i, path) in icons.iter().enumerate() {
+            assert!(guiraffe_icons::icon(path).is_some(), "{path}");
+            assert!(!icons[..i].contains(path), "{path} is shared");
+        }
+    }
+
+    #[test]
+    fn segments_and_curves_read_the_key_tension() {
+        let a = Key::new(0.0, 0.0, Interp::EaseIn).with_tension(1.0);
+        let b = Key::new(1.0, 10.0, Interp::Linear);
+        assert!((segment_value(&a, &b, 0.5) - 10.0 * 0.5f64.powf(4.0)).abs() < 1e-9);
+        assert_eq!(Key::new(0., 0., Interp::EaseIn).tension, DEFAULT_TENSION);
+        assert_eq!(a.with_tension(7.0).tension, 1.0);
+        assert_eq!(a.with_tension(f64::NAN).tension, DEFAULT_TENSION);
+        let mut curve = Curve::default();
+        curve.set(Key::new(0.0, 0.0, Interp::EaseOut));
+        curve.set(b);
+        assert!(curve.set_tension(0, 0.0));
+        assert!(!curve.set_tension(0, 0.0), "unchanged");
+        assert!(!curve.set_tension(0, f64::NAN));
+        assert!(!curve.set_tension(9, 0.3));
+        assert!((curve.eval(0.25) - 2.5).abs() < 1e-9, "tension 0 is linear");
+    }
 
     #[test]
     fn eases_hit_their_ends_and_shape_the_middle() {
