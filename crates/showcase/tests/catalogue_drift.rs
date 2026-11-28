@@ -1886,6 +1886,7 @@ fn covered(surface: &str) -> bool {
                 | "KeyValueChanged"
                 | "SegmentInterpChanged"
                 | "SegmentBent"
+                | "SegmentTensionChanged"
                 | "SpanToggled"
                 | "CurveEdited",
             ) => "change",
