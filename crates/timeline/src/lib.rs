@@ -92,7 +92,11 @@ pub fn init(cx: &mut gpui_kit::App) {
     event_view::document::register(cx);
     edit::init(cx);
     event_view::init(cx);
+    keys::init(cx);
 }
+
+pub mod framing;
+pub mod keys;
 
 #[cfg(test)]
 mod visible_tests {
@@ -148,4 +152,8 @@ pub use event_layout::{
 };
 pub use event_view::{EventOrientation, EventTimeline, EventTimelineEvent, EventTimelineState};
 use guiraffe_core::widget_spec;
+pub mod dope_curves;
+pub mod stroke;
+pub mod value_axis;
 mod widget_specs;
+pub use dope_curves::{CurveTool, DopeCurves, DopeCurvesEvent};

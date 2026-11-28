@@ -484,6 +484,23 @@ pub enum DopeChange {
     Seek {
         time: f64,
     },
+    /// Graph mode moved keys in time and value.
+    KeysMoved {
+        keys: Vec<KeyRef>,
+    },
+    /// Graph mode moved a bezier handle (offsets as applied, after clamping).
+    HandleMoved {
+        key: KeyRef,
+        side: HandleSide,
+        dt: f64,
+        dv: f64,
+    },
+    /// A drawn stroke replaced `removed` with `keys`.
+    KeysDrawn {
+        channel: ChannelId,
+        keys: Vec<KeyRef>,
+        removed: Vec<KeyRef>,
+    },
     /// Keys scaled in time around `anchor` (factor after clamping to the time bounds).
     KeysScaled {
         keys: Vec<KeyRef>,
@@ -565,6 +582,22 @@ pub enum DopeAction {
         on: bool,
     },
     Seek(f64),
+    /// Graph mode: move keys to absolute times and values (one drag of the selection).
+    MoveKeys(Vec<KeyMove>),
+    /// Graph mode: set a key's tangent handle to `(dt, dv)` from the key (clamped to the
+    /// segment and the bounds); the segment it shapes becomes Bezier.
+    MoveHandle {
+        key: KeyRef,
+        side: HandleSide,
+        dt: f64,
+        dv: f64,
+    },
+    /// Graph mode: replace the keys between the first and last drawn time with `keys`
+    /// (one simplified draw stroke).
+    DrawKeys {
+        channel: ChannelId,
+        keys: Vec<Key>,
+    },
     /// Replace the selection with these value segments, each named by the key it starts at
     /// (`add`: toggle them in the segment selection, keeping the keys).
     SelectSegments {
@@ -589,6 +622,10 @@ pub enum DopeAction {
         at: f64,
     },
 }
+
+#[path = "dope_store_graph.rs"]
+mod graph;
+pub use graph::{HandleSide, KeyMove};
 
 impl DopeAction {
     /// Whether the store records this action in undo history.
@@ -1273,6 +1310,9 @@ impl DopeDoc {
                     DopeChange::Seek { time }
                 })
             }
+            DopeAction::MoveKeys(moves) => self.move_keys(moves),
+            DopeAction::MoveHandle { key, side, dt, dv } => self.move_handle(key, side, dt, dv),
+            DopeAction::DrawKeys { channel, keys } => self.draw_keys(channel, keys),
         }
     }
 
@@ -1562,6 +1602,9 @@ impl DopeAction {
                 ]),
             ),
             Self::Seek(t) => (SEEK, record(vec![("time", Value::Num(*t))])),
+            Self::MoveKeys(_) | Self::MoveHandle { .. } | Self::DrawKeys { .. } => {
+                graph::encode(self).unwrap_or((SEEK, Value::Null))
+            }
             Self::SelectSegments { segments, add } => (
                 SELECT_SEGMENTS,
                 record(vec![
@@ -1689,7 +1732,7 @@ impl DopeAction {
                     ))
                 })?,
             },
-            _ => return Err(ActionError::Unsupported),
+            _ => return graph::decode(action),
         })
     }
 }
@@ -1759,6 +1802,9 @@ impl From<&DopeChange> for Value {
                 ("on", Value::Bool(*on)),
             ]),
             DopeChange::Seek { time } => record(vec![kind("seek"), ("time", Value::Num(*time))]),
+            DopeChange::KeysMoved { .. }
+            | DopeChange::HandleMoved { .. }
+            | DopeChange::KeysDrawn { .. } => graph::change_value(change).unwrap_or(Value::Null),
             DopeChange::KeysScaled {
                 keys,
                 anchor,

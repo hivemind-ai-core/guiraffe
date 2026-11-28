@@ -1,6 +1,8 @@
 //! Hierarchical, frame-snapped dope sheet with viewport-culling and explicit selection.
 #[path = "dope_sheet_button.rs"]
 mod button;
+#[path = "dope_sheet_frame.rs"]
+mod frame;
 #[path = "dope_sheet_input.rs"]
 mod input;
 #[path = "dope_sheet_orient.rs"]
@@ -32,8 +34,8 @@ pub use crate::channels::{Channel, KeyShape, snap_time};
 use crate::dope_store::ApplyDopeAction;
 pub use crate::dope_store::{
     ChannelCurve, ChannelFlag, ChannelId, ChannelKind, CopiedKey, DopeAction, DopeChange,
-    DopeChannel, DopeDoc, DopeKey, KeyId, KeyRef, NumberFormat, ValueBounds, ValueFormatter,
-    dope_store,
+    DopeChannel, DopeDoc, DopeKey, HandleSide, KeyId, KeyMove, KeyRef, NumberFormat, ValueBounds,
+    ValueFormatter, dope_store,
 };
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
@@ -99,6 +101,23 @@ pub enum DopeEvent {
         on: bool,
     },
     Seek(f64),
+    /// Graph mode ([`crate::DopeCurves`]) moved keys in time and value.
+    KeysMoved {
+        keys: Vec<KeyRef>,
+    },
+    /// Graph mode moved a bezier handle.
+    HandleMoved {
+        key: KeyRef,
+        side: HandleSide,
+        dt: f64,
+        dv: f64,
+    },
+    /// A draw stroke replaced `removed` with `keys`.
+    KeysDrawn {
+        channel: ChannelId,
+        keys: Vec<KeyRef>,
+        removed: Vec<KeyRef>,
+    },
     KeysScaled {
         keys: Vec<KeyRef>,
         anchor: f64,
@@ -140,6 +159,19 @@ impl From<DopeChange> for DopeEvent {
                 Self::ChannelChanged { channel, flag, on }
             }
             DopeChange::Seek { time } => Self::Seek(time),
+            DopeChange::KeysMoved { keys } => Self::KeysMoved { keys },
+            DopeChange::HandleMoved { key, side, dt, dv } => {
+                Self::HandleMoved { key, side, dt, dv }
+            }
+            DopeChange::KeysDrawn {
+                channel,
+                keys,
+                removed,
+            } => Self::KeysDrawn {
+                channel,
+                keys,
+                removed,
+            },
             DopeChange::KeysScaled {
                 keys,
                 anchor,
@@ -274,6 +306,8 @@ pub struct DopeSheet {
     readout: String,
     /// Paint value segments and toggle bars (on by default).
     segments: bool,
+    /// Tab and Shift-Tab move focus (the root's binding); off, they stay with the host.
+    tab_navigation: bool,
     modifiers: DopeModifiers,
     key_map: DopeKeyMap,
     /// What Copy (the key map) took, for Paste.
@@ -550,6 +584,7 @@ impl DopeSheet {
                 lanes: Default::default(),
                 readout: String::new(),
                 segments: true,
+                tab_navigation: true,
                 modifiers: DopeModifiers::default(),
                 key_map: DopeKeyMap::default(),
                 clipboard: Vec::new(),
@@ -784,6 +819,17 @@ impl DopeSheet {
     pub fn set_show_segments(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.segments != on {
             self.segments = on;
+            cx.notify();
+        }
+    }
+
+    /// Whether Tab and Shift-Tab move focus out of the focused sheet (the window root's
+    /// binding; on by default). Off, the root leaves them alone inside the sheet, so a host
+    /// can bind Tab to its own action in a key context around the sheet (a mode toggle), or
+    /// handle the key down. See [`crate::keys::KEEPS_TAB`].
+    pub fn set_tab_navigation(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.tab_navigation != on {
+            self.tab_navigation = on;
             cx.notify();
         }
     }
@@ -2694,6 +2740,12 @@ impl DopeSheet {
         let tint = theme.variant(None, Variant::Light).background.to_hsla();
         let lock_style = self.lock_style;
         let tab = guiraffe_core::tab_stop(self.focusable);
+        // `crate::keys::KEEPS_TAB` when the host keeps Tab.
+        let key_context = if self.tab_navigation {
+            "TimelineDope"
+        } else {
+            "TimelineDope GrKeepsTab"
+        };
         let focus_visible = guiraffe_core::ring_visible(&self.focus, window);
         let ring = theme
             .state(StateKind::FocusRing, Variant::Default, None)
@@ -2714,7 +2766,7 @@ impl DopeSheet {
             // Bound whenever the sheet has focus, a tab stop or not (a host may focus it).
             .map(|el| {
                 let view = owner.clone();
-                el.key_context("TimelineDope").on_key_down(
+                el.key_context(key_context).on_key_down(
                     move |e: &gpui_kit::KeyDownEvent, window: &mut Window, cx: &mut App| {
                         let Some(sheet) = view.upgrade() else { return };
                         let actions = sheet.update(cx, |this, cx| this.key_actions(e, cx));

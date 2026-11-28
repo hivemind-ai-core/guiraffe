@@ -58,6 +58,11 @@ pub const KEY_GRAB: f64 = 7.0;
 
 /// Index of the nearest key within [`KEY_GRAB`] of pixel `(x, y)`.
 pub fn pick_key(curve: &Curve, axis: &Axis, range: &ValueRange, x: f64, y: f64) -> Option<usize> {
+    pick(curve, axis, |v| range.y(v), x, y)
+}
+
+/// [`pick_key`] through any value mapping (`y` of a value).
+fn pick(curve: &Curve, axis: &Axis, y_of: impl Fn(f64) -> f64, x: f64, y: f64) -> Option<usize> {
     let keys = curve.keys();
     let lo = keys.partition_point(|k| k.t < axis.t(x - KEY_GRAB));
     let hi = keys.partition_point(|k| k.t <= axis.t(x + KEY_GRAB));
@@ -65,7 +70,7 @@ pub fn pick_key(curve: &Curve, axis: &Axis, range: &ValueRange, x: f64, y: f64) 
         .unwrap_or(&[])
         .iter()
         .enumerate()
-        .map(|(i, k)| (i, (axis.x(k.t) - x).hypot(range.y(k.v) - y)))
+        .map(|(i, k)| (i, (axis.x(k.t) - x).hypot(y_of(k.v) - y)))
         .filter(|(_, d)| *d <= KEY_GRAB)
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(i, _)| lo + i)
@@ -157,6 +162,9 @@ pub struct CurveView {
     editable: bool,
     focus: FocusHandle,
     focusable: Option<bool>,
+    /// `None` is linear; the surface's range is in this axis's coordinates.
+    value_axis: Option<Rc<dyn crate::value_axis::ValueAxis>>,
+    tab_navigation: bool,
 }
 impl EventEmitter<CurveEvent> for CurveView {}
 impl Focusable for CurveView {
@@ -181,7 +189,46 @@ impl CurveView {
             editable: true,
             focus: cx.focus_handle(),
             focusable: None,
+            value_axis: None,
+            tab_navigation: true,
         })
+    }
+
+    /// Host write: map values onto the vertical axis through `axis` (a log or taper axis;
+    /// `None` is linear). The values shown at the edges stay the same; labels read through
+    /// the axis. No event.
+    pub fn set_value_axis(
+        &mut self,
+        axis: Option<Rc<dyn crate::value_axis::ValueAxis>>,
+        cx: &mut Context<Self>,
+    ) {
+        let (lo, hi) = self.value_window();
+        let height = self.range().height;
+        self.value_axis = axis;
+        self.surface.range = Some(crate::value_axis::window(
+            self.value_axis.as_deref(),
+            lo,
+            hi,
+            height,
+        ));
+        cx.notify();
+    }
+
+    /// The vertical mapping: the window in axis coordinates and the axis.
+    pub fn axis_map(&self) -> crate::value_axis::AxisMap {
+        crate::value_axis::AxisMap {
+            range: *self.range(),
+            axis: self.value_axis.clone(),
+        }
+    }
+
+    /// Whether Tab and Shift-Tab move focus out of the focused view (on by default); see
+    /// [`crate::keys::KEEPS_TAB`].
+    pub fn set_tab_navigation(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.tab_navigation != on {
+            self.tab_navigation = on;
+            cx.notify();
+        }
     }
     /// Host write: replace the active curve (no event; keeps the selection when it still
     /// exists).
@@ -201,7 +248,8 @@ impl CurveView {
             axis.start = start;
             axis.scale = scale.clamp(axis.min_scale, axis.max_scale);
         }
-        let range = ValueRange::new(lo, hi, self.range().height);
+        let range =
+            crate::value_axis::window(self.value_axis.as_deref(), lo, hi, self.range().height);
         if self.surface.axis != axis || self.surface.range != Some(range) {
             self.surface.axis = axis;
             self.surface.range = Some(range);
@@ -218,6 +266,8 @@ impl CurveView {
     pub fn axis(&self) -> &Axis {
         &self.surface.axis
     }
+    /// The vertical window in axis coordinates: values, unless a
+    /// [`value axis`](Self::set_value_axis) is set (see [`Self::value_window`]).
     pub fn range(&self) -> &ValueRange {
         self.surface.range.as_ref().unwrap_or(&DEFAULT_RANGE)
     }
@@ -397,12 +447,85 @@ impl CurveView {
         }
         self.surface.fit(times.0, times.1, 0.05);
         if normalize && values.0.is_finite() {
-            self.surface.range = Some(ValueRange::new(values.0, values.1, self.range().height));
+            self.surface.range = Some(crate::value_axis::window(
+                self.value_axis.as_deref(),
+                values.0,
+                values.1,
+                self.range().height,
+            ));
         }
         cx.notify();
     }
+    /// Host write: show `t0..=t1` with a small margin (no event).
+    pub fn frame_time(&mut self, t0: f64, t1: f64, cx: &mut Context<Self>) {
+        let axis = self.surface.axis;
+        let Some((a, b)) = crate::framing::time_window(t0, t1, axis.end() - axis.start) else {
+            return;
+        };
+        if f32::from(self.body.get().size.width) > 0. {
+            self.surface.fit(a, b, crate::framing::FRAME_MARGIN);
+            self.pending_fit = None;
+        } else {
+            self.pending_fit = Some((a, b));
+        }
+        cx.notify();
+    }
+
+    /// Host write: show `keys` (`(curve, key)` indices) in time and value. One key keeps
+    /// the current zoom, centred on it. Returns whether any key exists. No event.
+    pub fn frame_keys(&mut self, keys: &[(usize, usize)], cx: &mut Context<Self>) -> bool {
+        let found = || {
+            keys.iter().filter_map(|(c, k)| {
+                self.curves
+                    .get(*c)
+                    .and_then(|s| s.curve.keys().get(*k))
+                    .copied()
+            })
+        };
+        let map = self.axis_map();
+        // Framed in axis coordinates, so a log axis gets an even margin.
+        let (Some(times), Some(values)) = (
+            crate::framing::span(found().map(|k| k.t)),
+            crate::framing::span(found().map(|k| map.to_axis(k.v))),
+        ) else {
+            return false;
+        };
+        let range = *self.range();
+        if let Some((lo, hi)) =
+            crate::framing::value_window(values.0, values.1, range.hi - range.lo)
+        {
+            self.surface.range = Some(ValueRange::new(lo, hi, range.height));
+        }
+        self.frame_time(times.0, times.1, cx);
+        true
+    }
+
+    /// Frame the selected key (what F does).
+    pub fn frame_selected(&mut self, cx: &mut Context<Self>) -> bool {
+        match self.selected {
+            Some(key) => self.frame_keys(&[key], cx),
+            None => false,
+        }
+    }
+
+    /// The value window `(lo, hi)`: the values at the bottom and top edges.
+    pub fn value_window(&self) -> (f64, f64) {
+        self.axis_map().values()
+    }
+
+    /// Host write: the value window (swapped if reversed; no event).
+    pub fn set_value_window(&mut self, lo: f64, hi: f64, cx: &mut Context<Self>) {
+        let range =
+            crate::value_axis::window(self.value_axis.as_deref(), lo, hi, self.range().height);
+        if self.surface.range != Some(range) {
+            self.surface.range = Some(range);
+            cx.notify();
+        }
+    }
+
     pub fn press(&mut self, x: f64, y: f64) -> bool {
         self.drag = None;
+        let map = self.axis_map();
         if let Some((c, i)) = self.selected
             && let Some(key) = self.curves[c].curve.keys().get(i)
         {
@@ -411,7 +534,7 @@ impl CurveView {
                 .flatten()
             {
                 if h != (0., 0.)
-                    && (self.surface.axis.x(key.t + h.0) - x).hypot(self.range().y(key.v + h.1) - y)
+                    && (self.surface.axis.x(key.t + h.0) - x).hypot(map.y(key.v + h.1) - y)
                         <= KEY_GRAB
                 {
                     self.drag = self.editable.then_some(Drag::Handle(c, i, incoming));
@@ -426,7 +549,7 @@ impl CurveView {
             .rev()
             .filter(|(_, c)| c.visible)
         {
-            if let Some(i) = pick_key(&series.curve, &self.surface.axis, self.range(), x, y) {
+            if let Some(i) = pick(&series.curve, &self.surface.axis, |v| map.y(v), x, y) {
                 self.selected = Some((c, i));
                 self.active = c;
                 self.drag = self.editable.then_some(Drag::Key(c, i));
@@ -441,7 +564,7 @@ impl CurveView {
             return;
         }
         let Some(drag) = self.drag else { return };
-        let (t, v) = (self.surface.axis.t(x), self.range().v(y));
+        let (t, v) = (self.surface.axis.t(x), self.axis_map().v(y));
         match drag {
             Drag::Key(c, i) => {
                 if Rc::make_mut(&mut self.curves[c].curve).move_key(i, t, v) {
@@ -495,7 +618,7 @@ impl Render for CurveView {
                 self.surface.fit(a, b, 0.02);
             }
         }
-        let (axis, range) = (self.surface.axis, *self.range());
+        let (axis, range) = (self.surface.axis, self.axis_map());
         let curves = self.curves.clone();
         let selected = self.selected;
         let body = self.body.clone();
@@ -512,6 +635,9 @@ impl Render for CurveView {
             .role(Role::Group)
             .aria_label("Curve editor")
             .track_focus(&self.focus.clone().tab_stop(tab))
+            .when(!self.tab_navigation, |el| {
+                el.key_context("TimelineCurve GrKeepsTab")
+            })
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .debug_selector(|| "curve-body".into())
             .size_full()
@@ -668,7 +794,16 @@ impl Render for CurveView {
                 .absolute()
                 .size_full(),
             )
-            .child(self.surface.value_labels(theme));
+            .child(match &self.value_axis {
+                Some(axis) => {
+                    let mut labels = crate::PlotSurface::new(self.surface.axis);
+                    labels.range = self.surface.range;
+                    labels.surface = self.surface.surface;
+                    labels.add_layer(crate::value_axis::MappedValueLabels(axis.clone()));
+                    labels.element(theme, false, 1., 0.)
+                }
+                None => self.surface.value_labels(theme),
+            });
         guiraffe_core::focus_ring(div().size_full().child(root), ring_on, px(0.), ring)
     }
 }
@@ -744,6 +879,49 @@ mod tests {
             "{k:?}"
         );
         assert_eq!(events.borrow().len(), 1);
+    }
+
+    #[test]
+    fn a_value_axis_maps_keys_and_keeps_the_shown_values() {
+        let cx = gpui_kit::TestAppContext::single();
+        let mut c = Curve::default();
+        c.set(Key::new(0.0, 10.0, Interp::Linear));
+        c.set(Key::new(1.0, 100.0, Interp::Linear));
+        let view = cx.update(|cx| CurveView::new(c, 0.0, 2.0, 1.0, 1000.0, cx));
+        view.update(&mut cx.clone(), |v, cx| {
+            v.set_value_axis(Some(Rc::new(crate::value_axis::LogAxis::new(1.0))), cx);
+            let (lo, hi) = v.value_window();
+            assert!((lo - 1.0).abs() < 1e-9 && (hi - 1000.0).abs() < 1e-9);
+            // On a log axis 1..1000, 10 is a third of the way up and 100 two thirds.
+            let map = v.axis_map();
+            let h = v.range().height;
+            assert!((map.y(10.0) - h * 2.0 / 3.0).abs() < 1e-9);
+            assert!((map.y(100.0) - h / 3.0).abs() < 1e-9);
+            // Pressing at the mapped position picks the key.
+            let (a, m) = (*v.axis(), v.axis_map());
+            assert!(v.press(a.x(1.0), m.y(100.0)));
+            assert_eq!(v.selection(), Some((0, 1)));
+            // Dragging through the mapping lands on the value under the pointer.
+            v.drag_to(a.x(1.0), m.y(300.0), cx);
+            v.release();
+            assert!((v.curve().keys()[1].v - 300.0).abs() < 1e-6);
+        });
+    }
+
+    #[test]
+    fn frame_keys_fits_time_and_value_and_set_value_window_round_trips() {
+        let cx = gpui_kit::TestAppContext::single();
+        let view = cx.update(|cx| CurveView::new(curve(), 0.0, 10.0, -5.0, 5.0, cx));
+        view.update(&mut cx.clone(), |v, cx| {
+            assert!(v.frame_keys(&[(0, 0), (0, 1)], cx));
+            let (lo, hi) = v.value_window();
+            assert!(lo < 0.0 && lo > -0.1 && hi > 1.0 && hi < 1.1, "{lo} {hi}");
+            assert!(!v.frame_keys(&[(0, 9), (3, 0)], cx), "no such keys");
+            v.set_value_window(2.0, -2.0, cx);
+            assert_eq!(v.value_window(), (-2.0, 2.0));
+            v.frame_time(1.0, 3.0, cx);
+            assert!(v.pending_fit.is_some(), "applies at the first layout");
+        });
     }
 
     #[test]

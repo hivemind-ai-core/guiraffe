@@ -60,6 +60,13 @@ pub fn entries() -> Vec<Entry> {
         },
         Entry {
             krate: "timeline",
+            name: "Dope sheet · Curves mode",
+            summary: "The sheet's graph over the same store and selection: drag keys and handles, draw or erase strokes, F frames the selection, Home the clip.",
+            covers: &["DopeCurves"],
+            demo: dope_curves,
+        },
+        Entry {
+            krate: "timeline",
             name: "Bar curve editor",
             summary: "Draw a quantized bipolar curve across 32 bars; fast strokes fill every bar.",
             covers: &["BarCurveView"],
@@ -486,6 +493,113 @@ impl Render for DopeDemo {
             example(
                 "24 fps · Shift-click / box select · Tab to focus · Ctrl+A / Ctrl+D · Delete · Arrows",
                 div().h(px(260.)).child(self.view.clone()),
+            ),
+            example("Events", self.log.clone()),
+        ])
+    }
+}
+
+fn dope_curves(_: &mut Window, cx: &mut App) -> AnyView {
+    use guiraffe_timeline::dope_sheet::{
+        DopeChannel, DopeDoc, DopeKey, NumberFormat, ValueBounds, dope_store,
+    };
+    use guiraffe_timeline::value_axis::{LogAxis, ValueAxis};
+    use std::rc::Rc;
+    let doc = DopeDoc::new(vec![
+        DopeChannel::value(
+            1,
+            "Cutoff",
+            vec![
+                DopeKey::new(1, 0.0, 200.0, Interp::Bezier),
+                DopeKey::new(2, 1.0, 4_000.0, Interp::EaseOut),
+                DopeKey::new(3, 2.5, 800.0, Interp::Linear),
+                DopeKey::new(4, 4.0, 12_000.0, Interp::Linear),
+            ],
+            ValueBounds::new(20.0, 20_000.0),
+        )
+        .with_color(ColorName::Blue)
+        .with_format(NumberFormat::new(0, "Hz")),
+        DopeChannel::value(
+            2,
+            "Gain",
+            vec![
+                DopeKey::new(5, 0.0, 0.8, Interp::Linear),
+                DopeKey::new(6, 2.0, 0.3, Interp::Bezier),
+                DopeKey::new(7, 3.5, 0.9, Interp::Linear),
+            ],
+            ValueBounds::new(0.0, 1.0),
+        )
+        .with_color(ColorName::Orange)
+        .with_format(NumberFormat::new(0, "%").with_scale(100.0)),
+    ]);
+    let store = dope_store(doc, 100, cx);
+    let view = DopeCurves::new(store, TimeFormat::Frames(24.), 4.0, cx);
+    view.update(cx, |v, cx| {
+        v.set_focusable(true, cx);
+        v.set_home(Some((0.0, 4.0)));
+        // Cutoff follows a log taper; Gain stays linear.
+        v.set_value_axes(
+            Some(Rc::new(|c: &DopeChannel| {
+                (c.name.as_str() == "Cutoff")
+                    .then(|| Rc::new(LogAxis::new(20.0)) as Rc<dyn ValueAxis>)
+            })),
+            cx,
+        );
+    });
+    let tools = SegmentedControl::new(["Select", "Draw", "Erase"], cx);
+    let active = SegmentedControl::new(["Cutoff", "Gain"], cx);
+    for c in [&tools, &active] {
+        c.update(cx, |c, cx| c.set_size(Some(Size::Xs), cx));
+    }
+    let log = EventLog::new(cx);
+    EventLog::watch::<DopeCurvesEvent, _>(&log, &view, cx);
+    cx.new(|cx| {
+        let target = view.clone();
+        let sub = cx.subscribe(&tools, move |_, _, e: &SegmentedEvent, cx| {
+            let SegmentedEvent::Changed(i) = e;
+            let tool = [CurveTool::Select, CurveTool::Draw, CurveTool::Erase]
+                .get(*i)
+                .copied()
+                .unwrap_or_default();
+            target.update(cx, |v, cx| v.set_tool(tool, cx));
+        });
+        let target = view.clone();
+        let sub2 = cx.subscribe(&active, move |_, _, e: &SegmentedEvent, cx| {
+            let SegmentedEvent::Changed(i) = e;
+            let id = guiraffe_timeline::dope_sheet::ChannelId(*i as u64 + 1);
+            target.update(cx, |v, cx| v.set_active(Some(id), cx));
+        });
+        CurvesDemo {
+            view,
+            tools,
+            active,
+            log,
+            _sub: [sub, sub2],
+        }
+    })
+    .into()
+}
+struct CurvesDemo {
+    view: Entity<DopeCurves>,
+    tools: Entity<SegmentedControl>,
+    active: Entity<SegmentedControl>,
+    log: Entity<EventLog>,
+    _sub: [gpui_kit::Subscription; 2],
+}
+impl Render for CurvesDemo {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        column([
+            example(
+                "Tool · channel to draw on",
+                div()
+                    .flex()
+                    .gap(px(16.))
+                    .child(self.tools.clone())
+                    .child(self.active.clone()),
+            ),
+            example(
+                "Log-taper Cutoff over linear Gain · Shift-click / box select · Shift-draw a ramp · F · Home",
+                div().h(px(300.)).child(self.view.clone()),
             ),
             example("Events", self.log.clone()),
         ])

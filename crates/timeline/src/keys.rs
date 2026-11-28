@@ -1,0 +1,23 @@
+//! Key-context helpers shared by the timeline views.
+
+use gpui_kit::{App, KeyBinding, Unbind};
+
+/// A key-context identifier: inside an element that carries it, Tab and Shift-Tab are not
+/// taken by the window root's focus traversal. They reach the bindings and key-down
+/// listeners of the view and its host instead (`set_tab_navigation(false)` on
+/// [`crate::DopeSheet`], [`crate::DopeCurves`] and [`crate::CurveView`]).
+pub const KEEPS_TAB: &str = "GrKeepsTab";
+
+/// The root's focus-traversal actions (`gpui_kit::base::Root`), by name.
+const ROOT_TAB: &str = "root::Tab";
+const ROOT_TAB_PREV: &str = "root::TabPrev";
+
+/// Unbind the root's Tab and Shift-Tab inside [`KEEPS_TAB`]. Only the root's bindings are
+/// removed: a host's own Tab binding in a context around the view still applies.
+pub(crate) fn init(cx: &mut App) {
+    let context = Some(KEEPS_TAB);
+    cx.bind_keys([
+        KeyBinding::new("tab", Unbind(ROOT_TAB.into()), context),
+        KeyBinding::new("shift-tab", Unbind(ROOT_TAB_PREV.into()), context),
+    ]);
+}

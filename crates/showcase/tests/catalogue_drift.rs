@@ -2193,6 +2193,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "A once-per-frame paint notification for native overlays; documents have no screen geometry.",
     ),
     (
+        "flow::FlowOptions::field overview_card_height",
+        "A native level-of-detail threshold for large fitted graphs; documents keep the default.",
+    ),
+    (
         "flow::FlowOptions::field grid",
         "Native grid styling (colour, step, dot size); documents keep the background choice.",
     ),
@@ -2351,6 +2355,210 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "dnd::BoardDragOverlay",
         "Native drag surface mounted by a sortable board.",
+    ),
+    (
+        "timeline::CurveView::frame_keys",
+        "Native framing of the view. Documents supply the initial time and value range.",
+    ),
+    (
+        "timeline::CurveView::frame_selected",
+        "Native framing of the selection (F).",
+    ),
+    (
+        "timeline::CurveView::frame_time",
+        "Native framing of a time range. Documents supply the initial range.",
+    ),
+    (
+        "timeline::CurveView::set_tab_navigation",
+        "Native key-context policy for hosts that bind Tab themselves.",
+    ),
+    (
+        "timeline::CurveView::set_value_axis",
+        "A native value mapping object (log or taper axis); not serialisable as a prop.",
+    ),
+    (
+        "timeline::CurveView::set_value_window",
+        "Native viewport write. Documents supply the initial value range.",
+    ),
+    (
+        "timeline::CurveView::axis_map",
+        "Returns the native vertical mapping.",
+    ),
+    (
+        "timeline::CurveView::value_window",
+        "Returns the native value viewport.",
+    ),
+    (
+        "timeline::DopeSheet::event HandleMoved",
+        "Graph-mode edits (DopeCurves actions) applied through the sheet by a bus client.",
+    ),
+    (
+        "timeline::DopeSheet::event KeysDrawn",
+        "Graph-mode edits (DopeCurves actions) applied through the sheet by a bus client.",
+    ),
+    (
+        "timeline::DopeSheet::event KeysMoved",
+        "Graph-mode edits (DopeCurves actions) applied through the sheet by a bus client.",
+    ),
+    (
+        "timeline::DopeSheet::frame_keys",
+        "Native framing of the view. Documents supply the initial length.",
+    ),
+    (
+        "timeline::DopeSheet::frame_selected",
+        "Native framing of the selection (F).",
+    ),
+    (
+        "timeline::DopeSheet::frame_time",
+        "Native framing of a time range. Documents supply the initial length.",
+    ),
+    (
+        "timeline::DopeSheet::set_tab_navigation",
+        "Native key-context policy for hosts that bind Tab themselves.",
+    ),
+    (
+        "timeline::DopeCurves",
+        "A native graph over a host-owned dope store; documents use the dope-sheet kind.",
+    ),
+    (
+        "timeline::DopeCurves::event DopeCurvesEvent",
+        "Native edit events with their source, from the shared dope store.",
+    ),
+    (
+        "timeline::DopeCurves::active_channel",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::add_layer",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::axis",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::channel_value_window",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::control_id",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::doc",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::for_sheet",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::frame_home",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::frame_keys",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::frame_selected",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::frame_time",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::handle_point",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::key_point",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::new",
+        "A native graph over a host-owned dope store; documents use the dope-sheet kind.",
+    ),
+    (
+        "timeline::DopeCurves::perform",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::register",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_active",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_draw_tolerance",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_editable",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_evaluator",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_focusable",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_handle_clamp",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_home",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_show_ruler",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_shown",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_tab_navigation",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_time_view",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_tool",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_value_axes",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_value_window",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::store",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::time_format",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::tool",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::value_window",
+        "A native host setter or query on a store-backed view; documents supply the initial view.",
     ),
 ];
 

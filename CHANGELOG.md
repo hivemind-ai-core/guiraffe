@@ -32,6 +32,11 @@
   capture, Escape cancels), a cursor per item or drag, and accessible virtual items
   (`VirtualItem`) registered on the action bus at `<path>/<key>`, with arrow-key focus
   between them and paged snapshots. The pure gesture machine is `canvas::gesture`.
+- Timeline: `DopeCurves`, the dope sheet's graph mode over the sheet's store and selection
+  (host evaluator, per-channel value axes, bezier handles on every selected key, draw and
+  erase tools); `value_axis` (log and taper axes) on `CurveView`; `frame_keys`/`frame_time`;
+  `Primitive::Handle` on plot surfaces; `set_tab_navigation(false)` to keep Tab from the
+  root's focus traversal. New `DopeAction`s `MoveKeys`, `MoveHandle` and `DrawKeys`.
 
 ### Changed
 

@@ -1251,7 +1251,7 @@ mod mounted {
             &self,
             clip: &guiraffe_timeline::ClipPaint<'_>,
             window: &mut gpui_kit::Window,
-            _: &gpui_kit::App,
+            _: &mut gpui_kit::App,
         ) {
             let b = clip.bounds;
             let w = f32::from(b.size.width) / RECTS as f32;
