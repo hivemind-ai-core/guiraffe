@@ -1485,6 +1485,30 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "The rendered view scrolls its own rows.",
     ),
     (
+        "timeline::TimeRuler",
+        "A native ruler mounted against a host-owned store and time axis.",
+    ),
+    (
+        "timeline::TimeRuler::new",
+        "Constructs the editor with a shared ruler store.",
+    ),
+    (
+        "timeline::TimeRuler::event RulerEvent",
+        "Native source-tagged notifications for applied store edits.",
+    ),
+    (
+        "timeline::TimeRuler::register",
+        "Registers window-scoped action bus paths for the range and locators.",
+    ),
+    (
+        "timeline::TimeRuler::set_axis",
+        "Synchronizes a native editor viewport.",
+    ),
+    (
+        "timeline::TimeRuler::set_selection",
+        "Supplies the host time selection for the loop shortcut.",
+    ),
+    (
         "timeline::TracksView::set_time_ruler",
         "Mounts a shared native ruler entity.",
     ),
