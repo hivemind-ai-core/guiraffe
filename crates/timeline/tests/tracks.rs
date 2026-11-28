@@ -14,7 +14,8 @@ use guiraffe_core::{
 use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_timeline::{
-    ClipPaint, ClipPainter, Edge, HeaderMode, TimeFormat, Track, TracksEvent, TracksView,
+    ClipContentHandler, ClipPaint, ClipPainter, ClipPointer, Edge, HeaderMode, TimeFormat, Track,
+    TracksEvent, TracksView,
     tracks_model::{
         ClipEdit, ClipRef, Follow, SetFollow, SetPlayhead, SetSelection, SetTracks, SetView,
         TrackId, TrackRow, TrackUpdate, TracksAction, TracksModel, ViewRange, tracks_store,
@@ -504,7 +505,7 @@ fn host_writes_never_echo_and_zoom_survives_track_updates(cx: &mut TestAppContex
 /// Paints one bar per clip and counts calls.
 struct Bars(Rc<RefCell<Vec<(usize, u32, bool)>>>);
 impl ClipPainter for Bars {
-    fn paint(&self, clip: &ClipPaint<'_>, window: &mut Window, _: &App) {
+    fn paint(&self, clip: &ClipPaint<'_>, window: &mut Window, _: &mut App) {
         self.0
             .borrow_mut()
             .push((clip.track, clip.clip.id, clip.selected));
@@ -978,4 +979,247 @@ fn multi_selection_follows_pointer_marquee_host_and_context_menu(cx: &mut TestAp
         m.click(first);
         assert_eq!(m.model().selected_clips().collect::<Vec<_>>(), [a]);
     }
+}
+
+/// Records what a clip content handler is offered; consumes when `consume` is set.
+#[derive(Default)]
+struct Notes {
+    consume: std::cell::Cell<bool>,
+    calls: RefCell<Vec<(&'static str, ClipRef, Point<Pixels>)>>,
+}
+struct NoteEditor(Rc<Notes>);
+impl ClipContentHandler for NoteEditor {
+    fn mouse_down(
+        &self,
+        at: &ClipPointer,
+        _: &gpui_kit::MouseDownEvent,
+        _: &mut Window,
+        _: &mut App,
+    ) -> bool {
+        self.0.calls.borrow_mut().push(("down", at.clip, at.local));
+        self.0.consume.get()
+    }
+    fn mouse_move(
+        &self,
+        at: &ClipPointer,
+        _: &gpui_kit::MouseMoveEvent,
+        _: &mut Window,
+        _: &mut App,
+    ) -> bool {
+        self.0.calls.borrow_mut().push(("move", at.clip, at.local));
+        self.0.consume.get()
+    }
+    fn mouse_up(
+        &self,
+        at: &ClipPointer,
+        _: &gpui_kit::MouseUpEvent,
+        _: &mut Window,
+        _: &mut App,
+    ) -> bool {
+        self.0.calls.borrow_mut().push(("up", at.clip, at.local));
+        self.0.consume.get()
+    }
+}
+
+fn with_editor(m: &mut Mounted<'_>, consume: bool) -> Rc<Notes> {
+    let notes = Rc::new(Notes::default());
+    notes.consume.set(consume);
+    let handler: Rc<dyn ClipContentHandler> = Rc::new(NoteEditor(notes.clone()));
+    m.vcx.update(|_, cx| {
+        m.view
+            .update(cx, |v, cx| v.set_clip_content_handler(Some(handler), cx))
+    });
+    m.vcx.run_until_parked();
+    notes
+}
+
+fn kinds(notes: &Notes) -> Vec<&'static str> {
+    notes.calls.borrow().iter().map(|c| c.0).collect()
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn a_consumed_press_never_moves_the_clip_and_the_handler_keeps_the_gesture(
+    cx: &mut TestAppContext,
+) {
+    let mut m = mount(cx, 4, true);
+    let notes = with_editor(&mut m, true);
+    let clip = ClipRef::new(100, 1);
+    // Down inside clip 1..3 s on row 0, then across the gap to 4 s, then release there.
+    let (a, b) = (m.at(2.0, 20.0), m.at(4.0, 20.0));
+    m.drag(a, b);
+    assert_eq!(kinds(&notes), ["down", "move", "up"]);
+    let calls = notes.calls.borrow().clone();
+    assert!(calls.iter().all(|c| c.1 == clip), "{calls:?}");
+    let px_per_s = m.vcx.update(|_, cx| {
+        let axis = *m.view.read(cx).axis();
+        (axis.x(1.0) - axis.x(0.0)) as f32
+    });
+    // Clip-local: one second in from the clip's start, 16 px below its inset top.
+    assert!(
+        (f32::from(calls[0].2.x) - px_per_s).abs() < 0.01,
+        "{calls:?}"
+    );
+    assert_eq!(calls[0].2.y, px(16.0));
+    assert!(
+        f32::from(calls[2].2.x) > 2.0 * px_per_s,
+        "the release is reported past the clip's end: {calls:?}"
+    );
+    let model = m.model();
+    assert_eq!(model.row(0).map(|r| r.track.clips()[0].start), Some(1.0));
+    assert_eq!(model.selection, None, "a consumed press selects nothing");
+    assert!(m.log.actions.borrow().is_empty(), "no bus action at all");
+    assert!(m.events.borrow().is_empty());
+    assert_eq!(
+        m.vcx.update(|_, cx| m.view.read(cx).content_captured()),
+        None
+    );
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn a_refused_press_moves_the_clip_as_before(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 4, true);
+    let notes = with_editor(&mut m, false);
+    let (a, b) = (m.at(2.0, 20.0), m.at(2.5, 20.0));
+    m.drag(a, b);
+    assert_eq!(
+        kinds(&notes),
+        ["down"],
+        "the view's own drag is not offered to the handler"
+    );
+    let model = m.model();
+    assert_eq!(model.row(0).map(|r| r.track.clips()[0].start), Some(1.5));
+    assert_eq!(model.selection, Some(ClipRef::new(100, 1)));
+    assert!(m.events.borrow().iter().any(|e| matches!(
+        e,
+        TracksEvent::ClipChanged {
+            edit: ClipEdit::Move,
+            ..
+        }
+    )));
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn clip_edges_still_trim_with_a_handler_set(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 4, true);
+    let notes = with_editor(&mut m, true);
+    // The start edge of clip 1..3 s.
+    let (a, b) = (m.at(1.0, 20.0), m.at(1.5, 20.0));
+    m.drag(a, b);
+    assert!(kinds(&notes).is_empty(), "{:?}", notes.calls.borrow());
+    let c = m.model().row(0).map(|r| r.track.clips()[0]);
+    assert_eq!(c.map(|c| (c.start, c.end())), Some((1.5, 3.0)));
+    // A row's bottom resize edge keeps priority too (row 0 ends at content y 40).
+    let (a, b) = (m.at(4.0, 40.0), m.at(4.0, 60.0));
+    m.drag(a, b);
+    assert!(kinds(&notes).is_empty());
+    assert_eq!(m.model().row(0).map(|r| r.height), Some(60.0));
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn hover_and_right_press_are_offered_and_a_consumed_right_press_opens_no_menu(
+    cx: &mut TestAppContext,
+) {
+    let mut m = mount(cx, 4, true);
+    let notes = with_editor(&mut m, true);
+    let inside = m.at(2.0, 20.0);
+    m.vcx.simulate_mouse_move(inside, None, Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(kinds(&notes), ["move"]);
+    m.vcx
+        .simulate_mouse_down(inside, MouseButton::Right, Default::default());
+    m.vcx
+        .simulate_mouse_up(inside, MouseButton::Right, Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(kinds(&notes), ["move", "down"]);
+    assert!(
+        m.events.borrow().is_empty(),
+        "no selection, no context menu"
+    );
+    // Removing the handler restores the view's own behaviour.
+    m.vcx.update(|_, cx| {
+        m.view
+            .update(cx, |v, cx| v.set_clip_content_handler(None, cx))
+    });
+    m.vcx
+        .simulate_mouse_down(inside, MouseButton::Right, Default::default());
+    m.vcx
+        .simulate_mouse_up(inside, MouseButton::Right, Default::default());
+    m.vcx.run_until_parked();
+    assert!(
+        matches!(
+            m.events.borrow().last(),
+            Some(TracksEvent::ContextMenu { clip: 1, .. })
+        ),
+        "{:?}",
+        m.events.borrow()
+    );
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn window_hit_tests_and_bounds_follow_rows_and_scroll(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 8, true);
+    let body = m.body();
+    let p = m.at(2.0, 60.0);
+    let hit = m.vcx.update(|_, cx| m.view.read(cx).hit_test(p, cx));
+    let hit = hit.expect("row 1");
+    assert_eq!((hit.row, hit.track, hit.clip), (1, TrackId(101), Some(1)));
+    assert!((hit.time - 2.0).abs() < 1e-6);
+    assert!(matches!(
+        hit.grab,
+        Some((1, guiraffe_timeline::tracks_view::Grab::Move { .. }))
+    ));
+    // In the gap between clips: a row and a time, no clip.
+    let gap = m.at(4.0, 60.0);
+    let hit = m.vcx.update(|_, cx| m.view.read(cx).hit_test(gap, cx));
+    assert_eq!(hit.map(|h| (h.row, h.clip)), Some((1, None)));
+    // Above the body (the ruler) is not a row.
+    let ruler = body.origin - point(px(0.), px(RULER_H / 2.0));
+    assert_eq!(
+        m.vcx.update(|_, cx| m.view.read(cx).hit_test(ruler, cx)),
+        None
+    );
+    m.wheel(-100.0);
+    let (scroll, row, clip, body_bounds) = m.vcx.update(|_, cx| {
+        let v = m.view.read(cx);
+        (
+            v.scroll_y(),
+            v.row_bounds(1),
+            v.clip_bounds(ClipRef::new(101, 1), cx),
+            v.body_bounds(),
+        )
+    });
+    assert!(scroll > 0.0);
+    assert_eq!(body_bounds, m.body());
+    let row = row.expect("row 1");
+    assert_eq!(row.origin.y, body.origin.y + px(40.0 - scroll));
+    assert_eq!(row.size.height, px(120.0));
+    let clip = clip.expect("clip");
+    let inside = m.at(2.0, 60.0);
+    assert!(clip.contains(&inside));
+    assert_eq!(clip.size.height, px(112.0));
+    assert_eq!(
+        m.vcx.update(|_, cx| m.view.read(cx).row_bounds(8)),
+        None,
+        "no ninth row"
+    );
 }

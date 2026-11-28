@@ -187,6 +187,17 @@ performance work also touches, so they start after it merges. If a 0.3 API turns
 express one of these items, fix the API before 0.3 freezes rather than working around it in
 0.3.1.
 
+New `TracksView` features found while porting Passage (#29), not yet sequenced:
+
+- **Drag a clip onto another track.** The view moves clips in time only. Passage's arrangement
+  (`passage-gui/src/clip_timeline.rs`, `drop_clip`, `drop_master_copy`) watches the window for
+  the release and moves or copies the placement itself, using `TracksView::hit_test` for the
+  target row. Wanted: a vertical component on `MoveClip` (a target `TrackId`), a cross-row
+  preview, and Ctrl/Alt-drag to copy.
+- **Empty-space double-click.** Passage adds a master clip on a double-click in an empty
+  stretch of the master row through its own window listener. Wanted:
+  `TracksEvent::EmptyDoubleClick { track, time, source }`.
+
 ## 0.4: Text, pixels and platforms
 
 Candidates, in likely order. Item 0 comes first, after 0.3.1 has landed what Passage needs.

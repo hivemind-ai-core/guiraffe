@@ -115,9 +115,115 @@ pub struct ClipPaint<'a> {
 }
 
 /// Paints inside each visible clip, after its background and before the selection. It gets
-/// a snapshot and read-only app access: painters only paint.
+/// a snapshot of the clip. The app is mutable so a painter can shape and paint text (clip
+/// names); painters only paint and never update entities.
 pub trait ClipPainter: 'static {
-    fn paint(&self, clip: &ClipPaint<'_>, window: &mut Window, cx: &App);
+    fn paint(&self, clip: &ClipPaint<'_>, window: &mut Window, cx: &mut App);
+}
+
+/// Where a pointer event landed in one clip, for a [`ClipContentHandler`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClipPointer {
+    /// The clip's stable key.
+    pub clip: ClipRef,
+    /// The row's display position as of the last render.
+    pub row: usize,
+    /// The pointer relative to the clip's top-left corner. During a captured gesture it can
+    /// lie outside the clip.
+    pub local: gpui_kit::Point<Pixels>,
+    /// The clip's rectangle in window coordinates (the painted body, as [`ClipPaint::bounds`]).
+    pub bounds: Bounds<Pixels>,
+    /// The time under the pointer.
+    pub time: f64,
+    /// Maps time to x, as for the painter.
+    pub axis: Axis,
+}
+
+/// First refusal on pointer events inside a clip: the interaction counterpart of
+/// [`ClipPainter`], set with [`TracksView::set_clip_content_handler`].
+///
+/// Each method returns whether it consumed the event. A consumed press starts no move, trim,
+/// selection or marquee; the handler edits through its own store actions. After a consumed
+/// left press, every move over the body and the release (even outside the body) go to the
+/// handler until the button comes up, whatever it returns. Without a capture, moves and
+/// releases over a clip are offered while the view has no gesture of its own; a consumed
+/// hover clears the view's move/trim cursor.
+///
+/// The view keeps priority on a row's bottom resize edge and on trimmable clip edges
+/// ([`EDGE_GRAB`] pixels, capped at a third of the clip's width). Rows drawn at overview
+/// density (no painted content) are not offered. A consumed right press suppresses the
+/// clip's selection and [`TracksEvent::ContextMenu`].
+pub trait ClipContentHandler: 'static {
+    fn mouse_down(
+        &self,
+        at: &ClipPointer,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> bool;
+    fn mouse_move(
+        &self,
+        _at: &ClipPointer,
+        _event: &MouseMoveEvent,
+        _window: &mut Window,
+        _cx: &mut App,
+    ) -> bool {
+        false
+    }
+    fn mouse_up(
+        &self,
+        _at: &ClipPointer,
+        _event: &MouseUpEvent,
+        _window: &mut Window,
+        _cx: &mut App,
+    ) -> bool {
+        false
+    }
+}
+
+/// What a window position is over, as of the last paint ([`TracksView::hit_test`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TracksHit {
+    /// The row's display position.
+    pub row: usize,
+    pub track: TrackId,
+    /// The time under the pointer.
+    pub time: f64,
+    /// The clip whose painted body is under the pointer.
+    pub clip: Option<u32>,
+    /// What a left press there would grab, honouring locks, resize edges and editability.
+    pub grab: Option<(u32, Grab)>,
+}
+
+/// A clip under the pointer, if the point (body-local `x`, row-local `row_y`) is inside the
+/// painted body of one: its key and window rectangle. Pure; tested.
+fn clip_under(
+    row: &TrackRow,
+    axis: &Axis,
+    origin: gpui_kit::Point<Pixels>,
+    top: f32,
+    x: f64,
+    row_y: f32,
+) -> Option<(ClipRef, Bounds<Pixels>)> {
+    let at = menu_clip(row, axis, x, row_y)?;
+    let clip = row.track.clip(at.clip)?;
+    Some((at, clip_rect(origin, axis, clip, top, row.height)))
+}
+
+/// A gesture a [`ClipContentHandler`] consumed: the clip and its last known rectangle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Capture {
+    clip: ClipRef,
+    bounds: Bounds<Pixels>,
+}
+
+/// A paint job for the clip painter, gathered so the painter can take `&mut App`.
+struct PaintJob {
+    row: usize,
+    track: Arc<TrackRow>,
+    clip: Clip,
+    bounds: Bounds<Pixels>,
+    selected: bool,
 }
 
 /// How the selected clip is marked.
@@ -251,6 +357,10 @@ pub struct TracksView {
     resizable: bool,
     header: HeaderMode,
     painter: Option<Rc<dyn ClipPainter>>,
+    /// Reused between paints, so the painter can run without borrowing the view.
+    paint_jobs: Rc<Cell<Vec<PaintJob>>>,
+    content: Option<Rc<dyn ClipContentHandler>>,
+    capture: Option<Capture>,
     selection_style: Option<SelectionStyle>,
     /// Vertical scroll of the rows, in pixels.
     scroll_y: f32,
@@ -377,6 +487,9 @@ impl TracksView {
                 resizable: false,
                 header: HeaderMode::Default,
                 painter: None,
+                paint_jobs: Rc::default(),
+                content: None,
+                capture: None,
                 selection_style: None,
                 scroll_y: 0.0,
                 hover: None,
@@ -531,6 +644,175 @@ impl TracksView {
     ) {
         self.painter = painter;
         cx.notify();
+    }
+
+    /// Give `handler` first refusal on pointer events inside clips (see
+    /// [`ClipContentHandler`]). Replacing or removing it drops a gesture it had captured.
+    pub fn set_clip_content_handler(
+        &mut self,
+        handler: Option<Rc<dyn ClipContentHandler>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.content = handler;
+        self.capture = None;
+        cx.notify();
+    }
+
+    /// Whether a clip content handler holds the pointer (it consumed the press).
+    pub fn content_captured(&self) -> Option<ClipRef> {
+        self.capture.map(|c| c.clip)
+    }
+
+    /// The rows' area in window coordinates, as of the last paint (below the ruler, right of
+    /// the header column).
+    pub fn body_bounds(&self) -> Bounds<Pixels> {
+        self.body.get()
+    }
+
+    /// Row `row`'s rectangle in window coordinates, as of the last paint. It lies outside
+    /// [`body_bounds`](Self::body_bounds) when the row is scrolled out of view.
+    pub fn row_bounds(&self, row: usize) -> Option<Bounds<Pixels>> {
+        if row >= self.layout.len() {
+            return None;
+        }
+        let body = self.body.get();
+        Some(Bounds::new(
+            body.origin + gpui_kit::point(px(0.), px(self.layout.top(row) - self.scroll_y)),
+            gpui_kit::size(body.size.width, px(self.layout.height(row))),
+        ))
+    }
+
+    /// A clip's painted rectangle in window coordinates, as of the last paint (the bounds a
+    /// [`ClipPainter`] gets).
+    pub fn clip_bounds(&self, clip: ClipRef, cx: &App) -> Option<Bounds<Pixels>> {
+        let model = self.model(cx);
+        let row = model.index_of(clip.track)?;
+        let c = model.row(row)?.track.clip(clip.clip)?;
+        let body = self.body.get();
+        Some(clip_rect(
+            body.origin,
+            &self.surface.axis,
+            c,
+            self.layout.top(row) - self.scroll_y,
+            self.layout.height(row),
+        ))
+    }
+
+    /// What the window position `position` is over: a row, the time, the clip body there
+    /// and what a press would grab. `None` above or below the rows or outside the body.
+    pub fn hit_test(&self, position: gpui_kit::Point<Pixels>, cx: &App) -> Option<TracksHit> {
+        if !self.body.get().contains(&position) {
+            return None;
+        }
+        let (x, y) = self.local(position);
+        let content = y + self.scroll_y;
+        let row = self.layout.row_at(content)?;
+        let r = self.model(cx).row(row)?;
+        Some(TracksHit {
+            row,
+            track: r.id,
+            time: self.surface.axis.t(x),
+            clip: menu_clip(r, &self.surface.axis, x, content - self.layout.top(row))
+                .map(|at| at.clip),
+            grab: self.grab(row, x, cx),
+        })
+    }
+
+    /// The handler and where `position` lands in a clip it may claim, if any.
+    fn content_offer(
+        &self,
+        position: gpui_kit::Point<Pixels>,
+        cx: &App,
+    ) -> Option<(Rc<dyn ClipContentHandler>, ClipPointer)> {
+        let handler = self.content.clone()?;
+        let (x, y) = self.local(position);
+        if y < 0.0 {
+            return None;
+        }
+        let content = y + self.scroll_y;
+        if self.resizable
+            && self.editable
+            && self.layout.bottom_edge_at(content, RESIZE_GRAB).is_some()
+        {
+            return None;
+        }
+        let row = self.layout.row_at(content)?;
+        let r = self.model(cx).row(row)?;
+        let axis = &self.surface.axis;
+        if overview(&r.track, axis) {
+            return None;
+        }
+        let top = self.layout.top(row);
+        let (clip, bounds) = clip_under(
+            r,
+            axis,
+            self.body.get().origin,
+            top - self.scroll_y,
+            x,
+            content - top,
+        )?;
+        if matches!(self.grab(row, x, cx), Some((_, Grab::Trim(_)))) {
+            return None;
+        }
+        Some((
+            handler,
+            ClipPointer {
+                clip,
+                row,
+                local: position - bounds.origin,
+                bounds,
+                time: axis.t(x),
+                axis: *axis,
+            },
+        ))
+    }
+
+    /// The pointer for a captured gesture: the clip's current rectangle, or its last known
+    /// one if the clip is gone.
+    fn captured_pointer(
+        &self,
+        position: gpui_kit::Point<Pixels>,
+        cx: &App,
+    ) -> Option<(Rc<dyn ClipContentHandler>, ClipPointer)> {
+        let capture = self.capture?;
+        let handler = self.content.clone()?;
+        let bounds = self.clip_bounds(capture.clip, cx).unwrap_or(capture.bounds);
+        let (x, _) = self.local(position);
+        Some((
+            handler,
+            ClipPointer {
+                clip: capture.clip,
+                row: self
+                    .model(cx)
+                    .index_of(capture.clip.track)
+                    .unwrap_or_default(),
+                local: position - bounds.origin,
+                bounds,
+                time: self.surface.axis.t(x),
+                axis: self.surface.axis,
+            },
+        ))
+    }
+
+    /// Offer a move or release to the handler: the captured gesture's, or one over a clip
+    /// while the view has no gesture of its own. Returns the handler, the pointer and
+    /// whether the gesture is captured.
+    fn pointer_offer(
+        &self,
+        position: gpui_kit::Point<Pixels>,
+        cx: &App,
+    ) -> Option<(Rc<dyn ClipContentHandler>, ClipPointer, bool)> {
+        self.content.as_ref()?;
+        if self.capture.is_some() {
+            return self
+                .captured_pointer(position, cx)
+                .map(|(h, at)| (h, at, true));
+        }
+        if self.drag.is_some() || self.marquee.is_some() {
+            return None;
+        }
+        self.content_offer(position, cx)
+            .map(|(h, at)| (h, at, false))
     }
 
     /// Override the selection style (`None`: the theme's accent).
@@ -1097,6 +1379,13 @@ impl TracksView {
         cx: &mut App,
     ) {
         let Some(entity) = view.upgrade() else { return };
+        let offer = entity.read(cx).content_offer(e.position, cx);
+        if let Some((handler, at)) = offer
+            && handler.mouse_down(&at, e, window, cx)
+        {
+            window.prevent_default();
+            return;
+        }
         let this = entity.read(cx);
         let (x, y) = this.local(e.position);
         let Some(index) = this.layout.row_at(y + this.scroll_y) else {
@@ -1173,6 +1462,25 @@ impl TracksView {
         // Claim focus only for a clicked item in an explicitly opted-in editor.
         window.prevent_default();
         let Some(entity) = view.upgrade() else { return };
+        let offer = entity.read(cx).content_offer(e.position, cx);
+        if let Some((handler, at)) = offer
+            && handler.mouse_down(&at, e, window, cx)
+        {
+            entity.update(cx, |this, cx| {
+                this.cancel_drag();
+                // A handler set during its own press call wins over this capture.
+                if this.content.is_some() {
+                    this.capture = Some(Capture {
+                        clip: at.clip,
+                        bounds: at.bounds,
+                    });
+                }
+                if this.hover.take().is_some() {
+                    cx.notify();
+                }
+            });
+            return;
+        }
         let (select, focus) = entity.update(cx, |this, cx| {
             let (x, y) = this.local(e.position);
             if y < 0.0 {
@@ -1230,8 +1538,29 @@ impl TracksView {
         }
     }
 
-    fn mouse_move(view: &WeakEntity<Self>, e: &MouseMoveEvent, cx: &mut App) {
+    fn mouse_move(view: &WeakEntity<Self>, e: &MouseMoveEvent, window: &mut Window, cx: &mut App) {
         let Some(entity) = view.upgrade() else { return };
+        if entity.read(cx).content.is_some() {
+            if entity.read(cx).capture.is_some() && e.pressed_button != Some(MouseButton::Left) {
+                // The release never reached the body (it left the window): drop the capture.
+                entity.update(cx, |this, _| this.capture = None);
+            }
+            let offer = entity.read(cx).pointer_offer(e.position, cx);
+            if let Some((handler, at, captured)) = offer {
+                let consumed = handler.mouse_move(&at, e, window, cx);
+                if captured {
+                    return;
+                }
+                if consumed {
+                    entity.update(cx, |this, cx| {
+                        if this.hover.take().is_some() || std::mem::take(&mut this.hover_resize) {
+                            cx.notify();
+                        }
+                    });
+                    return;
+                }
+            }
+        }
         entity.update(cx, |this, cx| {
             let (x, y) = this.local(e.position);
             if let Some(m) = &mut this.marquee {
@@ -1253,6 +1582,15 @@ impl TracksView {
 
     fn mouse_up(view: &WeakEntity<Self>, e: &MouseUpEvent, window: &mut Window, cx: &mut App) {
         let Some(entity) = view.upgrade() else { return };
+        let offer = entity.read(cx).pointer_offer(e.position, cx);
+        if let Some((handler, at, captured)) = offer {
+            if captured {
+                entity.update(cx, |this, _| this.capture = None);
+            }
+            if handler.mouse_up(&at, e, window, cx) || captured {
+                return;
+            }
+        }
         let commit = entity.update(cx, |this, cx| {
             if let Some(mut m) = this.marquee.take() {
                 let (x, y) = this.local(e.position);
@@ -1557,8 +1895,8 @@ impl Render for TracksView {
                             })
                             .on_mouse_move({
                                 let view = view.clone();
-                                move |e: &MouseMoveEvent, _: &mut Window, cx: &mut App| {
-                                    Self::mouse_move(&view, e, cx)
+                                move |e: &MouseMoveEvent, window: &mut Window, cx: &mut App| {
+                                    Self::mouse_move(&view, e, window, cx)
                                 }
                             })
                             .on_mouse_up(MouseButton::Left, {
@@ -1570,7 +1908,7 @@ impl Render for TracksView {
                             .on_mouse_up_out(MouseButton::Left, {
                                 let view = view.clone();
                                 move |e, window, cx| {
-                                    if view.upgrade().is_some_and(|v| v.read(cx).marquee.is_some()) {
+                                    if view.upgrade().is_some_and(|v| { let v = v.read(cx); v.marquee.is_some() || v.capture.is_some() }) {
                                         Self::mouse_up(&view,e,window,cx);
                                     }
                                 }
@@ -1719,34 +2057,62 @@ impl Render for TracksView {
                                 let view = view.clone();
                                 let rows = rows.clone();
                                 move |b, _, window, cx| {
-                                    let Some(view) = view.upgrade() else { return };
-                                    let view = view.read(cx);
-                                    let model = view.model(cx);
-                                    let layout = &view.layout;
+                                    let Some(entity) = view.upgrade() else { return };
+                                    // Gather the painter's clips first, so it can take `&mut App`;
+                                    // the buffer is reused between paints.
+                                    let (painter, jobs_cell, mut jobs) = {
+                                        let view = entity.read(cx);
+                                        let mut jobs = view.paint_jobs.take();
+                                        jobs.clear();
+                                        if view.painter.is_some() {
+                                            let model = view.model(cx);
+                                            for row in rows.clone() {
+                                                let Some(r) = model.rows().get(row) else { continue };
+                                                if overview(&r.track, &axis) {
+                                                    continue;
+                                                }
+                                                let top = view.layout.top(row) - scroll;
+                                                let height = view.layout.height(row);
+                                                for clip in crate::visible(r.track.clips(), &axis, |c| c.start, |c| c.end()) {
+                                                    let shown = view.shown(row, clip, model);
+                                                    jobs.push(PaintJob {
+                                                        row,
+                                                        track: r.clone(),
+                                                        clip: shown,
+                                                        bounds: clip_rect(b.origin, &axis, &shown, top, height),
+                                                        selected: model.is_selected(ClipRef::new(r.id, clip.id)),
+                                                    });
+                                                }
+                                            }
+                                        }
+                                        (view.painter.clone(), view.paint_jobs.clone(), jobs)
+                                    };
                                     window.paint_layer(b, |window| {
+                                        if let Some(painter) = &painter {
+                                            for job in &jobs {
+                                                painter.paint(
+                                                    &ClipPaint {
+                                                        track: job.row,
+                                                        row: &job.track,
+                                                        clip: &job.clip,
+                                                        bounds: job.bounds,
+                                                        axis: &axis,
+                                                        selected: job.selected,
+                                                    },
+                                                    window,
+                                                    cx,
+                                                );
+                                            }
+                                        }
+                                        jobs.clear();
+                                        jobs_cell.set(std::mem::take(&mut jobs));
+                                        let view = entity.read(cx);
+                                        let model = view.model(cx);
+                                        let layout = &view.layout;
                                         for row in rows.clone() {
                                             let Some(r) = model.rows().get(row) else { continue };
                                             let top = layout.top(row) - scroll;
                                             let height = layout.height(row);
-                                            if let Some(painter) = &view.painter
-                                                && !overview(&r.track, &axis)
-                                            {
-                                                for clip in crate::visible(r.track.clips(), &axis, |c| c.start, |c| c.end()) {
-                                                    let shown = view.shown(row, clip, model);
-                                                    painter.paint(
-                                                        &ClipPaint {
-                                                            track: row,
-                                                            row: r,
-                                                            clip: &shown,
-                                                            bounds: clip_rect(b.origin, &axis, &shown, top, height),
-                                                            axis: &axis,
-                                                            selected: model.is_selected(ClipRef::new(r.id, clip.id)),
-                                                        },
-                                                        window,
-                                                        cx,
-                                                    );
-                                                }
-                                            }
                                             for clip in selection_candidates(model, r, &axis).iter().filter(|c| model.is_selected(ClipRef::new(r.id,c.id)))
                                             {
                                                 let shown = view.shown(row, clip, model);
@@ -1821,6 +2187,24 @@ mod tests {
         assert_eq!(menu_clip(&row, &axis(), 200., 3.), None);
         assert_eq!(menu_clip(&row, &axis(), 200., 36.), None);
         assert_eq!(menu_clip(&row, &axis(), 400., 20.), None);
+    }
+
+    #[test]
+    fn clip_under_gives_the_key_and_the_painted_window_rectangle() {
+        let row = TrackRow::new(7, "Keys", track()).with_height(60.);
+        let origin = gpui_kit::point(px(100.), px(50.));
+        let (at, bounds) = clip_under(&row, &axis(), origin, 20., 150., 30.).expect("in clip 1");
+        assert_eq!(at, ClipRef::new(7, row.track.clips()[0].id));
+        // Clip 1..3 s at 100 px/s, inset 4 px in a 60 px row whose top is at y 20.
+        assert_eq!(
+            bounds,
+            Bounds::new(
+                gpui_kit::point(px(200.), px(74.)),
+                gpui_kit::size(px(200.), px(52.))
+            )
+        );
+        assert_eq!(clip_under(&row, &axis(), origin, 20., 150., 2.), None);
+        assert_eq!(clip_under(&row, &axis(), origin, 20., 400., 30.), None);
     }
 
     #[test]
