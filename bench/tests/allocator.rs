@@ -1001,7 +1001,7 @@ impl guiraffe_timeline::ClipPainter for Notes {
         &self,
         clip: &guiraffe_timeline::ClipPaint<'_>,
         window: &mut gpui_kit::Window,
-        _: &gpui_kit::App,
+        _: &mut gpui_kit::App,
     ) {
         let b = clip.bounds;
         for k in 0..16 {
