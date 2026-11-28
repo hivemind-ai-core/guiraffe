@@ -24,6 +24,8 @@ pub enum Ink {
     LabelBackground,
     /// Alternating bands: a neutral that clears [`STRIPE_CONTRAST`] on the plot's surface.
     Stripe,
+    /// The theme's recessed (sunken) surface: inactive or out-of-range time.
+    Recess,
     /// A palette family at the nearest shade to the filled one that clears [`INK_CONTRAST`]
     /// on the plot's surface.
     Color(ColorName),
@@ -70,6 +72,7 @@ impl Ink {
             Self::Stripe => {
                 readable_shade(neutral, index_of(s.surface, 1), background, STRIPE_CONTRAST)
             }
+            Self::Recess => s.sunken,
             Self::Text => s.text,
             Self::Dimmed => s.dimmed,
             Self::Accent => readable_shade(theme.primary, filled, background, INK_CONTRAST),
@@ -631,6 +634,21 @@ mod tests {
             super::Ink::Rgb(Rgb::hex(0xabcdef)).resolve(&dark, Rgb::BLACK),
             Rgb::hex(0xabcdef)
         );
+    }
+
+    #[test]
+    fn recess_is_the_sunken_surface_and_separates_from_the_body() {
+        use guiraffe_core::{GuiraffeTheme, SURFACE_STEP, Scheme};
+        for scheme in [Scheme::Light, Scheme::Dark] {
+            let theme = GuiraffeTheme {
+                scheme,
+                ..Default::default()
+            };
+            let s = theme.surfaces();
+            let recess = super::Ink::Recess.resolve(&theme, s.body);
+            assert_eq!(recess, s.sunken);
+            assert!(recess.contrast(s.body) >= SURFACE_STEP, "{scheme:?}");
+        }
     }
 
     use super::*;

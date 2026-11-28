@@ -164,7 +164,7 @@ impl RenderOnce for DopeDocument {
                         DopeEvent::KeysRetimed { .. } => 0,
                         DopeEvent::SelectionChanged => 1,
                         DopeEvent::ChannelChanged { .. } => 3,
-                        DopeEvent::Seek(_) => return,
+                        DopeEvent::Seek(_) | DopeEvent::SegmentClicked { .. } => return,
                         _ => 2,
                     };
                     let Some(handler) = state.handlers[index].clone() else {
@@ -272,7 +272,7 @@ impl RenderOnce for DopeDocument {
                 }
                 if state.length != self.length {
                     state.length = self.length;
-                    sheet.pending_fit = Some((0., self.length));
+                    sheet.pending_fit = Some((0., self.length, super::FIT_MARGIN));
                     cx.notify();
                 }
                 if sheet.right_click_cycles_interp != self.right_click_cycles_interp {
