@@ -14,7 +14,7 @@ use guiraffe_components::{Text, Title};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 use guiraffe_overlays::{
     Affix, Drawer, FloatingTooltip, LoadingOverlay, OverlayHost, Spotlight, SpotlightAction,
-    SpotlightEvent, SpotlightState,
+    SpotlightDrag, SpotlightEvent, SpotlightPopover, SpotlightState,
     position::{Align as FloatAlign, FloatingOptions, Rect, Side},
     stack::Policy,
     toast::{Toast, ToastId, ToastPosition},
@@ -42,6 +42,13 @@ pub fn entries() -> Vec<Entry> {
             summary: "Keyboard-first command bar: grouped results with icons, descriptions and shortcut chips; pinned and recent items; fuzzy search. ↑↓ move, Tab jumps between groups, Enter runs, Esc closes.",
             covers: &["Spotlight", "SpotlightState"],
             demo: spotlight,
+        },
+        Entry {
+            krate: "overlays",
+            name: "Spotlight popover",
+            summary: "The command bar anchored to a button as a non-modal popover (no scrim, Escape or a press outside closes it), with rows you can drag out onto the page.",
+            covers: &["SpotlightPopover"],
+            demo: spotlight_popover,
         },
         Entry {
             krate: "overlays",
@@ -907,6 +914,85 @@ fn chip(label: &'static str, color: ColorName, cx: &App) -> gpui_kit::Div {
         .text_color(v.foreground.to_hsla())
         .text_size(px(Size::Xs.font_size()))
         .child(label)
+}
+
+/// A module browser: a button opens the command bar next to it; modules drag onto the chain.
+struct SpotlightPopoverDemo {
+    state: Entity<SpotlightState>,
+    log: Entity<EventLog>,
+}
+
+fn spotlight_popover(window: &mut Window, cx: &mut App) -> AnyView {
+    let log = EventLog::new(cx);
+    let ran = log.clone();
+    let modules = [
+        ("eq", "EQ", "Filters"),
+        ("filter", "Filter", "Filters"),
+        ("compressor", "Compressor", "Dynamics"),
+        ("limiter", "Limiter", "Dynamics"),
+        ("reverb", "Reverb", "Space"),
+        ("delay", "Delay", "Space"),
+    ];
+    let state = cx.new(|cx| {
+        SpotlightState::new(window, cx)
+            .actions(modules.iter().map(|(id, title, group)| {
+                SpotlightAction::new(*id, *title)
+                    .group(*group)
+                    .draggable(true)
+            }))
+            .placeholder("Search modules", window, cx)
+            .max_list_height(px(Size::Lg.control_height() * 5.))
+            .on_activate(move |id, _, cx| EventLog::log(&ran, format!("added {id}"), cx))
+    });
+    cx.new(|cx| {
+        cx.observe(&state, |_, _, cx| cx.notify()).detach();
+        SpotlightPopoverDemo { state, log }
+    })
+    .into()
+}
+
+impl Render for SpotlightPopoverDemo {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let s = GuiraffeTheme::global(cx).surfaces();
+        let state = self.state.clone();
+        let log = self.log.clone();
+        column([
+            example(
+                "Click the button, then type or drag a module onto the chain",
+                div()
+                    .flex()
+                    .gap(px(Size::Md.spacing()))
+                    .items_start()
+                    .child(Button::new("add-module").label("Add module…").on_click(
+                        move |_, window, cx| {
+                            let at = window.mouse_position();
+                            state.update(cx, |s, cx| s.open_at(at, window, cx));
+                        },
+                    ))
+                    .child(
+                        div()
+                            .id("device-chain")
+                            .test_support()
+                            .flex_1()
+                            .h(px(Size::Xl.control_height() * 2.))
+                            .rounded(px(Size::Sm.radius()))
+                            .border_1()
+                            .border_dashed()
+                            .border_color(s.border.to_hsla())
+                            .text_color(s.dimmed.to_hsla())
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child("Device chain: drop modules here")
+                            .on_drop(move |drag: &SpotlightDrag, _, cx| {
+                                EventLog::log(&log, format!("dropped {}", drag.id), cx)
+                            }),
+                    )
+                    .child(SpotlightPopover::new(&self.state)),
+            ),
+            example("Events", self.log.clone()),
+        ])
+    }
 }
 
 #[cfg(test)]

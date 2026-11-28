@@ -693,6 +693,42 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Imperative clipboard write. Documents use the native action and copy event.",
     ),
     (
+        "overlays::SpotlightState::open_at",
+        "Anchors the panel as a non-modal popover from Rust; documents mount the same panel inline.",
+    ),
+    (
+        "overlays::SpotlightState::close_anchored",
+        "Closes the anchored popover opened from Rust. The inline document panel has nothing to close.",
+    ),
+    (
+        "overlays::SpotlightState::anchor",
+        "Read-only popover position for Rust hosts.",
+    ),
+    (
+        "overlays::SpotlightPopover",
+        "Rust host layer for the anchored popover; documents mount the panel inline.",
+    ),
+    (
+        "overlays::SpotlightPopover::new",
+        "Rust host layer for the anchored popover; documents mount the panel inline.",
+    ),
+    (
+        "components::Tabs::event Reselected",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
+        "components::Tabs::reselect",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
+        "components::Tabs::set_reselect_events",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
+        "components::TabsOptions::field reselect_events",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
         "overlays::SpotlightState::open",
         "Opens the palette in the host window's overlay stack with focus restore. Documents mount the same panel inline.",
     ),

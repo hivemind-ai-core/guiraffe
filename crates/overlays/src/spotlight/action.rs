@@ -109,6 +109,16 @@ pub struct SpotlightAction {
     pub shortcut: Option<Shortcut>,
     /// Listed (dimmed, exposed as disabled) but skipped by navigation and never activated.
     pub disabled: bool,
+    /// Rows of draggable actions start a drag carrying a [`SpotlightDrag`]; drop targets
+    /// accept it with `.on_drop::<SpotlightDrag>(..)`.
+    pub draggable: bool,
+}
+
+/// The payload of a row dragged out of the command bar: the action's id and title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpotlightDrag {
+    pub id: SharedString,
+    pub title: SharedString,
 }
 
 impl SpotlightAction {
@@ -122,6 +132,7 @@ impl SpotlightAction {
             icon: None,
             shortcut: None,
             disabled: false,
+            draggable: false,
         }
     }
     pub fn description(mut self, value: impl Into<SharedString>) -> Self {
@@ -149,6 +160,18 @@ impl SpotlightAction {
     pub fn disabled(mut self, value: bool) -> Self {
         self.disabled = value;
         self
+    }
+    /// The row can be dragged out (a disabled action never starts a drag).
+    pub fn draggable(mut self, value: bool) -> Self {
+        self.draggable = value;
+        self
+    }
+    /// The drag payload, when this action's row can start a drag.
+    pub fn drag(&self) -> Option<SpotlightDrag> {
+        (self.draggable && !self.disabled).then(|| SpotlightDrag {
+            id: self.id.clone(),
+            title: self.title.clone(),
+        })
     }
 }
 
