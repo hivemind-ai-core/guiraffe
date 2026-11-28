@@ -26,6 +26,21 @@ EXPECTED = {
 }
 
 
+TIMING = {"mount", "p99"}
+
+
+def probe(directory, component, size):
+    report = directory / f"{component}-{size}.md"
+    subprocess.run(
+        ["target/release/examples/limits", component, "--start", str(size),
+         "--max", str(size), "--output", report], check=True,
+    )
+    row, = [line for line in report.read_text().splitlines()
+            if line.startswith(f"| {component} |")]
+    _, _, passing, failing, reason, *_ = map(str.strip, row.strip("|").split("|"))
+    return row, passing, failing, reason
+
+
 def main():
     directory = Path("target/size-sweep")
     directory.mkdir(parents=True, exist_ok=True)
@@ -35,14 +50,13 @@ def main():
         while True:
             load = " ".join(f"{value:.2f}" for value in os.getloadavg())
             print(f"{component} {size}: load averages {load}", flush=True)
-            report = directory / f"{component}-{size}.md"
-            subprocess.run(
-                ["target/release/examples/limits", component, "--start", str(size),
-                 "--max", str(size), "--output", report], check=True,
-            )
-            row, = [line for line in report.read_text().splitlines()
-                    if line.startswith(f"| {component} |")]
-            _, _, passing, failing, reason, *_ = map(str.strip, row.strip("|").split("|"))
+            row, passing, failing, reason = probe(directory, component, size)
+            # Wall-clock budgets (mount, p99) on a shared runner see one-off stalls (a cold
+            # first probe once took 669 ms at 16 nodes and 118 ms at 32). Probe a timing-only
+            # failure once more; memory budgets are never retried.
+            if failing == str(size) and set(reason.split(", ")) <= TIMING:
+                print(f"{component} {size}: retrying a timing-only miss ({reason})", flush=True)
+                row, passing, failing, reason = probe(directory, component, size)
             if reason != "size cap" or passing != str(size):
                 if failing != str(size):
                     raise ValueError(f"Invalid probe result: {row}")
