@@ -773,7 +773,38 @@ mod mounted {
             },
             elapsed,
         );
+        // The sheet holds its recalculation session and a poll task that waits on a timer;
+        // a short and a long run leave different amounts of both behind if the app is abandoned.
+        drop(sheet);
+        let cx = window.cx.clone();
+        drop(window);
+        if !crate::release(cx) {
+            return Err("the sheet app is still held after quit".into());
+        }
+        // Dropping the session cancels its detached worker, which exits once it sees that. Wait
+        // for it, so the process doesn't exit while the worker still holds part of a graph.
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while recalc_threads() > 0 {
+            if Instant::now() >= deadline {
+                return Err("the sheet recalculation thread did not exit".into());
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
         Ok(())
+    }
+
+    /// Live `sheet-recalc` threads in this process (Linux; elsewhere always 0).
+    pub(crate) fn recalc_threads() -> usize {
+        let Ok(tasks) = std::fs::read_dir("/proc/self/task") else {
+            return 0;
+        };
+        tasks
+            .flatten()
+            .filter(|task| {
+                std::fs::read_to_string(task.path().join("comm"))
+                    .is_ok_and(|name| name.trim_end() == "sheet-recalc")
+            })
+            .count()
     }
 
     pub fn code_annotations(
@@ -2406,6 +2437,26 @@ mod teardown_tests {
                 }
             }
         })?;
+        frames
+    }
+
+    #[test]
+    fn sheet_scenario_releases_its_app() -> Result<()> {
+        let mut frames = Ok(());
+        super::mounted::sheet(std::time::Instant::now(), |frame, _| {
+            // Frame 0 edits a cell, so a recalculation and its poll task are in flight.
+            for i in 0..8 {
+                frames = frame(i);
+                if frames.is_err() {
+                    break;
+                }
+            }
+        })?;
+        assert_eq!(
+            super::mounted::recalc_threads(),
+            0,
+            "the recalc thread outlived the scenario"
+        );
         frames
     }
 }
