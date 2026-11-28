@@ -143,6 +143,24 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
   `trailing` slot. Until then hosts that overflow keep their own scroll container.
 - A vertical strip has a fixed width and ellipsizes labels; it does not scroll, so a strip
   taller than its panel clips its last tabs until #19 covers vertical rows too.
+- `TabsEvent::Reselected` comes from pointer and keyboard activation only; a bus `select`
+  of the selected tab changes nothing, so it emits nothing.
+
+### Spotlight popover
+
+- The anchored popover is not in the overlay stack: it handles Escape and outside presses
+  itself, so with a modal open on top, Escape closes the topmost of the two in render order
+  rather than strictly the newest. It stays open while a row is dragged out; close it from
+  the drop handler if the host wants that.
+- `SpotlightDrag` carries the action id and title only; hosts map the id to their payload.
+
+### Drag and drop
+
+- A drag ghost re-renders the source from a closure: GPUI cannot snapshot an element, and it has
+  no transforms, so the ghost is translucent and shadowed but not scaled. Give the closure the
+  source's size if the element sizes from its parent.
+- Escape cancels a drag only after `guiraffe_dnd::init` (or a first `DragSource` drag) installed
+  the handler.
 
 ### Flow
 

@@ -225,6 +225,7 @@ impl Marquee {
 }
 
 pub struct TracksView {
+    ruler: Option<Entity<crate::TimeRuler>>,
     store: Store<TracksModel>,
     model: Selected<TracksModel>,
     layout: RowLayout,
@@ -355,6 +356,7 @@ impl TracksView {
             let mut layout = RowLayout::default();
             layout.rebuild(state.rows().iter().map(|r| r.height));
             Self {
+                ruler: None,
                 surface: crate::PlotSurface::timeline(axis, format),
                 pending_fit: state.view.is_none().then_some((0.0, length)),
                 store,
@@ -392,6 +394,16 @@ impl TracksView {
         let id = ActionBus::register(path, view, "tracks", Capabilities::SELECT, window, cx);
         view.update(cx, |v, _| v.id = Some(id));
         id
+    }
+
+    /// Replace the built-in seek strip with a loop and locator ruler on the tracks axis.
+    pub fn set_time_ruler(
+        &mut self,
+        ruler: Option<Entity<crate::TimeRuler>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.ruler = ruler;
+        cx.notify();
     }
 
     pub fn control_id(&self) -> Option<ControlId> {
@@ -664,7 +676,7 @@ impl TracksView {
         &self.surface.axis
     }
 
-    /// Snap edits to a grid (seconds); `None` disables.
+    /// Set the clip edit grid in axis units. With no explicit grid, musical time snaps to ticks.
     pub fn set_snap(&mut self, grid: Option<f64>) {
         self.snap = grid.filter(|g| g.is_finite() && *g > 0.0);
     }
@@ -672,6 +684,9 @@ impl TracksView {
     fn snapped(&self, t: f64) -> f64 {
         match self.snap {
             Some(g) => (t / g).round() * g,
+            None if matches!(self.format, TimeFormat::Musical { .. }) => {
+                crate::channels::snap_time(t, self.format)
+            }
             None => t,
         }
     }
@@ -1413,6 +1428,9 @@ impl Render for TracksView {
             }
         }
         self.surface.axis = axis;
+        if let Some(ruler) = &self.ruler {
+            ruler.update(cx, |r, cx| r.set_axis(axis, cx));
+        }
         let line = s.border.to_hsla();
         let header = self.header_column(&model, rows.clone(), line, window, cx);
         let this: &Self = self;
@@ -1487,7 +1505,7 @@ impl Render for TracksView {
                         )
                     })
                     .child(
-                        div()
+                        if let Some(ruler) = &this.ruler { div().relative().flex_1().overflow_hidden().child(ruler.clone()).into_any_element() } else { div()
                             .id("tracks-ruler")
                             .relative()
                             .flex_1()
@@ -1505,7 +1523,7 @@ impl Render for TracksView {
                                         .ok();
                                 }
                             })
-                            .child(this.surface.element(t.clone(), true, f64::from(TRACK_H), 0.)),
+                            .child(this.surface.element(t.clone(), true, f64::from(TRACK_H), 0.)).into_any_element() },
                     ),
             )
             .child(

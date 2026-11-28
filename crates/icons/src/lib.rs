@@ -15,6 +15,20 @@ use gpui_kit::{AssetSource, Result, SharedString};
 
 include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 
+/// GUIraffe's interpolation icons (Lucide has none), in Lucide's style: 24×24, 2px
+/// `currentColor` strokes, so they take the theme's ink in toolbars and menus. Use a path
+/// with `Icon::empty().path(..)` (or `Interp::icon()` in `guiraffe-timeline`).
+pub mod interp {
+    pub const HOLD: &str = "icons/interp-hold.svg";
+    pub const LINEAR: &str = "icons/interp-linear.svg";
+    pub const EASE_IN: &str = "icons/interp-ease-in.svg";
+    pub const EASE_OUT: &str = "icons/interp-ease-out.svg";
+    pub const EASE_IN_OUT: &str = "icons/interp-ease-in-out.svg";
+    pub const BEZIER: &str = "icons/interp-bezier.svg";
+    /// Every interpolation icon.
+    pub const ALL: [&str; 6] = [HOLD, LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT, BEZIER];
+}
+
 /// Lucide icons + gpui-kit's own assets.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GuiraffeAssets;
@@ -57,6 +71,17 @@ impl AssetSource for GuiraffeAssets {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interpolation_icons_are_served_and_themable() {
+        for path in interp::ALL {
+            let svg = icon(path).unwrap_or_default();
+            let svg = std::str::from_utf8(svg).unwrap_or_default();
+            assert!(svg.starts_with("<svg"), "{path}");
+            assert!(svg.contains("currentColor"), "{path} takes the theme ink");
+            assert!(svg.contains("viewBox=\"0 0 24 24\""), "{path}");
+        }
+    }
 
     #[test]
     fn icons_gpui_kit_lacks_are_served() {

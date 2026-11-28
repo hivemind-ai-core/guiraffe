@@ -60,6 +60,9 @@ pub struct TabItem {
     /// Hover text. A vertical strip shows the label when this is unset, since its labels
     /// can be ellipsized.
     pub tooltip: Option<SharedString>,
+    /// The name announced to assistive technology when it differs from the visible label
+    /// (an icon and "Ins" announced as "Instrument").
+    pub accessibility_label: Option<SharedString>,
 }
 
 impl TabItem {
@@ -72,7 +75,18 @@ impl TabItem {
             closable: false,
             disabled: false,
             tooltip: None,
+            accessibility_label: None,
         }
+    }
+
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// The accessible name: the accessibility label, else the visible label.
+    pub fn accessible_name(&self) -> &SharedString {
+        self.accessibility_label.as_ref().unwrap_or(&self.label)
     }
 
     pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
@@ -316,7 +330,17 @@ impl Event<TabsDoc> for SetSelected {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TabsEvent {
     Selected(TabId),
-    Closed { id: TabId, selected: Option<TabId> },
+    Closed {
+        id: TabId,
+        selected: Option<TabId>,
+    },
+    /// The already selected tab was activated again (click, Enter or Space). Opt in with
+    /// [`TabsOptions::reselect_events`]; a host can collapse its panel on it. Nothing in the
+    /// model changes, so it is not a bus action.
+    Reselected {
+        id: TabId,
+        source: Source,
+    },
 }
 
 /// Renders the slot after the visible tabs (the overflow hook).
@@ -406,6 +430,8 @@ pub struct TabsOptions {
     /// Width of a vertical strip; `None` is twice the tab height (64 px at Sm). Ignored
     /// for a row.
     pub strip_width: Option<f32>,
+    /// Emit [`TabsEvent::Reselected`] when the selected tab is activated again.
+    pub reselect_events: bool,
 }
 
 impl Default for TabsOptions {
@@ -416,6 +442,7 @@ impl Default for TabsOptions {
             variant: TabsVariant::Underline,
             orientation: TabsOrientation::Horizontal,
             strip_width: None,
+            reselect_events: false,
         }
     }
 }
@@ -436,6 +463,11 @@ impl TabsOptions {
     /// A vertical strip: tabs stacked top to bottom.
     pub fn vertical(self) -> Self {
         self.orientation(TabsOrientation::Vertical)
+    }
+    /// Opt in to [`TabsEvent::Reselected`].
+    pub fn reselect_events(mut self, enabled: bool) -> Self {
+        self.reselect_events = enabled;
+        self
     }
     pub fn strip_width(mut self, width: f32) -> Self {
         self.strip_width = Some(width);
@@ -489,6 +521,15 @@ fn route(
         None => {
             entity.update(cx, |tabs, cx| tabs.perform(action, cx).ok());
         }
+    }
+}
+
+/// Pointer or keyboard activation of a tab: a reselect event for the selected tab when the
+/// host opted in, otherwise a `select` action.
+fn activate(view: &WeakEntity<Tabs>, id: TabId, source: Source, window: &mut Window, cx: &mut App) {
+    let Some(entity) = view.upgrade() else { return };
+    if !entity.update(cx, |tabs, cx| tabs.reselect(id, source, cx)) {
+        route(view, TabsAction::Select(id), source, window, cx);
     }
 }
 
@@ -560,6 +601,24 @@ impl Tabs {
             self.options.variant = variant;
             cx.notify();
         }
+    }
+
+    /// Emit [`TabsEvent::Reselected`] when reselect events are on and `id` is the enabled,
+    /// selected tab. Returns whether it did (the caller then routes nothing).
+    pub fn reselect(&mut self, id: TabId, source: Source, cx: &mut Context<Self>) -> bool {
+        let doc = self.doc(cx);
+        let hit = self.options.reselect_events
+            && doc.selected == Some(id)
+            && doc.tab(id).is_some_and(|t| !t.disabled);
+        if hit {
+            cx.emit(TabsEvent::Reselected { id, source });
+        }
+        hit
+    }
+
+    /// Turn reselect events on or off (window-free host write).
+    pub fn set_reselect_events(&mut self, enabled: bool) {
+        self.options.reselect_events = enabled;
     }
 
     /// Change the orientation (window-free host write); notifies only on a change.
@@ -762,14 +821,14 @@ impl Render for Tabs {
             let select = {
                 let view = view.clone();
                 move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
-                    route(&view, TabsAction::Select(id), Source::Pointer, window, cx)
+                    activate(&view, id, Source::Pointer, window, cx)
                 }
             };
             div()
                 .id(tab_element_id(tab.id))
                 .test_support()
                 .role(Role::Tab)
-                .aria_label(tab.label.clone())
+                .aria_label(tab.accessible_name().clone())
                 .aria_selected(selected)
                 .relative()
                 .flex()
@@ -898,7 +957,12 @@ impl Render for Tabs {
                     let Some(tabs) = view.upgrade() else { return };
                     let action = tabs.update(cx, |t, cx| t.key(e, cx));
                     if let Some(action) = action {
-                        route(&view, action, Source::Keyboard, window, cx);
+                        match action {
+                            TabsAction::Select(id) => {
+                                activate(&view, id, Source::Keyboard, window, cx)
+                            }
+                            action => route(&view, action, Source::Keyboard, window, cx),
+                        }
                     }
                 }
             })

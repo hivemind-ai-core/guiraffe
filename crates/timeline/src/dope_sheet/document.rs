@@ -109,6 +109,7 @@ struct DopeDocument {
     format: TimeFormat,
     length: f64,
     editable: bool,
+    right_click_cycles_interp: bool,
     focusable: Option<bool>,
     lock_style: LockStyle,
     playhead: Option<f64>,
@@ -120,19 +121,14 @@ impl DopeDocument {
         Self {
             key: node.state_id(),
             channels: node.prop(0).clone(),
-            format: match node.prop(1).as_str() {
-                Some("frames") => {
-                    TimeFormat::Frames(node.prop(2).as_f64().unwrap_or(30.).clamp(1., 240.))
-                }
-                Some("days") => TimeFormat::Days,
-                _ => TimeFormat::Seconds,
-            },
+            format: crate::document_time_format(node, 1, 2, 8),
             length: node
                 .prop(3)
                 .as_f64()
                 .filter(|length| length.is_finite())
                 .unwrap_or(10.)
                 .max(0.001),
+            right_click_cycles_interp: node.prop(8).as_bool().unwrap_or(true),
             editable: node.prop(4).as_bool().unwrap_or(true),
             focusable: node.prop(5).as_bool(),
             lock_style: match node.prop(6).as_str() {
@@ -278,6 +274,9 @@ impl RenderOnce for DopeDocument {
                     state.length = self.length;
                     sheet.pending_fit = Some((0., self.length));
                     cx.notify();
+                }
+                if sheet.right_click_cycles_interp != self.right_click_cycles_interp {
+                    sheet.set_right_click_cycles_interp(self.right_click_cycles_interp, cx);
                 }
                 if sheet.editable != self.editable {
                     sheet.set_editable(self.editable, cx);

@@ -285,6 +285,8 @@ pub struct DopeChannel {
     pub collapsed: bool,
     pub muted: bool,
     pub locked: bool,
+    /// Host-owned key-edit lock. The channel lock button cannot release it.
+    pub key_edit_locked: bool,
     pub visible: bool,
     /// Expanded into a curve-editor lane.
     pub expanded: bool,
@@ -304,6 +306,7 @@ impl DopeChannel {
             collapsed: false,
             muted: false,
             locked: false,
+            key_edit_locked: false,
             visible: true,
             expanded: false,
         }
@@ -452,6 +455,10 @@ pub enum DopeChange {
         key: KeyRef,
         amount: f64,
     },
+    SegmentTensionChanged {
+        key: KeyRef,
+        tension: f64,
+    },
     SpanToggled {
         channel: ChannelId,
         t: f64,
@@ -502,6 +509,13 @@ pub enum DopeAction {
     SetSegmentInterp {
         key: KeyRef,
         interp: Interp,
+    },
+    /// Set the ease tension of the segment that starts at `key` (`0..=1`: 0 linear, 0.5 the
+    /// classic ease, 1 the steepest; see [`crate::ease`]). Kept on every segment, drawn on
+    /// the eased ones.
+    SetSegmentTension {
+        key: KeyRef,
+        tension: f64,
     },
     /// Bend the segment that starts at `key` (`-1..=1`; 0 is straight). Makes it Bezier.
     BendSegment {
@@ -586,7 +600,7 @@ impl DopeDoc {
             let Some(c) = at.and_then(|id| self.channel(id)) else {
                 return at.is_none();
             };
-            if c.locked {
+            if c.locked || c.key_edit_locked {
                 return false;
             }
             at = c.parent;
@@ -783,6 +797,25 @@ impl DopeDoc {
                     .key
                     .interp = interp;
                 Some(DopeChange::SegmentInterpChanged { key, interp })
+            }
+            DopeAction::SetSegmentTension { key, tension } => {
+                let c = self.channel(key.channel)?;
+                if c.kind != ChannelKind::Value
+                    || !tension.is_finite()
+                    || !self.editable(key.channel)
+                {
+                    return None;
+                }
+                let tension = tension.clamp(0.0, 1.0);
+                if c.curve.key(key.key)?.key.tension == tension {
+                    return None;
+                }
+                self.channel_mut(key.channel)?
+                    .curve
+                    .key_mut(key.key)?
+                    .key
+                    .tension = tension;
+                Some(DopeChange::SegmentTensionChanged { key, tension })
             }
             DopeAction::BendSegment { key, amount } => {
                 let c = self.channel(key.channel)?;
@@ -982,8 +1015,11 @@ pub mod action_names {
     pub const SET_KEY_VALUE: &str = "set_key_value";
     pub const SET_SEGMENT_INTERP: &str = "set_segment_interp";
     pub const BEND_SEGMENT: &str = "bend_segment";
+    /// `{channel, key, tension}`
+    pub const SET_SEGMENT_TENSION: &str = "set_segment_tension";
     pub const TOGGLE_SPAN: &str = "toggle_span";
-    /// `{channel, keys: [{time, value, interpolation, inHandle: [dt, dv], outHandle}]}`
+    /// `{channel, keys: [{time, value, interpolation, inHandle: [dt, dv], outHandle, tension}]}`
+    /// (`tension` optional, default 0.5)
     pub const SET_CURVE: &str = "set_curve";
     pub const SELECT: &str = guiraffe_core::protocol::names::SELECT;
     pub const SET_CHANNEL_FLAG: &str = "set_channel_flag";
@@ -1110,6 +1146,11 @@ impl DopeAction {
                 f.push(("amount", Value::Num(*amount)));
                 (BEND_SEGMENT, record(f))
             }
+            Self::SetSegmentTension { key, tension } => {
+                let mut f = key_fields(*key);
+                f.push(("tension", Value::Num(*tension)));
+                (SET_SEGMENT_TENSION, record(f))
+            }
             Self::ToggleSpan { channel, t } => (
                 TOGGLE_SPAN,
                 record(vec![
@@ -1135,6 +1176,7 @@ impl DopeAction {
                                         ("interpolation", Value::Str(k.interp.name().into())),
                                         ("inHandle", pair(k.in_handle)),
                                         ("outHandle", pair(k.out_handle)),
+                                        ("tension", Value::Num(k.tension)),
                                     ])
                                 })
                                 .collect(),
@@ -1195,6 +1237,10 @@ impl DopeAction {
                 key: key_ref(p)?,
                 amount: num(p, "amount")?,
             },
+            SET_SEGMENT_TENSION => Self::SetSegmentTension {
+                key: key_ref(p)?,
+                tension: num(p, "tension")?,
+            },
             TOGGLE_SPAN => Self::ToggleSpan {
                 channel: ChannelId(id(p, "channel")?),
                 t: num(p, "time")?,
@@ -1221,6 +1267,9 @@ impl DopeAction {
                             );
                             key.in_handle = pair(get(k, "inHandle"));
                             key.out_handle = pair(get(k, "outHandle"));
+                            if let Some(tension) = get(k, "tension").as_f64() {
+                                key = key.with_tension(tension);
+                            }
                             Ok(key)
                         })
                         .collect::<Result<Vec<_>, _>>()?
@@ -1285,6 +1334,12 @@ impl From<&DopeChange> for Value {
                 f.push(("amount", Value::Num(*amount)));
                 record(f)
             }
+            DopeChange::SegmentTensionChanged { key, tension } => {
+                let mut f = vec![kind("segmentTensionChanged")];
+                f.extend(key_fields(*key));
+                f.push(("tension", Value::Num(*tension)));
+                record(f)
+            }
             DopeChange::SpanToggled { channel, t, on } => record(vec![
                 kind("spanToggled"),
                 ("channel", Value::Num(channel.0 as f64)),
@@ -1316,22 +1371,30 @@ pub fn dope_store(doc: DopeDoc, undo: impl Into<HistoryLimits>, cx: &mut App) ->
         |d: &DopeDoc| Arc::clone(&d.channels),
         |d: &mut DopeDoc, channels| {
             // Keep the current view flags; undo restores content only.
-            let flags: HashMap<ChannelId, (bool, bool, bool, bool, bool)> = d
-                .channels
-                .iter()
-                .map(|c| {
-                    (
-                        c.id,
-                        (c.collapsed, c.expanded, c.muted, c.locked, c.visible),
-                    )
-                })
-                .collect();
+            let view_flags = |c: &DopeChannel| {
+                [
+                    c.collapsed,
+                    c.expanded,
+                    c.muted,
+                    c.locked,
+                    c.visible,
+                    c.key_edit_locked,
+                ]
+            };
+            let flags: HashMap<_, _> = d.channels.iter().map(|c| (c.id, view_flags(c))).collect();
             let restored = channels
                 .iter()
                 .map(|c| match flags.get(&c.id) {
-                    Some(&f) if f != (c.collapsed, c.expanded, c.muted, c.locked, c.visible) => {
+                    Some(&current) if current != view_flags(c) => {
                         let mut c = (**c).clone();
-                        (c.collapsed, c.expanded, c.muted, c.locked, c.visible) = f;
+                        [
+                            c.collapsed,
+                            c.expanded,
+                            c.muted,
+                            c.locked,
+                            c.visible,
+                            c.key_edit_locked,
+                        ] = current;
                         Arc::new(c)
                     }
                     _ => Arc::clone(c),
@@ -1381,6 +1444,17 @@ macro_rules! host_event {
         }
     };
 }
+
+host_event!(
+    /// Set a host-owned key-edit lock without emitting a user action or recording undo.
+    SetKeyEditLocked(ChannelId, bool),
+    |m, id, locked| {
+        if m.channel(id).is_some_and(|c| c.key_edit_locked != locked)
+            && let Some(c) = m.channel_mut(id) {
+            c.key_edit_locked = locked;
+        }
+    }
+);
 
 host_event!(
     /// Host write: replace the channels, diffed by id (see [`DopeDoc::set_channels`]).
@@ -1572,6 +1646,55 @@ mod tests {
     }
 
     #[test]
+    fn segment_tension_reshapes_an_eased_segment() {
+        let mut d = doc();
+        d.apply(DopeAction::SetSegmentInterp {
+            key: k(10, 1),
+            interp: Interp::EaseIn,
+        });
+        let at_half = |d: &DopeDoc| {
+            d.channel(ChannelId(10))
+                .map(|c| c.curve.value_at(1.0))
+                .unwrap_or_default()
+        };
+        let classic = at_half(&d);
+        assert_eq!(
+            d.apply(DopeAction::SetSegmentTension {
+                key: k(10, 1),
+                tension: 1.0
+            }),
+            Some(DopeChange::SegmentTensionChanged {
+                key: k(10, 1),
+                tension: 1.0
+            })
+        );
+        assert_ne!(at_half(&d), classic, "a steeper ease changes the curve");
+        assert_eq!(
+            d.apply(DopeAction::SetSegmentTension {
+                key: k(10, 1),
+                tension: 7.0
+            }),
+            None,
+            "clamped to 1: unchanged"
+        );
+        assert_eq!(
+            d.apply(DopeAction::SetSegmentTension {
+                key: k(10, 1),
+                tension: f64::NAN
+            }),
+            None
+        );
+        assert_eq!(
+            d.apply(DopeAction::SetSegmentTension {
+                key: k(30, 7),
+                tension: 0.2
+            }),
+            None,
+            "markers have no segments"
+        );
+    }
+
+    #[test]
     fn values_interpolation_and_bends_edit_one_segment() {
         let mut d = doc();
         assert_eq!(
@@ -1725,6 +1848,31 @@ mod tests {
     }
 
     #[test]
+    fn user_unlock_cannot_release_a_host_key_lock() {
+        let mut channel = value(10, &[(1, 0., 1., Interp::Linear)]);
+        channel.key_edit_locked = true;
+        channel.locked = true;
+        let mut doc = DopeDoc::new(vec![channel]);
+        let id = ChannelId(10);
+        assert!(
+            doc.apply(DopeAction::SetChannelFlag {
+                channel: id,
+                flag: ChannelFlag::Locked,
+                on: false
+            })
+            .is_some()
+        );
+        assert!(!doc.editable(id));
+        assert!(
+            doc.apply(DopeAction::SetKeyValue {
+                key: KeyRef::new(10, 1),
+                value: 2.
+            })
+            .is_none()
+        );
+    }
+
+    #[test]
     fn locks_refuse_edits_through_groups() {
         let mut d = doc();
         assert!(
@@ -1839,13 +1987,17 @@ mod tests {
                 key: k(1, 2),
                 amount: -0.5,
             },
+            DopeAction::SetSegmentTension {
+                key: k(1, 2),
+                tension: 0.8,
+            },
             DopeAction::ToggleSpan {
                 channel: ChannelId(9),
                 t: 2.0,
             },
             DopeAction::SetCurve {
                 channel: ChannelId(9),
-                keys: vec![Key::new(0.0, 1.0, Interp::EaseIn), {
+                keys: vec![Key::new(0.0, 1.0, Interp::EaseIn).with_tension(0.9), {
                     let mut k = Key::new(2.0, 3.0, Interp::Bezier);
                     k.in_handle = (-0.5, 0.25);
                     k

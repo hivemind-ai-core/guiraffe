@@ -8,7 +8,7 @@ fn main() {
     let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".into());
     let dir = Path::new(&manifest).join("assets/lucide");
     println!("cargo:rerun-if-changed={}", dir.display());
-    let mut names: Vec<String> = match std::fs::read_dir(&dir) {
+    let names: Vec<String> = match std::fs::read_dir(&dir) {
         Ok(rd) => rd
             .filter_map(|e| e.ok())
             .filter_map(|e| e.file_name().into_string().ok())
@@ -22,13 +22,31 @@ fn main() {
         names.len(),
         dir.display()
     );
-    names.sort();
+    // GUIraffe's own icons (interpolation modes, ...) sit beside Lucide's under `icons/`.
+    let own = Path::new(&manifest).join("assets/guiraffe");
+    println!("cargo:rerun-if-changed={}", own.display());
+    let mut entries: Vec<(String, std::path::PathBuf)> =
+        names.iter().map(|n| (n.clone(), dir.join(n))).collect();
+    if let Ok(rd) = std::fs::read_dir(&own) {
+        for e in rd.filter_map(|e| e.ok()) {
+            if let Ok(n) = e.file_name().into_string()
+                && n.ends_with(".svg")
+            {
+                assert!(
+                    !names.contains(&n),
+                    "guiraffe-icons: {n} would shadow the Lucide icon of the same name"
+                );
+                entries.push((n, own.join(e.file_name())));
+            }
+        }
+    }
+    entries.sort();
     let mut out = String::from("pub(crate) static ICONS: &[(&str, &[u8])] = &[\n");
-    for n in &names {
+    for (n, path) in &entries {
         let _ = writeln!(
             out,
             "    (\"icons/{n}\", include_bytes!(\"{}\")),",
-            dir.join(n).display()
+            path.display()
         );
     }
     out.push_str("];\n");

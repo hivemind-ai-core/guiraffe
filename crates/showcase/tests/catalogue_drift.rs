@@ -693,6 +693,42 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Imperative clipboard write. Documents use the native action and copy event.",
     ),
     (
+        "overlays::SpotlightState::open_at",
+        "Anchors the panel as a non-modal popover from Rust; documents mount the same panel inline.",
+    ),
+    (
+        "overlays::SpotlightState::close_anchored",
+        "Closes the anchored popover opened from Rust. The inline document panel has nothing to close.",
+    ),
+    (
+        "overlays::SpotlightState::anchor",
+        "Read-only popover position for Rust hosts.",
+    ),
+    (
+        "overlays::SpotlightPopover",
+        "Rust host layer for the anchored popover; documents mount the panel inline.",
+    ),
+    (
+        "overlays::SpotlightPopover::new",
+        "Rust host layer for the anchored popover; documents mount the panel inline.",
+    ),
+    (
+        "components::Tabs::event Reselected",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
+        "components::Tabs::reselect",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
+        "components::Tabs::set_reselect_events",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
+        "components::TabsOptions::field reselect_events",
+        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
+    ),
+    (
         "overlays::SpotlightState::open",
         "Opens the palette in the host window's overlay stack with focus restore. Documents mount the same panel inline.",
     ),
@@ -1221,6 +1257,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only selection for Rust hosts; documents receive selection-change.",
     ),
     (
+        "timeline::DopeSheet::set_row_header",
+        "Hosts build native controls for a visible channel header.",
+    ),
+    (
+        "timeline::DopeSheet::set_row_overlay",
+        "Hosts supply native row elements and live telemetry entities.",
+    ),
+    (
+        "timeline::DopeSheet::set_key_edit_locked",
+        "A Rust host protects its source-driven channel independently of the document's user lock.",
+    ),
+    (
         "timeline::DopeSheet::set_value_formatter",
         "A value formatter trait implementation is application-owned Rust code.",
     ),
@@ -1485,6 +1533,34 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "The rendered view scrolls its own rows.",
     ),
     (
+        "timeline::TimeRuler",
+        "A native ruler mounted against a host-owned store and time axis.",
+    ),
+    (
+        "timeline::TimeRuler::new",
+        "Constructs the editor with a shared ruler store.",
+    ),
+    (
+        "timeline::TimeRuler::event RulerEvent",
+        "Native source-tagged notifications for applied store edits.",
+    ),
+    (
+        "timeline::TimeRuler::register",
+        "Registers window-scoped action bus paths for the range and locators.",
+    ),
+    (
+        "timeline::TimeRuler::set_axis",
+        "Synchronizes a native editor viewport.",
+    ),
+    (
+        "timeline::TimeRuler::set_selection",
+        "Supplies the host time selection for the loop shortcut.",
+    ),
+    (
+        "timeline::TracksView::set_time_ruler",
+        "Mounts a shared native ruler entity.",
+    ),
+    (
         "timeline::TracksView::select_many",
         "Window-free host write of a selection of stable clip keys.",
     ),
@@ -1675,6 +1751,22 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "flow::FlowViewport::set_selection",
         "Native selection by id on the canvas leaf; documents select with the bus select action.",
+    ),
+    (
+        "flow::FlowState::preview",
+        "Read-only native view of the host's transient preview.",
+    ),
+    (
+        "flow::FlowState::set_preview",
+        "Native transient preview (GraphPatch) during a host drag; it never edits the document, so documents have nothing to bind.",
+    ),
+    (
+        "flow::FlowViewport::preview",
+        "Read-only native view of the host's transient preview.",
+    ),
+    (
+        "flow::FlowViewport::set_preview",
+        "Native transient preview on the canvas leaf; it never edits the document.",
     ),
     (
         "flow::FlowState::edit",
@@ -1886,6 +1978,7 @@ fn covered(surface: &str) -> bool {
                 | "KeyValueChanged"
                 | "SegmentInterpChanged"
                 | "SegmentBent"
+                | "SegmentTensionChanged"
                 | "SpanToggled"
                 | "CurveEdited",
             ) => "change",

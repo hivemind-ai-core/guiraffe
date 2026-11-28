@@ -445,3 +445,83 @@ fn vertical_tabs_light_and_dark() {
         assert_snapshot(name, &img, &cfg).unwrap_or_else(|e| panic!("{e:#}"));
     }
 }
+
+#[gpui_kit::test]
+fn reselect_is_opt_in_and_carries_its_source(cx: &mut TestAppContext) {
+    // Off by default: clicking the selected tab does nothing.
+    let m = mount(cx);
+    m.vcx.update(|w, cx| w.click(tab_element_id(TabId(1)), cx));
+    m.vcx.run_until_parked();
+    assert!(m.events.borrow().is_empty());
+
+    let m = mount_with(cx, TabsOptions::default().reselect_events(true));
+    m.vcx.update(|w, cx| w.click(tab_element_id(TabId(1)), cx));
+    m.vcx.run_until_parked();
+    assert_eq!(
+        *m.events.borrow(),
+        [TabsEvent::Reselected {
+            id: TabId(1),
+            source: Source::Pointer
+        }]
+    );
+    m.vcx.update(|window, cx| {
+        let handle = gpui_kit::Focusable::focus_handle(m.tabs.read(cx), cx);
+        handle.focus(window, cx);
+    });
+    m.vcx.simulate_keystrokes("enter");
+    assert_eq!(
+        m.events.borrow().last().copied(),
+        Some(TabsEvent::Reselected {
+            id: TabId(1),
+            source: Source::Keyboard
+        })
+    );
+    // Another tab still selects; the bus never reselects (nothing changes in the model).
+    m.vcx.update(|w, cx| w.click(tab_element_id(TabId(2)), cx));
+    m.vcx.run_until_parked();
+    assert_eq!(
+        m.events.borrow().last().copied(),
+        Some(TabsEvent::Selected(TabId(2)))
+    );
+    let before = m.events.borrow().len();
+    m.vcx.update(|window, cx| {
+        ActionBus::dispatch(
+            m.id,
+            &TabsAction::Select(TabId(2)).to_action(),
+            Source::Script,
+            window,
+            cx,
+        )
+        .ok();
+    });
+    assert_eq!(m.events.borrow().len(), before);
+    let selected = m.vcx.update(|_, cx| m.tabs.read(cx).selected(cx));
+    assert_eq!(selected, Some(TabId(2)));
+}
+
+#[gpui_kit::test]
+fn accessibility_label_names_the_tab_instead_of_its_visible_label(cx: &mut TestAppContext) {
+    let m = mount(cx);
+    let store = m.store.clone();
+    m.vcx.update(|_, cx| {
+        store.dispatch_now(
+            SetTabs(vec![
+                TabItem::new(1, "Ins")
+                    .icon(IconName::Settings)
+                    .accessibility_label("Instrument"),
+                TabItem::new(2, "Effects"),
+            ]),
+            cx,
+        )
+    });
+    m.vcx.run_until_parked();
+    let (first, second) = m.vcx.update(|w, cx| {
+        w.render_frame(cx);
+        (
+            w.find(tab_element_id(TabId(1))).label().map(str::to_owned),
+            w.find(tab_element_id(TabId(2))).label().map(str::to_owned),
+        )
+    });
+    assert_eq!(first.as_deref(), Some("Instrument"));
+    assert_eq!(second.as_deref(), Some("Effects"));
+}

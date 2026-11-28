@@ -71,6 +71,10 @@ pub enum DopeEvent {
         key: KeyRef,
         amount: f64,
     },
+    SegmentTensionChanged {
+        key: KeyRef,
+        tension: f64,
+    },
     SpanToggled {
         channel: ChannelId,
         t: f64,
@@ -102,6 +106,9 @@ impl From<DopeChange> for DopeEvent {
                 Self::SegmentInterpChanged { key, interp }
             }
             DopeChange::SegmentBent { key, amount } => Self::SegmentBent { key, amount },
+            DopeChange::SegmentTensionChanged { key, tension } => {
+                Self::SegmentTensionChanged { key, tension }
+            }
             DopeChange::SpanToggled { channel, t, on } => Self::SpanToggled { channel, t, on },
             DopeChange::CurveEdited { channel } => Self::CurveEdited { channel },
             DopeChange::SelectionChanged => Self::SelectionChanged,
@@ -152,6 +159,10 @@ struct Derived {
     tops: Vec<f64>,
 }
 
+/// Builds content for one visible channel. Return a child entity for independently
+/// updating controls or plots, or None for channels without host content.
+pub type DopeRowSlot = Rc<dyn Fn(ChannelId, &mut Window, &mut App) -> Option<gpui_kit::AnyElement>>;
+
 pub struct DopeSheet {
     store: Store<DopeDoc>,
     doc: Selected<DopeDoc>,
@@ -170,6 +181,10 @@ pub struct DopeSheet {
     focus: FocusHandle,
     lock_style: LockStyle,
     header_column: Option<Entity<HeaderColumn>>,
+    header_slot: Option<DopeRowSlot>,
+    header_extra_width: Pixels,
+    row_overlay: Option<(DopeRowSlot, Entity<SheetContent>)>,
+    right_click_cycles_interp: bool,
     header_offset: f64,
     first_header_row: usize,
     headers: Vec<ChannelHeader>,
@@ -332,7 +347,7 @@ fn derive_channel(c: &DopeChannel, parent: Option<usize>) -> Channel {
     ch.group = c.group;
     ch.collapsed = c.collapsed;
     ch.muted = c.muted;
-    ch.locked = c.locked;
+    ch.locked = c.locked || c.key_edit_locked;
     ch.visible = c.visible;
     // Value and toggle channels paint their own segments; the shape marks the mode.
     ch.decor = match c.kind {
@@ -401,6 +416,10 @@ impl DopeSheet {
                 focus: cx.focus_handle(),
                 lock_style: LockStyle::Badge,
                 header_column: None,
+                header_slot: None,
+                header_extra_width: px(0.),
+                row_overlay: None,
+                right_click_cycles_interp: true,
                 header_offset: 0.,
                 first_header_row: 0,
                 headers: Vec::new(),
@@ -552,6 +571,61 @@ impl DopeSheet {
         self.doc(cx).selection.iter().copied().collect()
     }
 
+    /// Reserve extra space after the native header controls for host content.
+    /// The callback receives a stable channel id and runs for visible headers only.
+    pub fn set_row_header(
+        &mut self,
+        width: Pixels,
+        slot: Option<DopeRowSlot>,
+        cx: &mut Context<Self>,
+    ) {
+        self.header_extra_width = if slot.is_some() {
+            width.max(px(0.))
+        } else {
+            px(0.)
+        };
+        self.header_slot = slot;
+        self.header_column = None;
+        cx.notify();
+    }
+
+    /// Overlay each visible value area with host content. A full-size canvas can
+    /// draw using its window bounds; a child view can repaint on its own telemetry.
+    pub fn set_row_overlay(&mut self, slot: Option<DopeRowSlot>, cx: &mut Context<Self>) {
+        let owner = cx.entity();
+        self.row_overlay = slot.map(|build| {
+            let content = cx.new(|cx| SheetContent {
+                owner: owner.downgrade(),
+                _subscription: cx.observe(&owner, |_, _, cx| cx.notify()),
+            });
+            (build, content)
+        });
+        cx.notify();
+    }
+
+    /// Protect a channel's keys from edits independently of the user lock button.
+    pub fn set_key_edit_locked(&mut self, id: ChannelId, locked: bool, cx: &mut Context<Self>) {
+        if self
+            .doc(cx)
+            .channel(id)
+            .is_none_or(|c| c.key_edit_locked == locked)
+        {
+            return;
+        }
+        self.store
+            .dispatch_now(crate::dope_store::SetKeyEditLocked(id, locked), cx);
+        self.drag = None;
+        self.resync(cx);
+        cx.notify();
+    }
+
+    /// Let secondary clicks bubble to the host without cycling segment interpolation.
+    /// Enabled by default; this setting only controls the built-in pointer gesture.
+    pub fn set_right_click_cycles_interp(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.right_click_cycles_interp = enabled;
+        cx.notify();
+    }
+
     /// Show or hide value segments and toggle bars (keys always show).
     pub fn set_show_segments(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.segments != on {
@@ -671,6 +745,7 @@ impl DopeSheet {
     }
     fn frame_step(&self) -> f64 {
         match self.format {
+            TimeFormat::Musical { ticks_per_beat, .. } => 1. / f64::from(ticks_per_beat.max(1)),
             TimeFormat::Frames(fps) if fps > 0. => 1. / fps,
             _ => 1.,
         }
@@ -852,6 +927,9 @@ impl DopeSheet {
 
     /// Right-click on a value segment: the next interpolation mode.
     fn segment_interp_action(&self, e: &MouseDownEvent, cx: &App) -> Option<DopeAction> {
+        if !self.right_click_cycles_interp {
+            return None;
+        }
         let (x, y) = self.local(e.position);
         let row = self.row_at(f64::from(y) + self.offset)?;
         let (_, c) = self.row_channel(row, cx)?;
@@ -884,9 +962,9 @@ impl DopeSheet {
                 // Alt on a value key edits its value instead of its time.
                 let value_key = e.modifiers.alt
                     && this.editable
-                    && this
-                        .row_channel(row, cx)
-                        .is_some_and(|(_, c)| c.kind == ChannelKind::Value);
+                    && this.row_channel(row, cx).is_some_and(|(_, c)| {
+                        c.kind == ChannelKind::Value && this.doc(cx).editable(c.id)
+                    });
                 if value_key
                     && let Some(&(index, bits)) = this.model.selected.iter().next()
                     && let Some(key) = this.key_at(index, f64::from_bits(bits), cx)
@@ -909,17 +987,19 @@ impl DopeSheet {
             let (_, c) = this.row_channel(row, cx)?;
             let kind = c.kind;
             let id = c.id;
-            if e.click_count >= 2 && kind != ChannelKind::Toggle && !c.group {
+            let editable = this.editable && this.doc(cx).editable(id);
+            if editable && e.click_count >= 2 && kind != ChannelKind::Toggle && !c.group {
                 return Some(DopeAction::InsertKey {
                     channel: id,
                     t,
                     value: None,
                 });
             }
-            if kind == ChannelKind::Toggle && !c.group {
+            if editable && kind == ChannelKind::Toggle && !c.group {
                 return Some(DopeAction::ToggleSpan { channel: id, t });
             }
-            if kind == ChannelKind::Value
+            if editable
+                && kind == ChannelKind::Value
                 && (e.modifiers.control || e.modifiers.platform)
                 && let Some(key) = Self::segment_at(c, this.surface.axis.t(x))
             {
@@ -1225,6 +1305,10 @@ impl DopeSheet {
                 }
             };
             lane.update(cx, |l, cx| {
+                let editable = self.editable && doc.editable(c.id);
+                if l.is_editable() != editable {
+                    l.set_editable(editable, cx);
+                }
                 l.set_view(
                     axis.start,
                     axis.scale,
@@ -1301,6 +1385,7 @@ impl Drive for DopeSheet {
 }
 #[derive(Clone, PartialEq)]
 struct ChannelHeader {
+    id: ChannelId,
     channel: usize,
     depth: usize,
     name: gpui_kit::SharedString,
@@ -1436,22 +1521,38 @@ impl ChannelHeader {
 }
 
 struct HeaderColumn {
+    slot: Option<DopeRowSlot>,
+    extra_width: Pixels,
     rows: Vec<ChannelHeader>,
     top: f32,
 }
 
 impl Render for HeaderColumn {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .relative()
             .size_full()
             .overflow_hidden()
             .children(self.rows.iter().map(|header| {
+                let slot = self
+                    .slot
+                    .as_ref()
+                    .and_then(|build| build(header.id, window, cx));
                 header
                     .element(cx)
+                    .children(slot.map(|child| {
+                        div()
+                            .w(self.extra_width)
+                            .h_full()
+                            .flex_none()
+                            .flex()
+                            .justify_end()
+                            .overflow_hidden()
+                            .child(child)
+                    }))
                     .absolute()
                     .top(px(self.top + header.y))
-                    .w(px(NAME_W))
+                    .w(px(NAME_W) + self.extra_width)
                     .h(px(ROW_H))
             }))
     }
@@ -1651,11 +1752,80 @@ fn uniform_tops(rows: usize) -> Vec<f64> {
     (0..=rows).map(|i| i as f64 * f64::from(ROW_H)).collect()
 }
 
+// Telemetry views are siblings of the cached native sheet. Notifying a meter
+// invalidates its ancestors, but leaves the native plot and header reusable.
+struct SheetContent {
+    owner: gpui_kit::WeakEntity<DopeSheet>,
+    _subscription: gpui_kit::Subscription,
+}
+
+impl Render for SheetContent {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let owner = self.owner.clone();
+        gpui_kit::container_query(move |size, window, cx| {
+            owner
+                .upgrade()
+                .map(|sheet| sheet.update(cx, |sheet, cx| sheet.render_at_size(size, window, cx)))
+                .unwrap_or_else(|| div().into_any_element())
+        })
+    }
+}
+
 impl Render for DopeSheet {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let editor = cx.entity();
         gpui_kit::container_query(move |size, window, cx| {
-            editor.update(cx, |editor, cx| editor.render_at_size(size, window, cx))
+            let Some((build, native)) = editor.read(cx).row_overlay.clone() else {
+                return editor.update(cx, |sheet, cx| sheet.render_at_size(size, window, cx));
+            };
+            let rail_width = px(NAME_W) + editor.read(cx).header_extra_width;
+            div()
+                .relative()
+                .size_full()
+                .child(native.cached(gpui_kit::StyleRefinement::default().size_full()))
+                .child(
+                    div()
+                        .absolute()
+                        .left(rail_width)
+                        .right_0()
+                        .top(px(RULER_H))
+                        .bottom_0()
+                        .overflow_hidden()
+                        .child(gpui_kit::container_query(move |_, window, cx| {
+                            // Native prepaint above has established the visible rows and their offset.
+                            let rows: Vec<_> = {
+                                let sheet = editor.read(cx);
+                                let top = sheet
+                                    .derived
+                                    .tops
+                                    .get(sheet.first_header_row)
+                                    .copied()
+                                    .unwrap_or(0.)
+                                    - sheet.offset;
+                                sheet
+                                    .headers
+                                    .iter()
+                                    .map(|header| (header.id, top as f32 + header.y))
+                                    .collect()
+                            };
+                            div()
+                                .relative()
+                                .size_full()
+                                .children(rows.into_iter().filter_map(|(id, y)| {
+                                    build(id, window, cx).map(|child| {
+                                        div()
+                                            .absolute()
+                                            .left_0()
+                                            .right_0()
+                                            .top(px(y))
+                                            .h(px(ROW_H))
+                                            .overflow_hidden()
+                                            .child(child)
+                                    })
+                                }))
+                        })),
+                )
+                .into_any_element()
         })
     }
 }
@@ -1676,7 +1846,8 @@ impl DopeSheet {
         let s = theme.surfaces();
         // The outer layout fixes the rail and ruler dimensions. Use the actual
         // allocation on the first frame, including inside a split or tab.
-        let w = f64::from((f32::from(size.width) - NAME_W).max(0.));
+        let header_width = px(NAME_W) + self.header_extra_width;
+        let w = f64::from(f32::from(size.width - header_width).max(0.));
         let h = f64::from((f32::from(size.height) - RULER_H).max(1.));
         if w > 0. {
             self.surface.axis.set_width(w);
@@ -1715,7 +1886,9 @@ impl DopeSheet {
         let doc = self.doc.get(cx);
         for (index, row) in rows.iter().enumerate() {
             let c = &self.model.channels[row.channel];
-            let source = doc.channels().get(row.channel);
+            let Some(source) = doc.channels().get(row.channel) else {
+                continue;
+            };
             let y = (self.derived.tops[start + index] - first_top) as f32;
             let current = self.headers.get_mut(index);
             let name = current
@@ -1725,6 +1898,7 @@ impl DopeSheet {
                 .cloned()
                 .unwrap_or_else(|| c.name.clone().into());
             let header = ChannelHeader {
+                id: source.id,
                 channel: row.channel,
                 depth: row.depth,
                 name,
@@ -1732,10 +1906,10 @@ impl DopeSheet {
                 group: c.group,
                 collapsed: c.collapsed,
                 muted: c.muted,
-                locked: c.locked,
+                locked: source.locked,
                 visible: c.visible,
-                value: source.is_some_and(|c| c.kind == ChannelKind::Value),
-                expanded: source.is_some_and(|c| c.expanded),
+                value: source.kind == ChannelKind::Value,
+                expanded: source.expanded,
                 y,
                 owner: owner.clone(),
             };
@@ -1765,6 +1939,8 @@ impl DopeSheet {
             }
             None => {
                 let column = cx.new(|_| HeaderColumn {
+                    slot: self.header_slot.clone(),
+                    extra_width: self.header_extra_width,
                     rows: header_rows().collect(),
                     top,
                 });
@@ -1842,7 +2018,13 @@ impl DopeSheet {
                     .h(px(RULER_H))
                     .flex_none()
                     .flex()
-                    .child(div().w(px(NAME_W)).flex_none().px(px(8.)).child("Channels"))
+                    .child(
+                        div()
+                            .w(header_width)
+                            .flex_none()
+                            .px(px(8.))
+                            .child("Channels"),
+                    )
                     .child(
                         div()
                             .id("dope-ruler")
@@ -1891,7 +2073,7 @@ impl DopeSheet {
                     .child(
                         column.cached(
                             gpui_kit::StyleRefinement::default()
-                                .w(px(NAME_W))
+                                .w(header_width)
                                 .flex_none()
                                 .h_full(),
                         ),

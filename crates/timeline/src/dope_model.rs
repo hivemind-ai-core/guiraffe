@@ -422,6 +422,20 @@ mod tests {
 #[cfg(test)]
 mod summary_visual_tests {
     use super::*;
+
+    #[test]
+    fn musical_moves_and_copies_land_on_ticks() {
+        let format = TimeFormat::Musical {
+            ticks_per_beat: 480,
+            beats_per_bar: 7,
+        };
+        let mut model = DopeModel::new(vec![Channel::new("Notes", vec![0.])]);
+        model.select(0, 0., false);
+        assert!(model.translate(1.2 / 480., format));
+        assert_eq!(model.channels[0].keys(), &[1. / 480.]);
+        assert!(model.duplicate(1.2 / 480., format));
+        assert_eq!(model.channels[0].keys(), &[1. / 480., 2. / 480.]);
+    }
     #[test]
     fn summaries_do_not_index_group_metadata() {
         let mut group = Channel::with_keyframes(

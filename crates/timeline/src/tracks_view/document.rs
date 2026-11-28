@@ -167,13 +167,7 @@ impl TrackDocument {
         Self {
             key: node.state_id(),
             tracks: node.prop(0).clone(),
-            format: match node.prop(1).as_str() {
-                Some("frames") => {
-                    TimeFormat::Frames(node.prop(2).as_f64().unwrap_or(30.0).clamp(1.0, 240.0))
-                }
-                Some("days") => TimeFormat::Days,
-                _ => TimeFormat::Seconds,
-            },
+            format: crate::document_time_format(node, 1, 2, 13),
             length: node.prop(3).as_f64().unwrap_or(10.0).max(1.0),
             playhead: node
                 .prop(4)

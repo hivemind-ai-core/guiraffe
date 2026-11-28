@@ -34,6 +34,93 @@ impl Render for Scene {
     }
 }
 
+struct RulerScene {
+    strips: Vec<gpui_kit::AnyView>,
+}
+impl Render for RulerScene {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .bg(GuiraffeTheme::global(cx).surfaces().body.to_hsla())
+            .flex()
+            .flex_col()
+            .gap(px(5.))
+            .children(self.strips.iter().enumerate().map(|(i, strip)| {
+                div()
+                    .h(px(if i < 3 { 24. } else { 96. }))
+                    .w_full()
+                    .child(strip.clone())
+            }))
+    }
+}
+
+#[test]
+fn musical_editors_and_loop_rulers() {
+    use guiraffe_timeline::{Axis, TimeRuler, ruler_model::*};
+    let cfg = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
+        .update_from_env();
+    for scheme in [Scheme::Light, Scheme::Dark] {
+        let mut snapshotter = Snapshotter::new()
+            .expect("snapshotter")
+            .with_setup(gpui_kit::component::init);
+        let image = snapshotter
+            .render(size(px(640.), px(300.)), move |_, cx| {
+                apply(
+                    GuiraffeTheme {
+                        scheme,
+                        ..Default::default()
+                    },
+                    cx,
+                );
+                let musical = TimeFormat::Musical {
+                    ticks_per_beat: 480,
+                    beats_per_bar: 4,
+                };
+                let mut strips = Vec::new();
+                for i in 0..3 {
+                    let mut m = RulerModel::new(
+                        0.0..16.,
+                        if i == 0 { TimeFormat::Seconds } else { musical },
+                    );
+                    if i > 0 {
+                        m.apply(RulerAction::SetRange { range: 2.0..8.0 });
+                    }
+                    if i == 2 {
+                        for (id, name, time) in [(1, "Verse", 3.), (2, "Pickup", 3.25)] {
+                            m.apply(RulerAction::AddLocator {
+                                id: LocatorId(id),
+                                name: name.into(),
+                                time,
+                            });
+                        }
+                    }
+                    let store = ruler_store(m, 5, cx);
+                    strips.push(TimeRuler::new(store, Axis::new(0., 16., 640.), cx).into());
+                }
+                let mut track = Track::default();
+                track.insert(1., 3.);
+                strips.push(TracksView::new(vec![("Bass".into(), track)], musical, 16., cx).into());
+                strips.push(
+                    DopeSheet::new(
+                        vec![Channel::new("Notes", vec![0., 3.5, 7.])],
+                        musical,
+                        16.,
+                        cx,
+                    )
+                    .into(),
+                );
+                cx.new(|_| RulerScene { strips })
+            })
+            .expect("render ruler");
+        let name = if scheme == Scheme::Light {
+            "timeline/ruler-light"
+        } else {
+            "timeline/ruler-dark"
+        };
+        assert_snapshot(name, &image, &cfg).expect("ruler snapshot");
+    }
+}
+
 fn task(id: u32, name: &str, nb: f64, d: f64, after: &[u32]) -> Task {
     Task {
         id,
