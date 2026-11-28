@@ -18,6 +18,7 @@ pub mod easing;
 pub mod layout;
 pub mod layout_elements;
 pub mod lerp;
+pub mod offset;
 pub mod presence;
 pub mod spring;
 pub mod timing;
@@ -28,6 +29,7 @@ pub use easing::Easing;
 pub use layout::{FlipList, FlipTrack, KeyedPresence, SizeTrack, keys_hash};
 pub use layout_elements::{AnimatedList, AnimatedSize, Reveal, SizeAxis, animate_size, reveal};
 pub use lerp::Lerp;
+pub use offset::{AnimatedOffset, OffsetTrack, REFLOW, animated_offset};
 pub use presence::{Presence, PresenceFrame};
 pub use spring::Spring;
 pub use timing::{LayoutMotion, MotionPrefs, MotionTokens, Timing, Transition};
@@ -46,3 +48,5 @@ mod alloc_tests;
 mod gpui_tests;
 #[cfg(test)]
 mod layout_gpui_tests;
+#[cfg(test)]
+mod offset_gpui_tests;

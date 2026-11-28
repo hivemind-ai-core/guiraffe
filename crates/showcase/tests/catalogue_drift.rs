@@ -1677,6 +1677,22 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Native selection by id on the canvas leaf; documents select with the bus select action.",
     ),
     (
+        "flow::FlowState::preview",
+        "Read-only native view of the host's transient preview.",
+    ),
+    (
+        "flow::FlowState::set_preview",
+        "Native transient preview (GraphPatch) during a host drag; it never edits the document, so documents have nothing to bind.",
+    ),
+    (
+        "flow::FlowViewport::preview",
+        "Read-only native view of the host's transient preview.",
+    ),
+    (
+        "flow::FlowViewport::set_preview",
+        "Native transient preview on the canvas leaf; it never edits the document.",
+    ),
+    (
         "flow::FlowState::edit",
         "Native API for undoable edits; documents receive the changed graph through change.",
     ),
