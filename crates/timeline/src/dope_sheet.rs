@@ -1,6 +1,8 @@
 //! Hierarchical, frame-snapped dope sheet with viewport-culling and explicit selection.
 #[path = "dope_sheet_button.rs"]
 mod button;
+#[path = "dope_sheet_orient.rs"]
+mod orient;
 #[path = "dope_sheet_strip.rs"]
 mod strip;
 use crate::plot::append_diamond;
@@ -38,6 +40,9 @@ use std::sync::Arc;
 
 /// Height of an expanded value channel's curve lane.
 pub const LANE_H: f32 = 140.;
+
+/// The margin each side of a fitted time range, as a fraction of it.
+const FIT_MARGIN: f64 = 0.03;
 
 /// A user action was applied (one per edit). Host writes to the store never emit these.
 #[derive(Debug, Clone, PartialEq)]
@@ -174,7 +179,23 @@ pub struct DopeSheet {
     format: TimeFormat,
     drag: Option<Gesture>,
     body: Rc<Cell<Bounds<Pixels>>>,
-    pending_fit: Option<(f64, f64)>,
+    /// A view to fit at the next layout: `(start, end, margin)`.
+    pending_fit: Option<(f64, f64, f64)>,
+    /// A time to bring into view after the pending fit.
+    pending_reveal: Option<f64>,
+    /// A channel row to scroll into view once the body has a height.
+    pending_row: Option<ChannelId>,
+    /// Take keyboard focus at the next frame (a window-free host request).
+    pending_focus: bool,
+    /// Page the view to keep the playhead in sight.
+    follow: bool,
+    /// The playhead follow last saw: it pages only when the playhead moves, so the user
+    /// can still pan away.
+    followed: Option<f64>,
+    /// A ruler drag is seeking.
+    scrubbing: bool,
+    /// Shade time outside the host's time bounds.
+    shade_out_of_bounds: bool,
     offset: f64,
     editable: bool,
     focusable: Option<bool>,
@@ -409,7 +430,14 @@ impl DopeSheet {
                 format,
                 drag: None,
                 body: Rc::default(),
-                pending_fit: Some((0., length.max(1e-3))),
+                pending_fit: Some((0., length.max(1e-3), FIT_MARGIN)),
+                pending_reveal: None,
+                pending_row: None,
+                pending_focus: false,
+                follow: false,
+                followed: None,
+                scrubbing: false,
+                shade_out_of_bounds: true,
                 offset: 0.,
                 editable: true,
                 focusable: None,
@@ -743,6 +771,106 @@ impl DopeSheet {
     pub fn playhead(&self, cx: &App) -> f64 {
         self.doc(cx).playhead
     }
+
+    /// Show `start..end` across the body (no margin). Before the first layout it replaces
+    /// the initial fit. Ignored unless both are finite and `end > start`.
+    pub fn set_view(&mut self, start: f64, end: f64, cx: &mut Context<Self>) {
+        if !(start.is_finite() && end.is_finite() && end > start) {
+            return;
+        }
+        self.pending_reveal = None;
+        if self.pending_fit.is_some() {
+            self.pending_fit = Some((start, end, 0.));
+        } else {
+            self.surface.fit(start, end, 0.);
+        }
+        cx.notify();
+    }
+
+    /// Pan (without zooming) so `t` shows, centred; nothing happens when it already shows.
+    pub fn scroll_to_time(&mut self, t: f64, cx: &mut Context<Self>) {
+        if self.pending_fit.is_some() {
+            self.pending_reveal = Some(t);
+            cx.notify();
+        } else if let Some(start) = orient::reveal_start(&self.surface.axis, t) {
+            self.surface.axis.start = start;
+            cx.notify();
+        }
+    }
+
+    /// Follow the playhead: when it leaves the view (playback or a host seek), the view
+    /// pages so it starts at the playhead. Paused while a pointer gesture runs. Off by
+    /// default.
+    pub fn set_follow_playhead(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.follow != on {
+            self.follow = on;
+            self.followed = None;
+            cx.notify();
+        }
+    }
+
+    pub fn follow_playhead(&self) -> bool {
+        self.follow
+    }
+
+    /// Bring `channel`'s row into view: expand the groups above it, scroll the least to
+    /// show it and put the keyboard cursor on it. A host write: no [`DopeEvent`]. Returns
+    /// whether the channel exists.
+    pub fn scroll_to_row(&mut self, channel: ChannelId, cx: &mut Context<Self>) -> bool {
+        if self.doc(cx).channel(channel).is_none() {
+            return false;
+        }
+        self.store
+            .dispatch_now(crate::dope_store::RevealChannel(channel), cx);
+        self.sync(cx);
+        if let Some(row) = self.row_of(channel, cx) {
+            self.cursor_row = row;
+            if self.body_height() > 0. {
+                self.scroll_row_into_view(row, self.body_height());
+            } else {
+                self.pending_row = Some(channel);
+            }
+        }
+        cx.notify();
+        true
+    }
+
+    /// [`DopeSheet::scroll_to_row`], then take keyboard focus at the next frame (no window
+    /// needed), so the keyboard map acts on the row.
+    pub fn focus_channel(&mut self, channel: ChannelId, cx: &mut Context<Self>) -> bool {
+        let found = self.scroll_to_row(channel, cx);
+        if found {
+            self.pending_focus = true;
+        }
+        found
+    }
+
+    /// The display row showing `channel`.
+    fn row_of(&self, channel: ChannelId, cx: &App) -> Option<usize> {
+        let index = self.doc(cx).index_of(channel)?;
+        self.model.rows().iter().position(|r| r.channel == index)
+    }
+
+    /// Limit keys to `bounds` (such as a clip's `0..=length`): insert, toggle, retime,
+    /// duplicate and curve edits clamp into it, including drag previews. A host write; see
+    /// [`crate::dope_store::SetTimeBounds`].
+    pub fn set_time_bounds(&mut self, bounds: Option<(f64, f64)>, cx: &mut Context<Self>) {
+        self.store
+            .dispatch_now(crate::dope_store::SetTimeBounds(bounds), cx);
+        cx.notify();
+    }
+
+    pub fn time_bounds(&self, cx: &App) -> Option<(f64, f64)> {
+        self.doc(cx).time_bounds()
+    }
+
+    /// Shade time outside the time bounds with the theme's recess ink (on by default).
+    pub fn set_out_of_bounds_shade(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.shade_out_of_bounds != on {
+            self.shade_out_of_bounds = on;
+            cx.notify();
+        }
+    }
     fn frame_step(&self) -> f64 {
         match self.format {
             TimeFormat::Musical { ticks_per_beat, .. } => 1. / f64::from(ticks_per_beat.max(1)),
@@ -835,8 +963,11 @@ impl DopeSheet {
         if !self.editable {
             return;
         }
-        let step = snap_time(self.surface.axis.t(x) - last, self.format);
-        if self.model.translate(step, self.format) {
+        // Measured from where the drag started, within the host's time bounds.
+        let origin = last - delta;
+        let total = snap_time(self.surface.axis.t(x) - origin, self.format);
+        let step = self.doc(cx).clamp_delta(&keys, total) - delta;
+        if step != 0. && self.model.translate(step, self.format) {
             self.drag = Some(Gesture::Keys {
                 last: last + step,
                 keys,
@@ -881,6 +1012,12 @@ impl DopeSheet {
             f64::from(f32::from(p.x - b.origin.x)),
             f32::from(p.y - b.origin.y),
         )
+    }
+    /// The snapped, non-negative time under a window point, its x held inside the plot.
+    fn ruler_time(&self, p: gpui_kit::Point<Pixels>) -> f64 {
+        let (x, _) = self.local(p);
+        let x = x.clamp(0., self.surface.axis.width);
+        snap_time(self.surface.axis.t(x), self.format).max(0.)
     }
     /// The row at body-local content y (offset applied), by the row tops.
     fn row_at(&self, content_y: f64) -> Option<usize> {
@@ -949,6 +1086,8 @@ impl DopeSheet {
     ) {
         let Some(sheet) = view.upgrade() else { return };
         let action = sheet.update(cx, |this, cx| {
+            // A ruler release the scrub capture missed.
+            this.scrubbing = false;
             let (x, y) = this.local(e.position);
             let content = f64::from(y) + this.offset;
             let Some(row) = this.row_at(content) else {
@@ -1127,7 +1266,7 @@ impl DopeSheet {
                 };
                 if next != self.cursor_row {
                     self.cursor_row = next;
-                    self.scroll_to_row(next);
+                    self.scroll_row_into_view(next, self.body_height());
                     cx.notify();
                 }
                 vec![]
@@ -1189,23 +1328,26 @@ impl DopeSheet {
         }
     }
 
-    fn scroll_to_row(&mut self, row: usize) {
-        let (Some(top), Some(bottom)) =
+    fn scroll_row_into_view(&mut self, row: usize, height: f64) {
+        if let (Some(top), Some(bottom)) =
             (self.derived.tops.get(row), self.derived.tops.get(row + 1))
-        else {
-            return;
-        };
-        let h = f64::from(f32::from(self.body.get().size.height)).max(1.);
-        if *top < self.offset {
-            self.offset = *top;
-        } else if *bottom > self.offset + h {
-            self.offset = bottom - h;
+        {
+            self.offset = orient::scroll_into_view(self.offset, *top, *bottom, height);
         }
+    }
+
+    fn body_height(&self) -> f64 {
+        f64::from(f32::from(self.body.get().size.height))
     }
 
     /// The row the keyboard acts on.
     pub fn cursor_row(&self) -> usize {
         self.cursor_row
+    }
+
+    /// The vertical scroll: how far the first content row sits above the body's top.
+    pub fn offset(&self) -> f64 {
+        self.offset
     }
 
     /// The live value while Alt-dragging a key, or the bend amount, formatted.
@@ -1851,9 +1993,38 @@ impl DopeSheet {
         let h = f64::from((f32::from(size.height) - RULER_H).max(1.));
         if w > 0. {
             self.surface.axis.set_width(w);
-            if let Some((a, b)) = self.pending_fit.take() {
-                self.surface.fit(a, b, 0.03);
+            if let Some((a, b, margin)) = self.pending_fit.take() {
+                self.surface.fit(a, b, margin);
             }
+            if let Some(start) = self
+                .pending_reveal
+                .take()
+                .and_then(|t| orient::reveal_start(&self.surface.axis, t))
+            {
+                self.surface.axis.start = start;
+            }
+            let playhead = self.doc.get(cx).playhead;
+            if self.follow
+                && self.followed != Some(playhead)
+                && self.drag.is_none()
+                && !self.scrubbing
+            {
+                self.followed = Some(playhead);
+                if let Some(start) = orient::follow_start(&self.surface.axis, playhead) {
+                    self.surface.axis.start = start;
+                }
+            }
+        }
+        if let Some(row) = self
+            .pending_row
+            .take()
+            .and_then(|channel| self.row_of(channel, cx))
+        {
+            self.scroll_row_into_view(row, h);
+        }
+        if std::mem::take(&mut self.pending_focus) {
+            let focus = self.focus.clone();
+            window.defer(cx, move |window, cx| window.focus(&focus, cx));
         }
         let total = self.derived.tops.last().copied().unwrap_or(0.);
         self.offset = self.offset.clamp(0., (total - h).max(0.));
@@ -1955,6 +2126,19 @@ impl DopeSheet {
                 rows: self.model.rows().len(),
             },
         );
+        if self.shade_out_of_bounds
+            && let Some((lo, hi)) = self.doc.get(cx).time_bounds()
+        {
+            // Far enough past any view; the layer clips to the plot.
+            let far = 1e12;
+            background.insert_layer(
+                1,
+                crate::plot::BackgroundBands {
+                    intervals: Rc::from([(lo - far, lo), (hi, hi + far)]),
+                    ink: crate::plot::Ink::Recess,
+                },
+            );
+        }
         let mut foreground = PlotSurface::new(self.surface.axis);
         foreground.add_layer(Playhead {
             time: self.doc.get(cx).playhead,
@@ -1999,7 +2183,8 @@ impl DopeSheet {
             .bg(s.body.to_hsla())
             .text_color(s.text.to_hsla())
             .text_size(px(12.))
-            .when(tab, |el| {
+            // Bound whenever the sheet has focus, a tab stop or not (a host may focus it).
+            .map(|el| {
                 let view = owner.clone();
                 el.key_context("TimelineDope").on_key_down(
                     move |e: &gpui_kit::KeyDownEvent, window: &mut Window, cx: &mut App| {
@@ -2047,11 +2232,12 @@ impl DopeSheet {
                                 let view = owner.clone();
                                 move |e: &MouseDownEvent, window: &mut Window, cx: &mut App| {
                                     let Some(sheet) = view.upgrade() else { return };
-                                    let t = {
-                                        let this = sheet.read(cx);
-                                        let (x, _) = this.local(e.position);
-                                        snap_time(this.surface.axis.t(x), this.format).max(0.)
-                                    };
+                                    // Held, a drag scrubs (see `scrub_capture`).
+                                    let t = sheet.update(cx, |this, cx| {
+                                        this.scrubbing = true;
+                                        cx.notify();
+                                        this.ruler_time(e.position)
+                                    });
                                     route(
                                         &view,
                                         DopeAction::Seek(t),
@@ -2061,7 +2247,16 @@ impl DopeSheet {
                                         cx,
                                     );
                                 }
-                            }),
+                            })
+                            .on_mouse_up(
+                                MouseButton::Left,
+                                cx.listener(|this, _: &gpui_kit::MouseUpEvent, _, cx| {
+                                    if this.scrubbing {
+                                        this.scrubbing = false;
+                                        cx.notify();
+                                    }
+                                }),
+                            ),
                     ),
             )
             .child(
@@ -2189,10 +2384,64 @@ impl DopeSheet {
                             .children(readout)
                             .child(foreground.element(theme, false, f64::from(ROW_H), self.offset)),
                     ),
-            );
+            )
+            .when(self.scrubbing, |el| el.child(scrub_capture(owner.clone())));
         guiraffe_core::focus_ring(root, focus_visible, px(0.), ring).into_any_element()
     }
 }
+/// While the ruler is held: every pointer move in the window seeks (one bus `seek` per new
+/// time), and the release ends the scrub.
+fn scrub_capture(owner: gpui_kit::WeakEntity<DopeSheet>) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |_, _, window, _| {
+            let view = owner.clone();
+            window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
+                if phase != gpui_kit::DispatchPhase::Capture
+                    || e.pressed_button != Some(MouseButton::Left)
+                {
+                    return;
+                }
+                let Some(sheet) = view.upgrade() else { return };
+                let (t, scrubbing, playhead) = {
+                    let this = sheet.read(cx);
+                    (
+                        this.ruler_time(e.position),
+                        this.scrubbing,
+                        this.doc(cx).playhead,
+                    )
+                };
+                if scrubbing && t != playhead {
+                    route(
+                        &view,
+                        DopeAction::Seek(t),
+                        Source::Pointer,
+                        false,
+                        window,
+                        cx,
+                    );
+                }
+            });
+            let view = owner.clone();
+            window.on_mouse_event(move |_: &gpui_kit::MouseUpEvent, phase, _, cx| {
+                if phase != gpui_kit::DispatchPhase::Capture {
+                    return;
+                }
+                if let Some(sheet) = view.upgrade()
+                    && sheet.read(cx).scrubbing
+                {
+                    sheet.update(cx, |this, cx| {
+                        this.scrubbing = false;
+                        cx.notify();
+                    });
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_full()
+}
+
 /// Value segments (a mini-curve, or a bar for Constant), toggle on-bars and the keyboard row
 /// cursor, under the keys. Quads only: nothing allocates per frame.
 fn segment_canvas(

@@ -399,6 +399,8 @@ pub struct DopeDoc {
     pub playhead: f64,
     /// The highest key id in use, so inserted keys get fresh ids.
     next_key: u64,
+    /// The host's time range for keys (see [`SetTimeBounds`]).
+    time_bounds: Option<(f64, f64)>,
 }
 
 impl PartialEq for DopeDoc {
@@ -414,6 +416,7 @@ impl PartialEq for DopeDoc {
             && (Arc::ptr_eq(&self.selection, &other.selection) || self.selection == other.selection)
             && self.playhead == other.playhead
             && self.next_key == other.next_key
+            && self.time_bounds == other.time_bounds
     }
 }
 
@@ -565,6 +568,7 @@ impl DopeDoc {
             selection: Arc::default(),
             playhead: 0.0,
             next_key: 0,
+            time_bounds: None,
         };
         doc.set_channels(channels);
         doc
@@ -606,6 +610,77 @@ impl DopeDoc {
             at = c.parent;
         }
         false
+    }
+
+    /// The host's time range for keys, if any (see [`SetTimeBounds`]).
+    pub fn time_bounds(&self) -> Option<(f64, f64)> {
+        self.time_bounds
+    }
+
+    /// Set the time range keys may occupy: insert, toggle, retime, duplicate and curve
+    /// edits clamp into it. `None` (or a range that isn't finite) removes it; a reversed
+    /// range is swapped. Returns whether it changed.
+    pub fn set_time_bounds(&mut self, bounds: Option<(f64, f64)>) -> bool {
+        let bounds = bounds
+            .filter(|(a, b)| a.is_finite() && b.is_finite())
+            .map(|(a, b)| if a <= b { (a, b) } else { (b, a) });
+        let changed = self.time_bounds != bounds;
+        self.time_bounds = bounds;
+        changed
+    }
+
+    /// `t` clamped into the time bounds (unchanged without bounds).
+    pub fn clamp_time(&self, t: f64) -> f64 {
+        match self.time_bounds {
+            Some((lo, hi)) => t.clamp(lo, hi),
+            None => t,
+        }
+    }
+
+    /// `delta` limited so every key in `keys` stays inside the time bounds, keeping their
+    /// relative timing. 0 when the keys span more than the bounds.
+    pub fn clamp_delta(&self, keys: &[KeyRef], delta: f64) -> f64 {
+        let Some((lo, hi)) = self.time_bounds else {
+            return delta;
+        };
+        let mut span: Option<(f64, f64)> = None;
+        for k in keys {
+            if let Some(key) = self.key(*k) {
+                let t = key.key.t;
+                span = Some(span.map_or((t, t), |(a, b)| (a.min(t), b.max(t))));
+            }
+        }
+        let Some((first, last)) = span else {
+            return delta;
+        };
+        let (min, max) = (lo - first, hi - last);
+        if min > max {
+            0.0
+        } else {
+            delta.clamp(min, max)
+        }
+    }
+
+    /// Expand every collapsed group above `id`, so its row shows. Returns whether any
+    /// group changed.
+    pub fn reveal(&mut self, id: ChannelId) -> bool {
+        let mut groups = Vec::new();
+        let mut at = self.channel(id).and_then(|c| c.parent);
+        for _ in 0..self.channels.len() {
+            let Some(c) = at.and_then(|p| self.channel(p)) else {
+                break;
+            };
+            if c.collapsed {
+                groups.push(c.id);
+            }
+            at = c.parent;
+        }
+        for g in &groups {
+            if let Some(c) = self.channel_mut(*g) {
+                c.collapsed = false;
+            }
+        }
+        !groups.is_empty()
     }
 
     /// Replace the channels, diffing by [`ChannelId`]: an unchanged channel keeps its
@@ -673,6 +748,7 @@ impl DopeDoc {
     pub fn apply(&mut self, action: DopeAction) -> Option<DopeChange> {
         match action {
             DopeAction::InsertKey { channel, t, value } => {
+                let t = self.clamp_time(t);
                 let c = self.channel(channel).filter(|c| !c.group)?;
                 if !t.is_finite()
                     || t < 0.0
@@ -726,6 +802,7 @@ impl DopeDoc {
             }
             DopeAction::RetimeKeys { keys, delta } => {
                 let keys = self.movable(keys);
+                let delta = self.clamp_delta(&keys, delta);
                 let moves = self.check_moves(&keys, delta)?;
                 for (k, to) in moves {
                     let c = self.channel_mut(k.channel)?;
@@ -740,6 +817,7 @@ impl DopeDoc {
             }
             DopeAction::DuplicateKeys { keys, delta } => {
                 let keys = self.movable(keys);
+                let delta = self.clamp_delta(&keys, delta);
                 let moves = self.check_moves(&keys, delta)?;
                 // Copies may not land on the originals either.
                 if moves.iter().any(|(k, to)| {
@@ -843,6 +921,7 @@ impl DopeDoc {
                 Some(DopeChange::SegmentBent { key, amount })
             }
             DopeAction::ToggleSpan { channel, t } => {
+                let t = self.clamp_time(t);
                 let c = self.channel(channel)?;
                 if c.kind != ChannelKind::Toggle
                     || !t.is_finite()
@@ -891,6 +970,7 @@ impl DopeDoc {
                         return None;
                     }
                     key.v = bounds.clamp(key.v);
+                    key.t = self.clamp_time(key.t);
                     let reuse = old
                         .iter()
                         .find(|k| k.key.t == key.t && !used.contains(&k.id))
@@ -1469,6 +1549,17 @@ host_event!(
     }
 );
 host_event!(
+    /// Host write: the time range keys may occupy, such as a clip's `0..=length` (see
+    /// [`DopeDoc::set_time_bounds`]). Keys already outside it stay where they are.
+    SetTimeBounds(Option<(f64, f64)>),
+    |m, bounds| m.set_time_bounds(bounds)
+);
+host_event!(
+    /// Host write: expand the groups above a channel so its row shows.
+    RevealChannel(ChannelId),
+    |m, id| m.reveal(id)
+);
+host_event!(
     /// Host write: the selection (keys that don't exist are dropped).
     SetDopeSelection(Vec<KeyRef>),
     |m, keys| {
@@ -2029,5 +2120,92 @@ mod tests {
             .write(0.5, &mut out);
         assert_eq!(out, "50 %");
         assert_eq!(out.capacity(), capacity);
+    }
+
+    #[test]
+    fn time_bounds_clamp_inserts_moves_copies_and_curves() {
+        let mut d = doc();
+        assert!(
+            d.set_time_bounds(Some((5.0, 0.5))),
+            "a reversed range is swapped"
+        );
+        assert_eq!(d.time_bounds(), Some((0.5, 5.0)));
+        assert!(!d.set_time_bounds(Some((0.5, 5.0))));
+        // Insert past the end lands on the end.
+        let Some(DopeChange::KeyInserted { t, .. }) = d.apply(DopeAction::InsertKey {
+            channel: ChannelId(30),
+            t: 9.0,
+            value: None,
+        }) else {
+            panic!("insert");
+        };
+        assert_eq!(t, 5.0);
+        // Moving keys 2 (t 2) and 3 (t 4) by +3 stops when key 3 reaches the end.
+        assert_eq!(
+            d.apply(DopeAction::RetimeKeys {
+                keys: vec![k(10, 2), k(10, 3)],
+                delta: 3.0,
+            }),
+            Some(DopeChange::KeysRetimed {
+                keys: vec![k(10, 2), k(10, 3)],
+                delta: 1.0,
+            })
+        );
+        // Copies of the marker (t 0.5) can't go earlier than the start.
+        assert_eq!(
+            d.apply(DopeAction::DuplicateKeys {
+                keys: vec![k(30, 7)],
+                delta: -0.25,
+            }),
+            None,
+            "clamped to 0: the copy would land on the original"
+        );
+        // A key already outside the bounds pins the span: no valid delta.
+        assert_eq!(d.clamp_delta(&[k(10, 1), k(10, 3)], 1.0), 0.0);
+        // A curve edit clamps its key times.
+        assert!(
+            d.apply(DopeAction::SetCurve {
+                channel: ChannelId(10),
+                keys: vec![
+                    Key::new(-1.0, 1.0, Interp::Linear),
+                    Key::new(2.0, 2.0, Interp::Linear),
+                    Key::new(8.0, 3.0, Interp::Linear),
+                ],
+            })
+            .is_some()
+        );
+        let times: Vec<f64> = d
+            .channel(ChannelId(10))
+            .map(|c| c.curve.keys().iter().map(|k| k.key.t).collect())
+            .unwrap_or_default();
+        assert_eq!(times, [0.5, 2.0, 5.0]);
+        assert!(d.set_time_bounds(None));
+        assert!(
+            !d.set_time_bounds(Some((f64::NAN, 1.0))),
+            "not finite: none"
+        );
+    }
+
+    #[test]
+    fn reveal_expands_every_collapsed_group_above_a_channel() {
+        let mut d = DopeDoc::new(vec![
+            DopeChannel::group(1, "Outer"),
+            DopeChannel::group(2, "Inner").with_parent(1),
+            DopeChannel::keys(3, "Leaf", vec![]).with_parent(2),
+        ]);
+        for id in [1, 2] {
+            d.apply(DopeAction::SetChannelFlag {
+                channel: ChannelId(id),
+                flag: ChannelFlag::Collapsed,
+                on: true,
+            });
+        }
+        assert!(d.reveal(ChannelId(3)));
+        assert!(
+            d.channels().iter().all(|c| !c.collapsed),
+            "both groups open"
+        );
+        assert!(!d.reveal(ChannelId(3)), "nothing left to expand");
+        assert!(!d.reveal(ChannelId(99)));
     }
 }

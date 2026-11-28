@@ -1297,6 +1297,46 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Rust hosts observe seeks; documents set the playhead prop.",
     ),
     (
+        "timeline::DopeSheet::set_view",
+        "A Rust host pans and zooms the native view; documents supply the length.",
+    ),
+    (
+        "timeline::DopeSheet::scroll_to_time",
+        "A Rust host pans the native view to a time.",
+    ),
+    (
+        "timeline::DopeSheet::set_follow_playhead",
+        "A Rust host display option tied to its transport.",
+    ),
+    (
+        "timeline::DopeSheet::follow_playhead",
+        "Read-only display option for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::scroll_to_row",
+        "A Rust host request that reveals a channel row; no document state.",
+    ),
+    (
+        "timeline::DopeSheet::focus_channel",
+        "A Rust host request that reveals and focuses a channel row.",
+    ),
+    (
+        "timeline::DopeSheet::set_time_bounds",
+        "Host write for a Rust host's clip range; documents set the length.",
+    ),
+    (
+        "timeline::DopeSheet::time_bounds",
+        "Read-only clip range for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::set_out_of_bounds_shade",
+        "A Rust host display option for its time bounds.",
+    ),
+    (
+        "timeline::DopeSheet::offset",
+        "Read-only scroll offset for Rust host overlays.",
+    ),
+    (
         "timeline::BarCurveView::draw_to",
         "Native pointer gesture. Documents supply bar values and receive indexed changes.",
     ),

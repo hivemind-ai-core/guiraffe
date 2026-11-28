@@ -272,7 +272,7 @@ impl RenderOnce for DopeDocument {
                 }
                 if state.length != self.length {
                     state.length = self.length;
-                    sheet.pending_fit = Some((0., self.length));
+                    sheet.pending_fit = Some((0., self.length, super::FIT_MARGIN));
                     cx.notify();
                 }
                 if sheet.right_click_cycles_interp != self.right_click_cycles_interp {
