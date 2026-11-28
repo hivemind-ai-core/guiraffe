@@ -4,6 +4,14 @@
 
 ### Added
 
+- SegmentedControl item features (#205): `SegmentedItem` segments with an icon (any `IconNamed`;
+  icon only or icon plus label), a tooltip and a disabled flag; `&str`, `String` and
+  `SharedString` still convert into text segments. An optional no-selection state for mixed
+  selections (`set_selection(None)`, `selection()`) hides the indicator; ←/→ then start at the
+  last/first enabled segment. Disabled segments refuse pointer, menu and bus selection
+  (`ActionError::Disabled`) and the keyboard skips them; `set_item_disabled` is a window-free
+  host write. All overflow modes keep working. `items()` now returns `&[SegmentedItem]`.
+
 - `MeterBank` cells (#200): `MeterBank::cells` gives `MeterCells`, whose `cell(index)` is an
   element the host places in its own containers (mixer strips, track header rows). The bank's
   one view still paints every meter per frame, where its cell was drawn; the hosts are not

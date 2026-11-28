@@ -997,24 +997,58 @@ fn segmented(window: &mut Window, cx: &mut App) -> AnyView {
             Knob::size(),
             Knob::toggle("Full width"),
             Knob::toggle("Disabled"),
+            Knob::toggle("Mixed (no selection)"),
+            Knob::toggle("Erase disabled"),
         ],
         |_, cx| {
             let control = SegmentedControl::new(["Preview", "Code", "Export"], cx);
+            // Icon segments: icon only with a shortcut tooltip, icon plus label, disabled.
+            let tools = SegmentedControl::new(
+                [
+                    SegmentedItem::new("Select")
+                        .icon(IconName::MousePointer)
+                        .icon_only()
+                        .tooltip("Select (V)"),
+                    SegmentedItem::new("Draw")
+                        .icon(IconName::Pencil)
+                        .icon_only()
+                        .tooltip("Draw (P)"),
+                    SegmentedItem::new("Erase")
+                        .icon(IconName::Eraser)
+                        .icon_only()
+                        .tooltip("Erase (E)"),
+                    SegmentedItem::new("Linear").icon(IconName::Spline),
+                ],
+                cx,
+            );
             let log = EventLog::new(cx);
             EventLog::watch::<SegmentedEvent, _>(&log, &control, cx);
-            (control, log)
+            EventLog::watch::<SegmentedEvent, _>(&log, &tools, cx);
+            (control, tools, log)
         },
-        |(control, _), v, cx| {
+        |(control, tools, _), v, cx| {
             let (size, full, disabled) = (v.size(0), v.on(1), v.on(2));
-            control.update(cx, |c, cx| {
-                c.set_size(Some(size), cx);
-                c.set_full_width(full, cx);
-                c.set_disabled(disabled, cx);
+            let (mixed, erase_off) = (v.on(3), v.on(4));
+            for c in [control, tools] {
+                c.update(cx, |c, cx| {
+                    c.set_size(Some(size), cx);
+                    c.set_full_width(full, cx);
+                    c.set_disabled(disabled, cx);
+                });
+            }
+            tools.update(cx, |c, cx| {
+                c.set_item_disabled(2, erase_off, cx);
+                if mixed {
+                    c.set_selection(None, cx);
+                } else if c.selection().is_none() {
+                    c.set_selection(Some(0), cx);
+                }
             });
         },
-        |(control, log), _, _, _| {
+        |(control, tools, log), _, _, _| {
             column([
                 div().w(px(420.)).child(control.clone()).into_any_element(),
+                example("Icon segments", div().w(px(420.)).child(tools.clone())),
                 example("Events", log.clone()),
             ])
         },

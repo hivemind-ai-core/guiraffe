@@ -6,6 +6,12 @@
 //! [`SegmentedControl::set_focusable`], and then ←/→/Home/End move the selection and a
 //! focus-visible ring is drawn. AccessKit: `RadioGroup` of `RadioButton`s with selected state.
 //!
+//! Items ([`SegmentedItem`]): a label, optionally an icon beside it or instead of it, a
+//! tooltip and a disabled flag. The label is always the accessible name. The selection is
+//! optional ([`SegmentedControl::set_selection`] with `None`, for a mixed selection): then no
+//! indicator is drawn, and ←/→ start at the last/first enabled segment. Disabled segments
+//! can't be selected and the keyboard skips them.
+//!
 //! Overflow ([`SegmentedControl::set_overflow`]): when the segments are wider than the space
 //! given, [`SegmentedOverflow::Clip`] (the default, 0.2's look) clips them at the control's
 //! bounds, `Scroll` scrolls them with edge fades and arrows, `Wrap` wraps them onto more
@@ -27,9 +33,10 @@ use gpui_kit::{
     KeyBinding, MouseButton, ParentElement, Pixels, Render, Role, ScrollHandle, SharedString,
     TestSupportExt, TextRun, WeakEntity, Window, actions, canvas,
     component::{
-        IconName, Sizable,
+        Icon, IconName, IconNamed, Sizable,
         button::{Button, ButtonVariants},
         menu::PopupMenuItem,
+        tooltip::Tooltip,
     },
     div, linear_color_stop, linear_gradient, point,
     prelude::*,
@@ -128,6 +135,144 @@ pub fn segment_selection(theme: &GuiraffeTheme) -> (Rgb, Rgb) {
     (sel.fill, sel.foreground)
 }
 
+/// One segment: a label, optionally an icon beside it (or instead of it), a tooltip and a
+/// disabled flag. The label is always the segment's accessible name and the bus `select`
+/// label, also when only the icon shows. `&str`, `String` and `SharedString` convert into a
+/// text segment.
+///
+/// ```
+/// # use guiraffe_components::SegmentedItem;
+/// # use gpui_kit::assets::IconName;
+/// let draw = SegmentedItem::new("Draw").icon(IconName::Plus).icon_only().tooltip("Draw (P)");
+/// assert!(!draw.shows_label());
+/// assert_eq!(draw.tooltip_text().as_deref(), Some("Draw (P)"));
+/// ```
+#[derive(Debug, Clone, PartialEq)]
+pub struct SegmentedItem {
+    pub label: SharedString,
+    /// The icon's SVG asset path (from any [`IconNamed`]).
+    pub icon: Option<SharedString>,
+    /// Show only the icon (when there is one); the label stays the accessible name and
+    /// becomes the tooltip unless one is set.
+    pub icon_only: bool,
+    /// Hover text.
+    pub tooltip: Option<SharedString>,
+    /// A disabled segment can't be selected by pointer, keyboard, menu or bus; the
+    /// keyboard skips it.
+    pub disabled: bool,
+}
+
+impl SegmentedItem {
+    pub fn new(label: impl Into<SharedString>) -> Self {
+        Self {
+            label: label.into(),
+            icon: None,
+            icon_only: false,
+            tooltip: None,
+            disabled: false,
+        }
+    }
+
+    /// An icon before the label: any [`IconNamed`] (the kit's `IconName`s or an app's own).
+    pub fn icon(mut self, icon: impl IconNamed) -> Self {
+        self.icon = Some(icon.path());
+        self
+    }
+
+    /// Show only the icon; the label is still announced and shown as the tooltip.
+    pub fn icon_only(mut self) -> Self {
+        self.icon_only = true;
+        self
+    }
+
+    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(tooltip.into());
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Whether the label is drawn (not an icon-only segment).
+    pub fn shows_label(&self) -> bool {
+        !(self.icon_only && self.icon.is_some())
+    }
+
+    /// The hover text: the tooltip, else the label of an icon-only segment.
+    pub fn tooltip_text(&self) -> Option<SharedString> {
+        self.tooltip
+            .clone()
+            .or_else(|| (!self.shows_label()).then(|| self.label.clone()))
+    }
+}
+
+impl From<&str> for SegmentedItem {
+    fn from(label: &str) -> Self {
+        Self::new(SharedString::from(label.to_owned()))
+    }
+}
+
+impl From<String> for SegmentedItem {
+    fn from(label: String) -> Self {
+        Self::new(label)
+    }
+}
+
+impl From<SharedString> for SegmentedItem {
+    fn from(label: SharedString) -> Self {
+        Self::new(label)
+    }
+}
+
+impl From<&SharedString> for SegmentedItem {
+    fn from(label: &SharedString) -> Self {
+        Self::new(label.clone())
+    }
+}
+
+/// The horizontal padding of a segment: the size's spacing, or for an icon-only segment
+/// whatever makes it square (never more than the spacing).
+pub fn segment_pad_x(icon_only: bool, size: Size) -> f32 {
+    if icon_only {
+        ((segment_height(size) - size.icon_size()) / 2.).clamp(0., size.spacing())
+    } else {
+        size.spacing()
+    }
+}
+
+/// The gap between a segment's icon and its label.
+pub fn segment_icon_gap(size: Size) -> f32 {
+    size.spacing() / 2.
+}
+
+/// A segment's full width: its label (`None` when only the icon shows) of the given shaped
+/// width, its icon if any, the gap between them and its padding.
+pub fn segment_width_for(label: Option<f32>, icon: bool, size: Size) -> f32 {
+    let icon_w = if icon { size.icon_size() } else { 0. };
+    let content = match label {
+        Some(w) if icon => icon_w + segment_icon_gap(size) + w.max(0.),
+        Some(w) => w.max(0.),
+        None => icon_w,
+    };
+    content + 2. * segment_pad_x(icon && label.is_none(), size)
+}
+
+/// The segment a keyboard step moves to: the next (`forward`) or previous enabled segment
+/// after `from`, or from no selection the first (last) enabled one. `None` when there is
+/// nowhere to go; it never wraps.
+pub fn step_enabled(enabled: &[bool], from: Option<usize>, forward: bool) -> Option<usize> {
+    let n = enabled.len();
+    let is_on = |i: &usize| enabled.get(*i).copied().unwrap_or(false);
+    match (from, forward) {
+        (None, true) => (0..n).find(is_on),
+        (None, false) => (0..n).rev().find(is_on),
+        (Some(i), true) => (i.saturating_add(1)..n).find(is_on),
+        (Some(i), false) => (0..i.min(n)).rev().find(is_on),
+    }
+}
+
 /// A segment's box: window space while recording, relative to the indicator's container
 /// once resolved.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -149,14 +294,16 @@ struct Layout {
 #[derive(Default)]
 struct Measured {
     key: Option<(u64, Size, SharedString, f32)>,
-    labels: Vec<f32>,
+    /// Each segment's full width ([`segment_width_for`]).
+    widths: Vec<f32>,
 }
 
 pub struct SegmentedControl {
-    items: Vec<SharedString>,
+    items: Vec<SegmentedItem>,
     /// Bumped by [`SegmentedControl::set_items`], so the shaped widths are re-measured.
     items_version: u64,
-    selected: usize,
+    /// `None`: no segment selected (a mixed selection).
+    selected: Option<usize>,
     /// `None`: inherit the context's control size.
     size: Option<Size>,
     /// The size the last render resolved.
@@ -228,17 +375,21 @@ pub fn segment_width(label: f32, size: Size) -> f32 {
 }
 
 /// The smallest width that shows the control in `mode` without hiding the selection, for
-/// labels of the given shaped widths: every segment for `Clip`, the widest segment for
+/// text labels of the given shaped widths: every segment for `Clip`, the widest segment for
 /// `Wrap`, the widest plus the "…" button for `Menu` and the widest plus both arrows for
 /// `Scroll`, never more than all segments side by side. Includes the track's padding.
 pub fn segmented_min_width(mode: SegmentedOverflow, labels: &[f32], size: Size) -> f32 {
+    let widths: Vec<f32> = labels.iter().map(|w| segment_width(*w, size)).collect();
+    segmented_min_width_of(mode, &widths, size)
+}
+
+/// [`segmented_min_width`] for segments of the given full widths ([`segment_width_for`]),
+/// as icon segments need.
+pub fn segmented_min_width_of(mode: SegmentedOverflow, segments: &[f32], size: Size) -> f32 {
     let pad = metrics::track_pad(size);
     let button = segment_height(size);
-    let natural: f32 = labels.iter().map(|w| segment_width(*w, size)).sum();
-    let widest = labels
-        .iter()
-        .map(|w| segment_width(*w, size))
-        .fold(0., f32::max);
+    let natural: f32 = segments.iter().sum();
+    let widest = segments.iter().copied().fold(0., f32::max);
     let content = match mode {
         SegmentedOverflow::Clip => natural,
         SegmentedOverflow::Wrap => widest,
@@ -293,14 +444,14 @@ fn route(
 
 impl SegmentedControl {
     pub fn new(
-        items: impl IntoIterator<Item = impl Into<SharedString>>,
+        items: impl IntoIterator<Item = impl Into<SegmentedItem>>,
         cx: &mut App,
     ) -> Entity<Self> {
-        let items: Vec<SharedString> = items.into_iter().map(Into::into).collect();
+        let items: Vec<SegmentedItem> = items.into_iter().map(Into::into).collect();
         cx.new(|cx| Self {
+            selected: (!items.is_empty()).then_some(0),
             items,
             items_version: 0,
-            selected: 0,
             size: None,
             resolved: Size::Sm,
             full_width: false,
@@ -372,11 +523,18 @@ impl SegmentedControl {
         }
     }
 
+    /// The selected index; 0 when nothing is selected (see [`SegmentedControl::selection`]).
     pub fn selected(&self) -> usize {
+        self.selected.unwrap_or(0)
+    }
+
+    /// The selected index, `None` when no segment is selected (a mixed selection, or no
+    /// items).
+    pub fn selection(&self) -> Option<usize> {
         self.selected
     }
 
-    pub fn items(&self) -> &[SharedString] {
+    pub fn items(&self) -> &[SegmentedItem] {
         &self.items
     }
 
@@ -384,17 +542,39 @@ impl SegmentedControl {
         self.overflow
     }
 
-    /// Replace the items, keeping the selection in range.
+    /// Replace the items, keeping the selection in range (no selection stays none).
     pub fn set_items(
         &mut self,
-        items: impl IntoIterator<Item = impl Into<SharedString>>,
+        items: impl IntoIterator<Item = impl Into<SegmentedItem>>,
         cx: &mut Context<Self>,
     ) {
         self.items = items.into_iter().map(Into::into).collect();
         self.items_version = self.items_version.wrapping_add(1);
-        self.selected = self.selected.min(self.items.len().saturating_sub(1));
+        let last = self.items.len().checked_sub(1);
+        self.selected = self.selected.and_then(|i| last.map(|last| i.min(last)));
         self.laid_out = false;
         cx.notify();
+    }
+
+    /// Enable or disable one segment (window-free host write); notifies only on a change.
+    /// A disabled segment that is selected stays selected.
+    pub fn set_item_disabled(&mut self, index: usize, disabled: bool, cx: &mut Context<Self>) {
+        if let Some(item) = self.items.get_mut(index)
+            && item.disabled != disabled
+        {
+            item.disabled = disabled;
+            cx.notify();
+        }
+    }
+
+    /// Whether segment `index` can be chosen: it exists and neither it nor the control is
+    /// disabled.
+    pub fn is_enabled(&self, index: usize) -> bool {
+        !self.disabled && self.items.get(index).is_some_and(|i| !i.disabled)
+    }
+
+    fn enabled(&self) -> Vec<bool> {
+        self.items.iter().map(|i| !i.disabled).collect()
     }
 
     pub fn set_size(&mut self, size: Option<Size>, cx: &mut Context<Self>) {
@@ -442,22 +622,22 @@ impl SegmentedControl {
         }
     }
 
-    /// The measured minimum width in the current mode ([`segmented_min_width`]), from the
-    /// labels as shaped at the last frame; `None` before the first frame. Cached: it is
-    /// re-measured only when the items, the size or the font change.
+    /// The measured minimum width in the current mode ([`segmented_min_width_of`]), from
+    /// the segments as shaped at the last frame; `None` before the first frame. Cached: it
+    /// is re-measured only when the items, the size or the font change.
     pub fn min_width(&self) -> Option<f32> {
         self.measured
             .key
             .as_ref()
-            .map(|_| segmented_min_width(self.overflow, &self.measured.labels, self.resolved))
+            .map(|_| segmented_min_width_of(self.overflow, &self.measured.widths, self.resolved))
     }
 
     /// The width with every segment side by side (the `Clip` minimum).
     pub fn natural_width(&self) -> Option<f32> {
         self.measured.key.as_ref().map(|_| {
-            segmented_min_width(
+            segmented_min_width_of(
                 SegmentedOverflow::Clip,
-                &self.measured.labels,
+                &self.measured.widths,
                 self.resolved,
             )
         })
@@ -466,23 +646,33 @@ impl SegmentedControl {
     /// Select segment `index` (clamped). Emits [`SegmentedEvent::Changed`] only on change,
     /// as in 0.2; prefer [`SegmentedControl::set_selected`] for host writes.
     pub fn select(&mut self, index: usize, cx: &mut Context<Self>) {
-        if self.set_index(index, cx) {
-            cx.emit(SegmentedEvent::Changed(self.selected));
+        if self.set_index(Some(index), cx)
+            && let Some(i) = self.selected
+        {
+            cx.emit(SegmentedEvent::Changed(i));
         }
     }
 
     /// Host write: select segment `index` (clamped) without emitting anything.
     pub fn set_selected(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.set_index(Some(index), cx);
+    }
+
+    /// Host write: select segment `index` (clamped), or none (`None`: a mixed selection,
+    /// shown with no indicator), without emitting anything.
+    pub fn set_selection(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
         self.set_index(index, cx);
     }
 
-    fn set_index(&mut self, index: usize, cx: &mut Context<Self>) -> bool {
-        if self.items.is_empty() {
-            return false;
-        }
-        let index = index.min(self.items.len() - 1);
+    fn set_index(&mut self, index: Option<usize>, cx: &mut Context<Self>) -> bool {
+        let last = self.items.len().checked_sub(1);
+        let index = index.and_then(|i| last.map(|last| i.min(last)));
         if index == self.selected {
             return false;
+        }
+        if self.selected.is_none() {
+            // Nothing to slide from: the indicator appears at its segment.
+            self.laid_out = false;
         }
         self.selected = index;
         self.reveal = true;
@@ -491,7 +681,8 @@ impl SegmentedControl {
     }
 
     /// Apply a user action: emits [`SegmentedEvent::Changed`] and [`SegmentedSelected`] on
-    /// a change. Returns the new index, or `None` when nothing changed.
+    /// a change. Returns the new index, or `None` when nothing changed. Selecting a
+    /// disabled segment is [`ActionError::Disabled`]; `next` and `previous` skip them.
     pub fn perform(
         &mut self,
         action: SegmentedAction,
@@ -500,14 +691,25 @@ impl SegmentedControl {
         if self.disabled {
             return Err(ActionError::Disabled);
         }
-        let last = self.items.len().saturating_sub(1);
+        let step = |forward| step_enabled(&self.enabled(), self.selected, forward);
         let index = match action {
-            SegmentedAction::Select(i) if i <= last && !self.items.is_empty() => i,
+            SegmentedAction::Select(i) if i < self.items.len() => {
+                if !self.is_enabled(i) {
+                    return Err(ActionError::Disabled);
+                }
+                i
+            }
             SegmentedAction::Select(_) => return Err(ActionError::Invalid("segment index")),
-            SegmentedAction::Next => (self.selected + 1).min(last),
-            SegmentedAction::Previous => self.selected.saturating_sub(1),
+            SegmentedAction::Next => match step(true) {
+                Some(i) => i,
+                None => return Ok(None),
+            },
+            SegmentedAction::Previous => match step(false) {
+                Some(i) => i,
+                None => return Ok(None),
+            },
         };
-        if !self.set_index(index, cx) {
+        if !self.set_index(Some(index), cx) {
             return Ok(None);
         }
         let source = ActionBus::current_source(cx)
@@ -535,11 +737,14 @@ impl SegmentedControl {
         self.key(SegmentedAction::Next, window, cx);
     }
     fn on_first(&mut self, _: &SelectFirst, window: &mut Window, cx: &mut Context<Self>) {
-        self.key(SegmentedAction::Select(0), window, cx);
+        if let Some(first) = step_enabled(&self.enabled(), None, true) {
+            self.key(SegmentedAction::Select(first), window, cx);
+        }
     }
     fn on_last(&mut self, _: &SelectLast, window: &mut Window, cx: &mut Context<Self>) {
-        let last = self.items.len().saturating_sub(1);
-        self.key(SegmentedAction::Select(last), window, cx);
+        if let Some(last) = step_enabled(&self.enabled(), None, false) {
+            self.key(SegmentedAction::Select(last), window, cx);
+        }
     }
 
     /// Shape the labels with the font they render in (prepaint, inside the control's text
@@ -557,8 +762,16 @@ impl SegmentedControl {
             return;
         }
         let font = style.font();
-        self.measured.labels.clear();
-        for label in &self.items {
+        self.measured.widths.clear();
+        let size = self.resolved;
+        for item in &self.items {
+            if !item.shows_label() {
+                self.measured
+                    .widths
+                    .push(segment_width_for(None, true, size));
+                continue;
+            }
+            let label = &item.label;
             let run = TextRun {
                 len: label.len(),
                 font: font.clone(),
@@ -571,7 +784,10 @@ impl SegmentedControl {
                 .text_system()
                 .shape_line(label.clone(), px(font_size), &[run], None);
             // Layout rounds text widths up to whole pixels.
-            self.measured.labels.push(f32::from(line.width).ceil());
+            let text = f32::from(line.width).ceil();
+            self.measured
+                .widths
+                .push(segment_width_for(Some(text), item.icon.is_some(), size));
         }
         self.measured.key = Some(key);
     }
@@ -589,7 +805,9 @@ impl SegmentedControl {
         if self.overflow == SegmentedOverflow::Scroll {
             if self.reveal {
                 self.reveal = false;
-                let seg = self.layout.borrow().segments.get(self.selected).copied();
+                let seg = self
+                    .selected
+                    .and_then(|i| self.layout.borrow().segments.get(i).copied());
                 let view = self.scroll.bounds();
                 if let Some(seg) = seg.filter(|s| s.w > 0.) {
                     let offset = self.scroll.offset();
@@ -611,17 +829,19 @@ impl SegmentedControl {
         } else {
             self.reveal = false;
         }
-        let visible =
-            self.overflow != SegmentedOverflow::Menu || self.row.split().is_visible(self.selected);
-        let target = if visible {
-            indicator_rect(
-                &self.layout.borrow().segments,
-                (f32::from(container.origin.x), f32::from(container.origin.y)),
-                self.selected,
-            )
-        } else {
-            None
-        };
+        let target = self.selected.and_then(|selected| {
+            let visible =
+                self.overflow != SegmentedOverflow::Menu || self.row.split().is_visible(selected);
+            visible
+                .then(|| {
+                    indicator_rect(
+                        &self.layout.borrow().segments,
+                        (f32::from(container.origin.x), f32::from(container.origin.y)),
+                        selected,
+                    )
+                })
+                .flatten()
+        });
         let Some(t) = target else {
             if self.shown {
                 self.shown = false;
@@ -664,12 +884,14 @@ impl SegmentedControl {
 impl Observe for SegmentedControl {
     type Snapshot = ControlSnapshot;
     fn snapshot(&self, _: &App) -> ControlSnapshot {
-        let has = !self.items.is_empty();
+        let selected = self.selected.filter(|i| *i < self.items.len());
         ControlSnapshot {
-            value: has.then(|| Value::Num(self.selected as f64)),
-            selected: has.then(|| Rc::from([self.selected].as_slice())),
+            value: selected.map(|i| Value::Num(i as f64)),
+            selected: (!self.items.is_empty()).then(|| Rc::from(selected.as_slice())),
             disabled: Some(self.disabled),
-            label: self.items.get(self.selected).map(|l| Rc::from(l.as_ref())),
+            label: selected
+                .and_then(|i| self.items.get(i))
+                .map(|item| Rc::from(item.label.as_ref())),
             ..Default::default()
         }
     }
@@ -698,7 +920,7 @@ impl Drive for SegmentedControl {
             return self
                 .items
                 .iter()
-                .position(|l| l.as_ref() == label)
+                .position(|item| item.label.as_ref() == label)
                 .map(SegmentedAction::Select)
                 .ok_or(ActionError::Invalid("no segment with that label"));
         }
@@ -763,13 +985,16 @@ impl Render for SegmentedControl {
                 .bg(hsla(chip))
                 .shadow(shadows(Size::Xs, cx))
         });
-        let segments = self.items.iter().enumerate().map(|(i, label)| {
+        let segments = self.items.iter().enumerate().map(|(i, item)| {
             let layout = self.layout.clone();
-            let on = i == selected;
+            let on = selected == Some(i);
             let view = view.clone();
+            let label = &item.label;
+            let off_seg = disabled || item.disabled;
+            let shows_label = item.shows_label();
             div()
                 .id(("segment", i))
-                .a11y_disabled(disabled)
+                .a11y_disabled(off_seg)
                 .test_support()
                 .role(Role::RadioButton)
                 .aria_label(label.clone())
@@ -788,7 +1013,10 @@ impl Render for SegmentedControl {
                     SegmentedOverflow::Scroll | SegmentedOverflow::Menu => el.flex_shrink_0(),
                 })
                 .whitespace_nowrap()
-                .px(px(size.spacing()))
+                .px(px(segment_pad_x(!shows_label, size)))
+                .when(item.icon.is_some() && shows_label, |el| {
+                    el.gap(px(segment_icon_gap(size)))
+                })
                 .h(px(seg_h))
                 .flex()
                 .items_center()
@@ -796,7 +1024,7 @@ impl Render for SegmentedControl {
                 .rounded(r)
                 .text_size(px(size.font_size()))
                 .map(|el| {
-                    if disabled {
+                    if off_seg {
                         el.cursor_not_allowed().text_color(hsla(off.foreground))
                     } else {
                         let (hover, pressed) = (quiet.hover.background, quiet.pressed);
@@ -809,7 +1037,16 @@ impl Render for SegmentedControl {
                             })
                     }
                 })
-                .child(label.clone())
+                .when_some(item.icon.clone(), |el, path| {
+                    el.child(Icon::empty().path(path).size(px(size.icon_size())))
+                })
+                .when(shows_label, |el| el.child(label.clone()))
+                .when_some(item.tooltip_text(), |el, tip| {
+                    el.aria_description(tip.clone()).tooltip(move |window, cx| {
+                        let inner = Tooltip::new(tip.clone()).build(window, cx);
+                        cx.new(|_| SegmentTooltip(inner)).into()
+                    })
+                })
                 .child(
                     canvas(
                         move |bounds, _, _| {
@@ -829,7 +1066,7 @@ impl Render for SegmentedControl {
                 )
                 // A pointer press selects but never takes keyboard focus (§12.3).
                 .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                .when(!disabled, |el| {
+                .when(!off_seg, |el| {
                     el.on_click(move |_, window, cx| {
                         route(
                             &view,
@@ -890,7 +1127,7 @@ impl Render for SegmentedControl {
                 .child(sync),
             SegmentedOverflow::Menu => {
                 let state = self.row.clone();
-                let items: Rc<[SharedString]> = self.items.iter().cloned().collect();
+                let items: Rc<[SegmentedItem]> = self.items.iter().cloned().collect();
                 let menu_view = view.clone();
                 let more = more_button(
                     more_button_id("segmented"),
@@ -900,24 +1137,25 @@ impl Render for SegmentedControl {
                     Some(seg_h),
                     move |mut menu, _, _| {
                         for i in state.split().hidden() {
-                            let Some(label) = items.get(i).cloned() else {
+                            let Some(item) = items.get(i) else {
                                 continue;
                             };
                             let view = menu_view.clone();
-                            menu = menu.item(
-                                PopupMenuItem::new(label)
-                                    .checked(i == selected)
-                                    .disabled(disabled)
-                                    .on_click(move |_, window, cx| {
-                                        route(
-                                            &view,
-                                            SegmentedAction::Select(i),
-                                            Source::Pointer,
-                                            window,
-                                            cx,
-                                        )
-                                    }),
-                            );
+                            let mut entry = PopupMenuItem::new(item.label.clone())
+                                .checked(selected == Some(i))
+                                .disabled(disabled || item.disabled);
+                            if let Some(path) = item.icon.clone() {
+                                entry = entry.icon(Icon::empty().path(path));
+                            }
+                            menu = menu.item(entry.on_click(move |_, window, cx| {
+                                route(
+                                    &view,
+                                    SegmentedAction::Select(i),
+                                    Source::Pointer,
+                                    window,
+                                    cx,
+                                )
+                            }));
                         }
                         menu
                     },
@@ -926,7 +1164,7 @@ impl Render for SegmentedControl {
                     .child(
                         OverflowRow::new(&self.row)
                             .fill(self.full_width)
-                            .pins([Some(selected), None])
+                            .pins([selected, None])
                             .items(segments)
                             .more(more)
                             .flex_1()
@@ -1019,6 +1257,17 @@ impl Render for SegmentedControl {
         };
         // Last: the ring paints over the segments, outside the box (§12.2).
         guiraffe_core::focus_ring(root, ring_on, r, ring)
+    }
+}
+
+/// Hosts the Kit tooltip under a stable debug selector, so tests can see it appear.
+struct SegmentTooltip(gpui_kit::AnyView);
+
+impl Render for SegmentTooltip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .debug_selector(|| "segment-tooltip".into())
+            .child(self.0.clone())
     }
 }
 
@@ -1131,6 +1380,87 @@ mod tests {
             -300.,
             "clamped"
         );
+    }
+
+    #[test]
+    fn steps_skip_disabled_segments_and_start_from_no_selection() {
+        let on = [true, false, true, true, false];
+        assert_eq!(step_enabled(&on, Some(0), true), Some(2), "skips 1");
+        assert_eq!(step_enabled(&on, Some(2), false), Some(0), "skips 1 back");
+        assert_eq!(
+            step_enabled(&on, Some(3), true),
+            None,
+            "4 is disabled, no wrap"
+        );
+        assert_eq!(step_enabled(&on, Some(0), false), None);
+        assert_eq!(step_enabled(&on, None, true), Some(0), "first enabled");
+        assert_eq!(step_enabled(&on, None, false), Some(3), "last enabled");
+        assert_eq!(step_enabled(&[false, true], None, true), Some(1));
+        assert_eq!(step_enabled(&[], None, true), None);
+        assert_eq!(step_enabled(&[false], None, false), None);
+        // A stale index past the end steps back into range.
+        assert_eq!(step_enabled(&on, Some(9), false), Some(3));
+    }
+
+    #[test]
+    fn segment_widths_with_icons() {
+        let size = Size::Sm;
+        let (sp, icon, h) = (size.spacing(), size.icon_size(), segment_height(size));
+        assert_eq!(
+            segment_width_for(Some(40.), false, size),
+            segment_width(40., size)
+        );
+        assert_eq!(
+            segment_width_for(Some(40.), true, size),
+            icon + segment_icon_gap(size) + 40. + 2. * sp
+        );
+        // Icon only: square.
+        assert_eq!(segment_width_for(None, true, size), h);
+        assert!(segment_pad_x(true, size) <= sp);
+        assert_eq!(segment_pad_x(false, size), sp);
+        // Full widths feed the min width directly.
+        let widths = [
+            segment_width(30., size),
+            segment_width_for(None, true, size),
+        ];
+        assert_eq!(
+            segmented_min_width_of(SegmentedOverflow::Clip, &widths, size),
+            widths[0] + widths[1] + 2. * metrics::track_pad(size)
+        );
+        assert_eq!(
+            segmented_min_width(SegmentedOverflow::Wrap, &[30., 50.], size),
+            segmented_min_width_of(
+                SegmentedOverflow::Wrap,
+                &[segment_width(30., size), segment_width(50., size)],
+                size
+            )
+        );
+    }
+
+    #[test]
+    fn items_tooltips_and_labels() {
+        let text = SegmentedItem::from("Linear");
+        assert!(text.shows_label());
+        assert_eq!(text.tooltip_text(), None);
+        let icon = SegmentedItem::new("Draw").icon(gpui_kit::assets::IconName::Plus);
+        assert!(icon.shows_label(), "icon plus label");
+        assert_eq!(
+            SegmentedItem::new("Draw").icon(IconName::Plus).icon,
+            icon.icon,
+            "either kit IconName gives the same asset"
+        );
+        let only = icon.clone().icon_only();
+        assert!(!only.shows_label());
+        assert_eq!(
+            only.tooltip_text().as_deref(),
+            Some("Draw"),
+            "label as tooltip"
+        );
+        let tip = only.tooltip("Draw (P)");
+        assert_eq!(tip.tooltip_text().as_deref(), Some("Draw (P)"));
+        // icon_only without an icon still shows the label.
+        assert!(SegmentedItem::new("X").icon_only().shows_label());
+        assert!(SegmentedItem::new("E").disabled(true).disabled);
     }
 
     #[test]

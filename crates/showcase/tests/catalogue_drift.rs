@@ -701,6 +701,22 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
     ),
     (
+        "components::SegmentedControl::is_enabled",
+        "Host-side SegmentedControl item API (icon segments, per-segment disabled, no selection); the segmented-control node takes text items and an index.",
+    ),
+    (
+        "components::SegmentedControl::selection",
+        "Host-side SegmentedControl item API (icon segments, per-segment disabled, no selection); the segmented-control node takes text items and an index.",
+    ),
+    (
+        "components::SegmentedControl::set_item_disabled",
+        "Host-side SegmentedControl item API (icon segments, per-segment disabled, no selection); the segmented-control node takes text items and an index.",
+    ),
+    (
+        "components::SegmentedControl::set_selection",
+        "Host-side SegmentedControl item API (icon segments, per-segment disabled, no selection); the segmented-control node takes text items and an index.",
+    ),
+    (
         "components::SegmentedControl::control_id",
         "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
     ),

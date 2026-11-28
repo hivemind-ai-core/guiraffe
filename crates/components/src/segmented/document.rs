@@ -96,11 +96,7 @@ impl RenderOnce for SegmentedDocument {
                     control.set_items(items(&state.items), cx);
                 }
                 if let Some(selection) = self.selection {
-                    let selection = selection.min(control.items().len().saturating_sub(1));
-                    if selection != control.selected {
-                        control.selected = selection;
-                        cx.notify();
-                    }
+                    control.set_selection(Some(selection), cx);
                 }
                 control.set_size(self.size, cx);
                 control.set_full_width(self.full_width, cx);
