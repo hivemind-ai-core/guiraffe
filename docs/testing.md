@@ -33,14 +33,13 @@ A failed CI test run lists the failing tests and differences as annotations on t
 
 ### Before a push
 
-Before any push to GitHub, `scripts/ci-local.sh` must pass. It runs the `checks` and `gpui-fast`
-jobs in docker as CI does. The image, package snapshot, Rust version, environment and commands are
-read from ci.yml. `--all` runs every job of the workflow. Use it before pushing a change to the
-benchmarks, the workflow or its scripts, or to performance-sensitive code.
+`scripts/ci-local.sh --all` must pass before every push to GitHub, without exception. It runs
+every job of the workflow in docker as CI does. The images, package snapshot, Rust version,
+environment and commands are read from ci.yml.
 
 ```sh
-scripts/ci-local.sh                    # formatting, clippy and the tests of both jobs
-scripts/ci-local.sh --all              # also deny, size-and-leaks and instructions
+scripts/ci-local.sh --all              # every job: the gate for a push
+scripts/ci-local.sh                    # checks and gpui-fast only: formatting, clippy and tests
 scripts/ci-local.sh --regen-lavapipe   # rewrite the lavapipe overrides, then check again
 ```
 
