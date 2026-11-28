@@ -32,6 +32,7 @@ pub mod loader;
 pub mod mapping;
 pub mod meter;
 pub mod misc;
+pub mod overflow;
 pub mod paper;
 pub mod ring;
 pub mod segmented;
@@ -63,9 +64,14 @@ pub use meter::{
     MeterOptions, MeterZone, Orientation,
 };
 pub use misc::{Blockquote, Indicator, IndicatorPosition, Pill};
+pub use overflow::{
+    OverflowRow, OverflowSplit, OverflowState, OverflowToolbar, ToolbarItem, overflow_split,
+};
 pub use paper::{Card, CardSection, Paper};
 pub use ring::{RingProgress, arc_spans};
-pub use segmented::{SegmentedControl, SegmentedEvent};
+pub use segmented::{
+    SegmentedAction, SegmentedControl, SegmentedEvent, SegmentedOverflow, SegmentedSelected,
+};
 pub use speed_dial::{DialAction, DialArc, DialLayout, SpeedDial, SpeedDialEvent};
 pub use spoiler::Spoiler;
 pub use step_grid::{

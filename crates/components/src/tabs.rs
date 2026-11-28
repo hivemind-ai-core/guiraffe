@@ -15,9 +15,13 @@
 //! between primary and secondary rows. Hosts change both with [`Tabs::set_size`] and
 //! [`Tabs::set_variant`]; keyboard and bus behaviour are the same for every look.
 //!
-//! Overflow is not handled here: [`Tabs::set_hidden`] keeps tabs out of the row and
-//! [`TabsOptions::trailing`] renders a slot after the visible tabs. A shared overflow row
-//! (issue 19) drives both.
+//! Overflow ([`TabsOptions::overflow`], on by default): when the row (or a vertical strip)
+//! runs out of room, the first tab that doesn't fully fit and every tab after it move into
+//! a trailing "…" menu ([`crate::overflow`]). The selected tab, and the tab with keyboard
+//! focus, are swapped into the row instead of being hidden, so arrowing past the last
+//! visible tab brings the next one in. Overflowed tabs stay on the bus: `select` and
+//! `close` reach them as before. [`Tabs::set_hidden`] keeps tabs out of the row and the
+//! menu altogether, and [`TabsOptions::trailing`] renders a slot after the row.
 
 use std::{collections::BTreeSet, rc::Rc, sync::Arc};
 
@@ -36,6 +40,9 @@ use guiraffe_core::{
     widget_value::Value,
 };
 use guiraffe_state::{Event, Fx, Store};
+
+use crate::overflow::{OverflowRow, OverflowState, more_button};
+use gpui_kit::component::menu::PopupMenuItem;
 
 /// A tab's stable key, provided by the host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -432,6 +439,8 @@ pub struct TabsOptions {
     pub strip_width: Option<f32>,
     /// Emit [`TabsEvent::Reselected`] when the selected tab is activated again.
     pub reselect_events: bool,
+    /// Move tabs that don't fit into a trailing "…" menu (default). Off, the row clips.
+    pub overflow: bool,
 }
 
 impl Default for TabsOptions {
@@ -443,6 +452,7 @@ impl Default for TabsOptions {
             orientation: TabsOrientation::Horizontal,
             strip_width: None,
             reselect_events: false,
+            overflow: true,
         }
     }
 }
@@ -473,6 +483,11 @@ impl TabsOptions {
         self.strip_width = Some(width);
         self
     }
+    /// Turn the "…" overflow menu on (default) or off.
+    pub fn overflow(mut self, enabled: bool) -> Self {
+        self.overflow = enabled;
+        self
+    }
 }
 
 /// The width of a vertical strip: the option when finite and positive, else twice the tab
@@ -483,6 +498,9 @@ pub fn strip_width(options: &TabsOptions) -> f32 {
         .filter(|w| w.is_finite() && *w > 0.)
         .unwrap_or(tab_metrics(options.size).height * 2.)
 }
+
+/// A tab as the overflow menu lists it: id, label, icon, disabled.
+type MenuTab = (TabId, SharedString, Option<IconName>, bool);
 
 /// The tab row.
 pub struct Tabs {
@@ -496,6 +514,8 @@ pub struct Tabs {
     id: Option<ControlId>,
     /// Test hook: draw the focus ring without keyboard focus (goldens).
     force_ring: bool,
+    /// What the overflow row showed last frame (indices into the non-hidden tabs).
+    overflow: OverflowState,
 }
 
 impl EventEmitter<TabsEvent> for Tabs {}
@@ -544,7 +564,26 @@ impl Tabs {
             focus: cx.focus_handle(),
             id: None,
             force_ring: false,
+            overflow: OverflowState::new(),
         })
+    }
+
+    /// The tabs in the "…" menu as of the last frame, in order.
+    pub fn overflowed(&self, cx: &App) -> Vec<TabId> {
+        let split = self.overflow.split();
+        let visible: Vec<TabId> = self.visible(self.doc(cx)).map(|t| t.id).collect();
+        split
+            .hidden()
+            .filter_map(|i| visible.get(i).copied())
+            .collect()
+    }
+
+    /// Turn the overflow menu on or off (window-free host write); notifies only on a change.
+    pub fn set_overflow(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        if self.options.overflow != enabled {
+            self.options.overflow = enabled;
+            cx.notify();
+        }
     }
 
     /// Register on the window's action bus at `path` (`select` and `close`).
@@ -773,6 +812,11 @@ pub fn tab_close_id(id: TabId) -> ElementId {
     ElementId::NamedInteger("tab-close".into(), id.0)
 }
 
+/// Element id of the row's "…" overflow button.
+pub fn tabs_more_id() -> ElementId {
+    ElementId::Name("tabs-more".into())
+}
+
 impl Render for Tabs {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let doc = self.doc(cx).clone();
@@ -814,7 +858,50 @@ impl Render for Tabs {
             }
         };
         let view = cx.weak_entity();
-        let tabs = self.visible(&doc).map(|tab| {
+        let shown: Vec<&TabItem> = self.visible(&doc).collect();
+        let overflow = self.options.overflow.then(|| {
+            let index = |id: Option<TabId>| id.and_then(|id| shown.iter().position(|t| t.id == id));
+            let keyboard = self.focus.is_focused(window);
+            let pins = [
+                index(doc.selected),
+                if keyboard { index(self.focused) } else { None },
+            ];
+            let entries: Rc<[MenuTab]> = shown
+                .iter()
+                .map(|t| (t.id, t.label.clone(), t.icon, t.disabled))
+                .collect();
+            let state = self.overflow.clone();
+            let view = view.clone();
+            let selected = doc.selected;
+            let more = more_button(
+                tabs_more_id(),
+                "More tabs",
+                self.options.size,
+                false,
+                None,
+                move |mut menu, _, _| {
+                    for i in state.split().hidden() {
+                        let Some((id, label, icon, disabled)) = entries.get(i).cloned() else {
+                            continue;
+                        };
+                        let view = view.clone();
+                        let mut item = PopupMenuItem::new(label)
+                            .disabled(disabled)
+                            .checked(selected == Some(id))
+                            .on_click(move |_, window, cx| {
+                                activate(&view, id, Source::Pointer, window, cx)
+                            });
+                        if let Some(icon) = icon {
+                            item = item.icon(icon);
+                        }
+                        menu = menu.item(item);
+                    }
+                    menu
+                },
+            );
+            (pins, more)
+        });
+        let tabs = shown.into_iter().map(|tab| {
             let selected = doc.selected == Some(tab.id);
             let focused = ring_on && self.focused.or(doc.selected) == Some(tab.id);
             let id = tab.id;
@@ -986,7 +1073,30 @@ impl Render for Tabs {
                 }
             })
             .text_size(px(m.font))
-            .children(tabs)
+            .map(|root| match overflow {
+                Some((pins, more)) => root.min_w_0().child(
+                    OverflowRow::new(&self.overflow)
+                        .axis(if vertical {
+                            gpui_kit::Axis::Vertical
+                        } else {
+                            gpui_kit::Axis::Horizontal
+                        })
+                        .spacing(inset)
+                        .pins(pins)
+                        .items(tabs)
+                        .more(more)
+                        .map(|row| {
+                            if vertical {
+                                row.flex_col().min_h_0()
+                            } else if pill {
+                                row.items_center().min_w_0()
+                            } else {
+                                row.items_end().min_w_0()
+                            }
+                        }),
+                ),
+                None => root.children(tabs),
+            })
             .children(trailing)
     }
 }

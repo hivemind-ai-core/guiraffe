@@ -138,13 +138,20 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
 
 ### Tabs
 
-- Sizes cover the Xs/Sm/Md scale (Lg and Xl clamp to Md). Tabs has no built-in overflow
-  yet: it waits for the shared overflow row (#19), which will drive `set_hidden` and the
-  `trailing` slot. Until then hosts that overflow keep their own scroll container.
-- A vertical strip has a fixed width and ellipsizes labels; it does not scroll, so a strip
-  taller than its panel clips its last tabs until #19 covers vertical rows too.
-- `TabsEvent::Reselected` comes from pointer and keyboard activation only; a bus `select`
-  of the selected tab changes nothing, so it emits nothing.
+- Sizes cover the Xs/Sm/Md scale (Lg and Xl clamp to Md).
+- Overflowed tabs are not in the accessibility tree while hidden; the "…" button (named
+  "More tabs") is, and arrowing to a hidden tab swaps it into the row. The "…" menu lists
+  what was hidden when it opened; a resize while it is open does not update it.
+
+### Overflow rows and SegmentedControl
+
+- `OverflowRow` lays out every item at its natural size and paints only those that fit,
+  so a row of thousands of items still lays them all out; it is meant for tab, segment and
+  toolbar rows, not lists (virtualise those).
+- `SegmentedControl::min_width` is measured from the labels' shaped widths at the first
+  frame, so it is `None` before the control has painted once.
+- `SegmentedControl::select` still emits `SegmentedEvent::Changed` for programmatic
+  selection, as in 0.2; `set_selected` is the non-echoing host write.
 
 ### Spotlight popover
 
