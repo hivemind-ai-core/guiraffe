@@ -15,7 +15,8 @@ fn actions() -> Vec<SpotlightAction> {
         SpotlightAction::new("close", "Close file").group("File"),
         SpotlightAction::new("archived", "Archive file")
             .group("File")
-            .disabled(true),
+            .disabled(true)
+            .tooltip("Nothing to archive"),
         SpotlightAction::new("commit", "Commit")
             .group("Git")
             .description("Record staged changes"),
@@ -564,6 +565,65 @@ fn draggable_rows_drag_out_with_their_id(cx: &mut TestAppContext) {
         !log.borrow().iter().any(|e| e.starts_with("run")),
         "a drag is not an activation"
     );
+}
+
+/// Hovers `row`, waits past the tooltip delay and reports whether a row tooltip shows.
+fn hover_shows_tooltip(
+    cx: &mut TestAppContext,
+    handle: gpui_kit::AnyWindowHandle,
+    row: usize,
+) -> bool {
+    cx.update_window(handle, |_, window, cx| {
+        window.hover(("spotlight-row", row), cx);
+    })
+    .expect("window");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(800));
+    cx.run_until_parked();
+    cx.update_window(handle, |_, window, cx| {
+        window.render_frame(cx);
+        window.try_find("spotlight-row-tooltip").is_some()
+    })
+    .expect("window")
+}
+
+#[gpui_kit::test]
+fn hovering_a_row_shows_its_tooltip_even_when_disabled(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let handle = open_window(cx);
+    let log = Log::default();
+    cx.update_window(handle.into(), |_, window, cx| {
+        let state = palette(window, cx, &log);
+        SpotlightState::open(&state, window, cx).expect("open");
+        window.render_frame(cx);
+        // Row 3 is the disabled "Archive file"; its tooltip is also its description.
+        let row = window.find(("spotlight-row", 3_usize));
+        assert_eq!(row.disabled(), Some(true));
+        assert_eq!(row.description(), Some("Nothing to archive"));
+    })
+    .expect("window");
+    assert!(
+        hover_shows_tooltip(cx, handle.into(), 3),
+        "modal: disabled row"
+    );
+    assert!(
+        !hover_shows_tooltip(cx, handle.into(), 6),
+        "a row without a tooltip shows none"
+    );
+}
+
+#[gpui_kit::test]
+fn popover_rows_show_their_tooltip(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let (handle, _) = popover_window(cx, &log);
+    cx.update_window(handle.into(), |root, window, cx| {
+        let host = root.downcast::<PopHost>().expect("host");
+        let state = host.read(cx).state.clone();
+        state.update(cx, |s, cx| s.open_at(point(px(40.), px(40.)), window, cx));
+        window.render_frame(cx);
+    })
+    .expect("window");
+    assert!(hover_shows_tooltip(cx, handle.into(), 3), "popover");
 }
 
 #[test]

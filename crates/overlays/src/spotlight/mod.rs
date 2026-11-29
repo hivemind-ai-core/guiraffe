@@ -53,6 +53,7 @@ use crate::{
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestSupportExt;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Sizable, StyledExt};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
@@ -933,6 +934,15 @@ impl SpotlightState {
                         cx.new(|_| DragGhost(drag))
                     });
                 }
+                // Hover shows it on disabled rows too: that is where the reason goes.
+                if let Some(tip) = action.tooltip.clone() {
+                    option = option
+                        .aria_description(tip.clone())
+                        .tooltip(move |window, cx| {
+                            let inner = Tooltip::new(tip.clone()).build(window, cx);
+                            cx.new(|_| RowTooltip(inner)).into()
+                        });
+                }
                 if disabled {
                     option = option.cursor_not_allowed();
                 } else {
@@ -1236,6 +1246,18 @@ impl Render for DragGhost {
             .text_size(px(Size::Sm.font_size()))
             .shadow(shadows(theme))
             .child(self.0.title.clone())
+    }
+}
+
+/// Hosts a row's Kit tooltip under a stable test id, so tests can see it appear.
+struct RowTooltip(gpui_kit::AnyView);
+
+impl Render for RowTooltip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("spotlight-row-tooltip")
+            .test_support()
+            .child(self.0.clone())
     }
 }
 
