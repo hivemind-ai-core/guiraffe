@@ -303,6 +303,8 @@ mod tests {
         assert_eq!(
             events.borrow()[..],
             [
+                TreeEvent::CursorMoved { node: 0 },
+                TreeEvent::CursorMoved { node: 1 },
                 TreeEvent::Selected(1),
                 TreeEvent::Activated {
                     node: 1,
@@ -373,6 +375,7 @@ mod tests {
         let presets = window.update(|window, _| window.find(("tree-row", 3usize)).bounds());
         let events = events.borrow();
         let [
+            TreeEvent::CursorMoved { node: 3 },
             TreeEvent::Selected(3),
             TreeEvent::ContextMenu {
                 node: 3,

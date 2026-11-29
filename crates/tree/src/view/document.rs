@@ -348,6 +348,7 @@ fn event_payload(event: &TreeEvent) -> Option<(usize, Data)> {
         ),
         TreeEvent::PickPath(node) => (5, id(*node)),
         TreeEvent::Activated { .. }
+        | TreeEvent::CursorMoved { .. }
         | TreeEvent::Secondary { .. }
         | TreeEvent::ContextMenu { .. } => return None,
     })

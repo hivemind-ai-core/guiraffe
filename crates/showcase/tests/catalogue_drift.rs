@@ -2219,6 +2219,8 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::DopeSheet::is_dragging",
         "Read-only gesture state for Rust hosts.",
+        "timeline::TracksView::trim_preview",
+        "A live drag-preview query for Rust hosts.",
     ),
     (
         "timeline::TracksView::transfer_preview",
@@ -2279,6 +2281,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "tree::TreeView::set_filter",
         "A row predicate closure is application-owned Rust code; documents filter their rows.",
+    ),
+    (
+        "tree::TreeView::event CursorMoved",
+        "Previewing the row under the keyboard cursor is Rust host policy.",
+    ),
+    (
+        "tree::TreeView::cursor",
+        "A keyboard-cursor query for Rust hosts.",
     ),
     (
         "tree::TreeView::event Activated",

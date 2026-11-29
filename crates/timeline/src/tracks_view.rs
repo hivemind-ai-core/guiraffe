@@ -1579,6 +1579,27 @@ impl TracksView {
         }
     }
 
+    /// The clip edge trim the user is dragging now, as it would leave the clip (clamped by
+    /// its neighbours and the minimum length), or `None` when no trim is pending. Read it from
+    /// an observer of the view to show the pending length elsewhere; the view notifies on
+    /// every drag step.
+    pub fn trim_preview(&self, cx: &App) -> Option<TrimPreview> {
+        let Some(TracksAction::TrimClip { clip, edge, time }) = self.preview else {
+            return None;
+        };
+        let pending = self
+            .model(cx)
+            .row_by_id(clip.track)?
+            .track
+            .trimmed(clip.clip, edge, time)?;
+        Some(TrimPreview {
+            clip,
+            edge,
+            start: pending.start,
+            len: pending.len,
+        })
+    }
+
     /// The body's cursor: the row resize, a refused drop, or the grab under the pointer.
     fn cursor(&self) -> gpui_kit::CursorStyle {
         match self.drag {
@@ -2657,7 +2678,7 @@ impl TracksView {
 
 #[path = "tracks_drop.rs"]
 mod drop;
-pub use drop::{ExternalDropAt, ExternalDropPreview};
+pub use drop::{ExternalDropAt, ExternalDropPreview, TrimPreview};
 
 #[cfg(test)]
 mod tests {

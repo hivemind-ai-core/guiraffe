@@ -7,6 +7,12 @@
 - DopeSheet drag cancel (#219): `cancel_drag(cx)` aborts a key move, duplicate, scale, value or
   bend drag, or a box selection: the keys go back, the viewport and selection stay, nothing is
   committed. Escape does it while the sheet has focus. `is_dragging()` reports a gesture.
+- TracksView trim preview (#218): `trim_preview(cx)` returns the clip edge trim being dragged
+  (`TrimPreview`: clip, edge, pending start and length in seconds), so a host can show the pending
+  length elsewhere while a clip is resized.
+- TreeList cursor (#217): `TreeEvent::CursorMoved { node }` when the keyboard moves the cursor
+  (the selection does not follow), and a `cursor()` getter, so a browser can preview the row
+  under the cursor.
 - TreeView viewport height (#216): `set_fill_height(true, cx)` makes the tree fill its parent's
   height, measured at layout, with scrolling and the rows drawn following it;
   `set_viewport_height(px, cx)` sets a fixed height (288 by default); `viewport_height()` reads it.
