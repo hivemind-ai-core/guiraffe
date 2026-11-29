@@ -4,6 +4,9 @@
 
 ### Added
 
+- TreeView viewport height (#216): `set_fill_height(true, cx)` makes the tree fill its parent's
+  height, measured at layout, with scrolling and the rows drawn following it;
+  `set_viewport_height(px, cx)` sets a fixed height (288 by default); `viewport_height()` reads it.
 - SegmentedControl item features (#205): `SegmentedItem` segments with an icon (any `IconNamed`;
   icon only or icon plus label), a tooltip and a disabled flag; `&str`, `String` and
   `SharedString` still convert into text segments. An optional no-selection state for mixed

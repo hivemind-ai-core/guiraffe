@@ -5,6 +5,7 @@ use crate::{
     Children, Navigation, NodeId, Property, PropertyOptions, TreeModel, TreeSource, Value,
 };
 use gpui_kit::base::Selectable;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role,
@@ -246,6 +247,9 @@ pub struct TreeView<const PROPERTIES: bool> {
     tab_stop: bool,
     scroll: f64,
     height: f32,
+    /// Whether the viewport fills its parent's height, measured each layout,
+    /// instead of keeping `height`.
+    fill_height: bool,
     row_style: RowStyle,
     geometry: RowGeometry,
     split: Option<Split>,
@@ -385,6 +389,7 @@ impl<const P: bool> TreeView<P> {
             focus: cx.focus_handle(),
             tab_stop: false,
             height: 288.,
+            fill_height: false,
             scroll: 0.,
             row_style: RowStyle::default(),
             geometry: RowGeometry::default(),
@@ -477,6 +482,39 @@ impl<const P: bool> TreeView<P> {
         self.row_style = style;
         self.rebuild_geometry();
         self
+    }
+
+    /// Gives the viewport a fixed height in pixels (288 by default). Turns off
+    /// [Self::set_fill_height].
+    pub fn set_viewport_height(&mut self, height: f32, cx: &mut Context<Self>) {
+        let height = height.max(0.);
+        if self.fill_height || (self.height - height).abs() >= 0.5 {
+            self.fill_height = false;
+            self.set_measured_height(height, cx);
+        }
+    }
+
+    /// Makes the viewport fill its parent's height (give the parent a definite
+    /// height, as a flex child or panel does). Scrolling and the rows drawn
+    /// follow the height measured at layout.
+    pub fn set_fill_height(&mut self, fill: bool, cx: &mut Context<Self>) {
+        if self.fill_height != fill {
+            self.fill_height = fill;
+            cx.notify();
+        }
+    }
+
+    /// The viewport's height in pixels: the fixed one, or the last measured.
+    pub fn viewport_height(&self) -> f32 {
+        self.height
+    }
+
+    fn set_measured_height(&mut self, height: f32, cx: &mut Context<Self>) {
+        if (self.height - height).abs() >= 0.5 {
+            self.height = height;
+            self.clamp_scroll();
+            cx.notify();
+        }
     }
 
     pub fn set_row_style(&mut self, style: RowStyle, cx: &mut Context<Self>) {
@@ -2157,7 +2195,8 @@ impl<const P: bool> Render for TreeView<P> {
             .aria_label(if P { "Properties" } else { "Tree" })
             .relative()
             .overflow_hidden()
-            .h(px(self.height))
+            .when(self.fill_height, |tree| tree.flex_1().min_h_0())
+            .when(!self.fill_height, |tree| tree.h(px(self.height)))
             .w_full()
             .on_mouse_move(move |event: &gpui_kit::MouseMoveEvent, _, cx| {
                 if event.pressed_button == Some(MouseButton::Left)
@@ -2274,6 +2313,35 @@ impl<const P: bool> Render for TreeView<P> {
                 .h_0(),
             );
         }
+        if self.fill_height {
+            // Measure the viewport, so that scrolling and the rows drawn follow it.
+            let view = cx.weak_entity();
+            let height = self.height;
+            tree = tree.child(
+                gpui_kit::canvas(
+                    move |bounds, _, cx| {
+                        let measured = f32::from(bounds.size.height);
+                        if (measured - height).abs() >= 0.5
+                            && let Some(view) = view.upgrade()
+                        {
+                            cx.defer(move |cx| {
+                                view.update(cx, |this, cx| {
+                                    if this.fill_height {
+                                        this.set_measured_height(measured, cx);
+                                    }
+                                })
+                            });
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .w_0()
+                .h_full(),
+            );
+        }
         if let Some(split) = &self.split {
             let width = split.width.clone();
             tree = tree
@@ -2340,8 +2408,10 @@ impl<const P: bool> Render for TreeView<P> {
         if self.tab_stop {
             tree = tree.track_focus(&self.focus).tab_stop(true);
         }
+        let fill = self.fill_height;
         div()
             .w_full()
+            .when(fill, |outer| outer.h_full().flex().flex_col())
             .children(self.search.as_ref().map(|(input, _)| {
                 div()
                     .flex()
@@ -2392,7 +2462,10 @@ impl<const P: bool> Render for TreeView<P> {
                     }),
             )
             .child(focus_ring(
-                div().w_full().child(tree),
+                div()
+                    .w_full()
+                    .when(fill, |ring| ring.flex_1().min_h_0().flex().flex_col())
+                    .child(tree),
                 self.tab_stop && ring_visible(&self.focus, window),
                 px(0.),
                 colours.ring,
@@ -2475,6 +2548,55 @@ mod tests {
                     .cached(StyleRefinement::default().size_full()),
             )
         }
+    }
+
+    struct Panel(Entity<PropertyGrid>, f32);
+    impl Render for Panel {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w(px(300.)).h(px(self.1)).child(self.0.clone())
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_filling_viewport_follows_its_parent_height(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::base::init(cx);
+            gpui_kit::component::init(cx);
+            guiraffe_core::apply(Default::default(), cx);
+        });
+        let data = Rc::new(Data(vec![1], Value::Number(10.), Value::Number(5.)));
+        let tree = cx.new(|cx| PropertyGrid::new(data, cx));
+        let panel = tree.clone();
+        let (host, window) = cx.add_window_view(|_, _| Panel(panel, 600.));
+        window.run_until_parked();
+        assert_eq!(
+            tree.read_with(window, |tree, _| tree.viewport_height()),
+            288.
+        );
+
+        tree.update(window, |tree, cx| tree.set_fill_height(true, cx));
+        window.run_until_parked();
+        assert_eq!(
+            tree.read_with(window, |tree, _| tree.viewport_height()),
+            600.
+        );
+
+        host.update(window, |host, cx| {
+            host.1 = 420.;
+            cx.notify();
+        });
+        window.run_until_parked();
+        assert_eq!(
+            tree.read_with(window, |tree, _| tree.viewport_height()),
+            420.
+        );
+
+        tree.update(window, |tree, cx| tree.set_viewport_height(150., cx));
+        window.run_until_parked();
+        assert_eq!(
+            tree.read_with(window, |tree, _| tree.viewport_height()),
+            150.
+        );
     }
 
     #[gpui_kit::test]
