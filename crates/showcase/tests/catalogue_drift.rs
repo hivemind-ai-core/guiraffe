@@ -341,6 +341,34 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
     ),
     (
+        "timeline::WaveformThumbnail",
+        "A row preview of peaks the host decodes from an audio file; documents cannot supply peak data.",
+    ),
+    (
+        "timeline::WaveformThumbnail::new",
+        "Takes host-decoded peak pairs; documents cannot supply peak data.",
+    ),
+    (
+        "timeline::WaveformThumbnail::color",
+        "Styles a Rust-only row preview.",
+    ),
+    (
+        "timeline::NoteThumbnail",
+        "A row preview of notes the host reads from a MIDI clip; documents cannot supply note data.",
+    ),
+    (
+        "timeline::NoteThumbnail::new",
+        "Takes host-read notes; documents cannot supply note data.",
+    ),
+    (
+        "timeline::NoteThumbnail::span",
+        "Frames a Rust-only row preview.",
+    ),
+    (
+        "timeline::NoteThumbnail::color",
+        "Styles a Rust-only row preview.",
+    ),
+    (
         "timeline::Spectrum::buffer",
         "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
     ),

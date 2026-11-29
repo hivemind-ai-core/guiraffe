@@ -8,23 +8,106 @@ use gpui_kit::{
     Styled, Window, div, px,
 };
 use guiraffe_components::{SegmentedControl, SegmentedEvent};
-use guiraffe_core::{GuiraffeTheme, Size};
+use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_timeline::{
-    TimeFormat, Track, TracksView,
+    NoteThumbnail, ThumbNote, TimeFormat, Track, TracksView, WaveformThumbnail,
     tracks_model::{SetTracks, TrackUpdate},
 };
 use guiraffe_tree::{Children, NodeId, RowFilter, TreeData, TreeList, TreeSource};
 
 use crate::{catalog::Entry, events::EventLog};
 
-pub fn entries() -> [Entry; 1] {
-    [Entry {
-        krate: "tree",
-        name: "Browser panel",
-        summary: "Drag a sample from the library onto a track: a ghost clip shows where it lands. Enter or double-click opens a row, right-click asks for its menu.",
-        covers: &["TreeView"],
-        demo: browser,
-    }]
+pub fn entries() -> [Entry; 2] {
+    [
+        Entry {
+            krate: "tree",
+            name: "Browser panel",
+            summary: "Drag a sample from the library onto a track: a ghost clip shows where it lands. Enter or double-click opens a row; right-click, Shift+F10 or the Menu key asks for its menu.",
+            covers: &["TreeView"],
+            demo: browser,
+        },
+        Entry {
+            krate: "timeline",
+            name: "Row thumbnails",
+            summary: "Waveform and note previews for browser rows and clip lists, fitted to any size.",
+            covers: &["WaveformThumbnail", "NoteThumbnail"],
+            demo: thumbnails,
+        },
+    ]
+}
+
+/// A decaying test tone's peaks: `count` pairs, louder for a longer sample.
+fn peaks(seed: f64, count: usize) -> Vec<(f32, f32)> {
+    (0..count)
+        .map(|i| {
+            let t = i as f64 / count as f64;
+            let level = ((t * seed * 7.0).sin().abs() * (1.0 - t).powf(1.5)) as f32;
+            (-level * 0.9, level)
+        })
+        .collect()
+}
+
+fn melody() -> Vec<ThumbNote> {
+    [
+        (0.0, 60),
+        (0.5, 64),
+        (1.0, 67),
+        (1.5, 72),
+        (2.0, 67),
+        (3.0, 64),
+    ]
+    .into_iter()
+    .map(|(start, pitch)| ThumbNote {
+        start,
+        len: 0.45,
+        pitch,
+    })
+    .collect()
+}
+
+fn thumbnails(_: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|_| crate::catalog::Stateless(thumbnail_rows)).into()
+}
+
+fn thumbnail_rows(_: &mut Window, _: &mut App) -> AnyElement {
+    let row = |label: &'static str, preview: AnyElement| {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .child(div().w(px(120.)).child(label))
+            .child(preview)
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(row(
+            "kick.wav",
+            WaveformThumbnail::new(peaks(1.0, 256)).into_any_element(),
+        ))
+        .child(row(
+            "pad.wav (teal, 160 × 32)",
+            WaveformThumbnail::new(peaks(4.0, 64))
+                .color(ColorName::Teal)
+                .w(px(160.))
+                .h(px(32.))
+                .into_any_element(),
+        ))
+        .child(row(
+            "lead.mid",
+            NoteThumbnail::new(melody()).into_any_element(),
+        ))
+        .child(row(
+            "lead.mid in a 4 s clip",
+            NoteThumbnail::new(melody())
+                .span(0.0..4.0)
+                .color(ColorName::Grape)
+                .w(px(160.))
+                .h(px(32.))
+                .into_any_element(),
+        ))
+        .into_any_element()
 }
 
 /// Folders 0 and 1; samples 2.. with their length in seconds.
@@ -68,9 +151,22 @@ impl TreeData for Library {
         sample(id).map(|_| "wav")
     }
     fn trailing_element(&self, id: NodeId) -> Option<AnyElement> {
-        // A "missing file" marker; a real browser shows several status icons here.
-        let (_, _, missing) = sample(id)?;
-        missing.then(|| div().child("⚠").into_any_element())
+        // A waveform preview and a "missing file" marker; a real browser shows several
+        // status icons here.
+        let (_, length, missing) = sample(id)?;
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .child(
+                    WaveformThumbnail::new(peaks(length, 64))
+                        .w(px(48.))
+                        .h(px(16.)),
+                )
+                .children(missing.then(|| div().child("⚠")))
+                .into_any_element(),
+        )
     }
 }
 

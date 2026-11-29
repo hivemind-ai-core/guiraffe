@@ -119,8 +119,10 @@ pub enum TreeEvent {
         node: NodeId,
         source: Source,
     },
-    /// A right-click on the row: open the host's menu at `position` (window coordinates).
-    /// The row is selected first unless it already was.
+    /// A right-click on the row (`Source::Pointer`), or Shift+F10 or the Menu key on the
+    /// cursor row (`Source::Keyboard`, `position` just under its label): open the host's
+    /// menu at `position` (window coordinates). The row is selected first unless it already
+    /// was. TreeList only.
     ContextMenu {
         node: NodeId,
         position: gpui_kit::Point<gpui_kit::Pixels>,
@@ -267,6 +269,8 @@ pub struct TreeView<const PROPERTIES: bool> {
     row_drag: Option<browser::RowDrag>,
     /// The host's row filter; see [`Self::set_filter`].
     external_filter: Option<RowFilter>,
+    /// The rows' window origin as of the last paint.
+    origin: Rc<Cell<gpui_kit::Point<gpui_kit::Pixels>>>,
 }
 
 struct Filter {
@@ -402,6 +406,7 @@ impl<const P: bool> TreeView<P> {
             collapse_motion: CollapseMotion::default(),
             row_drag: None,
             external_filter: None,
+            origin: Rc::default(),
         }
     }
 
@@ -854,6 +859,18 @@ impl<const P: bool> TreeView<P> {
                 // The editor commits on its submit event; keep the key from also being typed.
                 cx.stop_propagation();
             }
+            return;
+        }
+        if !P && guiraffe_core::text_menu::is_menu_key(event) {
+            if let Some(id) = self
+                .model
+                .cursor()
+                .filter(|&id| self.display_rank(id).is_some())
+            {
+                let position = self.menu_anchor(id);
+                self.row_context_menu(id, position, Source::Keyboard, cx);
+            }
+            cx.stop_propagation();
             return;
         }
         let modifiers = event.keystroke.modifiers;
@@ -2020,7 +2037,7 @@ impl<const P: bool> Render for TreeView<P> {
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |this, event: &gpui_kit::MouseDownEvent, _, cx| {
-                            this.row_context_menu(id, event.position, cx);
+                            this.row_context_menu(id, event.position, Source::Pointer, cx);
                             cx.stop_propagation();
                         }),
                     );
@@ -2243,6 +2260,20 @@ impl<const P: bool> Render for TreeView<P> {
                     .text_ellipsis()
                     .child(self.source.label(parent).to_owned())
             }));
+        if !P {
+            // Where the rows are in the window, for menus opened from the keyboard.
+            let origin = self.origin.clone();
+            tree = tree.child(
+                gpui_kit::canvas(
+                    move |bounds, _, _| origin.set(bounds.origin),
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .top_0()
+                .w_full()
+                .h_0(),
+            );
+        }
         if let Some(split) = &self.split {
             let width = split.width.clone();
             tree = tree

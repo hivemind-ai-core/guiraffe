@@ -88,11 +88,13 @@ impl<const P: bool> TreeView<P> {
         self.external_filter.is_some()
     }
 
-    /// A right-click on a row: select it unless it already is, then ask the host for a menu.
+    /// A right-click, Shift+F10 or the Menu key on a row: select it unless it already is,
+    /// then ask the host for a menu.
     pub(super) fn row_context_menu(
         &mut self,
         id: NodeId,
         position: Point<Pixels>,
+        source: Source,
         cx: &mut Context<Self>,
     ) {
         if !self.model.selected(id) {
@@ -103,8 +105,22 @@ impl<const P: bool> TreeView<P> {
         cx.emit(TreeEvent::ContextMenu {
             node: id,
             position,
-            source: Source::Pointer,
+            source,
         });
+    }
+
+    /// Where a keyboard-opened menu for row `id` goes: under its label, in window
+    /// coordinates as of the last paint.
+    pub(super) fn menu_anchor(&self, id: NodeId) -> Point<Pixels> {
+        let depth = self
+            .model
+            .row_index(id)
+            .and_then(|rank| self.model.row(rank))
+            .map_or(0, |row| row.depth.min(45));
+        let bottom = self
+            .display_rank(id)
+            .map_or(0., |rank| self.row_top(rank + 1) - self.scroll);
+        self.origin.get() + gpui_kit::point(px((depth * 16 + 32) as f32), px(bottom as f32))
     }
 }
 
@@ -345,6 +361,40 @@ mod tests {
             ]
         );
         assert!(view.read_with(window, |view, _| view.model.selected(2)));
+        events.borrow_mut().clear();
+
+        // Shift+F10 and the Menu key open the cursor row's menu just under its label.
+        window.update(|window, cx| {
+            let focus = view.read(cx).focus.clone();
+            window.focus(&focus, cx);
+        });
+        window.simulate_keystrokes("down shift-f10 menu");
+        window.run_until_parked();
+        let presets = window.update(|window, _| window.find(("tree-row", 3usize)).bounds());
+        let events = events.borrow();
+        let [
+            TreeEvent::Selected(3),
+            TreeEvent::ContextMenu {
+                node: 3,
+                position,
+                source: Source::Keyboard,
+            },
+            TreeEvent::ContextMenu {
+                node: 3,
+                position: again,
+                source: Source::Keyboard,
+            },
+        ] = events[..]
+        else {
+            panic!("{:?}", *events);
+        };
+        assert_eq!(position, again);
+        assert!(
+            (position.y - presets.bottom()).abs() < px(1.)
+                && position.x > presets.left()
+                && position.x < presets.right(),
+            "{position:?} vs {presets:?}"
+        );
     }
 
     #[gpui_kit::test]
