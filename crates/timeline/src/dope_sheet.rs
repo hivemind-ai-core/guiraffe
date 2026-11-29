@@ -1406,7 +1406,6 @@ impl DopeSheet {
         }
     }
 
-    /// End the gesture and commit it (one action).
     /// Abort the gesture in progress (a key move, duplicate, scale, value or bend drag, or a
     /// box selection): the keys go back to where they were, the viewport and the selection
     /// stay, and nothing is committed or emitted. The release that follows does nothing.
@@ -1425,6 +1424,7 @@ impl DopeSheet {
         self.drag.is_some()
     }
 
+    /// End the gesture and commit it (one action).
     pub fn release(&mut self, cx: &mut Context<Self>) {
         if let Some(action) = self.take_commit(cx) {
             self.perform(action, cx).ok();
