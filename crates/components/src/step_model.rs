@@ -585,10 +585,7 @@ fn num(p: &Value, name: &'static str) -> Result<f64, ActionError> {
 }
 
 fn index(p: &Value, name: &'static str) -> Result<u64, ActionError> {
-    let v = num(p, name)?;
-    (v >= 0.0 && v.fract() == 0.0 && v <= 9_007_199_254_740_992.0)
-        .then_some(v as u64)
-        .ok_or(ActionError::Invalid(name))
+    guiraffe_core::protocol::bus_id(num(p, name)?).ok_or(ActionError::Invalid(name))
 }
 
 impl StepAction {

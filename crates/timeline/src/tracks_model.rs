@@ -18,7 +18,7 @@ use std::{
 
 use gpui_kit::{App, SharedString};
 use guiraffe_core::{
-    protocol::{Action, ActionError},
+    protocol::{Action, ActionError, bus_id},
     widget_value::Value,
 };
 use guiraffe_state::{Event, Fx, HistoryLimits, Store};
@@ -45,7 +45,8 @@ pub fn clamp_height(height: f32) -> f32 {
 
 /// A track's stable key, provided by the host (Passage's track id). Rows, heights, the
 /// selection and actions refer to tracks by it, so inserting, removing or reordering
-/// tracks never moves state onto a neighbour.
+/// tracks never moves state onto a neighbour. Actions carry it as an `f64`: keep it at most
+/// [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1) or the tracks view rejects edits that name it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TrackId(pub u64);
 
@@ -704,15 +705,14 @@ fn index(value: &Value, name: &'static str) -> Result<u64, ActionError> {
         .ok_or(ActionError::Invalid(name))
 }
 
-/// Track keys travel as numbers, so they are exact up to 2^53.
+/// Track keys travel as numbers, so they must be at most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID).
 fn track_id(value: &Value) -> Result<TrackId, ActionError> {
     track_field(value, "track")
 }
 
 fn track_field(value: &Value, name: &'static str) -> Result<TrackId, ActionError> {
-    let v = num(value, name)?;
-    (v >= 0.0 && v.fract() == 0.0 && v <= 9_007_199_254_740_992.0)
-        .then_some(TrackId(v as u64))
+    bus_id(num(value, name)?)
+        .map(TrackId)
         .ok_or(ActionError::Invalid(name))
 }
 

@@ -9,7 +9,7 @@ use gpui_kit::{App, Context, Entity, SharedString, Window};
 use guiraffe_core::{
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Outcome, Source,
+        Outcome, Source, bus_id,
     },
     widget_value::Value,
 };
@@ -28,7 +28,8 @@ pub mod action_names {
     pub const SELECT: &str = guiraffe_core::protocol::names::SELECT;
 }
 
-/// A typed flow action.
+/// A typed flow action. Node and edge ids travel as `f64`: keep them at most
+/// [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1) or the bus rejects actions naming them.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FlowAction {
     /// Move nodes to world positions; children follow their parents.
@@ -137,24 +138,20 @@ fn ids(value: &Value, name: &'static str) -> Result<Vec<u64>, ActionError> {
         .map(|index| {
             list.list_get(index)
                 .and_then(Value::as_f64)
-                .filter(|id| *id >= 0.0 && id.fract() == 0.0 && *id <= 9_007_199_254_740_992.0)
-                .map(|id| id as u64)
+                .and_then(bus_id)
                 .ok_or(ActionError::Invalid(name))
         })
         .collect()
 }
 
 fn one_move(value: &Value) -> Result<(core::NodeId, WorldPoint), ActionError> {
-    let node = num(value, "node")?;
-    if !(node >= 0.0 && node.fract() == 0.0 && node <= 9_007_199_254_740_992.0) {
-        return Err(ActionError::Invalid("node"));
-    }
+    let node = bus_id(num(value, "node")?).ok_or(ActionError::Invalid("node"))?;
     let x = num(value, "x")? as f32;
     let y = num(value, "y")? as f32;
     if !(x.is_finite() && y.is_finite()) {
         return Err(ActionError::Invalid("x"));
     }
-    Ok((node as core::NodeId, WorldPoint::new(x, y)))
+    Ok((node, WorldPoint::new(x, y)))
 }
 
 /// Whether the move changed the document.

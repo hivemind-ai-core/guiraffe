@@ -64,6 +64,15 @@
 
 ### Changed
 
+- `MeterBank` cell element ids are scoped per bank (#203): cells with the same index from two
+  banks can share a parent without ids of its own.
+
+- Action bus ids (#204): `protocol::MAX_BUS_ID` (2^53 - 1) and `protocol::bus_id` are the one
+  id limit for every bus-registered control (tracks, dope sheet, flow, canvas, tabs, step
+  grid); 2^53 itself is now refused, since 2^53 + 1 encodes to it. When a control rejects an
+  action it encoded from a pointer or keyboard gesture, the bus prints the control kind, the
+  action and the invalid field to stderr, once per kind and field.
+
 - `GuiraffeTheme` has a `selected` field. A `GuiraffeTheme` literal without
   `..Default::default()` must set it (`None` keeps the previous look).
 

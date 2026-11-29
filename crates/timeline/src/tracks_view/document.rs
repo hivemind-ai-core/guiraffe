@@ -104,8 +104,8 @@ impl Tracks {
                 .collect();
             let key = field(value, "id")
                 .as_f64()
-                .filter(|v| *v >= 0.0 && v.fract() == 0.0 && *v <= 9_007_199_254_740_991.0)
-                .map_or(track as u64, |v| v as u64);
+                .and_then(guiraffe_core::protocol::bus_id)
+                .unwrap_or(track as u64);
             result
                 .locks
                 .extend(locked_ids.into_iter().map(|id| ClipRef::new(key, id)));
