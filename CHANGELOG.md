@@ -52,6 +52,14 @@
   alone. `ScopeLayer`, `SpectrumLayer`, `ScopeGrid` and `SpectrumGrid` for `PlotSurface`. See
   [Scope and spectrum](docs/guides/scope-and-spectrum.md).
 
+- `Wavetable` (`guiraffe-timeline`, #221): a wavetable's frames over a shared `SampleBuffer`,
+  stacked back and up in pseudo-3D or as a scrollable strip (`WavetableLayout`), with the host's
+  (possibly fractional) position highlighted as a blend of the frames either side. A click or
+  drag emits `WavetableEvent::Picked` / `PickEnded` with their `Source`; the host owns the table,
+  the position and undo, and `set_value` on the action bus picks too. Each frame is decimated to
+  its pixel width once per table change (`wavetable::WavetableColumns`), so a repaint of 256
+  frames of 2048 samples with an unchanged table allocates nothing.
+
 - Store binding (provisional): `store!`, `#[derive(Lens)]`, lenses with per-path change keys,
   `KeyedList`, and `ui!` bindings (`store(s) { … }`, `prop <= lens`, `prop <=> lens`,
   `{<= lens}`, `if <= lens`, `for row in <= list`, `on_x => Event`). See

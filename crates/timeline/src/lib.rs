@@ -63,6 +63,7 @@ pub use scrollbar::{
 };
 pub mod signal;
 pub mod spectrum;
+pub mod wavetable;
 pub use ruler_view::{LocatorEvent, LocatorGesture, RulerEvent, TimeRuler};
 mod thumbnails;
 pub mod tracks_model;
@@ -88,6 +89,7 @@ pub use edit::ResizeEdges;
 pub use scope::{Scope, ScopeEvent, ScopeLayer, ScopeOptions, Trigger};
 pub use signal::SampleBuffer;
 pub use spectrum::{Spectrum, SpectrumEvent, SpectrumLayer, SpectrumOptions};
+pub use wavetable::{Wavetable, WavetableEvent, WavetableLayout, WavetableOptions};
 
 /// Register the keyboard bindings of the editable views (see [`edit::init`]).
 pub fn init(cx: &mut gpui_kit::App) {

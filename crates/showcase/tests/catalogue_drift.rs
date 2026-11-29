@@ -481,6 +481,126 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
     ),
     (
+        "timeline::Wavetable",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::buffer",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::columns",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::event PickEnded",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::event Picked",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::frame_renders",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::frames",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::frames_id",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::geometry",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::new",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::options",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::pick",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::position",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::register",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::scroll",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::scroll_by",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::scroll_to",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::set_layout",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::set_options",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::Wavetable::set_position",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::WavetableOptions::field background",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::WavetableOptions::field cell_width",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::WavetableOptions::field depth",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::WavetableOptions::field frame_len",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::WavetableOptions::field ink",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::WavetableOptions::field layout",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::WavetableOptions::field max_stacked",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::WavetableOptions::field range",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::WavetableOptions::field snap",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
+        "timeline::WavetableOptions::field surface",
+        "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
+    ),
+    (
         "components::Meter",
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),

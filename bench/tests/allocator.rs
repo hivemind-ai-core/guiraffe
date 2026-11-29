@@ -1900,6 +1900,73 @@ fn scope_and_spectrum_reductions_allocate_nothing_per_frame() -> anyhow::Result<
     Ok(())
 }
 
+// Wavetable (#221): 256 frames of 2048 samples, decimated once per table change
+
+#[test]
+fn a_wavetable_repaint_with_an_unchanged_table_allocates_nothing() -> anyhow::Result<()> {
+    use guiraffe_timeline::{
+        SampleBuffer, WavetableLayout, WavetableOptions,
+        wavetable::{WavetableColumns, WavetableGeometry, blend},
+    };
+    let (frames, len) = (256, 2048);
+    let table = SampleBuffer::new(1, frames * len);
+    let samples: Vec<f32> = (0..frames * len)
+        .map(|i| ((i % len) as f32 * 0.003 * (1 + i / len) as f32).sin())
+        .collect();
+    table.replace(&samples);
+    let mut columns = WavetableColumns::new();
+    // What a paint walks per frame: geometry, the cached columns, every drawn trace and the
+    // blended highlight, for both layouts.
+    let paint = |columns: &mut WavetableColumns, layout: WavetableLayout, position: f32| {
+        let options = WavetableOptions::default().layout(layout);
+        let probe = WavetableGeometry::new(frames, 600., 300., options);
+        columns.update(&table, len, probe.frame_columns());
+        let g = WavetableGeometry::new(columns.frames(), 600., 300., options);
+        let mut sum = 0.0f32;
+        g.drawn_frames(|f| {
+            for (lo, hi) in columns.frame(f) {
+                sum += options.value_y(*hi, 100.) - options.value_y(*lo, 100.);
+            }
+        });
+        let (a, b, t) = blend(position, g.frames);
+        for c in 0..columns.width() {
+            sum += columns.blended(a, b, t, c).1;
+        }
+        std::hint::black_box(sum);
+    };
+    let start = std::time::Instant::now();
+    paint(&mut columns, WavetableLayout::Stacked, 0.0);
+    let decimate = start.elapsed();
+    let mut position = 0.0;
+    let start = std::time::Instant::now();
+    let (_, counts) = count_allocations(|| {
+        for _ in 0..240 {
+            position = (position + 0.37) % 255.0;
+            paint(&mut columns, WavetableLayout::Stacked, position);
+        }
+    })?;
+    let repaint = start.elapsed() / 240;
+    assert_eq!(counts.allocations, 0, "stacked: four seconds of repaints");
+    assert_eq!(columns.rebuilds(), 1, "decimated once");
+    paint(&mut columns, WavetableLayout::Strip, 0.0);
+    let (_, counts) = count_allocations(|| {
+        for _ in 0..240 {
+            position = (position + 0.37) % 255.0;
+            paint(&mut columns, WavetableLayout::Strip, position);
+        }
+    })?;
+    assert_eq!(counts.allocations, 0, "strip: four seconds of repaints");
+    // A new table of the same size rebuilds in place.
+    table.replace(&samples);
+    let (_, counts) = count_allocations(|| paint(&mut columns, WavetableLayout::Strip, 3.0))?;
+    assert_eq!(
+        counts.allocations, 0,
+        "a same-size table change reuses its storage"
+    );
+    eprintln!("wavetable 256x2048: decimate {decimate:?}, unchanged repaint walk {repaint:?}");
+    Ok(())
+}
+
 struct SignalWall {
     child: gpui_kit::AnyView,
     renders: std::rc::Rc<std::cell::Cell<usize>>,
@@ -1925,6 +1992,8 @@ enum Signal {
     Scope(usize),
     /// A spectrum of this many bins.
     Spectrum(usize),
+    /// A 256 × 2048 wavetable, republished unchanged.
+    Wavetable,
     /// One fed stereo meter, the reference.
     Meter,
 }
@@ -1935,7 +2004,9 @@ fn signal_frames(
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
     use gpui_kit::AppContext;
     use guiraffe_components::{Level, Meter, MeterOptions};
-    use guiraffe_timeline::{SampleBuffer, Scope, ScopeOptions, Spectrum, SpectrumOptions};
+    use guiraffe_timeline::{
+        SampleBuffer, Scope, ScopeOptions, Spectrum, SpectrumOptions, Wavetable, WavetableOptions,
+    };
     let text = gpui_kit::platform::current_platform(true).text_system();
     let mut app = gpui_kit::HeadlessAppContext::with_platform(
         text,
@@ -1964,6 +2035,16 @@ fn signal_frames(
                     buffer = Some(b);
                     view.into()
                 }
+                Signal::Wavetable => {
+                    let b = SampleBuffer::new(1, 256 * 2048);
+                    let table: Vec<f32> = (0..256 * 2048)
+                        .map(|i| ((i % 2048) as f32 * 0.01).sin())
+                        .collect();
+                    b.replace(&table);
+                    let view = Wavetable::new(&b, WavetableOptions::default(), cx);
+                    buffer = Some(b);
+                    view.into()
+                }
                 Signal::Meter => {
                     let view = Meter::new(MeterOptions::stereo(), cx);
                     meter = Some(view.read(cx).feed());
@@ -1989,6 +2070,7 @@ fn signal_frames(
                 if let Some(b) = &buffer {
                     match signal {
                         Signal::Spectrum(_) => b.replace(&bins),
+                        Signal::Wavetable => {}
                         _ => b.push_interleaved(&block),
                     }
                     b.publish(cx);
@@ -2028,13 +2110,14 @@ fn a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs() -> anyhow::Result<()> 
     let (small, small_parent) = signal_frames(Signal::Scope(512))?;
     let (large, large_parent) = signal_frames(Signal::Scope(4096))?;
     let (spectrum, spectrum_parent) = signal_frames(Signal::Spectrum(2049))?;
+    let (table, table_parent) = signal_frames(Signal::Wavetable)?;
     eprintln!(
-        "signal frames: meter {meter:?}, scope 512 {small:?}, scope 4096 {large:?}, spectrum 2049 {spectrum:?}"
+        "signal frames: meter {meter:?}, scope 512 {small:?}, scope 4096 {large:?}, spectrum 2049 {spectrum:?}, wavetable 256x2048 {table:?}"
     );
     if gpui_kit::GPUI_FAST {
         assert_eq!(
-            (small_parent, large_parent, spectrum_parent),
-            (0, 0, 0),
+            (small_parent, large_parent, spectrum_parent, table_parent),
+            (0, 0, 0, 0),
             "the parent never renders"
         );
         assert_eq!(
@@ -2049,7 +2132,12 @@ fn a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs() -> anyhow::Result<()> 
         );
         // The per-view re-render cost of gpui-fast (KNOWN_ISSUES), and nothing per sample or
         // per bin: within a fed meter's frame.
-        for (name, fed) in [("scope", large[1]), ("spectrum", spectrum[1])] {
+        // A wavetable repaint walks cached columns: nothing per wavetable frame or sample.
+        for (name, fed) in [
+            ("scope", large[1]),
+            ("spectrum", spectrum[1]),
+            ("wavetable", table[1]),
+        ] {
             assert!(
                 fed.allocations <= meter[1].allocations + 2,
                 "{name}: {} allocations, a meter {}",
@@ -2061,6 +2149,7 @@ fn a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs() -> anyhow::Result<()> 
         // Upstream redraws the window every frame (KNOWN_ISSUES); fed frames stay stable.
         assert!(close(large[1].allocations, large[2].allocations));
         assert!(close(spectrum[1].allocations, spectrum[2].allocations));
+        assert!(close(table[1].allocations, table[2].allocations));
     }
     Ok(())
 }
