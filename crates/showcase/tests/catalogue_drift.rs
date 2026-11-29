@@ -2257,6 +2257,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Live ghost status shared with Rust drop targets.",
     ),
     (
+        "tree::TreeView::set_fill_height",
+        "Sizing a live view to its Rust host's panel; documents lay out their own height.",
+    ),
+    (
+        "tree::TreeView::set_viewport_height",
+        "Sizing a live view from Rust host code; documents lay out their own height.",
+    ),
+    (
+        "tree::TreeView::viewport_height",
+        "A measured-height query for Rust hosts.",
+    ),
+    (
         "tree::TreeView::set_filter",
         "A row predicate closure is application-owned Rust code; documents filter their rows.",
     ),
