@@ -56,6 +56,11 @@ pub(crate) fn visible<'a, T>(
 pub mod ruler_model;
 pub mod ruler_view;
 pub mod scope;
+pub mod scrollbar;
+pub use scrollbar::{
+    RangeScrollbar, ScrollGeometry, ScrollGrip, ScrollOrientation, ScrollPart, ScrollbarState,
+    ScrollbarStyle,
+};
 pub mod signal;
 pub mod spectrum;
 pub use ruler_view::{RulerEvent, TimeRuler};

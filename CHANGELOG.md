@@ -4,6 +4,15 @@
 
 ### Added
 
+- Time scrollbars (#207): `TracksView` and `DopeSheet` take an optional horizontal scrollbar
+  under the body (`set_time_scrollbar`: drag the thumb to pan, press the track to page, drag
+  a thumb edge to zoom, the wheel over it pans time) and an optional row scrollbar
+  (`set_row_scrollbar`). `set_time_extent` sets the range the bar spans. `TracksView` gains
+  `visible_range` / `set_visible_range` (a host write, no event); `DopeSheet` gains
+  `visible_range` next to `set_view`. User navigation (wheel and bar) emits
+  `TracksEvent::ViewChanged` / `DopeEvent::ViewChanged` with its `Source`. Both views share
+  one element, `RangeScrollbar`, with pure `ScrollGeometry` and `ScrollGrip` math.
+
 - `MeterBank` cells (#200): `MeterBank::cells` gives `MeterCells`, whose `cell(index)` is an
   element the host places in its own containers (mixer strips, track header rows). The bank's
   one view still paints every meter per frame, where its cell was drawn; the hosts are not
