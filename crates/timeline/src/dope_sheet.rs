@@ -1407,6 +1407,24 @@ impl DopeSheet {
     }
 
     /// End the gesture and commit it (one action).
+    /// Abort the gesture in progress (a key move, duplicate, scale, value or bend drag, or a
+    /// box selection): the keys go back to where they were, the viewport and the selection
+    /// stay, and nothing is committed or emitted. The release that follows does nothing.
+    /// Escape does this while the sheet has focus. Returns whether a gesture was cancelled.
+    pub fn cancel_drag(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.drag.take().is_none() {
+            return false;
+        }
+        self.resync(cx);
+        cx.notify();
+        true
+    }
+
+    /// Whether a pointer gesture is in progress (see [`Self::cancel_drag`]).
+    pub fn is_dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
     pub fn release(&mut self, cx: &mut Context<Self>) {
         if let Some(action) = self.take_commit(cx) {
             self.perform(action, cx).ok();
@@ -2902,6 +2920,13 @@ impl DopeSheet {
                 el.key_context(key_context).on_key_down(
                     move |e: &gpui_kit::KeyDownEvent, window: &mut Window, cx: &mut App| {
                         let Some(sheet) = view.upgrade() else { return };
+                        // Escape during a drag cancels it, and does nothing else.
+                        if e.keystroke.key == "escape"
+                            && sheet.update(cx, |this, cx| this.cancel_drag(cx))
+                        {
+                            cx.stop_propagation();
+                            return;
+                        }
                         let actions = sheet.update(cx, |this, cx| this.key_actions(e, cx));
                         match actions.as_slice() {
                             [] => {}

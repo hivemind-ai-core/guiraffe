@@ -573,3 +573,50 @@ fn the_transform_box_snaps_scaled_keys_to_frames(cx: &mut TestAppContext) {
     );
     assert_eq!(m.names(), ["scale_keys", "scale_keys"]);
 }
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn a_cancelled_drag_restores_the_keys_and_commits_nothing(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.vcx.update(|_, cx| {
+        m.store
+            .dispatch(SetDopeSelection(vec![k(10, 1), k(10, 3)]), cx)
+    });
+    m.vcx.run_until_parked();
+    let names = m.names().len();
+    let selection = m.doc().selection.clone();
+    // A transform-box scale, cancelled by the host mid-drag.
+    let (a, b) = (m.at(2.0, 0, 10.), m.at(3.0, 0, 10.));
+    m.press(a, Modifiers::default());
+    m.move_to(b, Modifiers::default());
+    assert_eq!(m.shown(0), [0.0, 1.0, 3.0], "the keys preview the scale");
+    assert!(m.update(|s, cx| s.cancel_drag(cx)));
+    assert_eq!(m.shown(0), [0.0, 1.0, 2.0], "the preview is gone");
+    m.release(b, Modifiers::default());
+    assert_eq!(m.times(10), [0.0, 1.0, 2.0], "nothing committed");
+    assert_eq!(m.names().len(), names, "no action ran");
+    assert_eq!(m.doc().selection, selection, "the selection stayed");
+    assert!(
+        !m.update(|s, cx| s.cancel_drag(cx)),
+        "nothing left to cancel"
+    );
+
+    // A box selection, cancelled with Escape.
+    m.vcx.update(|window, cx| {
+        let focus = gpui_kit::Focusable::focus_handle(m.sheet.read(cx), cx);
+        window.focus(&focus, cx);
+    });
+    let (a, b) = (m.at(0.6, 0, 0.), m.at(1.2, 0, 0.));
+    m.press(a, Modifiers::default());
+    m.move_to(b, Modifiers::default());
+    assert!(m.vcx.update(|_, cx| m.sheet.read(cx).is_dragging()));
+    m.vcx.simulate_keystrokes("escape");
+    m.vcx.run_until_parked();
+    assert!(!m.vcx.update(|_, cx| m.sheet.read(cx).is_dragging()));
+    m.release(b, Modifiers::default());
+    assert_eq!(m.names().len(), names, "the box selected nothing");
+    assert_eq!(m.doc().selection, selection);
+}

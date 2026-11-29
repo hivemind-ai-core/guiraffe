@@ -2213,6 +2213,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Cross-track drags are application Rust policy; documents keep clips on their tracks.",
     ),
     (
+        "timeline::DopeSheet::cancel_drag",
+        "Cancelling a live pointer gesture is Rust host policy (Escape is built in).",
+    ),
+    (
+        "timeline::DopeSheet::is_dragging",
+        "Read-only gesture state for Rust hosts.",
+    ),
+    (
         "timeline::TracksView::transfer_preview",
         "Read-only gesture state for Rust hosts.",
     ),
