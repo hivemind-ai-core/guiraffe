@@ -1689,3 +1689,36 @@ fn time_and_row_scrollbars_pan_page_zoom_and_scroll(cx: &mut TestAppContext) {
     assert!(range(&mut m).0 > before.0, "wheel on the bar pans time");
     assert_eq!(m.vcx.update(|_, cx| m.view.read(cx).scroll_y()), scroll);
 }
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn a_pending_trim_is_readable_while_the_edge_is_dragged(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 1, true);
+    show_ten_seconds(&mut m);
+    let trim = |m: &mut Mounted<'_>| m.vcx.update(|_, cx| m.view.read(cx).trim_preview(cx));
+    assert_eq!(trim(&mut m), None, "no trim before a drag");
+    // Grab the right edge of clip 2 (5..6 s, 1 px in) and pull it out.
+    let (a, b) = (m.at(5.99, 20.0), m.at(6.6, 20.0));
+    m.vcx
+        .simulate_mouse_down(a, MouseButton::Left, Default::default());
+    m.vcx
+        .simulate_mouse_move(b, Some(MouseButton::Left), Default::default());
+    m.vcx.run_until_parked();
+    let pending = trim(&mut m).expect("a trim is pending while the edge is dragged");
+    assert_eq!(pending.clip, ClipRef::new(100, 2));
+    assert_eq!(pending.edge, Edge::End);
+    assert!(pending.len > 1.0, "the pending clip grew: {pending:?}");
+    m.vcx
+        .simulate_mouse_up(b, MouseButton::Left, Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(trim(&mut m), None, "the trim ends with the drag");
+    let clip = m.model().clip(ClipRef::new(100, 2)).copied();
+    assert_eq!(
+        clip.map(|c| (c.start, c.len)),
+        Some((pending.start, pending.len)),
+        "the committed clip is the one previewed"
+    );
+}

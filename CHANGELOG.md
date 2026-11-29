@@ -4,6 +4,12 @@
 
 ### Added
 
+- TracksView trim preview (#218): `trim_preview(cx)` returns the clip edge trim being dragged
+  (`TrimPreview`: clip, edge, pending start and length in seconds), so a host can show the pending
+  length elsewhere while a clip is resized.
+- TreeList cursor (#217): `TreeEvent::CursorMoved { node }` when the keyboard moves the cursor
+  (the selection does not follow), and a `cursor()` getter, so a browser can preview the row
+  under the cursor.
 - TreeView viewport height (#216): `set_fill_height(true, cx)` makes the tree fill its parent's
   height, measured at layout, with scrolling and the rows drawn following it;
   `set_viewport_height(px, cx)` sets a fixed height (288 by default); `viewport_height()` reads it.

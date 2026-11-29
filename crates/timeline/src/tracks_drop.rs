@@ -30,6 +30,19 @@ pub struct ExternalDropPreview {
     pub length: Option<f64>,
 }
 
+/// A pending clip edge trim, as [`TracksView::trim_preview`] reports it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TrimPreview {
+    /// The clip being trimmed.
+    pub clip: crate::tracks_model::ClipRef,
+    /// The edge being dragged.
+    pub edge: crate::clips::Edge,
+    /// The clip's pending start, in seconds.
+    pub start: f64,
+    /// The clip's pending length, in seconds.
+    pub len: f64,
+}
+
 /// The lanes element.
 type Lanes = gpui_kit::base::ObservedElement<Stateful<Div>>;
 type Attach = dyn Fn(Lanes, &WeakEntity<TracksView>) -> Lanes;

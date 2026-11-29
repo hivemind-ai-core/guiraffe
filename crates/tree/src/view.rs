@@ -110,6 +110,12 @@ pub enum TreeEvent {
     },
     Edited(NodeId, Value),
     PickPath(NodeId),
+    /// The keyboard moved the cursor to `node` (arrow keys, Home, End, typing to find a
+    /// row). The selection does not follow it; a host previews the row here, as a file
+    /// browser does. See [`TreeView::cursor`].
+    CursorMoved {
+        node: NodeId,
+    },
     /// Enter or a double-click on the row: open it, audition it, load it.
     Activated {
         node: NodeId,
@@ -867,6 +873,19 @@ impl<const P: bool> TreeView<P> {
     }
 
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let before = self.model.cursor();
+        self.key_inner(event, window, cx);
+        if let Some(node) = self.model.cursor().filter(|now| Some(*now) != before) {
+            cx.emit(TreeEvent::CursorMoved { node });
+        }
+    }
+
+    /// The keyboard cursor's row: the one the arrow keys move and Enter activates.
+    pub fn cursor(&self) -> Option<NodeId> {
+        self.model.cursor()
+    }
+
+    fn key_inner(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         if key == "escape" && self.edit.is_none() {
             let picker = self.colour_picker.take().is_some();
@@ -2809,6 +2828,78 @@ mod tests {
         window.run_until_parked();
         assert!(events.borrow().contains(&TreeEvent::Checked(1, true)));
     }
+    #[gpui_kit::test]
+    fn arrow_keys_report_the_cursor_and_leave_the_selection(cx: &mut TestAppContext) {
+        use gpui_kit::test::TestQueryExt;
+        cx.update(|cx| {
+            gpui_kit::base::init(cx);
+            gpui_kit::component::init(cx);
+            guiraffe_core::apply(Default::default(), cx);
+        });
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let view = cx.new(|cx| {
+            TreeList::new(
+                Rc::new(Data(vec![1, 2], Value::Bool(false), Value::Bool(false))),
+                cx,
+            )
+            .focusable(true)
+        });
+        let (_, window) = cx.add_window_view(|window, cx| {
+            let events = events.clone();
+            cx.subscribe(&view, move |_, _, event: &TreeEvent, _| {
+                events.borrow_mut().push(event.clone())
+            })
+            .detach();
+            gpui_kit::base::Root::new(view.clone(), window, cx)
+        });
+        window.run_until_parked();
+        let expand =
+            window.update(|window, _| window.find_by_label("Expand Settings").bounds().center());
+        window.simulate_click(expand, Modifiers::default());
+        window.run_until_parked();
+        let first = expand + point(px(75.), px(ROW as f32));
+        window.simulate_click(first, Modifiers::default());
+        window.run_until_parked();
+        let selected = |window: &mut gpui_kit::VisualTestContext| {
+            view.read_with(window, |view, _| {
+                (view.model.selected(1), view.model.selected(2))
+            })
+        };
+        assert_eq!(selected(window), (true, false));
+        window.update(|window, cx| view.read(cx).focus.clone().focus(window, cx));
+        events.borrow_mut().clear();
+
+        window.simulate_keystrokes("down");
+        window.run_until_parked();
+        let moved = |events: &Rc<RefCell<Vec<TreeEvent>>>| {
+            events
+                .borrow()
+                .iter()
+                .filter_map(|event| match event {
+                    TreeEvent::CursorMoved { node } => Some(*node),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let cursor = view.read_with(window, |view, _| view.cursor());
+        assert_eq!(moved(&events), cursor.into_iter().collect::<Vec<_>>());
+        assert_eq!(cursor, Some(2), "down moved the cursor to the next row");
+        assert_eq!(
+            selected(window),
+            (true, false),
+            "the selection did not follow"
+        );
+
+        events.borrow_mut().clear();
+        window.simulate_keystrokes("down");
+        window.run_until_parked();
+        assert!(
+            moved(&events).is_empty(),
+            "down on the last row reports nothing: {:?}",
+            events.borrow()
+        );
+    }
+
     #[gpui_kit::test]
     fn divider_resizes_and_restores_from_layout_store(cx: &mut TestAppContext) {
         use gpui_kit::test::TestQueryExt;
