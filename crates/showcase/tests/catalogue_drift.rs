@@ -341,6 +341,34 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
     ),
     (
+        "timeline::WaveformThumbnail",
+        "A row preview of peaks the host decodes from an audio file; documents cannot supply peak data.",
+    ),
+    (
+        "timeline::WaveformThumbnail::new",
+        "Takes host-decoded peak pairs; documents cannot supply peak data.",
+    ),
+    (
+        "timeline::WaveformThumbnail::color",
+        "Styles a Rust-only row preview.",
+    ),
+    (
+        "timeline::NoteThumbnail",
+        "A row preview of notes the host reads from a MIDI clip; documents cannot supply note data.",
+    ),
+    (
+        "timeline::NoteThumbnail::new",
+        "Takes host-read notes; documents cannot supply note data.",
+    ),
+    (
+        "timeline::NoteThumbnail::span",
+        "Frames a Rust-only row preview.",
+    ),
+    (
+        "timeline::NoteThumbnail::color",
+        "Styles a Rust-only row preview.",
+    ),
+    (
         "timeline::Spectrum::buffer",
         "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
     ),
@@ -2195,6 +2223,58 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::TracksView::refused_drop",
         "Read-only gesture state for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::set_external_drop",
+        "Typed drag payloads and their accept and drop closures are application-owned Rust code.",
+    ),
+    (
+        "timeline::TracksView::clear_external_drop",
+        "Removes the Rust host's external drop closures.",
+    ),
+    (
+        "timeline::TracksView::external_drop_preview",
+        "Read-only gesture state for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::external_drop_at",
+        "A window-position query for Rust hosts.",
+    ),
+    (
+        "tree::TreeView::row_drag",
+        "Typed drag payload closures are application-owned Rust code.",
+    ),
+    (
+        "tree::TreeView::set_row_drag",
+        "Typed drag payload closures are application-owned Rust code.",
+    ),
+    (
+        "tree::TreeView::clear_row_drag",
+        "Removes the Rust host's row drag closure.",
+    ),
+    (
+        "tree::TreeView::row_drag_status",
+        "Live ghost status shared with Rust drop targets.",
+    ),
+    (
+        "tree::TreeView::set_filter",
+        "A row predicate closure is application-owned Rust code; documents filter their rows.",
+    ),
+    (
+        "tree::TreeView::event Activated",
+        "Opening a row is Rust host policy; documents react to the selection.",
+    ),
+    (
+        "tree::TreeView::event Secondary",
+        "The secondary row action is Rust host policy; documents react to the selection.",
+    ),
+    (
+        "tree::TreeView::event ContextMenu",
+        "Rust hosts open their own popup at this window position; the tree document adapter exposes no row menu.",
+    ),
+    (
+        "tree::TreeView::has_filter",
+        "Read-only state of the Rust host filter.",
     ),
     (
         "timeline::TracksView::content_captured",

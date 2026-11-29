@@ -320,10 +320,12 @@ struct TreeDocumentState<const P: bool> {
     subscription: Subscription,
 }
 
-fn event_payload(event: &TreeEvent) -> (usize, Data) {
+/// The document handler slot and payload of an event; rows opened, menus and drags are
+/// Rust host policy with no document handler.
+fn event_payload(event: &TreeEvent) -> Option<(usize, Data)> {
     let id = |value: NodeId| Data::Num(value as f64);
     let record = |a, b| Data::Record(Arc::new([a, b].into()));
-    match event {
+    Some(match event {
         TreeEvent::LoadChildren(node) => (0, id(*node)),
         TreeEvent::Selected(node) => (1, id(*node)),
         TreeEvent::Checked(node, checked) => (
@@ -345,7 +347,10 @@ fn event_payload(event: &TreeEvent) -> (usize, Data) {
             ),
         ),
         TreeEvent::PickPath(node) => (5, id(*node)),
-    }
+        TreeEvent::Activated { .. }
+        | TreeEvent::Secondary { .. }
+        | TreeEvent::ContextMenu { .. } => return None,
+    })
 }
 
 fn property_value(value: &Value) -> Data {
@@ -568,8 +573,10 @@ fn make_tree<const P: bool>(
         &node,
         window,
         |state: &mut TreeDocumentState<P>, _, event, window, cx| {
-            let (index, payload) = event_payload(event);
-            if let Some(handler) = &state.handlers[index] {
+            let Some((index, payload)) = event_payload(event) else {
+                return;
+            };
+            if let Some(Some(handler)) = state.handlers.get(index) {
                 handler(payload, window, cx);
             }
         },

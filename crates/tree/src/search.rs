@@ -87,7 +87,10 @@ impl SearchScan {
                 continue;
             };
             frame.next += 1;
-            if include(id) && match_range(source.label(id), &self.needle).is_some() {
+            // An empty needle matches every included node (a host filter alone).
+            if include(id)
+                && (self.needle.is_empty() || match_range(source.label(id), &self.needle).is_some())
+            {
                 self.hits.push(id);
                 self.queue_ancestors(model);
             }

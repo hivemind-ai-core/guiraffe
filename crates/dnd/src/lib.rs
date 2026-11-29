@@ -15,7 +15,7 @@ pub mod sortable;
 use gpui_kit::{
     AnyView, App, AppContext, Bounds, Context, CursorStyle, Entity, FocusHandle,
     InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render, ScrollHandle,
-    StatefulInteractiveElement, StyleRefinement, Styled, Subscription, Window, div, px,
+    StatefulInteractiveElement, StyleRefinement, Styled, Subscription, WeakEntity, Window, div, px,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -58,6 +58,8 @@ pub struct Drag<T> {
     pub constraints: Constraints,
     origin: Cell<Point<Pixels>>,
     gesture: RefCell<Weak<()>>,
+    /// The drag's preview, released when the drag ends (dropped or cancelled).
+    preview: RefCell<Option<WeakEntity<Preview>>>,
 }
 
 impl<T> Drag<T> {
@@ -164,6 +166,7 @@ impl<T: 'static> DragSource<T> {
             constraints: self.constraints,
             origin: Cell::default(),
             gesture: RefCell::default(),
+            preview: RefCell::default(),
         };
         let element =
             element
@@ -175,12 +178,14 @@ impl<T: 'static> DragSource<T> {
                     *drag.gesture.borrow_mut() = Rc::downgrade(&gesture);
                     let view = preview(&drag.payload, grab, window, cx);
                     cancel_drags_on_escape(cx);
-                    cx.new(|_| Preview {
+                    let preview = cx.new(|_| Preview {
                         view,
                         origin,
                         constraints: drag.constraints,
                         _gesture: gesture,
-                    })
+                    });
+                    *drag.preview.borrow_mut() = Some(preview.downgrade());
+                    preview
                 });
         if let Some(focus) = self.focus {
             element.track_focus(&focus)
@@ -216,6 +221,115 @@ impl DropTarget {
                     cx,
                 );
             })
+    }
+}
+
+/// Where a drag hovers over a drop target, for [`DropTarget::attach_with_move`]. Retain one
+/// per target across renders (like [`EdgeAutoScroll`]): it remembers whether the pointer is
+/// over the target, so the target hears once when the hover ends.
+#[derive(Clone, Default)]
+pub struct DropHover(Rc<HoverState>);
+
+#[derive(Default)]
+struct HoverState {
+    /// Whether an accepted drag is over the target.
+    hovering: Cell<bool>,
+    /// The gesture last seen over the target.
+    gesture: RefCell<Weak<()>>,
+    /// The gesture whose end is already being watched.
+    watched: RefCell<Weak<()>>,
+}
+
+impl DropHover {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Whether an accepted drag is over the target.
+    pub fn is_hovered(&self) -> bool {
+        self.0.hovering.get()
+    }
+
+    /// Record a pointer move of `drag`; returns whether the hover state changed.
+    fn moved<T>(&self, drag: &Drag<T>, over: bool) -> bool {
+        let gesture = drag.gesture.borrow().clone();
+        let mut current = self.0.gesture.borrow_mut();
+        let was = self.0.hovering.get() && Weak::ptr_eq(&current, &gesture);
+        *current = gesture;
+        self.0.hovering.set(over);
+        was != over
+    }
+
+    /// Whether the end of `drag` still has to be watched (once per gesture).
+    fn watch<T>(&self, drag: &Drag<T>) -> bool {
+        let gesture = drag.gesture.borrow().clone();
+        let mut watched = self.0.watched.borrow_mut();
+        if Weak::ptr_eq(&watched, &gesture) {
+            return false;
+        }
+        *watched = gesture;
+        true
+    }
+
+    /// End the hover; returns whether it was hovering.
+    fn leave(&self) -> bool {
+        self.0.hovering.replace(false)
+    }
+}
+
+impl DropTarget {
+    /// Like [`DropTarget::attach`], and also reports where an accepted drag hovers, so the
+    /// host can show an insertion gap or a ghost. `hover` gets `Some((payload, position))`
+    /// on every pointer move over the element while `accept` holds, and `None` once when the
+    /// pointer leaves, the payload stops being accepted, or the drag ends anywhere
+    /// (dropped or cancelled with Escape). On a drop here `None` comes before `drop`.
+    /// `state` must be retained across renders. Only drags started by [`DragSource`] are seen.
+    pub fn attach_with_move<T: 'static, E: InteractiveElement>(
+        element: E,
+        state: &DropHover,
+        accept: impl Fn(&T, Point<Pixels>, &App) -> bool + 'static,
+        indicator: impl Fn(StyleRefinement, &T, &App) -> StyleRefinement + 'static,
+        hover: impl Fn(Option<(&T, Point<Pixels>)>, &mut App) + 'static,
+        drop: impl Fn(&T, Point<Pixels>, &mut Window, &mut App) + 'static,
+    ) -> E {
+        let accept = Rc::new(accept);
+        let hover = Rc::new(hover);
+        let (moving, dropping) = (state.clone(), state.clone());
+        let (accept_move, hover_drop) = (accept.clone(), hover.clone());
+        let element = element.on_drag_move::<Drag<T>>(move |event, window, cx| {
+            let drag = event.drag(cx);
+            let position = drag.position(window.mouse_position());
+            let over = event.bounds.contains(&event.event.position)
+                && accept_move(&drag.payload, position, cx);
+            let changed = moving.moved(drag, over);
+            if over {
+                let preview = drag.preview.borrow().as_ref().and_then(|p| p.upgrade());
+                if let Some(preview) = preview.filter(|_| moving.watch(drag)) {
+                    let (state, hover) = (moving.clone(), hover.clone());
+                    cx.observe_release(&preview, move |_, cx| {
+                        if state.leave() {
+                            hover(None, cx);
+                        }
+                    })
+                    .detach();
+                }
+                let payload = drag.payload.clone();
+                hover(Some((&payload, position)), cx);
+            } else if changed {
+                hover(None, cx);
+            }
+        });
+        Self::attach(
+            element,
+            move |payload, position, cx| accept(payload, position, cx),
+            indicator,
+            move |payload, position, window, cx| {
+                if dropping.leave() {
+                    hover_drop(None, cx);
+                }
+                drop(payload, position, window, cx);
+            },
+        )
     }
 }
 
