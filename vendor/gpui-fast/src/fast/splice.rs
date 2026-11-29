@@ -416,18 +416,10 @@ impl Window {
         // Deferred views are prepainted after their ancestors have closed
         // their records, so they are not among the nested gaps above. Their
         // reads belong to the ancestor's dependencies, but not its own reads.
-        // Copying a deferred draw outside the rebuilt gaps could therefore
-        // replay a dirty view. Rebuild the ancestor to reach those draws;
-        // deferred draws inside a gap are safe because that gap rebuilds them.
-        let mut deferred_cursor = record.prepaint_range.start.deferred_draws_index;
-        for &gap in &gaps {
-            let range = &records[gap].prepaint_range;
-            if deferred_cursor != range.start.deferred_draws_index {
-                return None;
-            }
-            deferred_cursor = range.end.deferred_draws_index;
-        }
-        if deferred_cursor != record.prepaint_range.end.deferred_draws_index {
+        // A deferred draw outside the rebuilt gaps is copied as it was last
+        // frame, so it must not read anything dirty or changed since; deferred
+        // draws inside a gap are safe because that gap rebuilds them.
+        if !self.deferred_outside_gaps_unchanged(previous, &gaps, cx) {
             return None;
         }
 
@@ -588,17 +580,9 @@ impl Window {
         if gaps.is_empty() {
             return None;
         }
-        // As in `splice_layout`: deferred draws outside the gaps could replay
-        // a dirty view.
-        let mut deferred_cursor = record.prepaint_range.start.deferred_draws_index;
-        for &gap in &gaps {
-            let range = &records[gap].prepaint_range;
-            if deferred_cursor != range.start.deferred_draws_index {
-                return None;
-            }
-            deferred_cursor = range.end.deferred_draws_index;
-        }
-        if deferred_cursor != record.prepaint_range.end.deferred_draws_index {
+        // As in `splice_layout`: deferred draws outside the gaps are copied,
+        // so they must not read anything dirty or changed.
+        if !self.deferred_outside_gaps_unchanged(previous, &gaps, cx) {
             return None;
         }
 
@@ -613,6 +597,53 @@ impl Window {
             gaps,
             layout,
             held: Vec::new(),
+        })
+    }
+
+    /// Whether every deferred draw last frame's record `previous` pushed
+    /// outside the nested records `gaps` can be copied as it was: no view it
+    /// drew is dirty, and none of the entities it read changed since the
+    /// record was built. Draws nested in a deferred draw are checked too.
+    fn deferred_outside_gaps_unchanged(&self, previous: usize, gaps: &[usize], cx: &App) -> bool {
+        let records = &self.rendered_frame.retained.records;
+        let record = &records[previous];
+        let since = record.own_dependencies.updates;
+        let mut cursor = record.prepaint_range.start.deferred_draws_index;
+        for &gap in gaps {
+            let range = &records[gap].prepaint_range;
+            if !self.deferred_draws_unchanged(cursor..range.start.deferred_draws_index, since, cx) {
+                return false;
+            }
+            cursor = range.end.deferred_draws_index;
+        }
+        self.deferred_draws_unchanged(
+            cursor..record.prepaint_range.end.deferred_draws_index,
+            since,
+            cx,
+        )
+    }
+
+    fn deferred_draws_unchanged(&self, draws: Range<usize>, since: u64, cx: &App) -> bool {
+        let frame = &self.rendered_frame;
+        frame.deferred_draws[draws].iter().all(|draw| {
+            let range = &draw.prepaint_range;
+            frame.dispatch_tree.nodes
+                [range.start.dispatch_tree_index..range.end.dispatch_tree_index]
+                .iter()
+                .all(|node| {
+                    node.view_id
+                        .is_none_or(|view| !self.dirty_views.contains(&view))
+                })
+                && !draw
+                    .accessed_entities
+                    .iter()
+                    .any(|entity| self.dirty_views.contains(entity))
+                && !cx.entities_changed_since(&draw.accessed_entities, since)
+                && self.deferred_draws_unchanged(
+                    range.start.deferred_draws_index..range.end.deferred_draws_index,
+                    since,
+                    cx,
+                )
         })
     }
 

@@ -499,6 +499,18 @@ impl App {
         }
     }
 
+    /// Whether any of `entities` was changed, or updated, since the entity
+    /// update generation `generation`.
+    pub(crate) fn entities_changed_since(
+        &self,
+        entities: &FxHashSet<EntityId>,
+        generation: u64,
+    ) -> bool {
+        self.entities
+            .access_log
+            .any_changed_since(entities, generation)
+    }
+
     /// Whether anything in `dependencies` may have changed since they were
     /// recorded: one of the entities was changed since — updated and
     /// notified, or notified while drawing — or one of the globals has been
@@ -717,6 +729,17 @@ impl EntityAccessLog {
             && entities.iter().any(|entity| {
                 after(&self.changed_at, entity) || (updates && after(&self.updated_at, entity))
             })
+    }
+
+    /// [`Self::changed_since`] with updates counted, for a set.
+    fn any_changed_since(&self, entities: &FxHashSet<EntityId>, generation: u64) -> bool {
+        let after = |stamps: &FxHashMap<EntityId, u64>, entity| {
+            stamps.get(entity).is_some_and(|at| *at > generation)
+        };
+        generation != self.update_generation
+            && entities
+                .iter()
+                .any(|entity| after(&self.changed_at, entity) || after(&self.updated_at, entity))
     }
 
     /// Whether any of `entities` was written while the window drew, after
