@@ -44,7 +44,8 @@ use guiraffe_state::{Event, Fx, Store};
 use crate::overflow::{OverflowRow, OverflowState, more_button};
 use gpui_kit::component::menu::PopupMenuItem;
 
-/// A tab's stable key, provided by the host.
+/// A tab's stable key, provided by the host. At most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1): the
+/// action bus carries it as an `f64` and rejects larger ids.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TabId(pub u64);
 
@@ -237,8 +238,8 @@ fn id_payload(action: &Action) -> Result<TabId, ActionError> {
             .as_f64()
             .ok_or(ActionError::Invalid("tab id"))?,
     };
-    (v >= 0.0 && v.fract() == 0.0 && v <= 9_007_199_254_740_992.0)
-        .then_some(TabId(v as u64))
+    guiraffe_core::protocol::bus_id(v)
+        .map(TabId)
         .ok_or(ActionError::Invalid("tab id"))
 }
 

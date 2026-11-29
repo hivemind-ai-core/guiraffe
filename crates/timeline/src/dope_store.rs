@@ -20,19 +20,20 @@ use std::{
 use gpui_kit::{App, SharedString};
 use guiraffe_core::{
     ColorName,
-    protocol::{Action, ActionError},
+    protocol::{Action, ActionError, bus_id},
     widget_value::Value,
 };
 use guiraffe_state::{Event, Fx, HistoryLimits, Store};
 
 use crate::curves::{Interp, Key, eval_keys};
 
-/// A channel's stable key, provided by the host.
+/// A channel's stable key, provided by the host. Channel, key and group ids travel as `f64`
+/// on the action bus: keep them at most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1) or edits naming them are rejected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ChannelId(pub u64);
 
 /// A key's stable id, unique within its channel. Hosts provide them; keys a user inserts get
-/// fresh ids from the model.
+/// fresh ids from the model. At most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID), as for [`ChannelId`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct KeyId(pub u64);
 
@@ -1418,10 +1419,7 @@ fn num(value: &Value, name: &'static str) -> Result<f64, ActionError> {
 }
 
 fn id(value: &Value, name: &'static str) -> Result<u64, ActionError> {
-    let v = num(value, name)?;
-    (v >= 0.0 && v.fract() == 0.0 && v <= 9_007_199_254_740_992.0)
-        .then_some(v as u64)
-        .ok_or(ActionError::Invalid(name))
+    bus_id(num(value, name)?).ok_or(ActionError::Invalid(name))
 }
 
 fn key_ref(value: &Value) -> Result<KeyRef, ActionError> {

@@ -53,7 +53,8 @@ use guiraffe_core::{
 
 pub use gesture::{Click, DRAG_THRESHOLD, Drag, Gesture, GestureStep, Hover, HoverChange};
 
-/// A virtual item's stable key, chosen by the host.
+/// A virtual item's stable key, chosen by the host. At most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1): the
+/// action bus carries it as an `f64` and rejects larger keys.
 pub type ItemKey = u64;
 
 /// One accessible, addressable item drawn by the host (a note, a drum cell).
@@ -458,9 +459,7 @@ fn key_payload(action: &Action) -> Result<ItemKey, ActionError> {
             .as_f64()
             .ok_or(ActionError::Invalid("item key"))?,
     };
-    (v >= 0.0 && v.fract() == 0.0 && v <= 9_007_199_254_740_992.0)
-        .then_some(v as ItemKey)
-        .ok_or(ActionError::Invalid("item key"))
+    guiraffe_core::protocol::bus_id(v).ok_or(ActionError::Invalid("item key"))
 }
 
 impl<H: Clone + PartialEq + 'static> Drive for CanvasState<H> {

@@ -200,6 +200,52 @@ fn a_click_in_a_cells_clip_area_resets_that_meter(cx: &mut TestAppContext) {
     );
 }
 
+/// Two banks' cells with the same index side by side under one parent without an id.
+struct TwoBanks {
+    a: MeterCells,
+    b: MeterCells,
+    banks: [Entity<MeterBank>; 2],
+}
+
+impl Render for TwoBanks {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .gap(px(4.))
+            .child(div().flex().child(self.a.cell(0)).child(self.b.cell(0)))
+            .children(self.banks.iter().cloned())
+    }
+}
+
+#[gpui_kit::test]
+fn two_banks_cells_with_one_index_share_a_parent(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let mut built = None;
+    let (_, vcx) = cx.add_window_view(|_, cx| {
+        let banks = [
+            MeterBank::new(1, options(), cx),
+            MeterBank::new(1, options(), cx),
+        ];
+        let (a, b) = (
+            MeterBank::cells(&banks[0], cx),
+            MeterBank::cells(&banks[1], cx),
+        );
+        built = Some(banks.clone());
+        TwoBanks { a, b, banks }
+    });
+    let banks = built.expect("banks");
+    vcx.run_until_parked();
+    let at = |vcx: &mut gpui_kit::VisualTestContext, bank: &Entity<MeterBank>| {
+        vcx.update(|_, cx| bank.read(cx).cell_bounds(0).map(|b| b.origin))
+    };
+    assert_eq!(at(vcx, &banks[0]), Some(point(px(0.), px(0.))));
+    assert_eq!(
+        at(vcx, &banks[1]),
+        Some(point(px(22.), px(0.))),
+        "the second bank's cell 0 keeps its own slot"
+    );
+}
+
 /// The same strips holding plain `Meter`s: the pixels placed cells must match.
 struct RefStrip {
     meters: Vec<Entity<Meter>>,

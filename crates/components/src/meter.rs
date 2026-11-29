@@ -1548,6 +1548,16 @@ impl MeterCells {
     }
 }
 
+/// Cell `index`'s element id, scoped to its bank so two banks' cells never share a slot
+/// under one parent. Packed without allocating: a tag, the bank's entity id, the index.
+fn cell_element_id(bank: EntityId, index: usize) -> [u8; 20] {
+    let mut id = [0; 20];
+    id[..4].copy_from_slice(b"mcel");
+    id[4..12].copy_from_slice(&bank.as_u64().to_le_bytes());
+    id[12..].copy_from_slice(&(index as u64).to_le_bytes());
+    id
+}
+
 /// One placed meter of a [`MeterBank`] (see [`MeterCells::cell`]).
 pub struct MeterBankCell {
     cells: MeterCells,
@@ -1565,10 +1575,10 @@ impl Element for MeterBankCell {
     type RequestLayoutState = ();
     type PrepaintState = Option<gpui_kit::Hitbox>;
     fn id(&self) -> Option<ElementId> {
-        Some(ElementId::NamedInteger(
-            SharedString::new_static("meter-cell"),
-            self.index as u64,
-        ))
+        Some(ElementId::OpaqueId(cell_element_id(
+            self.cells.owner.entity_id(),
+            self.index,
+        )))
     }
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
         None
@@ -1859,6 +1869,14 @@ mod tests {
             bounds,
             mask: bounds,
         }
+    }
+
+    #[test]
+    fn cell_ids_are_scoped_per_bank() {
+        let (a, b) = (EntityId::from(1u64), EntityId::from(2u64));
+        assert_ne!(cell_element_id(a, 0), cell_element_id(b, 0));
+        assert_ne!(cell_element_id(a, 0), cell_element_id(a, 1));
+        assert_eq!(cell_element_id(a, 3), cell_element_id(a, 3));
     }
 
     #[test]

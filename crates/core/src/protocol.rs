@@ -147,6 +147,73 @@ pub enum ActionError {
     ReadOnly,
 }
 
+/// The largest id a bus action can carry exactly. Payload numbers are `f64`, so an integer
+/// id above 2^53 - 1 cannot round-trip: every bus-registered control that takes ids (track
+/// keys, dope sheet channel, key and group ids, flow node ids, canvas item keys, tab ids)
+/// rejects larger ones with [`ActionError::Invalid`]. Keep host ids at or below this.
+pub const MAX_BUS_ID: u64 = (1 << 53) - 1;
+
+/// `v` as a bus id: a non-negative integer no larger than [`MAX_BUS_ID`], else `None`.
+/// 2^53 itself is refused because the id 2^53 + 1 also encodes to it.
+pub fn bus_id(v: f64) -> Option<u64> {
+    (v >= 0.0 && v.fract() == 0.0 && v <= MAX_BUS_ID as f64).then_some(v as u64)
+}
+
+/// Remembers which (control kind, field) pairs already reported a rejected gesture, so a
+/// drag reports once instead of on every move.
+#[derive(Default)]
+struct GestureReports(std::collections::HashSet<(&'static str, &'static str)>);
+
+impl GestureReports {
+    /// The report for an action a control encoded itself from a pointer or keyboard gesture
+    /// and then refused to decode, the first time this kind and field fail. Such a refusal is
+    /// a bug or an out-of-range id (see [`MAX_BUS_ID`]); the gesture otherwise does nothing.
+    fn note(
+        &mut self,
+        kind: &'static str,
+        action: &Action,
+        source: Source,
+        result: &Result<Outcome, ActionError>,
+    ) -> Option<String> {
+        let Err(ActionError::Invalid(field)) = result else {
+            return None;
+        };
+        if !matches!(source, Source::Pointer | Source::Keyboard) || !self.0.insert((kind, field)) {
+            return None;
+        }
+        Some(format!(
+            "guiraffe: {kind} rejected its own {source:?} action `{}`: invalid {field}. \
+             Ids on the action bus must be integers at most 2^53 - 1 (MAX_BUS_ID).",
+            action.name
+        ))
+    }
+}
+
+thread_local! {
+    static GESTURE_REPORTS: std::cell::RefCell<GestureReports> =
+        std::cell::RefCell::new(GestureReports::default());
+}
+
+fn report_gesture(
+    kind: &'static str,
+    action: &Action,
+    source: Source,
+    result: &Result<Outcome, ActionError>,
+) {
+    if result.is_ok() {
+        return;
+    }
+    let report = GESTURE_REPORTS.with(|reports| {
+        reports
+            .try_borrow_mut()
+            .ok()
+            .and_then(|mut reports| reports.note(kind, action, source, result))
+    });
+    if let Some(report) = report {
+        eprintln!("{report}");
+    }
+}
+
 pub trait Drive: Sized + 'static {
     type Action: 'static;
     /// Typed result; `()` for actions with nothing to report.
@@ -604,14 +671,21 @@ impl ActionBus {
         cx: &mut App,
     ) -> Result<Outcome, ActionError> {
         let bus = Self::bus(window, cx).map_err(|_| Self::missing(id, cx))?;
-        let target = bus.entries.get(&id).map(|e| e.endpoint.clone());
-        if bus.hooks.is_empty() {
+        let entry = bus.entries.get(&id);
+        let kind = entry.map(|e| e.kind);
+        let target = entry.map(|e| e.endpoint.clone());
+        let result = if bus.hooks.is_empty() {
             // The empty interceptor list costs a branch (design section 8.5).
             let target = target.ok_or_else(|| Self::missing(id, cx))?;
-            return with_source(source, || target.apply(action, window, cx));
+            with_source(source, || target.apply(action, window, cx))
+        } else {
+            let hooks = bus.hooks.clone();
+            Self::run(id, target.as_deref(), &hooks, action, source, window, cx)
+        };
+        if let Some(kind) = kind {
+            report_gesture(kind, action, source, &result);
         }
-        let hooks = bus.hooks.clone();
-        Self::run(id, target.as_deref(), &hooks, action, source, window, cx)
+        result
     }
 
     /// The outermost `dispatch_batch` running now, as a serial that differs for each
@@ -642,7 +716,9 @@ impl ActionBus {
                 };
             }
         };
-        let target = bus.entries.get(&id).map(|e| e.endpoint.clone());
+        let entry = bus.entries.get(&id);
+        let kind = entry.map(|e| e.kind);
+        let target = entry.map(|e| e.endpoint.clone());
         let hooks = bus.hooks.clone();
         let open = cx.default_global::<OpenBatch>();
         if open.depth.get() == 0 {
@@ -660,7 +736,11 @@ impl ActionBus {
         let mut outcomes = Outcomes::new();
         let mut failed = None;
         for (index, action) in actions.iter().enumerate() {
-            match Self::run(id, target.as_deref(), &hooks, action, source, window, cx) {
+            let result = Self::run(id, target.as_deref(), &hooks, action, source, window, cx);
+            if let Some(kind) = kind {
+                report_gesture(kind, action, source, &result);
+            }
+            match result {
                 Ok(outcome) => outcomes.push(outcome),
                 Err(error) => {
                     failed = Some((index, error));
@@ -758,6 +838,77 @@ pub mod names {
 mod tests {
     use super::*;
     use gpui_kit::{AppContext, Empty, TestAppContext};
+
+    #[test]
+    fn bus_ids_stop_below_two_to_the_53() {
+        assert_eq!(bus_id(0.0), Some(0));
+        assert_eq!(bus_id(MAX_BUS_ID as f64), Some(MAX_BUS_ID));
+        // 2^53 is ambiguous: 2^53 + 1 encodes to the same f64.
+        assert_eq!((MAX_BUS_ID + 2) as f64, (MAX_BUS_ID + 1) as f64);
+        assert_eq!(bus_id((MAX_BUS_ID + 1) as f64), None);
+        assert_eq!(bus_id(u64::MAX as f64), None);
+        assert_eq!(bus_id(-1.0), None);
+        assert_eq!(bus_id(1.5), None);
+        assert_eq!(bus_id(f64::NAN), None);
+        assert_eq!(bus_id(f64::INFINITY), None);
+    }
+
+    #[test]
+    fn rejected_gestures_report_once_per_kind_and_field() {
+        let mut reports = GestureReports::default();
+        let action = Action {
+            name: "move".into(),
+            payload: Value::Null,
+        };
+        let invalid = Err(ActionError::Invalid("track"));
+        let report = reports.note("tracks", &action, Source::Pointer, &invalid);
+        assert!(
+            report
+                .as_deref()
+                .is_some_and(|r| r.contains("tracks") && r.contains("invalid track")),
+            "{report:?}"
+        );
+        // A drag repeats the same failure: reported once.
+        assert_eq!(
+            reports.note("tracks", &action, Source::Pointer, &invalid),
+            None
+        );
+        assert!(
+            reports
+                .note(
+                    "tracks",
+                    &action,
+                    Source::Keyboard,
+                    &Err(ActionError::Invalid("clip"))
+                )
+                .is_some()
+        );
+        assert!(
+            reports
+                .note("dope-sheet", &action, Source::Pointer, &invalid)
+                .is_some()
+        );
+        // Scripts and MCP clients get the error back; other errors are not decode failures.
+        let fresh = Err(ActionError::Invalid("other"));
+        assert_eq!(
+            reports.note("tracks", &action, Source::Script, &fresh),
+            None
+        );
+        assert_eq!(reports.note("tracks", &action, Source::Mcp, &fresh), None);
+        assert_eq!(
+            reports.note(
+                "tracks",
+                &action,
+                Source::Pointer,
+                &Err(ActionError::Disabled)
+            ),
+            None
+        );
+        assert_eq!(
+            reports.note("tracks", &action, Source::Pointer, &Ok(Outcome::EMPTY)),
+            None
+        );
+    }
 
     #[test]
     fn erased_action_roundtrip() {
