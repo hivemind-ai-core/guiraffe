@@ -155,6 +155,7 @@ pub const MAX_BUS_ID: u64 = (1 << 53) - 1;
 
 /// `v` as a bus id: a non-negative integer no larger than [`MAX_BUS_ID`], else `None`.
 /// 2^53 itself is refused because the id 2^53 + 1 also encodes to it.
+#[inline]
 pub fn bus_id(v: f64) -> Option<u64> {
     (v >= 0.0 && v.fract() == 0.0 && v <= MAX_BUS_ID as f64).then_some(v as u64)
 }
@@ -173,9 +174,9 @@ impl GestureReports {
         kind: &'static str,
         action: &Action,
         source: Source,
-        result: &Result<Outcome, ActionError>,
+        error: &ActionError,
     ) -> Option<String> {
-        let Err(ActionError::Invalid(field)) = result else {
+        let ActionError::Invalid(field) = error else {
             return None;
         };
         if !matches!(source, Source::Pointer | Source::Keyboard) || !self.0.insert((kind, field)) {
@@ -194,20 +195,24 @@ thread_local! {
         std::cell::RefCell::new(GestureReports::default());
 }
 
+/// Called only on a failed dispatch, so the success path pays nothing for the bookkeeping
+/// (the `registered_dispatch` and `registered_batch` instruction gates).
+#[cold]
+#[inline(never)]
 fn report_gesture(
-    kind: &'static str,
+    entry: Option<&'static str>,
     action: &Action,
     source: Source,
-    result: &Result<Outcome, ActionError>,
+    error: &ActionError,
 ) {
-    if result.is_ok() {
+    let Some(kind) = entry else {
         return;
-    }
+    };
     let report = GESTURE_REPORTS.with(|reports| {
         reports
             .try_borrow_mut()
             .ok()
-            .and_then(|mut reports| reports.note(kind, action, source, result))
+            .and_then(|mut reports| reports.note(kind, action, source, error))
     });
     if let Some(report) = report {
         eprintln!("{report}");
@@ -682,8 +687,8 @@ impl ActionBus {
             let hooks = bus.hooks.clone();
             Self::run(id, target.as_deref(), &hooks, action, source, window, cx)
         };
-        if let Some(kind) = kind {
-            report_gesture(kind, action, source, &result);
+        if let Err(error) = &result {
+            report_gesture(kind, action, source, error);
         }
         result
     }
@@ -736,13 +741,10 @@ impl ActionBus {
         let mut outcomes = Outcomes::new();
         let mut failed = None;
         for (index, action) in actions.iter().enumerate() {
-            let result = Self::run(id, target.as_deref(), &hooks, action, source, window, cx);
-            if let Some(kind) = kind {
-                report_gesture(kind, action, source, &result);
-            }
-            match result {
+            match Self::run(id, target.as_deref(), &hooks, action, source, window, cx) {
                 Ok(outcome) => outcomes.push(outcome),
                 Err(error) => {
+                    report_gesture(kind, action, source, &error);
                     failed = Some((index, error));
                     break;
                 }
@@ -860,7 +862,7 @@ mod tests {
             name: "move".into(),
             payload: Value::Null,
         };
-        let invalid = Err(ActionError::Invalid("track"));
+        let invalid = ActionError::Invalid("track");
         let report = reports.note("tracks", &action, Source::Pointer, &invalid);
         assert!(
             report
@@ -879,7 +881,7 @@ mod tests {
                     "tracks",
                     &action,
                     Source::Keyboard,
-                    &Err(ActionError::Invalid("clip"))
+                    &ActionError::Invalid("clip")
                 )
                 .is_some()
         );
@@ -889,23 +891,14 @@ mod tests {
                 .is_some()
         );
         // Scripts and MCP clients get the error back; other errors are not decode failures.
-        let fresh = Err(ActionError::Invalid("other"));
+        let fresh = ActionError::Invalid("other");
         assert_eq!(
             reports.note("tracks", &action, Source::Script, &fresh),
             None
         );
         assert_eq!(reports.note("tracks", &action, Source::Mcp, &fresh), None);
         assert_eq!(
-            reports.note(
-                "tracks",
-                &action,
-                Source::Pointer,
-                &Err(ActionError::Disabled)
-            ),
-            None
-        );
-        assert_eq!(
-            reports.note("tracks", &action, Source::Pointer, &Ok(Outcome::EMPTY)),
+            reports.note("tracks", &action, Source::Pointer, &ActionError::Disabled),
             None
         );
     }

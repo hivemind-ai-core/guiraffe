@@ -161,6 +161,27 @@ impl LinuxCommon {
         (common, main_receiver, power_receiver)
     }
 
+    fn start_power_mode_listener(&mut self) {
+        #[cfg(any(feature = "wayland", feature = "x11"))]
+        if self.power_mode_listener.is_none() {
+            let sender = self.power_sender.clone();
+            self.power_mode_listener = Some(self.background_executor.spawn(async move {
+                let result = async {
+                    let connection = ashpd::zbus::Connection::system().await?;
+                    crate::linux::power::monitor_power_mode(&connection, |mode| {
+                        sender.send(SystemPowerEvent::ModeChanged(mode))?;
+                        Ok(())
+                    })
+                    .await
+                }
+                .await;
+                if let Err(error) = result {
+                    log::debug!("failed to monitor system power mode: {error:?}");
+                }
+            }));
+        }
+    }
+
     pub(crate) fn start_power_listener(&mut self) {
         if !self.power_listener_started {
             #[cfg(all(target_os = "linux", any(feature = "wayland", feature = "x11")))]
@@ -393,6 +414,24 @@ impl LinuxPlatform {
         function(&mut self.common.borrow_mut())
     }
 
+    /// Starts the system power mode listener once the app wants power mode changes and the
+    /// platform has a display server.
+    ///
+    /// A headless platform draws nothing, so power mode has no frames to pace, and it opens no
+    /// D-Bus connection: the listener's connection would be torn down at whatever point it had
+    /// reached when the process exits, so a headless soak would leave different memory behind
+    /// from run to run. The platform starts headless and connects in `run`, after the app
+    /// registered its callback, so the listener starts with the first display connection.
+    fn watch_power_mode(&self) {
+        let headless = self.connection.borrow().is_headless();
+        self.with_common(|common| {
+            if headless || common.callbacks.power_mode_change.is_none() {
+                return;
+            }
+            common.start_power_mode_listener();
+        });
+    }
+
     /// Connects to the display server `backend` in `environment`.
     ///
     /// `startup` is only given for the connection made when the platform is created.
@@ -443,6 +482,7 @@ impl LinuxPlatform {
     fn replace_connection(&self, connection: DisplayConnection) {
         let previous = std::mem::replace(&mut *self.connection.borrow_mut(), connection);
         drop(previous);
+        self.watch_power_mode();
         // The app caches the keyboard layout and the displays, which belong to
         // the connection.
         let callback = self
@@ -609,27 +649,8 @@ impl Platform for LinuxPlatform {
     }
 
     fn on_power_mode_change(&self, callback: Box<dyn FnMut()>) {
-        self.with_common(|common| {
-            common.callbacks.power_mode_change = Some(callback);
-            #[cfg(any(feature = "wayland", feature = "x11"))]
-            if common.power_mode_listener.is_none() {
-                let sender = common.power_sender.clone();
-                common.power_mode_listener = Some(common.background_executor.spawn(async move {
-                    let result = async {
-                        let connection = ashpd::zbus::Connection::system().await?;
-                        crate::linux::power::monitor_power_mode(&connection, |mode| {
-                            sender.send(SystemPowerEvent::ModeChanged(mode))?;
-                            Ok(())
-                        })
-                        .await
-                    }
-                    .await;
-                    if let Err(error) = result {
-                        log::debug!("failed to monitor system power mode: {error:?}");
-                    }
-                }));
-            }
-        });
+        self.with_common(|common| common.callbacks.power_mode_change = Some(callback));
+        self.watch_power_mode();
     }
 
     #[cfg(not(any(feature = "wayland", feature = "x11")))]
@@ -1792,6 +1813,20 @@ mod tests {
             [(PowerMode::LowPower, false), (PowerMode::Balanced, true)]
         );
         Ok(())
+    }
+
+    /// The power mode listener holds a D-Bus connection, and a headless platform has no frames to
+    /// pace. Before, every headless app opened one, and the mermaid soak's leak check saw its
+    /// teardown state flip between "possibly lost" and "still reachable" from run to run.
+    #[cfg(any(feature = "wayland", feature = "x11"))]
+    #[test]
+    fn headless_platform_opens_no_power_mode_listener() {
+        let platform = LinuxPlatform::new(WindowingModes::all());
+        platform.on_power_mode_change(Box::new(|| {}));
+        assert!(platform.connection.borrow().is_headless());
+        let common = platform.common.borrow();
+        assert!(common.callbacks.power_mode_change.is_some());
+        assert!(common.power_mode_listener.is_none());
     }
 
     #[cfg(any(feature = "wayland", feature = "x11"))]

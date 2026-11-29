@@ -14,6 +14,11 @@ The change uses the existing single pending callback slot per window.
 With `GPUI_WAYLAND_PRESENTATION_TRACE=1`, the Wayland backend also
 requests `wp_presentation` feedback for buffer submissions. Set
 `WAYLAND_DEBUG=client` to see those timestamps in the protocol log.
+The system power mode listener (a D-Bus connection to power-profiles-daemon)
+starts with the first display connection instead of when the app registers
+its callback. A headless platform has no frames to pace and opens no
+connection, so a headless process exits with the same memory every run
+(the mermaid soak's leak check flipped on its teardown state).
 
 | File | Local change |
 | --- | --- |
