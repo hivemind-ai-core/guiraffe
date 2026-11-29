@@ -139,6 +139,13 @@ pub fn entries() -> Vec<Entry> {
         },
         Entry {
             krate: "components",
+            name: "XyPad",
+            summary: "Two-axis puck control: grid snap, Shift for fine, double-click reset, arrow nudges, per-axis bind targets, modulation region and live trail.",
+            covers: &["XyPadControl", "XyAxisControl"],
+            demo: xy_pad_demo,
+        },
+        Entry {
+            krate: "components",
             name: "SegmentedControl",
             summary: "Animated single choice; keyboard and pointer.",
             covers: &["SegmentedControl"],
@@ -1326,6 +1333,65 @@ fn knobs_demo(window: &mut Window, cx: &mut App) -> AnyView {
                     .into_any_element(),
                 example(
                     "Drag (Shift: fine), scroll, arrow keys; double-click a knob to reset; Alt-drag or right-click a coloured arc; double-click a field to type 2.5k or 250 ms",
+                    log.clone(),
+                ),
+            ])
+        },
+        window,
+        cx,
+    )
+}
+
+fn xy_pad_demo(window: &mut Window, cx: &mut App) -> AnyView {
+    use guiraffe_components::controls::{XyEvent, XyGrid, XyPadControl, XyRange};
+    use guiraffe_components::mapping::{Curve, Unit, ValueMap};
+    playground_with_update(
+        "Live XyPad",
+        &[Knob::toggle("Disabled"), Knob::toggle("Grid")],
+        |window, cx| {
+            let free = XyPadControl::new()
+                .x_mapping(ValueMap::new(0.0, 1.0).unit(Unit::Percent).default_to(0.5))
+                .y_mapping(ValueMap::new(0.0, 1.0).unit(Unit::Percent).default_to(0.5))
+                .label("Vector")
+                .modulation(Some(XyRange::new((0.3, 0.7), (0.4, 0.8))))
+                .trail(24)
+                .build(window, cx);
+            free.update(cx, |p, cx| p.set_live(Some((0.6, 0.65)), cx));
+            let filter = XyPadControl::new()
+                .x_mapping(
+                    ValueMap::new(20.0, 20_000.0)
+                        .curve(Curve::Log)
+                        .unit(Unit::Hertz)
+                        .default_to(1_000.0),
+                )
+                .y_mapping(ValueMap::new(0.0, 1.0).decimals(2))
+                .axis_labels("Cutoff", "Resonance")
+                .label("Filter")
+                .size(220.0, 140.0)
+                .build(window, cx);
+            let log = EventLog::new(cx);
+            EventLog::watch::<XyEvent, _>(&log, &free, cx);
+            EventLog::watch::<XyEvent, _>(&log, &filter, cx);
+            ([free, filter], log)
+        },
+        |(pads, _), v, cx| {
+            let (disabled, grid) = (v.on(0), v.on(1));
+            for pad in pads {
+                pad.update(cx, |p, cx| {
+                    p.set_disabled(disabled, cx);
+                    p.set_grid(grid.then(|| XyGrid::new(8, 8)), cx);
+                });
+            }
+        },
+        |(pads, log), _, _, _| {
+            column([
+                div()
+                    .flex()
+                    .gap(px(24.))
+                    .children(pads.iter().map(|p| p.clone().into_any_element()))
+                    .into_any_element(),
+                example(
+                    "Drag the puck (Shift: fine, no snap); arrow keys nudge; double-click resets",
                     log.clone(),
                 ),
             ])
