@@ -169,3 +169,13 @@ pub mod stroke;
 pub mod value_axis;
 mod widget_specs;
 pub use dope_curves::{CurveTool, DopeCurves, DopeCurvesEvent};
+
+pub mod slice_list;
+pub mod waveform;
+pub mod waveform_view;
+pub use slice_list::{SliceList, SliceListEvent, SliceRow};
+pub use waveform::{
+    Fade, FadeCurve, FadeEdge, FadeHandle, FadeShape, Marker, MarkerId, MarkerKind, Peak,
+    PeakLevel, WaveformMarkers, WaveformPeaks, WaveformSnap,
+};
+pub use waveform_view::{WaveformEvent, WaveformView};

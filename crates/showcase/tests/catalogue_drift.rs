@@ -369,6 +369,162 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Styles a Rust-only row preview.",
     ),
     (
+        "timeline::SliceList",
+        "Slice rows derived from host WaveformMarkers; documents cannot supply peaks or markers yet.",
+    ),
+    (
+        "timeline::SliceList::event Activated",
+        "Slice rows derived from host WaveformMarkers; documents cannot supply peaks or markers yet.",
+    ),
+    (
+        "timeline::SliceList::new",
+        "Slice rows derived from host WaveformMarkers; documents cannot supply peaks or markers yet.",
+    ),
+    (
+        "timeline::SliceList::rows",
+        "Slice rows derived from host WaveformMarkers; documents cannot supply peaks or markers yet.",
+    ),
+    (
+        "timeline::SliceList::selected",
+        "Slice rows derived from host WaveformMarkers; documents cannot supply peaks or markers yet.",
+    ),
+    (
+        "timeline::SliceList::set_label",
+        "Slice rows derived from host WaveformMarkers; documents cannot supply peaks or markers yet.",
+    ),
+    (
+        "timeline::SliceList::set_markers",
+        "Slice rows derived from host WaveformMarkers; documents cannot supply peaks or markers yet.",
+    ),
+    (
+        "timeline::SliceList::set_selected",
+        "Slice rows derived from host WaveformMarkers; documents cannot supply peaks or markers yet.",
+    ),
+    (
+        "timeline::WaveformView",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::active_marker",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::axis",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::cancel_drag",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::event DragCancelled",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::event FadeChanged",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::event LoopCrossfadeChanged",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::event MarkerLocked",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::event MarkerMoved",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::event Seek",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::event SelectionChanged",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::event ViewChanged",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::fades",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::fit",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::is_dragging",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::markers",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::new",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::peaks",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::playhead",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::selection",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::set_active_marker",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::set_axis",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::set_fades",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::set_gain",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::set_markers",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::set_peaks",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::set_playhead",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::set_selection",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::set_show_rms",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::set_snap",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
+        "timeline::WaveformView::snap",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
         "timeline::Spectrum::buffer",
         "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
     ),

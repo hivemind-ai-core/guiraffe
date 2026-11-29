@@ -100,6 +100,13 @@ pub fn entries() -> Vec<Entry> {
             covers: &["Wavetable"],
             demo: wavetable,
         },
+        Entry {
+            krate: "timeline",
+            name: "Waveform editor",
+            summary: "A stereo clip with trim, loop (drag the bottom square for the crossfade), slice and warp markers; drag the top squares for fade lengths, up or down to bend them. The grey slice is locked. Ctrl+wheel zooms. The host writes each edit back and the slice list follows.",
+            covers: &["WaveformView", "SliceList"],
+            demo: waveform,
+        },
     ]
 }
 
@@ -1236,4 +1243,132 @@ mod tests {
         });
         assert_eq!(start(window), before + 8. * DAY);
     }
+}
+
+/// The waveform demo's host: it owns the markers and fades and writes back each commit.
+struct WaveformDemo {
+    view: Entity<WaveformView>,
+    slices: Entity<SliceList>,
+    log: Entity<EventLog>,
+    _edits: gpui_kit::Subscription,
+}
+
+impl Render for WaveformDemo {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        column([
+            example(
+                "Stereo clip, 2 s at 48 kHz",
+                div().h(px(160.)).overflow_hidden().child(self.view.clone()),
+            ),
+            example(
+                "Slices",
+                div()
+                    .h(px(90.))
+                    .overflow_hidden()
+                    .child(self.slices.clone()),
+            ),
+            example("Events", self.log.clone()),
+        ])
+    }
+}
+
+fn waveform(_: &mut Window, cx: &mut App) -> AnyView {
+    const FRAMES: usize = 96_000;
+    let wave = |amp: f32| -> Vec<f32> {
+        (0..FRAMES)
+            .map(|i| {
+                let env = (-((i % 12_000) as f32) / 2_500.0).exp();
+                amp * env * (i as f32 * 0.07).sin()
+            })
+            .collect()
+    };
+    let (left, right) = (wave(0.9), wave(0.6));
+    let peaks = WaveformPeaks::from_samples(48_000.0, &[&left, &right], 16, 4)
+        .ok()
+        .map(std::sync::Arc::new);
+    let markers = WaveformMarkers::new(vec![
+        Marker::new(1, MarkerKind::Start, 6_000),
+        Marker::new(2, MarkerKind::End, 90_000),
+        Marker::new(3, MarkerKind::LoopStart, 24_000),
+        Marker::new(4, MarkerKind::LoopEnd, 72_000),
+        Marker::new(5, MarkerKind::Slice, 36_000),
+        Marker::new(6, MarkerKind::Slice, 48_000).locked(true),
+        Marker::new(7, MarkerKind::Slice, 60_000),
+        Marker::new(8, MarkerKind::Warp, 12_000),
+    ])
+    .with_loop_crossfade(4_000);
+    let fades = FadeCurve {
+        fade_in: Fade {
+            frames: 3_000,
+            shape: FadeShape::EqualPower,
+        },
+        fade_out: Fade {
+            frames: 6_000,
+            shape: FadeShape::SCurve,
+        },
+    };
+    let view = WaveformView::new(peaks, cx);
+    view.update(cx, |v, cx| {
+        v.set_markers(markers.clone(), cx);
+        v.set_fades(Some(fades), cx);
+        v.set_snap(
+            WaveformSnap {
+                grid: Some(6_000.0),
+                ..Default::default()
+            },
+            cx,
+        );
+    });
+    let slices = SliceList::new(48_000.0, cx);
+    slices.update(cx, |l, cx| l.set_markers(&markers, FRAMES as u64, cx));
+    let log = EventLog::new(cx);
+    EventLog::watch::<WaveformEvent, _>(&log, &view, cx);
+    EventLog::watch::<SliceListEvent, _>(&log, &slices, cx);
+    cx.new(|cx| {
+        let list = slices.clone();
+        let edits = cx.subscribe(&view, move |_, view, e: &WaveformEvent, cx| {
+            view.update(cx, |v, cx| match e {
+                WaveformEvent::MarkerMoved {
+                    id,
+                    frame,
+                    committed: true,
+                    ..
+                } => {
+                    let mut m = v.markers().clone();
+                    if let Some(marker) = m.markers.iter_mut().find(|m| m.id == *id) {
+                        marker.frame = *frame;
+                    }
+                    list.update(cx, |l, cx| l.set_markers(&m, FRAMES as u64, cx));
+                    v.set_markers(m, cx);
+                }
+                WaveformEvent::FadeChanged {
+                    edge,
+                    fade,
+                    committed: true,
+                    ..
+                } => {
+                    let mut f = v.fades().unwrap_or_default();
+                    f.set(*edge, *fade);
+                    v.set_fades(Some(f), cx);
+                }
+                WaveformEvent::LoopCrossfadeChanged {
+                    frames,
+                    committed: true,
+                    ..
+                } => {
+                    let m = v.markers().clone().with_loop_crossfade(*frames);
+                    v.set_markers(m, cx);
+                }
+                WaveformEvent::Seek { frame, .. } => v.set_playhead(Some(*frame), cx),
+                _ => {}
+            });
+        });
+        WaveformDemo {
+            view,
+            slices,
+            log,
+            _edits: edits,
+        }
+    })
+    .into()
 }
