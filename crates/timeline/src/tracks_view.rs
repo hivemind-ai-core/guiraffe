@@ -418,6 +418,8 @@ pub struct TracksView {
     focus: FocusHandle,
     /// `None`: a tab stop only inside a focus scope.
     focusable: Option<bool>,
+    /// Drops from other views; see [`TracksView::set_external_drop`].
+    external: drop::External,
 }
 
 impl EventEmitter<TracksEvent> for TracksView {}
@@ -547,6 +549,7 @@ impl TracksView {
                 id: None,
                 focus: cx.focus_handle(),
                 focusable: None,
+                external: Default::default(),
             }
         })
     }
@@ -2116,6 +2119,7 @@ impl Render for TracksView {
                                     }
                                 }
                             })
+                            .map(|lanes| this.external.attach(lanes, &view))
                             .child(
                                 canvas(
                                     move |b, _, cx| crate::measure::record(&body, b, cx, owner),
@@ -2340,6 +2344,16 @@ impl Render for TracksView {
                                                 gpui_kit::BorderStyle::Dashed,
                                             ));
                                         }
+                                        if let Some(ghost) = view.external_ghost(b.origin, scroll) {
+                                            window.paint_quad(gpui_kit::quad(
+                                                ghost,
+                                                px(4.),
+                                                selection_style.fill,
+                                                selection_style.width,
+                                                selection_style.border,
+                                                gpui_kit::BorderStyle::Dashed,
+                                            ));
+                                        }
                                         if let Some(m) = view.marquee.filter(|m| m.moved()) {
                                             let (x,y) = m.start;
                                             let (xx,yy) = m.end;
@@ -2363,6 +2377,10 @@ impl Render for TracksView {
         focus_ring(root, ring_on, px(0.), ring)
     }
 }
+
+#[path = "tracks_drop.rs"]
+mod drop;
+pub use drop::{ExternalDropAt, ExternalDropPreview};
 
 #[cfg(test)]
 mod tests {
