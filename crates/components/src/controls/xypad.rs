@@ -916,6 +916,36 @@ struct PadColors {
     region: Hsla,
 }
 
+/// The pad frame's corner radius and border width, in px.
+const FRAME_RADIUS: f32 = 4.0;
+const FRAME_BORDER: f32 = 1.0;
+
+/// The span `(start, end)` along a 1 px line at `pos` across a pad `extent` wide (the line
+/// runs `length` px) that stays inside a frame of corner `radius` and `border` width.
+pub fn line_span(pos: f32, extent: f32, length: f32, radius: f32, border: f32) -> (f32, f32) {
+    // The inner edge of the frame is a rounded rect inset by the border.
+    let r = (radius - border).max(0.0);
+    let lo = border;
+    let hi = extent - border;
+    if pos + 1.0 <= lo || pos >= hi {
+        return (0.0, 0.0);
+    }
+    // Distance into the corner zone from the nearer side, using the line's inner edge.
+    let from_side = if pos < lo + r {
+        (lo + r) - (pos + 1.0).min(lo + r)
+    } else if pos + 1.0 > hi - r {
+        (pos.max(hi - r)) - (hi - r)
+    } else {
+        0.0
+    };
+    let inset = if from_side > 0.0 {
+        r - (r * r - from_side * from_side).max(0.0).sqrt()
+    } else {
+        0.0
+    };
+    (border + inset, length - border - inset)
+}
+
 fn paint_pad(
     bounds: Bounds<Pixels>,
     puck: (f64, f64),
@@ -935,14 +965,27 @@ fn paint_pad(
             c,
         ));
     };
+    // Lines stop at the frame: inside its border, and short of its rounded corners.
+    let vline = |x: f32, c: Hsla, window: &mut Window| {
+        let (a, b) = line_span(x, size.0, size.1, FRAME_RADIUS, FRAME_BORDER);
+        if b > a {
+            line(x, a, 1.0, b - a, c, window);
+        }
+    };
+    let hline = |y: f32, c: Hsla, window: &mut Window| {
+        let (a, b) = line_span(y, size.1, size.0, FRAME_RADIUS, FRAME_BORDER);
+        if b > a {
+            line(a, y, b - a, 1.0, c, window);
+        }
+    };
     if let Some(g) = grid {
         for i in 1..g.columns {
             let x = (size.0 * i as f32 / g.columns as f32).round();
-            line(x, 0.0, 1.0, size.1, colors.grid, window);
+            vline(x, colors.grid, window);
         }
         for i in 1..g.rows {
             let y = (size.1 * i as f32 / g.rows as f32).round();
-            line(0.0, y, size.0, 1.0, colors.grid, window);
+            hline(y, colors.grid, window);
         }
     }
     if let Some(((x0, x1), (y0, y1))) = region {
@@ -971,8 +1014,8 @@ fn paint_pad(
     ));
     let (x, y) = pad_point(puck, size);
     // Crosshair through the puck.
-    line(x.round(), 0.0, 1.0, size.1, colors.axis, window);
-    line(0.0, y.round(), size.0, 1.0, colors.axis, window);
+    vline(x.round(), colors.axis, window);
+    hline(y.round(), colors.axis, window);
     let at = point(o.x + px(x), o.y + px(y));
     for (r, c) in [(8.0, colors.halo), (6.0, colors.puck)] {
         window.paint_quad(
@@ -1026,7 +1069,7 @@ impl Render for XyPadControl {
         let bounds = self.bounds.clone();
         let dragging = self.drag.is_some();
         let live = self.live.as_ref().map(|l| l.marker.clone());
-        let radius = px(4.0);
+        let radius = px(FRAME_RADIUS);
         let ring_on = guiraffe_core::ring_visible(&self.focus, window);
         let root = div()
             .id(self.identity.element())
@@ -1249,6 +1292,19 @@ mod tests {
         assert_eq!(pad_travel_at(25.0, 25.0, (100.0, 50.0)), (0.25, 0.5));
         assert_eq!(pad_travel_at(-10.0, 999.0, (100.0, 50.0)), (0.0, 0.0));
         assert_eq!(pad_point((0.25, 0.5), (100.0, 50.0)), (25.0, 25.0));
+    }
+
+    #[test]
+    fn lines_stop_at_the_frame() {
+        assert_eq!(line_span(50.0, 100.0, 80.0, 4.0, 1.0), (1.0, 79.0));
+        let (a, b) = line_span(1.0, 100.0, 80.0, 4.0, 1.0);
+        assert!(a > 1.5 && b < 78.5, "a corner shortens the line: {a} {b}");
+        assert_eq!(
+            line_span(0.0, 100.0, 80.0, 4.0, 1.0),
+            (0.0, 0.0),
+            "on the border"
+        );
+        assert_eq!(line_span(99.0, 100.0, 80.0, 4.0, 1.0), (0.0, 0.0));
     }
 
     #[test]
