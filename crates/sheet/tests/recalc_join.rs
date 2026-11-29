@@ -40,6 +40,11 @@ fn no_recalc_thread_outlives_its_session() -> io::Result<()> {
             std::thread::sleep(Duration::from_millis(ms));
         }
         drop(worker);
+        // Drop has joined the worker; the kernel may list the exited task for a moment more.
+        let start = std::time::Instant::now();
+        while recalc_threads() != 0 && start.elapsed() < Duration::from_secs(2) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
         assert_eq!(
             recalc_threads(),
             0,
