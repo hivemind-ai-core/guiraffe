@@ -2219,6 +2219,8 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::DopeSheet::is_dragging",
         "Read-only gesture state for Rust hosts.",
+    ),
+    (
         "timeline::TracksView::trim_preview",
         "A live drag-preview query for Rust hosts.",
     ),
