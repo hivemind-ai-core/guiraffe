@@ -27,7 +27,12 @@ fn no_recalc_thread_outlives_its_session() -> io::Result<()> {
     // Idle, busy updating, and busy calculating.
     for delay in [None, Some(0), Some(30), Some(150)] {
         let mut worker = Recalculator::new(1_000_000, 1000, Arc::new(BuiltinEngine))?;
+        // A new thread names itself once it runs, so wait for it to appear.
         if cfg!(target_os = "linux") {
+            let start = std::time::Instant::now();
+            while recalc_threads() != 1 && start.elapsed() < Duration::from_secs(5) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
             assert_eq!(recalc_threads(), 1);
         }
         if let Some(ms) = delay {
