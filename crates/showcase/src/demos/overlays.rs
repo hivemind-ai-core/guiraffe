@@ -394,6 +394,11 @@ fn spotlight_actions(groups: bool, shortcuts: bool) -> Vec<SpotlightAction> {
                     .icon(icon)
                     .keywords(keywords)
                     .disabled(id == "view.terminal");
+                if id == "view.terminal" {
+                    // The reason a row is unavailable shows on hover.
+                    action =
+                        action.tooltip("Open a project first: the terminal starts in its folder");
+                }
                 if let Some(d) = description {
                     action = action.description(d);
                 }

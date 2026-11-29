@@ -93,8 +93,10 @@ impl Shortcut {
 ///     .group("Git")
 ///     .keywords("vcs save")
 ///     .icon(IconName::GitCommitHorizontal)
-///     .shortcut("Ctrl+Enter");
+///     .shortcut("Ctrl+Enter")
+///     .tooltip("Needs staged changes");
 /// assert_eq!(action.group.as_deref(), Some("Git"));
+/// assert_eq!(action.tooltip.as_deref(), Some("Needs staged changes"));
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpotlightAction {
@@ -109,6 +111,9 @@ pub struct SpotlightAction {
     pub shortcut: Option<Shortcut>,
     /// Listed (dimmed, exposed as disabled) but skipped by navigation and never activated.
     pub disabled: bool,
+    /// Shown when the pointer rests on the row, disabled or not (say why a disabled row is
+    /// unavailable here, not in the description). Also the row's accessible description.
+    pub tooltip: Option<SharedString>,
     /// Rows of draggable actions start a drag carrying a [`SpotlightDrag`]; drop targets
     /// accept it with `.on_drop::<SpotlightDrag>(..)`.
     pub draggable: bool,
@@ -132,6 +137,7 @@ impl SpotlightAction {
             icon: None,
             shortcut: None,
             disabled: false,
+            tooltip: None,
             draggable: false,
         }
     }
@@ -159,6 +165,11 @@ impl SpotlightAction {
     }
     pub fn disabled(mut self, value: bool) -> Self {
         self.disabled = value;
+        self
+    }
+    /// Hover text for the row; it also shows on a disabled row.
+    pub fn tooltip(mut self, value: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(value.into());
         self
     }
     /// The row can be dragged out (a disabled action never starts a drag).
