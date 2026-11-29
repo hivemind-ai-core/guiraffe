@@ -781,14 +781,9 @@ mod mounted {
         if !crate::release(cx) {
             return Err("the sheet app is still held after quit".into());
         }
-        // Dropping the session cancels its detached worker, which exits once it sees that. Wait
-        // for it, so the process doesn't exit while the worker still holds part of a graph.
-        let deadline = Instant::now() + Duration::from_secs(30);
-        while recalc_threads() > 0 {
-            if Instant::now() >= deadline {
-                return Err("the sheet recalculation thread did not exit".into());
-            }
-            std::thread::sleep(Duration::from_millis(5));
+        // Dropping the session joins its worker, so no recalculation thread is left behind.
+        if recalc_threads() > 0 {
+            return Err("the sheet recalculation thread outlived its session".into());
         }
         Ok(())
     }
