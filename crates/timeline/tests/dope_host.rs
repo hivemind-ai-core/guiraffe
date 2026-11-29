@@ -367,3 +367,67 @@ impl Mounted<'_> {
         r
     }
 }
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn the_time_scrollbar_pans_and_zooms_and_reports_the_view(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.update(|s, cx| {
+        s.set_time_scrollbar(true, cx);
+        s.set_row_scrollbar(true, cx);
+        s.set_time_extent(Some((0., 100.)), cx);
+    });
+    // The row bar narrows the body; the view keeps its scale, so set it once laid out.
+    m.update(|s, cx| s.set_view(10., 20., cx));
+    let (start, end) = m.vcx.update(|_, cx| m.sheet.read(cx).visible_range());
+    assert!(close(start, 10.) && close(end, 20.), "{start}..{end}");
+    let bar = m.vcx.debug_bounds("dope-time-scrollbar").expect("time bar");
+    let body = m.body();
+    assert_eq!(bar.size.width, body.size.width);
+    let axis_w = m.vcx.update(|_, cx| m.sheet.read(cx).axis().width);
+    assert!(
+        close(axis_w, f64::from(f32::from(body.size.width))),
+        "the axis spans the narrowed body"
+    );
+    let track = f64::from(f32::from(bar.size.width));
+    let x = |t: f64| bar.origin.x + px((t / 100. * track) as f32);
+    let mid = bar.center().y;
+    // The start edge dragged left zooms out; the end stays.
+    let edge = x(10.) + px(2.);
+    m.vcx
+        .simulate_mouse_down(point(edge, mid), MouseButton::Left, Modifiers::default());
+    m.vcx.simulate_mouse_move(
+        point(edge - px((5. / 100. * track) as f32), mid),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    m.vcx.simulate_mouse_up(
+        point(edge - px((5. / 100. * track) as f32), mid),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    m.vcx.run_until_parked();
+    let (start, end) = m.view();
+    assert!(
+        (start - 5.).abs() < 0.2 && close(end, 20.),
+        "{start}..{end}"
+    );
+    assert!(matches!(
+        m.events.borrow().last(),
+        Some(DopeEvent::ViewChanged {
+            source: Source::Pointer,
+            ..
+        })
+    ));
+    // A press after the thumb pages forward one view.
+    m.vcx
+        .simulate_click(point(x(90.), mid), Modifiers::default());
+    m.vcx.run_until_parked();
+    let (s2, e2) = m.view();
+    assert!(close(s2, end) && close(e2 - s2, end - start), "{s2}..{e2}");
+    assert!(m.actions.borrow().is_empty(), "navigation is not an edit");
+    assert!(m.vcx.debug_bounds("dope-row-scrollbar").is_some());
+}

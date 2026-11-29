@@ -41,6 +41,7 @@ use crate::{
         EndEarlier, EndLater, MoveEarlier, MoveLater, Nudge, SelectNextItem, SelectPrevItem,
         StartEarlier, StartLater, key_step,
     },
+    scrollbar::{RangeScrollbar, ScrollOrientation, ScrollbarState},
     tracks_model::{ApplyAction, SetSelection, SetSelectionMany, SetViewport},
 };
 
@@ -96,6 +97,13 @@ pub enum TracksEvent {
         source: Source,
     },
     Seek(f64),
+    /// The user moved the visible time range (wheel pan or zoom, a time scrollbar drag or
+    /// page). Host writes ([`TracksView::set_visible_range`], `SetView`) never emit it.
+    ViewChanged {
+        start: f64,
+        end: f64,
+        source: Source,
+    },
 }
 
 impl From<TracksChange> for TracksEvent {
@@ -430,6 +438,13 @@ pub struct TracksView {
     selection_style: Option<SelectionStyle>,
     /// Vertical scroll of the rows, in pixels.
     scroll_y: f32,
+    /// The time scrollbar under the body, when shown.
+    time_bar: Option<ScrollbarState>,
+    /// The row scrollbar right of the body, when shown.
+    row_bar: Option<ScrollbarState>,
+    /// The time range the scrollbar spans (`None`: from the minimum time to the last clip
+    /// or `length`, whichever is later).
+    time_extent: Option<(f64, f64)>,
     /// What the pointer is over, for the cursor.
     hover: Option<Grab>,
     hover_resize: bool,
@@ -562,6 +577,9 @@ impl TracksView {
                 capture: None,
                 selection_style: None,
                 scroll_y: 0.0,
+                time_bar: None,
+                row_bar: None,
+                time_extent: None,
                 hover: None,
                 hover_resize: false,
                 id: None,
@@ -1004,6 +1022,109 @@ impl TracksView {
         }
     }
 
+    /// Show a horizontal scrollbar under the body (off by default): its thumb is the
+    /// visible time range over [`Self::time_extent`]; drag it to pan, press the track to
+    /// page, drag a thumb edge to zoom. Each change emits [`TracksEvent::ViewChanged`].
+    pub fn set_time_scrollbar(&mut self, on: bool, cx: &mut Context<Self>) {
+        if on != self.time_bar.is_some() {
+            self.time_bar = on.then(ScrollbarState::default);
+            cx.notify();
+        }
+    }
+
+    pub fn time_scrollbar(&self) -> bool {
+        self.time_bar.is_some()
+    }
+
+    /// Show a vertical scrollbar right of the rows (off by default): it drives
+    /// [`Self::set_scroll_y`].
+    pub fn set_row_scrollbar(&mut self, on: bool, cx: &mut Context<Self>) {
+        if on != self.row_bar.is_some() {
+            self.row_bar = on.then(ScrollbarState::default);
+            cx.notify();
+        }
+    }
+
+    pub fn row_scrollbar(&self) -> bool {
+        self.row_bar.is_some()
+    }
+
+    /// The time range the time scrollbar spans (the song). `None` (the default): from the
+    /// minimum time (or 0) to the end of the last clip or the view's `length`, whichever is
+    /// later. The visible range always fits: the bar widens to include it.
+    pub fn set_time_extent(&mut self, extent: Option<(f64, f64)>, cx: &mut Context<Self>) {
+        let extent = extent.filter(|(a, b)| a.is_finite() && b.is_finite() && b > a);
+        if extent != self.time_extent {
+            self.time_extent = extent;
+            cx.notify();
+        }
+    }
+
+    /// The time range the time scrollbar spans; see [`Self::set_time_extent`].
+    pub fn time_extent(&self, cx: &App) -> (f64, f64) {
+        if let Some(extent) = self.time_extent {
+            return extent;
+        }
+        let model = self.model(cx);
+        let end = model
+            .rows()
+            .iter()
+            .filter_map(|r| r.track.clips().last().map(Clip::end))
+            .fold(self.length, f64::max);
+        (model.min_time.unwrap_or(0.0).min(end), end)
+    }
+
+    /// The visible time range `(start, end)`: the store's view range over the body width
+    /// (before the first layout, the range waiting to be fitted).
+    pub fn visible_range(&self, cx: &App) -> (f64, f64) {
+        if let Some(fit) = self.pending_fit {
+            return fit;
+        }
+        let axis = self.model(cx).axis(self.surface.axis.width, self.length);
+        (axis.start, axis.end())
+    }
+
+    /// Show `start..end` across the body. A host write: no [`TracksEvent`]. Before the first
+    /// layout it replaces the initial fit. Ignored unless both are finite and `end > start`;
+    /// the start is held at the minimum time.
+    pub fn set_visible_range(&mut self, start: f64, end: f64, cx: &mut Context<Self>) {
+        if !(start.is_finite() && end.is_finite() && end > start) {
+            return;
+        }
+        self.write_view(start, end, cx);
+    }
+
+    fn write_view(&mut self, start: f64, end: f64, cx: &mut Context<Self>) -> bool {
+        let Some(width) = crate::measure::width(&self.body) else {
+            self.pending_fit = Some((start, end));
+            cx.notify();
+            return true;
+        };
+        let mut axis = self.surface.axis;
+        axis.set_width(width);
+        axis.fit(start, end, 0.0);
+        let before = self.model(cx).view;
+        let view = ViewRange {
+            start: axis.start,
+            scale: axis.scale,
+        };
+        self.store.dispatch_now(SetViewport(width, Some(view)), cx);
+        self.surface.axis = self.store.state(cx).axis(width, self.length);
+        let changed = self.model(cx).view != before;
+        if changed {
+            cx.notify();
+        }
+        changed
+    }
+
+    /// A user move of the visible range: write it and emit [`TracksEvent::ViewChanged`].
+    fn navigate(&mut self, (start, end): (f64, f64), source: Source, cx: &mut Context<Self>) {
+        if self.write_view(start, end, cx) {
+            let (start, end) = self.visible_range(cx);
+            cx.emit(TracksEvent::ViewChanged { start, end, source });
+        }
+    }
+
     fn body_height(&self) -> f32 {
         f32::from(self.body.get().size.height)
     }
@@ -1372,11 +1493,13 @@ impl TracksView {
         )
     }
 
-    fn on_wheel(&mut self, e: &ScrollEvent, cx: &mut Context<Self>) {
+    /// A wheel over the body (`rows`: a plain vertical wheel scrolls overflowing rows) or
+    /// over the time scrollbar (it always moves time).
+    fn on_wheel(&mut self, e: &ScrollEvent, rows: bool, cx: &mut Context<Self>) {
         let d = e.delta.pixel_delta(px(16.0));
         let (dx, dy) = (f64::from(f32::from(d.x)), f64::from(f32::from(d.y)));
         let zoom = e.modifiers.control || e.modifiers.platform;
-        let overflow = self.layout.total() > self.body_height();
+        let overflow = rows && self.layout.total() > self.body_height();
         // A vertical wheel scrolls the rows when they overflow (shift: pan time instead).
         if !zoom && dx == 0.0 && overflow && !e.modifiers.shift {
             let y = self.clamp_scroll(self.scroll_y - dy as f32);
@@ -1399,6 +1522,12 @@ impl TracksView {
             // is never out of range between this event and the next frame.
             self.surface.axis = self.store.state(cx).axis(surface.axis.width, self.length);
             cx.notify();
+            let axis = self.surface.axis;
+            cx.emit(TracksEvent::ViewChanged {
+                start: axis.start,
+                end: axis.end(),
+                source: Source::Pointer,
+            });
         }
     }
 
@@ -2034,6 +2163,7 @@ impl Render for TracksView {
             ruler.update(cx, |r, cx| r.set_axis(axis, cx));
         }
         let line = s.border.to_hsla();
+        let (time_bar, row_bar) = self.scrollbars(axis, body_h, t, cx);
         let header = self.header_column(&model, rows.clone(), line, window, cx);
         let this: &Self = self;
         let format = this.format;
@@ -2138,7 +2268,7 @@ impl Render for TracksView {
                             .flex_1()
                             .overflow_hidden()
                             .on_scroll(
-                                cx.listener(|this, e: &ScrollEvent, _, cx| this.on_wheel(e, cx)),
+                                cx.listener(|this, e: &ScrollEvent, _, cx| this.on_wheel(e, true, cx)),
                             )
                             .on_mouse_down(MouseButton::Left, {
                                 let view = view.clone();
@@ -2413,9 +2543,101 @@ impl Render for TracksView {
                                 });
                                 layer.element(t.clone(), false, f64::from(TRACK_H), 0.)
                             }),
-                    ),
-            );
+                    )
+                    .children(row_bar),
+            )
+            .children(time_bar);
         focus_ring(root, ring_on, px(0.), ring)
+    }
+}
+
+impl TracksView {
+    /// The time scrollbar row (under the body) and the row scrollbar (right of it), when on.
+    fn scrollbars(
+        &self,
+        axis: Axis,
+        body_h: f32,
+        theme: &GuiraffeTheme,
+        cx: &mut Context<Self>,
+    ) -> (Option<AnyElement>, Option<AnyElement>) {
+        let style = crate::scrollbar::ScrollbarStyle::themed(theme);
+        let owner = cx.entity_id();
+        let row_bar = self.row_bar.as_ref().map(|state| {
+            let view = cx.weak_entity();
+            div()
+                .id("tracks-row-scrollbar-slot")
+                .flex_none()
+                .h_full()
+                .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| this.on_wheel(e, true, cx)))
+                .child(
+                    RangeScrollbar::new("tracks-row-scrollbar", state, ScrollOrientation::Vertical)
+                        .content(0.0, f64::from(self.layout.total()))
+                        .view(
+                            f64::from(self.scroll_y),
+                            f64::from(self.scroll_y + body_h.max(0.0)),
+                        )
+                        .style(style)
+                        .notify(owner)
+                        .on_change(move |(start, _), _, cx| {
+                            if let Some(view) = view.upgrade() {
+                                view.update(cx, |v, cx| v.set_scroll_y(start as f32, cx));
+                            }
+                        }),
+                )
+                .into_any_element()
+        });
+        let time_bar = self.time_bar.as_ref().map(|state| {
+            let (lo, hi) = self.time_extent(cx);
+            let view = cx.weak_entity();
+            let header_w = self.header.width();
+            let line = theme.surfaces().border.to_hsla();
+            div()
+                .flex()
+                .flex_none()
+                .border_t_1()
+                .border_color(line)
+                .when(header_w > 0.0, |el| {
+                    el.child(
+                        div()
+                            .w(px(header_w))
+                            .flex_none()
+                            .border_r_1()
+                            .border_color(line)
+                            .bg(style.track),
+                    )
+                })
+                .child(
+                    div()
+                        .id("tracks-time-scrollbar-slot")
+                        .flex_1()
+                        .min_w_0()
+                        .on_scroll(
+                            cx.listener(|this, e: &ScrollEvent, _, cx| this.on_wheel(e, false, cx)),
+                        )
+                        .child(
+                            RangeScrollbar::new(
+                                "tracks-time-scrollbar",
+                                state,
+                                ScrollOrientation::Horizontal,
+                            )
+                            .content(lo, hi)
+                            .view(axis.start, axis.end())
+                            .zoomable(axis.min_scale * axis.width)
+                            .style(style)
+                            .notify(owner)
+                            .on_change(move |range, _, cx| {
+                                if let Some(view) = view.upgrade() {
+                                    view.update(cx, |v, cx| v.navigate(range, Source::Pointer, cx));
+                                }
+                            }),
+                        ),
+                )
+                .when(self.row_bar.is_some(), |el| {
+                    el.child(div().w(px(style.thickness)).flex_none().bg(style.track))
+                })
+                .into_any_element()
+        });
+        (time_bar, row_bar)
     }
 }
 

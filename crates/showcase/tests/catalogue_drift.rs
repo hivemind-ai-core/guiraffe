@@ -1665,6 +1665,106 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "A Rust host pans the native view to a time.",
     ),
     (
+        "timeline::DopeSheet::visible_range",
+        "Read-only view range for Rust hosts syncing rulers and minimaps.",
+    ),
+    (
+        "timeline::DopeSheet::event ViewChanged",
+        "Rust hosts observe user navigation to sync rulers and minimaps; documents own no view.",
+    ),
+    (
+        "timeline::DopeSheet::set_time_scrollbar",
+        "A Rust host display option for the native view.",
+    ),
+    (
+        "timeline::DopeSheet::time_scrollbar",
+        "Read-only display option for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::set_row_scrollbar",
+        "A Rust host display option for the native view.",
+    ),
+    (
+        "timeline::DopeSheet::row_scrollbar",
+        "Read-only display option for Rust hosts.",
+    ),
+    (
+        "timeline::DopeSheet::set_time_extent",
+        "A Rust host sets the range its time scrollbar spans (the song or clip).",
+    ),
+    (
+        "timeline::DopeSheet::time_extent",
+        "Read-only scrollbar extent for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::visible_range",
+        "Read-only view range for Rust hosts syncing rulers and minimaps.",
+    ),
+    (
+        "timeline::TracksView::set_visible_range",
+        "A Rust host pans and zooms the native view; documents supply the length.",
+    ),
+    (
+        "timeline::TracksView::event ViewChanged",
+        "Rust hosts observe user navigation to sync rulers and minimaps; documents own no view.",
+    ),
+    (
+        "timeline::TracksView::set_time_scrollbar",
+        "A Rust host display option for the native view.",
+    ),
+    (
+        "timeline::TracksView::time_scrollbar",
+        "Read-only display option for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::set_row_scrollbar",
+        "A Rust host display option for the native view.",
+    ),
+    (
+        "timeline::TracksView::row_scrollbar",
+        "Read-only display option for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::set_time_extent",
+        "A Rust host sets the range its time scrollbar spans (the song).",
+    ),
+    (
+        "timeline::TracksView::time_extent",
+        "Read-only scrollbar extent for Rust hosts.",
+    ),
+    (
+        "timeline::RangeScrollbar",
+        "The native scrollbar inside the timeline views; it reports ranges to Rust callbacks.",
+    ),
+    (
+        "timeline::RangeScrollbar::new",
+        "The native scrollbar takes a Rust-held state.",
+    ),
+    (
+        "timeline::RangeScrollbar::content",
+        "Native scrollbar geometry supplied by its Rust owner.",
+    ),
+    (
+        "timeline::RangeScrollbar::view",
+        "Native scrollbar geometry supplied by its Rust owner.",
+    ),
+    (
+        "timeline::RangeScrollbar::zoomable",
+        "Native scrollbar option set by its Rust owner.",
+    ),
+    (
+        "timeline::RangeScrollbar::style",
+        "A Rust style override; documents take the theme.",
+    ),
+    (
+        "timeline::RangeScrollbar::on_change",
+        "A Rust callback the owning view writes its range from.",
+    ),
+    (
+        "timeline::RangeScrollbar::notify",
+        "Names the Rust view to re-render; no document meaning.",
+    ),
+    (
         "timeline::DopeSheet::set_follow_playhead",
         "A Rust host display option tied to its transport.",
     ),

@@ -47,8 +47,8 @@ pub fn entries() -> Vec<Entry> {
         Entry {
             krate: "timeline",
             name: "Track timeline",
-            summary: "Drag clips to move or trim them. Right-click a clip to see its context-menu request in the event log.",
-            covers: &["TracksView"],
+            summary: "Drag clips to move or trim them. Right-click a clip to see its context-menu request in the event log. The bar under the rows pans the song; drag its thumb edges to zoom.",
+            covers: &["TracksView", "RangeScrollbar"],
             demo: tracks,
         },
         Entry {
@@ -534,6 +534,10 @@ fn tracks(_: &mut Window, cx: &mut App) -> AnyView {
     // Lock the vocal take.
     v.update(cx, |v, cx| {
         v.set_focusable(Some(true), cx);
+        // A song longer than the view: pan with the time bar, drag its thumb edges to zoom.
+        v.set_time_scrollbar(true, cx);
+        v.set_row_scrollbar(true, cx);
+        v.set_time_extent(Some((0.0, 30.0)), cx);
         if let Some(id) = v
             .tracks(cx)
             .get(3)

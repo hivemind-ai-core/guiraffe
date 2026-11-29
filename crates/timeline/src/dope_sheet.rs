@@ -133,6 +133,14 @@ pub enum DopeEvent {
         add: bool,
         source: Source,
     },
+    /// The user moved the visible time range (wheel pan or zoom, a time scrollbar drag or
+    /// page). Host writes ([`DopeSheet::set_view`], [`DopeSheet::scroll_to_time`]) never
+    /// emit it.
+    ViewChanged {
+        start: f64,
+        end: f64,
+        source: Source,
+    },
 }
 
 impl From<DopeChange> for DopeEvent {
@@ -321,6 +329,14 @@ pub struct DopeSheet {
     /// The last pointer move a gesture handled (the body and the window capture both see
     /// moves inside the body).
     last_move: Option<gpui_kit::Point<Pixels>>,
+    /// The time scrollbar under the body, when shown.
+    time_bar: Option<crate::scrollbar::ScrollbarState>,
+    /// The row scrollbar right of the body, when shown.
+    row_bar: Option<crate::scrollbar::ScrollbarState>,
+    /// The time range the scrollbar spans (`None`: the time bounds, else `0..length`).
+    time_extent: Option<(f64, f64)>,
+    /// The length given at construction (the initial fit).
+    length: f64,
 }
 
 /// Padding between the selection's outer keys and the transform box's sides.
@@ -592,6 +608,10 @@ impl DopeSheet {
                 transform_box: true,
                 preview: None,
                 last_move: None,
+                time_bar: None,
+                row_bar: None,
+                time_extent: None,
+                length: length.max(1e-3),
             };
             sheet.sync(cx);
             sheet
@@ -957,6 +977,116 @@ impl DopeSheet {
             self.surface.fit(start, end, 0.);
         }
         cx.notify();
+    }
+
+    /// The visible time range `(start, end)` (before the first layout, the range waiting
+    /// to be fitted, margin included).
+    pub fn visible_range(&self) -> (f64, f64) {
+        if let Some((a, b, margin)) = self.pending_fit {
+            let mut axis = self.surface.axis;
+            axis.fit(a, b, margin);
+            return (axis.start, axis.end());
+        }
+        (self.surface.axis.start, self.surface.axis.end())
+    }
+
+    /// Show a horizontal scrollbar under the body (off by default): its thumb is the
+    /// visible time range over [`Self::time_extent`]; drag it to pan, press the track to
+    /// page, drag a thumb edge to zoom. Each change emits [`DopeEvent::ViewChanged`].
+    pub fn set_time_scrollbar(&mut self, on: bool, cx: &mut Context<Self>) {
+        if on != self.time_bar.is_some() {
+            self.time_bar = on.then(Default::default);
+            cx.notify();
+        }
+    }
+
+    pub fn time_scrollbar(&self) -> bool {
+        self.time_bar.is_some()
+    }
+
+    /// Show a vertical scrollbar right of the rows (off by default).
+    pub fn set_row_scrollbar(&mut self, on: bool, cx: &mut Context<Self>) {
+        if on != self.row_bar.is_some() {
+            self.row_bar = on.then(Default::default);
+            cx.notify();
+        }
+    }
+
+    pub fn row_scrollbar(&self) -> bool {
+        self.row_bar.is_some()
+    }
+
+    /// The time range the time scrollbar spans. `None` (the default): the time bounds
+    /// ([`Self::set_time_bounds`]), else `0..length`. The visible range always fits: the bar
+    /// widens to include it.
+    pub fn set_time_extent(&mut self, extent: Option<(f64, f64)>, cx: &mut Context<Self>) {
+        let extent = extent.filter(|(a, b)| a.is_finite() && b.is_finite() && b > a);
+        if extent != self.time_extent {
+            self.time_extent = extent;
+            cx.notify();
+        }
+    }
+
+    /// The time range the time scrollbar spans; see [`Self::set_time_extent`].
+    pub fn time_extent(&self, cx: &App) -> (f64, f64) {
+        self.time_extent
+            .or_else(|| self.time_bounds(cx))
+            .unwrap_or((0., self.length))
+    }
+
+    /// A user move of the visible range: show it and emit [`DopeEvent::ViewChanged`].
+    fn navigate(&mut self, (start, end): (f64, f64), source: Source, cx: &mut Context<Self>) {
+        if !(start.is_finite() && end.is_finite() && end > start) {
+            return;
+        }
+        let before = self.surface.axis;
+        self.surface.fit(start, end, 0.);
+        if self.surface.axis != before {
+            cx.notify();
+            let (start, end) = self.visible_range();
+            cx.emit(DopeEvent::ViewChanged { start, end, source });
+        }
+    }
+
+    /// Scroll the rows so `offset` px of content sit above the body (clamped).
+    fn scroll_rows_to(&mut self, offset: f64, cx: &mut Context<Self>) {
+        let total = self.derived.tops.last().copied().unwrap_or(0.);
+        let max = (total - self.body_height().max(1.)).max(0.);
+        let offset = if offset.is_finite() {
+            offset.clamp(0., max)
+        } else {
+            0.
+        };
+        if offset != self.offset {
+            self.offset = offset;
+            cx.notify();
+        }
+    }
+
+    /// A wheel over the body (`rows`: a plain vertical wheel scrolls the rows) or the time
+    /// scrollbar (it always moves time).
+    fn on_wheel(&mut self, e: &gpui_kit::ScrollEvent, rows: bool, cx: &mut Context<Self>) {
+        let d = e.delta.pixel_delta(px(16.));
+        let (x, _) = self.local(e.position);
+        let zoom = e.modifiers.control || e.modifiers.platform;
+        if rows && !zoom && !e.modifiers.shift {
+            self.scroll_rows_to(self.offset - f64::from(f32::from(d.y)), cx);
+            return;
+        }
+        if self.surface.navigate(
+            x,
+            f64::from(f32::from(d.x)),
+            f64::from(f32::from(d.y)),
+            zoom,
+        ) {
+            cx.notify();
+            let (start, end) = self.visible_range();
+            cx.emit(DopeEvent::ViewChanged {
+                start,
+                end,
+                source: Source::Pointer,
+            });
+        }
     }
 
     /// Pan (without zooming) so `t` shows, centred; nothing happens when it already shows.
@@ -2492,6 +2622,7 @@ impl Render for DopeSheet {
                 return editor.update(cx, |sheet, cx| sheet.render_at_size(size, window, cx));
             };
             let rail_width = px(NAME_W) + editor.read(cx).header_extra_width;
+            let (bar_right, bar_bottom) = editor.read(cx).bar_insets(GuiraffeTheme::global(cx));
             div()
                 .relative()
                 .size_full()
@@ -2500,9 +2631,9 @@ impl Render for DopeSheet {
                     div()
                         .absolute()
                         .left(rail_width)
-                        .right_0()
+                        .right(px(bar_right))
                         .top(px(RULER_H))
-                        .bottom_0()
+                        .bottom(px(bar_bottom))
                         .overflow_hidden()
                         .child(gpui_kit::container_query(move |_, window, cx| {
                             // Native prepaint above has established the visible rows and their offset.
@@ -2560,8 +2691,9 @@ impl DopeSheet {
         // The outer layout fixes the rail and ruler dimensions. Use the actual
         // allocation on the first frame, including inside a split or tab.
         let header_width = px(NAME_W) + self.header_extra_width;
-        let w = f64::from(f32::from(size.width - header_width).max(0.));
-        let h = f64::from((f32::from(size.height) - RULER_H).max(1.));
+        let (bar_right, bar_bottom) = self.bar_insets(&theme);
+        let w = f64::from((f32::from(size.width - header_width) - bar_right).max(0.));
+        let h = f64::from((f32::from(size.height) - RULER_H - bar_bottom).max(1.));
         if w > 0. {
             self.surface.axis.set_width(w);
             if let Some((a, b, margin)) = self.pending_fit.take() {
@@ -2750,6 +2882,7 @@ impl DopeSheet {
         let ring = theme
             .state(StateKind::FocusRing, Variant::Default, None)
             .border;
+        let (time_bar, row_bar) = self.scrollbars(header_width, total, h, &theme, cx);
         let root = div()
             .id("dope-sheet")
             .test_support()
@@ -2870,33 +3003,7 @@ impl DopeSheet {
                                 }
                             })
                             .on_scroll(cx.listener(|this, e: &gpui_kit::ScrollEvent, _, cx| {
-                                let d = e.delta.pixel_delta(px(16.));
-                                let (x, _) = this.local(e.position);
-                                let changed = if e.modifiers.control
-                                    || e.modifiers.platform
-                                    || e.modifiers.shift
-                                {
-                                    this.surface.navigate(
-                                        x,
-                                        f64::from(f32::from(d.x)),
-                                        f64::from(f32::from(d.y)),
-                                        e.modifiers.control || e.modifiers.platform,
-                                    )
-                                } else {
-                                    let height =
-                                        f64::from(f32::from(this.body.get().size.height)).max(1.);
-                                    let max = (this.model.rows().len() as f64 * f64::from(ROW_H)
-                                        - height)
-                                        .max(0.);
-                                    let offset =
-                                        (this.offset - f64::from(f32::from(d.y))).clamp(0., max);
-                                    let changed = offset != this.offset;
-                                    this.offset = offset;
-                                    changed
-                                };
-                                if changed {
-                                    cx.notify();
-                                }
+                                this.on_wheel(e, true, cx)
                             }))
                             .on_mouse_down(MouseButton::Left, {
                                 let view = owner.clone();
@@ -2967,9 +3074,16 @@ impl DopeSheet {
                             .child(transform_canvas(owner.clone(), accent))
                             .children(lanes)
                             .children(readout)
-                            .child(foreground.element(theme, false, f64::from(ROW_H), self.offset)),
-                    ),
+                            .child(foreground.element(
+                                theme.clone(),
+                                false,
+                                f64::from(ROW_H),
+                                self.offset,
+                            )),
+                    )
+                    .children(row_bar),
             )
+            .children(time_bar)
             .when(self.scrubbing, |el| el.child(scrub_capture(owner.clone())))
             .when(self.drag.is_some(), |el| {
                 el.child(drag_capture(owner.clone()))
@@ -2977,6 +3091,96 @@ impl DopeSheet {
         guiraffe_core::focus_ring(root, focus_visible, px(0.), ring).into_any_element()
     }
 }
+impl DopeSheet {
+    /// The space the scrollbars take: right of the body and under it, in pixels.
+    fn bar_insets(&self, theme: &GuiraffeTheme) -> (f32, f32) {
+        let thickness = crate::scrollbar::ScrollbarStyle::themed(theme).thickness;
+        let on = |bar: &Option<crate::scrollbar::ScrollbarState>| {
+            if bar.is_some() { thickness } else { 0. }
+        };
+        (on(&self.row_bar), on(&self.time_bar))
+    }
+
+    /// The time scrollbar row (under the body) and the row scrollbar (right of it), when on.
+    fn scrollbars(
+        &self,
+        header_width: Pixels,
+        total: f64,
+        body_h: f64,
+        theme: &GuiraffeTheme,
+        cx: &mut Context<Self>,
+    ) -> (Option<gpui_kit::AnyElement>, Option<gpui_kit::AnyElement>) {
+        use crate::scrollbar::{RangeScrollbar, ScrollOrientation, ScrollbarStyle};
+        let style = ScrollbarStyle::themed(theme);
+        let owner = cx.entity_id();
+        let row_bar = self.row_bar.as_ref().map(|state| {
+            let view = cx.weak_entity();
+            div()
+                .id("dope-row-scrollbar-slot")
+                .flex_none()
+                .h_full()
+                .on_scroll(
+                    cx.listener(|this, e: &gpui_kit::ScrollEvent, _, cx| {
+                        this.on_wheel(e, true, cx)
+                    }),
+                )
+                .child(
+                    RangeScrollbar::new("dope-row-scrollbar", state, ScrollOrientation::Vertical)
+                        .content(0., total)
+                        .view(self.offset, self.offset + body_h)
+                        .style(style)
+                        .notify(owner)
+                        .on_change(move |(start, _), _, cx| {
+                            if let Some(view) = view.upgrade() {
+                                view.update(cx, |v, cx| v.scroll_rows_to(start, cx));
+                            }
+                        }),
+                )
+                .into_any_element()
+        });
+        let time_bar = self.time_bar.as_ref().map(|state| {
+            let (lo, hi) = self.time_extent(cx);
+            let axis = self.surface.axis;
+            let view = cx.weak_entity();
+            div()
+                .flex()
+                .flex_none()
+                .child(div().w(header_width).flex_none().bg(style.track))
+                .child(
+                    div()
+                        .id("dope-time-scrollbar-slot")
+                        .flex_1()
+                        .min_w_0()
+                        .on_scroll(cx.listener(|this, e: &gpui_kit::ScrollEvent, _, cx| {
+                            this.on_wheel(e, false, cx)
+                        }))
+                        .child(
+                            RangeScrollbar::new(
+                                "dope-time-scrollbar",
+                                state,
+                                ScrollOrientation::Horizontal,
+                            )
+                            .content(lo, hi)
+                            .view(axis.start, axis.end())
+                            .zoomable(axis.min_scale * axis.width)
+                            .style(style)
+                            .notify(owner)
+                            .on_change(move |range, _, cx| {
+                                if let Some(view) = view.upgrade() {
+                                    view.update(cx, |v, cx| v.navigate(range, Source::Pointer, cx));
+                                }
+                            }),
+                        ),
+                )
+                .when(self.row_bar.is_some(), |el| {
+                    el.child(div().w(px(style.thickness)).flex_none().bg(style.track))
+                })
+                .into_any_element()
+        });
+        (time_bar, row_bar)
+    }
+}
+
 /// The transform box over a multi-key selection: an accent outline with a bar on each
 /// side to drag.
 fn transform_canvas(

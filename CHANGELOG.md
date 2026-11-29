@@ -11,6 +11,14 @@
   last/first enabled segment. Disabled segments refuse pointer, menu and bus selection
   (`ActionError::Disabled`) and the keyboard skips them; `set_item_disabled` is a window-free
   host write. All overflow modes keep working. `items()` now returns `&[SegmentedItem]`.
+- Time scrollbars (#207): `TracksView` and `DopeSheet` take an optional horizontal scrollbar
+  under the body (`set_time_scrollbar`: drag the thumb to pan, press the track to page, drag
+  a thumb edge to zoom, the wheel over it pans time) and an optional row scrollbar
+  (`set_row_scrollbar`). `set_time_extent` sets the range the bar spans. `TracksView` gains
+  `visible_range` / `set_visible_range` (a host write, no event); `DopeSheet` gains
+  `visible_range` next to `set_view`. User navigation (wheel and bar) emits
+  `TracksEvent::ViewChanged` / `DopeEvent::ViewChanged` with its `Source`. Both views share
+  one element, `RangeScrollbar`, with pure `ScrollGeometry` and `ScrollGrip` math.
 
 - `MeterBank` cells (#200): `MeterBank::cells` gives `MeterCells`, whose `cell(index)` is an
   element the host places in its own containers (mixer strips, track header rows). The bank's

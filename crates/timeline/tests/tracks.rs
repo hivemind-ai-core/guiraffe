@@ -1594,3 +1594,98 @@ fn a_double_click_on_empty_space_reports_the_track_and_time(cx: &mut TestAppCont
     double_click(&mut m, p);
     assert!(m.events.borrow().is_empty());
 }
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn time_and_row_scrollbars_pan_page_zoom_and_scroll(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 8, true);
+    m.vcx.update(|_, cx| {
+        m.view.update(cx, |v, cx| {
+            v.set_time_scrollbar(true, cx);
+            v.set_row_scrollbar(true, cx);
+            v.set_time_extent(Some((0.0, 100.0)), cx);
+        })
+    });
+    m.vcx.run_until_parked();
+    // The row bar narrows the body; the view keeps its scale, so set it once laid out.
+    m.vcx.update(|_, cx| {
+        m.view
+            .update(cx, |v, cx| v.set_visible_range(10.0, 20.0, cx))
+    });
+    m.vcx.run_until_parked();
+    let range = |m: &mut Mounted| m.vcx.update(|_, cx| m.view.read(cx).visible_range(cx));
+    let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6;
+    assert!(near(range(&mut m), (10.0, 20.0)), "{:?}", range(&mut m));
+    assert!(m.events.borrow().is_empty(), "host writes do not emit");
+    let bar = m
+        .vcx
+        .debug_bounds("tracks-time-scrollbar")
+        .expect("time bar");
+    let body = m.body();
+    assert_eq!(bar.size.width, body.size.width, "the bar spans the body");
+    assert!(bar.top() >= body.bottom());
+    let track = f64::from(f32::from(bar.size.width));
+    let x = |t: f64| bar.origin.x + px((t / 100.0 * track) as f32);
+    let mid = bar.center().y;
+    // Drag the thumb body: 10 units right.
+    m.drag(
+        point(x(15.0), mid),
+        point(
+            x(15.0) + px((10.0 / 90.0 * (track - 0.1 * track)) as f32),
+            mid,
+        ),
+    );
+    let (start, end) = range(&mut m);
+    assert!(
+        (start - 20.0).abs() < 0.2 && (end - start - 10.0).abs() < 1e-6,
+        "{start}..{end}"
+    );
+    assert!(matches!(
+        m.events.borrow().last(),
+        Some(TracksEvent::ViewChanged {
+            source: Source::Pointer,
+            ..
+        })
+    ));
+    // Drag the end edge right: zoom out, the start stays.
+    let (start, end) = range(&mut m);
+    let edge = x(end) - px(2.0);
+    m.drag(
+        point(edge, mid),
+        point(edge + px((20.0 / 100.0 * track) as f32), mid),
+    );
+    let (s2, e2) = range(&mut m);
+    assert!(
+        (s2 - start).abs() < 1e-6 && (e2 - end - 20.0).abs() < 0.2,
+        "{s2}..{e2}"
+    );
+    // A press on the track before the thumb pages back one view.
+    let span = e2 - s2;
+    m.click(point(x(1.0), mid));
+    let (s3, e3) = range(&mut m);
+    assert!(
+        (s3 - (s2 - span).max(0.0)).abs() < 1e-6 && (e3 - s3 - span).abs() < 1e-6,
+        "{s3}..{e3}"
+    );
+    // Nothing reached the bus: navigation is not an edit.
+    assert!(m.log.actions.borrow().is_empty());
+    // The row bar scrolls the rows.
+    let rows = m.vcx.debug_bounds("tracks-row-scrollbar").expect("row bar");
+    assert!(rows.left() >= body.right());
+    m.click(point(rows.center().x, rows.bottom() - px(2.0)));
+    let scroll = m.vcx.update(|_, cx| m.view.read(cx).scroll_y());
+    assert!(scroll > 0.0, "paged down");
+    // Wheel over the time bar pans time even though the rows overflow.
+    let before = range(&mut m);
+    m.vcx.simulate_event(gpui_kit::ScrollEvent {
+        position: point(x(50.0), mid),
+        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.0), px(-40.0))),
+        ..Default::default()
+    });
+    m.vcx.run_until_parked();
+    assert!(range(&mut m).0 > before.0, "wheel on the bar pans time");
+    assert_eq!(m.vcx.update(|_, cx| m.view.read(cx).scroll_y()), scroll);
+}
