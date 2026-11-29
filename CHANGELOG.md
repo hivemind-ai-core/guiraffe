@@ -4,6 +4,14 @@
 
 ### Added
 
+- Timeline: waveform editor widgets (#209). `WaveformView` draws a static, multi-channel
+  peak/RMS view from host-supplied mip levels (`WaveformPeaks`) on a frame `Axis`, picking a
+  mip level per zoom and at most one column per pixel, with the trimmed region highlighted, a
+  playhead and a time-range selection. It edits `WaveformMarkers` (start, end, loop with a
+  crossfade handle, slices, warp; snapping to a grid, host targets and other markers; locks)
+  and fade handles over a `FadeCurve` (`FadeShape`: linear, equal power, exponential,
+  logarithmic, S-curve, tension), emitting live and committed `WaveformEvent`s; the host owns
+  the data and undo. `SliceList` lists the slices and follows the markers.
 - DopeSheet drag cancel (#219): `cancel_drag(cx)` aborts a key move, duplicate, scale, value or
   bend drag, or a box selection: the keys go back, the viewport and selection stay, nothing is
   committed. Escape does it while the sheet has focus. `is_dragging()` reports a gesture.
