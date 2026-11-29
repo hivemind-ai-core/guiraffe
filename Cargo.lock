@@ -3889,6 +3889,7 @@ dependencies = [
  "gpui-kit",
  "guiraffe-components",
  "guiraffe-core",
+ "guiraffe-dnd",
  "guiraffe-icons",
  "guiraffe-state",
  "guiraffe-test",
@@ -3917,6 +3918,7 @@ version = "0.1.0"
 dependencies = [
  "gpui-kit",
  "guiraffe-core",
+ "guiraffe-dnd",
  "guiraffe-layout",
  "guiraffe-motion",
  "guiraffe-test",

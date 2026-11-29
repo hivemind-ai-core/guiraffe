@@ -26,6 +26,7 @@ use gpui_kit::{
 use guiraffe_core::{
     GuiraffeTheme, Variant,
     control::{focus_ring, ring_visible},
+    protocol::Source,
 };
 use std::{cell::Cell, rc::Rc, time::Instant};
 
@@ -88,6 +89,13 @@ pub trait TreeData: TreeSource {
     fn validate(&self, _: NodeId, _: &Value) -> Result<(), String> {
         Ok(())
     }
+    /// Elements at the row's trailing edge, after the badge and before the checkbox: status
+    /// icons, a "missing" marker, a favourite toggle. TreeList only. Called for visible rows
+    /// on every render, so keep it cheap; a host element that handles clicks should stop
+    /// propagation so the row is not also selected.
+    fn trailing_element(&self, _: NodeId) -> Option<AnyElement> {
+        None
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -95,9 +103,29 @@ pub enum TreeEvent {
     LoadChildren(NodeId),
     Selected(NodeId),
     Checked(NodeId, bool),
-    Reorder { node: NodeId, before: NodeId },
+    Reorder {
+        node: NodeId,
+        before: NodeId,
+    },
     Edited(NodeId, Value),
     PickPath(NodeId),
+    /// Enter or a double-click on the row: open it, audition it, load it.
+    Activated {
+        node: NodeId,
+        source: Source,
+    },
+    /// Shift+Enter on the row: the secondary action (for example "open in a new place").
+    Secondary {
+        node: NodeId,
+        source: Source,
+    },
+    /// A right-click on the row: open the host's menu at `position` (window coordinates).
+    /// The row is selected first unless it already was.
+    ContextMenu {
+        node: NodeId,
+        position: gpui_kit::Point<gpui_kit::Pixels>,
+        source: Source,
+    },
 }
 
 /// Commit and cancel buttons shown beside an open text editor. Enter commits and Escape
@@ -235,6 +263,10 @@ pub struct TreeView<const PROPERTIES: bool> {
     edit_buttons: EditButtons,
     /// Opt-in collapse/expand animation; see `collapse_motion.rs`.
     collapse_motion: CollapseMotion,
+    /// Typed drag of rows out to other views; see [`Self::set_row_drag`].
+    row_drag: Option<browser::RowDrag>,
+    /// The host's row filter; see [`Self::set_filter`].
+    external_filter: Option<RowFilter>,
 }
 
 struct Filter {
@@ -368,6 +400,8 @@ impl<const P: bool> TreeView<P> {
             reset_button: true,
             edit_buttons: EditButtons::Hidden,
             collapse_motion: CollapseMotion::default(),
+            row_drag: None,
+            external_filter: None,
         }
     }
 
@@ -551,7 +585,7 @@ impl<const P: bool> TreeView<P> {
     /// `reveal`, collapsed branches that contain matches open when the scan completes. An empty
     /// query only hides advanced rows of the current projection.
     fn filter_rows(&mut self, query: String, reveal: bool, cx: &mut Context<Self>) {
-        if query.is_empty() && self.show_advanced {
+        if query.is_empty() && self.show_advanced && self.external_filter.is_none() {
             if self.filter.take().is_some() {
                 self.scroll = 0.;
                 self.rebuild_geometry();
@@ -561,7 +595,7 @@ impl<const P: bool> TreeView<P> {
         }
         self.scroll = 0.;
         let executor = cx.background_executor().clone();
-        let task = if query.is_empty() {
+        let task = if query.is_empty() && self.external_filter.is_none() {
             cx.spawn(async move |view, cx| {
                 let mut matches = Vec::new();
                 let mut start = 0;
@@ -620,8 +654,10 @@ impl<const P: bool> TreeView<P> {
     fn search_step(&self, scan: &mut SearchScan) -> bool {
         let show_advanced = self.show_advanced;
         let source = self.source.as_ref();
+        let external = self.external_filter.as_deref();
         scan.step(source, &self.model, SEARCH_BATCH, |id| {
-            show_advanced || !source.property_options(id).advanced
+            (show_advanced || !source.property_options(id).advanced)
+                && external.is_none_or(|filter| filter(id))
         })
     }
 
@@ -887,7 +923,23 @@ impl<const P: bool> TreeView<P> {
                 Value::Bool(value) => self.edit_value(id, Value::Bool(!value), cx),
                 _ => self.start_edit(id, window, cx),
             }
-        } else if matches!(key, "space" | "enter") {
+        } else if key == "enter"
+            && let Some(id) = self
+                .model
+                .cursor()
+                .filter(|&id| self.display_rank(id).is_some())
+        {
+            if !self.model.selected(id) {
+                self.model.select(id, false);
+                cx.emit(TreeEvent::Selected(id));
+            }
+            let source = Source::Keyboard;
+            cx.emit(if event.keystroke.modifiers.shift {
+                TreeEvent::Secondary { node: id, source }
+            } else {
+                TreeEvent::Activated { node: id, source }
+            });
+        } else if key == "space" {
             if let Some(id) = self.model.cursor() {
                 self.model.select(id, event.keystroke.modifiers.shift);
                 cx.emit(TreeEvent::Selected(id));
@@ -1856,9 +1908,18 @@ impl<const P: bool> Render for TreeView<P> {
             let active = self.model.cursor() == Some(id);
             let label = SharedString::from(self.source.label(id).to_owned());
             let select = cx.listener(move |this, event: &gpui_kit::ClickEvent, _, cx| {
-                this.model
-                    .select(id, event.modifiers().control || event.modifiers().platform);
-                cx.emit(TreeEvent::Selected(id));
+                let extend = event.modifiers().control || event.modifiers().platform;
+                // The second click of a double-click keeps the row selected.
+                if event.click_count() < 2 || !this.model.selected(id) {
+                    this.model.select(id, extend);
+                    cx.emit(TreeEvent::Selected(id));
+                }
+                if event.click_count() == 2 && !extend {
+                    cx.emit(TreeEvent::Activated {
+                        node: id,
+                        source: Source::Pointer,
+                    });
+                }
                 cx.notify();
             });
             let mut element = div()
@@ -1955,7 +2016,17 @@ impl<const P: bool> Render for TreeView<P> {
                                 cx.emit(TreeEvent::Reorder { node, before: id });
                             }
                         }),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, event: &gpui_kit::MouseDownEvent, _, cx| {
+                            this.row_context_menu(id, event.position, cx);
+                            cx.stop_propagation();
+                        }),
                     );
+                if let Some(drag) = &self.row_drag {
+                    element = (drag.attach)(element, id, label.clone(), cx);
+                }
             }
             Some(
                 element
@@ -2027,6 +2098,18 @@ impl<const P: bool> Render for TreeView<P> {
                             .text_color(dimmed)
                             .child(badge.to_owned())
                     }))
+                    .children(
+                        (!P).then(|| self.source.trailing_element(id))
+                            .flatten()
+                            .map(|trailing| {
+                                div()
+                                    .flex_none()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .child(trailing)
+                            }),
+                    )
                     .children(
                         (!P).then(|| self.source.checked(id))
                             .flatten()
@@ -2269,7 +2352,13 @@ impl<const P: bool> Render for TreeView<P> {
                 self.filter
                     .as_ref()
                     .filter(|filter| filter.pending)
-                    .map(|_| div().child("Filtering properties…")),
+                    .map(|_| {
+                        div().child(if P {
+                            "Filtering properties…"
+                        } else {
+                            "Filtering…"
+                        })
+                    }),
             )
             .child(focus_ring(
                 div().w_full().child(tree),
@@ -2279,6 +2368,9 @@ impl<const P: bool> Render for TreeView<P> {
             ))
     }
 }
+
+mod browser;
+pub use browser::RowFilter;
 
 #[cfg(test)]
 #[path = "view/visual_tests.rs"]
