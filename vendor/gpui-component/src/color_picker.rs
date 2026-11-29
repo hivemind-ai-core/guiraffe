@@ -57,6 +57,8 @@ pub struct ColorPicker {
     style: StyleRefinement,
     state: Entity<ColorPickerState>,
     featured_colors: Option<Vec<Hsla>>,
+    /// Offer only the featured colors: no extra palettes, HSLA tab or hex input.
+    palette_only: bool,
     label: Option<SharedString>,
     /// The announced name, when the visible label is not it.
     accessibility_label: Option<SharedString>,
@@ -76,6 +78,7 @@ impl ColorPicker {
             style: StyleRefinement::default(),
             state: state.clone(),
             featured_colors: None,
+            palette_only: false,
             size: Size::Medium,
             label: None,
             accessibility_label: None,
@@ -92,6 +95,14 @@ impl ColorPicker {
     /// for example provided user's last used colors.
     pub fn featured_colors(mut self, colors: Vec<Hsla>) -> Self {
         self.featured_colors = Some(colors);
+        self
+    }
+
+    /// Limit the choice to the featured colors (the theme's accents when none are set):
+    /// the popover shows them alone, wrapping into rows, with no extra palettes, HSLA tab
+    /// or hex input. For hosts with a fixed palette, such as track colors.
+    pub fn palette_only(mut self, palette_only: bool) -> Self {
+        self.palette_only = palette_only;
         self
     }
 
@@ -155,7 +166,7 @@ impl ColorPicker {
             })
     }
 
-    fn render_colors(&self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render_colors(&self, window: &mut Window, cx: &mut App) -> AnyElement {
         self.state
             .update(cx, |state, cx| state.sync_pending_value(window, cx));
 
@@ -168,6 +179,31 @@ impl ColorPicker {
             (slider_color, state.preview())
         };
         let tab_state = self.state.clone();
+
+        if self.palette_only {
+            return v_flex()
+                .p_0p5()
+                .gap_3()
+                .child(self.render_featured(cx).flex_wrap())
+                .when_some(hovered_color, |this, hovered_color| {
+                    this.child(Separator::horizontal()).child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .bg(hovered_color)
+                                    .flex_shrink_0()
+                                    .border_1()
+                                    .border_color(hovered_color.darken(0.2))
+                                    .size_5()
+                                    .rounded(cx.theme().radius),
+                            )
+                            .child(hovered_color.to_hex()),
+                    )
+                })
+                .into_any_element();
+        }
 
         v_flex()
             .p_0p5()
@@ -205,9 +241,10 @@ impl ColorPicker {
                         .child(Input::new(self.state.read(cx).hex_input()).small().px_2p5()),
                 )
             })
+            .into_any_element()
     }
 
-    fn render_palette_panel(&self, cx: &mut App) -> impl IntoElement {
+    fn render_featured(&self, cx: &mut App) -> gpui::Div {
         let featured_colors = self.featured_colors.clone().unwrap_or(vec![
             cx.theme().red,
             cx.theme().red_light,
@@ -222,18 +259,19 @@ impl ColorPicker {
             cx.theme().magenta,
             cx.theme().magenta_light,
         ]);
+        h_flex().gap_1().children(
+            featured_colors
+                .iter()
+                // Featured slots may contain the same color more than once.
+                .enumerate()
+                .map(|(ix, color)| self.render_item(("featured-color", ix), *color, cx)),
+        )
+    }
 
+    fn render_palette_panel(&self, cx: &mut App) -> impl IntoElement {
         v_flex()
             .gap_3()
-            .child(
-                h_flex().gap_1().children(
-                    featured_colors
-                        .iter()
-                        // Featured slots may contain the same color more than once.
-                        .enumerate()
-                        .map(|(ix, color)| self.render_item(("featured-color", ix), *color, cx)),
-                ),
-            )
+            .child(self.render_featured(cx))
             .child(Separator::horizontal())
             .child(
                 v_flex()
@@ -553,6 +591,12 @@ impl ColorSelect {
     /// Set the featured colors shown at the top of the palette.
     pub fn featured_colors(mut self, colors: Vec<Hsla>) -> Self {
         self.picker = self.picker.featured_colors(colors);
+        self
+    }
+
+    /// Limit the choice to the featured colors, see [`ColorPicker::palette_only`].
+    pub fn palette_only(mut self, palette_only: bool) -> Self {
+        self.picker = self.picker.palette_only(palette_only);
         self
     }
 

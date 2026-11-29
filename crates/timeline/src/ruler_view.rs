@@ -1,7 +1,7 @@
 //! A beat- or second-based loop and locator editor.
 use crate::{
     Axis, PlotSurface, SelectionStyle,
-    ruler_model::{Commit, LocatorId, RulerAction, RulerChange, RulerModel},
+    ruler_model::{Commit, LocatorId, RulerAction, RulerChange, RulerModel, SetRuler},
 };
 use gpui_kit::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton,
@@ -18,9 +18,34 @@ use guiraffe_core::{
 use guiraffe_state::{Selected, Store};
 use std::{collections::BTreeMap, ops::Range};
 
+/// An applied edit: the change, its source, and the actions that undo and redo it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RulerEvent {
     pub change: RulerChange,
+    pub source: Source,
+    /// Replayed in order with [`SetRuler`], these restore the model as it was before the
+    /// edit. A host that owns the history (`RulerHistory::Host`) records them as its undo
+    /// step. Empty for seeks and bounds, which are not undoable.
+    pub undo: Vec<RulerAction>,
+    /// Replayed in order with [`SetRuler`], these apply the edit again.
+    pub redo: Vec<RulerAction>,
+}
+
+/// A pointer gesture on a locator that the host answers, such as a context menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocatorGesture {
+    /// A secondary (right) click.
+    ContextMenu,
+    /// A primary double-click.
+    DoubleClick,
+}
+
+/// A locator gesture: which locator, where (window coordinates) and the source.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LocatorEvent {
+    pub id: LocatorId,
+    pub gesture: LocatorGesture,
+    pub position: gpui_kit::Point<gpui_kit::Pixels>,
     pub source: Source,
 }
 
@@ -217,8 +242,14 @@ pub struct TimeRuler {
     gesture: Option<Gesture>,
     selection: Option<Range<f64>>,
     active: Option<LocatorId>,
+    /// The locator whose line is under the pointer.
+    hover_line: Option<LocatorId>,
+    /// The locator whose label is under the pointer.
+    hover_label: Option<LocatorId>,
+    loop_toggle: bool,
 }
 impl EventEmitter<RulerEvent> for TimeRuler {}
+impl EventEmitter<LocatorEvent> for TimeRuler {}
 impl Focusable for TimeRuler {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
@@ -248,7 +279,46 @@ impl TimeRuler {
             gesture: None,
             selection: None,
             active: None,
+            hover_line: None,
+            hover_label: None,
+            loop_toggle: false,
         })
+    }
+    /// The ruler's store, as passed to [`TimeRuler::new`].
+    pub fn store(&self) -> &Store<RulerModel> {
+        &self.store
+    }
+    /// The locator last pressed, right-clicked or chosen with Up and Down.
+    pub fn active_locator(&self) -> Option<LocatorId> {
+        self.active
+    }
+    /// The locator under the pointer.
+    pub fn hovered_locator(&self) -> Option<LocatorId> {
+        self.hover_label.or(self.hover_line)
+    }
+    /// Make `id` the active locator (`None` clears it).
+    pub fn set_active_locator(&mut self, id: Option<LocatorId>, cx: &mut Context<Self>) {
+        if self.active != id {
+            self.active = id;
+            cx.notify();
+        }
+    }
+    /// Show a loop on/off toggle at the ruler's right edge (off by default).
+    pub fn set_loop_toggle(&mut self, show: bool, cx: &mut Context<Self>) {
+        if self.loop_toggle != show {
+            self.loop_toggle = show;
+            cx.notify();
+        }
+    }
+    /// Whether the loop toggle is shown.
+    pub fn loop_toggle(&self) -> bool {
+        self.loop_toggle
+    }
+    /// Silently change the editable time bounds, for example to follow the song length.
+    /// The loop range, locators and playhead are clamped into them. No event, no undo step.
+    pub fn set_bounds(&mut self, range: Range<f64>, cx: &mut Context<Self>) {
+        self.store
+            .dispatch_now(SetRuler(RulerAction::SetBounds { range }), cx);
     }
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
         let id = ActionBus::register(path, view, "time-ruler", Capabilities::empty(), window, cx);
@@ -340,14 +410,50 @@ impl TimeRuler {
     }
 
     fn commit(&mut self, action: RulerAction, source: Source, cx: &mut Context<Self>) -> Outcome {
-        let mut next = (*self.store.state(cx)).clone();
+        let before = self.store.state(cx);
+        let mut next = (*before).clone();
         let Some(change) = next.apply(action.clone()) else {
             return Outcome::EMPTY;
         };
+        let (undo, redo) = if action.undoable() {
+            (next.diff(&before), before.diff(&next))
+        } else {
+            Default::default()
+        };
         self.store.dispatch_now(Commit(action, source), cx);
         let result = Outcome(Value::from(change.clone()));
-        cx.emit(RulerEvent { change, source });
+        cx.emit(RulerEvent {
+            change,
+            source,
+            undo,
+            redo,
+        });
         result
+    }
+    /// Report a pointer gesture on a locator, making it the active one.
+    fn locator_gesture(
+        &mut self,
+        id: LocatorId,
+        gesture: LocatorGesture,
+        position: gpui_kit::Point<gpui_kit::Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        self.gesture = None;
+        self.active = Some(id);
+        cx.notify();
+        cx.emit(LocatorEvent {
+            id,
+            gesture,
+            position,
+            source: Source::Pointer,
+        });
+    }
+    /// The locator under `x`, if any.
+    fn locator_at(&self, x: f64, model: &RulerModel) -> Option<LocatorId> {
+        match self.target(x, model) {
+            Target::Locator(id) => Some(id),
+            _ => None,
+        }
     }
     fn route(
         view: &Entity<Self>,
@@ -467,13 +573,39 @@ impl Render for TimeRuler {
                 cx.listener(|v, e: &gpui_kit::MouseDownEvent, w, cx| {
                     let x = v.x(e.position.x);
                     let target = v.target(x, &v.store.state(cx));
+                    if let (Target::Locator(id), 2) = (&target, e.click_count) {
+                        v.locator_gesture(*id, LocatorGesture::DoubleClick, e.position, cx);
+                        return;
+                    }
                     v.begin(target, x, w, cx);
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|v, e: &gpui_kit::MouseDownEvent, _, cx| {
+                    let x = v.x(e.position.x);
+                    if let Some(id) = v.locator_at(x, &v.store.state(cx)) {
+                        v.locator_gesture(id, LocatorGesture::ContextMenu, e.position, cx);
+                        cx.stop_propagation();
+                    }
                 }),
             )
             .on_mouse_move(cx.listener(|v, e: &gpui_kit::MouseMoveEvent, _, cx| {
                 let x = v.x(e.position.x);
                 if let Some(g) = &mut v.gesture {
                     g.current = x;
+                    cx.notify();
+                }
+                let near = v.locator_at(x, &v.store.state(cx));
+                if v.hover_line != near {
+                    v.hover_line = near;
+                    cx.notify();
+                }
+            }))
+            .on_hover(cx.listener(|v, hovered: &bool, _, cx| {
+                if !*hovered && (v.hover_line.is_some() || v.hover_label.is_some()) {
+                    v.hover_line = None;
+                    v.hover_label = None;
                     cx.notify();
                 }
             }))
@@ -608,24 +740,120 @@ impl Render for TimeRuler {
                 _ => l.time,
             };
             let id = *id;
+            let (line, text) = match l.color {
+                Some(c) => (
+                    crate::plot::Ink::Color(c)
+                        .resolve(&theme, theme.surfaces().body)
+                        .to_hsla(),
+                    guiraffe_core::readable_shade(
+                        c,
+                        theme.resolve_ctx().filled_shade(),
+                        theme.surfaces().body,
+                        4.5,
+                    )
+                    .to_hsla(),
+                ),
+                None => (style.border, theme.surfaces().text.to_hsla()),
+            };
             root = root.child(
                 div()
                     .id(("ruler-locator", id.0))
+                    .debug_selector(move || format!("ruler-locator-{}", id.0))
                     .cursor(gpui_kit::CursorStyle::OpenHand)
                     .when(self.active == Some(id), |el| el.bg(style.fill))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |v, e: &gpui_kit::MouseDownEvent, w, cx| {
-                            v.begin(Target::Locator(id), v.x(e.position.x), w, cx);
                             cx.stop_propagation();
+                            if e.click_count == 2 {
+                                v.locator_gesture(id, LocatorGesture::DoubleClick, e.position, cx);
+                                return;
+                            }
+                            v.begin(Target::Locator(id), v.x(e.position.x), w, cx);
                         }),
                     )
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |v, e: &gpui_kit::MouseDownEvent, _, cx| {
+                            cx.stop_propagation();
+                            v.locator_gesture(id, LocatorGesture::ContextMenu, e.position, cx);
+                        }),
+                    )
+                    .on_hover(cx.listener(move |v, hovered: &bool, _, cx| {
+                        let next = if *hovered {
+                            Some(id)
+                        } else {
+                            v.hover_label.filter(|h| *h != id)
+                        };
+                        if v.hover_label != next {
+                            v.hover_label = next;
+                            cx.notify();
+                        }
+                    }))
                     .absolute()
                     .left(px(axis.x(time) as f32))
                     .bottom_0()
                     .border_l_1()
-                    .border_color(style.border)
+                    .border_color(line)
+                    .text_color(text)
                     .child(l.name.clone()),
+            );
+        }
+        if self.loop_toggle {
+            let on = m.loop_enabled;
+            let selected = theme.state(
+                guiraffe_core::StateKind::Selected,
+                guiraffe_core::Variant::Filled,
+                None,
+            );
+            let (bg, fg) = if on {
+                (selected.background.to_hsla(), selected.foreground.to_hsla())
+            } else {
+                (
+                    theme.surfaces().body.to_hsla(),
+                    theme.surfaces().dimmed.to_hsla(),
+                )
+            };
+            let hover = theme.surfaces().hover.to_hsla();
+            root = root.child(
+                div()
+                    .id("ruler-loop-toggle")
+                    .debug_selector(|| "ruler-loop-toggle".into())
+                    .role(gpui_kit::Role::Button)
+                    .aria_label("Loop")
+                    .aria_toggled(if on {
+                        gpui_kit::Toggled::True
+                    } else {
+                        gpui_kit::Toggled::False
+                    })
+                    .absolute()
+                    .right_0()
+                    .top_0()
+                    .size(px(24.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .border_l_1()
+                    .border_color(theme.surfaces().border.to_hsla())
+                    .bg(bg)
+                    .when(!on, |el| el.hover(move |s| s.bg(hover)))
+                    .text_color(fg)
+                    .cursor(gpui_kit::CursorStyle::PointingHand)
+                    .child(
+                        gpui_kit::component::Icon::empty()
+                            .path("icons/repeat.svg")
+                            .size(px(14.)),
+                    )
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                    .on_click({
+                        let view = cx.weak_entity();
+                        move |_: &gpui_kit::ClickEvent, w, cx| {
+                            if let Some(v) = view.upgrade() {
+                                Self::route(&v, RulerAction::ToggleLoop, Source::Pointer, w, cx);
+                            }
+                        }
+                    }),
             );
         }
 

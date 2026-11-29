@@ -2,6 +2,7 @@
 use crate::{TimeFormat, channels::snap_time};
 use gpui_kit::{App, SharedString};
 use guiraffe_core::{
+    ColorName,
     protocol::{Action, ActionError},
     widget_value::Value,
 };
@@ -15,6 +16,8 @@ pub struct LocatorId(pub u64);
 pub struct Locator {
     pub name: SharedString,
     pub time: f64,
+    /// The marker's palette colour (`None`: the ruler's accent).
+    pub color: Option<ColorName>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +32,11 @@ pub struct RulerModel {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum RulerAction {
+    /// Change the editable time bounds. The loop range, locators and playhead are clamped
+    /// into the new bounds; a loop range that collapses is cleared.
+    SetBounds {
+        range: Range<f64>,
+    },
     SetRange {
         range: Range<f64>,
     },
@@ -50,11 +58,16 @@ pub enum RulerAction {
         id: LocatorId,
         name: SharedString,
     },
+    RecolorLocator {
+        id: LocatorId,
+        color: Option<ColorName>,
+    },
     Seek(f64),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum RulerChange {
+    Bounds(Range<f64>),
     Range(Option<Range<f64>>),
     Enabled(bool),
     Locator(LocatorId, Option<Locator>),
@@ -113,6 +126,41 @@ impl RulerModel {
     pub fn apply(&mut self, action: RulerAction) -> Option<RulerChange> {
         use RulerAction::*;
         match action {
+            SetBounds { range } => {
+                if !(range.start.is_finite() && range.end.is_finite() && range.end > range.start)
+                    || range == self.bounds
+                {
+                    return None;
+                }
+                let previous = std::mem::replace(&mut self.bounds, range);
+                // Bounds too narrow for a single tick or frame hold no time.
+                let Some(start) = self.time(self.bounds.start) else {
+                    self.bounds = previous;
+                    return None;
+                };
+                self.loop_range = self
+                    .loop_range
+                    .take()
+                    .and_then(|r| self.normalized_range(r));
+                self.playhead = self.time(self.playhead).unwrap_or(start);
+                let clamped: Vec<_> = self
+                    .locators
+                    .iter()
+                    .filter_map(|(id, l)| {
+                        let time = self.time(l.time).unwrap_or(start);
+                        (time != l.time).then_some((*id, time))
+                    })
+                    .collect();
+                if !clamped.is_empty() {
+                    let locators = Arc::make_mut(&mut self.locators);
+                    for (id, time) in clamped {
+                        if let Some(l) = locators.get_mut(&id) {
+                            l.time = time;
+                        }
+                    }
+                }
+                Some(RulerChange::Bounds(self.bounds.clone()))
+            }
             SetRange { range } => {
                 let range = self.normalized_range(range)?;
                 if self.loop_range.as_ref() == Some(&range) {
@@ -138,7 +186,11 @@ impl RulerModel {
                 if self.locators.contains_key(&id) {
                     return None;
                 }
-                let locator = Locator { name, time };
+                let locator = Locator {
+                    name,
+                    time,
+                    color: None,
+                };
                 Arc::make_mut(&mut self.locators).insert(id, locator.clone());
                 Some(RulerChange::Locator(id, Some(locator)))
             }
@@ -164,7 +216,81 @@ impl RulerModel {
                 locator.name = name;
                 Some(RulerChange::Locator(id, Some(locator.clone())))
             }
+            RecolorLocator { id, color } => {
+                if self.locators.get(&id)?.color == color {
+                    return None;
+                }
+                let locator = Arc::make_mut(&mut self.locators).get_mut(&id)?;
+                locator.color = color;
+                Some(RulerChange::Locator(id, Some(locator.clone())))
+            }
         }
+    }
+
+    /// The actions that turn this model's bounds, loop and locators into `target`'s,
+    /// applied in order. A host that owns the undo history records `after.diff(&before)` as
+    /// the undo step and `before.diff(&after)` as the redo step (see [`RulerEvent`]).
+    /// The playhead is not part of the diff.
+    ///
+    /// [`RulerEvent`]: crate::RulerEvent
+    pub fn diff(&self, target: &RulerModel) -> Vec<RulerAction> {
+        use RulerAction::*;
+        let mut out = Vec::new();
+        if self.bounds != target.bounds {
+            out.push(SetBounds {
+                range: target.bounds.clone(),
+            });
+        }
+        if self.loop_range != target.loop_range {
+            out.push(match &target.loop_range {
+                Some(range) => SetRange {
+                    range: range.clone(),
+                },
+                None => ClearRange,
+            });
+        }
+        if self.loop_enabled != target.loop_enabled {
+            out.push(ToggleLoop);
+        }
+        if !Arc::ptr_eq(&self.locators, &target.locators) {
+            for id in self.locators.keys() {
+                if !target.locators.contains_key(id) {
+                    out.push(RemoveLocator { id: *id });
+                }
+            }
+            for (&id, to) in target.locators.iter() {
+                let Some(from) = self.locators.get(&id) else {
+                    out.push(AddLocator {
+                        id,
+                        name: to.name.clone(),
+                        time: to.time,
+                    });
+                    if to.color.is_some() {
+                        out.push(RecolorLocator {
+                            id,
+                            color: to.color,
+                        });
+                    }
+                    continue;
+                };
+                if from.time != to.time {
+                    out.push(MoveLocator { id, time: to.time });
+                }
+                if from.name != to.name {
+                    out.push(RenameLocator {
+                        id,
+                        name: to.name.clone(),
+                    });
+                }
+                if from.color != to.color {
+                    out.push(RecolorLocator {
+                        id,
+                        color: to.color,
+                    });
+                }
+            }
+        }
+        out
     }
 }
 
@@ -177,6 +303,8 @@ fn record(fields: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
 /// Bus action names and payload shapes. Times are finite numbers, names are strings,
 /// and IDs are decimal strings representing unsigned 64-bit integers.
 pub mod action_names {
+    /// `{start, end}`
+    pub const SET_BOUNDS: &str = "set_bounds";
     /// `{start, end}`
     pub const SET_RANGE: &str = "set_range";
     /// `null`
@@ -191,6 +319,8 @@ pub mod action_names {
     pub const REMOVE_LOCATOR: &str = "remove_locator";
     /// `{id, name}`
     pub const RENAME_LOCATOR: &str = "rename_locator";
+    /// `{id, color}`: a palette colour name (`"teal"`) or `null` for the accent.
+    pub const RECOLOR_LOCATOR: &str = "recolor_locator";
 }
 
 impl RulerAction {
@@ -198,7 +328,12 @@ impl RulerAction {
     pub fn to_action(&self) -> Action {
         use RulerAction::*;
         let key = |id: LocatorId| Value::from(id.0.to_string());
+        let color = |c: &Option<ColorName>| c.map_or(Value::Null, |c| c.name().into());
         let (name, payload) = match self {
+            SetBounds { range } => (
+                action_names::SET_BOUNDS,
+                record([("start", range.start.into()), ("end", range.end.into())]),
+            ),
             SetRange { range } => (
                 action_names::SET_RANGE,
                 record([("start", range.start.into()), ("end", range.end.into())]),
@@ -223,6 +358,10 @@ impl RulerAction {
                 record([("id", key(*id)), ("name", name.clone().into())]),
             ),
             RemoveLocator { id } => (action_names::REMOVE_LOCATOR, record([("id", key(*id))])),
+            RecolorLocator { id, color: c } => (
+                action_names::RECOLOR_LOCATOR,
+                record([("id", key(*id)), ("color", color(c))]),
+            ),
         };
         Action {
             name: name.into(),
@@ -251,7 +390,18 @@ impl RulerAction {
                 .map(SharedString::from)
                 .ok_or(ActionError::Invalid("name"))
         };
+        let color = || match field("color") {
+            Value::Null => Ok(None),
+            v => v
+                .as_str()
+                .and_then(ColorName::from_name)
+                .map(Some)
+                .ok_or(ActionError::Invalid("color")),
+        };
         Ok(match action.name.as_ref() {
+            action_names::SET_BOUNDS => Self::SetBounds {
+                range: number("start")?..number("end")?,
+            },
             action_names::SET_RANGE => Self::SetRange {
                 range: number("start")?..number("end")?,
             },
@@ -272,6 +422,10 @@ impl RulerAction {
                 name: name()?,
             },
             action_names::REMOVE_LOCATOR => Self::RemoveLocator { id: id()? },
+            action_names::RECOLOR_LOCATOR => Self::RecolorLocator {
+                id: id()?,
+                color: color()?,
+            },
             _ => return Err(ActionError::Unsupported),
         })
     }
@@ -280,6 +434,13 @@ impl RulerAction {
 impl From<RulerChange> for Value {
     fn from(change: RulerChange) -> Self {
         match change {
+            RulerChange::Bounds(r) => record([
+                ("kind", "bounds".into()),
+                (
+                    "bounds",
+                    record([("start", r.start.into()), ("end", r.end.into())]),
+                ),
+            ]),
             RulerChange::Range(range) => record([
                 ("kind", "range".into()),
                 (
@@ -297,7 +458,11 @@ impl From<RulerChange> for Value {
                 (
                     "locator",
                     locator.map_or(Value::Null, |l| {
-                        record([("time", l.time.into()), ("name", l.name.into())])
+                        record([
+                            ("time", l.time.into()),
+                            ("name", l.name.into()),
+                            ("color", l.color.map_or(Value::Null, |c| c.name().into())),
+                        ])
                     }),
                 ),
             ]),
@@ -305,14 +470,41 @@ impl From<RulerChange> for Value {
     }
 }
 
+/// Who keeps the undo history of the ruler's edits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RulerHistory {
+    /// The store keeps its own history of loop and locator edits, within these limits.
+    Own(HistoryLimits),
+    /// The host keeps the history: the store records none, and each [`RulerEvent`] carries
+    /// the `undo` and `redo` actions the host replays with [`SetRuler`].
+    ///
+    /// [`RulerEvent`]: crate::RulerEvent
+    Host,
+}
+impl From<usize> for RulerHistory {
+    fn from(steps: usize) -> Self {
+        Self::Own(steps.into())
+    }
+}
+impl From<HistoryLimits> for RulerHistory {
+    fn from(limits: HistoryLimits) -> Self {
+        Self::Own(limits)
+    }
+}
+
+/// A ruler store. Pass a step count or [`HistoryLimits`] for the store's own undo history,
+/// or [`RulerHistory::Host`] when the host's history owns ruler edits.
 pub fn ruler_store(
     model: RulerModel,
-    undo: impl Into<HistoryLimits>,
+    history: impl Into<RulerHistory>,
     cx: &mut App,
 ) -> Store<RulerModel> {
     let store = Store::new(model, cx);
+    let RulerHistory::Own(limits) = history.into() else {
+        return store;
+    };
     store.enable_undo_lens(
-        undo,
+        limits,
         |m: &RulerModel| (m.loop_range.clone(), m.loop_enabled, m.locators.clone()),
         |m, (range, enabled, locators)| {
             m.loop_range = range;
@@ -346,7 +538,14 @@ impl Event<RulerModel> for Commit {
         apply_store(self.0, fx);
     }
     fn undoable(&self) -> bool {
-        !matches!(self.0, RulerAction::Seek(_))
+        self.0.undoable()
+    }
+}
+impl RulerAction {
+    /// Whether the edit goes into the undo history: everything but seeks and bounds, which
+    /// follow the host's transport and song length.
+    pub fn undoable(&self) -> bool {
+        !matches!(self, RulerAction::Seek(_) | RulerAction::SetBounds { .. })
     }
 }
 fn apply_store(action: RulerAction, fx: &mut Fx<'_, RulerModel>) {
@@ -405,6 +604,129 @@ mod tests {
                 RemoveLocator { .. } => assert!(model.locators.is_empty()),
                 Seek(_) => assert_eq!(model.playhead, 1.),
                 ClearRange => assert!(model.loop_range.is_none()),
+                SetBounds { .. } | RecolorLocator { .. } => unreachable!(),
+            }
+        }
+    }
+
+    fn musical(bounds: Range<f64>) -> RulerModel {
+        RulerModel::new(
+            bounds,
+            TimeFormat::Musical {
+                ticks_per_beat: 4,
+                beats_per_bar: 4,
+            },
+        )
+    }
+
+    #[test]
+    fn bounds_clamp_the_loop_locators_and_playhead() {
+        use RulerAction::*;
+        let mut m = musical(0.0..64.);
+        let id = LocatorId(1);
+        for a in [
+            SetRange { range: 8.0..40. },
+            AddLocator {
+                id,
+                name: "Outro".into(),
+                time: 48.,
+            },
+            Seek(50.),
+        ] {
+            m.apply(a);
+        }
+        let shrink = SetBounds { range: 0.0..32. };
+        assert_eq!(RulerAction::decode(&shrink.to_action()), Ok(shrink.clone()));
+        assert_eq!(m.apply(shrink.clone()), Some(RulerChange::Bounds(0.0..32.)));
+        assert_eq!(m.apply(shrink), None, "unchanged bounds are no edit");
+        assert_eq!(m.loop_range, Some(8.0..32.));
+        assert_eq!(m.locators[&id].time, 32.);
+        assert_eq!(m.playhead, 32.);
+        m.apply(SetBounds { range: 0.0..4. });
+        assert_eq!(m.loop_range, None, "a loop past the new end collapses");
+        for bad in [5.0..5., 6.0..2., f64::NAN..3., 0.0..f64::INFINITY, 1.1..1.2] {
+            assert_eq!(m.apply(SetBounds { range: bad }), None);
+        }
+        assert_eq!(m.bounds, 0.0..4.);
+        assert!(!SetBounds { range: 0.0..1. }.undoable());
+        assert!(!Seek(1.).undoable());
+        assert!(ToggleLoop.undoable());
+    }
+
+    #[test]
+    fn locator_colours_travel_and_apply() {
+        let mut m = musical(0.0..16.);
+        let id = LocatorId(3);
+        m.apply(RulerAction::AddLocator {
+            id,
+            name: "Verse".into(),
+            time: 4.,
+        });
+        assert_eq!(m.locators[&id].color, None);
+        for color in [Some(ColorName::Teal), None] {
+            let a = RulerAction::RecolorLocator { id, color };
+            assert_eq!(RulerAction::decode(&a.to_action()), Ok(a.clone()));
+            assert!(m.apply(a.clone()).is_some());
+            assert_eq!(m.apply(a), None);
+            assert_eq!(m.locators[&id].color, color);
+        }
+        let bad = Action {
+            name: action_names::RECOLOR_LOCATOR.into(),
+            payload: record([("id", "3".into()), ("color", "plaid".into())]),
+        };
+        assert_eq!(
+            RulerAction::decode(&bad),
+            Err(ActionError::Invalid("color"))
+        );
+        m.apply(RulerAction::RecolorLocator {
+            id,
+            color: Some(ColorName::Red),
+        });
+        let change = Value::from(RulerChange::Locator(id, Some(m.locators[&id].clone())));
+        assert_eq!(
+            change.field(&["locator".into(), "color".into()]).as_str(),
+            Some("red")
+        );
+    }
+
+    proptest::proptest! {
+        /// A host-owned history replays `diff` both ways and lands on each state exactly.
+        #[test]
+        fn diff_undoes_and_redoes_any_edit_sequence(
+            edits in proptest::collection::vec((0u8..9, 0u64..3, -10f64..80., -10f64..80.), 1..12)
+        ) {
+            use RulerAction::*;
+            let mut m = musical(0.0..64.);
+            for (kind, id, a, b) in edits {
+                let id = LocatorId(id);
+                let action = match kind {
+                    0 => SetRange { range: a..b },
+                    1 => ClearRange,
+                    2 => ToggleLoop,
+                    3 => AddLocator { id, name: format!("L{a}").into(), time: a },
+                    4 => MoveLocator { id, time: b },
+                    5 => RemoveLocator { id },
+                    6 => RenameLocator { id, name: format!("R{b}").into() },
+                    7 => RecolorLocator { id, color: ColorName::ALL.get(a.abs() as usize % 15).copied() },
+                    _ => SetBounds { range: a.min(b)..a.max(b) },
+                };
+                let before = m.clone();
+                if m.apply(action).is_none() {
+                    continue;
+                }
+                let mut undone = m.clone();
+                for a in m.diff(&before) {
+                    undone.apply(a);
+                }
+                proptest::prop_assert_eq!(&undone.bounds, &before.bounds);
+                proptest::prop_assert_eq!(&undone.loop_range, &before.loop_range);
+                proptest::prop_assert_eq!(undone.loop_enabled, before.loop_enabled);
+                proptest::prop_assert_eq!(&*undone.locators, &*before.locators);
+                for a in undone.diff(&m) {
+                    undone.apply(a);
+                }
+                proptest::prop_assert_eq!(&undone.loop_range, &m.loop_range);
+                proptest::prop_assert_eq!(&*undone.locators, &*m.locators);
             }
         }
     }

@@ -2017,6 +2017,42 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Supplies the host time selection for the loop shortcut.",
     ),
     (
+        "timeline::TimeRuler::active_locator",
+        "Read-only native accessor for the locator a host menu acts on.",
+    ),
+    (
+        "timeline::TimeRuler::event LocatorEvent",
+        "Native source-tagged locator context-menu and double-click notifications.",
+    ),
+    (
+        "timeline::TimeRuler::hovered_locator",
+        "Read-only native accessor for the locator under the pointer.",
+    ),
+    (
+        "timeline::TimeRuler::loop_toggle",
+        "Read-only native accessor for the loop toggle option.",
+    ),
+    (
+        "timeline::TimeRuler::set_active_locator",
+        "Window-free host write of the active locator.",
+    ),
+    (
+        "timeline::TimeRuler::set_bounds",
+        "Window-free silent host write of the store's time bounds; bus clients send set_bounds.",
+    ),
+    (
+        "timeline::TimeRuler::set_loop_toggle",
+        "Native option showing the pointer loop toggle.",
+    ),
+    (
+        "timeline::TimeRuler::store",
+        "Read-only accessor for the host-owned ruler store.",
+    ),
+    (
+        "timeline::TracksView::set_ghost_style",
+        "Native host callback styling the cross-track drag ghost.",
+    ),
+    (
         "timeline::TracksView::set_time_ruler",
         "Mounts a shared native ruler entity.",
     ),

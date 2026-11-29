@@ -153,6 +153,174 @@ fn ruler_drags_commit_one_undo_step(cx: &mut TestAppContext) {
     });
 }
 
+#[gpui_kit::test]
+fn host_owned_ruler_history_replays_event_undo_and_redo(cx: &mut TestAppContext) {
+    use guiraffe_timeline::ruler_model::*;
+    let store = cx.update(|cx| {
+        ruler_store(
+            RulerModel::new(0.0..16., TimeFormat::Seconds),
+            RulerHistory::Host,
+            cx,
+        )
+    });
+    let (ruler, _, vcx) = mount(cx, |cx| {
+        TimeRuler::new(store.clone(), Axis::new(0., 16., 800.), cx)
+    });
+    let events = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = events.clone();
+    let _sub = vcx.update(|_, cx| {
+        cx.subscribe(&ruler, move |_, event: &RulerEvent, _| {
+            log.borrow_mut().push(event.clone())
+        })
+    });
+    let b = vcx.debug_bounds("time-ruler").expect("mounted ruler");
+    let p = |x| point(b.origin.x + px(x), b.origin.y + px(12.));
+    drag(vcx, p(50.), p(200.));
+    let event = events.borrow().last().cloned().expect("a drag event");
+    assert_eq!(event.undo, vec![RulerAction::ClearRange]);
+    assert_eq!(event.redo, vec![RulerAction::SetRange { range: 1.0..4.0 }]);
+    vcx.update(|_, cx| {
+        assert!(!store.can_undo(cx), "the host owns the history");
+        for a in event.undo.clone() {
+            store.dispatch_now(SetRuler(a), cx);
+        }
+        assert_eq!(store.state(cx).loop_range, None);
+        for a in event.redo.clone() {
+            store.dispatch_now(SetRuler(a), cx);
+        }
+        assert_eq!(store.state(cx).loop_range, Some(1.0..4.0));
+        assert_eq!(ruler.read(cx).store().state(cx).loop_range, Some(1.0..4.0));
+    });
+    assert_eq!(events.borrow().len(), 1, "host replays are silent");
+    // A click seeks: an event with nothing to undo.
+    click(vcx, p(400.), false);
+    let seek = events.borrow().last().cloned().expect("a seek event");
+    assert_eq!(seek.change, RulerChange::Seek(8.));
+    assert!(seek.undo.is_empty() && seek.redo.is_empty());
+    // Bounds follow the song silently and clamp the loop.
+    vcx.update(|_, cx| {
+        ruler.update(cx, |r, cx| r.set_bounds(0.0..3.0, cx));
+        assert_eq!(store.state(cx).bounds, 0.0..3.0);
+        assert_eq!(store.state(cx).loop_range, Some(1.0..3.0));
+        assert_eq!(store.state(cx).playhead, 3.0);
+    });
+    assert_eq!(events.borrow().len(), 2);
+}
+
+#[gpui_kit::test]
+fn ruler_loop_toggle_flips_the_loop_from_the_pointer(cx: &mut TestAppContext) {
+    use guiraffe_timeline::ruler_model::*;
+    let store = cx.update(|cx| ruler_store(RulerModel::new(0.0..16., TimeFormat::Seconds), 8, cx));
+    let (ruler, _, vcx) = mount(cx, |cx| {
+        TimeRuler::new(store.clone(), Axis::new(0., 16., 800.), cx)
+    });
+    assert!(
+        vcx.debug_bounds("ruler-loop-toggle").is_none(),
+        "off by default"
+    );
+    let sources = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = sources.clone();
+    let _sub = vcx.update(|_, cx| {
+        ruler.update(cx, |r, cx| r.set_loop_toggle(true, cx));
+        cx.subscribe(&ruler, move |_, event: &RulerEvent, _| {
+            log.borrow_mut().push((event.change.clone(), event.source))
+        })
+    });
+    vcx.run_until_parked();
+    let toggle = vcx
+        .debug_bounds("ruler-loop-toggle")
+        .expect("the toggle is shown");
+    click(vcx, toggle.center(), false);
+    vcx.update(|_, cx| assert!(store.state(cx).loop_enabled));
+    click(vcx, toggle.center(), false);
+    vcx.update(|_, cx| {
+        assert!(!store.state(cx).loop_enabled);
+        assert_eq!(store.state(cx).playhead, 0.0, "the toggle does not seek");
+    });
+    assert_eq!(
+        *sources.borrow(),
+        [
+            (
+                RulerChange::Enabled(true),
+                guiraffe_core::protocol::Source::Pointer
+            ),
+            (
+                RulerChange::Enabled(false),
+                guiraffe_core::protocol::Source::Pointer
+            ),
+        ]
+    );
+}
+
+#[gpui_kit::test]
+fn ruler_locators_report_context_menus_double_clicks_and_hover(cx: &mut TestAppContext) {
+    use guiraffe_timeline::ruler_model::*;
+    let store = cx.update(|cx| {
+        let mut model = RulerModel::new(0.0..16., TimeFormat::Seconds);
+        model.apply(RulerAction::AddLocator {
+            id: LocatorId(4),
+            name: "Chorus".into(),
+            time: 8.,
+        });
+        model.apply(RulerAction::RecolorLocator {
+            id: LocatorId(4),
+            color: Some(guiraffe_core::ColorName::Grape),
+        });
+        ruler_store(model, 8, cx)
+    });
+    let (ruler, _, vcx) = mount(cx, |cx| {
+        TimeRuler::new(store.clone(), Axis::new(0., 16., 800.), cx)
+    });
+    let events = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = events.clone();
+    let _sub = vcx.update(|_, cx| {
+        cx.subscribe(&ruler, move |_, event: &LocatorEvent, _| {
+            log.borrow_mut().push((event.id, event.gesture))
+        })
+    });
+    let b = vcx.debug_bounds("time-ruler").expect("mounted ruler");
+    let p = |x| point(b.origin.x + px(x), b.origin.y + px(12.));
+    vcx.simulate_mouse_move(p(100.), None, Default::default());
+    vcx.update(|_, cx| assert_eq!(ruler.read(cx).hovered_locator(), None));
+    vcx.simulate_mouse_move(p(398.), None, Default::default());
+    vcx.update(|_, cx| assert_eq!(ruler.read(cx).hovered_locator(), Some(LocatorId(4))));
+    vcx.simulate_mouse_down(p(398.), MouseButton::Right, Default::default());
+    vcx.simulate_mouse_up(p(398.), MouseButton::Right, Default::default());
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        assert_eq!(ruler.read(cx).active_locator(), Some(LocatorId(4)));
+        ruler.update(cx, |r, cx| r.set_active_locator(None, cx));
+    });
+    // The label's own area reports the same gestures.
+    let label = vcx
+        .debug_bounds("ruler-locator-4")
+        .expect("the locator label");
+    let on_label = point(label.origin.x + px(20.), label.center().y);
+    vcx.simulate_mouse_move(on_label, None, Default::default());
+    vcx.update(|_, cx| assert_eq!(ruler.read(cx).hovered_locator(), Some(LocatorId(4))));
+    vcx.simulate_click(on_label, Default::default());
+    vcx.simulate_event(gpui_kit::MouseDownEvent {
+        button: MouseButton::Left,
+        position: on_label,
+        modifiers: Default::default(),
+        click_count: 2,
+        first_mouse: false,
+    });
+    vcx.simulate_mouse_up(on_label, MouseButton::Left, Default::default());
+    vcx.run_until_parked();
+    assert_eq!(
+        *events.borrow(),
+        [
+            (LocatorId(4), LocatorGesture::ContextMenu),
+            (LocatorId(4), LocatorGesture::DoubleClick),
+        ]
+    );
+    vcx.update(|_, cx| {
+        assert_eq!(ruler.read(cx).active_locator(), Some(LocatorId(4)));
+        assert_eq!(store.state(cx).locators[&LocatorId(4)].time, 8., "no drag");
+    });
+}
+
 fn dope(cx: &mut App) -> Entity<DopeSheet> {
     DopeSheet::new(
         vec![Channel::group(
