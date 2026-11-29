@@ -93,6 +93,13 @@ pub fn entries() -> Vec<Entry> {
             covers: &["Spectrum"],
             demo: spectrum,
         },
+        Entry {
+            krate: "timeline",
+            name: "Wavetable",
+            summary: "64 frames morphing from sine to saw, stacked in 3D and as a strip. Click or drag to pick a frame; the host moves the highlight.",
+            covers: &["Wavetable"],
+            demo: wavetable,
+        },
     ]
 }
 
@@ -245,6 +252,82 @@ fn spectrum(window: &mut Window, cx: &mut App) -> AnyView {
         fill,
         cx,
     )
+}
+
+/// Both layouts over one table; a pick in either moves the host's position in both.
+struct Wavetables {
+    stacked: Entity<Wavetable>,
+    strip: Entity<Wavetable>,
+    log: Entity<EventLog>,
+}
+
+impl Render for Wavetables {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        column([
+            example(
+                "Stacked",
+                div()
+                    .h(px(180.))
+                    .overflow_hidden()
+                    .child(self.stacked.clone()),
+            ),
+            example(
+                "Strip (scroll to see every frame)",
+                div().h(px(90.)).overflow_hidden().child(self.strip.clone()),
+            ),
+            example("Events", self.log.clone()),
+        ])
+    }
+}
+
+fn wavetable(window: &mut Window, cx: &mut App) -> AnyView {
+    const FRAMES: usize = 64;
+    const LEN: usize = 2048;
+    let table = SampleBuffer::new(1, FRAMES * LEN);
+    let mut samples = Vec::with_capacity(FRAMES * LEN);
+    for f in 0..FRAMES {
+        let t = f as f32 / (FRAMES - 1) as f32;
+        for i in 0..LEN {
+            let phase = i as f32 / LEN as f32;
+            let sine = (std::f32::consts::TAU * phase).sin();
+            let saw = 2.0 * phase - 1.0;
+            samples.push(0.8 * (sine * (1.0 - t) + saw * t));
+        }
+    }
+    table.replace(&samples);
+    let stacked = Wavetable::new(&table, WavetableOptions::default().frame_len(LEN), cx);
+    let strip = Wavetable::new(
+        &table,
+        WavetableOptions::default()
+            .frame_len(LEN)
+            .layout(WavetableLayout::Strip),
+        cx,
+    );
+    Wavetable::register(&stacked, "showcase.wavetable", window, cx);
+    let log = EventLog::new(cx);
+    EventLog::watch::<WavetableEvent, _>(&log, &stacked, cx);
+    EventLog::watch::<WavetableEvent, _>(&log, &strip, cx);
+    // The host owns the position: a pick in either view moves both.
+    for source in [&stacked, &strip] {
+        let (a, b) = (stacked.clone(), strip.clone());
+        cx.subscribe(source, move |_, event: &WavetableEvent, cx| {
+            let (WavetableEvent::Picked { position, .. }
+            | WavetableEvent::PickEnded { position, .. }) = *event;
+            for view in [&a, &b] {
+                view.update(cx, |w, cx| w.set_position(position, cx));
+            }
+        })
+        .detach();
+    }
+    for view in [&stacked, &strip] {
+        view.update(cx, |w, cx| w.set_position(3.0, cx));
+    }
+    cx.new(|_| Wavetables {
+        stacked,
+        strip,
+        log,
+    })
+    .into()
 }
 
 struct Holder<V: 'static>(Entity<V>, &'static str, f32, Entity<EventLog>);

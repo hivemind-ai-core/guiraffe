@@ -584,7 +584,12 @@ impl Render for WavetableFrames {
                 columns.update(&buffer, options.frame_len, probe.frame_columns());
                 let g = shared.geometry(columns.frames());
                 shared.scroll.set(g.scroll);
-                paint_frames(&g, &columns, shared.position.get(), inks, bounds, window);
+                // Clip here rather than with an overflow container: strip cells run past the
+                // edges, and a clipping container costs a layer copy per frame on gpui-fast.
+                let mask = gpui_kit::ContentMask { bounds };
+                window.with_content_mask(Some(mask), |window| {
+                    paint_frames(&g, &columns, shared.position.get(), inks, bounds, window);
+                });
             },
         )
     }
@@ -787,7 +792,9 @@ impl Wavetable {
         let old = self.shared.options.replace(options);
         if old != options {
             crate::signal::notify_view(cx, self.frames_id());
-            if (old.surface, old.background) != (options.surface, options.background) {
+            if (old.surface, old.background, old.layout)
+                != (options.surface, options.background, options.layout)
+            {
                 cx.notify();
             }
         }
@@ -841,7 +848,10 @@ impl Wavetable {
 
     fn press(&mut self, at: gpui_kit::Point<Pixels>, cx: &mut Context<Self>) {
         let Some(p) = self.pick_at(at) else { return };
-        self.gesture = Some((Source::Pointer, p));
+        if self.gesture.replace((Source::Pointer, p)).is_none() {
+            // Registers the drag's move and release listeners.
+            cx.notify();
+        }
         self.emit_pick(p, Source::Pointer, false, cx);
     }
 
@@ -858,6 +868,7 @@ impl Wavetable {
 
     fn release(&mut self, cx: &mut Context<Self>) {
         if let Some((source, p)) = self.gesture.take() {
+            cx.notify();
             self.emit_pick(p, source, true, cx);
         }
     }
@@ -932,6 +943,7 @@ impl Render for Wavetable {
         let options = self.options();
         let theme = GuiraffeTheme::global(cx);
         let well = theme.surfaces().of(options.surface).to_hsla();
+        let dragging = self.gesture.is_some();
         let owner = cx.weak_entity();
         let (down, moved, up, up_out, wheel) = (
             owner.clone(),
@@ -945,7 +957,6 @@ impl Render for Wavetable {
             .debug_selector(|| "wavetable".into())
             .relative()
             .size_full()
-            .overflow_hidden()
             .cursor_pointer()
             .when(options.background, |d| {
                 d.bg(well).rounded(px(Size::Sm.radius()))
@@ -953,25 +964,27 @@ impl Render for Wavetable {
             .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, _, cx| {
                 Self::listen(&down, cx, |w, cx| w.press(e.position, cx));
             })
-            .on_mouse_move(move |e: &MouseMoveEvent, _, cx| {
-                if e.dragging() {
-                    Self::listen(&moved, cx, |w, cx| w.drag(e.position, cx));
-                }
-            })
-            .on_mouse_up(MouseButton::Left, move |_, _, cx| {
-                Self::listen(&up, cx, |w, cx| w.release(cx));
-            })
-            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
-                Self::listen(&up_out, cx, |w, cx| w.release(cx));
-            })
-            .on_scroll(move |e: &ScrollEvent, _, cx| {
-                let d = e.delta.pixel_delta(px(16.0));
-                let dx = f32::from(if d.x == px(0.0) { -d.y } else { -d.x });
-                Self::listen(&wheel, cx, |w, cx| {
-                    if w.options().layout == WavetableLayout::Strip {
-                        w.scroll_by(dx, cx);
+            // Move and release listeners only while a drag is in progress, and the wheel only
+            // in the strip: an idle view registers just its press, as Scope does.
+            .when(dragging, |d| {
+                d.on_mouse_move(move |e: &MouseMoveEvent, _, cx| {
+                    if e.dragging() {
+                        Self::listen(&moved, cx, |w, cx| w.drag(e.position, cx));
                     }
-                });
+                })
+                .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                    Self::listen(&up, cx, |w, cx| w.release(cx));
+                })
+                .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+                    Self::listen(&up_out, cx, |w, cx| w.release(cx));
+                })
+            })
+            .when(options.layout == WavetableLayout::Strip, |d| {
+                d.on_scroll(move |e: &ScrollEvent, _, cx| {
+                    let d = e.delta.pixel_delta(px(16.0));
+                    let dx = f32::from(if d.x == px(0.0) { -d.y } else { -d.x });
+                    Self::listen(&wheel, cx, |w, cx| w.scroll_by(dx, cx));
+                })
             })
             .child(self.frames_view.clone())
     }
