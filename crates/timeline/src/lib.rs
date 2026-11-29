@@ -81,7 +81,7 @@ pub use gantt_view::{GanttEvent, GanttView};
 pub use tracks_view::{
     ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, DropFilter, ExternalDropAt,
     ExternalDropPreview, GhostStyle, HeaderMode, HeaderRow, SelectionStyle, TracksEvent, TracksHit,
-    TracksView,
+    TracksView, TrimPreview,
 };
 
 pub use edit::ResizeEdges;

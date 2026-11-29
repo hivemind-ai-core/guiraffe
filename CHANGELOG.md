@@ -4,6 +4,12 @@
 
 ### Added
 
+- TracksView trim preview (#218): `trim_preview(cx)` returns the clip edge trim being dragged
+  (`TrimPreview`: clip, edge, pending start and length in seconds), so a host can show the pending
+  length elsewhere while a clip is resized.
+- TreeList cursor (#217): `TreeEvent::CursorMoved { node }` when the keyboard moves the cursor
+  (the selection does not follow), and a `cursor()` getter, so a browser can preview the row
+  under the cursor.
 - SegmentedControl item features (#205): `SegmentedItem` segments with an icon (any `IconNamed`;
   icon only or icon plus label), a tooltip and a disabled flag; `&str`, `String` and
   `SharedString` still convert into text segments. An optional no-selection state for mixed
