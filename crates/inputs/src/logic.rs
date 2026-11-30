@@ -2,28 +2,20 @@
 
 use std::collections::BTreeSet;
 
-/// Chip group selection: single (radio-like, re-click keeps it) or multiple (toggle).
+/// Chip group selection: each chip toggles. (Single-select chips are the segmented
+/// control's `CHIPS` preset.)
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ChipSelection {
-    pub multiple: bool,
     pub selected: BTreeSet<usize>,
 }
 
 impl ChipSelection {
-    /// Toggle chip `i`; returns whether the selection changed.
+    /// Toggle chip `i`; returns whether the selection changed (always).
     pub fn toggle(&mut self, i: usize) -> bool {
-        if self.multiple {
-            if !self.selected.remove(&i) {
-                self.selected.insert(i);
-            }
-            true
-        } else if self.selected.len() == 1 && self.selected.contains(&i) {
-            false
-        } else {
-            self.selected.clear();
+        if !self.selected.remove(&i) {
             self.selected.insert(i);
-            true
         }
+        true
     }
 }
 
@@ -241,16 +233,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chip_selection_single_and_multiple() {
-        let mut s = ChipSelection::default();
-        assert!(s.toggle(1));
-        assert!(!s.toggle(1), "single: re-click keeps the selection");
-        assert!(s.toggle(2));
-        assert_eq!(s.selected.iter().copied().collect::<Vec<_>>(), vec![2]);
-        let mut m = ChipSelection {
-            multiple: true,
-            ..Default::default()
-        };
+    fn chip_selection_toggles() {
+        let mut m = ChipSelection::default();
         m.toggle(1);
         m.toggle(3);
         m.toggle(1);

@@ -236,13 +236,15 @@ fn browser(_: &mut Window, cx: &mut App) -> AnyView {
         );
     });
     let filter = SegmentedControl::new(["All", "Drums only", "Long"], cx);
-    filter.update(cx, |c, cx| c.set_size(Some(Size::Xs), cx));
+    filter.update(cx, |c, cx| c.update_style(|s| s.size = Some(Size::Xs), cx));
     let log = EventLog::new(cx);
     EventLog::watch(&log, &tree, cx);
     cx.new(|cx| {
         let target = tree.clone();
         let subscription = cx.subscribe(&filter, move |_, _, event, cx| {
-            let SegmentedEvent::Changed(choice) = event;
+            let SegmentedEvent::Selected { index: choice, .. } = event else {
+                return;
+            };
             let rows: Option<RowFilter> = match choice {
                 1 => Some(Rc::new(|id| matches!(id, 2 | 3))),
                 2 => Some(Rc::new(|id| sample(id).is_some_and(|s| s.1 >= 2.0))),

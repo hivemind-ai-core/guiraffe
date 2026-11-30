@@ -113,6 +113,86 @@ fn kind(surface: &str) -> Option<&'static str> {
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
     (
+        "components::SegmentedControl::doc",
+        "Store-backed selection strip for Rust hosts (ids, a shared store, styles); documents use the `segmented-control` and `tabs` kinds with a `preset` and an index `value`.",
+    ),
+    (
+        "components::SegmentedControl::store",
+        "Store-backed selection strip for Rust hosts (ids, a shared store, styles); documents use the `segmented-control` and `tabs` kinds with a `preset` and an index `value`.",
+    ),
+    (
+        "components::SegmentedControl::with_store",
+        "Store-backed selection strip for Rust hosts (ids, a shared store, styles); documents use the `segmented-control` and `tabs` kinds with a `preset` and an index `value`.",
+    ),
+    (
+        "components::SegmentedControl::selected_id",
+        "Store-backed selection strip for Rust hosts (ids, a shared store, styles); documents use the `segmented-control` and `tabs` kinds with a `preset` and an index `value`.",
+    ),
+    (
+        "components::SegmentedControl::set_selected_id",
+        "Store-backed selection strip for Rust hosts (ids, a shared store, styles); documents use the `segmented-control` and `tabs` kinds with a `preset` and an index `value`.",
+    ),
+    (
+        "components::SegmentedControl::selected_index",
+        "Read side of the document `value`; documents bind the value, not a getter.",
+    ),
+    (
+        "components::SegmentedControl::set_selected_index",
+        "Host write behind the document `value` property.",
+    ),
+    (
+        "components::SegmentedControl::style",
+        "The style is the document `preset` property plus size, full-width and focusable; the whole struct is a Rust host override.",
+    ),
+    (
+        "components::SegmentedControl::set_style",
+        "The style is the document `preset` property plus size, full-width and focusable; the whole struct is a Rust host override.",
+    ),
+    (
+        "components::SegmentedControl::update_style",
+        "The style is the document `preset` property plus size, full-width and focusable; the whole struct is a Rust host override.",
+    ),
+    (
+        "components::SegmentedControl::event Selected",
+        "Documents receive it as the `change` event with the index.",
+    ),
+    (
+        "components::SegmentedControl::event Closed",
+        "Closing items edits the host's id-keyed store; documents have fixed items.",
+    ),
+    (
+        "components::SegmentedControl::event Reselected",
+        "Opt-in host signal (collapse a panel); nothing in the model changes.",
+    ),
+    (
+        "components::SegmentedControl::reselect",
+        "Opt-in host signal (collapse a panel); nothing in the model changes.",
+    ),
+    (
+        "components::SegmentedControl::set_hidden",
+        "Host layout control over id-keyed items; documents list only the items they show.",
+    ),
+    (
+        "components::SegmentedControl::overflowed",
+        "Layout readback of the last frame for Rust hosts.",
+    ),
+    (
+        "components::SegmentedControl::focused_item",
+        "Keyboard state readback for Rust hosts and tests.",
+    ),
+    (
+        "components::SegmentedControl::focus_for_snapshot",
+        "Golden-test hook (doc hidden).",
+    ),
+    (
+        "components::SegmentedControl::set_trailing",
+        "A Rust render closure after the items; documents compose siblings instead.",
+    ),
+    (
+        "components::fn arrow_step",
+        "Pure keyboard mapping helper used by the control and its tests.",
+    ),
+    (
         "commands::RibbonProps::field placement",
         "A document places its own ribbon, so DataUi ribbons are always slotted; overlay is for app roots.",
     ),
@@ -929,50 +1009,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),
     (
-        "components::Tabs",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::doc",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::event Closed",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::event Selected",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::focus_for_snapshot",
-        "Test hook that shows the focus ring in snapshots; not part of the document surface.",
-    ),
-    (
-        "components::Tabs::focused_tab",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::new",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::perform",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::register",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::selected",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::set_hidden",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
         "components::CanvasState::event Click",
         "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
     ),
@@ -1037,23 +1073,11 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Host-side SegmentedControl item API (icon segments, per-segment disabled, no selection); the segmented-control node takes text items and an index.",
     ),
     (
-        "components::SegmentedControl::selection",
-        "Host-side SegmentedControl item API (icon segments, per-segment disabled, no selection); the segmented-control node takes text items and an index.",
-    ),
-    (
         "components::SegmentedControl::set_item_disabled",
         "Host-side SegmentedControl item API (icon segments, per-segment disabled, no selection); the segmented-control node takes text items and an index.",
     ),
     (
-        "components::SegmentedControl::set_selection",
-        "Host-side SegmentedControl item API (icon segments, per-segment disabled, no selection); the segmented-control node takes text items and an index.",
-    ),
-    (
         "components::SegmentedControl::control_id",
-        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
-    ),
-    (
-        "components::SegmentedControl::event SegmentedSelected",
         "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
     ),
     (
@@ -1062,10 +1086,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
     ),
     (
         "components::SegmentedControl::natural_width",
-        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
-    ),
-    (
-        "components::SegmentedControl::overflow",
         "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
     ),
     (
@@ -1079,74 +1099,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "components::SegmentedControl::register_later",
         "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
-    ),
-    (
-        "components::SegmentedControl::set_overflow",
-        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
-    ),
-    (
-        "components::SegmentedControl::set_selected",
-        "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
-    ),
-    (
-        "components::Tabs::overflowed",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::set_overflow",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::TabsOptions::field overflow",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::store",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::orientation",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::set_orientation",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::TabsOptions::field orientation",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::TabsOptions::field strip_width",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::set_size",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::set_variant",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::size",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::variant",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::TabsOptions::field size",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::TabsOptions::field variant",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::TabsOptions::field trailing",
-        "Overflow hook for a host-built trailing element (reserved for #19); documents cannot pass closures.",
     ),
     (
         "overlays::PopupMenu::section_style",
@@ -1391,34 +1343,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "overlays::SpotlightPopover::new",
         "Rust host layer for the anchored popover; documents mount the panel inline.",
-    ),
-    (
-        "components::Tabs::event Reselected",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::reselect",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::set_reselect_events",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::TabsOptions::field reselect_events",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::TabsOptions::field selected_color",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet. Documents colour selections through the theme's selected token.",
-    ),
-    (
-        "components::Tabs::selected_color",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
-    ),
-    (
-        "components::Tabs::set_selected_color",
-        "Store-backed tab row for Rust hosts; documents cannot bind a TabsDoc store yet.",
     ),
     (
         "overlays::SpotlightState::open",
@@ -3197,7 +3121,6 @@ const PROTOCOL_CONTROLS: &[&str] = &[
     "components::SliderControl",
     "components::TextInputControl",
     "components::SelectControl",
-    "components::TabsControl",
     "components::MenuControl",
     "components::KnobControl",
     "components::NumberFieldControl",

@@ -19,7 +19,7 @@ use super::{
 use crate::overflow::{OverflowRow, more_button_id};
 use crate::style::hsla;
 
-const CHECK: SharedString = SharedString::new_static("\u{2713} ");
+const CHECK: SharedString = SharedString::new_static("\u{2713}");
 
 impl SegmentedControl {
     pub(super) fn render_chips(
@@ -115,6 +115,9 @@ impl SegmentedControl {
                     .when(item.shows_label(), |el| {
                         el.child(
                             div()
+                                .flex()
+                                .items_center()
+                                .gap(px((size.font_size() * 0.3).round()))
                                 .when(checked, |d| d.child(CHECK))
                                 .child(item.label.clone()),
                         )
@@ -164,14 +167,12 @@ impl SegmentedControl {
         let root = match style.overflow {
             SegmentedOverflow::Wrap if !vertical => root.flex_wrap().children(chips),
             SegmentedOverflow::Menu => {
-                let entries = self.menu_entries(&doc);
                 let more = self.more(
                     more_button_id("chips"),
                     "More options",
                     size,
                     Some(h),
-                    entries,
-                    doc.selected,
+                    &doc,
                     cx,
                 );
                 let pin = doc

@@ -492,7 +492,7 @@ fn with_options<V: Editable>(
     let grid = SegmentedControl::new(V::GRID, cx);
     view.update(cx, |view, cx| view.set_grid(0, cx));
     for c in [&edges, &lock, &style, &grid] {
-        c.update(cx, |c, cx| c.set_size(Some(Size::Xs), cx));
+        c.update(cx, |c, cx| c.update_style(|s| s.size = Some(Size::Xs), cx));
     }
     let log = EventLog::new(cx);
     V::watch(&log, &view, cx);
@@ -502,21 +502,29 @@ fn with_options<V: Editable>(
         let v3 = view.clone();
         let v4 = view.clone();
         let s3 = cx.subscribe(&style, move |_, _, e: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(i) = e;
+            let SegmentedEvent::Selected { index: i, .. } = e else {
+                return;
+            };
             let style = LOCK_STYLES.get(*i).copied().unwrap_or_default();
             v3.update(cx, |v, cx| v.set_style(style, cx));
         });
         let s4 = cx.subscribe(&grid, move |_, _, e: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(i) = e;
+            let SegmentedEvent::Selected { index: i, .. } = e else {
+                return;
+            };
             v4.update(cx, |v, cx| v.set_grid(*i, cx));
         });
         let s1 = cx.subscribe(&edges, move |_, _, e: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(i) = e;
+            let SegmentedEvent::Selected { index: i, .. } = e else {
+                return;
+            };
             let edges = EDGES.get(*i).copied().unwrap_or_default();
             v1.update(cx, |v, cx| v.set_edges(edges, cx));
         });
         let s2 = cx.subscribe(&lock, move |_, _, e: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(i) = e;
+            let SegmentedEvent::Selected { index: i, .. } = e else {
+                return;
+            };
             v2.update(cx, |v, cx| v.set_all_editable(*i == 0, cx));
         });
         EditOptions {
@@ -716,19 +724,23 @@ fn dope(_: &mut Window, cx: &mut App) -> AnyView {
     let lock = SegmentedControl::new(["Editable", "Locked"], cx);
     let style = SegmentedControl::new(["Lock: badge", "Dimmed", "Hatched", "None"], cx);
     for c in [&lock, &style] {
-        c.update(cx, |c, cx| c.set_size(Some(Size::Xs), cx));
+        c.update(cx, |c, cx| c.update_style(|s| s.size = Some(Size::Xs), cx));
     }
     let log = EventLog::new(cx);
     EventLog::watch::<DopeEvent, _>(&log, &view, cx);
     cx.new(|cx| {
         let target = view.clone();
         let sub = cx.subscribe(&lock, move |_, _, e: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(i) = e;
+            let SegmentedEvent::Selected { index: i, .. } = e else {
+                return;
+            };
             target.update(cx, |view, cx| view.set_editable(*i == 0, cx));
         });
         let target = view.clone();
         let sub2 = cx.subscribe(&style, move |_, _, e: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(i) = e;
+            let SegmentedEvent::Selected { index: i, .. } = e else {
+                return;
+            };
             let style = LOCK_STYLES.get(*i).copied().unwrap_or_default();
             target.update(cx, |view, cx| view.set_lock_style(style, cx));
         });
@@ -819,14 +831,16 @@ fn dope_curves(_: &mut Window, cx: &mut App) -> AnyView {
     let tools = SegmentedControl::new(["Select", "Draw", "Erase"], cx);
     let active = SegmentedControl::new(["Cutoff", "Gain"], cx);
     for c in [&tools, &active] {
-        c.update(cx, |c, cx| c.set_size(Some(Size::Xs), cx));
+        c.update(cx, |c, cx| c.update_style(|s| s.size = Some(Size::Xs), cx));
     }
     let log = EventLog::new(cx);
     EventLog::watch::<DopeCurvesEvent, _>(&log, &view, cx);
     cx.new(|cx| {
         let target = view.clone();
         let sub = cx.subscribe(&tools, move |_, _, e: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(i) = e;
+            let SegmentedEvent::Selected { index: i, .. } = e else {
+                return;
+            };
             let tool = [CurveTool::Select, CurveTool::Draw, CurveTool::Erase]
                 .get(*i)
                 .copied()
@@ -835,7 +849,9 @@ fn dope_curves(_: &mut Window, cx: &mut App) -> AnyView {
         });
         let target = view.clone();
         let sub2 = cx.subscribe(&active, move |_, _, e: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(i) = e;
+            let SegmentedEvent::Selected { index: i, .. } = e else {
+                return;
+            };
             let id = guiraffe_timeline::dope_sheet::ChannelId(*i as u64 + 1);
             target.update(cx, |v, cx| v.set_active(Some(id), cx));
         });
@@ -903,7 +919,9 @@ fn curve(_: &mut Window, cx: &mut App) -> AnyView {
         let a = view.clone();
         let b = view.clone();
         let s1 = cx.subscribe(&interp, move |_, _, e: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(i) = e;
+            let SegmentedEvent::Selected { index: i, .. } = e else {
+                return;
+            };
             a.update(cx, |v, cx| {
                 v.set_interpolation(
                     [Interp::Constant, Interp::Linear, Interp::Bezier]
@@ -915,7 +933,9 @@ fn curve(_: &mut Window, cx: &mut App) -> AnyView {
             });
         });
         let s2 = cx.subscribe(&tangent, move |_, _, e: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(i) = e;
+            let SegmentedEvent::Selected { index: i, .. } = e else {
+                return;
+            };
             b.update(cx, |v, _| {
                 v.set_tangent_mode(
                     [
@@ -1361,7 +1381,11 @@ mod tests {
         let week = window.update(|w, _| w.find_by_label("1 week").bounds().center());
         window.simulate_click(week, Default::default());
         assert_eq!(
-            options.read_with(window, |opts, cx| opts.grid.read(cx).selected()),
+            options.read_with(window, |opts, cx| opts
+                .grid
+                .read(cx)
+                .selected_index(cx)
+                .unwrap_or(0)),
             1
         );
         window.update(|w, cx| {

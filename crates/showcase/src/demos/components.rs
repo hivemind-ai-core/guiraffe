@@ -104,13 +104,6 @@ pub fn entries() -> Vec<Entry> {
         },
         Entry {
             krate: "components",
-            name: "Tabs",
-            summary: "Themed tabs keyed by id: icons, badges, closable tabs, roving keyboard focus.",
-            covers: &["Tabs"],
-            demo: tabs_demo,
-        },
-        Entry {
-            krate: "components",
             name: "Overflow toolbar",
             summary: "A toolbar row that moves buttons that don't fit into a trailing \"…\" menu; resize-only changes re-render nothing.",
             covers: &["OverflowToolbar"],
@@ -147,7 +140,7 @@ pub fn entries() -> Vec<Entry> {
         Entry {
             krate: "components",
             name: "SegmentedControl",
-            summary: "Animated single choice; keyboard and pointer.",
+            summary: "One selection strip for tabs, segmented controls and single-select chips: a preset switcher over one SegmentedStyle; icons, badges, closable items, vertical strips.",
             covers: &["SegmentedControl"],
             demo: segmented,
         },
@@ -712,40 +705,6 @@ impl gpui_kit::Render for PanelDemo {
     }
 }
 
-/// An editor's tab row: click or arrows and Enter select; the x, Delete or Ctrl+W closes.
-/// Below it, a secondary Xs underline row and a compact Sm pill row (tool modes).
-struct TabsDemo(
-    Entity<Tabs>,
-    Entity<EventLog>,
-    Entity<Tabs>,
-    Entity<Tabs>,
-    Entity<Tabs>,
-);
-
-impl gpui_kit::Render for TabsDemo {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
-        column([
-            example(
-                "Icons, badges and closable tabs",
-                div().w(px(640.)).child(self.0.clone()),
-            ),
-            example(
-                "Secondary row: size Xs, underline (device chain)",
-                div().w(px(640.)).child(self.2.clone()),
-            ),
-            example(
-                "Pill variant: a compact segmented row (pattern tools)",
-                div().flex().child(self.3.clone()),
-            ),
-            example(
-                "Vertical strip: 64 px, Up/Down, ellipsized labels with tooltips (panel switcher)",
-                div().flex().h(px(180.)).child(self.4.clone()),
-            ),
-            example("Events", self.1.clone()),
-        ])
-    }
-}
-
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
     use gpui_kit::component::IconName;
     use guiraffe_components::controls::{
@@ -899,57 +858,6 @@ fn overflow_toolbar(_: &mut Window, cx: &mut App) -> AnyView {
     )
 }
 
-fn tabs_demo(_: &mut Window, cx: &mut App) -> AnyView {
-    use guiraffe_components::tabs::{TabsDoc, tabs_store};
-    let doc = TabsDoc::new(vec![
-        TabItem::new(1, "Arrange").icon(IconName::PanelLeft),
-        TabItem::new(2, "Mixer").icon(IconName::Settings).badge("3"),
-        TabItem::new(3, "Piano roll").closable(),
-        TabItem::new(4, "Browser").icon(IconName::Folder).closable(),
-        TabItem::new(5, "Locked").disabled(true),
-    ]);
-    let store = tabs_store(doc, cx);
-    let tabs = Tabs::new(store, TabsOptions::default(), cx);
-    let log = EventLog::new(cx);
-    EventLog::watch::<TabsEvent, _>(&log, &tabs, cx);
-    let chain = TabsDoc::new(vec![
-        TabItem::new(1, "EQ"),
-        TabItem::new(2, "Compressor"),
-        TabItem::new(3, "Reverb").closable(),
-    ]);
-    let chain = Tabs::new(
-        tabs_store(chain, cx),
-        TabsOptions::default().size(guiraffe_core::Size::Xs),
-        cx,
-    );
-    let tools = TabsDoc::new(vec![
-        TabItem::new(1, "Draw"),
-        TabItem::new(2, "Select"),
-        TabItem::new(3, "Erase"),
-        TabItem::new(4, "Slice"),
-    ]);
-    let tools = Tabs::new(
-        tabs_store(tools, cx),
-        TabsOptions::default().variant(TabsVariant::Pill),
-        cx,
-    );
-    EventLog::watch::<TabsEvent, _>(&log, &chain, cx);
-    EventLog::watch::<TabsEvent, _>(&log, &tools, cx);
-    let panels = TabsDoc::new(vec![
-        TabItem::new(1, "Instrument").icon(IconName::Settings),
-        TabItem::new(2, "Effects").icon(IconName::Folder),
-        TabItem::new(3, "Master"),
-        TabItem::new(4, "Mixer").tooltip("Mixer (M)"),
-    ]);
-    let panels = Tabs::new(
-        tabs_store(panels, cx),
-        TabsOptions::default().vertical(),
-        cx,
-    );
-    EventLog::watch::<TabsEvent, _>(&log, &panels, cx);
-    cx.new(|_| TabsDemo(tabs, log, chain, tools, panels)).into()
-}
-
 fn ring(window: &mut Window, cx: &mut App) -> AnyView {
     with_knobs(
         "Live RingProgress",
@@ -1000,18 +908,39 @@ fn ring_live(v: &KnobValues, _: &mut Window, _: &mut App) -> AnyElement {
         .into_any_element()
 }
 
+/// The presets the showcase switches between, by knob position.
+const SEGMENTED_PRESETS: [&str; 5] = ["Tabs", "Tabs vertical", "Pill tabs", "Segmented", "Chips"];
+
 fn segmented(window: &mut Window, cx: &mut App) -> AnyView {
     playground_with_update(
         "Live SegmentedControl",
         &[
+            Knob::new("Preset", &SEGMENTED_PRESETS).default(3),
             Knob::size(),
+            Knob::new("Orientation", &["Preset", "Horizontal", "Vertical"]),
+            Knob::new("Indicator", &["Preset", "None", "Static", "Spring"]),
+            Knob::new("Overflow", &["Preset", "Clip", "Scroll", "Wrap", "Menu"]),
             Knob::toggle("Full width"),
             Knob::toggle("Disabled"),
             Knob::toggle("Mixed (no selection)"),
             Knob::toggle("Erase disabled"),
         ],
         |_, cx| {
-            let control = SegmentedControl::new(["Preview", "Code", "Export"], cx);
+            // Every item feature, in every style: icons, a badge, closable, a tooltip.
+            let editor = SegmentedControl::new(
+                [
+                    SegmentedItem::new("Arrange").icon(IconName::PanelLeft),
+                    SegmentedItem::new("Mixer")
+                        .icon(IconName::Settings)
+                        .badge("3"),
+                    SegmentedItem::new("Piano roll").closable(),
+                    SegmentedItem::new("Browser")
+                        .icon(IconName::Folder)
+                        .closable(),
+                    SegmentedItem::new("Locked").disabled(true),
+                ],
+                cx,
+            );
             // Icon segments: icon only with a shortcut tooltip, icon plus label, disabled.
             let tools = SegmentedControl::new(
                 [
@@ -1031,34 +960,115 @@ fn segmented(window: &mut Window, cx: &mut App) -> AnyView {
                 ],
                 cx,
             );
+            // A mixer's density switch (Passage): a vertical radio group of icon segments.
+            let strip = SegmentedControl::new(
+                [
+                    SegmentedItem::new("Compact")
+                        .icon(IconName::Minus)
+                        .icon_only()
+                        .tooltip("Compact strips"),
+                    SegmentedItem::new("Normal")
+                        .icon(IconName::Menu)
+                        .icon_only()
+                        .tooltip("Normal strips"),
+                    SegmentedItem::new("Wide")
+                        .icon(IconName::PanelLeft)
+                        .icon_only()
+                        .tooltip("Wide strips"),
+                ],
+                cx,
+            );
+            strip.update(cx, |c, cx| {
+                c.set_style(
+                    SegmentedStyle {
+                        orientation: Orientation::Vertical,
+                        ..SegmentedStyle::SEGMENTED
+                    },
+                    cx,
+                )
+            });
             let log = EventLog::new(cx);
-            EventLog::watch::<SegmentedEvent, _>(&log, &control, cx);
-            EventLog::watch::<SegmentedEvent, _>(&log, &tools, cx);
-            (control, tools, log)
+            for c in [&editor, &tools, &strip] {
+                EventLog::watch::<SegmentedEvent, _>(&log, c, cx);
+            }
+            (editor, tools, strip, log)
         },
-        |(control, tools, _), v, cx| {
-            let (size, full, disabled) = (v.size(0), v.on(1), v.on(2));
-            let (mixed, erase_off) = (v.on(3), v.on(4));
-            for c in [control, tools] {
+        |(editor, tools, _, _), v, cx| {
+            let preset = SegmentedStyle::PRESETS
+                .get(v.index(0))
+                .map_or(SegmentedStyle::SEGMENTED, |(_, s)| *s);
+            let style = SegmentedStyle {
+                size: Some(v.size(1)),
+                orientation: v
+                    .pick(
+                        2,
+                        &[
+                            None,
+                            Some(Orientation::Horizontal),
+                            Some(Orientation::Vertical),
+                        ],
+                    )
+                    .flatten()
+                    .unwrap_or(preset.orientation),
+                indicator: v
+                    .pick(
+                        3,
+                        &[
+                            None,
+                            Some(SegmentedIndicator::None),
+                            Some(SegmentedIndicator::Static),
+                            Some(SegmentedIndicator::Spring),
+                        ],
+                    )
+                    .flatten()
+                    .unwrap_or(preset.indicator),
+                overflow: v
+                    .pick(
+                        4,
+                        &[
+                            None,
+                            Some(SegmentedOverflow::Clip),
+                            Some(SegmentedOverflow::Scroll),
+                            Some(SegmentedOverflow::Wrap),
+                            Some(SegmentedOverflow::Menu),
+                        ],
+                    )
+                    .flatten()
+                    .unwrap_or(preset.overflow),
+                full_width: v.on(5),
+                ..preset
+            };
+            let (disabled, mixed, erase_off) = (v.on(6), v.on(7), v.on(8));
+            for c in [editor, tools] {
                 c.update(cx, |c, cx| {
-                    c.set_size(Some(size), cx);
-                    c.set_full_width(full, cx);
+                    c.set_style(style, cx);
                     c.set_disabled(disabled, cx);
+                    if mixed {
+                        c.set_selected_index(None, cx);
+                    } else if c.selected_index(cx).is_none() {
+                        c.set_selected_index(Some(0), cx);
+                    }
                 });
             }
-            tools.update(cx, |c, cx| {
-                c.set_item_disabled(2, erase_off, cx);
-                if mixed {
-                    c.set_selection(None, cx);
-                } else if c.selection().is_none() {
-                    c.set_selection(Some(0), cx);
-                }
-            });
+            tools.update(cx, |c, cx| c.set_item_disabled(SegmentId(2), erase_off, cx));
         },
-        |(control, tools, log), _, _, _| {
+        |(editor, tools, strip, log), _, _, _| {
             column([
-                div().w(px(420.)).child(control.clone()).into_any_element(),
-                example("Icon segments", div().w(px(420.)).child(tools.clone())),
+                div()
+                    .w(px(520.))
+                    .h(px(160.))
+                    .flex()
+                    .items_start()
+                    .child(editor.clone())
+                    .into_any_element(),
+                example(
+                    "Icon segments",
+                    div().w(px(420.)).flex().items_start().child(tools.clone()),
+                ),
+                example(
+                    "Vertical segmented: a radio group, Up/Down, icon-only with tooltips",
+                    div().flex().child(strip.clone()),
+                ),
                 example("Events", log.clone()),
             ])
         },

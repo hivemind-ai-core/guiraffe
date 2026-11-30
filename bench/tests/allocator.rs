@@ -1705,7 +1705,7 @@ fn step_grid_playhead_and_toggles_cost_a_fixed_amount_without_a_parent_render() 
 
 // Tabs (0.3.1 #10): an unchanged repaint allocates nothing
 
-struct TabsRoot(gpui_kit::Entity<guiraffe_components::Tabs>);
+struct TabsRoot(gpui_kit::Entity<guiraffe_components::SegmentedControl>);
 impl gpui_kit::Render for TabsRoot {
     fn render(
         &mut self,
@@ -1720,7 +1720,9 @@ impl gpui_kit::Render for TabsRoot {
 #[test]
 fn tabs_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
     use gpui_kit::AppContext;
-    use guiraffe_components::tabs::{TabItem, Tabs, TabsDoc, TabsOptions, tabs_store};
+    use guiraffe_components::{
+        SegmentedControl, SegmentedDoc, SegmentedItem, SegmentedStyle, segmented_store,
+    };
     let text = gpui_kit::platform::current_platform(true).text_system();
     let mut app = gpui_kit::HeadlessAppContext::with_platform(
         text,
@@ -1731,9 +1733,9 @@ fn tabs_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
         gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(200.)),
         |_, cx| {
             guiraffe_components::init(cx);
-            let tabs = (0..12u64)
+            let tabs: Vec<SegmentedItem> = (0..12u64)
                 .map(|i| {
-                    let t = TabItem::new(i, format!("Tab {i}")).badge("3");
+                    let t = SegmentedItem::keyed(i, format!("Tab {i}")).badge("3");
                     if i % 2 == 0 {
                         t.closable().icon(gpui_kit::assets::IconName::File)
                     } else {
@@ -1741,8 +1743,8 @@ fn tabs_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
                     }
                 })
                 .collect();
-            let store = tabs_store(TabsDoc::new(tabs), cx);
-            let view = Tabs::new(store, TabsOptions::default(), cx);
+            let store = segmented_store(SegmentedDoc::new(tabs), cx);
+            let view = SegmentedControl::with_store(store, SegmentedStyle::TABS, cx);
             cx.new(|_| TabsRoot(view))
         },
     )?;

@@ -280,10 +280,12 @@ impl CalendarState {
         let view_switcher = guiraffe_components::SegmentedControl::new(locale.labels.views, cx);
         view_switcher.update(cx, |switcher, cx| switcher.select(1, cx));
         cx.subscribe(&view_switcher, |state, switcher, event, cx| {
-            let guiraffe_components::SegmentedEvent::Changed(index) = event;
+            let guiraffe_components::SegmentedEvent::Selected { index, .. } = *event else {
+                return;
+            };
             // `select` also emits for programmatic changes. An event overtaken by
             // a later selection is stale; replaying it would ping-pong forever.
-            if switcher.read(cx).selected() != *index {
+            if switcher.read(cx).selected_index(cx) != Some(index) {
                 return;
             }
             let view = match index {

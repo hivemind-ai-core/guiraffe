@@ -130,7 +130,7 @@ impl Warm {
             let segmented = guiraffe_components::SegmentedControl::new(["One", "Two", "Three"], cx);
             let copy = guiraffe_components::CopyButton::new(cx);
             copy.update(cx, |copy, cx| copy.set_value("warm repaint", cx));
-            let chips = guiraffe_inputs::ChipGroup::new(["Rust", "Go", "Zig"], true, cx);
+            let chips = guiraffe_inputs::ChipGroup::new(["Rust", "Go", "Zig"], cx);
             let tags = guiraffe_inputs::TagsInput::new(
                 guiraffe_inputs::TagRules::default(),
                 "tags",

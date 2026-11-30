@@ -53,7 +53,7 @@ fn inputs_light_and_dark() {
             });
         let image = snap
             .render(size(px(520.), px(420.)), |window, cx| {
-                let chips = ChipGroup::new(["React", "Svelte", "GPUI"], true, cx);
+                let chips = ChipGroup::new(["React", "Svelte", "GPUI"], cx);
                 chips.update(cx, |c, cx| {
                     c.toggle(0, cx);
                     c.toggle(2, cx);

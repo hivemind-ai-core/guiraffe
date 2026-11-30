@@ -122,13 +122,13 @@ fn click_key_and_bus_select_alike(cx: &mut TestAppContext) {
         },
     ] {
         let click = {
-            let m = mount_with(cx, options.clone());
+            let m = mount_with(cx, options);
             m.vcx.update(|w, cx| w.click(tab_element_id(TabId(3)), cx));
             m.vcx.run_until_parked();
             m.events.take()
         };
         let key = {
-            let m = mount_with(cx, options.clone());
+            let m = mount_with(cx, options);
             m.vcx.update(|window, cx| {
                 let handle = gpui_kit::Focusable::focus_handle(m.tabs.read(cx), cx);
                 handle.focus(window, cx);
@@ -137,7 +137,7 @@ fn click_key_and_bus_select_alike(cx: &mut TestAppContext) {
             m.events.take()
         };
         let bus = {
-            let m = mount_with(cx, options.clone());
+            let m = mount_with(cx, options);
             m.vcx.update(|window, cx| {
                 ActionBus::dispatch(
                     m.id,

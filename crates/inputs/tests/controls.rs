@@ -68,7 +68,7 @@ fn mount(cx: &mut TestAppContext) -> (Entity<Host>, &mut VisualTestContext, Focu
         });
         Host {
             input: cx.new(|cx| InputState::new(window, cx)),
-            chips: ChipGroup::new(["Rust", "Zig", "Go"], true, cx),
+            chips: ChipGroup::new(["Rust", "Zig", "Go"], cx),
             range: RangeSlider::new(Range2::new(0.0, 100.0, 1.0, 20.0, 80.0), cx),
             drop: Dropzone::new(vec!["image/*"], "Drop images", cx),
             tags,

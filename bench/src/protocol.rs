@@ -228,14 +228,18 @@ impl Controls {
                         )
                         .build(window, cx)
                         .into(),
-                        6 => with_path(
-                            TabsControl::new().tabs(["a", "b"]),
-                            path,
-                            TabsBuilder::path,
-                            TabsBuilder::element_id,
-                        )
-                        .build(window, cx)
-                        .into(),
+                        6 => {
+                            let tabs = guiraffe_components::SegmentedControl::new(["a", "b"], cx);
+                            tabs.update(cx, |t, cx| {
+                                t.set_style(guiraffe_components::SegmentedStyle::TABS, cx)
+                            });
+                            if let (true, path) = path {
+                                guiraffe_components::SegmentedControl::register(
+                                    &tabs, &path, window, cx,
+                                );
+                            }
+                            tabs.into()
+                        }
                         8 => with_path(
                             ToggleChipControl::new().label("M"),
                             path,
@@ -312,7 +316,7 @@ struct HostControls {
     slider: Entity<guiraffe_components::controls::SliderControl>,
     input: Entity<guiraffe_components::controls::TextInputControl>,
     select: Entity<guiraffe_components::controls::SelectControl>,
-    tabs: Entity<guiraffe_components::controls::TabsControl>,
+    tabs: Entity<guiraffe_components::SegmentedControl>,
     latched: Entity<guiraffe_components::controls::ButtonControl>,
     chip: Entity<guiraffe_components::controls::ToggleChipControl>,
 }
@@ -338,10 +342,14 @@ impl HostWrites {
                     .options(["a", "b"])
                     .path("host/select")
                     .build(window, cx),
-                tabs: TabsControl::new()
-                    .tabs(["a", "b"])
-                    .path("host/tabs")
-                    .build(window, cx),
+                tabs: {
+                    let tabs = guiraffe_components::SegmentedControl::new(["a", "b"], cx);
+                    tabs.update(cx, |t, cx| {
+                        t.set_style(guiraffe_components::SegmentedStyle::TABS, cx)
+                    });
+                    guiraffe_components::SegmentedControl::register(&tabs, "host/tabs", window, cx);
+                    tabs
+                },
                 latched: ButtonControl::new()
                     .tooltip("Rec")
                     .toggled(false)
@@ -407,7 +415,7 @@ impl HostWrites {
                     s.set_label(label, cx);
                 });
                 c.tabs
-                    .update(cx, |s, cx| s.set_selected(usize::from(on), cx));
+                    .update(cx, |s, cx| s.set_selected_index(Some(usize::from(on)), cx));
                 c.latched.update(cx, |b, cx| b.set_toggled(on, cx));
                 c.chip.update(cx, |b, cx| {
                     b.set_checked(on, cx);

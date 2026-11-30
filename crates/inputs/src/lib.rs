@@ -5,7 +5,7 @@
 //! A Rust `ui!` example. Create shared entities before rendering when the host owns their state.
 //!
 //! ```ignore
-//! ui! { div { PasswordStrength("A7!example") { } {ChipGroup::new(["Rust", "Zig"], true, cx)} } }
+//! ui! { div { PasswordStrength("A7!example") { } {ChipGroup::new(["Rust", "Zig"], cx)} } }
 //! ```
 
 pub mod dates;

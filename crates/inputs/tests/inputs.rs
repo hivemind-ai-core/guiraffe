@@ -9,7 +9,7 @@ use guiraffe_inputs::*;
 struct Host {
     tags: Entity<TagsInput>,
     range: Entity<RangeSlider>,
-    chips: Entity<ChipGroup>,
+    chips: Entity<guiraffe_components::SegmentedControl>,
 }
 
 impl Render for Host {
@@ -42,7 +42,15 @@ fn mount(cx: &mut TestAppContext) -> (Entity<Host>, &mut VisualTestContext) {
             cx,
         ),
         range: RangeSlider::new(Range2::new(0.0, 100.0, 1.0, 20.0, 80.0), cx),
-        chips: ChipGroup::new(["Rust", "Zig", "Go"], false, cx),
+        // Single-select chips: the segmented control's CHIPS preset (ChipGroup's old single mode).
+        chips: {
+            let chips = guiraffe_components::SegmentedControl::new(["Rust", "Zig", "Go"], cx);
+            chips.update(cx, |c, cx| {
+                c.set_style(guiraffe_components::SegmentedStyle::CHIPS, cx);
+                c.set_selected_index(None, cx);
+            });
+            chips
+        },
     })
 }
 
@@ -129,12 +137,17 @@ fn chips_and_dropzone(cx: &mut TestAppContext) {
     let chips = vcx.update(|_, cx| host.read(cx).chips.clone());
     vcx.update(|_, cx| {
         chips.update(cx, |c, cx| {
-            c.toggle(1, cx);
-            c.toggle(1, cx);
-            c.toggle(9, cx);
+            use guiraffe_components::SegmentedAction;
+            c.perform(SegmentedAction::select_index(1), cx).ok();
+            c.perform(SegmentedAction::select_index(1), cx).ok();
+            c.perform(SegmentedAction::select_index(9), cx).ok();
         })
     });
-    assert_eq!(vcx.update(|_, cx| chips.read(cx).selected()), vec![1]);
+    assert_eq!(
+        vcx.update(|_, cx| chips.read(cx).selected_index(cx)),
+        Some(1),
+        "re-selecting keeps it; out of range is refused"
+    );
     let dz = vcx.update(|_, cx| Dropzone::new(vec!["image/*"], "Drop images", cx));
     let got = Rc::new(RefCell::new(Vec::new()));
     let g = got.clone();

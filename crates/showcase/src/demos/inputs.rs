@@ -71,15 +71,23 @@ fn chips(window: &mut Window, cx: &mut App) -> AnyView {
             Knob::toggle("Focusable"),
         ],
         |_, cx| {
-            let multi = ChipGroup::new(["Rust", "TypeScript", "Go", "Zig", "Swift"], true, cx);
+            let multi = ChipGroup::new(["Rust", "TypeScript", "Go", "Zig", "Swift"], cx);
             multi.update(cx, |c, cx| {
                 c.toggle(0, cx);
                 c.toggle(3, cx);
             });
-            let single = ChipGroup::new(["Daily", "Weekly", "Monthly"], false, cx);
+            // Single choice is the segmented control's CHIPS preset.
+            let single =
+                guiraffe_components::SegmentedControl::new(["Daily", "Weekly", "Monthly"], cx);
             single.update(cx, |c, cx| {
-                c.toggle(1, cx);
-                c.set_color(ColorName::Teal, cx);
+                c.set_style(
+                    guiraffe_components::SegmentedStyle {
+                        selected_color: Some(ColorName::Teal),
+                        ..guiraffe_components::SegmentedStyle::CHIPS
+                    },
+                    cx,
+                );
+                c.set_selected_index(Some(1), cx);
             });
             let log = EventLog::new(cx);
             EventLog::watch_with(
@@ -94,10 +102,7 @@ fn chips(window: &mut Window, cx: &mut App) -> AnyView {
             EventLog::watch_with(
                 &log,
                 &single,
-                |e: &ChipEvent| {
-                    let ChipEvent::Changed(v) = e;
-                    format!("frequency Changed({v:?})").into()
-                },
+                |e: &guiraffe_components::SegmentedEvent| format!("frequency {e:?}").into(),
                 cx,
             );
             (multi, single, log)

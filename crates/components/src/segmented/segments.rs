@@ -272,14 +272,12 @@ impl SegmentedControl {
                 .children(segments)
                 .child(sync),
             (SegmentedOverflow::Menu, _) => {
-                let entries = self.menu_entries(&doc);
                 let more = self.more(
                     more_button_id("segmented"),
                     "More options",
                     size,
                     Some(seg_h),
-                    entries,
-                    doc.selected,
+                    &doc,
                     cx,
                 );
                 let pin = selected.and_then(|sel| {

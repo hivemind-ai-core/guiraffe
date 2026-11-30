@@ -367,7 +367,7 @@ fn demo(_: &mut Window, cx: &mut App) -> AnyView {
         .map(|(label, options, default)| {
             let c = SegmentedControl::new(options.iter().copied(), cx);
             c.update(cx, |c, cx| {
-                c.set_size(Some(Size::Xs), cx);
+                c.update_style(|s| s.size = Some(Size::Xs), cx);
                 c.select(*default, cx);
             });
             (*label, c)
@@ -403,7 +403,9 @@ fn demo(_: &mut Window, cx: &mut App) -> AnyView {
         subs.extend(knobs.iter().enumerate().map(|(i, (_, c))| {
             let big = big.clone();
             cx.subscribe(c, move |_, _, e: &SegmentedEvent, cx| {
-                let SegmentedEvent::Changed(index) = e;
+                let SegmentedEvent::Selected { index, .. } = e else {
+                    return;
+                };
                 Demo::apply(&big, i, *index, cx);
             })
         }));

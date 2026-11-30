@@ -11,6 +11,8 @@ use guiraffe_core::{
     widget_value::Value,
 };
 
+use guiraffe_components::{SegmentedControl, SegmentedEvent, SegmentedStyle};
+
 use super::{
     ChipEvent, ChipGroup, DropEvent, Dropzone, PasswordStrength, Range2, RangeEvent, RangeSlider,
     Thumb, aria_value,
@@ -96,44 +98,134 @@ impl ChipDocument {
     }
 }
 
-struct ChipDocumentState {
-    control: Entity<ChipGroup>,
-    on_change: Option<EventHandler>,
-    _subscription: Subscription,
+/// A `chip-group` document's control: [`ChipGroup`] when multiple, else the segmented
+/// control with the `CHIPS` preset. Rebuilt when `multiple` changes.
+#[derive(Clone)]
+enum ChipControl {
+    Multiple(Entity<ChipGroup>),
+    Single(Entity<SegmentedControl>),
 }
 
-impl RenderOnce for ChipDocument {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let control = window.use_keyed_state(self.key, cx, |window, cx| {
-            let control = ChipGroup::new(self.options.clone(), self.multiple, cx);
+impl ChipControl {
+    fn multiple(&self) -> bool {
+        matches!(self, Self::Multiple(_))
+    }
+}
+
+struct ChipDocumentState {
+    control: Option<(ChipControl, Subscription)>,
+    on_change: Option<EventHandler>,
+}
+
+fn indices(indices: impl IntoIterator<Item = usize>) -> Value {
+    Value::List(indices.into_iter().map(|i| Value::Num(i as f64)).collect())
+}
+
+impl ChipDocument {
+    fn build(
+        &self,
+        window: &mut Window,
+        cx: &mut gpui_kit::Context<ChipDocumentState>,
+    ) -> (ChipControl, Subscription) {
+        if self.multiple {
+            let control = ChipGroup::new(self.options.clone(), cx);
             let subscription = cx.subscribe_in(
                 &control,
                 window,
                 |state: &mut ChipDocumentState, _, event, window, cx| {
-                    let ChipEvent::Changed(indices) = event;
+                    let ChipEvent::Changed(selected) = event;
                     if let Some(handler) = &state.on_change {
-                        let value =
-                            Value::List(indices.iter().map(|i| Value::Num(*i as f64)).collect());
-                        handler(value, window, cx);
+                        handler(indices(selected.iter().copied()), window, cx);
                     }
                 },
             );
-            ChipDocumentState {
-                control,
-                on_change: None,
-                _subscription: subscription,
+            (ChipControl::Multiple(control), subscription)
+        } else {
+            let control = SegmentedControl::new(self.options.clone(), cx);
+            control.update(cx, |c, cx| {
+                c.set_style(SegmentedStyle::CHIPS, cx);
+                c.set_selected_index(None, cx);
+            });
+            let subscription = cx.subscribe_in(
+                &control,
+                window,
+                |state: &mut ChipDocumentState, _, event, window, cx| {
+                    if let SegmentedEvent::Selected { index, .. } = *event
+                        && let Some(handler) = &state.on_change
+                    {
+                        handler(indices([index]), window, cx);
+                    }
+                },
+            );
+            (ChipControl::Single(control), subscription)
+        }
+    }
+}
+
+impl RenderOnce for ChipDocument {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let state = window.use_keyed_state(self.key.clone(), cx, |_, _| ChipDocumentState {
+            control: None,
+            on_change: None,
+        });
+        let control = state.update(cx, |state, cx| {
+            state.on_change = self.on_change.clone();
+            match &state.control {
+                Some((control, _)) if control.multiple() == self.multiple => control.clone(),
+                _ => {
+                    let (control, subscription) = self.build(window, cx);
+                    state.control = Some((control.clone(), subscription));
+                    control
+                }
             }
         });
-        let control = control.update(cx, |state, _| {
-            state.on_change = self.on_change;
-            state.control.clone()
+        match control {
+            ChipControl::Multiple(control) => {
+                self.sync_multiple(&control, cx);
+                control.into_any_element()
+            }
+            ChipControl::Single(control) => {
+                self.sync_single(&control, cx);
+                control.into_any_element()
+            }
+        }
+    }
+}
+
+impl ChipDocument {
+    fn sync_single(self, control: &Entity<SegmentedControl>, cx: &mut App) {
+        control.update(cx, |chip, cx| {
+            let items = chip.items(cx);
+            if items.len() != self.options.len()
+                || items.iter().zip(&self.options).any(|(a, b)| a.label != *b)
+            {
+                chip.set_items(self.options.clone(), cx);
+            }
+            if let Some(selection) = &self.selection {
+                chip.set_selected_index(selection.iter().next().copied(), cx);
+            }
+            chip.set_disabled(self.disabled, cx);
+            let focus = guiraffe_core::FocusPolicy::INHERIT.tab(self.focusable.map_or(
+                guiraffe_core::FocusOpt::Inherit,
+                guiraffe_core::FocusOpt::from,
+            ));
+            chip.set_style(
+                SegmentedStyle {
+                    selected_color: self.color,
+                    focus,
+                    ..SegmentedStyle::CHIPS
+                },
+                cx,
+            );
         });
+    }
+
+    fn sync_multiple(self, control: &Entity<ChipGroup>, cx: &mut App) {
         control.update(cx, |chip, cx| {
             let mut changed = chip.disabled != self.disabled
                 || chip.focusable != self.focusable
                 || chip.color != self.color
-                || chip.labels != self.options
-                || chip.selection.multiple != self.multiple;
+                || chip.labels != self.options;
             if chip.labels != self.options {
                 chip.labels = self.options;
                 chip.text = chip.labels.clone();
@@ -146,14 +238,10 @@ impl RenderOnce for ChipDocument {
             chip.disabled = self.disabled;
             chip.focusable = self.focusable;
             chip.color = self.color;
-            chip.selection.multiple = self.multiple;
             let mut selection = self
                 .selection
                 .unwrap_or_else(|| chip.selection.selected.clone());
             selection.retain(|index| *index < chip.labels.len());
-            if !self.multiple && selection.len() > 1 {
-                selection = selection.into_iter().take(1).collect();
-            }
             if chip.selection.selected != selection {
                 chip.selection.selected = selection;
                 changed = true;
@@ -162,7 +250,6 @@ impl RenderOnce for ChipDocument {
                 cx.notify();
             }
         });
-        control
     }
 }
 

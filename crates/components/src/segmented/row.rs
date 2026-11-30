@@ -81,16 +81,7 @@ impl SegmentedControl {
                 index(doc.selected),
                 if keyboard { index(self.focused) } else { None },
             ];
-            let entries = self.menu_entries(&doc);
-            let more = self.more(
-                tabs_more_id(),
-                "More tabs",
-                size,
-                None,
-                entries,
-                doc.selected,
-                cx,
-            );
+            let more = self.more(tabs_more_id(), "More tabs", size, None, &doc, cx);
             (pins, more)
         });
         let count = shown.len();

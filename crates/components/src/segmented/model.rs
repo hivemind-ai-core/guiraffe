@@ -528,6 +528,12 @@ pub(crate) struct ApplyChange(pub SegmentedChangeRequest);
 
 impl Event<SegmentedDoc> for ApplyChange {
     fn handle(self, fx: &mut Fx<'_, SegmentedDoc>) {
+        if let SegmentedChangeRequest::Select(id) = self.0 {
+            if fx.state().item(id).is_some_and(|t| !t.disabled) {
+                write_selection(fx, Some(id));
+            }
+            return;
+        }
         let mut next = fx.state().clone();
         if matches!(next.apply(self.0), Ok(Some(_))) {
             fx.set(next);
@@ -556,11 +562,21 @@ impl Event<SegmentedDoc> for SetItems {
 #[derive(Debug, Clone, Copy)]
 pub struct SetSelected(pub Option<SegmentId>);
 
+/// The store key selection writes publish under (an in-place write: no new state).
+const SELECTION_KEY: u64 = 1;
+
+/// Write the selection in place; only valid ids reach here.
+fn write_selection(fx: &mut Fx<'_, SegmentedDoc>, id: Option<SegmentId>) {
+    fx.set_keyed_field(SELECTION_KEY, id, |d| &d.selected, |d| &mut d.selected);
+}
+
 impl Event<SegmentedDoc> for SetSelected {
     fn handle(self, fx: &mut Fx<'_, SegmentedDoc>) {
-        let mut next = fx.state().clone();
-        if next.set_selected(self.0) {
-            fx.set(next);
+        let valid = self
+            .0
+            .is_none_or(|id| fx.state().item(id).is_some_and(|t| !t.disabled));
+        if valid {
+            write_selection(fx, self.0);
         }
     }
     fn undoable(&self) -> bool {

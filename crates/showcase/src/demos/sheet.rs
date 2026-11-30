@@ -94,12 +94,16 @@ fn demo(_: &mut Window, cx: &mut App) -> AnyView {
     let panes = SegmentedControl::new(["Frozen headers", "Unfrozen"], cx);
     cx.new(|cx| {
         let access_sub = cx.subscribe(&access, |demo: &mut Demo, _, event: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(index) = *event;
+            let SegmentedEvent::Selected { index, .. } = *event else {
+                return;
+            };
             demo.sheet
                 .update(cx, |sheet, cx| sheet.set_read_only(index == 1, cx));
         });
         let panes_sub = cx.subscribe(&panes, |demo: &mut Demo, _, event: &SegmentedEvent, cx| {
-            let SegmentedEvent::Changed(index) = *event;
+            let SegmentedEvent::Selected { index, .. } = *event else {
+                return;
+            };
             demo.sheet.update(cx, |sheet, cx| {
                 let frozen = usize::from(index == 0);
                 sheet.freeze(frozen, frozen, cx);

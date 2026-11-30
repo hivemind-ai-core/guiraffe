@@ -4,6 +4,19 @@
 
 ### Added
 
+- One `SegmentedControl` for tab rows, segmented controls and single-select chips (#235),
+  styled by `SegmentedStyle`: plain public fields (`look`, `indicator`, `role`, `activation`,
+  `orientation`, `overflow`, `size`, `full_width`, `closable`, `focus`, `strip_width`,
+  `reselect_events`, `selected_color`) and `const` presets `TABS`, `TABS_VERTICAL`,
+  `PILL_TABS`, `SEGMENTED` and `CHIPS`. One id-keyed model (`SegmentedDoc` in a store,
+  `SegmentId`, `segmented_store`, `SetItems`, `SetSelected`) with index access
+  (`selected_index`, `set_selected_index`, bus `set_value`) and an optional selection. Every
+  item feature (icon, icon only, tooltip, badge, closable, disabled, accessibility label)
+  works in every style. The bus `select` takes an id, `{index}` or a label. A vertical
+  segmented radio group (Up/Down, icon-only segments with tooltips) covers daw#1137. The
+  showcase has one SegmentedControl entry with a preset switcher. The `tabs` document kind
+  and a `preset` property on `segmented-control` map documents to presets.
+
 - Splitter per-pane limits (#224): `pane_min_size(index, px)` and `pane_max_size(index, px)`
   replace the shared `min_size`/`max_size` for one pane (DataUi `pane-min-sizes`,
   `pane-max-sizes`). A drag stops at them, and when the container runs out of space the panes
@@ -130,6 +143,11 @@
 
 ### Changed
 
+- `Tabs`, `TabsControl` and the index-based `SegmentedControl` API are replaced by the one
+  `SegmentedControl` (#235); there are no deprecated aliases. `ChipGroup` is multi-select
+  only (`ChipGroup::new(labels, cx)`); single-select chips are the `CHIPS` preset. Every old
+  call and its replacement: [docs/guides/segmented-control-migration.md](docs/guides/segmented-control-migration.md).
+
 - `MeterBank` cell element ids are scoped per bank (#203): cells with the same index from two
   banks can share a parent without ids of its own.
 
@@ -192,3 +210,4 @@ Catalogue 1.4.0 snapshot `efb3096902ebc504` combines the DopeSheet `right-click-
 Catalogue 1.4.0 snapshot `762e8e6453dbd752` adds `tracks-view` track `id` and `height` fields and the `header` prop.
 Catalogue 1.4.0 snapshot `b411d15c62b969b8` adds `trackId` (the track key) to the `tracks-view` clip-change payload.
 Catalogue 1.4.0 snapshot `3a0a8d98c2582322` adds the `ease-in`, `ease-out` and `ease-in-out` interpolations to curve and dope sheet keys.
+Catalogue 1.4.0 snapshot `e4825f32bd6d242f` adds the `tabs` kind and the `preset` property on `segmented-control` (one SegmentedControl, #235).

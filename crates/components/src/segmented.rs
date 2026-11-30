@@ -1011,10 +1011,11 @@ impl SegmentedControl {
         label: &'static str,
         size: Size,
         extent: Option<f32>,
-        entries: Rc<[MenuEntry]>,
-        selected: Option<SegmentId>,
+        doc: &SegmentedDoc,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        let entries = self.menu_entries(doc);
+        let selected = doc.selected;
         let state = self.row.clone();
         let view = cx.weak_entity();
         let disabled = self.disabled;

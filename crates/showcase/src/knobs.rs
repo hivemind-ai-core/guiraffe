@@ -219,7 +219,7 @@ fn playground_entity_with_update<S: 'static>(
         .map(|k| {
             let c = SegmentedControl::new(k.options.iter().copied(), cx);
             c.update(cx, |c, cx| {
-                c.set_size(Some(Size::Xs), cx);
+                c.update_style(|s| s.size = Some(Size::Xs), cx);
                 c.select(k.default, cx);
             });
             (k.label, c)
@@ -233,7 +233,9 @@ fn playground_entity_with_update<S: 'static>(
             .map(|(i, (_, c))| {
                 let p = p.clone();
                 cx.subscribe(c, move |_, _, e: &SegmentedEvent, cx| {
-                    let SegmentedEvent::Changed(index) = e;
+                    let SegmentedEvent::Selected { index, .. } = e else {
+                        return;
+                    };
                     p.update(cx, |p, cx| {
                         if p.values.set(i, *index) {
                             apply(&p.state, &p.values, cx);
@@ -486,7 +488,7 @@ mod tests {
 
     #[test]
     fn sample_component_knobs_paint_complete_frames() {
-        assert_immediate_transition("SegmentedControl", &[(0, 3), (2, 1)]);
+        assert_immediate_transition("SegmentedControl", &[(0, 0), (2, 2)]);
         assert_immediate_transition("Flame graph", &[(0, 1), (1, 1)]);
         assert_immediate_transition("Chart grammar", &[(0, 1), (2, 0)]);
     }

@@ -34,12 +34,14 @@ pub enum ChipEvent {
     Changed(Vec<usize>),
 }
 
-/// A group of toggleable chips (single or multiple selection).
+/// A group of toggleable chips (multiple selection). For one-of-many chips use
+/// [`SegmentedControl`](guiraffe_components::SegmentedControl) with
+/// [`SegmentedStyle::CHIPS`](guiraffe_components::SegmentedStyle::CHIPS).
 ///
-/// Interaction (API conventions §12): each chip is a toggle button (AccessKit `CheckBox` with toggled
-/// state when multiple, `RadioButton` with selected state when single). A pointer press never
-/// takes focus; chips are tab stops only inside a focus scope or with
-/// [`ChipGroup::set_focusable`], and then Enter/Space toggle and a focus ring shows.
+/// Interaction (API conventions §12): each chip is a toggle button (AccessKit `CheckBox`
+/// with toggled state). A pointer press never takes focus; chips are tab stops only inside
+/// a focus scope or with [`ChipGroup::set_focusable`], and then Enter/Space toggle and a
+/// focus ring shows.
 pub struct ChipGroup {
     labels: Vec<SharedString>,
     /// The chip text, checked and unchecked: it changes with the labels, not
@@ -57,7 +59,6 @@ impl EventEmitter<ChipEvent> for ChipGroup {}
 impl ChipGroup {
     pub fn new(
         labels: impl IntoIterator<Item = impl Into<SharedString>>,
-        multiple: bool,
         cx: &mut App,
     ) -> Entity<Self> {
         let labels = labels
@@ -73,10 +74,7 @@ impl ChipGroup {
             labels,
             text,
             checked_text,
-            selection: ChipSelection {
-                multiple,
-                ..Default::default()
-            },
+            selection: ChipSelection::default(),
             color: None,
             disabled: false,
             focusable: None,
@@ -119,8 +117,7 @@ impl Render for ChipGroup {
         );
         let fs = px(size.font_size());
         let h = (size.control_height() * 0.8).round();
-        let (disabled, focusable, multiple) =
-            (self.disabled, self.focusable, self.selection.multiple);
+        let (disabled, focusable) = (self.disabled, self.focusable);
         let chips: Vec<_> = self
             .labels
             .iter()
@@ -137,19 +134,11 @@ impl Render for ChipGroup {
                     .disabled(disabled)
                     .focusable(focusable)
                     .radius(px(h / 2.0))
-                    .role(if multiple {
-                        Role::CheckBox
-                    } else {
-                        Role::RadioButton
-                    })
-                    .label(label.clone());
-                // Toggle state goes to AccessKit; the chip paints its own checked look
-                // (colors + check mark) rather than the filled Selected token.
-                let press = if multiple {
-                    press.toggled(checked)
-                } else {
-                    press
-                };
+                    .role(Role::CheckBox)
+                    .label(label.clone())
+                    // Toggle state goes to AccessKit; the chip paints its own checked look
+                    // (colors + check mark) rather than the filled Selected token.
+                    .toggled(checked);
                 let focus = keyed_focus(("chip-focus", i), window, cx);
                 div()
                     .id(("chip", i))
@@ -168,7 +157,6 @@ impl Render for ChipGroup {
                         self.text[i].clone()
                     })
                     .press(&press, &focus, window)
-                    .when(!multiple, |el| el.aria_selected(checked))
                     .on_press(
                         disabled,
                         cx.listener(move |this, _, _, cx| this.toggle(i, cx)),
@@ -177,11 +165,7 @@ impl Render for ChipGroup {
             .collect();
         div()
             .id("chips")
-            .role(if multiple {
-                Role::Group
-            } else {
-                Role::RadioGroup
-            })
+            .role(Role::Group)
             .flex()
             .flex_wrap()
             .gap(px((size.spacing() / 2.0).round()))

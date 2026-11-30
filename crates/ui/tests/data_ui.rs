@@ -832,7 +832,7 @@ fn ui_macro_can_embed_stateful_input_builders() {
     fn example(window: &mut Window, cx: &mut App) -> impl IntoElement {
         ui! {
             div {
-                {ChipGroup::new(["Rust", "Zig"], true, cx)}
+                {ChipGroup::new(["Rust", "Zig"], cx)}
                 {RangeSlider::new(Range2::new(0.0, 100.0, 1.0, 20.0, 40.0), cx)}
                 {TagsInput::new(TagRules::default(), "Add tags", window, cx)}
                 {Dropzone::new(vec![".png"], "Drop images", cx)}
