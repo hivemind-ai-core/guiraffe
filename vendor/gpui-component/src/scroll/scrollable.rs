@@ -147,7 +147,14 @@ where
 
         let root_id = self.id.clone();
         let area_id = (self.id.clone(), "area");
-        let content_id = (self.id.clone(), "content");
+        // The caller's element keeps an id it already has, so lookups by that
+        // id still find it (GUIraffe issue 206).
+        let content_id = self
+            .element
+            .interactivity()
+            .element_id
+            .clone()
+            .unwrap_or_else(|| (self.id.clone(), "content").into());
         let scrollbar_id = (self.id.clone(), "scrollbar");
 
         let mut content = self

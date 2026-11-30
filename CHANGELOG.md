@@ -143,6 +143,11 @@
 
 ### Changed
 
+- `overflow_*_scrollbar` areas deliver wheel events to descendants first (#206): an inner
+  `on_scroll` that calls `stop_propagation` keeps the event, as inside `overflow_y_scroll`, and
+  the wrapped element keeps its own id (it was re-ided to `(id, "content")`), so test lookups by
+  that id resolve. No call changes; a handler inside such an area that stops propagation now
+  stops the area scrolling for that event.
 - `Tabs`, `TabsControl` and the index-based `SegmentedControl` API are replaced by the one
   `SegmentedControl` (#235); there are no deprecated aliases. `ChipGroup` is multi-select
   only (`ChipGroup::new(labels, cx)`); single-select chips are the `CHIPS` preset. Every old
