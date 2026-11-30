@@ -514,6 +514,7 @@ pub fn overlay_toast_schema() -> Value {
             "id":{"type":"string","minLength":1},
             "message":{"type":"string"},
             "position":{"type":"string","enum":["top-left","top-center","top-right","bottom-left","bottom-center","bottom-right"]},
+            "severity":{"type":"string","enum":["neutral","info","success","warning","error"]},
             "persistent":{"type":"boolean"},
             "durationMs":{"type":"integer","minimum":0,"maximum":600000},
             "revision":{"type":"integer","minimum":0,"maximum":(1_u64<<53)-1}

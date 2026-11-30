@@ -125,6 +125,7 @@ pub struct Notification {
     placement: Option<Anchor>,
     delivery: Option<NotificationDelivery>,
     autohide: bool,
+    occlude: bool,
     action_builder: Option<Rc<dyn Fn(&mut Self, &mut Window, &mut Context<Self>) -> Button>>,
     content_builder: Option<Rc<dyn Fn(&mut Self, &mut Window, &mut Context<Self>) -> AnyElement>>,
     on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
@@ -185,6 +186,7 @@ impl Notification {
             placement: None,
             delivery: None,
             autohide: true,
+            occlude: true,
             action_builder: None,
             content_builder: None,
             on_click: None,
@@ -323,6 +325,17 @@ impl Notification {
         self
     }
 
+    /// Whether the card body blocks pointer events to the UI underneath, default: true.
+    ///
+    /// With `false` only the card's own buttons (close, action) take clicks; clicks and
+    /// scrolls elsewhere on the card reach the UI below, and hover (group hover, `on_hover`
+    /// in the content) still works. A body `on_click` and middle-click dismissal are
+    /// ignored, since the body no longer owns the pointer.
+    pub fn occlude(mut self, occlude: bool) -> Self {
+        self.occlude = occlude;
+        self
+    }
+
     /// Set the click callback of the notification.
     pub fn on_click(
         mut self,
@@ -409,6 +422,7 @@ impl Render for Notification {
             .action_builder
             .clone()
             .map(|builder| builder(self, window, cx).small().mr_3p5());
+        let occlude = self.occlude;
 
         let transition_status = self.transition_status;
         let closing = transition_status == ToastTransitionStatus::Ending;
@@ -423,7 +437,7 @@ impl Render for Notification {
             .transition_status(transition_status)
             .h_flex()
             .group("")
-            .occlude()
+            .when(occlude, |this| this.occlude())
             .relative()
             .w_full()
             .border_1()
@@ -451,7 +465,15 @@ impl Render for Notification {
                     })
                     .when_some(content, |this, content| this.child(content)),
             )
-            .when_some(action, |this, action| this.child(action))
+            .when_some(action, |this, action| {
+                this.child(
+                    div()
+                        .when(!occlude, |this| {
+                            this.on_any_mouse_down(|_, _, cx| cx.stop_propagation())
+                        })
+                        .child(action),
+                )
+            })
             .child(
                 div()
                     .absolute()
@@ -459,6 +481,11 @@ impl Render for Notification {
                     .right_1()
                     .invisible()
                     .group_hover("", |this| this.visible())
+                    // Without occlusion the press must not also reach the UI underneath.
+                    // (Occluding the button would hide the card's group hover under it.)
+                    .when(!occlude, |this| {
+                        this.on_any_mouse_down(|_, _, cx| cx.stop_propagation())
+                    })
                     .child(
                         Button::new("close")
                             .icon(IconName::Close)
@@ -471,14 +498,14 @@ impl Render for Notification {
                             })),
                     ),
             )
-            .when_some(self.on_click.clone(), |this, on_click| {
+            .when_some(self.on_click.clone().filter(|_| occlude), |this, on_click| {
                 this.on_click(cx.listener(move |view, event, window, cx| {
                     view.dismiss(window, cx);
                     on_click(event, window, cx);
                 }))
             })
             .on_aux_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
-                if event.is_middle_click() {
+                if occlude && event.is_middle_click() {
                     view.dismiss(window, cx);
                 }
             }))

@@ -8,13 +8,17 @@ use crate::{
 };
 use gpui_kit::StatefulInteractiveElement;
 use gpui_kit::base::{Root, RootPlugin, TestSupportExt};
-use gpui_kit::component::{WindowExt, notification::Notification, progress::Progress};
+use gpui_kit::component::{
+    WindowExt,
+    notification::{Notification, NotificationType},
+    progress::Progress,
+};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     Anchor, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     Render, Styled, Task, Window, div, px,
 };
-use guiraffe_core::{GuiraffeTheme, Size};
+use guiraffe_core::{GuiraffeTheme, Severity, Size};
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
@@ -25,6 +29,7 @@ struct ToastCard {
     entity: Entity<Notification>,
     message: String,
     position: ToastPosition,
+    severity: Severity,
     elapsed: Duration,
     auto_close: Option<Duration>,
     generation: u64,
@@ -583,8 +588,9 @@ impl OverlayHost {
         let mut failed = Vec::new();
         for toast in self.toasts.visible() {
             if let Some(card) = self.cards.get_mut(&toast.id) {
-                let content_changed =
-                    card.message != toast.message || card.position != toast.position;
+                let content_changed = card.message != toast.message
+                    || card.position != toast.position
+                    || card.severity != toast.severity;
                 let progress_changed =
                     card.elapsed != toast.elapsed || card.auto_close != toast.auto_close;
                 if content_changed || progress_changed {
@@ -598,6 +604,7 @@ impl OverlayHost {
                     });
                     card.message = toast.message.clone();
                     card.position = toast.position;
+                    card.severity = toast.severity;
                     card.elapsed = toast.elapsed;
                     card.auto_close = toast.auto_close;
                 }
@@ -621,6 +628,7 @@ impl OverlayHost {
                         entity: entity.clone(),
                         message: toast.message.clone(),
                         position: toast.position,
+                        severity: toast.severity,
                         elapsed: toast.elapsed,
                         auto_close: toast.auto_close,
                         generation,
@@ -655,9 +663,16 @@ fn notification(
     let action = toast.action.clone().map(std::rc::Rc::new);
     let closed = host.clone();
     let pressed = host.clone();
+    let severity = toast.severity;
     Notification::new()
         .id1::<ManagedToast>(id.0)
         .autohide(false)
+        // Pass-through (#236): only the card's own buttons take the pointer, so a toast never
+        // blocks the UI underneath. Hover-to-pause below uses a non-occluding hitbox.
+        .occlude(false)
+        .when_some(notification_type(severity), |note, kind| {
+            note.with_type(kind)
+        })
         .delivery(gpui_kit::component::notification::NotificationDelivery::InApp)
         .placement(anchor(toast.position))
         .on_close(move |window, cx| {
@@ -690,6 +705,12 @@ fn notification(
                 .id(("guiraffe-toast", id.0))
                 .test_support()
                 .w_full()
+                .role(severity.role())
+                .aria_label(gpui_kit::SharedString::from(format!(
+                    "{}: {}",
+                    severity.label(),
+                    message
+                )))
                 .on_hover(move |paused, window, cx| {
                     let _ = hover.update(cx, |host, cx| {
                         host.toasts.pause(id, *paused);
@@ -699,11 +720,31 @@ fn notification(
                 .child(message.clone())
                 .children(action.clone().map(|toast_action| {
                     let pressed = pressed.clone();
-                    gpui_kit::component::button::Button::new(("guiraffe-toast-action", id.0))
-                        .label(toast_action.label.clone())
-                        .on_click(move |_, window, cx| {
-                            run_toast_action(&toast_action, &pressed, id, generation, window, cx);
-                        })
+                    // The card body passes the pointer through; its button keeps the press.
+                    // Stopping mouse-down (not occluding) keeps the card hovered, so the
+                    // countdown stays paused over the button. The flex row sizes the wrapper
+                    // to the button.
+                    div().flex().child(
+                        div()
+                            .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
+                            .child(
+                                gpui_kit::component::button::Button::new((
+                                    "guiraffe-toast-action",
+                                    id.0,
+                                ))
+                                .label(toast_action.label.clone())
+                                .on_click(move |_, window, cx| {
+                                    run_toast_action(
+                                        &toast_action,
+                                        &pressed,
+                                        id,
+                                        generation,
+                                        window,
+                                        cx,
+                                    );
+                                }),
+                            ),
+                    )
                 }))
                 .children(progress.map(|value| {
                     Progress::new("toast-progress")
@@ -739,6 +780,17 @@ fn run_toast_action(
             }
         });
     });
+}
+/// The kit's notification type paints the severity's icon in the theme's semantic colour
+/// (info, success, warning, danger tokens).
+fn notification_type(severity: Severity) -> Option<NotificationType> {
+    match severity {
+        Severity::Neutral => None,
+        Severity::Info => Some(NotificationType::Info),
+        Severity::Success => Some(NotificationType::Success),
+        Severity::Warning => Some(NotificationType::Warning),
+        Severity::Error => Some(NotificationType::Error),
+    }
 }
 fn anchor(position: ToastPosition) -> Anchor {
     match position {

@@ -3,7 +3,7 @@
 //!
 //! - [`NotificationWindows`]: the service. `show` / `update` (same id, in place) / `dismiss`,
 //!   typed [`WindowNotificationEvent`]s (shown, clicked, action, dismissed with a reason).
-//! - [`WindowNotification`]: the card content (title, two-line body, kind/icon, actions,
+//! - [`WindowNotification`]: the card content (title, two-line body, severity/icon, actions,
 //!   progress, timeout). [`NotificationCard`] renders it and can be used in-app too.
 //! - Pure parts, tested headlessly: [`stack`] geometry, [`timer`] auto-dismiss countdown (pauses
 //!   while hovered) with an injectable [`Clock`], and the [`StackModel`] (limit + FIFO queue).
@@ -27,9 +27,7 @@ pub mod stack;
 pub mod timer;
 
 pub use card::{NotificationCard, metrics as card_metrics};
-pub use model::{
-    CardAction, CardIcon, NotificationKind, StackModel, WindowNotification, WindowNotificationId,
-};
+pub use model::{CardAction, CardIcon, StackModel, WindowNotification, WindowNotificationId};
 pub use service::{
     DismissReason, NotificationStack, NotificationWindows, NotificationWindowsConfig, Placement,
     PlacementUsed, StackView, WindowNotificationEvent, WindowNotificationEventKind, init,

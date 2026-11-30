@@ -13,10 +13,10 @@ use gpui_kit::{
     prelude::FluentBuilder,
     px,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, Size, Variant};
+use guiraffe_core::{GuiraffeTheme, Rgb, Size, Variant};
 
 use super::{
-    model::{CardIcon, NotificationKind, WindowNotification},
+    model::{CardIcon, WindowNotification},
     stack::CardMetrics,
 };
 
@@ -53,36 +53,6 @@ pub fn metrics() -> CardMetrics {
     }
 }
 
-fn accent(kind: NotificationKind) -> Option<ColorName> {
-    match kind {
-        NotificationKind::Info => Some(ColorName::Blue),
-        NotificationKind::Success => Some(ColorName::Green),
-        NotificationKind::Warning => Some(ColorName::Orange),
-        NotificationKind::Error => Some(ColorName::Red),
-        NotificationKind::Neutral => None,
-    }
-}
-
-fn kind_icon(kind: NotificationKind) -> Option<IconName> {
-    match kind {
-        NotificationKind::Info => Some(IconName::Info),
-        NotificationKind::Success => Some(IconName::CircleCheck),
-        NotificationKind::Warning => Some(IconName::TriangleAlert),
-        NotificationKind::Error => Some(IconName::CircleX),
-        NotificationKind::Neutral => None,
-    }
-}
-
-fn kind_label(kind: NotificationKind) -> &'static str {
-    match kind {
-        NotificationKind::Info => "Information",
-        NotificationKind::Success => "Success",
-        NotificationKind::Warning => "Warning",
-        NotificationKind::Error => "Error",
-        NotificationKind::Neutral => "Notification",
-    }
-}
-
 type ClickFn = Rc<dyn Fn(&mut Window, &mut App)>;
 type ActionFn = Rc<dyn Fn(&str, &mut Window, &mut App)>;
 
@@ -90,10 +60,10 @@ type ActionFn = Rc<dyn Fn(&str, &mut Window, &mut App)>;
 /// and a close button. Fixed height ([`metrics`]), full width of its container.
 ///
 /// ```
-/// use guiraffe_windows::notify::{NotificationCard, WindowNotification, NotificationKind};
+/// use guiraffe_windows::notify::{NotificationCard, WindowNotification};
 /// let card = NotificationCard::new(
 ///     "saved",
-///     WindowNotification::new("Saved").body("All changes are on disk").kind(NotificationKind::Success),
+///     WindowNotification::new("Saved").body("All changes are on disk").severity(guiraffe_core::Severity::Success),
 /// )
 /// .on_close(|_, _| {});
 /// # let _ = card;
@@ -173,7 +143,7 @@ impl RenderOnce for NotificationCard {
         let surfaces = theme.surfaces();
         let content = self.content;
         let height = content.height(&metrics());
-        let color = accent(content.kind);
+        let color = content.severity.accent();
         let light = theme.variant(color, Variant::Light);
         let filled = theme.variant(color, Variant::Filled);
         let radius = px(Size::Md.radius());
@@ -181,7 +151,7 @@ impl RenderOnce for NotificationCard {
         let icon_box = line(TITLE) + small_gap() + line(BODY);
         let icon = match &content.icon {
             CardIcon::None => None,
-            CardIcon::Auto => kind_icon(content.kind).map(Icon::new),
+            CardIcon::Auto => content.severity.icon().map(Icon::new),
             CardIcon::Svg(path) => Some(Icon::default().path(SharedString::from(path.clone()))),
         };
         let id = self.id;
@@ -189,11 +159,11 @@ impl RenderOnce for NotificationCard {
         let clickable = content.dismiss_on_click && self.on_click.is_some();
         let on_click = self.on_click.filter(|_| clickable);
         let label: SharedString = if content.body.is_empty() {
-            format!("{}: {}", kind_label(content.kind), content.title).into()
+            format!("{}: {}", content.severity.label(), content.title).into()
         } else {
             format!(
                 "{}: {}. {}",
-                kind_label(content.kind),
+                content.severity.label(),
                 content.title,
                 content.body
             )
@@ -326,10 +296,7 @@ impl RenderOnce for NotificationCard {
             .border_1()
             .border_color(surfaces.border.to_hsla())
             .shadow(shadow(theme))
-            .role(match content.kind {
-                NotificationKind::Warning | NotificationKind::Error => gpui_kit::Role::Alert,
-                _ => gpui_kit::Role::Status,
-            })
+            .role(content.severity.role())
             .aria_label(label)
             .when_some(color, |el, _| {
                 // Accent stripe: a second cue besides the icon (never color alone, §12.4).
@@ -377,19 +344,5 @@ mod tests {
         assert!(m.height(true, true, true) > m.height(true, false, false));
         // The header must fit the icon chip and the text column.
         assert!(m.height(false, false, false) >= PAD.spacing() * 2.0 + line(TITLE));
-    }
-
-    #[test]
-    fn every_kind_but_neutral_has_an_accent_and_icon() {
-        for kind in [
-            NotificationKind::Info,
-            NotificationKind::Success,
-            NotificationKind::Warning,
-            NotificationKind::Error,
-        ] {
-            assert!(accent(kind).is_some() && kind_icon(kind).is_some());
-        }
-        assert!(accent(NotificationKind::Neutral).is_none());
-        assert!(kind_icon(NotificationKind::Neutral).is_none());
     }
 }

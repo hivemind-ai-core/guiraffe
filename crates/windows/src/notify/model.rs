@@ -1,6 +1,7 @@
 //! Notification data and the pure stack model (admission, queueing, timers, leave state).
 use std::{collections::VecDeque, time::Duration};
 
+use guiraffe_core::Severity;
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -12,22 +13,10 @@ use super::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct WindowNotificationId(pub u64);
 
-/// Semantic kind: picks the accent color and default icon.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-pub enum NotificationKind {
-    #[default]
-    Info,
-    Success,
-    Warning,
-    Error,
-    /// No accent, no default icon.
-    Neutral,
-}
-
 /// The card's icon.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum CardIcon {
-    /// The kind's icon (none for [`NotificationKind::Neutral`]).
+    /// The severity's icon (none for [`Severity::Neutral`]).
     #[default]
     Auto,
     None,
@@ -51,7 +40,8 @@ pub struct WindowNotification {
     pub title: String,
     /// Clamped to two lines.
     pub body: String,
-    pub kind: NotificationKind,
+    /// Picks the accent, default icon and accessible role.
+    pub severity: Severity,
     pub icon: CardIcon,
     pub actions: Vec<CardAction>,
     /// Determinate progress 0..=1 (e.g. a download). `None` hides the bar.
@@ -69,7 +59,7 @@ impl Default for WindowNotification {
         Self {
             title: String::new(),
             body: String::new(),
-            kind: NotificationKind::Info,
+            severity: Severity::Info,
             icon: CardIcon::Auto,
             actions: Vec::new(),
             progress: None,
@@ -91,8 +81,8 @@ impl WindowNotification {
         self.body = body.into();
         self
     }
-    pub fn kind(mut self, kind: NotificationKind) -> Self {
-        self.kind = kind;
+    pub fn severity(mut self, severity: Severity) -> Self {
+        self.severity = severity;
         self
     }
     pub fn icon(mut self, icon: CardIcon) -> Self {

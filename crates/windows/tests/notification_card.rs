@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, Size, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, assert_snapshot};
-use guiraffe_windows::notify::{NotificationCard, NotificationKind, WindowNotification};
+use guiraffe_windows::notify::{NotificationCard, WindowNotification};
 
 struct Scene;
 
@@ -17,7 +17,7 @@ impl Render for Scene {
         let cards = [
             WindowNotification::new("Changes saved")
                 .body("All 12 files were written to disk.")
-                .kind(NotificationKind::Success),
+                .severity(guiraffe_core::Severity::Success),
             WindowNotification::new("Downloading update")
                 .body(
                     "guiraffe-0.2.0.tar.gz — 18 of 42 MB, about a minute left at the current speed",
@@ -26,15 +26,15 @@ impl Render for Scene {
                 .action("later", "Later")
                 .primary_action("open", "Show"),
             WindowNotification::new("Sync failed: the server could not be reached")
-                .kind(NotificationKind::Error)
+                .severity(guiraffe_core::Severity::Error)
                 .action("retry", "Retry"),
             WindowNotification::new("Disk almost full")
                 .body("2.1 GB left on /home")
-                .kind(NotificationKind::Warning)
+                .severity(guiraffe_core::Severity::Warning)
                 .closable(false),
             WindowNotification::new("Plain message")
                 .body("Neutral cards have no accent and no icon.")
-                .kind(NotificationKind::Neutral),
+                .severity(guiraffe_core::Severity::Neutral),
         ];
         div()
             .size_full()

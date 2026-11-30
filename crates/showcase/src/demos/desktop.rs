@@ -16,8 +16,8 @@ use guiraffe_tray::{
     Badge, MenuEntry, RgbaIcon, Tray, TrayEvent, TrayIcon, TrayOptions, TrayStatus,
 };
 use guiraffe_windows::notify::{
-    Corner, NotificationCard, NotificationKind, NotificationWindows, NotificationWindowsConfig,
-    StackConfig, WindowNotification, WindowNotificationId,
+    Corner, NotificationCard, NotificationWindows, NotificationWindowsConfig, StackConfig,
+    WindowNotification, WindowNotificationId,
 };
 
 use super::{column, example};
@@ -137,7 +137,7 @@ impl WindowsDemo {
                 .body("report-2026.pdf")
                 .progress(step as f32 / 10.0);
                 card = if done {
-                    card.kind(NotificationKind::Success)
+                    card.severity(guiraffe_core::Severity::Success)
                         .primary_action("open", "Open")
                 } else {
                     card.sticky()
@@ -167,7 +167,7 @@ impl Render for WindowsDemo {
                     this.show(
                         WindowNotification::new("Update ready")
                             .body("Restart to finish installing GUIraffe 0.2.")
-                            .kind(NotificationKind::Success)
+                            .severity(guiraffe_core::Severity::Success)
                             .action("later", "Later")
                             .primary_action("restart", "Restart")
                             .timeout(Some(Duration::from_secs(10))),
@@ -180,7 +180,7 @@ impl Render for WindowsDemo {
                     this.show(
                         WindowNotification::new("Sync failed")
                             .body("The server could not be reached.")
-                            .kind(NotificationKind::Error)
+                            .severity(guiraffe_core::Severity::Error)
                             .action("retry", "Retry")
                             .sticky(),
                         cx,
@@ -219,7 +219,7 @@ impl Render for WindowsDemo {
                         "nw-preview-1",
                         WindowNotification::new("Download complete")
                             .body("guiraffe-0.2.0.tar.gz (42 MB)")
-                            .kind(NotificationKind::Success)
+                            .severity(guiraffe_core::Severity::Success)
                             .primary_action("open", "Open"),
                     ))
                     .child(NotificationCard::new(

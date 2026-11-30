@@ -16,6 +16,7 @@ pub mod control;
 pub mod focus_policy;
 pub mod menu_section;
 pub mod palette;
+pub mod severity;
 pub mod text_menu;
 pub mod theme;
 pub mod tokens;
@@ -42,6 +43,7 @@ pub use menu_section::{
     MenuSectionAlign, MenuSectionId, MenuSectionStyle, RegisterMenuSection, set_menu_section_styles,
 };
 pub use palette::{ColorName, Shade};
+pub use severity::Severity;
 pub use state::{Contrast, DragPreviewColors, StateColors, StateKind, contrast_checks};
 pub use text_menu::{TextMenu, TextMenuItem, TextMenuSpec};
 pub use theme::{
