@@ -494,6 +494,7 @@ fn scroll(_: &mut Window, cx: &mut App) -> AnyView {
 struct SplitterDemo {
     two: Entity<SplitterState>,
     three: Entity<SplitterState>,
+    limited: Entity<SplitterState>,
     log: Entity<EventLog>,
 }
 
@@ -531,6 +532,20 @@ impl Render for SplitterDemo {
                         .panes(["Toolbar", "Canvas", "Console"].map(|l| tile(l, cx).size_full())),
                 ),
             ),
+            example(
+                "Per-pane limits: editor min 120px, fixed mixer gives way after it",
+                div().h(px(220.)).child(
+                    Splitter::new(&self.limited)
+                        .axis(SplitterAxis::Vertical)
+                        .pane_min_size(0, px(120.))
+                        .pane_max_size(0, px(180.))
+                        .pane_min_size(1, px(40.))
+                        .pane_size(1, px(120.))
+                        .fixed_pane(1)
+                        .first(tile("Editor", cx).size_full())
+                        .second(tile("Mixer", cx).size_full()),
+                ),
+            ),
             example("Events", self.log.clone()),
         ])
     }
@@ -539,10 +554,17 @@ impl Render for SplitterDemo {
 fn splitter(_: &mut Window, cx: &mut App) -> AnyView {
     let two = SplitterState::new(cx);
     let three = SplitterState::new(cx);
+    let limited = SplitterState::new(cx);
     let log = EventLog::new(cx);
     EventLog::watch::<SplitterEvent, _>(&log, &two, cx);
     EventLog::watch::<SplitterEvent, _>(&log, &three, cx);
-    cx.new(|_| SplitterDemo { two, three, log }).into()
+    cx.new(|_| SplitterDemo {
+        two,
+        three,
+        limited,
+        log,
+    })
+    .into()
 }
 
 struct AppShellDemo {

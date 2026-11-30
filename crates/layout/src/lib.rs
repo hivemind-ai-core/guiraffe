@@ -69,6 +69,7 @@ mod scroll_area;
 mod simple_grid;
 mod space;
 mod splitter;
+mod splitter_limits;
 mod stack;
 mod style;
 mod theme;

@@ -4,6 +4,11 @@
 
 ### Added
 
+- Splitter per-pane limits (#224): `pane_min_size(index, px)` and `pane_max_size(index, px)`
+  replace the shared `min_size`/`max_size` for one pane (DataUi `pane-min-sizes`,
+  `pane-max-sizes`). A drag stops at them, and when the container runs out of space the panes
+  above their minimums shrink first; only then does a `fixed_pane` give way, down to its own
+  minimum. Panes are not clipped. Without per-pane limits the layout is unchanged.
 - Timeline: waveform editor widgets (#209). `WaveformView` draws a static, multi-channel
   peak/RMS view from host-supplied mip levels (`WaveformPeaks`) on a frame `Axis`, picking a
   mip level per zoom and at most one column per pixel, with the trimmed region highlighted, a
