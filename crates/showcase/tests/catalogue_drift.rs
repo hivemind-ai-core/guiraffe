@@ -3467,6 +3467,8 @@ fn covered(surface: &str) -> bool {
                 ("commands::RibbonState", "open" | "close" | "toggle" | "is_open") => "open".into(),
                 ("components::ActionIcon" | "components::ThemeIcon", "from_asset") => "icon".into(),
                 ("layout::Splitter", "pane_size") => "pane-sizes".into(),
+                ("layout::Splitter", "pane_min_size") => "pane-min-sizes".into(),
+                ("layout::Splitter", "pane_max_size") => "pane-max-sizes".into(),
                 ("components::Loader", "set_period") => "period-ms".into(),
                 ("components::Accordion", "open" | "set_controlled") => "value".into(),
                 ("components::Accordion", "set_options") => "variant".into(),

@@ -1186,3 +1186,106 @@ fn a_splitter_reads_the_store_once(cx: &mut TestAppContext) {
         "the store was read again on a frame that changed nothing"
     );
 }
+
+/// A Passage-style column: an editor that needs 250px over a fixed mixer.
+struct LimitedSplit {
+    state: Entity<SplitterState>,
+    height: Pixels,
+}
+
+impl Render for LimitedSplit {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(400.)).h(self.height).child(
+            Splitter::new(&self.state)
+                .axis(guiraffe_layout::SplitterAxis::Vertical)
+                .first(div().size_full().debug_selector(|| "editor".into()))
+                .second(div().size_full().debug_selector(|| "mixer".into()))
+                .pane_min_size(0, px(250.))
+                .pane_max_size(0, px(500.))
+                .pane_min_size(1, px(80.))
+                .pane_size(1, px(300.))
+                .fixed_pane(1),
+        )
+    }
+}
+
+fn heights(cx: &mut gpui_kit::VisualTestContext) -> (Pixels, Pixels) {
+    (
+        cx.debug_bounds("editor").expect("editor").size.height,
+        cx.debug_bounds("mixer").expect("mixer").size.height,
+    )
+}
+
+fn set_height(split: &Entity<LimitedSplit>, height: f32, cx: &mut gpui_kit::VisualTestContext) {
+    cx.update(|window, cx| {
+        split.update(cx, |split, cx| {
+            split.height = px(height);
+            cx.notify();
+        });
+        window.render_frame(cx);
+    });
+    // The container is measured as the frame is drawn; the next frame lays
+    // the panes out against it.
+    cx.update(|window, cx| window.render_frame(cx));
+}
+
+#[gpui_kit::test]
+fn a_fixed_pane_gives_way_to_a_sibling_minimum(cx: &mut TestAppContext) {
+    cx.update(guiraffe_layout::init);
+    let state = cx.update(SplitterState::new);
+    let (split, cx) = cx.add_window_view(|_, _| LimitedSplit {
+        state,
+        height: px(700.),
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(heights(cx), (px(400.), px(300.)));
+
+    // Room for both: the editor shrinks, the mixer keeps its height.
+    set_height(&split, 600., cx);
+    assert_eq!(heights(cx), (px(300.), px(300.)));
+
+    // The editor reaches its minimum; now the mixer gives way.
+    set_height(&split, 450., cx);
+    assert_eq!(heights(cx), (px(250.), px(200.)));
+
+    // Both at their minimums: they overflow, neither is clipped.
+    set_height(&split, 300., cx);
+    assert_eq!(heights(cx), (px(250.), px(80.)));
+
+    // The mixer gets its height back when the room comes back.
+    set_height(&split, 700., cx);
+    assert_eq!(heights(cx), (px(400.), px(300.)));
+}
+
+#[gpui_kit::test]
+fn a_drag_stops_at_a_pane_minimum_and_maximum(cx: &mut TestAppContext) {
+    cx.update(guiraffe_layout::init);
+    let state = cx.update(SplitterState::new);
+    let (_split, cx) = cx.add_window_view(|_, _| LimitedSplit {
+        state,
+        height: px(700.),
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let bottom = cx.debug_bounds("editor").expect("editor").bottom();
+
+    // Up, far past the editor's 250px minimum.
+    cx.update(|window, cx| {
+        window.drag(
+            point(px(80.), bottom - px(2.)),
+            point(px(80.), bottom - px(300.)),
+            cx,
+        )
+    });
+    assert_eq!(heights(cx), (px(250.), px(450.)));
+
+    // Down, far past the editor's 500px maximum.
+    let bottom = cx.debug_bounds("editor").expect("editor").bottom();
+    cx.update(|window, cx| {
+        window.drag(
+            point(px(80.), bottom - px(2.)),
+            point(px(80.), bottom + px(400.)),
+            cx,
+        )
+    });
+    assert_eq!(heights(cx), (px(500.), px(200.)));
+}

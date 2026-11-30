@@ -432,6 +432,8 @@ pub struct Splitter {
     sizes: Vec<Option<Pixels>>,
     min_size: Pixels,
     max_size: Option<Pixels>,
+    pane_min_sizes: Vec<Option<Pixels>>,
+    pane_max_sizes: Vec<Option<Pixels>>,
     on_resize: Option<ResizeCallback>,
     persist_key: Option<String>,
     style: StyleRefinement,
@@ -452,6 +454,8 @@ impl Splitter {
             sizes: Vec::new(),
             min_size: px(crate::theme::panel_min_size()),
             max_size: None,
+            pane_min_sizes: Vec::new(),
+            pane_max_sizes: Vec::new(),
             on_resize: None,
             persist_key: None,
             style: StyleRefinement::default(),
@@ -525,6 +529,43 @@ impl Splitter {
         self
     }
 
+    /// The smallest the pane at this zero-based index may become, in place
+    /// of the shared [`Self::min_size`].
+    ///
+    /// When the container runs out of space, the panes above their minimums
+    /// shrink first; only then does a [`fixed`](Self::fixed_pane) pane give
+    /// up space, and never below its own minimum. A drag stops at the
+    /// minimum too. The pane is not clipped, so its popovers and menus stay
+    /// visible.
+    ///
+    /// ```
+    /// use guiraffe_layout::{Splitter, SplitterAxis};
+    /// use gpui_kit::px;
+    ///
+    /// # fn build(state: &gpui_kit::Entity<guiraffe_layout::SplitterState>) {
+    /// // The editor keeps 250px; the mixer below it gives way first.
+    /// let splitter = Splitter::new(state)
+    ///     .axis(SplitterAxis::Vertical)
+    ///     .first("editor")
+    ///     .second("mixer")
+    ///     .pane_min_size(0, px(250.))
+    ///     .pane_size(1, px(300.))
+    ///     .fixed_pane(1);
+    /// # }
+    /// ```
+    pub fn pane_min_size(mut self, index: usize, size: impl Into<Pixels>) -> Self {
+        set_at(&mut self.pane_min_sizes, index, size.into());
+        self
+    }
+
+    /// The largest the pane at this zero-based index may become, in place of
+    /// the shared [`Self::max_size`]. A drag stops at it. A maximum below
+    /// the pane's minimum is raised to the minimum.
+    pub fn pane_max_size(mut self, index: usize, size: impl Into<Pixels>) -> Self {
+        set_at(&mut self.pane_max_sizes, index, size.into());
+        self
+    }
+
     /// The narrowest a pane may become.
     pub fn min_size(mut self, size: impl Into<Pixels>) -> Self {
         self.min_size = size.into();
@@ -566,6 +607,14 @@ impl Splitter {
     pub(crate) fn size_range(&self) -> std::ops::Range<Pixels> {
         size_range(self.min_size, self.max_size)
     }
+}
+
+/// Puts `size` at `index`, growing the list with `None` as needed.
+fn set_at(sizes: &mut Vec<Option<Pixels>>, index: usize, size: Pixels) {
+    if sizes.len() <= index {
+        sizes.resize(index + 1, None);
+    }
+    sizes[index] = Some(size);
 }
 
 /// The range a pane may take.
@@ -634,8 +683,38 @@ impl RenderOnce for Splitter {
         });
 
         let range = self.size_range();
+        // Per-pane limits: each pane gets a range of its own, and a fixed
+        // pane is capped so it gives up space only once the others are at
+        // their minimums. Without per-pane limits nothing changes.
+        let ranges: Option<Vec<std::ops::Range<Pixels>>> =
+            (self.pane_min_sizes.iter().any(Option::is_some)
+                || self.pane_max_sizes.iter().any(Option::is_some))
+            .then(|| {
+                let to_f32 = |sizes: &[Option<Pixels>]| -> Vec<Option<f32>> {
+                    sizes
+                        .iter()
+                        .map(|size| size.map(|size| size.as_f32()))
+                        .collect()
+                };
+                let ranges = crate::splitter_limits::pane_ranges(
+                    panes,
+                    range.start.as_f32(),
+                    self.max_size.map(|size| size.as_f32()),
+                    &to_f32(&self.pane_min_sizes),
+                    &to_f32(&self.pane_max_sizes),
+                );
+                let container = group_state.read(cx).container_size().as_f32();
+                crate::splitter_limits::layout_ranges(container, ranges, self.fixed_pane)
+                    .into_iter()
+                    .map(|range| px(range.min)..px(range.max))
+                    .collect()
+            });
         for (index, pane) in self.panes.into_iter().enumerate() {
-            let mut panel = resizable_panel().size_range(range.clone());
+            let range = ranges
+                .as_ref()
+                .and_then(|ranges| ranges.get(index).cloned())
+                .unwrap_or_else(|| range.clone());
+            let mut panel = resizable_panel().size_range(range);
             if self.fixed_pane == Some(index) {
                 panel = panel.fixed();
             }

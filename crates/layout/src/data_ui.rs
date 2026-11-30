@@ -132,6 +132,18 @@ pub(crate) fn register(cx: &mut App) {
                     {
                         splitter = splitter.fixed_pane(index as usize);
                     }
+                    let limits = node.prop(7);
+                    for index in 0..limits.list_len().unwrap_or_default() {
+                        if let Some(value) = limits.list_get(index).and_then(size) {
+                            splitter = splitter.pane_min_size(index, px(value));
+                        }
+                    }
+                    let limits = node.prop(8);
+                    for index in 0..limits.list_len().unwrap_or_default() {
+                        if let Some(value) = limits.list_get(index).and_then(size) {
+                            splitter = splitter.pane_max_size(index, px(value));
+                        }
+                    }
                     if let Some(handler) = node.handler(0) {
                         splitter = splitter.on_resize(move |sizes, window, cx| {
                             let values = sizes
