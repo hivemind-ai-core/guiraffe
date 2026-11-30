@@ -186,6 +186,7 @@ Catalogue 1.4.0 snapshot `76541662a452565a` adds the DopeSheet `right-click-cycl
 Catalogue 1.4.0 snapshot `0edb361650440556` adds musical timing to tracks, dope sheets and curve editors.
 Catalogue 1.4.0 snapshot `32f852d2b157035f` adds the `calendar` kind.
 Catalogue 1.4.0 snapshot `122b9294916716ca` adds the Splitter `fixed-pane` property.
+Catalogue 1.4.0 snapshot `236170235e3e979e` adds the Splitter `pane-min-sizes` and `pane-max-sizes` properties.
 Catalogue 1.4.0 snapshot `bcbe38d18d3993d0` adds the `command-ribbon` kind.
 Catalogue 1.4.0 snapshot `efb3096902ebc504` combines the DopeSheet `right-click-cycles-interp` property with musical timing.
 Catalogue 1.4.0 snapshot `762e8e6453dbd752` adds `tracks-view` track `id` and `height` fields and the `header` prop.
