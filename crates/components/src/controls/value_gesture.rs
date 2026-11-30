@@ -169,7 +169,7 @@ fn slider_down(
                 s.drag = None;
                 cx.notify();
             });
-            let target = entity.read(cx).default_value();
+            let target = entity.read(cx).reset_value();
             let _ = route(
                 this,
                 action(names::SET_VALUE, Value::Num(target)),

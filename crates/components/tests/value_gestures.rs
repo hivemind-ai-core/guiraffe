@@ -168,7 +168,7 @@ fn slider(
         let mut b = SliderControl::new()
             .range(0.0, 100.0)
             .value(50.0)
-            .default_value(30.0)
+            .reset_value(30.0)
             .disabled(disabled)
             .length(200.);
         if vertical {
@@ -304,7 +304,7 @@ fn slider_reset(cx: &mut TestAppContext, vertical: bool) {
         "{:?}",
         seen.borrow()
     );
-    assert_eq!(vcx.update(|_, cx| s.read(cx).default_value()), 30.0);
+    assert_eq!(vcx.update(|_, cx| s.read(cx).reset_value()), 30.0);
     // An ordinary click still jumps to the pointer.
     vcx.simulate_mouse_down(p, MouseButton::Left, NONE);
     vcx.simulate_mouse_up(p, MouseButton::Left, NONE);
@@ -355,4 +355,27 @@ fn a_mapped_slider_resets_to_its_mapping_default(cx: &mut TestAppContext) {
     vcx.simulate_mouse_down(p, MouseButton::Left, CTRL);
     vcx.simulate_mouse_up(p, MouseButton::Left, CTRL);
     assert_eq!(value(vcx, &s), 0.0);
+}
+
+#[gpui_kit::test]
+fn slider_double_click_on_the_thumb_resets_with_one_change(cx: &mut TestAppContext) {
+    let (s, vcx) = slider(cx, true, false);
+    let seen = slider_events(vcx, &s);
+    let (thumb, _) = on_track(vcx, &s, true, 50.0);
+    for count in [1, 2] {
+        vcx.simulate_event(gpui_kit::MouseDownEvent {
+            position: thumb,
+            modifiers: NONE,
+            button: MouseButton::Left,
+            click_count: count,
+            first_mouse: false,
+        });
+        vcx.simulate_mouse_up(thumb, MouseButton::Left, NONE);
+    }
+    assert_eq!(value(vcx, &s), 30.0);
+    assert!(
+        matches!(seen.borrow().as_slice(), [SliderControlEvent::Changed(v, _)] if *v == 30.0),
+        "{:?}",
+        seen.borrow()
+    );
 }

@@ -1112,7 +1112,7 @@ impl SliderBuilder {
     }
     /// The value Control-click and double-click restore. Without it, the mapping's
     /// default (a `range` slider's minimum).
-    pub fn default_value(mut self, value: f32) -> Self {
+    pub fn reset_value(mut self, value: f32) -> Self {
         self.default = Some(f64::from(value));
         self
     }
@@ -1313,7 +1313,7 @@ impl SliderControl {
         self.space.to_kit(&*self.map, self.value)
     }
     /// The value Control-click and double-click restore.
-    pub fn default_value(&self) -> f64 {
+    pub fn reset_value(&self) -> f64 {
         self.reset
     }
     /// The value as travel along the slider, 0..=1.
