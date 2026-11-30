@@ -12,6 +12,12 @@
   and fade handles over a `FadeCurve` (`FadeShape`: linear, equal power, exponential,
   logarithmic, S-curve, tension), emitting live and committed `WaveformEvent`s; the host owns
   the data and undo. `SliceList` lists the slices and follows the markers.
+- XY pad (#222): `XyPadControl` sets two values at once with a draggable puck, each axis over its
+  own `ValueMapping`. Optional grid snap (`XyGrid`), Shift for fine drags and nudges, arrow-key
+  nudging, double-click resets to the defaults. `set_value` takes `[x, y]`; each axis is also its
+  own bind target (`XyAxisControl` at `<path>/x` and `<path>/y`, or `axis_paths`). A modulation
+  region (`XyRange`) and a live marker with an optional fading trail (`XyLiveFeed`, repaints
+  alone). Emits `XyEvent::Changed { x, y, source }`; host setters never emit.
 - DopeSheet drag cancel (#219): `cancel_drag(cx)` aborts a key move, duplicate, scale, value or
   bend drag, or a box selection: the keys go back, the viewport and selection stay, nothing is
   committed. Escape does it while the sheet has focus. `is_dragging()` reports a gesture.

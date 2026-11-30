@@ -1,0 +1,1387 @@
+//! `XyPadControl`: a two-axis parameter control. A puck in a rectangle sets an X and a Y
+//! value at once, each over its own [`ValueMapping`] (shared with knobs and sliders).
+//!
+//! The pad is a protocol control like the rest of this module. Its `set_value` takes a
+//! `List` of two `Num`s, `[x, y]`. Each axis is also its own bind target, a small
+//! [`XyAxisControl`] at `<path>/x` and `<path>/y` (or paths of your own) taking `set_value`
+//! (num), `increment` and `decrement`, so a store or a modulation host can bind one axis the
+//! way it binds a knob. A drag previews locally and commits one `set_value` in a
+//! `dispatch_batch` on release, so a drag is one undo step. Host setters never emit, and
+//! every event carries the input's [`Source`].
+
+use super::{Identified, Identity, action, build, enabled, mount, route};
+use crate::mapping::{ValueMap, ValueMapping};
+use crate::style::{hsla, surfaces};
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::{
+    App, AppContext, Bounds, Context, DispatchPhase, ElementId, Entity, EventEmitter, FocusHandle,
+    Focusable, Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, Role, SharedString,
+    StatefulInteractiveElement, Styled, WeakEntity, Window, canvas, div, point, px,
+};
+use guiraffe_core::protocol::{
+    Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
+    Outcome, Source, names,
+};
+use guiraffe_core::widget_value::Value;
+use guiraffe_core::{GuiraffeTheme, StateKind, Variant};
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::rc::Rc;
+use std::sync::Arc;
+
+/// Fine drags and fine nudges (Shift) move a tenth as far.
+pub const XY_FINE: f64 = 0.1;
+/// The longest trail a live overlay keeps.
+pub const MAX_TRAIL: usize = 256;
+
+// --- Pure logic -----------------------------------------------------------------------
+
+/// Travel `(tx, ty)` (each 0–1, y up) at a point `(px, py)` inside a pad of `size` px
+/// (y down), clamped to the pad.
+pub fn pad_travel_at(px: f32, py: f32, size: (f32, f32)) -> (f64, f64) {
+    let (w, h) = (size.0.max(1.0), size.1.max(1.0));
+    (
+        f64::from(px / w).clamp(0.0, 1.0),
+        f64::from(1.0 - py / h).clamp(0.0, 1.0),
+    )
+}
+
+/// The pixel offset of travel `(tx, ty)` in a pad of `size` px (y down).
+pub fn pad_point(t: (f64, f64), size: (f32, f32)) -> (f32, f32) {
+    (
+        t.0.clamp(0.0, 1.0) as f32 * size.0,
+        (1.0 - t.1.clamp(0.0, 1.0)) as f32 * size.1,
+    )
+}
+
+/// Travel `t` snapped to the nearest of `divisions` equal cells' edges.
+pub fn snap_travel(t: f64, divisions: u32) -> f64 {
+    if divisions == 0 {
+        return t.clamp(0.0, 1.0);
+    }
+    let n = f64::from(divisions);
+    ((t * n).round() / n).clamp(0.0, 1.0)
+}
+
+/// A pad's grid: how many cells each axis divides into. Drags (not fine ones) and arrow
+/// nudges snap to its lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct XyGrid {
+    pub columns: u32,
+    pub rows: u32,
+}
+
+impl XyGrid {
+    pub fn new(columns: u32, rows: u32) -> Self {
+        debug_assert!(columns > 0 && rows > 0, "a grid needs cells");
+        Self {
+            columns: columns.clamp(1, 1024),
+            rows: rows.clamp(1, 1024),
+        }
+    }
+    /// `t` snapped to the grid lines.
+    pub fn snap(&self, t: (f64, f64)) -> (f64, f64) {
+        (snap_travel(t.0, self.columns), snap_travel(t.1, self.rows))
+    }
+}
+
+/// The travel a drag reaches: from `anchor` travel, `delta` px moved (x right, y down) in a
+/// pad of `size` px; scaled by [`XY_FINE`] when `fine`, and snapped to `grid` when not.
+pub fn pad_drag_travel(
+    anchor: (f64, f64),
+    delta: (f32, f32),
+    size: (f32, f32),
+    fine: bool,
+    grid: Option<XyGrid>,
+) -> (f64, f64) {
+    let scale = if fine { XY_FINE } else { 1.0 };
+    let t = (
+        (anchor.0 + f64::from(delta.0 / size.0.max(1.0)) * scale).clamp(0.0, 1.0),
+        (anchor.1 - f64::from(delta.1 / size.1.max(1.0)) * scale).clamp(0.0, 1.0),
+    );
+    match grid {
+        Some(grid) if !fine => grid.snap(t),
+        _ => t,
+    }
+}
+
+/// One step of travel along an axis divided into `divisions` cells, from `t`, towards the
+/// end when `up`: to the next grid line, or a tenth of a cell when `fine`.
+pub fn grid_nudge(t: f64, divisions: u32, up: bool, fine: bool) -> f64 {
+    let n = f64::from(divisions.max(1));
+    let sign = if up { 1.0 } else { -1.0 };
+    if fine {
+        return (t + sign / n * XY_FINE).clamp(0.0, 1.0);
+    }
+    // From off the grid, the first step lands on the nearest line in that direction.
+    let cell = t * n;
+    let next = if up {
+        (cell + 1e-9).floor() + 1.0
+    } else {
+        (cell - 1e-9).ceil() - 1.0
+    };
+    (next / n).clamp(0.0, 1.0)
+}
+
+/// An X/Y region in value units, drawn as a translucent rectangle (a modulation range).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct XyRange {
+    pub x: (f64, f64),
+    pub y: (f64, f64),
+}
+
+impl XyRange {
+    pub fn new(x: (f64, f64), y: (f64, f64)) -> Self {
+        Self { x, y }
+    }
+}
+
+/// Which axis of a pad.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum XyAxis {
+    X,
+    Y,
+}
+
+/// Emitted when a pad commits a position.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum XyEvent {
+    Changed { x: f64, y: f64, source: Source },
+}
+
+/// Typed actions of a pad.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum XyAction {
+    Set(f64, f64),
+}
+
+/// Typed actions of one axis.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum XyAxisAction {
+    Set(f64),
+    Increment,
+    Decrement,
+}
+
+/// `[x, y]` as a pad's `set_value` payload.
+pub fn xy_payload(x: f64, y: f64) -> Value {
+    Value::List(Arc::from([Value::Num(x), Value::Num(y)]))
+}
+
+fn decode_pair(action: &Action) -> Result<(f64, f64), ActionError> {
+    match &action.payload {
+        Value::List(items) => match items.as_ref() {
+            [Value::Num(x), Value::Num(y)] if x.is_finite() && y.is_finite() => Ok((*x, *y)),
+            _ => Err(ActionError::Invalid("expected [x, y] finite numbers")),
+        },
+        _ => Err(ActionError::Invalid("expected [x, y] finite numbers")),
+    }
+}
+
+// --- Builder ---------------------------------------------------------------------------
+
+/// Builder for [`XyPadControl`].
+pub struct XyPadBuilder {
+    x: Rc<dyn ValueMapping>,
+    y: Rc<dyn ValueMapping>,
+    value: Option<(f64, f64)>,
+    label: SharedString,
+    axis_labels: (SharedString, SharedString),
+    disabled: bool,
+    path: Option<SharedString>,
+    axis_paths: (Option<SharedString>, Option<SharedString>),
+    name: Option<SharedString>,
+    size: (f32, f32),
+    grid: Option<XyGrid>,
+    modulation: Option<XyRange>,
+    trail: usize,
+    ink: Option<Hsla>,
+}
+
+impl Default for XyPadBuilder {
+    fn default() -> Self {
+        Self {
+            x: Rc::new(ValueMap::default()),
+            y: Rc::new(ValueMap::default()),
+            value: None,
+            label: SharedString::default(),
+            axis_labels: ("X".into(), "Y".into()),
+            disabled: false,
+            path: None,
+            axis_paths: (None, None),
+            name: None,
+            size: (160.0, 160.0),
+            grid: None,
+            modulation: None,
+            trail: 0,
+            ink: None,
+        }
+    }
+}
+
+fn clamp_side(px: f32) -> f32 {
+    if px.is_finite() {
+        px.clamp(32.0, 2000.0)
+    } else {
+        160.0
+    }
+}
+
+impl XyPadBuilder {
+    /// The X axis's mapping: range, curve, step, default, units.
+    pub fn x_mapping(mut self, map: impl ValueMapping) -> Self {
+        self.x = Rc::new(map);
+        self
+    }
+    /// The Y axis's mapping (bottom is the minimum).
+    pub fn y_mapping(mut self, map: impl ValueMapping) -> Self {
+        self.y = Rc::new(map);
+        self
+    }
+    /// The initial `(x, y)`; each axis's mapping default when unset.
+    pub fn value(mut self, x: f64, y: f64) -> Self {
+        self.value = Some((x, y));
+        self
+    }
+    /// Accessible name of the pad, read with both values (`Mix: X 25%, Y 70%`).
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = label.into();
+        self
+    }
+    /// Names of the two axes (`X` and `Y` by default), for accessible values and the axis
+    /// controls' labels.
+    pub fn axis_labels(mut self, x: impl Into<SharedString>, y: impl Into<SharedString>) -> Self {
+        self.axis_labels = (x.into(), y.into());
+        self
+    }
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+    /// Register on the window's action bus under this inspect path. The axes register at
+    /// `<path>/x` and `<path>/y` unless [`XyPadBuilder::axis_paths`] names them.
+    pub fn path(mut self, path: impl Into<SharedString>) -> Self {
+        self.path = Some(path.into());
+        self
+    }
+    /// Bind targets of the two axes, each a [`XyAxisControl`]. Either may be set without
+    /// the pad's own path.
+    pub fn axis_paths(
+        mut self,
+        x: Option<impl Into<SharedString>>,
+        y: Option<impl Into<SharedString>>,
+    ) -> Self {
+        self.axis_paths = (x.map(Into::into), y.map(Into::into));
+        self
+    }
+    /// Element id. Without it, the path (if any) names the element; with both, this wins.
+    pub fn element_id(mut self, name: impl Into<SharedString>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+    /// The pad's size in px (default 160 × 160).
+    pub fn size(mut self, width: f32, height: f32) -> Self {
+        self.size = (clamp_side(width), clamp_side(height));
+        self
+    }
+    /// Snap drags and arrow nudges to a grid of `columns` × `rows` cells, drawn on the pad.
+    pub fn grid(mut self, grid: Option<XyGrid>) -> Self {
+        self.grid = grid;
+        self
+    }
+    /// A modulation region in value units, drawn under the puck.
+    pub fn modulation(mut self, range: Option<XyRange>) -> Self {
+        self.modulation = range;
+        self
+    }
+    /// Keep the last `len` live positions as a fading trail behind the live marker (0, the
+    /// default, keeps none; at most [`MAX_TRAIL`]).
+    pub fn trail(mut self, len: usize) -> Self {
+        self.trail = len.min(MAX_TRAIL);
+        self
+    }
+    /// A theme-resolved colour for the puck (the theme accent when `None`).
+    pub fn value_ink(mut self, ink: Option<Hsla>) -> Self {
+        self.ink = ink;
+        self
+    }
+    /// Build the control, registering its paths (if any) in `window`.
+    pub fn build(self, window: &mut Window, cx: &mut App) -> Entity<XyPadControl> {
+        self.build_with(Some(window), cx)
+    }
+    /// Build the control without a window. Paths are reserved now and register in the
+    /// window the control first renders in; until then, the bus answers queries for them
+    /// with `ActionError::NotMounted`.
+    pub fn build_later(self, cx: &mut App) -> Entity<XyPadControl> {
+        self.build_with(None, cx)
+    }
+    fn build_with(self, mut window: Option<&mut Window>, cx: &mut App) -> Entity<XyPadControl> {
+        let x_path = self.axis_paths.0.clone().or_else(|| {
+            self.path
+                .as_ref()
+                .map(|p| SharedString::from(format!("{p}/x")))
+        });
+        let y_path = self.axis_paths.1.clone().or_else(|| {
+            self.path
+                .as_ref()
+                .map(|p| SharedString::from(format!("{p}/y")))
+        });
+        let pad = build(
+            "xy-pad",
+            Capabilities::SET_VALUE,
+            self.path.clone(),
+            self.name.clone(),
+            window.as_deref_mut(),
+            cx,
+            |identity, _, cx| {
+                let (x, y) = (self.x, self.y);
+                let (vx, vy) = self
+                    .value
+                    .unwrap_or_else(|| (x.default_value(), y.default_value()));
+                let trail = self.trail;
+                XyPadControl {
+                    identity,
+                    value: (x.constrain(vx), y.constrain(vy)),
+                    x,
+                    y,
+                    label: self.label,
+                    axis_labels: self.axis_labels,
+                    disabled: self.disabled,
+                    preview: None,
+                    drag: None,
+                    focus: cx.focus_handle(),
+                    size: self.size,
+                    grid: self.grid,
+                    modulation: self.modulation,
+                    ink: self.ink,
+                    trail,
+                    live: None,
+                    bounds: Rc::new(Cell::new(None)),
+                    axes: Vec::new(),
+                }
+            },
+        );
+        let mut axes = Vec::new();
+        for (axis, path) in [(XyAxis::X, x_path), (XyAxis::Y, y_path)] {
+            let Some(path) = path else { continue };
+            let control = cx.new(|_| XyAxisControl {
+                pad: pad.downgrade(),
+                axis,
+            });
+            let id = match window.as_deref_mut() {
+                Some(window) => {
+                    ActionBus::register(&path, &control, "xy-axis", AXIS_CAPABILITIES, window, cx)
+                }
+                None => ActionBus::reserve(&path, &control, cx),
+            };
+            axes.push(AxisEntry {
+                axis,
+                control,
+                id,
+                mounted: window.as_ref().map(|w| w.window_handle().window_id()),
+            });
+        }
+        pad.update(cx, |pad, _| pad.axes = axes);
+        pad
+    }
+}
+
+const AXIS_CAPABILITIES: Capabilities = Capabilities::SET_VALUE
+    .union(Capabilities::INCREMENT)
+    .union(Capabilities::DECREMENT);
+
+struct AxisEntry {
+    axis: XyAxis,
+    control: Entity<XyAxisControl>,
+    id: ControlId,
+    mounted: Option<gpui_kit::WindowId>,
+}
+
+// --- Pad ------------------------------------------------------------------------------
+
+/// A two-axis parameter control: drag the puck to set X and Y at once.
+///
+/// A press jumps the puck to the pointer and drags it; Shift drags fine (relative, a tenth
+/// as far) and skips grid snap. Arrow keys nudge (left/right X, up/down Y; Shift for fine
+/// steps): to the next grid line on a grid, else by each mapping's step. Double-click resets
+/// both axes to their mappings' defaults. A modulation region and a live marker with an
+/// optional trail draw over the pad; the marker repaints alone ([`XyLiveFeed`]). The element
+/// exposes a slider role whose value reads both axes (`Mix: X 25%, Y 70%`), and shows the
+/// shared focus ring for keyboard focus.
+///
+/// The host owns the values: listen for [`XyEvent::Changed`] and write back with
+/// [`XyPadControl::set_value`], which never emits.
+pub struct XyPadControl {
+    identity: Identity,
+    x: Rc<dyn ValueMapping>,
+    y: Rc<dyn ValueMapping>,
+    value: (f64, f64),
+    label: SharedString,
+    axis_labels: (SharedString, SharedString),
+    disabled: bool,
+    preview: Option<(f64, f64)>,
+    drag: Option<PadDrag>,
+    focus: FocusHandle,
+    size: (f32, f32),
+    grid: Option<XyGrid>,
+    modulation: Option<XyRange>,
+    ink: Option<Hsla>,
+    trail: usize,
+    live: Option<XyLiveFeed>,
+    /// The pad's painted bounds, for pointer hit-testing.
+    bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    axes: Vec<AxisEntry>,
+}
+
+#[derive(Clone, Copy)]
+struct PadDrag {
+    /// Travel at the anchor.
+    anchor: (f64, f64),
+    /// Pointer px at the anchor.
+    at: (f32, f32),
+    fine: bool,
+}
+
+impl Identified for XyPadControl {
+    fn identity_mut(&mut self) -> &mut Identity {
+        &mut self.identity
+    }
+    fn identity(&self) -> &Identity {
+        &self.identity
+    }
+}
+
+impl XyPadControl {
+    #[allow(clippy::new_ret_no_self)]
+    pub fn new() -> XyPadBuilder {
+        XyPadBuilder::default()
+    }
+    /// The committed `(x, y)`.
+    pub fn value(&self) -> (f64, f64) {
+        self.value
+    }
+    /// The shown `(x, y)`: the drag preview while dragging, else the committed value.
+    pub fn shown(&self) -> (f64, f64) {
+        self.preview.unwrap_or(self.value)
+    }
+    pub fn x_mapping(&self) -> &dyn ValueMapping {
+        &*self.x
+    }
+    pub fn y_mapping(&self) -> &dyn ValueMapping {
+        &*self.y
+    }
+    /// Each shown value as its mapping formats it.
+    pub fn formatted(&self) -> (String, String) {
+        let (x, y) = self.shown();
+        (self.x.format(x), self.y.format(y))
+    }
+    pub fn control_id(&self) -> Option<ControlId> {
+        self.identity.id
+    }
+    /// The bind target of one axis, if it has a path.
+    pub fn axis_id(&self, axis: XyAxis) -> Option<ControlId> {
+        self.axes.iter().find(|a| a.axis == axis).map(|a| a.id)
+    }
+    pub fn element_id(&self) -> ElementId {
+        self.identity.element()
+    }
+    pub fn size(&self) -> (f32, f32) {
+        self.size
+    }
+    pub fn grid(&self) -> Option<XyGrid> {
+        self.grid
+    }
+    pub fn modulation(&self) -> Option<XyRange> {
+        self.modulation
+    }
+    pub fn is_disabled(&self) -> bool {
+        self.disabled
+    }
+    /// Whether a drag is under way.
+    pub fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+    /// Host write: both values, without an event. Needs no window.
+    pub fn set_value(&mut self, x: f64, y: f64, cx: &mut Context<Self>) {
+        let next = (self.x.constrain(x), self.y.constrain(y));
+        if next != self.value {
+            self.value = next;
+            cx.notify();
+        }
+    }
+    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+        if disabled != self.disabled {
+            self.disabled = disabled;
+            if disabled {
+                self.drag = None;
+                self.preview = None;
+            }
+            cx.notify();
+        }
+    }
+    pub fn set_label(&mut self, label: impl Into<SharedString>, cx: &mut Context<Self>) {
+        let label = label.into();
+        if label != self.label {
+            self.label = label;
+            cx.notify();
+        }
+    }
+    /// Host write: the snap grid.
+    pub fn set_grid(&mut self, grid: Option<XyGrid>, cx: &mut Context<Self>) {
+        if grid != self.grid {
+            self.grid = grid;
+            cx.notify();
+        }
+    }
+    /// Host write: the modulation region, in value units.
+    pub fn set_modulation(&mut self, range: Option<XyRange>, cx: &mut Context<Self>) {
+        if range != self.modulation {
+            self.modulation = range;
+            cx.notify();
+        }
+    }
+    /// Host write: the puck's colour (`None`: the theme accent).
+    pub fn set_value_ink(&mut self, ink: Option<Hsla>, cx: &mut Context<Self>) {
+        if ink != self.ink {
+            self.ink = ink;
+            cx.notify();
+        }
+    }
+    /// The live-position overlay's feed, made on first use. Writes through it repaint only
+    /// the overlay. Needs no window.
+    pub fn live_feed(&mut self, cx: &mut Context<Self>) -> XyLiveFeed {
+        if let Some(feed) = &self.live {
+            return feed.clone();
+        }
+        let state = Rc::new(RefCell::new(LiveState {
+            at: None,
+            trail: VecDeque::with_capacity(self.trail),
+            cap: self.trail,
+        }));
+        let size = self.size;
+        let marker = cx.new(|_| XyLive {
+            state: state.clone(),
+            size,
+        });
+        let feed = XyLiveFeed {
+            state,
+            x: self.x.clone(),
+            y: self.y.clone(),
+            view: marker.entity_id(),
+            marker,
+        };
+        self.live = Some(feed.clone());
+        cx.notify();
+        feed
+    }
+    /// Host write: the live (post-modulation) position in value units, `None` to hide the
+    /// marker. Repaints only the overlay; for per-frame telemetry keep the
+    /// [`XyPadControl::live_feed`] and call `set` + `publish`. Needs no window.
+    pub fn set_live(&mut self, value: Option<(f64, f64)>, cx: &mut Context<Self>) {
+        if self.live.is_none() && value.is_none() {
+            return;
+        }
+        let feed = self.live_feed(cx);
+        feed.set(value);
+        feed.publish(cx);
+    }
+
+    /// Apply a typed action: constrain, store, emit when it changed.
+    fn apply_pair(&mut self, x: f64, y: f64, cx: &mut Context<Self>) -> Result<(), ActionError> {
+        enabled(self.disabled)?;
+        let next = (self.x.constrain(x), self.y.constrain(y));
+        self.preview = None;
+        if next != self.value {
+            self.value = next;
+            cx.emit(XyEvent::Changed {
+                x: next.0,
+                y: next.1,
+                source: self.identity.source(cx),
+            });
+        }
+        cx.notify();
+        Ok(())
+    }
+
+    fn apply_axis(
+        &mut self,
+        axis: XyAxis,
+        action: XyAxisAction,
+        cx: &mut Context<Self>,
+    ) -> Result<f64, ActionError> {
+        enabled(self.disabled)?;
+        let (map, current) = match axis {
+            XyAxis::X => (self.x.clone(), self.value.0),
+            XyAxis::Y => (self.y.clone(), self.value.1),
+        };
+        let next = match action {
+            XyAxisAction::Set(v) => v,
+            XyAxisAction::Increment => map.step_from(current, true, false),
+            XyAxisAction::Decrement => map.step_from(current, false, false),
+        };
+        let (x, y) = match axis {
+            XyAxis::X => (next, self.value.1),
+            XyAxis::Y => (self.value.0, next),
+        };
+        self.apply_pair(x, y, cx)?;
+        Ok(match axis {
+            XyAxis::X => self.value.0,
+            XyAxis::Y => self.value.1,
+        })
+    }
+
+    fn travel(&self, value: (f64, f64)) -> (f64, f64) {
+        (self.x.to_normal(value.0), self.y.to_normal(value.1))
+    }
+
+    fn value_at(&self, t: (f64, f64)) -> (f64, f64) {
+        (
+            self.x.constrain(self.x.value_at(t.0)),
+            self.y.constrain(self.y.value_at(t.1)),
+        )
+    }
+
+    /// `X 25%, Y 70%`.
+    fn value_text(&self, v: (f64, f64)) -> String {
+        format!(
+            "{} {}, {} {}",
+            self.axis_labels.0,
+            self.x.format(v.0),
+            self.axis_labels.1,
+            self.y.format(v.1)
+        )
+    }
+
+    fn accessible_label(&self, value: &str) -> String {
+        if self.label.is_empty() {
+            value.to_owned()
+        } else {
+            format!("{}: {value}", self.label)
+        }
+    }
+
+    /// Register reserved axis paths in the window the pad renders in.
+    fn mount_axes(&mut self, window: &Window, cx: &mut App) {
+        let here = window.window_handle().window_id();
+        for entry in &mut self.axes {
+            if entry.mounted == Some(here) {
+                continue;
+            }
+            entry.mounted = Some(here);
+            ActionBus::mount(
+                entry.id,
+                &entry.control,
+                "xy-axis",
+                AXIS_CAPABILITIES,
+                window,
+                cx,
+            );
+        }
+    }
+}
+
+impl Focusable for XyPadControl {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl EventEmitter<XyEvent> for XyPadControl {}
+
+impl Observe for XyPadControl {
+    type Snapshot = ControlSnapshot;
+    fn snapshot(&self, _: &App) -> ControlSnapshot {
+        ControlSnapshot {
+            value: Some(xy_payload(self.value.0, self.value.1)),
+            label: Some(self.accessible_label(&self.value_text(self.value)).into()),
+            disabled: Some(self.disabled),
+            ..ControlSnapshot::default()
+        }
+    }
+}
+
+impl Drive for XyPadControl {
+    type Action = XyAction;
+    type Output = Outcome;
+    fn decode(action: &Action) -> Result<XyAction, ActionError> {
+        match action.name.as_ref() {
+            names::SET_VALUE => decode_pair(action).map(|(x, y)| XyAction::Set(x, y)),
+            _ => Err(ActionError::Unsupported),
+        }
+    }
+    fn apply(
+        &mut self,
+        action: XyAction,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<Outcome, ActionError> {
+        let XyAction::Set(x, y) = action;
+        self.apply_pair(x, y, cx)?;
+        Ok(Outcome(xy_payload(self.value.0, self.value.1)))
+    }
+}
+
+// --- Axis bind target -------------------------------------------------------------------
+
+/// One axis of an [`XyPadControl`] as its own bind target: `set_value` (num), `increment`
+/// and `decrement`, applied to the pad (which emits [`XyEvent::Changed`] with the
+/// dispatch's source). Its snapshot is the axis's value with its formatted label.
+pub struct XyAxisControl {
+    pad: WeakEntity<XyPadControl>,
+    axis: XyAxis,
+}
+
+impl XyAxisControl {
+    pub fn axis(&self) -> XyAxis {
+        self.axis
+    }
+}
+
+impl Observe for XyAxisControl {
+    type Snapshot = ControlSnapshot;
+    fn snapshot(&self, cx: &App) -> ControlSnapshot {
+        let Some(pad) = self.pad.upgrade() else {
+            return ControlSnapshot::default();
+        };
+        let pad = pad.read(cx);
+        let (value, map, name) = match self.axis {
+            XyAxis::X => (pad.value.0, &pad.x, &pad.axis_labels.0),
+            XyAxis::Y => (pad.value.1, &pad.y, &pad.axis_labels.1),
+        };
+        let text = format!("{name} {}", map.format(value));
+        ControlSnapshot {
+            value: Some(Value::Num(value)),
+            label: Some(pad.accessible_label(&text).into()),
+            disabled: Some(pad.disabled),
+            ..ControlSnapshot::default()
+        }
+    }
+}
+
+impl Drive for XyAxisControl {
+    type Action = XyAxisAction;
+    type Output = Outcome;
+    fn decode(action: &Action) -> Result<XyAxisAction, ActionError> {
+        match action.name.as_ref() {
+            names::SET_VALUE => match action.payload {
+                Value::Num(v) if v.is_finite() => Ok(XyAxisAction::Set(v)),
+                _ => Err(ActionError::Invalid("expected a finite number")),
+            },
+            names::INCREMENT => Ok(XyAxisAction::Increment),
+            names::DECREMENT => Ok(XyAxisAction::Decrement),
+            _ => Err(ActionError::Unsupported),
+        }
+    }
+    fn apply(
+        &mut self,
+        action: XyAxisAction,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<Outcome, ActionError> {
+        let pad = self.pad.upgrade().ok_or(ActionError::UnknownTarget)?;
+        let axis = self.axis;
+        let value = pad.update(cx, |pad, cx| pad.apply_axis(axis, action, cx))?;
+        Ok(Outcome(Value::Num(value)))
+    }
+}
+
+// --- Live overlay ------------------------------------------------------------------------
+
+struct LiveState {
+    /// Travel of the live position.
+    at: Option<(f64, f64)>,
+    /// Earlier positions, oldest first, at most `cap`.
+    trail: VecDeque<(f64, f64)>,
+    cap: usize,
+}
+
+impl LiveState {
+    fn set(&mut self, at: Option<(f64, f64)>) {
+        if self.cap > 0
+            && let Some(prev) = self.at
+            && at != Some(prev)
+        {
+            if self.trail.len() >= self.cap {
+                self.trail.pop_front();
+            }
+            self.trail.push_back(prev);
+        }
+        if at.is_none() {
+            self.trail.clear();
+        }
+        self.at = at;
+    }
+}
+
+/// The host's handle for a pad's live-position overlay: set the effective (modulated)
+/// position and publish, and only the overlay repaints (no pad or parent render). Get it
+/// with [`XyPadControl::live_feed`].
+#[derive(Clone)]
+pub struct XyLiveFeed {
+    state: Rc<RefCell<LiveState>>,
+    x: Rc<dyn ValueMapping>,
+    y: Rc<dyn ValueMapping>,
+    view: gpui_kit::EntityId,
+    marker: Entity<XyLive>,
+}
+
+impl XyLiveFeed {
+    /// Set the live position in value units (`None` hides the marker and clears the
+    /// trail). With a trail, the previous position joins it.
+    pub fn set(&self, value: Option<(f64, f64)>) {
+        let at = value
+            .filter(|(x, y)| x.is_finite() && y.is_finite())
+            .map(|(x, y)| (self.x.to_normal(x), self.y.to_normal(y)));
+        self.state.borrow_mut().set(at);
+    }
+    /// The marker's travel now.
+    pub fn travel(&self) -> Option<(f64, f64)> {
+        self.state.borrow().at
+    }
+    /// The trail's travel, oldest first.
+    pub fn trail(&self) -> Vec<(f64, f64)> {
+        self.state.borrow().trail.iter().copied().collect()
+    }
+    /// Forget the trail (the marker stays).
+    pub fn clear_trail(&self) {
+        self.state.borrow_mut().trail.clear();
+    }
+    /// Repaint the overlay, and only the overlay.
+    pub fn publish(&self, cx: &mut App) {
+        cx.notify(self.view);
+    }
+}
+
+/// The live overlay view: the trail's fading dots and the live marker.
+struct XyLive {
+    state: Rc<RefCell<LiveState>>,
+    size: (f32, f32),
+}
+
+impl Render for XyLive {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let s = surfaces(cx);
+        let (dot, halo) = (hsla(s.text), hsla(s.body));
+        let state = self.state.clone();
+        let size = self.size;
+        canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                let state = state.borrow();
+                let origin = bounds.origin;
+                let n = state.trail.len();
+                for (i, t) in state.trail.iter().enumerate() {
+                    let (x, y) = pad_point(*t, size);
+                    let alpha = 0.15 + 0.5 * (i + 1) as f32 / (n + 1) as f32;
+                    window.paint_quad(
+                        gpui_kit::fill(
+                            Bounds::centered_at(
+                                point(origin.x + px(x), origin.y + px(y)),
+                                gpui_kit::size(px(4.0), px(4.0)),
+                            ),
+                            dot.opacity(alpha),
+                        )
+                        .corner_radii(px(2.0)),
+                    );
+                }
+                let Some(t) = state.at else { return };
+                let (x, y) = pad_point(t, size);
+                let at = point(origin.x + px(x), origin.y + px(y));
+                for (r, color) in [(5.0, halo), (4.0, dot)] {
+                    window.paint_quad(
+                        gpui_kit::fill(
+                            Bounds::centered_at(at, gpui_kit::size(px(r * 2.0), px(r * 2.0))),
+                            color,
+                        )
+                        .corner_radii(px(r)),
+                    );
+                }
+            },
+        )
+        .w(px(size.0))
+        .h(px(size.1))
+    }
+}
+
+// --- Rendering ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy)]
+struct PadColors {
+    border: Hsla,
+    grid: Hsla,
+    axis: Hsla,
+    puck: Hsla,
+    halo: Hsla,
+    region: Hsla,
+}
+
+/// The pad frame's corner radius and border width, in px.
+const FRAME_RADIUS: f32 = 4.0;
+const FRAME_BORDER: f32 = 1.0;
+
+/// The span `(start, end)` along a 1 px line at `pos` across a pad `extent` wide (the line
+/// runs `length` px) that stays inside a frame of corner `radius` and `border` width.
+pub fn line_span(pos: f32, extent: f32, length: f32, radius: f32, border: f32) -> (f32, f32) {
+    // The inner edge of the frame is a rounded rect inset by the border.
+    let r = (radius - border).max(0.0);
+    let lo = border;
+    let hi = extent - border;
+    if pos + 1.0 <= lo || pos >= hi {
+        return (0.0, 0.0);
+    }
+    // Distance into the corner zone from the nearer side, using the line's inner edge.
+    let from_side = if pos < lo + r {
+        (lo + r) - (pos + 1.0).min(lo + r)
+    } else if pos + 1.0 > hi - r {
+        (pos.max(hi - r)) - (hi - r)
+    } else {
+        0.0
+    };
+    let inset = if from_side > 0.0 {
+        r - (r * r - from_side * from_side).max(0.0).sqrt()
+    } else {
+        0.0
+    };
+    (border + inset, length - border - inset)
+}
+
+fn paint_pad(
+    bounds: Bounds<Pixels>,
+    puck: (f64, f64),
+    grid: Option<XyGrid>,
+    region: Option<((f64, f64), (f64, f64))>,
+    colors: PadColors,
+    window: &mut Window,
+) {
+    let size = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+    let o = bounds.origin;
+    let line = |x0: f32, y0: f32, w: f32, h: f32, c: Hsla, window: &mut Window| {
+        window.paint_quad(gpui_kit::fill(
+            Bounds::new(
+                point(o.x + px(x0), o.y + px(y0)),
+                gpui_kit::size(px(w), px(h)),
+            ),
+            c,
+        ));
+    };
+    // Lines stop at the frame: inside its border, and short of its rounded corners.
+    let vline = |x: f32, c: Hsla, window: &mut Window| {
+        let (a, b) = line_span(x, size.0, size.1, FRAME_RADIUS, FRAME_BORDER);
+        if b > a {
+            line(x, a, 1.0, b - a, c, window);
+        }
+    };
+    let hline = |y: f32, c: Hsla, window: &mut Window| {
+        let (a, b) = line_span(y, size.1, size.0, FRAME_RADIUS, FRAME_BORDER);
+        if b > a {
+            line(a, y, b - a, 1.0, c, window);
+        }
+    };
+    if let Some(g) = grid {
+        for i in 1..g.columns {
+            let x = (size.0 * i as f32 / g.columns as f32).round();
+            vline(x, colors.grid, window);
+        }
+        for i in 1..g.rows {
+            let y = (size.1 * i as f32 / g.rows as f32).round();
+            hline(y, colors.grid, window);
+        }
+    }
+    if let Some(((x0, x1), (y0, y1))) = region {
+        let (ax, ay) = pad_point((x0.min(x1), y0.max(y1)), size);
+        let (bx, by) = pad_point((x0.max(x1), y0.min(y1)), size);
+        window.paint_quad(
+            gpui_kit::fill(
+                Bounds::new(
+                    point(o.x + px(ax), o.y + px(ay)),
+                    gpui_kit::size(px((bx - ax).max(1.0)), px((by - ay).max(1.0))),
+                ),
+                colors.region.opacity(0.18),
+            )
+            .border_widths(px(1.0))
+            .border_color(colors.region.opacity(0.6)),
+        );
+    }
+    // The frame, painted here so the pad's travel spans its whole box.
+    window.paint_quad(gpui_kit::quad(
+        bounds,
+        px(4.0),
+        gpui_kit::transparent_black(),
+        px(1.0),
+        colors.border,
+        gpui_kit::BorderStyle::default(),
+    ));
+    let (x, y) = pad_point(puck, size);
+    // Crosshair through the puck.
+    vline(x.round(), colors.axis, window);
+    hline(y.round(), colors.axis, window);
+    let at = point(o.x + px(x), o.y + px(y));
+    for (r, c) in [(8.0, colors.halo), (6.0, colors.puck)] {
+        window.paint_quad(
+            gpui_kit::fill(
+                Bounds::centered_at(at, gpui_kit::size(px(r * 2.0), px(r * 2.0))),
+                c,
+            )
+            .corner_radii(px(r)),
+        );
+    }
+}
+
+impl Render for XyPadControl {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        mount(self, window, cx);
+        if !self.axes.is_empty() {
+            self.mount_axes(window, cx);
+        }
+        let theme = GuiraffeTheme::global(cx);
+        let s = theme.surfaces();
+        let primary = theme.primary_color().to_hsla();
+        let ring = theme
+            .state(StateKind::FocusRing, Variant::Default, None)
+            .border;
+        let off = theme.state(StateKind::Disabled, Variant::Default, None);
+        let colors = PadColors {
+            border: hsla(s.border),
+            grid: hsla(s.dimmed).opacity(0.3),
+            axis: hsla(s.dimmed).opacity(0.35),
+            puck: if self.disabled {
+                hsla(off.foreground)
+            } else {
+                self.ink.unwrap_or(primary)
+            },
+            halo: hsla(s.body),
+            region: primary,
+        };
+        let shown = self.shown();
+        let puck = self.travel(shown);
+        let region = self.modulation.map(|r| {
+            (
+                (self.x.to_normal(r.x.0), self.x.to_normal(r.x.1)),
+                (self.y.to_normal(r.y.0), self.y.to_normal(r.y.1)),
+            )
+        });
+        let grid = self.grid;
+        let text = SharedString::from(self.value_text(shown));
+        let label = SharedString::from(self.accessible_label(&text));
+        let this = cx.weak_entity();
+        let (down, keys, watch) = (this.clone(), this.clone(), this);
+        let bounds = self.bounds.clone();
+        let dragging = self.drag.is_some();
+        let live = self.live.as_ref().map(|l| l.marker.clone());
+        let radius = px(FRAME_RADIUS);
+        let ring_on = guiraffe_core::ring_visible(&self.focus, window);
+        let root = div()
+            .id(self.identity.element())
+            .track_focus(&self.focus)
+            .role(Role::Slider)
+            .aria_label(label)
+            .aria_value(text)
+            .w(px(self.size.0))
+            .h(px(self.size.1))
+            .rounded(radius)
+            .bg(hsla(s.sunken))
+            .when(self.disabled, |el| el.cursor_not_allowed())
+            .when(!self.disabled, |el| el.cursor_crosshair())
+            .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, window, cx| {
+                pad_down(&down, e, window, cx);
+            })
+            .on_key_down(move |e: &KeyDownEvent, window, cx| {
+                pad_key(&keys, e, window, cx);
+            })
+            .child(
+                canvas(
+                    move |b, _, _| bounds.set(Some(b)),
+                    move |b, _, window, _| paint_pad(b, puck, grid, region, colors, window),
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+            )
+            .when_some(live, |el, live| {
+                el.child(div().absolute().top_0().left_0().child(live))
+            })
+            .when(dragging, |el| {
+                // While dragging, follow the pointer anywhere in the window.
+                el.child(
+                    canvas(
+                        |_, _, _| (),
+                        move |_, _, window, _| {
+                            let moves = watch.clone();
+                            window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+                                if phase == DispatchPhase::Bubble {
+                                    pad_move(&moves, e, cx);
+                                }
+                            });
+                            let ups = watch.clone();
+                            window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
+                                if phase == DispatchPhase::Bubble && e.button == MouseButton::Left {
+                                    pad_release(&ups, window, cx);
+                                }
+                            });
+                        },
+                    )
+                    .absolute()
+                    .size_0(),
+                )
+            });
+        guiraffe_core::focus_ring(root, ring_on, radius, ring)
+    }
+}
+
+/// Route a committed position as a bus client would send it: a drag commit as a one-action
+/// `dispatch_batch` (one undo step), anything else as a plain dispatch.
+fn commit(
+    this: &WeakEntity<XyPadControl>,
+    value: (f64, f64),
+    source: Source,
+    batch: bool,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let action = action(names::SET_VALUE, xy_payload(value.0, value.1));
+    let Some(entity) = this.upgrade() else { return };
+    match entity.read(cx).identity.id {
+        Some(id) if batch => {
+            let _ =
+                ActionBus::dispatch_batch(id, std::slice::from_ref(&action), source, window, cx);
+        }
+        _ => {
+            let _ = route(this, action, source, window, cx);
+        }
+    }
+}
+
+fn local(bounds: Option<Bounds<Pixels>>, p: gpui_kit::Point<Pixels>) -> (f32, f32) {
+    match bounds {
+        Some(b) => (f32::from(p.x - b.origin.x), f32::from(p.y - b.origin.y)),
+        None => (f32::from(p.x), f32::from(p.y)),
+    }
+}
+
+fn pad_down(
+    this: &WeakEntity<XyPadControl>,
+    e: &MouseDownEvent,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Some(entity) = this.upgrade() else { return };
+    if entity.read(cx).disabled {
+        return;
+    }
+    if e.click_count >= 2 {
+        let pad = entity.read(cx);
+        let default = (pad.x.default_value(), pad.y.default_value());
+        entity.update(cx, |pad, cx| {
+            pad.drag = None;
+            pad.preview = None;
+            cx.notify();
+        });
+        commit(this, default, Source::Pointer, false, window, cx);
+        return;
+    }
+    entity.update(cx, |pad, cx| {
+        window.focus(&pad.focus, cx);
+        let at = local(pad.bounds.get(), e.position);
+        let fine = e.modifiers.shift;
+        let anchor = if fine {
+            // Fine: relative from where the puck is.
+            pad.travel(pad.value)
+        } else {
+            let t = pad_travel_at(at.0, at.1, pad.size);
+            match pad.grid {
+                Some(g) => g.snap(t),
+                None => t,
+            }
+        };
+        pad.drag = Some(PadDrag { anchor, at, fine });
+        pad.preview = Some(pad.value_at(anchor));
+        cx.notify();
+    });
+}
+
+fn pad_move(this: &WeakEntity<XyPadControl>, e: &MouseMoveEvent, cx: &mut App) {
+    let Some(entity) = this.upgrade() else { return };
+    entity.update(cx, |pad, cx| {
+        let Some(mut drag) = pad.drag else { return };
+        let at = local(pad.bounds.get(), e.position);
+        let fine = e.modifiers.shift;
+        if fine != drag.fine {
+            // Re-anchor where the puck is, so toggling Shift never jumps it.
+            let shown = pad.shown();
+            drag = PadDrag {
+                anchor: pad.travel(shown),
+                at,
+                fine,
+            };
+            pad.drag = Some(drag);
+        }
+        let t = pad_drag_travel(
+            drag.anchor,
+            (at.0 - drag.at.0, at.1 - drag.at.1),
+            pad.size,
+            fine,
+            pad.grid,
+        );
+        let preview = pad.value_at(t);
+        if pad.preview != Some(preview) {
+            pad.preview = Some(preview);
+            cx.notify();
+        }
+    });
+}
+
+/// End a drag: commit the previewed position as one batch (one undo step).
+fn pad_release(this: &WeakEntity<XyPadControl>, window: &mut Window, cx: &mut App) {
+    let Some(entity) = this.upgrade() else { return };
+    let preview = entity.update(cx, |pad, cx| {
+        pad.drag = None;
+        cx.notify();
+        pad.preview
+    });
+    if let Some(value) = preview {
+        commit(this, value, Source::Pointer, true, window, cx);
+    }
+    // A vetoed commit leaves the committed value shown.
+    entity.update(cx, |pad, cx| {
+        if pad.preview.take().is_some() {
+            cx.notify();
+        }
+    });
+}
+
+/// Arrow keys nudge (Shift: fine): left/right X, up/down Y.
+fn pad_key(this: &WeakEntity<XyPadControl>, e: &KeyDownEvent, window: &mut Window, cx: &mut App) {
+    let Some(entity) = this.upgrade() else { return };
+    let (axis, up) = match e.keystroke.key.as_str() {
+        "right" => (XyAxis::X, true),
+        "left" => (XyAxis::X, false),
+        "up" => (XyAxis::Y, true),
+        "down" => (XyAxis::Y, false),
+        _ => return,
+    };
+    let fine = e.keystroke.modifiers.shift;
+    let target = {
+        let pad = entity.read(cx);
+        let (map, value, divisions) = match axis {
+            XyAxis::X => (&pad.x, pad.value.0, pad.grid.map(|g| g.columns)),
+            XyAxis::Y => (&pad.y, pad.value.1, pad.grid.map(|g| g.rows)),
+        };
+        let next = match divisions {
+            Some(n) => map.value_at(grid_nudge(map.to_normal(value), n, up, fine)),
+            None => map.step_from(value, up, fine),
+        };
+        match axis {
+            XyAxis::X => (next, pad.value.1),
+            XyAxis::Y => (pad.value.0, next),
+        }
+    };
+    commit(this, target, Source::Keyboard, false, window, cx);
+    cx.stop_propagation();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn travel_maps_pixels_with_y_up() {
+        assert_eq!(pad_travel_at(0.0, 0.0, (100.0, 50.0)), (0.0, 1.0));
+        assert_eq!(pad_travel_at(100.0, 50.0, (100.0, 50.0)), (1.0, 0.0));
+        assert_eq!(pad_travel_at(25.0, 25.0, (100.0, 50.0)), (0.25, 0.5));
+        assert_eq!(pad_travel_at(-10.0, 999.0, (100.0, 50.0)), (0.0, 0.0));
+        assert_eq!(pad_point((0.25, 0.5), (100.0, 50.0)), (25.0, 25.0));
+    }
+
+    #[test]
+    fn lines_stop_at_the_frame() {
+        assert_eq!(line_span(50.0, 100.0, 80.0, 4.0, 1.0), (1.0, 79.0));
+        let (a, b) = line_span(1.0, 100.0, 80.0, 4.0, 1.0);
+        assert!(a > 1.5 && b < 78.5, "a corner shortens the line: {a} {b}");
+        assert_eq!(
+            line_span(0.0, 100.0, 80.0, 4.0, 1.0),
+            (0.0, 0.0),
+            "on the border"
+        );
+        assert_eq!(line_span(99.0, 100.0, 80.0, 4.0, 1.0), (0.0, 0.0));
+    }
+
+    #[test]
+    fn grid_snaps_to_lines() {
+        let g = XyGrid::new(4, 2);
+        assert_eq!(g.snap((0.3, 0.3)), (0.25, 0.5));
+        assert_eq!(g.snap((0.9, 0.1)), (1.0, 0.0));
+        assert_eq!(snap_travel(0.4, 0), 0.4);
+    }
+
+    #[test]
+    fn drags_are_relative_fine_and_snapped() {
+        let size = (200.0, 100.0);
+        let t = pad_drag_travel((0.5, 0.5), (50.0, 25.0), size, false, None);
+        assert!((t.0 - 0.75).abs() < 1e-9 && (t.1 - 0.25).abs() < 1e-9);
+        let fine = pad_drag_travel((0.5, 0.5), (50.0, 25.0), size, true, None);
+        assert!((fine.0 - 0.525).abs() < 1e-9 && (fine.1 - 0.475).abs() < 1e-9);
+        let snapped = pad_drag_travel(
+            (0.5, 0.5),
+            (30.0, 0.0),
+            size,
+            false,
+            Some(XyGrid::new(4, 4)),
+        );
+        assert_eq!(snapped, (0.75, 0.5));
+        let unsnapped =
+            pad_drag_travel((0.5, 0.5), (30.0, 0.0), size, true, Some(XyGrid::new(4, 4)));
+        assert!(unsnapped.0 > 0.5 && unsnapped.0 < 0.75, "fine skips snap");
+        assert_eq!(
+            pad_drag_travel((0.9, 0.1), (999.0, 999.0), size, false, None),
+            (1.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn nudges_step_to_grid_lines() {
+        assert_eq!(grid_nudge(0.5, 4, true, false), 0.75);
+        assert_eq!(grid_nudge(0.5, 4, false, false), 0.25);
+        assert_eq!(grid_nudge(0.3, 4, true, false), 0.5);
+        assert_eq!(grid_nudge(0.3, 4, false, false), 0.25);
+        assert_eq!(grid_nudge(1.0, 4, true, false), 1.0);
+        assert!((grid_nudge(0.5, 4, true, true) - 0.525).abs() < 1e-9);
+    }
+
+    #[test]
+    fn payloads_decode_pairs_only() {
+        let ok = Action {
+            name: names::SET_VALUE.into(),
+            payload: xy_payload(1.0, 2.0),
+        };
+        assert_eq!(decode_pair(&ok), Ok((1.0, 2.0)));
+        let bad = Action {
+            name: names::SET_VALUE.into(),
+            payload: Value::Num(1.0),
+        };
+        assert!(decode_pair(&bad).is_err());
+        let nan = Action {
+            name: names::SET_VALUE.into(),
+            payload: xy_payload(f64::NAN, 2.0),
+        };
+        assert!(decode_pair(&nan).is_err());
+    }
+
+    #[test]
+    fn the_trail_is_bounded_and_clears_on_hide() {
+        let mut s = LiveState {
+            at: None,
+            trail: VecDeque::new(),
+            cap: 2,
+        };
+        for t in [0.1, 0.2, 0.3, 0.4] {
+            s.set(Some((t, t)));
+        }
+        assert_eq!(s.trail, [(0.2, 0.2), (0.3, 0.3)]);
+        s.set(Some((0.4, 0.4)));
+        assert_eq!(s.trail.len(), 2, "an unchanged position adds nothing");
+        s.set(None);
+        assert!(s.trail.is_empty() && s.at.is_none());
+    }
+}

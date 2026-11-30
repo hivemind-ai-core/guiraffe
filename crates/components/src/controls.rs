@@ -1414,6 +1414,9 @@ pub use cycle::*;
 mod knob;
 pub use knob::*;
 
+mod xypad;
+pub use xypad::*;
+
 // --- Text input -----------------------------------------------------------------
 
 /// Emitted when a [`TextInputControl`] value changes.

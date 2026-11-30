@@ -3145,6 +3145,8 @@ const PROTOCOL_CONTROLS: &[&str] = &[
     "components::MenuControl",
     "components::KnobControl",
     "components::NumberFieldControl",
+    "components::XyPadControl",
+    "components::XyAxisControl",
 ];
 
 fn covered(surface: &str) -> bool {
