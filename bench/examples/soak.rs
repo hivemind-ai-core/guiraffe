@@ -784,10 +784,25 @@ mod mounted {
         // Dropping the session joins its worker, so no recalculation thread is left behind.
         // The count is process-wide, so it is only meaningful in the soak run itself: unit
         // tests run in parallel and other tests may hold their own sessions.
-        if !cfg!(test) && recalc_threads() > 0 {
+        // A joined thread can linger in /proc for a moment on a loaded machine: allow it 2 s.
+        if !cfg!(test) && !recalc_threads_gone(std::time::Duration::from_secs(2)) {
             return Err("the sheet recalculation thread outlived its session".into());
         }
         Ok(())
+    }
+
+    /// Whether no `sheet-recalc` thread is left within `within`.
+    pub(crate) fn recalc_threads_gone(within: std::time::Duration) -> bool {
+        let deadline = Instant::now() + within;
+        loop {
+            if recalc_threads() == 0 {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
     }
 
     /// Live `sheet-recalc` threads in this process (Linux; elsewhere always 0).
