@@ -141,7 +141,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "XyPad",
             summary: "Two-axis puck control: grid snap, Shift for fine, double-click reset, arrow nudges, per-axis bind targets, modulation region and live trail.",
-            covers: &["XyPadControl", "XyAxisControl"],
+            covers: &["XyPadControl"],
             demo: xy_pad_demo,
         },
         Entry {

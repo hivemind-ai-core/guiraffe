@@ -922,7 +922,7 @@ const FRAME_BORDER: f32 = 1.0;
 
 /// The span `(start, end)` along a 1 px line at `pos` across a pad `extent` wide (the line
 /// runs `length` px) that stays inside a frame of corner `radius` and `border` width.
-pub fn line_span(pos: f32, extent: f32, length: f32, radius: f32, border: f32) -> (f32, f32) {
+fn line_span(pos: f32, extent: f32, length: f32, radius: f32, border: f32) -> (f32, f32) {
     // The inner edge of the frame is a rounded rect inset by the border.
     let r = (radius - border).max(0.0);
     let lo = border;
