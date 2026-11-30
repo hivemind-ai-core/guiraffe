@@ -865,6 +865,34 @@ impl<const P: bool> TreeView<P> {
         }
     }
 
+    /// Left/Right while a filter is set: fold or unfold the cursor's branch (the projection
+    /// is rescanned without revealing, so a folded branch hides its matches and stays listed
+    /// as their path) or move to its parent or first listed child.
+    fn fold_filtered(&mut self, direction: Navigation, cx: &mut Context<Self>) {
+        let Some(id) = self.model.cursor() else {
+            return;
+        };
+        let expanded = self.model.expanded(id);
+        let toggles = match direction {
+            Navigation::Left => expanded,
+            Navigation::Right => !expanded && self.source.children(id) != Children::Ready(&[]),
+            _ => false,
+        };
+        if toggles {
+            self.set_expanded(id, !expanded, cx);
+            return;
+        }
+        let Some(filter) = &self.filter else {
+            return;
+        };
+        let ranks = &filter.ranks;
+        self.model
+            .navigate_shown(direction, self.source.as_ref(), |rank| {
+                ranks.binary_search(&rank).is_ok()
+            });
+        cx.notify();
+    }
+
     fn clamp_scroll(&mut self) {
         self.scroll = self.scroll.clamp(
             0.,
@@ -968,7 +996,11 @@ impl<const P: bool> TreeView<P> {
                     Navigation::Down => current.map_or(0, |i| i.saturating_add(1)),
                     Navigation::Home => 0,
                     Navigation::End => self.row_count().saturating_sub(1),
-                    _ => return,
+                    Navigation::Left | Navigation::Right => {
+                        self.fold_filtered(direction, cx);
+                        cx.stop_propagation();
+                        return;
+                    }
                 }
                 .min(self.row_count().saturating_sub(1));
                 if let Some(row) = self.model_rank(next).and_then(|rank| self.model.row(rank)) {
