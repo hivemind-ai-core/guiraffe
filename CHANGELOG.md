@@ -4,6 +4,15 @@
 
 ### Added
 
+- Timeline snap bypass and selection modifiers (#213, #215). `TracksView` clip moves, trims
+  and empty double-clicks skip the snap grid while Shift is held, read live on each pointer
+  move (`set_snap_bypass(SnapBypass)`, the `CurveView` setting; keyboard nudges always snap);
+  `TracksView::drag_preview_action` reads the pending drag edit. In `TracksView` and
+  `DopeSheet` a click selects one item, Ctrl/Cmd-click toggles one and Shift-click extends a
+  range from the anchor (the last plain or toggle click): clips starting between the two
+  clips' starts on the tracks between them (`TracksModel::clip_range`), or keys in the time
+  range on the rows between (`DopeModel::extend_select`). `DopeSheet::set_offset` scrolls the
+  rows for host pans.
 - One `SegmentedControl` for tab rows, segmented controls and single-select chips (#235),
   styled by `SegmentedStyle`: plain public fields (`look`, `indicator`, `role`, `activation`,
   `orientation`, `overflow`, `size`, `full_width`, `closable`, `focus`, `strip_width`,
@@ -142,6 +151,13 @@
   `takes_selected_color`); semantic variants keep their colour. Unset, nothing changes.
 
 ### Changed
+
+- `DopeModifiers::add_select` is replaced by `toggle_select` (Ctrl or Cmd by default) and
+  `extend_select` (Shift by default) (#215): `add_select: GestureModifier::Command` becomes
+  `toggle_select: GestureModifier::Command` (now the default, so the override can go). A
+  Shift-click in `TracksView` and `DopeSheet` now extends a range instead of toggling.
+  `DopeSheet::press_with(row, x, add: bool, cx)` takes a `SelectMode` (`Replace`, `Toggle`,
+  `Extend`): `false` becomes `SelectMode::Replace`, `true` becomes `SelectMode::Toggle`.
 
 - `Tabs`, `TabsControl` and the index-based `SegmentedControl` API are replaced by the one
   `SegmentedControl` (#235); there are no deprecated aliases. `ChipGroup` is multi-select

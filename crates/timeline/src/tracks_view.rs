@@ -92,7 +92,8 @@ pub enum TracksEvent {
         track: TrackId,
         /// The row's display position.
         row: usize,
-        /// The time under the pointer, snapped like a clip edit.
+        /// The time under the pointer, snapped like a clip edit (raw while the snap bypass,
+        /// Shift by default, is held at the click).
         time: f64,
         source: Source,
     },
@@ -438,6 +439,12 @@ pub struct TracksView {
     selection_style: Option<SelectionStyle>,
     /// Vertical scroll of the rows, in pixels.
     scroll_y: f32,
+    /// The modifier that turns the snap grid off during a clip drag (Shift by default).
+    snap_bypass: crate::SnapBypass,
+    /// Whether the bypass is held, as of the last pointer event.
+    bypassing: bool,
+    /// The clip a Shift-click range extends from: the last plain or toggle click.
+    anchor: Option<ClipRef>,
     /// The time scrollbar under the body, when shown.
     time_bar: Option<ScrollbarState>,
     /// The row scrollbar right of the body, when shown.
@@ -579,6 +586,9 @@ impl TracksView {
                 capture: None,
                 selection_style: None,
                 scroll_y: 0.0,
+                snap_bypass: crate::SnapBypass::Shift,
+                bypassing: false,
+                anchor: None,
                 time_bar: None,
                 row_bar: None,
                 time_extent: None,
@@ -1235,6 +1245,25 @@ impl TracksView {
         self.snap = grid.filter(|g| g.is_finite() && *g > 0.0);
     }
 
+    /// Choose the modifier that turns snapping off while a clip move or trim drag runs
+    /// (read live on each pointer move) and for an empty double-click (read at the click).
+    /// Shift by default; [`crate::SnapBypass::Never`] always snaps. Keyboard nudges always snap.
+    pub fn set_snap_bypass(&mut self, bypass: crate::SnapBypass) {
+        self.snap_bypass = bypass;
+        if bypass == crate::SnapBypass::Never {
+            self.bypassing = false;
+        }
+    }
+
+    pub fn snap_bypass(&self) -> crate::SnapBypass {
+        self.snap_bypass
+    }
+
+    /// A pointer edit's time: snapped unless the bypass is held (then the raw time).
+    fn pointer_snapped(&self, t: f64) -> f64 {
+        if self.bypassing { t } else { self.snapped(t) }
+    }
+
     fn snapped(&self, t: f64) -> f64 {
         match self.snap {
             Some(g) => (t / g).round() * g,
@@ -1253,7 +1282,11 @@ impl TracksView {
     /// Begin a drag at body-local pixel `x` on `track`, selecting the clip under it.
     /// Returns whether a clip was grabbed.
     pub fn press(&mut self, track: usize, x: f64, cx: &mut Context<Self>) -> bool {
+        self.bypassing = false;
         if let Some(select) = self.press_item(track, x, cx) {
+            if let TracksAction::Select(at) = select {
+                self.anchor = at;
+            }
             self.perform(select, cx).ok();
         }
         self.drag.is_some()
@@ -1380,7 +1413,7 @@ impl TracksView {
                 let t = self.surface.axis.t(x);
                 match grab {
                     Grab::Move { grab_dt } => {
-                        let start = self.snapped(t - grab_dt);
+                        let start = self.pointer_snapped(t - grab_dt);
                         match across.filter(|_| self.cross_track) {
                             Some((y, copy)) => {
                                 let model = self.model(cx);
@@ -1406,7 +1439,7 @@ impl TracksView {
                     Grab::Trim(edge) => TracksAction::TrimClip {
                         clip,
                         edge,
-                        time: self.snapped(t),
+                        time: self.pointer_snapped(t),
                     },
                 }
             }
@@ -1468,8 +1501,14 @@ impl TracksView {
     /// End the drag, taking the action to commit.
     fn take_commit(&mut self) -> Option<TracksAction> {
         self.drag = None;
+        self.bypassing = false;
         self.refused = None;
         self.preview.take()
+    }
+
+    /// The edit the active drag previews (what releasing commits), if any.
+    pub fn drag_preview_action(&self) -> Option<&TracksAction> {
+        self.preview.as_ref()
     }
 
     /// Drop an active drag without committing it.
@@ -1898,7 +1937,10 @@ impl TracksView {
                 cx.notify();
                 return (None, false);
             }
-            let additive = e.modifiers.shift || e.modifiers.control || e.modifiers.platform;
+            this.bypassing = this.snap_bypass.held(&e.modifiers);
+            let toggle = e.modifiers.control || e.modifiers.platform;
+            let extend = e.modifiers.shift && !toggle;
+            let additive = toggle || e.modifiers.shift;
             let row = this.layout.row_at(content);
             let hit = row.and_then(|i| {
                 let r = this.model(cx).row(i)?;
@@ -1907,6 +1949,21 @@ impl TracksView {
             let previous = this.drag;
             this.cancel_drag();
             let select = match (row, hit) {
+                (Some(_), Some(at)) if extend => {
+                    let model = this.model(cx);
+                    let anchor = this.anchor.or(model.selection);
+                    let clips = match anchor {
+                        Some(anchor) => model.clip_range(anchor, at),
+                        None => Vec::new(),
+                    };
+                    if clips.is_empty() {
+                        this.anchor = Some(at);
+                        Some(TracksAction::Select(Some(at)))
+                    } else {
+                        this.anchor = anchor;
+                        Some(TracksAction::SelectMany(clips.into()))
+                    }
+                }
                 (Some(_), Some(at)) if additive => {
                     let model = this.model(cx);
                     let mut clips: Vec<_> =
@@ -1914,12 +1971,16 @@ impl TracksView {
                     if !model.is_selected(at) {
                         clips.insert(0, at);
                     }
+                    this.anchor = Some(at);
                     Some(TracksAction::SelectMany(clips.into()))
                 }
-                (Some(row), Some(_)) => this.press_item(row, x, cx),
+                (Some(row), Some(at)) => {
+                    this.anchor = Some(at);
+                    this.press_item(row, x, cx)
+                }
                 (Some(row), None) if e.click_count == 2 && this.editable => {
                     if let Some(track) = this.model(cx).row(row).map(|r| r.id) {
-                        let time = this.snapped(this.surface.axis.t(x)).max(0.0);
+                        let time = this.pointer_snapped(this.surface.axis.t(x)).max(0.0);
                         cx.emit(TracksEvent::EmptyDoubleClick {
                             track,
                             row,
@@ -1987,6 +2048,7 @@ impl TracksView {
                 cx.notify();
             } else if e.pressed_button == Some(MouseButton::Left) && this.drag.is_some() {
                 let copy = e.modifiers.alt || e.modifiers.control;
+                this.bypassing = this.snap_bypass.held(&e.modifiers);
                 let content = y + this.scroll_y;
                 if this.drag_preview_at(x, content, Some((content, copy)), cx) {
                     cx.notify();

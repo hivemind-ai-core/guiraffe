@@ -7,7 +7,7 @@ mod frame;
 mod input;
 #[path = "dope_sheet_orient.rs"]
 mod orient;
-pub use input::{DopeCommand, DopeKeyMap, DopeModifiers, GestureModifier, KeyChord};
+pub use input::{DopeCommand, DopeKeyMap, DopeModifiers, GestureModifier, KeyChord, SelectMode};
 #[path = "dope_sheet_strip.rs"]
 mod strip;
 use crate::plot::append_diamond;
@@ -285,6 +285,8 @@ pub struct DopeSheet {
     /// Shade time outside the host's time bounds.
     shade_out_of_bounds: bool,
     offset: f64,
+    /// The key a Shift-click range extends from: `(channel index, time bits)`.
+    select_anchor: Option<(usize, u64)>,
     editable: bool,
     focusable: Option<bool>,
     focus: FocusHandle,
@@ -582,6 +584,7 @@ impl DopeSheet {
                 scrubbing: false,
                 shade_out_of_bounds: true,
                 offset: 0.,
+                select_anchor: None,
                 editable: true,
                 focusable: None,
                 focus: cx.focus_handle(),
@@ -1209,10 +1212,17 @@ impl DopeSheet {
     }
 
     pub fn press(&mut self, row: usize, x: f64, cx: &mut Context<Self>) -> bool {
-        self.press_with(row, x, false, cx)
+        self.press_with(row, x, SelectMode::Replace, cx)
     }
-    pub fn press_with(&mut self, row: usize, x: f64, add: bool, cx: &mut Context<Self>) -> bool {
-        let hit = self.press_key(row, x, add, cx).is_some();
+    /// As [`Self::press`], changing the selection as `mode` says.
+    pub fn press_with(
+        &mut self,
+        row: usize,
+        x: f64,
+        mode: SelectMode,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let hit = self.press_key(row, x, mode, cx).is_some();
         if hit {
             let keys = self.derived_selection(cx);
             self.perform(DopeAction::Select { keys, add: false }, cx)
@@ -1248,10 +1258,25 @@ impl DopeSheet {
         .map(|(t, _)| (channel, t))
     }
 
-    fn press_key(&mut self, row: usize, x: f64, add: bool, cx: &App) -> Option<bool> {
+    fn press_key(&mut self, row: usize, x: f64, mode: SelectMode, cx: &App) -> Option<bool> {
         let (channel, t) = self.key_hit(row, x)?;
-        let changed = add || !self.model.selected.contains(&(channel, t.to_bits()));
-        if changed {
+        // The anchor's time still bounds the range after its key moved or went.
+        let anchor = self
+            .select_anchor
+            .filter(|(c, _)| *c < self.model.channels.len());
+        let extend = match (mode, anchor) {
+            (SelectMode::Extend, Some((c, bits))) => Some((c, f64::from_bits(bits))),
+            _ => None,
+        };
+        if extend.is_none() {
+            self.select_anchor = Some((channel, t.to_bits()));
+        }
+        let add = mode == SelectMode::Toggle;
+        let changed =
+            add || extend.is_some() || !self.model.selected.contains(&(channel, t.to_bits()));
+        if let Some(from) = extend {
+            self.model.extend_select(from, (channel, t));
+        } else if changed {
             if self.model.channels[channel].group {
                 self.model.select_summary(channel, t, add);
             } else {
@@ -1517,7 +1542,8 @@ impl DopeSheet {
             // A ruler release the scrub capture missed.
             this.scrubbing = false;
             let m = this.modifiers;
-            let add = m.add_select.held(&e.modifiers);
+            let mode = m.select_mode(&e.modifiers);
+            let add = mode != SelectMode::Replace;
             let duplicate = m.duplicate_drag.held(&e.modifiers);
             let value = !duplicate && m.value_drag.held(&e.modifiers);
             let bend = !duplicate && !value && m.bend_drag.held(&e.modifiers);
@@ -1541,7 +1567,7 @@ impl DopeSheet {
             };
             this.cursor_row = row;
             let t = snap_time(this.surface.axis.t(x), this.format).max(0.);
-            if let Some(repaint) = this.press_key(row, x, add, cx) {
+            if let Some(repaint) = this.press_key(row, x, mode, cx) {
                 if duplicate && let Some(Gesture::Keys { keys, .. }) = this.drag.take() {
                     this.drag = Some(Gesture::Duplicate {
                         origin: this.surface.axis.t(x),
@@ -1905,6 +1931,12 @@ impl DopeSheet {
     /// The vertical scroll: how far the first content row sits above the body's top.
     pub fn offset(&self) -> f64 {
         self.offset
+    }
+
+    /// Scroll the rows so the body's top shows content y `offset` (clamped to the rows),
+    /// for a host pan such as a middle-drag or Space-drag.
+    pub fn set_offset(&mut self, offset: f64, cx: &mut Context<Self>) {
+        self.scroll_rows_to(offset, cx);
     }
 
     /// `channel`'s key row in body coordinates (scroll applied; the curve lane of an

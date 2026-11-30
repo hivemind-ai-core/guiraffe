@@ -620,3 +620,70 @@ fn a_cancelled_drag_restores_the_keys_and_commits_nothing(cx: &mut TestAppContex
     assert_eq!(m.names().len(), names, "the box selected nothing");
     assert_eq!(m.doc().selection, selection);
 }
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    let ctrl = Modifiers {
+        control: true,
+        ..Default::default()
+    };
+    let selected = |m: &mut Mounted<'_>| {
+        let mut keys = m.vcx.update(|_, cx| m.sheet.read(cx).selected_keys(cx));
+        keys.sort();
+        keys
+    };
+    let p = m.at(1.0, 0, 0.);
+    m.click(p, Modifiers::default());
+    assert_eq!(selected(&mut m), [k(10, 2)]);
+    // Rows 0..=1, times 1..=1.5.
+    let p = m.at(1.5, 1, 0.);
+    m.click(p, shift());
+    assert_eq!(selected(&mut m), [k(10, 2), k(20, 5)]);
+    // The anchor stays: now times 0.5..=1.
+    let p = m.at(0.5, 1, 0.);
+    m.click(p, shift());
+    assert_eq!(selected(&mut m), [k(10, 2), k(20, 4)]);
+    let p = m.at(2.0, 0, 0.);
+    m.click(p, ctrl);
+    assert_eq!(selected(&mut m), [k(10, 2), k(10, 3), k(20, 4)]);
+    m.click(p, ctrl);
+    assert_eq!(selected(&mut m), [k(10, 2), k(20, 4)]);
+    // Ctrl-click moved the anchor to key 3 (t 2): Shift-click row 2's key at 3.
+    let p = m.at(3.0, 2, 0.);
+    m.click(p, shift());
+    assert_eq!(selected(&mut m), [k(10, 3), k(30, 6)]);
+    let p = m.at(0.0, 0, 0.);
+    m.click(p, Modifiers::default());
+    assert_eq!(selected(&mut m), [k(10, 1)]);
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn the_host_sets_the_row_scroll_clamped_to_the_rows(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.vcx.simulate_resize(size(px(1000.), px(80.)));
+    m.vcx.run_until_parked();
+    let offset = m.update(|s, cx| {
+        s.set_offset(10., cx);
+        s.offset()
+    });
+    assert_eq!(offset, 10.);
+    let max = m.update(|s, cx| {
+        s.set_offset(1e9, cx);
+        s.offset()
+    });
+    assert!(max > 10. && max < 1e9, "clamped: {max}");
+    let top = m.update(|s, cx| {
+        s.set_offset(-5., cx);
+        s.offset()
+    });
+    assert_eq!(top, 0.);
+}

@@ -1822,7 +1822,7 @@ const IMPERATIVE: &[(&str, &str)] = &[
     ),
     (
         "timeline::DopeSheet::press_with",
-        "Starts a native pointer gesture with the current selection modifier.",
+        "Starts a native pointer gesture with a selection mode.",
     ),
     (
         "timeline::DopeSheet::drag_to",
@@ -2051,6 +2051,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::DopeSheet::offset",
         "Read-only scroll offset for Rust host overlays.",
+    ),
+    (
+        "timeline::DopeSheet::set_offset",
+        "Rust host row scroll for its own pan gestures.",
     ),
     (
         "timeline::DopeSheet::row_rect",
@@ -2347,6 +2351,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::TracksView::set_scroll_y",
         "The rendered view scrolls its own rows.",
+    ),
+    (
+        "timeline::TracksView::set_snap_bypass",
+        "Rust host choice of the snap bypass modifier.",
+    ),
+    (
+        "timeline::TracksView::snap_bypass",
+        "Reads the Rust host snap bypass modifier.",
+    ),
+    (
+        "timeline::TracksView::drag_preview_action",
+        "Read-only drag preview for Rust host overlays.",
     ),
     (
         "timeline::TimeRuler",

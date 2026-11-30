@@ -36,8 +36,13 @@ impl GestureModifier {
 /// a modifier, the earlier field wins: duplicate, then value, then bend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DopeModifiers {
-    /// Click adds to (toggles in) the selection; a box adds to it.
-    pub add_select: GestureModifier,
+    /// Click toggles a key in the selection; a box adds to it (Control or Platform by
+    /// default).
+    pub toggle_select: GestureModifier,
+    /// Click extends the selection from the anchor key (the last plain or toggle click) to
+    /// the clicked key: every key in that time range on the rows between them; a box adds
+    /// to the selection (Shift by default). When both are held, toggle wins.
+    pub extend_select: GestureModifier,
     /// Drag the selected keys and drop copies, leaving the originals. Off by default.
     pub duplicate_drag: GestureModifier,
     /// Drag a value key vertically to change its value (Alt by default).
@@ -49,10 +54,37 @@ pub struct DopeModifiers {
 impl Default for DopeModifiers {
     fn default() -> Self {
         Self {
-            add_select: GestureModifier::Shift,
+            toggle_select: GestureModifier::Command,
+            extend_select: GestureModifier::Shift,
             duplicate_drag: GestureModifier::Off,
             value_drag: GestureModifier::Alt,
             bend_drag: GestureModifier::Command,
+        }
+    }
+}
+
+/// How a click on a key changes the selection.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SelectMode {
+    /// Select only the clicked key (a drag from an already selected key keeps the rest).
+    #[default]
+    Replace,
+    /// Toggle the clicked key in the selection.
+    Toggle,
+    /// Select every key from the anchor to the clicked key (see
+    /// [`DopeModifiers::extend_select`]).
+    Extend,
+}
+
+impl DopeModifiers {
+    /// The selection mode `modifiers` choose for a click.
+    pub fn select_mode(&self, modifiers: &Modifiers) -> SelectMode {
+        if self.toggle_select.held(modifiers) {
+            SelectMode::Toggle
+        } else if self.extend_select.held(modifiers) {
+            SelectMode::Extend
+        } else {
+            SelectMode::Replace
         }
     }
 }

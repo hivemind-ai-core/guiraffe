@@ -1722,3 +1722,153 @@ fn a_pending_trim_is_readable_while_the_edge_is_dragged(cx: &mut TestAppContext)
         "the committed clip is the one previewed"
     );
 }
+
+fn ctrl() -> gpui_kit::Modifiers {
+    gpui_kit::Modifiers {
+        control: true,
+        ..Default::default()
+    }
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn shift_during_a_clip_drag_bypasses_the_snap_grid_live(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 1, true);
+    let view = m.view.clone();
+    m.vcx
+        .update(|_, cx| view.update(cx, |v, _| v.set_snap(Some(0.5))));
+    let shift = gpui_kit::Modifiers::shift();
+    let start = |m: &mut Mounted<'_>| {
+        let v = m.view.clone();
+        m.vcx
+            .update(|_, cx| match v.read(cx).drag_preview_action() {
+                Some(TracksAction::MoveClip { start, .. }) => Some(*start),
+                _ => None,
+            })
+    };
+    // The clip at 1..3 s, grabbed 1 s into its body.
+    let a = m.at(2.0, 20.0);
+    // A Shift press is a range select; the bypass applies once a plain-pressed drag moves.
+    m.vcx
+        .simulate_mouse_down(a, MouseButton::Left, Default::default());
+    let p = m.at(3.21, 20.0);
+    m.vcx.simulate_mouse_move(p, Some(MouseButton::Left), shift);
+    let held = start(&mut m).expect("a move preview");
+    assert!((held - 2.21).abs() < 0.02, "off the grid: {held}");
+    assert_ne!(held, 2.0);
+    // Releasing Shift mid-drag snaps again.
+    let p = m.at(3.33, 20.0);
+    m.vcx
+        .simulate_mouse_move(p, Some(MouseButton::Left), Default::default());
+    assert_eq!(start(&mut m), Some(2.5));
+    let p = m.at(3.37, 20.0);
+    m.vcx.simulate_mouse_move(p, Some(MouseButton::Left), shift);
+    m.vcx.simulate_mouse_up(p, MouseButton::Left, shift);
+    m.vcx.run_until_parked();
+    let committed = m.model().rows()[0].track.clips()[0].start;
+    assert!(
+        (committed - 2.37).abs() < 0.02,
+        "commits the preview: {committed}"
+    );
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn shift_double_click_on_empty_space_reports_the_raw_time(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 1, true);
+    let view = m.view.clone();
+    m.vcx
+        .update(|_, cx| view.update(cx, |v, _| v.set_snap(Some(0.5))));
+    let times = |m: &Mounted<'_>| -> Vec<f64> {
+        m.events
+            .borrow()
+            .iter()
+            .filter_map(|e| match e {
+                TracksEvent::EmptyDoubleClick { time, .. } => Some(*time),
+                _ => None,
+            })
+            .collect()
+    };
+    let p = m.at(4.13, 20.0);
+    m.vcx.simulate_click(p, Default::default());
+    m.vcx.simulate_event(gpui_kit::MouseDownEvent {
+        position: p,
+        button: MouseButton::Left,
+        modifiers: Default::default(),
+        click_count: 2,
+        first_mouse: false,
+    });
+    m.vcx
+        .simulate_mouse_up(p, MouseButton::Left, Default::default());
+    m.vcx.simulate_event(gpui_kit::MouseDownEvent {
+        position: p,
+        button: MouseButton::Left,
+        modifiers: gpui_kit::Modifiers::shift(),
+        click_count: 2,
+        first_mouse: false,
+    });
+    m.vcx
+        .simulate_mouse_up(p, MouseButton::Left, gpui_kit::Modifiers::shift());
+    m.vcx.run_until_parked();
+    let times = times(&m);
+    assert_eq!(times.len(), 2, "{times:?}");
+    assert_eq!(times[0], 4.0, "snapped without Shift");
+    assert!(
+        (times[1] - 4.13).abs() < 0.02,
+        "raw with Shift: {}",
+        times[1]
+    );
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 3, true);
+    let clip = |track: u64, clip: u32| ClipRef::new(track, clip);
+    let selected = |m: &mut Mounted<'_>| m.model().selected_clips().collect::<Vec<_>>();
+    // Rows are 40, 120 and 30 px; clips 1 (1..3 s) and 2 (5..6 s) on each.
+    let first = m.at(2.0, 20.0);
+    m.click(first);
+    assert_eq!(selected(&mut m), [clip(100, 1)]);
+    // Shift-click on row 2's later clip: every clip starting in 1..=5 s on rows 0..=2.
+    let last = m.at(5.5, 175.0);
+    m.vcx.simulate_click(last, gpui_kit::Modifiers::shift());
+    m.vcx.run_until_parked();
+    let got = selected(&mut m);
+    assert_eq!(
+        got.first(),
+        Some(&clip(102, 2)),
+        "the clicked clip is primary"
+    );
+    let mut sorted = got.clone();
+    sorted.sort();
+    let mut want: Vec<_> = (100..=102).flat_map(|t| [clip(t, 1), clip(t, 2)]).collect();
+    want.sort();
+    assert_eq!(sorted, want);
+    // A second Shift-click re-ranges from the same anchor (not the last click).
+    let middle = m.at(2.0, 100.0);
+    m.vcx.simulate_click(middle, gpui_kit::Modifiers::shift());
+    m.vcx.run_until_parked();
+    let mut got = selected(&mut m);
+    got.sort();
+    assert_eq!(got, [clip(100, 1), clip(101, 1)]);
+    // Ctrl toggles one clip out, then back in.
+    m.vcx.simulate_click(middle, ctrl());
+    m.vcx.run_until_parked();
+    assert_eq!(selected(&mut m), [clip(100, 1)]);
+    m.vcx.simulate_click(middle, ctrl());
+    m.vcx.run_until_parked();
+    assert_eq!(selected(&mut m).len(), 2);
+    // A plain click selects just one.
+    m.click(last);
+    assert_eq!(selected(&mut m), [clip(102, 2)]);
+}

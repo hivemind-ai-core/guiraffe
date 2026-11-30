@@ -299,6 +299,31 @@ impl TracksModel {
             .chain(self.additional.iter().copied())
     }
 
+    /// The clips a Shift-click range from `anchor` to `to` selects, `to` first: on every
+    /// row from the anchor's to the target's, the clips that start between the two clips'
+    /// starts (inclusive). Empty when either clip is gone.
+    pub fn clip_range(&self, anchor: ClipRef, to: ClipRef) -> Vec<ClipRef> {
+        let (Some(a), Some(b)) = (self.clip(anchor), self.clip(to)) else {
+            return Vec::new();
+        };
+        let (Some(ra), Some(rb)) = (self.index_of(anchor.track), self.index_of(to.track)) else {
+            return Vec::new();
+        };
+        let (lo, hi) = (a.start.min(b.start), a.start.max(b.start));
+        let mut clips = vec![to];
+        for row in &self.rows[ra.min(rb)..=ra.max(rb)] {
+            clips.extend(
+                row.track
+                    .clips()
+                    .iter()
+                    .filter(|c| c.start >= lo && c.start <= hi)
+                    .map(|c| ClipRef::new(row.id, c.id))
+                    .filter(|at| *at != to),
+            );
+        }
+        clips
+    }
+
     pub fn is_selected(&self, clip: ClipRef) -> bool {
         self.selection == Some(clip) || self.additional.contains(&clip)
     }
@@ -1057,6 +1082,26 @@ mod tests {
             TrackRow::new(20, "B", track(&[(0.0, 1.0)])).with_height(100.0),
             TrackRow::new(30, "C", track(&[])).with_height(25.0),
         ])
+    }
+
+    #[test]
+    fn clip_range_spans_rows_and_start_times_from_either_end() {
+        let m = model();
+        let (a1, a2, b1) = (
+            ClipRef::new(10, 1),
+            ClipRef::new(10, 2),
+            ClipRef::new(20, 1),
+        );
+        // A(1..3) to B(0..1): rows A..=B, starts in 0..=1.
+        assert_eq!(m.clip_range(a1, b1), [b1, a1]);
+        assert_eq!(m.clip_range(b1, a1), [a1, b1]);
+        // Same row: both, the target first.
+        assert_eq!(m.clip_range(a2, a1), [a1, a2]);
+        assert_eq!(m.clip_range(a1, a1), [a1]);
+        assert!(
+            m.clip_range(ClipRef::new(10, 9), a1).is_empty(),
+            "anchor gone"
+        );
     }
 
     #[test]
