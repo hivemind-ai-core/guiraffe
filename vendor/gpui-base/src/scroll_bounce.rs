@@ -9,7 +9,11 @@ use gpui::{
 };
 #[cfg(not(target_family = "wasm"))]
 use std::time::Instant;
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Duration,
+};
 #[cfg(target_family = "wasm")]
 use web_time::Instant;
 
@@ -382,15 +386,99 @@ impl Element for ScrollBounce {
         window: &mut Window,
         cx: &mut App,
     ) {
+        let captured = Rc::new(Cell::new(None));
         if self.scroll_wheel {
             let hitbox = prepaint.hitbox.id;
             let handle = self.handle.clone();
+            let captured = captured.clone();
             window.on_mouse_event(move |_: &ScrollEvent, phase, window, cx| {
                 if phase == DispatchPhase::Capture
                     && hitbox.should_handle_scroll(window)
                     && max_scroll_extent(handle.as_ref()) > px(0.)
                 {
                     claim_scroll(hitbox, cx);
+                    captured.set(Some(handle.offset()));
+                }
+            });
+        }
+        // Acts in the bubble phase, after every element inside has seen the
+        // event (GUIraffe issue 206): a descendant wheel handler that stops
+        // propagation keeps the event, as inside a plain overflow-scroll div.
+        // Registered before the children, so it bubbles after them; the inner
+        // scroll area's own listener has applied the delta by then, so this
+        // restores the offset from capture before applying its own.
+        if self.scroll_wheel {
+            let bounces = self.enabled && !cx.reduce_motion();
+            let state = prepaint.state.clone();
+            let hitbox = prepaint.hitbox.id;
+            let handle = self.handle.clone();
+            let view = window.current_view();
+            let on_scroll = self.on_scroll.clone();
+            let captured = captured.clone();
+            window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                if phase != DispatchPhase::Bubble
+                    || !hitbox.should_handle_scroll(window)
+                    || !owns_scroll(hitbox, cx)
+                {
+                    return;
+                }
+                if let Some(offset) = captured.take() {
+                    handle.set_offset(offset);
+                }
+                let mut delta = event.delta.pixel_delta(window.line_height());
+                let mut state = state.borrow_mut();
+                state
+                    .ongoing_scroll
+                    .lock_axis(&mut delta, event.touch_phase);
+                let max = max_scroll_extent(handle.as_ref());
+                if max <= px(0.) {
+                    state.overscroll.reset();
+                    return;
+                }
+                if delta.x.abs() > delta.y.abs() {
+                    state
+                        .overscroll
+                        .touch_phase(event.touch_phase, cx.background_executor().now());
+                    return;
+                }
+                let before = handle.offset();
+                let changed = if !bounces || matches!(event.delta, ScrollDelta::Lines(_)) {
+                    let displaced = state.overscroll.offset() != 0.;
+                    state.overscroll.reset();
+                    let mut offset = before;
+                    offset.y = (before.y + delta.y).clamp(-max, px(0.));
+                    handle.set_offset(offset);
+                    displaced
+                } else {
+                    state.overscroll.packet(
+                        delta.y.as_f32(),
+                        event.touch_phase,
+                        bounds.size.height.as_f32(),
+                        cx.background_executor().now(),
+                        |dy| {
+                            let before = handle.offset();
+                            let mut offset = before;
+                            let requested = before.y + px(dy);
+                            offset.y = requested.clamp(-max, px(0.));
+                            handle.set_offset(offset);
+                            // Only clamping leaves unused input; subtraction
+                            // can leave a rounding residue inside the list.
+                            if offset.y == requested {
+                                dy
+                            } else {
+                                (offset.y - before.y).as_f32()
+                            }
+                        },
+                    )
+                };
+                let scrolled = handle.offset() != before;
+                drop(state);
+                cx.stop_propagation();
+                if changed || scrolled {
+                    cx.notify(view);
+                }
+                if scrolled && let Some(handler) = &on_scroll {
+                    handler(window, cx);
                 }
             });
         }
@@ -546,78 +634,6 @@ impl Element for ScrollBounce {
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
             self.child.paint(window, cx)
         });
-        // After the children, so that the areas inside act first.
-        if self.scroll_wheel {
-            let bounces = self.enabled && !cx.reduce_motion();
-            let state = prepaint.state.clone();
-            let hitbox = prepaint.hitbox.id;
-            let handle = self.handle.clone();
-            let view = window.current_view();
-            let on_scroll = self.on_scroll.clone();
-            window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-                if phase != DispatchPhase::Capture
-                    || !hitbox.should_handle_scroll(window)
-                    || !owns_scroll(hitbox, cx)
-                {
-                    return;
-                }
-                let mut delta = event.delta.pixel_delta(window.line_height());
-                let mut state = state.borrow_mut();
-                state
-                    .ongoing_scroll
-                    .lock_axis(&mut delta, event.touch_phase);
-                let max = max_scroll_extent(handle.as_ref());
-                if max <= px(0.) {
-                    state.overscroll.reset();
-                    return;
-                }
-                if delta.x.abs() > delta.y.abs() {
-                    state
-                        .overscroll
-                        .touch_phase(event.touch_phase, cx.background_executor().now());
-                    return;
-                }
-                let before = handle.offset();
-                let changed = if !bounces || matches!(event.delta, ScrollDelta::Lines(_)) {
-                    let displaced = state.overscroll.offset() != 0.;
-                    state.overscroll.reset();
-                    let mut offset = before;
-                    offset.y = (before.y + delta.y).clamp(-max, px(0.));
-                    handle.set_offset(offset);
-                    displaced
-                } else {
-                    state.overscroll.packet(
-                        delta.y.as_f32(),
-                        event.touch_phase,
-                        bounds.size.height.as_f32(),
-                        cx.background_executor().now(),
-                        |dy| {
-                            let before = handle.offset();
-                            let mut offset = before;
-                            let requested = before.y + px(dy);
-                            offset.y = requested.clamp(-max, px(0.));
-                            handle.set_offset(offset);
-                            // Only clamping leaves unused input; subtraction
-                            // can leave a rounding residue inside the list.
-                            if offset.y == requested {
-                                dy
-                            } else {
-                                (offset.y - before.y).as_f32()
-                            }
-                        },
-                    )
-                };
-                let scrolled = handle.offset() != before;
-                drop(state);
-                cx.stop_propagation();
-                if changed || scrolled {
-                    cx.notify(view);
-                }
-                if scrolled && let Some(handler) = &on_scroll {
-                    handler(window, cx);
-                }
-            });
-        }
     }
 }
 
