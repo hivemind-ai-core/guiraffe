@@ -132,7 +132,9 @@ impl Orders {
             }),
             // The segmented control filters the Status column (definition 3).
             cx.subscribe(&status, |this, _, event: &SegmentedEvent, cx| {
-                let SegmentedEvent::Changed(index) = *event;
+                let SegmentedEvent::Selected { index, .. } = *event else {
+                    return;
+                };
                 let filter: Option<Filter> = index
                     .checked_sub(1)
                     .and_then(|i| STATUSES.get(i).copied())

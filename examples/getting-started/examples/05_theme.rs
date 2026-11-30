@@ -87,7 +87,9 @@ impl ThemeLab {
             // Theme changes are app-wide: `apply` installs the theme global, updates GPUI
             // Controls' theme to match and refreshes every window.
             cx.subscribe(&primary, |_, _, event: &SegmentedEvent, cx| {
-                let SegmentedEvent::Changed(index) = *event;
+                let SegmentedEvent::Selected { index, .. } = *event else {
+                    return;
+                };
                 if let Some((_, color)) = PRIMARIES.get(index) {
                     let theme = GuiraffeTheme {
                         primary: *color,
@@ -98,7 +100,9 @@ impl ThemeLab {
             }),
             // Density is local: it only changes the patch this view provides to its subtree.
             cx.subscribe(&density, |this, _, event: &SegmentedEvent, cx| {
-                let SegmentedEvent::Changed(index) = *event;
+                let SegmentedEvent::Selected { index, .. } = *event else {
+                    return;
+                };
                 if let Some((_, density, size)) = DENSITIES.get(index) {
                     this.patch = StylePatch::new().density(*density).control_size(*size);
                     cx.notify();
