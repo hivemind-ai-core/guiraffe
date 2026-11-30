@@ -98,8 +98,8 @@ pub fn entries() -> Vec<Entry> {
         Entry {
             krate: "components",
             name: "Meter",
-            summary: "Peak, RMS, hold and clip latch; gain reduction; stereo; LUFS; MeterBank and its placed cells for mixers.",
-            covers: &["Meter", "MeterBank"],
+            summary: "Peak, RMS, hold and clip latch; gain reduction; stereo; LUFS; MeterBank with a shared dB scale and its placed cells for mixers.",
+            covers: &["Meter", "MeterBank", "MeterScale"],
             demo: meter,
         },
         Entry {
@@ -603,7 +603,7 @@ impl gpui_kit::Render for MeterDemo {
                     .child(self.placed.clone()),
             ),
             example(
-                "MeterBank: eight stereo channels in one view",
+                "MeterBank: eight stereo channels in one view, a shared dB scale on the left",
                 self.bank.clone(),
             ),
         ])
@@ -634,6 +634,9 @@ fn meter(_: &mut Window, cx: &mut App) -> AnyView {
         },
         cx,
     );
+    bank.update(cx, |b, cx| {
+        b.set_scale(Some(guiraffe_components::ScaleSide::Start), cx)
+    });
     for (i, feed) in MeterBank::feeds(&bank, cx).iter().enumerate() {
         let level = -40. + (i as f32 * 4.7) % 36.;
         feed.set_stereo(

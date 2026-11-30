@@ -7,9 +7,9 @@ use gpui_kit::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, point, px, size,
 };
-use guiraffe_components::{Level, Meter, MeterBank, MeterCells, MeterOptions};
+use guiraffe_components::{Level, Meter, MeterBank, MeterCells, MeterOptions, ScaleSide};
 use guiraffe_core::GuiraffeTheme;
-use guiraffe_test::snapshot::Snapshotter;
+use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 fn options() -> MeterOptions {
     MeterOptions {
@@ -361,4 +361,94 @@ fn placed_cells_paint_what_separate_meters_paint() {
         differing(&placed_image(2., None), &reference) > 0,
         "the comparison sees where the cells are"
     );
+}
+
+/// A bank with a shared scale beside it.
+struct ScaledBank {
+    bank: Entity<MeterBank>,
+}
+
+impl Render for ScaledBank {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let s = GuiraffeTheme::global(cx).surfaces();
+        div()
+            .size_full()
+            .bg(s.body.to_hsla())
+            .p(px(12.))
+            .child(self.bank.clone())
+    }
+}
+
+fn scaled_options() -> MeterOptions {
+    MeterOptions {
+        length: 96.,
+        ..MeterOptions::stereo()
+    }
+}
+
+#[gpui_kit::test]
+fn a_banks_scale_sits_beside_it_aligned_and_never_renders_when_fed(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let mut built = None;
+    let (_, vcx) = cx.add_window_view(|_, cx| {
+        let bank = MeterBank::new(4, scaled_options(), cx);
+        bank.update(cx, |b, cx| b.set_scale(Some(ScaleSide::Start), cx));
+        built = Some(bank.clone());
+        ScaledBank { bank }
+    });
+    let bank = built.expect("bank");
+    vcx.run_until_parked();
+    let scale = vcx.update(|_, cx| MeterBank::scale(&bank, cx));
+    let scale_bounds = vcx.debug_bounds("meter-scale").expect("the scale is drawn");
+    // Left of the bank, the meters' length, starting where they start.
+    assert_eq!(scale_bounds.origin, point(px(12.), px(12.)));
+    assert_eq!(scale_bounds.size, size(px(22.), px(96.)));
+    let labels: Vec<String> = vcx.update(|_, cx| {
+        scale
+            .read(cx)
+            .marks()
+            .iter()
+            .map(|m| m.label.to_string())
+            .collect()
+    });
+    assert_eq!(labels, ["0", "-6", "-12", "-24", "-48"]);
+
+    let before = vcx.update(|_, cx| scale.read(cx).render_count());
+    assert!(before >= 1);
+    for _ in 0..4 {
+        vcx.update(|_, cx| feed_all(&bank, cx));
+        vcx.run_until_parked();
+    }
+    if gpui_kit::GPUI_FAST {
+        assert_eq!(
+            vcx.update(|_, cx| scale.read(cx).render_count()),
+            before,
+            "publishing levels never renders the scale"
+        );
+    }
+    // Moved to the right: the bank's four stereo meters (4 * 22 + 3 * 6), a 2 px gap.
+    vcx.update(|_, cx| bank.update(cx, |b, cx| b.set_scale(Some(ScaleSide::End), cx)));
+    vcx.run_until_parked();
+    let right = vcx.debug_bounds("meter-scale").expect("still drawn");
+    assert_eq!(right.origin, point(px(12. + 106. + 2.), px(12.)));
+    vcx.update(|_, cx| bank.update(cx, |b, cx| b.set_scale(None, cx)));
+    vcx.run_until_parked();
+    assert!(vcx.debug_bounds("meter-scale").is_none(), "removed");
+}
+
+#[test]
+fn meter_bank_scale_golden() {
+    let cfg = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
+        .update_from_env();
+    let image = Snapshotter::new()
+        .unwrap_or_else(|e| panic!("{e}"))
+        .with_setup(guiraffe_components::init)
+        .render(size(px(160.), px(130.)), |_, cx| {
+            let bank = MeterBank::new(4, scaled_options(), cx);
+            bank.update(cx, |b, cx| b.set_scale(Some(ScaleSide::Start), cx));
+            feed_all(&bank, cx);
+            cx.new(|_| ScaledBank { bank })
+        })
+        .unwrap_or_else(|e| panic!("{e:#}"));
+    assert_snapshot("meter-bank-scale", &image, &cfg).unwrap_or_else(|e| panic!("{e:#}"));
 }

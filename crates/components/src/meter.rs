@@ -766,6 +766,8 @@ pub struct Meter {
     lufs: Option<Entity<LufsLabel>>,
     feed: MeterFeed,
     id: Option<ControlId>,
+    /// The scale's labels, built once.
+    marks: Vec<ScaleMark>,
 }
 
 impl EventEmitter<ClipReset> for Meter {}
@@ -796,6 +798,7 @@ impl Meter {
                 lufs: lufs.as_ref().map(|l| l.entity_id()),
             };
             Self {
+                marks: scale_marks(&options),
                 options,
                 bars,
                 lufs,
@@ -893,6 +896,120 @@ impl Drive for Meter {
     }
 }
 
+/// One label of a meter scale: where it sits along the bar and what it reads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScaleMark {
+    /// The tick's dB.
+    pub db: f32,
+    /// Its place along the bar, as [`MeterOptions::unit`] maps it (`0` the floor, `1` the
+    /// ceiling).
+    pub unit: f32,
+    pub label: SharedString,
+}
+
+/// The scale labels for `options.ticks`, with the same unit mapping as the bars. Pure; a
+/// meter or a [`MeterScale`] builds them once, not per frame. Non-finite ticks are skipped.
+pub fn scale_marks(options: &MeterOptions) -> Vec<ScaleMark> {
+    options
+        .ticks
+        .iter()
+        .filter(|t| t.is_finite())
+        .map(|&db| ScaleMark {
+            db,
+            unit: options.unit(db),
+            label: scale_label(db),
+        })
+        .collect()
+}
+
+/// A tick's label: whole dB, `0` without a sign.
+pub fn scale_label(db: f32) -> SharedString {
+    let rounded = db.round();
+    if rounded == 0.0 {
+        SharedString::new_static("0")
+    } else {
+        format!("{rounded:.0}").into()
+    }
+}
+
+/// The scale column beside a meter (or a bank): labels placed along the bar by fraction, so a
+/// filling meter's scale follows its size.
+fn scale_column(o: &MeterOptions, color: Hsla, marks: &[ScaleMark]) -> gpui_kit::Div {
+    let vertical = o.orientation == Orientation::Vertical;
+    div()
+        .relative()
+        .flex_none()
+        .when(vertical, |d| d.w(px(22.)))
+        .when(!vertical, |d| d.h(px(12.)))
+        .map(|d| along(d, o))
+        .text_size(px(9.))
+        .text_color(color)
+        .children(marks.iter().map(|m| {
+            div()
+                .absolute()
+                .when(vertical, |d| {
+                    d.left(px(3.)).top(relative(1.0 - m.unit)).mt(px(-6.))
+                })
+                .when(!vertical, |d| d.top_0().left(relative(m.unit)).ml(px(-6.)))
+                .child(m.label.clone())
+        }))
+}
+
+/// Which side of a [`MeterBank`] its shared scale sits on: left or right of a vertical bank,
+/// above or below a horizontal one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ScaleSide {
+    /// Left (vertical) or above (horizontal).
+    #[default]
+    Start,
+    /// Right (vertical) or below (horizontal).
+    End,
+}
+
+/// A dB scale column for meters drawn with one [`MeterOptions`]: the labels of
+/// `options.ticks`, placed with the meters' unit mapping along their length (fixed or
+/// filling). Its own view: it renders when created or when the theme changes, never when
+/// levels are published, so it costs nothing per frame. [`MeterBank::set_scale`] puts one
+/// beside a bank; [`MeterBank::scale`] hands it to a host that places cells itself.
+pub struct MeterScale {
+    options: Rc<MeterOptions>,
+    marks: Vec<ScaleMark>,
+    renders: usize,
+}
+
+impl MeterScale {
+    pub fn new(options: MeterOptions, cx: &mut App) -> Entity<Self> {
+        Self::shared(Rc::new(options), cx)
+    }
+
+    fn shared(options: Rc<MeterOptions>, cx: &mut App) -> Entity<Self> {
+        cx.new(|_| Self {
+            marks: scale_marks(&options),
+            options,
+            renders: 0,
+        })
+    }
+
+    /// The labels drawn, in tick order.
+    pub fn marks(&self) -> &[ScaleMark] {
+        &self.marks
+    }
+
+    /// How many times the scale has rendered (a gate: publishing levels must not render it).
+    #[doc(hidden)]
+    pub fn render_count(&self) -> usize {
+        self.renders
+    }
+}
+
+impl Render for MeterScale {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.renders += 1;
+        let dim = GuiraffeTheme::global(cx).surfaces().dimmed.to_hsla();
+        scale_column(&self.options, dim, &self.marks).debug_selector(|| "meter-scale".into())
+    }
+}
+
 /// Size a meter part along its bar: the fixed length, or the parent's when filling.
 fn along<T: Styled>(d: T, o: &MeterOptions) -> T {
     match (o.fill, o.orientation == Orientation::Vertical) {
@@ -924,32 +1041,7 @@ impl Render for Meter {
             .map(|d| along(d, o))
             .child(self.bars.clone());
         // The scale: labels placed along the bar at their dB.
-        let scale = (!o.ticks.is_empty()).then(|| {
-            div()
-                .relative()
-                .flex_none()
-                .when(vertical, |d| d.w(px(22.)))
-                .when(!vertical, |d| d.h(px(12.)))
-                .map(|d| along(d, o))
-                .text_size(px(9.))
-                .text_color(dim)
-                .children(o.ticks.iter().map(|t| {
-                    let unit = o.unit(*t);
-                    let label = if *t == 0.0 {
-                        "0".to_string()
-                    } else {
-                        format!("{t:.0}")
-                    };
-                    // Placed by fraction, so a filling meter's scale follows its size.
-                    div()
-                        .absolute()
-                        .when(vertical, |d| {
-                            d.left(px(3.)).top(relative(1.0 - unit)).mt(px(-6.))
-                        })
-                        .when(!vertical, |d| d.top_0().left(relative(unit)).ml(px(-6.)))
-                        .child(label)
-                }))
-        });
+        let scale = (!o.ticks.is_empty()).then(|| scale_column(o, dim, &self.marks));
         let filled = |d: gpui_kit::Div| match (o.fill, vertical) {
             (false, _) => d,
             (true, true) => d.h_full(),
@@ -977,7 +1069,7 @@ impl Render for Meter {
 /// Many meters in one view: a mixer's worth of meters costs one view's repaint per frame,
 /// whatever their number. Each meter has its own [`MeterFeed`]; publishing any of them
 /// repaints the bank once. The documented choice for mixers. Meters share one
-/// [`MeterOptions`] (without scale labels or LUFS readouts) and sit side by side, or each in
+/// [`MeterOptions`] (no LUFS readouts; a shared scale through [`MeterBank::set_scale`]) and sit side by side, or each in
 /// a container of the host's own through [`MeterBank::cells`].
 pub struct MeterBank {
     options: Rc<MeterOptions>,
@@ -994,6 +1086,10 @@ pub struct MeterBank {
     placed: Option<Rc<Placed>>,
     /// Repaints the bank when a cell moves or goes away.
     _watch: Option<gpui_kit::Task<()>>,
+    /// The shared scale view, made on first use ([`MeterBank::scale`]).
+    scale: Option<Entity<MeterScale>>,
+    /// Where the bank draws its scale beside its meters, if at all.
+    scale_side: Option<ScaleSide>,
 }
 
 impl EventEmitter<ClipReset> for MeterBank {}
@@ -1013,7 +1109,43 @@ impl MeterBank {
             id: None,
             placed: None,
             _watch: None,
+            scale: None,
+            scale_side: None,
         })
+    }
+
+    /// Draw a shared dB scale (the labels of `options.ticks`) beside the bank's meters, on
+    /// `side`, aligned with their length; `None` removes it. The scale is a view of its own
+    /// ([`MeterScale`]): it renders once, and publishing levels repaints the meters alone.
+    /// A bank whose cells are placed ([`MeterBank::cells`]) draws nothing in its own place;
+    /// its host puts [`MeterBank::scale`] where it wants it instead.
+    pub fn set_scale(&mut self, side: Option<ScaleSide>, cx: &mut Context<Self>) {
+        if self.scale_side != side {
+            self.scale_side = side;
+            cx.notify();
+        }
+    }
+
+    /// The side the bank draws its scale on ([`MeterBank::set_scale`]).
+    pub fn scale_side(&self) -> Option<ScaleSide> {
+        self.scale_side
+    }
+
+    /// The bank's shared scale view, for a host to place (beside a row of placed cells, say).
+    /// One view per bank, built once with the bank's options; cheap to call again.
+    pub fn scale(view: &Entity<Self>, cx: &mut App) -> Entity<MeterScale> {
+        view.update(cx, |bank, cx| bank.scale_view(cx))
+    }
+
+    fn scale_view(&mut self, cx: &mut App) -> Entity<MeterScale> {
+        match &self.scale {
+            Some(scale) => scale.clone(),
+            None => {
+                let scale = MeterScale::shared(self.options.clone(), cx);
+                self.scale = Some(scale.clone());
+                scale
+            }
+        }
     }
 
     /// The bank's cells, to place one by one in the host's own containers (a mixer strip, a
@@ -1223,7 +1355,7 @@ impl Render for MeterBank {
                 colors
             }
         };
-        BankElement {
+        let bank = BankElement {
             options: self.options.clone(),
             frames: self.frames.clone(),
             colors,
@@ -1231,7 +1363,26 @@ impl Render for MeterBank {
             gap: self.gap,
             owner: cx.weak_entity(),
             placed: self.placed.clone(),
-        }
+        };
+        let side = match self.scale_side {
+            Some(side) if self.placed.is_none() => side,
+            _ => return bank.into_any_element(),
+        };
+        // The scale is its own view: this render only places it, it never renders again
+        // when levels change.
+        let scale = self.scale_view(cx);
+        let vertical = self.options.orientation == Orientation::Vertical;
+        let fill = self.options.fill;
+        div()
+            .flex()
+            .gap(px(2.))
+            .when(!vertical, |d| d.flex_col())
+            .when(fill && vertical, |d| d.h_full())
+            .when(fill && !vertical, |d| d.w_full())
+            .when(side == ScaleSide::Start, |d| d.child(scale.clone()))
+            .child(bank)
+            .when(side == ScaleSide::End, |d| d.child(scale))
+            .into_any_element()
     }
 }
 
@@ -1929,5 +2080,41 @@ mod tests {
         assert!((o.unit(-27.0) - 0.5).abs() < 1e-6);
         assert!((db(1.0)).abs() < 1e-6);
         assert!((db(0.5) + 6.0206).abs() < 1e-3);
+    }
+
+    #[test]
+    fn scale_marks_use_the_bars_unit_mapping() {
+        let o = MeterOptions {
+            ticks: vec![0.0, -6.0, -27.0, f32::NAN, -90.0],
+            ..MeterOptions::default()
+        };
+        let marks = scale_marks(&o);
+        let labels: Vec<&str> = marks.iter().map(|m| m.label.as_ref()).collect();
+        assert_eq!(
+            labels,
+            ["0", "-6", "-27", "-90"],
+            "non-finite ticks are skipped"
+        );
+        for m in &marks {
+            assert_eq!(m.unit, o.unit(m.db));
+        }
+        assert!((marks[2].unit - 0.5).abs() < 1e-6);
+        assert_eq!(marks[3].unit, 0.0, "below the floor clamps to it");
+        assert!(
+            scale_marks(&MeterOptions {
+                ticks: Vec::new(),
+                ..o
+            })
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn scale_labels_are_whole_db_without_a_signed_zero() {
+        assert_eq!(scale_label(0.0).as_ref(), "0");
+        assert_eq!(scale_label(-0.3).as_ref(), "0");
+        assert_eq!(scale_label(-12.0).as_ref(), "-12");
+        assert_eq!(scale_label(-5.6).as_ref(), "-6");
+        assert_eq!(scale_label(6.0).as_ref(), "6");
     }
 }

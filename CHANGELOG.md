@@ -9,6 +9,12 @@
   `pane-max-sizes`). A drag stops at them, and when the container runs out of space the panes
   above their minimums shrink first; only then does a `fixed_pane` give way, down to its own
   minimum. Panes are not clipped. Without per-pane limits the layout is unchanged.
+- MeterBank dB scale (#227): `MeterBank::set_scale(Some(ScaleSide::Start | End))` draws a
+  shared scale column of `MeterOptions.ticks` beside the bank, aligned with its meters' length
+  (fixed or filling) and with the same unit mapping as `Meter`. The scale is its own view
+  (`MeterScale`), so publishing levels repaints the meters alone; a host placing the bank's
+  cells puts `MeterBank::scale` where it wants. `scale_marks` and `scale_label` are the pure
+  label logic `Meter` now shares.
 - Timeline: waveform editor widgets (#209). `WaveformView` draws a static, multi-channel
   peak/RMS view from host-supplied mip levels (`WaveformPeaks`) on a frame `Axis`, picking a
   mip level per zoom and at most one column per pixel, with the trimmed region highlighted, a
