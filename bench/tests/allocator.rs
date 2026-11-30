@@ -1239,6 +1239,15 @@ fn meter_frames(
     n: usize,
     bank: bool,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
+    meter_frames_with(n, bank, false)
+}
+
+/// [`meter_frames`]; `scale`: the bank draws its shared dB scale beside its meters.
+fn meter_frames_with(
+    n: usize,
+    bank: bool,
+    scale: bool,
+) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
     use gpui_kit::AppContext;
     use guiraffe_components::{Level, Meter, MeterBank, MeterOptions};
     let text = gpui_kit::platform::current_platform(true).text_system();
@@ -1256,6 +1265,11 @@ fn meter_frames(
             guiraffe_components::init(cx);
             let children: Vec<gpui_kit::AnyView> = if bank {
                 let view = MeterBank::new(n, MeterOptions::stereo(), cx);
+                if scale {
+                    view.update(cx, |b, cx| {
+                        b.set_scale(Some(guiraffe_components::ScaleSide::Start), cx)
+                    });
+                }
                 feeds = MeterBank::feeds(&view, cx);
                 vec![view.into()]
             } else {
@@ -1371,6 +1385,33 @@ fn a_meter_bank_costs_one_view_whatever_its_size() -> anyhow::Result<()> {
         );
     } else {
         assert!(close(large[1].allocations, large[2].allocations));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_meter_banks_scale_never_renders_and_costs_a_fixed_amount() -> anyhow::Result<()> {
+    let mut extra = Vec::new();
+    for n in [16, 128] {
+        let (plain, _) = meter_frames_with(n, true, false)?;
+        let (scaled, parent) = meter_frames_with(n, true, true)?;
+        eprintln!("meter bank {n}: plain {plain:?}, with scale {scaled:?}");
+        assert!(close(scaled[1].allocations, scaled[2].allocations));
+        if gpui_kit::GPUI_FAST {
+            assert_eq!(parent, 0, "the bank's parent never renders");
+            assert_eq!(scaled[0].allocations, 0, "an idle frame allocates nothing");
+            extra.push(scaled[1].allocations.saturating_sub(plain[1].allocations));
+        }
+    }
+    if let [small, large] = extra[..] {
+        // The scale view is replayed, not rendered (meter_cells checks its render count);
+        // the bank's render places it beside the meters: a few allocations a fed frame,
+        // whatever the number of meters.
+        assert!(
+            close(small, large),
+            "the scale's cost is independent of the meters"
+        );
+        assert!(small <= 10, "{small} extra allocations per fed frame");
     }
     Ok(())
 }
