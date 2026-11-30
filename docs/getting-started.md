@@ -601,7 +601,9 @@ impl Orders {
             }),
             // The segmented control filters the Status column (definition 3).
             cx.subscribe(&status, |this, _, event: &SegmentedEvent, cx| {
-                let SegmentedEvent::Changed(index) = *event;
+                let SegmentedEvent::Selected { index, .. } = *event else {
+                    return;
+                };
                 let filter: Option<Filter> = index
                     .checked_sub(1)
                     .and_then(|i| STATUSES.get(i).copied())
@@ -713,7 +715,9 @@ Switch::new("dark")
 
 ```rust
 cx.subscribe(&primary, |_, _, event: &SegmentedEvent, cx| {
-    let SegmentedEvent::Changed(index) = *event;
+    let SegmentedEvent::Selected { index, .. } = *event else {
+        return;
+    };
     if let Some((_, color)) = PRIMARIES.get(index) {
         let theme = GuiraffeTheme {
             primary: *color,
