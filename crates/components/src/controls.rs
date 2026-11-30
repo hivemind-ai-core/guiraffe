@@ -1034,6 +1034,7 @@ pub struct SliderBuilder {
     disabled: bool,
     vertical: bool,
     length: Option<f32>,
+    default: Option<f64>,
     path: Option<SharedString>,
     name: Option<SharedString>,
 }
@@ -1061,6 +1062,7 @@ impl Default for SliderBuilder {
             disabled: false,
             vertical: false,
             length: None,
+            default: None,
             path: None,
             name: None,
         }
@@ -1108,6 +1110,12 @@ impl SliderBuilder {
         self.value = Some(f64::from(value));
         self
     }
+    /// The value Control-click and double-click restore. Without it, the mapping's
+    /// default (a `range` slider's minimum).
+    pub fn default_value(mut self, value: f32) -> Self {
+        self.default = Some(f64::from(value));
+        self
+    }
     /// Accessible name of the slider.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = label.into();
@@ -1153,6 +1161,8 @@ impl SliderBuilder {
                 let value =
                     space.constrain(&*map, self.value.unwrap_or_else(|| map.default_value()));
                 let start = space.to_kit(&*map, value);
+                let reset =
+                    space.constrain(&*map, self.default.unwrap_or_else(|| map.default_value()));
                 let state = cx.new(|_| {
                     let (min, max, step) = space.kit_range();
                     SliderState::new()
@@ -1195,6 +1205,8 @@ impl SliderBuilder {
                     disabled: self.disabled,
                     vertical: self.vertical,
                     length: self.length,
+                    reset,
+                    drag: None,
                     pending: false,
                     _subscription: subscription,
                 }
@@ -1270,6 +1282,9 @@ pub struct SliderControl {
     disabled: bool,
     vertical: bool,
     length: Option<f32>,
+    /// The value Control-click and double-click restore.
+    reset: f64,
+    drag: Option<value_gesture::SliderDrag>,
     /// A host write the kit state has not seen yet.
     pending: bool,
     _subscription: Subscription,
@@ -1296,6 +1311,41 @@ impl SliderControl {
     }
     fn normal(&self) -> f32 {
         self.space.to_kit(&*self.map, self.value)
+    }
+    /// The value Control-click and double-click restore.
+    pub fn default_value(&self) -> f64 {
+        self.reset
+    }
+    /// The value as travel along the slider, 0..=1.
+    fn travel(&self) -> f64 {
+        match self.space {
+            Space::Value(l) => {
+                let span = f64::from(l.max) - f64::from(l.min);
+                if span > 0.0 {
+                    ((self.value - f64::from(l.min)) / span).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                }
+            }
+            Space::Travel => self.map.to_normal(self.value),
+        }
+    }
+    /// The value at `travel`, on the slider's step.
+    fn value_at_travel(&self, travel: f64) -> f64 {
+        match self.space {
+            Space::Value(l) => {
+                let (min, max) = (f64::from(l.min), f64::from(l.max));
+                let raw = min + (max - min) * travel;
+                let step = f64::from(l.step);
+                let snapped = if step > 0.0 && step.is_finite() {
+                    min + ((raw - min) / step).round() * step
+                } else {
+                    raw
+                };
+                snapped.clamp(min, max)
+            }
+            Space::Travel => self.map.value_at(travel),
+        }
     }
     /// The kit state that renders the slider and receives pointer and key input.
     pub fn state(&self) -> &Entity<SliderState> {
@@ -1404,6 +1454,7 @@ impl Render for SliderControl {
             (true, None) => root.h_full(),
             (true, Some(length)) => root.h(gpui_kit::px(length)),
         };
+        let root = value_gesture::slider_gestures(root, cx.weak_entity(), self.drag.is_some());
         root.child(slider)
     }
 }
@@ -1413,6 +1464,9 @@ pub use cycle::*;
 
 mod knob;
 pub use knob::*;
+
+mod value_gesture;
+pub use value_gesture::{FINE_SCALE, RelativeDrag, ValuePress, is_fine, value_press};
 
 // --- Text input -----------------------------------------------------------------
 

@@ -27,8 +27,8 @@ use std::rc::Rc;
 
 /// Travel per pixel of vertical drag: 200 px covers the whole range.
 const TRAVEL_PER_PX: f64 = 1.0 / 200.0;
-/// Fine drag (Shift) moves a tenth as far.
-const FINE: f64 = 0.1;
+/// Fine drag (Shift or Alt/Option) moves a tenth as far.
+const FINE: f64 = super::FINE_SCALE;
 /// A bipolar drag within this much travel of the centre snaps to it.
 const DETENT: f64 = 0.02;
 /// The knob's sweep: 270° clockwise from the bottom left, leaving the gap at the bottom.
@@ -38,12 +38,12 @@ const START: f32 = 0.625;
 /// The travel a drag reaches from `start` after `dy` pixels (up is positive), with the fine
 /// modifier and the bipolar centre detent.
 pub fn drag_travel(start: f64, dy: f64, fine: bool, detent: Option<f64>) -> f64 {
-    let scale = if fine {
-        TRAVEL_PER_PX * FINE
-    } else {
-        TRAVEL_PER_PX
-    };
-    let next = (start + dy * scale).clamp(0.0, 1.0);
+    let raw = super::RelativeDrag::new(0.0, start, fine).travel_at(dy, fine, TRAVEL_PER_PX);
+    with_detent(raw, fine, detent)
+}
+
+/// Snap `next` to a bipolar centre unless the drag is fine.
+fn with_detent(next: f64, fine: bool, detent: Option<f64>) -> f64 {
     match detent {
         Some(centre) if !fine && (next - centre).abs() < DETENT => centre,
         _ => next,
@@ -250,9 +250,7 @@ struct Param {
 
 #[derive(Clone, Copy)]
 struct Drag {
-    y: f32,
-    x: f32,
-    travel: f64,
+    rel: super::RelativeDrag,
 }
 
 impl Param {
@@ -508,7 +506,8 @@ impl KnobBuilder {
 /// A rotary parameter control over a [`ValueMapping`].
 ///
 /// Drag vertically (Shift for fine), scroll, or use the arrow keys (Shift for fine,
-/// Home/End for the ends). Double-click resets to the mapping's default. A bipolar mapping
+/// Home/End for the ends). Double-click or Control-click resets to the mapping's default;
+/// Shift- or Alt/Option-drag adjusts fine. A bipolar mapping
 /// draws its value from the centre and detents there. A modulation range draws as an outer
 /// arc. The element exposes a slider role with the formatted value (`Cutoff: 1.25 kHz`).
 pub struct KnobControl {
@@ -1169,20 +1168,25 @@ fn knob_down(
     cx: &mut App,
 ) {
     let Some(entity) = this.upgrade() else { return };
-    if e.click_count >= 2 {
+    if entity.read(cx).param.disabled {
+        return;
+    }
+    let press = super::value_press(&e.modifiers, e.click_count);
+    if press == super::ValuePress::Reset {
+        window.prevent_default();
+        cx.stop_propagation();
         let default = entity.read(cx).param.map.default_value();
         commit(this, default, Source::Pointer, false, window, cx);
         return;
     }
     entity.update(cx, |knob, cx| {
-        if knob.param.disabled {
-            return;
-        }
         window.focus(&knob.param.focus, cx);
         knob.param.drag = Some(Drag {
-            y: f32::from(e.position.y),
-            x: f32::from(e.position.x),
-            travel: knob.param.map.to_normal(knob.param.value),
+            rel: super::RelativeDrag::new(
+                -f64::from(f32::from(e.position.y)),
+                knob.param.map.to_normal(knob.param.value),
+                press == super::ValuePress::Fine,
+            ),
         });
         cx.notify();
     });
@@ -1191,9 +1195,15 @@ fn knob_down(
 fn knob_move(this: &WeakEntity<KnobControl>, e: &MouseMoveEvent, cx: &mut App) {
     let Some(entity) = this.upgrade() else { return };
     entity.update(cx, |knob, cx| {
-        let Some(drag) = knob.param.drag else { return };
-        let dy = f64::from(drag.y - f32::from(e.position.y));
-        let travel = drag_travel(drag.travel, dy, e.modifiers.shift, knob.param.detent());
+        let Some(mut drag) = knob.param.drag else {
+            return;
+        };
+        let fine = super::is_fine(&e.modifiers);
+        let raw = drag
+            .rel
+            .travel_at(-f64::from(f32::from(e.position.y)), fine, TRAVEL_PER_PX);
+        knob.param.drag = Some(drag);
+        let travel = with_detent(raw, fine, knob.param.detent());
         let preview = knob.param.map.value_at(travel);
         if knob.param.preview != Some(preview) {
             knob.param.preview = Some(preview);
@@ -1582,11 +1592,15 @@ impl Drive for NumberFieldControl {
 fn field_move(this: &WeakEntity<NumberFieldControl>, e: &MouseMoveEvent, cx: &mut App) {
     let Some(entity) = this.upgrade() else { return };
     entity.update(cx, |field, cx| {
-        let Some(drag) = field.param.drag else { return };
+        let Some(mut drag) = field.param.drag else {
+            return;
+        };
         // Up and right both scrub up.
-        let dy = f64::from(drag.y - f32::from(e.position.y))
-            + f64::from(f32::from(e.position.x) - drag.x);
-        let travel = drag_travel(drag.travel, dy, e.modifiers.shift, field.param.detent());
+        let pointer = f64::from(f32::from(e.position.x) - f32::from(e.position.y));
+        let fine = super::is_fine(&e.modifiers);
+        let raw = drag.rel.travel_at(pointer, fine, TRAVEL_PER_PX);
+        field.param.drag = Some(drag);
+        let travel = with_detent(raw, fine, field.param.detent());
         let preview = field.param.map.value_at(travel);
         if field.param.preview != Some(preview) {
             field.param.preview = Some(preview);
@@ -1671,9 +1685,11 @@ impl Render for NumberFieldControl {
                     }
                     window.focus(&field.param.focus, cx);
                     field.param.drag = Some(Drag {
-                        y: f32::from(e.position.y),
-                        x: f32::from(e.position.x),
-                        travel: field.param.map.to_normal(field.param.value),
+                        rel: super::RelativeDrag::new(
+                            f64::from(f32::from(e.position.x) - f32::from(e.position.y)),
+                            field.param.map.to_normal(field.param.value),
+                            e.modifiers.shift,
+                        ),
                     });
                     cx.notify();
                 });

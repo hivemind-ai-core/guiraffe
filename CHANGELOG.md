@@ -4,6 +4,14 @@
 
 ### Added
 
+- Knob and slider gestures (#223): Alt/Option-drag adjusts fine on `KnobControl` and on
+  horizontal and vertical `SliderControl`s (mixer faders), at the knob's Shift sensitivity, from
+  the current value with no jump to the pointer; pressing or releasing Shift/Alt mid-drag changes
+  speed without a jump. Control-click (and, on sliders too, double-click) restores the default
+  with one change event and no drag; a modulation arc keeps its Alt/Control drag.
+  `SliderBuilder::default_value` sets a slider's reset target (otherwise the mapping's default),
+  `SliderControl::default_value` reads it. The shared pieces are public: `value_press`,
+  `ValuePress`, `is_fine`, `RelativeDrag`, `FINE_SCALE`.
 - DopeSheet drag cancel (#219): `cancel_drag(cx)` aborts a key move, duplicate, scale, value or
   bend drag, or a box selection: the keys go back, the viewport and selection stay, nothing is
   committed. Escape does it while the sheet has focus. `is_dragging()` reports a gesture.
