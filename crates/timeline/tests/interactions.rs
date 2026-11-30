@@ -917,3 +917,57 @@ fn box_anchor_stays_on_original_content_row_during_scroll(cx: &mut TestAppContex
     assert!(selected.contains(&(0, 0.5_f64.to_bits())));
     assert!(selected.contains(&(3, 0.5_f64.to_bits())));
 }
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug selector bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn curve_pointer_drag_snaps_while_dragging_and_shift_bypasses(cx: &mut TestAppContext) {
+    let (view, _, vcx) = mount(cx, curves);
+    vcx.update(|_, cx| view.update(cx, |v, cx| v.set_snap_grid(Some(0.25), Some(0.25), cx)));
+    let key = |vcx: &mut VisualTestContext| vcx.update(|_, cx| view.read(cx).curve().keys()[1]);
+    let mid = curve_at(&view, vcx, 1.36, 0.42);
+    let none = gpui_kit::Modifiers::default();
+    let shift = gpui_kit::Modifiers::shift();
+    // Pointer events carry the bypass while the view is unfocused.
+    let a = curve_at(&view, vcx, 1.5, 0.8);
+    let to = curve_at(&view, vcx, 1.36, 0.42);
+    vcx.simulate_mouse_down(a, gpui_kit::MouseButton::Left, none);
+    vcx.simulate_mouse_move(to, Some(gpui_kit::MouseButton::Left), shift);
+    let k = key(vcx);
+    assert!(
+        (k.t - 1.36).abs() < 0.02 && (k.v - 0.42).abs() < 0.02,
+        "shift on the move frees: {k:?}"
+    );
+    vcx.simulate_mouse_up(to, gpui_kit::MouseButton::Left, shift);
+    vcx.update(|_, cx| {
+        view.update(cx, |v, cx| {
+            let mut c = v.curve().clone();
+            c.move_key(1, 1.5, 0.8);
+            v.set_curve(c, cx);
+            v.set_focusable(Some(true), cx);
+        })
+    });
+    // A bypass toggled without moving needs focus (modifier events follow focus).
+    vcx.update(|w, cx| view.read(cx).focus_handle(cx).focus(w, cx));
+    vcx.simulate_mouse_down(a, gpui_kit::MouseButton::Left, none);
+    vcx.simulate_mouse_move(mid, Some(gpui_kit::MouseButton::Left), none);
+    let k = key(vcx);
+    assert_eq!((k.t, k.v), (1.25, 0.5), "preview snaps mid-drag");
+    vcx.simulate_modifiers_change(shift);
+    let k = key(vcx);
+    assert!(
+        (k.t - 1.36).abs() < 0.02 && (k.v - 0.42).abs() < 0.02,
+        "shift frees: {k:?}"
+    );
+    vcx.simulate_modifiers_change(none);
+    assert_eq!(
+        (key(vcx).t, key(vcx).v),
+        (1.25, 0.5),
+        "releasing shift re-snaps"
+    );
+    let preview = key(vcx);
+    vcx.simulate_mouse_up(mid, gpui_kit::MouseButton::Left, none);
+    assert_eq!(key(vcx), preview, "the committed edit is the last preview");
+}

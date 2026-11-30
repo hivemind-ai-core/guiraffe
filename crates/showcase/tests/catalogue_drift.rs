@@ -2661,6 +2661,34 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Native framing of a time range. Documents supply the initial range.",
     ),
     (
+        "timeline::CurveView::set_snap",
+        "Rust host snap policy for breakpoint drags; a callback grid has no document form.",
+    ),
+    (
+        "timeline::CurveView::set_snap_grid",
+        "Rust host snap grid for breakpoint drags; hosts with their own grid pass a callback.",
+    ),
+    (
+        "timeline::CurveView::snap",
+        "Reads the Rust host snap policy.",
+    ),
+    (
+        "timeline::CurveView::set_snap_bypass",
+        "Rust host choice of the snap bypass modifier.",
+    ),
+    (
+        "timeline::CurveView::snap_bypass",
+        "Reads the Rust host snap bypass modifier.",
+    ),
+    (
+        "timeline::CurveView::set_bypassing",
+        "Native modifier state for hosts that track modifiers themselves.",
+    ),
+    (
+        "timeline::CurveView::snap_point",
+        "Rust hosts snap their own breakpoint inserts like a drag would.",
+    ),
+    (
         "timeline::CurveView::set_tab_navigation",
         "Native key-context policy for hosts that bind Tab themselves.",
     ),

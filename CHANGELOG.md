@@ -4,6 +4,11 @@
 
 ### Added
 
+- CurveView edit-time snapping (#220): `set_snap_grid(time, value)` or
+  `set_snap(CurveSnap::custom(|t, v| ..))` snaps breakpoint drags while dragging (the preview is
+  the snapped position, and the committed edit is the last preview) and `insert_at` times.
+  Shift bypasses it (`set_snap_bypass(SnapBypass)` picks another modifier or `Never`);
+  `snap_point(t, v)` snaps a host's own inserts. Tangent handles are not snapped.
 - DopeSheet drag cancel (#219): `cancel_drag(cx)` aborts a key move, duplicate, scale, value or
   bend drag, or a box selection: the keys go back, the viewport and selection stay, nothing is
   committed. Escape does it while the sheet has focus. `is_dragging()` reports a gesture.

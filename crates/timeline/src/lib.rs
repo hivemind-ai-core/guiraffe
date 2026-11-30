@@ -73,7 +73,7 @@ pub use thumbnails::{
 
 pub use axis::{Axis, TimeFormat};
 pub use clips::{Clip, Edge, Track};
-pub use curve_view::{CurveEvent, CurveView, ValueRange};
+pub use curve_view::{CurveEvent, CurveSnap, CurveSnapGrid, CurveView, SnapBypass, ValueRange};
 pub use curves::{Curve, DEFAULT_TENSION, Interp, Key, ease};
 pub use dope_sheet::{Channel, DopeEvent, DopeSheet};
 pub use gantt::{ScheduleError, Scheduled, Task, schedule};
