@@ -43,7 +43,6 @@ pub mod step_grid;
 pub mod step_model;
 pub mod stepper;
 mod style;
-pub mod tabs;
 pub mod timeline;
 pub mod typography;
 
@@ -73,8 +72,9 @@ pub use overflow::{
 pub use paper::{Card, CardSection, Paper};
 pub use ring::{RingProgress, arc_spans};
 pub use segmented::{
-    SegmentedAction, SegmentedControl, SegmentedEvent, SegmentedItem, SegmentedOverflow,
-    SegmentedSelected,
+    SegmentId, SegmentTarget, SegmentedAction, SegmentedActivation, SegmentedChange,
+    SegmentedControl, SegmentedDoc, SegmentedEvent, SegmentedIndicator, SegmentedItem,
+    SegmentedLook, SegmentedOverflow, SegmentedRole, SegmentedStyle, segmented_store,
 };
 pub use speed_dial::{DialAction, DialArc, DialLayout, SpeedDial, SpeedDialEvent};
 pub use spoiler::Spoiler;
@@ -83,7 +83,6 @@ pub use step_grid::{
     StepPlayheadFeed, StepRow, StepRowHeader,
 };
 pub use stepper::{Step, StepState, Stepper, connector_complete, step_state};
-pub use tabs::{TabId, TabItem, Tabs, TabsEvent, TabsOptions, TabsOrientation, TabsVariant};
 pub use timeline::{ItemState, Timeline, TimelineItem};
 pub use typography::{Text, Title};
 

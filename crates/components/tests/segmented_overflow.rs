@@ -6,8 +6,7 @@ use gpui_kit::{
     TestAppContext, VisualTestContext, Window, div, px, size, test::TestWindowExt,
 };
 use guiraffe_components::{
-    SegmentedAction, SegmentedControl, SegmentedEvent, SegmentedOverflow, SegmentedSelected,
-    overflow::more_button_id,
+    SegmentedAction, SegmentedControl, SegmentedOverflow, overflow::more_button_id,
 };
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
@@ -15,6 +14,37 @@ use guiraffe_core::{
     widget_value::Value,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
+
+/// The event shapes these tests compare, read from the one `SegmentedEvent`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SegmentedEvent {
+    Changed(usize),
+}
+
+/// A user selection and its source, as these tests compare it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SegmentedSelected {
+    index: usize,
+    source: Source,
+}
+
+fn as_changed(e: &guiraffe_components::SegmentedEvent) -> Option<SegmentedEvent> {
+    match *e {
+        guiraffe_components::SegmentedEvent::Selected { index, .. } => {
+            Some(SegmentedEvent::Changed(index))
+        }
+        _ => None,
+    }
+}
+
+fn picked(e: &guiraffe_components::SegmentedEvent) -> Option<SegmentedSelected> {
+    match *e {
+        guiraffe_components::SegmentedEvent::Selected { index, source, .. } => {
+            Some(SegmentedSelected { index, source })
+        }
+        _ => None,
+    }
+}
 
 const CATEGORIES: [&str; 10] = [
     "All", "Bass", "Keys", "Leads", "Pads", "Plucks", "Drums", "FX", "Vocals", "Strings",
@@ -57,15 +87,21 @@ fn mount(cx: &mut TestAppContext, mode: SegmentedOverflow, width: f32) -> Mounte
     let mut parts = None;
     let (host, vcx) = cx.add_window_view(|window, cx| {
         let control = SegmentedControl::new(CATEGORIES, cx);
-        control.update(cx, |c, cx| c.set_overflow(mode, cx));
+        control.update(cx, |c, cx| c.update_style(|s| s.overflow = mode, cx));
         let id = SegmentedControl::register(&control, "presets/categories", window, cx);
-        cx.subscribe(&control, move |_, _, e: &SegmentedSelected, _| {
-            s.borrow_mut().push(*e)
-        })
+        cx.subscribe(
+            &control,
+            move |_, _, e: &guiraffe_components::SegmentedEvent, _| {
+                s.borrow_mut().extend(picked(e))
+            },
+        )
         .detach();
-        cx.subscribe(&control, move |_, _, e: &SegmentedEvent, _| {
-            c.borrow_mut().push(e.clone())
-        })
+        cx.subscribe(
+            &control,
+            move |_, _, e: &guiraffe_components::SegmentedEvent, _| {
+                c.borrow_mut().extend(as_changed(e))
+            },
+        )
         .detach();
         parts = Some((control.clone(), id));
         Host { control, width }
@@ -152,7 +188,7 @@ fn min_width_equals_the_laid_out_width(cx: &mut TestAppContext) {
         SegmentedOverflow::Scroll,
     ] {
         m.vcx
-            .update(|_, cx| control.update(cx, |c, cx| c.set_overflow(mode, cx)));
+            .update(|_, cx| control.update(cx, |c, cx| c.update_style(|s| s.overflow = mode, cx)));
         let (min, natural) = m.vcx.update(|_, cx| {
             let c = control.read(cx);
             (c.min_width(), c.natural_width())
@@ -271,7 +307,11 @@ fn scroll_keyboard_keeps_the_selection_visible(cx: &mut TestAppContext) {
     m.vcx.update(|w, cx| w.click("segmented-scroll-right", cx));
     frames(m.vcx, 2);
     assert!(!fully_visible(m.vcx, 0, Some("segmented-scroll")));
-    assert_eq!(m.vcx.update(|_, cx| m.control.read(cx).selected()), 0);
+    assert_eq!(
+        m.vcx
+            .update(|_, cx| m.control.read(cx).selected_index(cx).unwrap_or(0)),
+        0
+    );
 }
 
 #[gpui_kit::test]
@@ -291,7 +331,7 @@ fn wrap_puts_every_segment_inside_on_more_rows(cx: &mut TestAppContext) {
     // The indicator sits on the selected segment's row.
     let control = m.control.clone();
     m.vcx
-        .update(|_, cx| control.update(cx, |c, cx| c.set_selected(9, cx)));
+        .update(|_, cx| control.update(cx, |c, cx| c.set_selected_index(Some(9), cx)));
     frames(m.vcx, 40);
     let indicator = m
         .vcx
@@ -312,7 +352,11 @@ fn bus_select_equals_pointer_selection_and_host_writes_dont_echo(cx: &mut TestAp
         let control = m.control.clone();
         let snap = m.vcx.update(|w, cx| ActionBus::query(m.id, w, cx));
         let got = m.selected.take();
-        assert_eq!(m.vcx.update(|_, cx| control.read(cx).selected()), 3);
+        assert_eq!(
+            m.vcx
+                .update(|_, cx| control.read(cx).selected_index(cx).unwrap_or(0)),
+            3
+        );
         (got, snap)
     };
     let bus = {
@@ -322,7 +366,7 @@ fn bus_select_equals_pointer_selection_and_host_writes_dont_echo(cx: &mut TestAp
             .update(|w, cx| {
                 ActionBus::dispatch(
                     id,
-                    &SegmentedAction::Select(3).to_action(),
+                    &SegmentedAction::select_index(3).to_action(),
                     Source::Script,
                     w,
                     cx,
@@ -360,7 +404,7 @@ fn bus_select_equals_pointer_selection_and_host_writes_dont_echo(cx: &mut TestAp
         // Host writes never echo.
         let control = m.control.clone();
         m.vcx
-            .update(|_, cx| control.update(cx, |c, cx| c.set_selected(1, cx)));
+            .update(|_, cx| control.update(cx, |c, cx| c.set_selected_index(Some(1), cx)));
         m.vcx.run_until_parked();
         assert!(m.selected.borrow().is_empty());
         assert_eq!(
@@ -458,8 +502,8 @@ fn segmented_overflow_modes_light_and_dark() {
                 .map(|mode| {
                     let c = SegmentedControl::new(CATEGORIES, cx);
                     c.update(cx, |c, cx| {
-                        c.set_overflow(mode, cx);
-                        c.set_selected(2, cx);
+                        c.update_style(|s| s.overflow = mode, cx);
+                        c.set_selected_index(Some(2), cx);
                     });
                     c
                 })

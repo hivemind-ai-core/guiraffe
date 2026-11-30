@@ -39,7 +39,6 @@ use gpui_kit::component::{
     select::{Select, SelectEvent, SelectState},
     slider::{Slider, SliderEvent, SliderState, SliderValue},
     switch::Switch,
-    tab::{Tab, TabBar},
 };
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, Context, ElementId, Entity, EventEmitter, InteractiveElement,
@@ -2138,159 +2137,6 @@ impl<T: SelectValue> Render for SelectControl<T> {
     }
 }
 
-// --- Tabs -----------------------------------------------------------------------
-
-/// Builder for [`TabsControl`].
-#[derive(Default)]
-pub struct TabsBuilder {
-    labels: Vec<SharedString>,
-    selected: usize,
-    path: Option<SharedString>,
-    name: Option<SharedString>,
-}
-
-impl TabsBuilder {
-    pub fn tabs(mut self, labels: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
-        self.labels = labels.into_iter().map(Into::into).collect();
-        self
-    }
-    pub fn selected(mut self, index: usize) -> Self {
-        self.selected = index;
-        self
-    }
-    /// Register on the window's action bus under this inspect path.
-    pub fn path(mut self, path: impl Into<SharedString>) -> Self {
-        self.path = Some(path.into());
-        self
-    }
-    /// Element id. Without it, the path (if any) names the element; with both, this wins.
-    pub fn element_id(mut self, name: impl Into<SharedString>) -> Self {
-        self.name = Some(name.into());
-        self
-    }
-    /// Build the control, registering its path (if any) in `window`.
-    pub fn build(self, window: &mut Window, cx: &mut App) -> Entity<TabsControl> {
-        self.build_with(Some(window), cx)
-    }
-    /// Build the control without a window. A path is reserved now and registers in the
-    /// window the control first renders in, following it to another window; until then,
-    /// the bus answers queries for it with `ActionError::NotMounted`.
-    pub fn build_later(self, cx: &mut App) -> Entity<TabsControl> {
-        self.build_with(None, cx)
-    }
-    fn build_with(self, window: Option<&mut Window>, cx: &mut App) -> Entity<TabsControl> {
-        build(
-            "tabs",
-            Capabilities::SELECT,
-            self.path,
-            self.name,
-            window,
-            cx,
-            |identity, _, _| TabsControl {
-                identity,
-                selected: self.selected.min(self.labels.len().saturating_sub(1)),
-                labels: self.labels.into(),
-            },
-        )
-    }
-}
-
-/// A tab bar. Actions: `select` (index). Outcome: the selected index.
-pub struct TabsControl {
-    identity: Identity,
-    labels: Rc<[SharedString]>,
-    selected: usize,
-}
-
-impl TabsControl {
-    #[allow(clippy::new_ret_no_self)]
-    pub fn new() -> TabsBuilder {
-        TabsBuilder::default()
-    }
-    pub fn selected(&self) -> usize {
-        self.selected
-    }
-    /// Tab `index` renders as element id `index` within [`Self::element_id`].
-    pub fn tab_count(&self) -> usize {
-        self.labels.len()
-    }
-    /// Host write: changes the selection without emitting an event.
-    pub fn set_selected(&mut self, index: usize, cx: &mut Context<Self>) {
-        if index < self.labels.len() && index != self.selected {
-            self.selected = index;
-            cx.notify();
-        }
-    }
-}
-
-impl EventEmitter<SelectionEvent> for TabsControl {}
-
-impl Observe for TabsControl {
-    type Snapshot = ControlSnapshot;
-    fn snapshot(&self, _: &App) -> ControlSnapshot {
-        ControlSnapshot {
-            value: self
-                .labels
-                .get(self.selected)
-                .map(|l| Value::Str(l.clone())),
-            selected: Some(Rc::from([self.selected])),
-            ..ControlSnapshot::default()
-        }
-    }
-}
-
-impl Drive for TabsControl {
-    type Action = usize;
-    type Output = Outcome;
-    fn decode(action: &Action) -> Result<usize, ActionError> {
-        if action.name != names::SELECT {
-            return Err(ActionError::Unsupported);
-        }
-        index_payload(action, usize::MAX)
-    }
-    fn apply(
-        &mut self,
-        index: usize,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Result<Outcome, ActionError> {
-        if index >= self.labels.len() {
-            return Err(ActionError::Invalid("index out of range"));
-        }
-        if index != self.selected {
-            self.selected = index;
-            cx.emit(SelectionEvent::Selected(index, self.identity.source(cx)));
-            cx.notify();
-        }
-        Ok(Outcome(Value::Num(index as f64)))
-    }
-}
-
-impl Render for TabsControl {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        mount(self, window, cx);
-        let this = cx.entity().downgrade();
-        let identity = &self.identity;
-        TabBar::new(identity.element())
-            .selected_index(self.selected)
-            .children(
-                self.labels
-                    .iter()
-                    .map(|label| Tab::new().label(label.clone())),
-            )
-            .on_click(move |index, window, cx| {
-                route(
-                    &this,
-                    action(names::SELECT, Value::Num(*index as f64)),
-                    Source::Pointer,
-                    window,
-                    cx,
-                )
-                .ok();
-            })
-    }
-}
-
 // --- Menu -----------------------------------------------------------------------
 
 /// Emitted when a [`MenuControl`] item is activated.
@@ -2439,7 +2285,6 @@ identified!(
     SwitchControl,
     SliderControl,
     TextInputControl,
-    TabsControl,
     MenuControl
 );
 

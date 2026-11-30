@@ -12,9 +12,10 @@ use guiraffe_components::{
     OverflowToolbar, ToolbarItem,
     controls::{ButtonControl, ButtonEvent},
     overflow::more_button_id,
-    tabs::{
-        SetSelected, TabId, TabItem, Tabs, TabsAction, TabsDoc, TabsEvent, TabsOptions,
-        tab_element_id, tabs_more_id, tabs_store,
+    segmented::{
+        SegmentId as TabId, SegmentedAction, SegmentedControl as Tabs, SegmentedDoc as TabsDoc,
+        SegmentedEvent, SegmentedItem as TabItem, SegmentedStyle, SetSelected,
+        segmented_store as tabs_store, tab_element_id, tabs_more_id,
     },
 };
 use guiraffe_core::{
@@ -23,6 +24,24 @@ use guiraffe_core::{
 };
 use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
+
+/// The events as these tests compare them: the source only where it matters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TabsEvent {
+    Selected(TabId),
+    Closed { id: TabId, selected: Option<TabId> },
+    Reselected { id: TabId, source: Source },
+}
+
+impl From<&SegmentedEvent> for TabsEvent {
+    fn from(e: &SegmentedEvent) -> Self {
+        match *e {
+            SegmentedEvent::Selected { id, .. } => Self::Selected(id),
+            SegmentedEvent::Closed { id, selected, .. } => Self::Closed { id, selected },
+            SegmentedEvent::Reselected { id, source } => Self::Reselected { id, source },
+        }
+    }
+}
 
 struct Root {
     tabs: Entity<Tabs>,
@@ -53,11 +72,11 @@ impl Render for Root {
 
 fn doc() -> TabsDoc {
     TabsDoc::new(vec![
-        TabItem::new(1, "Rhythm"),
-        TabItem::new(2, "Melody"),
-        TabItem::new(3, "Counterpoint"),
-        TabItem::new(4, "Drums"),
-        TabItem::new(5, "Chords"),
+        TabItem::keyed(1, "Rhythm"),
+        TabItem::keyed(2, "Melody"),
+        TabItem::keyed(3, "Counterpoint"),
+        TabItem::keyed(4, "Drums"),
+        TabItem::keyed(5, "Chords"),
     ])
 }
 
@@ -71,7 +90,7 @@ struct Mounted<'a> {
 
 fn mount(
     cx: &mut TestAppContext,
-    options: TabsOptions,
+    options: SegmentedStyle,
     height: Option<f32>,
     width: f32,
 ) -> Mounted<'_> {
@@ -81,10 +100,10 @@ fn mount(
     let mut parts = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let store = tabs_store(doc(), cx);
-        let tabs = Tabs::new(store.clone(), options, cx);
+        let tabs = Tabs::with_store(store.clone(), options, cx);
         let id = Tabs::register(&tabs, "patterns/tabs", window, cx);
-        cx.subscribe(&tabs, move |_, _, e: &TabsEvent, _| {
-            ev.borrow_mut().push(*e)
+        cx.subscribe(&tabs, move |_, _, e: &SegmentedEvent, _| {
+            ev.borrow_mut().push(e.into())
         })
         .detach();
         parts = Some((tabs.clone(), store, id));
@@ -131,7 +150,7 @@ const ALL: [u64; 5] = [1, 2, 3, 4, 5];
 
 #[gpui_kit::test]
 fn resizing_moves_tabs_in_and_out_without_rerendering_the_row(cx: &mut TestAppContext) {
-    let mut m = mount(cx, TabsOptions::default(), None, 800.);
+    let mut m = mount(cx, SegmentedStyle::TABS, None, 800.);
     assert_eq!(overflowed(&mut m), Vec::<u64>::new());
     assert_eq!(shown(m.vcx, &ALL), ALL);
     assert!(
@@ -176,12 +195,12 @@ fn resizing_moves_tabs_in_and_out_without_rerendering_the_row(cx: &mut TestAppCo
 
 #[gpui_kit::test]
 fn the_selected_tab_is_swapped_into_the_row(cx: &mut TestAppContext) {
-    let mut m = mount(cx, TabsOptions::default(), None, 260.);
+    let mut m = mount(cx, SegmentedStyle::TABS, None, 260.);
     let hidden = overflowed(&mut m);
     assert!(hidden.contains(&5));
     let store = m.store.clone();
     m.vcx
-        .update(|_, cx| store.dispatch(SetSelected(TabId(5)), cx));
+        .update(|_, cx| store.dispatch(SetSelected(Some(TabId(5))), cx));
     m.vcx.run_until_parked();
     frame(m.vcx);
     assert!(!overflowed(&mut m).contains(&5), "selected: visible");
@@ -202,7 +221,7 @@ fn the_selected_tab_is_swapped_into_the_row(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_menu_selects_a_hidden_tab(cx: &mut TestAppContext) {
-    let mut m = mount(cx, TabsOptions::default(), None, 260.);
+    let mut m = mount(cx, SegmentedStyle::TABS, None, 260.);
     let hidden = overflowed(&mut m);
     let first = hidden[0];
     m.vcx.update(|w, cx| w.click(tabs_more_id(), cx));
@@ -221,14 +240,14 @@ fn the_menu_selects_a_hidden_tab(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_hidden_tab_is_driven_over_the_bus(cx: &mut TestAppContext) {
-    let mut m = mount(cx, TabsOptions::default(), None, 260.);
+    let mut m = mount(cx, SegmentedStyle::TABS, None, 260.);
     assert!(overflowed(&mut m).contains(&5));
     let id = m.id;
     m.vcx
         .update(|window, cx| {
             ActionBus::dispatch(
                 id,
-                &TabsAction::Select(TabId(5)).to_action(),
+                &SegmentedAction::select(5).to_action(),
                 Source::Script,
                 window,
                 cx,
@@ -240,7 +259,7 @@ fn a_hidden_tab_is_driven_over_the_bus(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn arrowing_past_the_last_visible_tab_brings_the_next_one_in(cx: &mut TestAppContext) {
-    let m = mount(cx, TabsOptions::default(), None, 260.);
+    let m = mount(cx, SegmentedStyle::TABS, None, 260.);
     let tabs = m.tabs.clone();
     m.vcx
         .update(|window, cx| tabs.read(cx).focus_handle(cx).focus(window, cx));
@@ -257,7 +276,7 @@ fn arrowing_past_the_last_visible_tab_brings_the_next_one_in(cx: &mut TestAppCon
 
 #[gpui_kit::test]
 fn a_vertical_strip_overflows_into_the_menu_too(cx: &mut TestAppContext) {
-    let mut m = mount(cx, TabsOptions::default().vertical(), Some(110.), 400.);
+    let mut m = mount(cx, SegmentedStyle::TABS_VERTICAL, Some(110.), 400.);
     let hidden = overflowed(&mut m);
     assert!(!hidden.is_empty(), "five 32 px tabs don't fit 110 px");
     let visible = shown(m.vcx, &ALL);
@@ -279,7 +298,15 @@ fn a_vertical_strip_overflows_into_the_menu_too(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn overflow_off_shows_no_button(cx: &mut TestAppContext) {
-    let mut m = mount(cx, TabsOptions::default().overflow(false), None, 260.);
+    let mut m = mount(
+        cx,
+        SegmentedStyle {
+            overflow: guiraffe_components::SegmentedOverflow::Clip,
+            ..SegmentedStyle::TABS
+        },
+        None,
+        260.,
+    );
     assert_eq!(overflowed(&mut m), Vec::<u64>::new());
     assert!(m.vcx.update(|w, _| w.try_find(tabs_more_id()).is_none()));
 }
@@ -427,8 +454,8 @@ fn clipped_tab_rows_light_and_dark() {
                 );
                 // Chords is selected, so it is swapped in after the leading run.
                 let store = tabs_store(doc(), cx);
-                store.dispatch_now(SetSelected(TabId(5)), cx);
-                let tabs = Tabs::new(store, TabsOptions::default(), cx);
+                store.dispatch_now(SetSelected(Some(TabId(5))), cx);
+                let tabs = Tabs::with_store(store, SegmentedStyle::TABS, cx);
                 cx.new(|_| Root { tabs, height: None })
             })
             .unwrap_or_else(|e| panic!("{e:#}"));

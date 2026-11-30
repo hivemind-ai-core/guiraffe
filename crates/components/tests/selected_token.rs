@@ -15,19 +15,19 @@ use guiraffe_components::SegmentedControl;
 use guiraffe_components::controls::{
     ButtonControl, ButtonVariant, ToggleChipControl, selected_variant, takes_selected_color,
 };
-use guiraffe_components::segmented::segment_selection;
-use guiraffe_components::tabs::{
-    SetSelected, TabId, TabItem, Tabs, TabsDoc, TabsEvent, TabsOptions, TabsVariant, tab_selection,
-    tabs_store,
+use guiraffe_components::segmented::{
+    SegmentId as TabId, SegmentedControl as Tabs, SegmentedDoc as TabsDoc, SegmentedEvent,
+    SegmentedItem as TabItem, SegmentedStyle, SetSelected, segment_selection,
+    segmented_store as tabs_store, tab_selection,
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, Variant, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 fn doc() -> TabsDoc {
     TabsDoc::new(vec![
-        TabItem::new(1, "Mixer"),
-        TabItem::new(2, "Piano roll"),
-        TabItem::new(3, "Browser").badge("3"),
+        TabItem::keyed(1, "Mixer"),
+        TabItem::keyed(2, "Piano roll"),
+        TabItem::keyed(3, "Browser").badge("3"),
     ])
 }
 
@@ -58,7 +58,11 @@ fn an_unset_token_paints_as_before() {
             (s.raised, s.text),
             "neutral pill"
         );
-        assert_eq!(segment_selection(&t), (s.raised, s.text), "neutral segment");
+        assert_eq!(
+            segment_selection(&t, None),
+            (s.raised, s.text),
+            "neutral segment"
+        );
     }
 }
 
@@ -73,7 +77,7 @@ fn the_token_colours_every_selection_and_an_instance_overrides_tabs() {
             (tabs.indicator, tabs.chip, tabs.chip_label),
             (sel.fill, sel.fill, sel.foreground)
         );
-        assert_eq!(segment_selection(&t), (sel.fill, sel.foreground));
+        assert_eq!(segment_selection(&t, None), (sel.fill, sel.foreground));
         // Primary stays blue: focus rings and filled buttons are untouched.
         assert_eq!(
             t.variant(None, Variant::Filled),
@@ -111,7 +115,7 @@ fn an_exact_fill_colours_every_selection_as_is() {
             (tabs.indicator, tabs.chip, tabs.chip_label),
             (fill, fill, sel.foreground)
         );
-        assert_eq!(segment_selection(&t), (fill, sel.foreground));
+        assert_eq!(segment_selection(&t, None), (fill, sel.foreground));
         // A per-instance colour on a row still wins.
         let teal = tab_selection(&t, Some(ColorName::Teal));
         assert!(ColorName::Teal.shades().contains(&teal.indicator));
@@ -171,40 +175,43 @@ fn the_tabs_colour_setter_is_window_free_and_notifies_only_on_change(cx: &mut Te
     let events = Rc::new(Cell::new(0));
     let tabs = cx.update(|cx| {
         guiraffe_components::init(cx);
-        let tabs = Tabs::new(tabs_store(doc(), cx), TabsOptions::default(), cx);
+        let tabs = Tabs::with_store(tabs_store(doc(), cx), SegmentedStyle::TABS, cx);
         let count = notified.clone();
         cx.observe(&tabs, move |_, _| count.set(count.get() + 1))
             .detach();
         let ev = events.clone();
-        cx.subscribe(&tabs, move |_, _: &TabsEvent, _| ev.set(ev.get() + 1))
+        cx.subscribe(&tabs, move |_, _: &SegmentedEvent, _| ev.set(ev.get() + 1))
             .detach();
         tabs
     });
     cx.update(|cx| {
-        assert_eq!(tabs.read(cx).selected_color(), None);
-        tabs.update(cx, |t, cx| t.set_selected_color(None, cx));
+        assert_eq!(tabs.read(cx).style().selected_color, None);
+        tabs.update(cx, |t, cx| t.update_style(|s| s.selected_color = None, cx));
     });
     assert_eq!(notified.get(), 0, "unchanged: no notify");
     cx.update(|cx| {
         tabs.update(cx, |t, cx| {
-            t.set_selected_color(Some(ColorName::Teal), cx);
-            t.set_selected_color(Some(ColorName::Teal), cx);
+            t.update_style(|s| s.selected_color = Some(ColorName::Teal), cx);
+            t.update_style(|s| s.selected_color = Some(ColorName::Teal), cx);
         })
     });
     assert_eq!(notified.get(), 1);
     assert_eq!(
-        cx.update(|cx| tabs.read(cx).selected_color()),
+        cx.update(|cx| tabs.read(cx).style().selected_color),
         Some(ColorName::Teal)
     );
     let built = cx.update(|cx| {
-        Tabs::new(
+        Tabs::with_store(
             tabs_store(doc(), cx),
-            TabsOptions::default().selected_color(ColorName::Lime),
+            SegmentedStyle {
+                selected_color: Some(ColorName::Lime),
+                ..SegmentedStyle::TABS
+            },
             cx,
         )
     });
     assert_eq!(
-        cx.update(|cx| built.read(cx).selected_color()),
+        cx.update(|cx| built.read(cx).style().selected_color),
         Some(ColorName::Lime)
     );
     assert_eq!(events.get(), 0, "host writes never echo");
@@ -250,13 +257,13 @@ fn selected_token_light_and_dark() {
         });
         let img = snap
             .render(size(px(520.), px(300.)), |window, cx| {
-                let tabs = |options: TabsOptions, cx: &mut gpui_kit::App| {
+                let tabs = |options: SegmentedStyle, cx: &mut gpui_kit::App| {
                     let store = tabs_store(doc(), cx);
-                    store.dispatch_now(SetSelected(TabId(2)), cx);
-                    AnyView::from(Tabs::new(store, options, cx))
+                    store.dispatch_now(SetSelected(Some(TabId(2))), cx);
+                    AnyView::from(Tabs::with_store(store, options, cx))
                 };
                 let segmented = SegmentedControl::new(["Bars", "Beats", "Time"], cx);
-                segmented.update(cx, |c, cx| c.set_selected(1, cx));
+                segmented.update(cx, |c, cx| c.set_selected_index(Some(1), cx));
                 let buttons: Vec<AnyView> = vec![
                     ButtonControl::new()
                         .label("Loop")
@@ -291,13 +298,25 @@ fn selected_token_light_and_dark() {
                 ];
                 let row: AnyView = cx.new(|_| Row(buttons)).into();
                 let rows = vec![
-                    tabs(TabsOptions::default(), cx),
-                    tabs(TabsOptions::default().variant(TabsVariant::Pill), cx),
-                    tabs(TabsOptions::default().selected_color(ColorName::Teal), cx),
+                    tabs(SegmentedStyle::TABS, cx),
+                    tabs(SegmentedStyle::PILL_TABS, cx),
+                    tabs(
+                        SegmentedStyle {
+                            selected_color: Some(ColorName::Teal),
+                            ..SegmentedStyle::TABS
+                        },
+                        cx,
+                    ),
                     segmented.into(),
                     row,
                 ];
-                let strip = tabs(TabsOptions::default().vertical().strip_width(80.), cx);
+                let strip = tabs(
+                    SegmentedStyle {
+                        strip_width: Some(80.),
+                        ..SegmentedStyle::TABS_VERTICAL
+                    },
+                    cx,
+                );
                 cx.new(|_| Gallery { rows, strip })
             })
             .unwrap_or_else(|e| panic!("{e:#}"));

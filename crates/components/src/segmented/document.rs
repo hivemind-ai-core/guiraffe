@@ -1,25 +1,37 @@
-//! DataUi adapter for native segmented selection.
+//! DataUi adapter: the `segmented-control` and `tabs` document kinds, both the one
+//! [`SegmentedControl`], styled by their `preset` prop (`segmented` and `tabs` by default).
 
 use gpui_kit::{
     App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
 };
 use guiraffe_core::{
-    Size,
+    FocusOpt, Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
 
-use super::{SegmentedControl, SegmentedEvent};
+use super::{SegmentedControl, SegmentedEvent, SegmentedStyle};
 use crate::widget_specs;
 
 pub(crate) fn register(cx: &mut App) {
     WidgetRegistry::install(
         cx,
-        &[WidgetRegistration {
-            spec: widget_specs::WIDGETS[0],
-            schema: guiraffe_core::widget_schema!(widget_specs::WIDGETS[0]),
-            render: |node, _, _, _| SegmentedDocument::new(node).into_any_element(),
-        }],
+        &[
+            WidgetRegistration {
+                spec: &widget_specs::SEGMENTED,
+                schema: guiraffe_core::widget_schema!(&widget_specs::SEGMENTED),
+                render: |node, _, _, _| {
+                    SegmentedDocument::new(node, SegmentedStyle::SEGMENTED).into_any_element()
+                },
+            },
+            WidgetRegistration {
+                spec: &widget_specs::TABS,
+                schema: guiraffe_core::widget_schema!(&widget_specs::TABS),
+                render: |node, _, _, _| {
+                    SegmentedDocument::new(node, SegmentedStyle::TABS).into_any_element()
+                },
+            },
+        ],
     );
 }
 
@@ -34,15 +46,20 @@ struct SegmentedDocument {
     key: ElementId,
     items: Value,
     selection: Option<usize>,
-    size: Option<Size>,
-    full_width: bool,
+    style: SegmentedStyle,
     disabled: bool,
-    focusable: Option<bool>,
     handler: Option<EventHandler>,
 }
 
 impl SegmentedDocument {
-    fn new(node: &dyn WidgetNode) -> Self {
+    fn new(node: &dyn WidgetNode, default: SegmentedStyle) -> Self {
+        let preset = node
+            .prop(6)
+            .as_str()
+            .and_then(SegmentedStyle::preset)
+            .unwrap_or(default);
+        let focusable = node.prop(5).as_bool();
+        let size: Option<Size> = node.size(2);
         Self {
             key: node.state_id(),
             items: node.prop(0).clone(),
@@ -51,10 +68,15 @@ impl SegmentedDocument {
                 .as_f64()
                 .filter(|i| (0.0..=f64::from(u32::MAX)).contains(i) && i.fract() == 0.0)
                 .map(|i| i as usize),
-            size: node.size(2),
-            full_width: node.prop(3).as_bool().unwrap_or_default(),
+            style: SegmentedStyle {
+                size: size.or(preset.size),
+                full_width: node.prop(3).as_bool().unwrap_or_default(),
+                focus: preset
+                    .focus
+                    .tab(focusable.map_or(FocusOpt::Inherit, FocusOpt::from)),
+                ..preset
+            },
             disabled: node.prop(4).as_bool().unwrap_or_default(),
-            focusable: node.prop(5).as_bool(),
             handler: node.handler(0),
         }
     }
@@ -75,8 +97,9 @@ impl RenderOnce for SegmentedDocument {
                 &control,
                 window,
                 |state: &mut SegmentedState, _, event, window, cx| {
-                    let SegmentedEvent::Changed(index) = *event;
-                    if let Some(handler) = &state.handler {
+                    if let SegmentedEvent::Selected { index, .. } = *event
+                        && let Some(handler) = &state.handler
+                    {
                         handler(Value::Num(index as f64), window, cx);
                     }
                 },
@@ -96,12 +119,10 @@ impl RenderOnce for SegmentedDocument {
                     control.set_items(items(&state.items), cx);
                 }
                 if let Some(selection) = self.selection {
-                    control.set_selection(Some(selection), cx);
+                    control.set_selected_index(Some(selection), cx);
                 }
-                control.set_size(self.size, cx);
-                control.set_full_width(self.full_width, cx);
+                control.set_style(self.style, cx);
                 control.set_disabled(self.disabled, cx);
-                control.set_focusable(self.focusable, cx);
             });
             state.control.clone()
         })

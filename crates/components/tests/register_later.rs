@@ -225,14 +225,11 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
                     .build_later(cx)
                     .into(),
             ),
-            (
-                "c/tabs",
-                TabsControl::new()
-                    .tabs(["A", "B"])
-                    .path("c/tabs")
-                    .build_later(cx)
-                    .into(),
-            ),
+            ("c/tabs", {
+                let tabs = guiraffe_components::SegmentedControl::new(["A", "B"], cx);
+                guiraffe_components::SegmentedControl::register_later(&tabs, "c/tabs", cx);
+                tabs.into()
+            }),
             (
                 "c/menu",
                 MenuControl::new()

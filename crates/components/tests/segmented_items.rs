@@ -9,14 +9,30 @@ use gpui_kit::{
     test::TestWindowExt,
 };
 use guiraffe_components::{
-    SegmentedAction, SegmentedControl, SegmentedItem, SegmentedOverflow, SegmentedSelected,
-    overflow::more_button_id, segmented::segment_height,
+    SegmentedAction, SegmentedControl, SegmentedItem, SegmentedOverflow, overflow::more_button_id,
+    segmented::segment_height,
 };
 use guiraffe_core::{
     GuiraffeTheme, Size,
     protocol::{ActionBus, ActionError, ControlId, Source},
     widget_value::Value,
 };
+
+/// A user selection and its source, as these tests compare it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SegmentedSelected {
+    index: usize,
+    source: Source,
+}
+
+fn picked(e: &guiraffe_components::SegmentedEvent) -> Option<SegmentedSelected> {
+    match *e {
+        guiraffe_components::SegmentedEvent::Selected { index, source, .. } => {
+            Some(SegmentedSelected { index, source })
+        }
+        _ => None,
+    }
+}
 
 fn tools() -> Vec<SegmentedItem> {
     vec![
@@ -72,13 +88,16 @@ fn mount(
     let (_host, vcx) = cx.add_window_view(|window, cx| {
         let control = SegmentedControl::new(items, cx);
         control.update(cx, |c, cx| {
-            c.set_overflow(mode, cx);
-            c.set_size(Some(Size::Sm), cx);
+            c.update_style(|s| s.overflow = mode, cx);
+            c.update_style(|s| s.size = Some(Size::Sm), cx);
         });
         let id = SegmentedControl::register(&control, "dopesheet/tool", window, cx);
-        cx.subscribe(&control, move |_, _, e: &SegmentedSelected, _| {
-            s.borrow_mut().push(*e)
-        })
+        cx.subscribe(
+            &control,
+            move |_, _, e: &guiraffe_components::SegmentedEvent, _| {
+                s.borrow_mut().extend(picked(e))
+            },
+        )
         .detach();
         parts = Some((control.clone(), id));
         Host { control, width }
@@ -181,12 +200,16 @@ fn disabled_segments_refuse_pointer_bus_and_keyboard(cx: &mut TestAppContext) {
     let control = m.control.clone();
     m.vcx.update(|w, cx| w.click(segment(2), cx));
     m.vcx.run_until_parked();
-    assert_eq!(m.vcx.update(|_, cx| control.read(cx).selected()), 0);
+    assert_eq!(
+        m.vcx
+            .update(|_, cx| control.read(cx).selected_index(cx).unwrap_or(0)),
+        0
+    );
     let id = m.id;
     let err = m.vcx.update(|w, cx| {
         ActionBus::dispatch(
             id,
-            &SegmentedAction::Select(2).to_action(),
+            &SegmentedAction::select_index(2).to_action(),
             Source::Script,
             w,
             cx,
@@ -196,9 +219,17 @@ fn disabled_segments_refuse_pointer_bus_and_keyboard(cx: &mut TestAppContext) {
     // The keyboard skips it: Draw → Linear, and back.
     focus(&mut m);
     m.vcx.simulate_keystrokes("right right");
-    assert_eq!(m.vcx.update(|_, cx| control.read(cx).selected()), 3);
+    assert_eq!(
+        m.vcx
+            .update(|_, cx| control.read(cx).selected_index(cx).unwrap_or(0)),
+        3
+    );
     m.vcx.simulate_keystrokes("left");
-    assert_eq!(m.vcx.update(|_, cx| control.read(cx).selected()), 1);
+    assert_eq!(
+        m.vcx
+            .update(|_, cx| control.read(cx).selected_index(cx).unwrap_or(0)),
+        1
+    );
     assert_eq!(
         picks(&m),
         [
@@ -208,16 +239,30 @@ fn disabled_segments_refuse_pointer_bus_and_keyboard(cx: &mut TestAppContext) {
         ]
     );
     // A window-free host write enables it again.
-    m.vcx
-        .update(|_, cx| control.update(cx, |c, cx| c.set_item_disabled(2, false, cx)));
+    m.vcx.update(|_, cx| {
+        control.update(cx, |c, cx| {
+            c.set_item_disabled(guiraffe_components::SegmentId(2), false, cx)
+        })
+    });
     m.vcx.update(|w, cx| w.click(segment(2), cx));
     m.vcx.run_until_parked();
-    assert_eq!(m.vcx.update(|_, cx| control.read(cx).selected()), 2);
+    assert_eq!(
+        m.vcx
+            .update(|_, cx| control.read(cx).selected_index(cx).unwrap_or(0)),
+        2
+    );
     // End lands on the last enabled segment once Linear is disabled.
-    m.vcx
-        .update(|_, cx| control.update(cx, |c, cx| c.set_item_disabled(3, true, cx)));
+    m.vcx.update(|_, cx| {
+        control.update(cx, |c, cx| {
+            c.set_item_disabled(guiraffe_components::SegmentId(3), true, cx)
+        })
+    });
     m.vcx.simulate_keystrokes("home end");
-    assert_eq!(m.vcx.update(|_, cx| control.read(cx).selected()), 2);
+    assert_eq!(
+        m.vcx
+            .update(|_, cx| control.read(cx).selected_index(cx).unwrap_or(0)),
+        2
+    );
 }
 
 #[gpui_kit::test]
@@ -227,7 +272,7 @@ fn no_selection_hides_the_indicator_and_the_keyboard_starts_at_an_end(cx: &mut T
     let id = m.id;
     assert!(m.vcx.debug_bounds("segment-indicator").is_some());
     m.vcx
-        .update(|_, cx| control.update(cx, |c, cx| c.set_selection(None, cx)));
+        .update(|_, cx| control.update(cx, |c, cx| c.set_selected_index(None, cx)));
     frames(m.vcx, 2);
     assert!(
         m.vcx.debug_bounds("segment-indicator").is_none(),
@@ -244,16 +289,22 @@ fn no_selection_hides_the_indicator_and_the_keyboard_starts_at_an_end(cx: &mut T
             assert_eq!(w.find(segment(i)).selected(), Some(false), "segment {i}");
         }
     });
-    assert_eq!(m.vcx.update(|_, cx| control.read(cx).selection()), None);
+    assert_eq!(
+        m.vcx.update(|_, cx| control.read(cx).selected_index(cx)),
+        None
+    );
     // ← from no selection picks the last enabled segment.
     focus(&mut m);
     m.vcx.simulate_keystrokes("left");
     frames(m.vcx, 2);
-    assert_eq!(m.vcx.update(|_, cx| control.read(cx).selection()), Some(3));
+    assert_eq!(
+        m.vcx.update(|_, cx| control.read(cx).selected_index(cx)),
+        Some(3)
+    );
     assert!(m.vcx.debug_bounds("segment-indicator").is_some());
     // → from no selection picks the first, through the bus as `next`.
     m.vcx
-        .update(|_, cx| control.update(cx, |c, cx| c.set_selection(None, cx)));
+        .update(|_, cx| control.update(cx, |c, cx| c.set_selected_index(None, cx)));
     m.vcx
         .update(|w, cx| {
             ActionBus::dispatch(
@@ -265,11 +316,14 @@ fn no_selection_hides_the_indicator_and_the_keyboard_starts_at_an_end(cx: &mut T
             )
         })
         .unwrap_or_else(|e| panic!("{e:?}"));
-    assert_eq!(m.vcx.update(|_, cx| control.read(cx).selection()), Some(0));
+    assert_eq!(
+        m.vcx.update(|_, cx| control.read(cx).selected_index(cx)),
+        Some(0)
+    );
     assert_eq!(picks(&m), [(3, Source::Keyboard), (0, Source::Script)]);
     // A pointer press selects from no selection too.
     m.vcx
-        .update(|_, cx| control.update(cx, |c, cx| c.set_selection(None, cx)));
+        .update(|_, cx| control.update(cx, |c, cx| c.set_selected_index(None, cx)));
     m.vcx.update(|w, cx| w.click(segment(1), cx));
     m.vcx.run_until_parked();
     let snap = m.vcx.update(|w, cx| ActionBus::query(id, w, cx));
@@ -304,7 +358,7 @@ fn overflow_modes_keep_working_with_icons_disabled_and_no_selection(cx: &mut Tes
         });
         assert!(min <= natural, "{mode:?}: {min:?} <= {natural:?}");
         m.vcx
-            .update(|_, cx| control.update(cx, |c, cx| c.set_selection(None, cx)));
+            .update(|_, cx| control.update(cx, |c, cx| c.set_selected_index(None, cx)));
         frames(m.vcx, 2);
         assert!(
             m.vcx.debug_bounds("segment-indicator").is_none(),
@@ -315,7 +369,7 @@ fn overflow_modes_keep_working_with_icons_disabled_and_no_selection(cx: &mut Tes
         m.vcx.simulate_keystrokes("end left");
         frames(m.vcx, 2);
         assert_eq!(
-            m.vcx.update(|_, cx| control.read(cx).selection()),
+            m.vcx.update(|_, cx| control.read(cx).selected_index(cx)),
             Some(7),
             "{mode:?}: ← from Tool 9 skips the disabled Tool 8"
         );
@@ -355,5 +409,8 @@ fn the_menu_lists_hidden_disabled_segments_as_disabled(cx: &mut TestAppContext) 
         "a disabled menu item selects nothing"
     );
     let control = m.control.clone();
-    assert_eq!(m.vcx.update(|_, cx| control.read(cx).selection()), Some(0));
+    assert_eq!(
+        m.vcx.update(|_, cx| control.read(cx).selected_index(cx)),
+        Some(0)
+    );
 }

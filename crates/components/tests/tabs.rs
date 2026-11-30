@@ -7,9 +7,13 @@ use gpui_kit::{
     TestAppContext, VisualTestContext, Window, assets::IconName, div, px, size,
     test::TestWindowExt,
 };
-use guiraffe_components::tabs::{
-    SetSelected, SetTabs, TabId, TabItem, Tabs, TabsAction, TabsDoc, TabsEvent, TabsOptions,
-    TabsOrientation, TabsVariant, tab_close_id, tab_element_id, tabs_store,
+use guiraffe_components::{
+    Orientation, SegmentedLook,
+    segmented::{
+        SegmentId as TabId, SegmentedAction, SegmentedControl as Tabs, SegmentedDoc as TabsDoc,
+        SegmentedEvent, SegmentedItem as TabItem, SegmentedStyle, SetItems as SetTabs, SetSelected,
+        segmented_store as tabs_store, tab_close_id, tab_element_id,
+    },
 };
 use guiraffe_core::{
     GuiraffeTheme, Scheme, Size, apply,
@@ -17,6 +21,24 @@ use guiraffe_core::{
 };
 use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
+
+/// The events as these tests compare them: the source only where it matters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TabsEvent {
+    Selected(TabId),
+    Closed { id: TabId, selected: Option<TabId> },
+    Reselected { id: TabId, source: Source },
+}
+
+impl From<&SegmentedEvent> for TabsEvent {
+    fn from(e: &SegmentedEvent) -> Self {
+        match *e {
+            SegmentedEvent::Selected { id, .. } => Self::Selected(id),
+            SegmentedEvent::Closed { id, selected, .. } => Self::Closed { id, selected },
+            SegmentedEvent::Reselected { id, source } => Self::Reselected { id, source },
+        }
+    }
+}
 
 struct Root(Entity<Tabs>);
 impl Render for Root {
@@ -33,14 +55,14 @@ impl Render for Root {
 
 fn doc() -> TabsDoc {
     TabsDoc::new(vec![
-        TabItem::new(1, "Mixer").icon(IconName::Settings),
-        TabItem::new(2, "Piano roll").closable(),
-        TabItem::new(3, "Browser")
+        TabItem::keyed(1, "Mixer").icon(IconName::Settings),
+        TabItem::keyed(2, "Piano roll").closable(),
+        TabItem::keyed(3, "Browser")
             .icon(IconName::Folder)
             .badge("12")
             .closable(),
-        TabItem::new(4, "Locked").disabled(true),
-        TabItem::new(5, "Notes").closable(),
+        TabItem::keyed(4, "Locked").disabled(true),
+        TabItem::keyed(5, "Notes").closable(),
     ])
 }
 
@@ -53,20 +75,20 @@ struct Mounted<'a> {
 }
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
-    mount_with(cx, TabsOptions::default())
+    mount_with(cx, SegmentedStyle::TABS)
 }
 
-fn mount_with(cx: &mut TestAppContext, options: TabsOptions) -> Mounted<'_> {
+fn mount_with(cx: &mut TestAppContext, options: SegmentedStyle) -> Mounted<'_> {
     cx.update(guiraffe_components::init);
     let events = Rc::new(RefCell::new(Vec::new()));
     let ev = events.clone();
     let mut parts = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let store = tabs_store(doc(), cx);
-        let tabs = Tabs::new(store.clone(), options, cx);
+        let tabs = Tabs::with_store(store.clone(), options, cx);
         let id = Tabs::register(&tabs, "editor/tabs", window, cx);
-        cx.subscribe(&tabs, move |_, _, e: &TabsEvent, _| {
-            ev.borrow_mut().push(*e)
+        cx.subscribe(&tabs, move |_, _, e: &SegmentedEvent, _| {
+            ev.borrow_mut().push(e.into())
         })
         .detach();
         parts = Some((tabs.clone(), store, id));
@@ -88,11 +110,16 @@ fn mount_with(cx: &mut TestAppContext, options: TabsOptions) -> Mounted<'_> {
 fn click_key_and_bus_select_alike(cx: &mut TestAppContext) {
     // Every size and variant behaves the same: the look never changes the keyboard or the bus.
     for options in [
-        TabsOptions::default(),
-        TabsOptions::default()
-            .size(Size::Xs)
-            .variant(TabsVariant::Pill),
-        TabsOptions::default().size(Size::Md),
+        SegmentedStyle::TABS,
+        SegmentedStyle {
+            size: Some(Size::Xs),
+            look: SegmentedLook::Track,
+            ..SegmentedStyle::TABS
+        },
+        SegmentedStyle {
+            size: Some(Size::Md),
+            ..SegmentedStyle::TABS
+        },
     ] {
         let click = {
             let m = mount_with(cx, options.clone());
@@ -114,7 +141,7 @@ fn click_key_and_bus_select_alike(cx: &mut TestAppContext) {
             m.vcx.update(|window, cx| {
                 ActionBus::dispatch(
                     m.id,
-                    &TabsAction::Select(TabId(3)).to_action(),
+                    &SegmentedAction::select(3).to_action(),
                     Source::Script,
                     window,
                     cx,
@@ -149,15 +176,15 @@ fn size_and_variant_setters_restyle_without_events_or_redundant_notifies(cx: &mu
     assert_eq!(sm, 32.);
     m.vcx.update(|_, cx| {
         tabs.update(cx, |t, cx| {
-            t.set_size(Size::Sm, cx);
-            t.set_variant(TabsVariant::Underline, cx);
+            t.update_style(|s| s.size = Some(Size::Sm), cx);
+            t.update_style(|s| s.look = SegmentedLook::Underline, cx);
         })
     });
     assert_eq!(notified.get(), 0, "unchanged look: no notify");
     m.vcx.update(|_, cx| {
         tabs.update(cx, |t, cx| {
-            t.set_size(Size::Xs, cx);
-            t.set_variant(TabsVariant::Pill, cx);
+            t.update_style(|s| s.size = Some(Size::Xs), cx);
+            t.update_style(|s| s.look = SegmentedLook::Track, cx);
         })
     });
     assert_eq!(
@@ -167,8 +194,8 @@ fn size_and_variant_setters_restyle_without_events_or_redundant_notifies(cx: &mu
     );
     assert_eq!(
         m.vcx
-            .update(|_, cx| (tabs.read(cx).size(), tabs.read(cx).variant())),
-        (Size::Xs, TabsVariant::Pill)
+            .update(|_, cx| (tabs.read(cx).style().size, tabs.read(cx).style().look)),
+        (Some(Size::Xs), SegmentedLook::Track)
     );
     m.vcx.run_until_parked();
     // Xs row (26 px) minus the pill track's inset on both sides.
@@ -180,11 +207,11 @@ fn size_and_variant_setters_restyle_without_events_or_redundant_notifies(cx: &mu
 fn closing_moves_the_selection_predictably(cx: &mut TestAppContext) {
     let m = mount(cx);
     m.vcx
-        .update(|_, cx| m.store.dispatch(SetSelected(TabId(3)), cx));
+        .update(|_, cx| m.store.dispatch(SetSelected(Some(TabId(3))), cx));
     m.vcx.run_until_parked();
     m.vcx.update(|w, cx| w.click(tab_close_id(TabId(3)), cx));
     m.vcx.run_until_parked();
-    let selected = m.vcx.update(|_, cx| m.tabs.read(cx).selected(cx));
+    let selected = m.vcx.update(|_, cx| m.tabs.read(cx).selected_id(cx));
     assert_eq!(
         selected,
         Some(TabId(5)),
@@ -205,11 +232,11 @@ fn closing_moves_the_selection_predictably(cx: &mut TestAppContext) {
     });
     m.vcx.simulate_keystrokes("ctrl-w");
     assert_eq!(
-        m.vcx.update(|_, cx| m.tabs.read(cx).selected(cx)),
+        m.vcx.update(|_, cx| m.tabs.read(cx).selected_id(cx)),
         Some(TabId(2))
     );
     assert_eq!(
-        m.vcx.update(|_, cx| m.tabs.read(cx).doc(cx).tabs().len()),
+        m.vcx.update(|_, cx| m.tabs.read(cx).doc(cx).items().len()),
         3
     );
 }
@@ -218,15 +245,15 @@ fn closing_moves_the_selection_predictably(cx: &mut TestAppContext) {
 fn host_writes_never_echo(cx: &mut TestAppContext) {
     let m = mount(cx);
     m.vcx.update(|_, cx| {
-        m.store.dispatch(SetSelected(TabId(2)), cx);
-        let mut tabs = m.store.state(cx).tabs().to_vec();
+        m.store.dispatch(SetSelected(Some(TabId(2))), cx);
+        let mut tabs = m.store.state(cx).items().to_vec();
         tabs.reverse();
-        tabs.push(TabItem::new(9, "New"));
+        tabs.push(TabItem::keyed(9, "New"));
         m.store.dispatch(SetTabs(tabs), cx);
     });
     m.vcx.run_until_parked();
     assert_eq!(
-        m.vcx.update(|_, cx| m.tabs.read(cx).selected(cx)),
+        m.vcx.update(|_, cx| m.tabs.read(cx).selected_id(cx)),
         Some(TabId(2))
     );
     assert!(m.events.borrow().is_empty());
@@ -251,8 +278,8 @@ fn tabs_light_and_dark() {
                     cx,
                 );
                 let store = tabs_store(doc(), cx);
-                store.dispatch_now(SetSelected(TabId(2)), cx);
-                let tabs = Tabs::new(store, TabsOptions::default(), cx);
+                store.dispatch_now(SetSelected(Some(TabId(2))), cx);
+                let tabs = Tabs::with_store(store, SegmentedStyle::TABS, cx);
                 // Keyboard focus on the Browser tab, so the golden shows the focus ring.
                 tabs.update(cx, |t, cx| t.focus_for_snapshot(TabId(3), window, cx));
                 cx.new(|_| Root(tabs))
@@ -303,12 +330,16 @@ fn tab_sizes_and_variants_light_and_dark() {
                     cx,
                 );
                 let mut rows = Vec::new();
-                for variant in [TabsVariant::Underline, TabsVariant::Pill] {
+                for look in [SegmentedLook::Underline, SegmentedLook::Track] {
                     for size in [Size::Xs, Size::Sm, Size::Md] {
                         let store = tabs_store(doc(), cx);
-                        store.dispatch_now(SetSelected(TabId(2)), cx);
-                        let options = TabsOptions::default().size(size).variant(variant);
-                        rows.push(Tabs::new(store, options, cx));
+                        store.dispatch_now(SetSelected(Some(TabId(2))), cx);
+                        let options = SegmentedStyle {
+                            size: Some(size),
+                            look,
+                            ..SegmentedStyle::TABS
+                        };
+                        rows.push(Tabs::with_store(store, options, cx));
                     }
                 }
                 cx.new(|_| Gallery(rows))
@@ -325,7 +356,13 @@ fn tab_sizes_and_variants_light_and_dark() {
 
 #[gpui_kit::test]
 fn vertical_strip_stacks_tabs_and_moves_with_up_and_down(cx: &mut TestAppContext) {
-    let m = mount_with(cx, TabsOptions::default().vertical().strip_width(64.));
+    let m = mount_with(
+        cx,
+        SegmentedStyle {
+            strip_width: Some(64.),
+            ..SegmentedStyle::TABS_VERTICAL
+        },
+    );
     let bounds = |vcx: &mut VisualTestContext, id: u64| {
         vcx.update(|w, cx| {
             w.render_frame(cx);
@@ -361,7 +398,7 @@ fn vertical_strip_stacks_tabs_and_moves_with_up_and_down(cx: &mut TestAppContext
     m.vcx.update(|window, cx| {
         ActionBus::dispatch(
             m.id,
-            &TabsAction::Select(TabId(1)).to_action(),
+            &SegmentedAction::select(1).to_action(),
             Source::Script,
             window,
             cx,
@@ -375,7 +412,7 @@ fn vertical_strip_stacks_tabs_and_moves_with_up_and_down(cx: &mut TestAppContext
     let tabs = m.tabs.clone();
     m.vcx.update(|_, cx| {
         tabs.update(cx, |t, cx| {
-            t.set_orientation(TabsOrientation::Horizontal, cx)
+            t.update_style(|s| s.orientation = Orientation::Horizontal, cx)
         })
     });
     let (first, second) = (bounds(m.vcx, 1), bounds(m.vcx, 2));
@@ -416,23 +453,26 @@ fn vertical_tabs_light_and_dark() {
                     },
                     cx,
                 );
-                let strip = |variant, cx: &mut gpui_kit::App| {
+                let strip = |look, cx: &mut gpui_kit::App| {
                     let store = tabs_store(
                         TabsDoc::new(vec![
-                            TabItem::new(1, "Instrument").icon(IconName::Settings),
-                            TabItem::new(2, "Effects").icon(IconName::Folder),
-                            TabItem::new(3, "Master"),
-                            TabItem::new(4, "Mixer").tooltip("Mixer (M)"),
+                            TabItem::keyed(1, "Instrument").icon(IconName::Settings),
+                            TabItem::keyed(2, "Effects").icon(IconName::Folder),
+                            TabItem::keyed(3, "Master"),
+                            TabItem::keyed(4, "Mixer").tooltip("Mixer (M)"),
                         ]),
                         cx,
                     );
-                    store.dispatch_now(SetSelected(TabId(2)), cx);
-                    let options = TabsOptions::default().vertical().variant(variant);
-                    Tabs::new(store, options, cx)
+                    store.dispatch_now(SetSelected(Some(TabId(2))), cx);
+                    let options = SegmentedStyle {
+                        look,
+                        ..SegmentedStyle::TABS_VERTICAL
+                    };
+                    Tabs::with_store(store, options, cx)
                 };
                 let rows = vec![
-                    strip(TabsVariant::Underline, cx),
-                    strip(TabsVariant::Pill, cx),
+                    strip(SegmentedLook::Underline, cx),
+                    strip(SegmentedLook::Track, cx),
                 ];
                 cx.new(|_| Strips(rows))
             })
@@ -454,7 +494,13 @@ fn reselect_is_opt_in_and_carries_its_source(cx: &mut TestAppContext) {
     m.vcx.run_until_parked();
     assert!(m.events.borrow().is_empty());
 
-    let m = mount_with(cx, TabsOptions::default().reselect_events(true));
+    let m = mount_with(
+        cx,
+        SegmentedStyle {
+            reselect_events: true,
+            ..SegmentedStyle::TABS
+        },
+    );
     m.vcx.update(|w, cx| w.click(tab_element_id(TabId(1)), cx));
     m.vcx.run_until_parked();
     assert_eq!(
@@ -487,7 +533,7 @@ fn reselect_is_opt_in_and_carries_its_source(cx: &mut TestAppContext) {
     m.vcx.update(|window, cx| {
         ActionBus::dispatch(
             m.id,
-            &TabsAction::Select(TabId(2)).to_action(),
+            &SegmentedAction::select(2).to_action(),
             Source::Script,
             window,
             cx,
@@ -495,7 +541,7 @@ fn reselect_is_opt_in_and_carries_its_source(cx: &mut TestAppContext) {
         .ok();
     });
     assert_eq!(m.events.borrow().len(), before);
-    let selected = m.vcx.update(|_, cx| m.tabs.read(cx).selected(cx));
+    let selected = m.vcx.update(|_, cx| m.tabs.read(cx).selected_id(cx));
     assert_eq!(selected, Some(TabId(2)));
 }
 
@@ -506,10 +552,10 @@ fn accessibility_label_names_the_tab_instead_of_its_visible_label(cx: &mut TestA
     m.vcx.update(|_, cx| {
         store.dispatch_now(
             SetTabs(vec![
-                TabItem::new(1, "Ins")
+                TabItem::keyed(1, "Ins")
                     .icon(IconName::Settings)
                     .accessibility_label("Instrument"),
-                TabItem::new(2, "Effects"),
+                TabItem::keyed(2, "Effects"),
             ]),
             cx,
         )

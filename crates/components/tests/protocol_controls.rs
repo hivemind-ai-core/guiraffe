@@ -414,15 +414,20 @@ fn select_confirm_and_bus_select_identically(cx: &mut TestAppContext) {
     assert!(bus(vcx, "test/bus", names::SELECT, Value::Num(3.0)).is_err());
 }
 
+/// The tab row (the segmented control with the tabs preset; it replaced `TabsControl`):
+/// a click and a bus `select` give the same event, and `set_value` selects by index.
 #[gpui_kit::test]
 fn tabs_click_and_bus_select_identically(cx: &mut TestAppContext) {
+    use guiraffe_components::{
+        SegmentId, SegmentedControl, SegmentedEvent, SegmentedStyle, segmented::tab_element_id,
+    };
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = TabsControl::new().tabs(["One", "Two", "Three"]);
-        match path {
-            Some(path) => b.path(path),
-            None => b,
+        let tabs = SegmentedControl::new(["One", "Two", "Three"], cx);
+        tabs.update(cx, |t, cx| t.set_style(SegmentedStyle::TABS, cx));
+        if let Some(path) = path {
+            SegmentedControl::register(&tabs, path, window, cx);
         }
-        .build(window, cx)
+        tabs
     });
     let hook = sources(vcx, None);
     let logs = [
@@ -430,25 +435,42 @@ fn tabs_click_and_bus_select_identically(cx: &mut TestAppContext) {
         record(vcx, &physical),
         record(vcx, &bus_side),
     ];
-    for entity in [&plain, &physical] {
-        let bar = vcx.update(|_, cx| entity.read(cx).element_id());
-        vcx.update(|window, cx| window.within(bar).click(1usize, cx));
+    // Three rows share their element ids; the first two (top to bottom) take a click.
+    for row in 0..2 {
+        let bounds =
+            vcx.update(|window, _| window.find_all(tab_element_id(SegmentId(1)))[row].bounds());
+        let at = bounds.center();
+        vcx.simulate_mouse_down(at, gpui_kit::MouseButton::Left, Default::default());
+        vcx.simulate_mouse_up(at, gpui_kit::MouseButton::Left, Default::default());
         vcx.run_until_parked();
     }
-    assert_eq!(
-        bus(vcx, "test/bus", names::SELECT, Value::Num(1.0)),
-        Ok(Outcome(Value::Num(1.0)))
-    );
+    assert!(bus(vcx, "test/bus", names::SELECT, Value::Num(1.0)).is_ok());
     for ((log, entity), source) in logs.iter().zip([&plain, &physical, &bus_side]).zip([
         Source::Pointer,
         Source::Pointer,
         Source::Mcp,
     ]) {
-        assert_eq!(*log.borrow(), [SelectionEvent::Selected(1, source)]);
-        assert_eq!(vcx.update(|_, cx| entity.read(cx).selected()), 1);
+        assert_eq!(
+            *log.borrow(),
+            [SegmentedEvent::Selected {
+                id: SegmentId(1),
+                index: 1,
+                source
+            }]
+        );
+        assert_eq!(
+            vcx.update(|_, cx| entity.read(cx).selected_index(cx)),
+            Some(1)
+        );
     }
     assert_eq!(*hook.0.borrow(), [Source::Pointer, Source::Mcp]);
     assert_eq!(snapshot(vcx, "test/physical"), snapshot(vcx, "test/bus"));
+    assert!(bus(vcx, "test/bus", names::SET_VALUE, Value::Num(2.0)).is_ok());
+    assert_eq!(
+        vcx.update(|_, cx| bus_side.read(cx).selected_index(cx)),
+        Some(2),
+        "set_value selects by index"
+    );
 }
 
 #[gpui_kit::test]
@@ -500,7 +522,7 @@ fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
             SliderControl::new().build(window, cx).into(),
             TextInputControl::new().build(window, cx).into(),
             SelectControl::new().options(["a"]).build(window, cx).into(),
-            TabsControl::new().tabs(["a"]).build(window, cx).into(),
+            guiraffe_components::SegmentedControl::new(["a"], cx).into(),
             MenuControl::new().item("a").build(window, cx).into(),
         ];
         Host(views)

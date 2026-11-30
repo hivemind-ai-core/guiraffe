@@ -20,10 +20,15 @@ const SIZE: PropSpec = PropSpec {
     ..prop("size", "string", "null")
 };
 
+const PRESET: PropSpec = PropSpec {
+    accepted: &["tabs", "tabs-vertical", "pill-tabs", "segmented", "chips"],
+    ..prop("preset", "string", "\"segmented\"")
+};
+
 pub static SEGMENTED: WidgetSpec = WidgetSpec {
     id: "segmented-control",
     krate: "components",
-    summary: "A native segmented selector with a single active option.",
+    summary: "A native selection strip with one active option, styled by a preset (tabs, segmented, chips).",
     props: &[
         prop("items", "array", "[]"),
         PropSpec {
@@ -34,6 +39,7 @@ pub static SEGMENTED: WidgetSpec = WidgetSpec {
         prop("full-width", "boolean", "false"),
         prop("disabled", "boolean", "false"),
         prop("focusable", "boolean", "null"),
+        PRESET,
     ],
     accepts_children: false,
     events: &[EventSpec {
@@ -43,6 +49,36 @@ pub static SEGMENTED: WidgetSpec = WidgetSpec {
     state: "keyed one-of-many selection",
     theme_tokens: &["control_size", "variant.background", "variant.foreground"],
     a11y_role: "radiogroup",
+};
+
+/// `tabs`: the same control as `segmented-control` with the `tabs` preset by default.
+pub static TABS: WidgetSpec = WidgetSpec {
+    id: "tabs",
+    summary: "A native tab row with one selected tab (the segmented control's tabs preset).",
+    props: &[
+        prop("items", "array", "[]"),
+        PropSpec {
+            range: Some((0.0, u32::MAX as f64)),
+            ..prop("value", "integer", "0")
+        },
+        SIZE,
+        prop("full-width", "boolean", "false"),
+        prop("disabled", "boolean", "false"),
+        prop("focusable", "boolean", "null"),
+        PropSpec {
+            default_json: "\"tabs\"",
+            ..PRESET
+        },
+    ],
+    krate: "components",
+    accepts_children: false,
+    events: &[EventSpec {
+        id: "change",
+        payload_type: "integer",
+    }],
+    state: "keyed one-of-many selection",
+    theme_tokens: &["control_size", "variant.background", "variant.foreground"],
+    a11y_role: "tablist",
 };
 
 pub static BURGER: WidgetSpec = WidgetSpec {
@@ -263,4 +299,5 @@ pub const WIDGETS: &[&WidgetSpec] = &[
     &COPY_BUTTON,
     &SPOILER,
     &SPEED_DIAL,
+    &TABS,
 ];

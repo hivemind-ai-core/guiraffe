@@ -4,9 +4,24 @@ use gpui_kit::{
     AppContext, Context, Entity, Focusable, IntoElement, Modifiers, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px,
 };
-use guiraffe_components::{Burger, CopyButton, Loader, SegmentedControl, SegmentedEvent, Spoiler};
+use guiraffe_components::{Burger, CopyButton, Loader, SegmentedControl, Spoiler};
 use guiraffe_motion::MotionPrefs;
 use guiraffe_test::render::RenderCounter;
+
+/// The event shapes these tests compare, read from the one `SegmentedEvent`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SegmentedEvent {
+    Changed(usize),
+}
+
+fn as_changed(e: &guiraffe_components::SegmentedEvent) -> Option<SegmentedEvent> {
+    match *e {
+        guiraffe_components::SegmentedEvent::Selected { index, .. } => {
+            Some(SegmentedEvent::Changed(index))
+        }
+        _ => None,
+    }
+}
 
 struct Host {
     control: Entity<SegmentedControl>,
@@ -46,9 +61,12 @@ fn setup<'a>(
     let events = Rc::new(RefCell::new(Vec::new()));
     let ev = events.clone();
     vcx.update(|_, cx| {
-        cx.subscribe(&control, move |_, e: &SegmentedEvent, _| {
-            ev.borrow_mut().push(e.clone())
-        })
+        cx.subscribe(
+            &control,
+            move |_, e: &guiraffe_components::SegmentedEvent, _| {
+                ev.borrow_mut().extend(as_changed(e))
+            },
+        )
         .detach()
     });
     vcx.run_until_parked();
@@ -82,14 +100,20 @@ fn keyboard_navigation(cx: &mut TestAppContext) {
     });
     vcx.simulate_keystrokes("right right right");
     assert_eq!(
-        vcx.update(|_, cx| control.read(cx).selected()),
+        vcx.update(|_, cx| control.read(cx).selected_index(cx).unwrap_or(0)),
         2,
         "clamped at the end"
     );
     vcx.simulate_keystrokes("home");
-    assert_eq!(vcx.update(|_, cx| control.read(cx).selected()), 0);
+    assert_eq!(
+        vcx.update(|_, cx| control.read(cx).selected_index(cx).unwrap_or(0)),
+        0
+    );
     vcx.simulate_keystrokes("end left");
-    assert_eq!(vcx.update(|_, cx| control.read(cx).selected()), 1);
+    assert_eq!(
+        vcx.update(|_, cx| control.read(cx).selected_index(cx).unwrap_or(0)),
+        1
+    );
     assert_eq!(
         events.borrow().len(),
         5,
@@ -123,7 +147,7 @@ fn items_can_change_and_empty_is_safe(cx: &mut TestAppContext) {
     vcx.update(|_, cx| control.update(cx, |c, cx| c.set_items(["X"], cx)));
     frames(vcx, 2);
     assert_eq!(
-        vcx.update(|_, cx| control.read(cx).selected()),
+        vcx.update(|_, cx| control.read(cx).selected_index(cx).unwrap_or(0)),
         0,
         "selection clamped to new items"
     );
@@ -146,7 +170,10 @@ fn the_first_click_selects_without_taking_focus(cx: &mut TestAppContext) {
     frames(vcx, 2);
     vcx.simulate_mouse_up(position, gpui_kit::MouseButton::Left, Default::default());
     frames(vcx, 2);
-    assert_eq!(control.read_with(vcx, |c, _| c.selected()), 2);
+    assert_eq!(
+        control.read_with(vcx, |c, cx| c.selected_index(cx).unwrap_or(0)),
+        2
+    );
     assert_eq!(*events.borrow(), vec![SegmentedEvent::Changed(2)]);
     assert!(
         !vcx.update(|w, cx| control.read(cx).focus_handle(cx).is_focused(w)),

@@ -80,7 +80,10 @@ fn click_selects_keeps_input_focus_and_layout(cx: &mut TestAppContext) {
         assert!(input.is_focused(window), "segment click stole focus");
     });
     let s = seg(vcx, &host);
-    assert_eq!(s.read_with(vcx, |s, _| s.selected()), 2);
+    assert_eq!(
+        s.read_with(vcx, |s, cx| s.selected_index(cx).unwrap_or(0)),
+        2
+    );
     assert_same_bounds(vcx, &SELS, &base, "a segment is clicked and selected");
     vcx.update(|window, cx| window.hover(("segment", 1usize), cx));
     assert_same_bounds(vcx, &SELS, &base, "a segment is hovered");
@@ -103,9 +106,15 @@ fn tab_focus_shows_ring_without_moving_and_arrows_work(cx: &mut TestAppContext) 
     );
     assert_same_bounds(vcx, &SELS, &base, "focused via Tab");
     vcx.simulate_keystrokes("right end");
-    assert_eq!(s.read_with(vcx, |s, _| s.selected()), 2);
+    assert_eq!(
+        s.read_with(vcx, |s, cx| s.selected_index(cx).unwrap_or(0)),
+        2
+    );
     vcx.simulate_keystrokes("home");
-    assert_eq!(s.read_with(vcx, |s, _| s.selected()), 0);
+    assert_eq!(
+        s.read_with(vcx, |s, cx| s.selected_index(cx).unwrap_or(0)),
+        0
+    );
     assert_same_bounds(vcx, &SELS, &base, "selection moved by keyboard");
 }
 
@@ -121,7 +130,10 @@ fn disabled_suppresses_pointer_and_keys(cx: &mut TestAppContext) {
         window.focus(&h, cx);
     });
     vcx.simulate_keystrokes("right");
-    assert_eq!(s.read_with(vcx, |s, _| s.selected()), 0);
+    assert_eq!(
+        s.read_with(vcx, |s, cx| s.selected_index(cx).unwrap_or(0)),
+        0
+    );
 }
 
 #[gpui_kit::test]
