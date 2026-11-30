@@ -257,4 +257,38 @@ mod tests {
         // loaded (only its own children are not), so its collapsed parent opens.
         assert_eq!(ids, [0, 3, 4, 5, 6]);
     }
+
+    fn scan_ids(needle: &str, reveal: bool, model: &mut TreeModel) -> Vec<NodeId> {
+        let mut scan = SearchScan::new(needle.into(), reveal);
+        run(&mut scan, model, 512);
+        scan.finish(&Nested, model)
+            .iter()
+            .filter_map(|&rank| model.row(rank).map(|row| row.id))
+            .collect()
+    }
+
+    #[test]
+    fn a_folded_group_hides_its_matches_and_unfolding_shows_them() {
+        let mut model = TreeModel::new(&Nested);
+        assert_eq!(scan_ids("needle", true, &mut model), [0, 1, 2, 6]);
+        // Fold the inner group: its match hides; the group stays as the path to it.
+        model.set_expanded(1, false, &Nested);
+        assert_eq!(scan_ids("needle", false, &mut model), [0, 1, 6]);
+        // Fold the root too: only the root remains of that path.
+        model.set_expanded(0, false, &Nested);
+        assert_eq!(scan_ids("needle", false, &mut model), [0, 6]);
+        // Unfolding without reveal restores each level's listed rows.
+        model.set_expanded(0, true, &Nested);
+        assert_eq!(scan_ids("needle", false, &mut model), [0, 1, 6]);
+        model.set_expanded(1, true, &Nested);
+        assert_eq!(scan_ids("needle", false, &mut model), [0, 1, 2, 6]);
+    }
+
+    #[test]
+    fn a_folded_group_that_matches_itself_stays_listed() {
+        let mut model = TreeModel::new(&Nested);
+        assert_eq!(scan_ids("o", true, &mut model), [0, 1, 3, 6]);
+        model.set_expanded(0, false, &Nested);
+        assert_eq!(scan_ids("o", false, &mut model), [0, 6]);
+    }
 }

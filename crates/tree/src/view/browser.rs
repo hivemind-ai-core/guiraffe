@@ -453,4 +453,42 @@ mod tests {
         settle(window);
         assert_eq!(visible(&view, window), [0, 1, 2, 3, 4]);
     }
+
+    #[gpui_kit::test]
+    fn left_folds_a_filtered_group_and_right_shows_its_matches_again(cx: &mut TestAppContext) {
+        let (view, _, _, window) = open(cx, |tree| tree.focusable(true));
+        window.update(|window, cx| {
+            let focus = view.read(cx).focus.clone();
+            window.focus(&focus, cx);
+        });
+        let wav: RowFilter = Rc::new(|id| matches!(id, 1 | 2 | 4));
+        view.update(window, |view, cx| view.set_filter(Some(wav), false, cx));
+        settle(window);
+        assert_eq!(visible(&view, window), [0, 1, 2, 3, 4]);
+
+        // On the group, Left folds it: its matching children leave the list, the group stays.
+        window.simulate_keystrokes("home left");
+        settle(window);
+        assert_eq!(visible(&view, window), [0, 3, 4]);
+        assert!(!view.read_with(window, |view, _| view.model.expanded(0)));
+
+        // Right unfolds it, then moves to its first listed child.
+        window.simulate_keystrokes("right");
+        settle(window);
+        assert_eq!(visible(&view, window), [0, 1, 2, 3, 4]);
+        window.simulate_keystrokes("right");
+        assert_eq!(
+            view.read_with(window, |view, _| view.model.cursor()),
+            Some(1)
+        );
+
+        // On a child, Left moves to the parent; a second Left folds it.
+        window.simulate_keystrokes("left left");
+        settle(window);
+        assert_eq!(
+            view.read_with(window, |view, _| view.model.cursor()),
+            Some(0)
+        );
+        assert_eq!(visible(&view, window), [0, 3, 4]);
+    }
 }

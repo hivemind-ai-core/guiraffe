@@ -13,6 +13,10 @@
   clips' starts on the tracks between them (`TracksModel::clip_range`), or keys in the time
   range on the rows between (`DopeModel::extend_select`). `DopeSheet::set_offset` scrolls the
   rows for host pans.
+- `TreeModel::navigate_shown`: keyboard navigation over a projection of the rows (#211).
+  With a filter or search set, Left and Right in a tree now fold and unfold the cursor's
+  group (or move to its parent or first listed child): a folded group hides its matching
+  rows and stays listed as their path, and unfolding lists them again.
 - One `SegmentedControl` for tab rows, segmented controls and single-select chips (#235),
   styled by `SegmentedStyle`: plain public fields (`look`, `indicator`, `role`, `activation`,
   `orientation`, `overflow`, `size`, `full_width`, `closable`, `focus`, `strip_width`,

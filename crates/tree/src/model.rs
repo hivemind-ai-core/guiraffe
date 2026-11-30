@@ -198,6 +198,19 @@ impl TreeModel {
     }
 
     pub fn navigate(&mut self, direction: Navigation, source: &dyn TreeSource) -> Option<NodeId> {
+        self.navigate_shown(direction, source, |_| true)
+    }
+
+    /// [`Self::navigate`] over a projection of the rows (a filter): `shown` says whether a
+    /// visible rank is listed. Left folds an open branch or moves to the parent (always listed
+    /// as part of a match path); Right unfolds a closed branch or moves to its first listed
+    /// child. Folding hides the branch's rows from the projection once it is rebuilt.
+    pub fn navigate_shown(
+        &mut self,
+        direction: Navigation,
+        source: &dyn TreeSource,
+        shown: impl Fn(usize) -> bool,
+    ) -> Option<NodeId> {
         let current = self.cursor.and_then(|id| self.row_index(id));
         let Some(index) = current else {
             self.cursor = if direction == Navigation::End {
@@ -225,8 +238,9 @@ impl TreeModel {
             {
                 return self.set_expanded(row.id, true, source);
             }
-            Navigation::Right => self
-                .row(index + 1)
+            Navigation::Right => ((index + 1)..self.row_count())
+                .find(|&rank| shown(rank))
+                .and_then(|rank| self.row(rank))
                 .filter(|child| child.parent == Some(row.id))
                 .map(|row| row.id),
         };

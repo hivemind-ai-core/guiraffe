@@ -138,3 +138,24 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn navigation_over_a_projection_folds_and_skips_unlisted_children() {
+    let source = Source {
+        ready: true,
+        roots: vec![0, 1],
+    };
+    let mut model = TreeModel::new(&source);
+    model.set_expanded(0, true, &source);
+    // Rows: 0, 1000, 1001, 1; the projection lists 0, 1001 and 1.
+    let listed = |rank: usize| rank != 1;
+    model.select(0, false);
+    model.navigate_shown(Navigation::Right, &source, listed);
+    assert_eq!(model.cursor(), Some(1001));
+    model.navigate_shown(Navigation::Left, &source, listed);
+    assert_eq!(model.cursor(), Some(0));
+    model.navigate_shown(Navigation::Left, &source, listed);
+    assert!(!model.expanded(0));
+    model.navigate_shown(Navigation::Right, &source, listed);
+    assert!(model.expanded(0));
+}
