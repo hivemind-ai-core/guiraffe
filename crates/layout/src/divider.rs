@@ -8,16 +8,7 @@ use gpui_kit::{
 };
 
 use crate::tokens::Size;
-
-/// Which way a [`Divider`] runs.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum DividerOrientation {
-    /// Left to right.
-    #[default]
-    Horizontal,
-    /// Top to bottom.
-    Vertical,
-}
+use guiraffe_core::Orientation;
 
 /// Where the label of a divider sits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -42,7 +33,7 @@ pub enum LabelPosition {
 /// ```
 #[derive(IntoElement)]
 pub struct Divider {
-    orientation: DividerOrientation,
+    orientation: Orientation,
     label: Option<SharedString>,
     label_position: LabelPosition,
     color: Option<Hsla>,
@@ -60,7 +51,7 @@ impl Divider {
     /// A horizontal rule.
     pub fn new() -> Self {
         Self {
-            orientation: DividerOrientation::Horizontal,
+            orientation: Orientation::Horizontal,
             label: None,
             label_position: LabelPosition::Center,
             color: None,
@@ -71,11 +62,11 @@ impl Divider {
 
     /// A vertical rule.
     pub fn vertical() -> Self {
-        Self::new().orientation(DividerOrientation::Vertical)
+        Self::new().orientation(Orientation::Vertical)
     }
 
     /// Which way the rule runs.
-    pub fn orientation(mut self, orientation: DividerOrientation) -> Self {
+    pub fn orientation(mut self, orientation: Orientation) -> Self {
         self.orientation = orientation;
         self
     }
@@ -118,10 +109,10 @@ impl RenderOnce for Divider {
         let thickness = self.thickness;
 
         let mut element = match self.orientation {
-            DividerOrientation::Horizontal => div().flex().flex_row().items_center(),
+            Orientation::Horizontal => div().flex().flex_row().items_center(),
             // A vertical rule spans its row (Mantine: align-self: stretch) and never collapses:
             // without this it had no height inside a Group and drew nothing.
-            DividerOrientation::Vertical => div()
+            Orientation::Vertical => div()
                 .flex()
                 .flex_col()
                 .items_center()
@@ -131,8 +122,8 @@ impl RenderOnce for Divider {
         };
 
         let line = |color: Hsla| match self.orientation {
-            DividerOrientation::Horizontal => div().h(px(thickness)).flex_1().bg(color),
-            DividerOrientation::Vertical => div().w(px(thickness)).flex_1().bg(color),
+            Orientation::Horizontal => div().h(px(thickness)).flex_1().bg(color),
+            Orientation::Vertical => div().w(px(thickness)).flex_1().bg(color),
         };
 
         let label_element = label.map(|label| {
@@ -164,12 +155,12 @@ impl RenderOnce for Divider {
 
 #[cfg(test)]
 mod tests {
-    use super::{Divider, DividerOrientation, LabelPosition};
+    use super::{Divider, LabelPosition, Orientation};
 
     #[test]
     fn a_new_divider_is_a_horizontal_rule_without_a_label() {
         let divider = Divider::new();
-        assert_eq!(divider.orientation, DividerOrientation::Horizontal);
+        assert_eq!(divider.orientation, Orientation::Horizontal);
         assert_eq!(divider.label_position, LabelPosition::Center);
         assert_eq!(divider.label, None);
         assert_eq!(
@@ -181,10 +172,7 @@ mod tests {
 
     #[test]
     fn a_divider_can_run_vertically() {
-        assert_eq!(
-            Divider::vertical().orientation,
-            DividerOrientation::Vertical
-        );
+        assert_eq!(Divider::vertical().orientation, Orientation::Vertical);
     }
 
     #[test]

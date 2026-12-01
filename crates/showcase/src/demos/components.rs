@@ -99,7 +99,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "Overflow toolbar",
             summary: "A toolbar row that moves buttons that don't fit into a trailing \"…\" menu; resize-only changes re-render nothing.",
-            covers: &["OverflowToolbar"],
+            covers: &["Strip"],
             demo: overflow_toolbar,
         },
         Entry {
@@ -766,13 +766,15 @@ fn overflow_toolbar(_: &mut Window, cx: &mut App) -> AnyView {
         "Transpose",
         "Humanize",
     ];
-    fn toolbar(id: &'static str) -> OverflowToolbar {
-        OverflowToolbar::new(id).items(TOOLS.iter().enumerate().map(|(i, label)| {
-            ToolbarItem::new(
-                *label,
-                Button::new((id, i)).label(*label).small().tab_stop(false),
-            )
-        }))
+    fn toolbar(id: &'static str) -> Strip {
+        Strip::new(id)
+            .overflow(true)
+            .items(TOOLS.iter().enumerate().map(|(i, label)| {
+                StripItem::new(
+                    *label,
+                    Button::new((id, i)).label(*label).small().tab_stop(false),
+                )
+            }))
     }
     stateless(
         |_, _| {
