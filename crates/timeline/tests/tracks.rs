@@ -7,6 +7,7 @@ use gpui_kit::{
     App, AppContext, Bounds, Context, Entity, IntoElement, MouseButton, ParentElement, Pixels,
     Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
+use guiraffe_components::gesture::{GestureStep, Modifiers};
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
     protocol::{Action, ActionBus, ActionError, ControlId, Interceptor, Outcome, Source},
@@ -991,34 +992,21 @@ struct Notes {
 }
 struct NoteEditor(Rc<Notes>);
 impl ClipContentHandler for NoteEditor {
-    fn mouse_down(
-        &self,
-        at: &ClipPointer,
-        _: &gpui_kit::MouseDownEvent,
-        _: &mut Window,
-        _: &mut App,
-    ) -> bool {
-        self.0.calls.borrow_mut().push(("down", at.clip, at.local));
+    fn step(&self, at: &ClipPointer, step: &GestureStep<()>, _: &mut Window, _: &mut App) -> bool {
+        let kind = match step {
+            GestureStep::Press(_) => "down",
+            GestureStep::Begin(_) | GestureStep::Update(_) => "move",
+            GestureStep::End(_) | GestureStep::Click(_) => "up",
+            GestureStep::Cancel(_) => "cancel",
+            GestureStep::None => "none",
+        };
+        // The step carries the same clip-local position as the pointer.
+        assert_eq!(step.position(), Some(at.local));
+        self.0.calls.borrow_mut().push((kind, at.clip, at.local));
         self.0.consume.get()
     }
-    fn mouse_move(
-        &self,
-        at: &ClipPointer,
-        _: &gpui_kit::MouseMoveEvent,
-        _: &mut Window,
-        _: &mut App,
-    ) -> bool {
+    fn hover(&self, at: &ClipPointer, _: Modifiers, _: &mut Window, _: &mut App) -> bool {
         self.0.calls.borrow_mut().push(("move", at.clip, at.local));
-        self.0.consume.get()
-    }
-    fn mouse_up(
-        &self,
-        at: &ClipPointer,
-        _: &gpui_kit::MouseUpEvent,
-        _: &mut Window,
-        _: &mut App,
-    ) -> bool {
-        self.0.calls.borrow_mut().push(("up", at.clip, at.local));
         self.0.consume.get()
     }
 }

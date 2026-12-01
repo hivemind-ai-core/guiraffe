@@ -14,6 +14,7 @@ use gpui_kit::{
     component::input::{Input, InputState},
     div, fill, point, px, size,
 };
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_core::{GuiraffeTheme, Variant, state::StateKind};
 use guiraffe_datagrid::Nav;
 
@@ -188,6 +189,8 @@ pub struct SheetState {
     edits: u64,
     focus: FocusHandle,
     drag: Option<Drag>,
+    /// The left-button pointer gesture (select, fill, resize).
+    gestures: Gestures<()>,
     fill_target: Option<CellPos>,
     editor: Option<(CellPos, Entity<InputState>)>,
     recalc: Option<Recalculator>,
@@ -246,6 +249,16 @@ impl SheetState {
             edits: 0,
             focus: cx.focus_handle(),
             drag: None,
+            gestures: {
+                let view = cx.weak_entity();
+                Gestures::new(0.)
+                    .only(MouseButton::Left)
+                    .on_step(move |step, window, cx| {
+                        if let Some(view) = view.upgrade() {
+                            view.update(cx, |this, cx| this.pointer_step(step, window, cx));
+                        }
+                    })
+            },
             fill_target: None,
             editor: None,
             recalc,
@@ -417,11 +430,6 @@ impl SheetState {
     }
     fn header(&self) -> f64 {
         self.rows.size(usize::MAX)
-    }
-
-    fn local(&self, p: Point<Pixels>) -> (f64, f64) {
-        let p = p - self.bounds.get().origin;
-        (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)))
     }
 
     fn axes_at(&self, x: f64, y: f64) -> CellPos {
@@ -613,13 +621,39 @@ impl SheetState {
         self.model.select(first, true);
     }
 
+    /// One step of the left-button gesture (positions local to the sheet).
+    fn pointer_step(&mut self, step: GestureStep<()>, window: &mut Window, cx: &mut Context<Self>) {
+        let xy = |p: Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
+        match step {
+            GestureStep::Press(p) => {
+                let (x, y) = xy(p.position);
+                self.pointer_down(x, y, p.modifiers.shift, p.click_count, window, cx)
+            }
+            GestureStep::Begin(d) | GestureStep::Update(d) => {
+                let (x, y) = xy(d.position);
+                self.pointer_move(x, y, cx)
+            }
+            GestureStep::End(_) | GestureStep::Click(_) => self.pointer_up(cx),
+            // Escape, or the release happened outside the window: nothing is applied.
+            GestureStep::Cancel(_) => {
+                self.drag = None;
+                self.fill_target = None;
+                cx.notify();
+            }
+            GestureStep::None => {}
+        }
+    }
+
+    /// A left press at sheet-local `(x, y)`.
     fn pointer_down(
         &mut self,
-        event: &gpui_kit::MouseDownEvent,
+        x: f64,
+        y: f64,
+        shift: bool,
+        click_count: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (x, y) = self.local(event.position);
         let pos = self.axes_at(x, y);
         if !self.model.contains(pos) {
             return;
@@ -673,9 +707,9 @@ impl SheetState {
                 self.drag = Some(Drag::Fill);
                 self.fill_target = Some(pos);
             } else {
-                self.model.select(pos, event.modifiers.shift);
+                self.model.select(pos, shift);
                 self.drag = Some(Drag::Selection);
-                if event.click_count == 2 {
+                if click_count == 2 {
                     self.begin_edit(None, window, cx);
                 }
             }
@@ -683,13 +717,8 @@ impl SheetState {
         cx.notify();
     }
 
-    fn pointer_move(
-        &mut self,
-        event: &gpui_kit::MouseMoveEvent,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let (x, y) = self.local(event.position);
+    /// The pointer moved to sheet-local `(x, y)` with the left button held.
+    fn pointer_move(&mut self, x: f64, y: f64, cx: &mut Context<Self>) {
         let pos = self.axes_at(x, y);
         match self.drag {
             Some(Drag::Selection) => self.model.select(pos, true),
@@ -721,7 +750,7 @@ impl SheetState {
         cx.notify();
     }
 
-    fn pointer_up(&mut self, _: &gpui_kit::MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn pointer_up(&mut self, cx: &mut Context<Self>) {
         self.drag = None;
         if let Some(target) = self.fill_target.take()
             && let Some((rows, cols)) = self.model.selection.rect()
@@ -828,10 +857,7 @@ impl Render for SheetState {
             })
             .on_action(cx.listener(Self::command))
             .capture_key_down(cx.listener(Self::keyboard))
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::pointer_down))
-            .on_mouse_up(MouseButton::Left, cx.listener(Self::pointer_up))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::pointer_up))
-            .on_mouse_move(cx.listener(Self::pointer_move))
+            .gestures(&self.gestures)
             .on_scroll(cx.listener(Self::wheel))
             .child(
                 canvas(

@@ -23,7 +23,7 @@
   radii `GRAB_HANDLE` (7 px) and `GRAB_EDGE` (5 px). Queries borrow and allocate nothing; gates
   over 100k items check microsecond queries, allocation-free queries and moves. New
   `guiraffe_components::hit::HitTest` (`hit`, `hits_in`), implemented by `DopeSheet`
-  (`DopeHit`), `CurveView` (`CurveHit`, also `CurveView::hit_at`), `DopeCurves`
+  (`DopeTarget`), `CurveView` (`CurveHit`, also `CurveView::hit_at`), `DopeCurves`
   (`DopeCurvesHit`) and `WaveformView` (`WaveHit`); each agrees with what its own press grabs.
   `CanvasState::set_arrow_target_index` serves Canvas arrow navigation (#250) from a
   `RectIndex` (`canvas::arrow_target` is the pure step).
@@ -39,6 +39,18 @@
   container alone (the host 0 times) and builds only items that came into view; gated at 100k
   items (`crates/layout/tests/virtualised.rs`, `bench/tests/virtualised.rs`). Known gap: moved
   built items still re-render (KNOWN_ISSUES.md).
+- Gesture block, rest of the widgets (#238): DopeSheet (body and ruler scrub), DopeCurves,
+  TimeRuler, GanttView, Flow (canvas and minimap), DataGrid, Sheet, SortableBoard and the
+  managed dock (tab moves, split and dock-edge resizes) now run on `Gestures`; their private
+  pointer capture and threshold code is gone. Escape now cancels a drag on every one of them
+  (wherever focus is), and a release outside the window cancels instead of leaving a drag stuck.
+  `GestureStep::offset` re-bases a step's positions into another frame; `GestureStep::position`
+  and `GestureStep::modifiers` read them off any step.
+- DopeSheet extension hooks: `DopeSheet::hit_test(window point) -> Option<DopeHit>` (row,
+  channel, time, key or segment) and `DopeSheet::set_content_handler` with the
+  `DopeContentHandler` trait: first refusal on presses over the rows, then the whole captured
+  gesture, like TracksView's `ClipContentHandler`. Apps draw their own items with
+  `set_row_overlay` and handle them here.
 - Selection block (#246): `guiraffe_geometry::select::{Selection, SelectOp, SelectMode,
   Ordering, ListOrder, IndexOrder, NoOrder, SelectModifiers, RectQuery, BoxSelect}`. One
   GPUI-free model over the caller's stable ids: an O(1) `contains`, insertion order, an anchor
@@ -392,6 +404,21 @@
   `start(i)` (f64), `height(i)` -> `size(i)`, `total()` -> `total()` (f64), `row_at(y)` ->
   `index_at(f64::from(y))`, `rows_in(top, bottom)` -> `range_in(top, bottom - top, 0)`,
   `bottom_edge_at(y, grab)` -> `edge_at(y, grab)`, `RowLayout::new` -> `Extents::new`.
+- **`ClipContentHandler` takes gesture steps (#238).** TracksView no longer turns its
+  gesture back into GPUI mouse events. The trait is now
+  `fn step(&self, at: &ClipPointer, step: &GestureStep<()>, window, cx) -> bool` (offered each
+  left or right `Press` over a clip; after a consumed left press it gets every later step,
+  `Begin`/`Update`/`End`/`Click`, and now `Cancel` on Escape or a lost release) plus
+  `fn hover(&self, at: &ClipPointer, modifiers: Modifiers, window, cx) -> bool` (moves with no
+  button down; default `false`). Positions in the step are clip-local, the same as
+  `ClipPointer::local`; modifiers are `guiraffe_geometry::Modifiers`. Migration: rename
+  `mouse_down` to `step` and match `GestureStep::Press(p)` (`p.button`, `p.click_count`,
+  `p.position`, which is clip-local where `event.position` was in window space: compare with
+  `at.local`, or `at.bounds.origin + p.position` for a window point); move `mouse_move` bodies to
+  the `Begin`/`Update` arms (a drag) or to `hover` (no button); move `mouse_up` bodies to the
+  `End`/`Click` arms. An uncaptured release is no longer offered.
+- SortableBoard and the managed dock start a pointer move after the gesture block's 4 px
+  (Euclidean) instead of 5 px on either axis; split and dock-edge resizes start after 4 px too.
 - **Selection and snapping use the shared blocks (#246, #247).** Migration:
   - `CurveSnap`, `CurveSnapGrid` and `SnapBypass` are gone. `CurveView::set_snap(Snap2, cx)`
     takes a time and a value `Snap`: `set_snap_grid(Some(t), Some(v), cx)` becomes

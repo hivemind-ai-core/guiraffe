@@ -7,9 +7,11 @@ use guiraffe_components::hit::HitTest;
 
 use super::{ChannelId, ChannelKind, DopeSheet, KeyRef, NAME_W, ROW_H, RULER_H};
 
-/// What a point on a [`DopeSheet`] is over.
+/// What a point on a [`DopeSheet`] is over: its [`HitTest`] target, covering the header
+/// column, the ruler and the transform box too. (`DopeHit` is the content handler's
+/// row-and-time view of the same point; see [`DopeSheet::hit_test`].)
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum DopeHit {
+pub enum DopeTarget {
     /// A key marker (within the standard grab radius of its time).
     Key(KeyRef),
     /// A value segment, by the key it starts at.
@@ -46,11 +48,11 @@ impl DopeSheet {
 }
 
 impl HitTest for DopeSheet {
-    type Target = DopeHit;
+    type Target = DopeTarget;
 
     /// `local` is relative to the sheet's top-left corner (header column and ruler
     /// included). `None` is outside the sheet.
-    fn hit(&self, local: Point<Pixels>, cx: &App) -> Option<DopeHit> {
+    fn hit(&self, local: Point<Pixels>, cx: &App) -> Option<DopeTarget> {
         if local.x < gpui_kit::px(0.) || local.y < gpui_kit::px(0.) {
             return None;
         }
@@ -61,41 +63,41 @@ impl HitTest for DopeSheet {
         }
         if y < 0. {
             return Some(if x >= 0. {
-                DopeHit::Ruler { t: axis.t(x) }
+                DopeTarget::Ruler { t: axis.t(x) }
             } else {
-                DopeHit::Empty
+                DopeTarget::Empty
             });
         }
         let content = y + self.offset;
         let Some(row) = self.row_at(content) else {
-            return Some(DopeHit::Empty);
+            return Some(DopeTarget::Empty);
         };
         let (_, c) = self.row_channel(row, cx)?;
         if x < 0. {
-            return Some(DopeHit::Row(c.id));
+            return Some(DopeTarget::Row(c.id));
         }
         if let Some((anchor, edge)) = self.transform_handle(x, y as f32) {
-            return Some(DopeHit::TransformHandle { anchor, edge });
+            return Some(DopeTarget::TransformHandle { anchor, edge });
         }
         if content - self.derived.tops.get(row)? >= f64::from(ROW_H) {
-            return Some(DopeHit::Lane(c.id));
+            return Some(DopeTarget::Lane(c.id));
         }
         if let Some((channel, t)) = self.key_hit(row, x)
             && let Some(key) = self.key_at(channel, t, cx)
         {
-            return Some(DopeHit::Key(key));
+            return Some(DopeTarget::Key(key));
         }
         if c.kind == ChannelKind::Value
             && c.visible
             && let Some(key) = Self::segment_at(c, axis.t(x))
         {
-            return Some(DopeHit::Segment(key));
+            return Some(DopeTarget::Segment(key));
         }
-        Some(DopeHit::Row(c.id))
+        Some(DopeTarget::Row(c.id))
     }
 
-    /// The keys whose markers lie in `rect` (view-local), as [`DopeHit::Key`].
-    fn hits_in(&self, rect: Bounds<Pixels>, cx: &App, out: &mut Vec<DopeHit>) {
+    /// The keys whose markers lie in `rect` (view-local), as [`DopeTarget::Key`].
+    fn hits_in(&self, rect: Bounds<Pixels>, cx: &App, out: &mut Vec<DopeTarget>) {
         let axis = self.surface.axis;
         let (x0, y0) = self.body_local(rect.origin);
         let (x1, y1) = self.body_local(rect.bottom_right());
@@ -124,7 +126,7 @@ impl HitTest for DopeSheet {
                 if k.key.t > t1 {
                     break;
                 }
-                out.push(DopeHit::Key(KeyRef {
+                out.push(DopeTarget::Key(KeyRef {
                     channel: c.id,
                     key: k.id,
                 }));

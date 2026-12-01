@@ -74,7 +74,7 @@ pub use thumbnails::{
 pub use clips::{Clip, Edge, Track};
 pub use curve_view::{CurveEvent, CurveHit, CurveView};
 pub use curves::{Curve, DEFAULT_TENSION, Interp, Key, ease};
-pub use dope_sheet::{Channel, DopeEvent, DopeSheet};
+pub use dope_sheet::{Channel, DopeContentHandler, DopeEvent, DopeHit, DopeSheet};
 pub use gantt::{ScheduleError, Scheduled, Task, schedule};
 pub use gantt_view::{GanttEvent, GanttView};
 use guiraffe_geometry::axis::{self, Axis, TimeFormat, ValueRange};

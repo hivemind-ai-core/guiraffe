@@ -855,6 +855,35 @@ fn telemetry_repaint_reuses_native_sheet_and_preserves_pointer_edits(cx: &mut Te
     );
 }
 
+/// Records the steps a dope content handler hears; consumes when `consume` is set.
+#[derive(Default)]
+struct Claims {
+    consume: std::cell::Cell<bool>,
+    steps: RefCell<Vec<(&'static str, guiraffe_timeline::DopeHit)>>,
+}
+struct Claimer(Rc<Claims>);
+impl guiraffe_timeline::DopeContentHandler for Claimer {
+    fn step(
+        &self,
+        at: &guiraffe_timeline::DopeHit,
+        step: &guiraffe_components::gesture::GestureStep<()>,
+        _: &mut Window,
+        _: &mut App,
+    ) -> bool {
+        use guiraffe_components::gesture::GestureStep as S;
+        let kind = match step {
+            S::Press(_) => "press",
+            S::Begin(_) | S::Update(_) => "move",
+            S::End(_) => "end",
+            S::Click(_) => "click",
+            S::Cancel(_) => "cancel",
+            S::None => "none",
+        };
+        self.0.steps.borrow_mut().push((kind, *at));
+        self.0.consume.get()
+    }
+}
+
 #[cfg_attr(
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
@@ -862,7 +891,7 @@ fn telemetry_repaint_reuses_native_sheet_and_preserves_pointer_edits(cx: &mut Te
 #[gpui_kit::test]
 fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
     use guiraffe_components::hit::HitTest;
-    use guiraffe_timeline::dope_sheet::DopeHit;
+    use guiraffe_timeline::dope_sheet::DopeTarget;
     let mut m = mount(cx, true);
     let body = m.body();
     let sheet = m.sheet.clone();
@@ -875,21 +904,24 @@ fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
     };
     // Key 3 (t = 2) on the value row: the hit names it, and a press there selects it.
     let p = m.at(2.0, 0, 0.);
-    assert_eq!(hit(&mut m, p), Some(DopeHit::Key(KeyRef::new(10, 3))));
+    assert_eq!(hit(&mut m, p), Some(DopeTarget::Key(KeyRef::new(10, 3))));
     m.click(p, Modifiers::default(), 1);
     let selected = m.vcx.update(|_, cx| m.sheet.read(cx).selected_keys(cx));
     assert_eq!(selected, [KeyRef::new(10, 3)]);
     // Between keys 1 and 2: the value segment starting at key 1.
     let p = m.at(0.5, 0, 0.);
-    assert_eq!(hit(&mut m, p), Some(DopeHit::Segment(KeyRef::new(10, 1))));
+    assert_eq!(
+        hit(&mut m, p),
+        Some(DopeTarget::Segment(KeyRef::new(10, 1)))
+    );
     // The header column names the row's channel; the ruler reads the time.
     let p = m.at(0.5, 1, 0.) - point(px(NAME_W / 2.), px(0.));
     let p = point(body.origin.x - px(NAME_W / 2.), p.y);
-    assert_eq!(hit(&mut m, p), Some(DopeHit::Row(ChannelId(20))));
+    assert_eq!(hit(&mut m, p), Some(DopeTarget::Row(ChannelId(20))));
     let p = m.at(1.0, 0, 0.);
     let p = point(p.x, body.origin.y - px(RULER_H / 2.));
     match hit(&mut m, p) {
-        Some(DopeHit::Ruler { t }) => assert!((t - 1.0).abs() < 1e-6),
+        Some(DopeTarget::Ruler { t }) => assert!((t - 1.0).abs() < 1e-6),
         other => panic!("expected the ruler, got {other:?}"),
     }
     // Box query over the value row from 0.5 s to 2.5 s: keys 2 and 3.
@@ -906,8 +938,49 @@ fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
     assert_eq!(
         out,
         [
-            DopeHit::Key(KeyRef::new(10, 2)),
-            DopeHit::Key(KeyRef::new(10, 3))
+            DopeTarget::Key(KeyRef::new(10, 2)),
+            DopeTarget::Key(KeyRef::new(10, 3))
         ]
     );
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn a_content_handler_claims_presses_and_hit_test_names_the_key(cx: &mut TestAppContext) {
+    let mut m = mount(cx, true);
+    let claims = Rc::new(Claims::default());
+    claims.consume.set(true);
+    let handler: Rc<dyn guiraffe_timeline::DopeContentHandler> = Rc::new(Claimer(claims.clone()));
+    m.vcx.update(|_, cx| {
+        m.sheet
+            .update(cx, |s, cx| s.set_content_handler(Some(handler), cx))
+    });
+    // Key 3 sits at t = 2 on the value row.
+    let key = m.at(2.0, 0, 0.);
+    let hit = m.vcx.update(|_, cx| m.sheet.read(cx).hit_test(key, cx));
+    let hit = hit.expect("over the value row");
+    assert_eq!((hit.row, hit.channel), (0, Some(ChannelId(10))));
+    assert_eq!(
+        hit.target,
+        Some(guiraffe_timeline::dope_sheet::DopeHover::Key(KeyRef::new(
+            10, 3
+        )))
+    );
+    // A consumed drag retimes nothing and the handler hears the whole gesture.
+    let (a, b) = (key, m.at(2.4, 0, 0.));
+    m.drag(a, b, Modifiers::default());
+    let kinds: Vec<_> = claims.steps.borrow().iter().map(|s| s.0).collect();
+    assert_eq!(kinds, ["press", "move", "move", "end"]);
+    assert_eq!(m.doc().key(KeyRef::new(10, 3)).map(|k| k.key.t), Some(2.0));
+    assert!(m.log.actions.borrow().is_empty(), "no bus action");
+    // Refused: the sheet's own retime runs as before.
+    claims.consume.set(false);
+    claims.steps.borrow_mut().clear();
+    m.drag(a, b, Modifiers::default());
+    let kinds: Vec<_> = claims.steps.borrow().iter().map(|s| s.0).collect();
+    assert_eq!(kinds, ["press"]);
+    assert_eq!(m.doc().key(KeyRef::new(10, 3)).map(|k| k.key.t), Some(2.4));
 }
