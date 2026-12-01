@@ -1,5 +1,15 @@
 # Block: orientation-generic base controls and `Strip` (#248)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+
+| Item | Status |
+|---|---|
+| `Orientation` in `guiraffe_core`, the control audit, `Strip`, `StripLayout::Ring` | IN PROGRESS (`danielytics/blk-orient`) |
+| `SegmentedStyle::orientation`, `ValueStyle` orientation, `Divider` | EXISTS |
+
+Decision (foreman, 2026-12-01): `Orientation` is only `Horizontal` or `Vertical`. Radial is a
+strip layout (`StripLayout::Ring`), never an orientation.
+
 Part of the building-blocks plan (#237). Apps should never need to ask for "X, but
 vertical": every base control takes one `Orientation`, and `Strip` arranges arbitrary
 controls in a row, column or ring.
