@@ -6,6 +6,10 @@
 //! [`AxisLock::dominant`] picks the lock for a temporary modifier (Shift in most editors).
 #![forbid(unsafe_code)]
 
+pub mod world;
+
+pub use world::{PxRect, ViewTransform, WorldPoint, WorldRect};
+
 /// A point or vector in any coordinate space.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
