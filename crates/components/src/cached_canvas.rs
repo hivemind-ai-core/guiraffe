@@ -27,7 +27,7 @@ pub mod model;
 
 use std::{
     cell::RefCell,
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     fmt,
     ops::Bound,
     rc::Rc,
@@ -95,8 +95,11 @@ pub struct PaintStats {
     pub items_painted: usize,
     /// Text lines shaped.
     pub lines_shaped: usize,
-    /// World-space paths built (polygons and polylines).
+    /// World-space paths tessellated (polygons and polylines): new or changed ones, and
+    /// visible ones after a zoom. A pan tessellates none.
     pub paths_built: usize,
+    /// World-space paths moved without tessellating them again (on a pan).
+    pub paths_translated: usize,
 }
 
 /// When a bucket's record was painted: it replays only under the same.
@@ -114,10 +117,17 @@ struct BucketPaint {
     stamp: Option<FrameStamp>,
 }
 
-/// One text mark's shaped line, and the font it was shaped in.
-struct Shaped {
-    font: Font,
-    line: ShapedLine,
+/// What one mark keeps between paints.
+enum Kept {
+    /// A text mark's shaped line, and the font it was shaped in.
+    Text { font: Font, line: Box<ShapedLine> },
+    /// A world-space path as tessellated under `scale`, and where (window pixels) its first
+    /// point was then: under the same scale it is only moved.
+    Path {
+        path: Path<Pixels>,
+        scale: (f64, f64),
+        anchor: Point<Pixels>,
+    },
 }
 
 struct Inner {
@@ -125,8 +135,13 @@ struct Inner {
     transform: ViewTransform,
     overscan: Pixels,
     records: BTreeMap<BucketKey, BucketPaint>,
-    /// Per item, per mark: the shaped text of its text marks.
-    shaped: HashMap<ItemKey, Vec<Option<Shaped>>>,
+    /// What each painted item painted, under its bucket's stamp: a dirty bucket replays
+    /// its unchanged items from here and paints only the changed ones.
+    item_records: HashMap<ItemKey, PaintRecord>,
+    /// Items changed since the last paint.
+    changed: HashSet<ItemKey>,
+    /// Per item, per mark: shaped text and tessellated paths.
+    shaped: HashMap<ItemKey, Vec<Option<Kept>>>,
     stats: PaintStats,
 }
 
@@ -152,6 +167,8 @@ impl CachedCanvasState {
                 transform: ViewTransform::IDENTITY,
                 overscan: px(64.0),
                 records: BTreeMap::new(),
+                item_records: HashMap::new(),
+                changed: HashSet::new(),
                 shaped: HashMap::new(),
                 stats: PaintStats::default(),
             })),
@@ -172,6 +189,7 @@ impl CachedCanvasState {
             let change = inner.store.set(key, sketch);
             if change == Change::Changed {
                 inner.shaped.remove(&key);
+                inner.changed.insert(key);
             }
             change
         };
@@ -190,6 +208,7 @@ impl CachedCanvasState {
             for (key, sketch) in items {
                 if inner.store.set(key, sketch) == Change::Changed {
                     inner.shaped.remove(&key);
+                    inner.changed.insert(key);
                     any = Change::Changed;
                 }
             }
@@ -202,6 +221,7 @@ impl CachedCanvasState {
         let change = {
             let mut inner = self.inner.borrow_mut();
             inner.shaped.remove(&key);
+            inner.item_records.remove(&key);
             inner.store.remove(key)
         };
         self.changed(change, cx);
@@ -213,6 +233,8 @@ impl CachedCanvasState {
             let mut inner = self.inner.borrow_mut();
             inner.shaped.clear();
             inner.records.clear();
+            inner.item_records.clear();
+            inner.changed.clear();
             inner.store.clear()
         };
         self.changed(change, cx);
@@ -298,6 +320,8 @@ impl Inner {
         let Inner {
             store,
             records,
+            item_records,
+            changed,
             shaped,
             ..
         } = self;
@@ -333,6 +357,7 @@ impl Inner {
                     continue;
                 }
                 stats.buckets_painted += 1;
+                let same_stamp = paint.stamp.as_ref() == Some(&stamp);
                 window.record_paint(&mut paint.record, |window| {
                     for item_key in &bucket.keys {
                         let Some(item) = store.items.get(item_key) else {
@@ -341,9 +366,16 @@ impl Inner {
                         if !visible(&stamp.transform, size, overscan, item.bounds) {
                             continue;
                         }
+                        let record = item_records.entry(*item_key).or_default();
+                        if same_stamp && !changed.contains(item_key) && window.replay_paint(record)
+                        {
+                            continue;
+                        }
                         stats.items_painted += 1;
                         let shaped = shaped.entry(*item_key).or_default();
-                        paint_sketch(&item.sketch, shaped, &stamp, &mut stats, window, cx);
+                        window.record_paint(record, |window| {
+                            paint_sketch(&item.sketch, shaped, &stamp, &mut stats, window, cx)
+                        });
                     }
                 });
                 paint.stamp = Some(stamp.clone());
@@ -352,6 +384,10 @@ impl Inner {
                 }
             }
         });
+        changed.clear();
+        if item_records.len() > store.items.len() {
+            item_records.retain(|key, _| store.items.contains_key(key));
+        }
         if records.len() > store.buckets.len() {
             records.retain(|key, _| store.buckets.contains_key(key));
         }
@@ -361,7 +397,7 @@ impl Inner {
 
 fn paint_sketch(
     sketch: &Sketch,
-    shaped: &mut Vec<Option<Shaped>>,
+    shaped: &mut Vec<Option<Kept>>,
     stamp: &FrameStamp,
     stats: &mut PaintStats,
     window: &mut Window,
@@ -400,12 +436,14 @@ fn paint_sketch(
                 ));
             }
             Mark::Polygon { points, fill } => {
-                let mut builder = PathBuilder::fill();
-                polyline(&mut builder, points, &at);
-                builder.close();
-                stats.paths_built += 1;
-                if let Ok(path) = builder.build() {
-                    window.paint_path(path, *fill);
+                let path = kept_path(shaped.get_mut(index), points, transform, &at, stats, || {
+                    let mut builder = PathBuilder::fill();
+                    polyline(&mut builder, points, &at);
+                    builder.close();
+                    builder
+                });
+                if let Some((path, offset)) = path {
+                    window.paint_path_at(path, offset, *fill);
                 }
             }
             Mark::Polyline {
@@ -413,11 +451,13 @@ fn paint_sketch(
                 width,
                 color,
             } => {
-                let mut builder = PathBuilder::stroke(*width);
-                polyline(&mut builder, points, &at);
-                stats.paths_built += 1;
-                if let Ok(path) = builder.build() {
-                    window.paint_path(path, *color);
+                let path = kept_path(shaped.get_mut(index), points, transform, &at, stats, || {
+                    let mut builder = PathBuilder::stroke(*width);
+                    polyline(&mut builder, points, &at);
+                    builder
+                });
+                if let Some((path, offset)) = path {
+                    window.paint_path_at(path, offset, *color);
                 }
             }
             Mark::Shape { at: p, shape, fill } => shape.paint_at(at(*p), *fill, window),
@@ -432,7 +472,7 @@ fn paint_sketch(
                 let Some(slot) = shaped.get_mut(index) else {
                     continue;
                 };
-                if slot.as_ref().is_none_or(|s| s.font != stamp.font) {
+                if !matches!(slot, Some(Kept::Text { font, .. }) if *font == stamp.font) {
                     let run = TextRun {
                         len: text.len(),
                         font: stamp.font.clone(),
@@ -446,22 +486,19 @@ fn paint_sketch(
                             .text_system()
                             .shape_line(text.clone(), *font_size, &[run], None);
                     stats.lines_shaped += 1;
-                    *slot = Some(Shaped {
+                    *slot = Some(Kept::Text {
                         font: stamp.font.clone(),
-                        line,
+                        line: Box::new(line),
                     });
                 }
-                let Some(shaped) = slot.as_ref() else {
+                let Some(Kept::Text { line: shaped, .. }) = slot.as_ref() else {
                     continue;
                 };
                 let line_height = (*font_size * 1.3).round();
                 let position = at(*p) + *inset;
                 let mut draw = |window: &mut Window| {
                     // A glyph that can't be drawn is left out; there is nothing to report it to.
-                    let _ =
-                        shaped
-                            .line
-                            .paint(position, line_height, TextAlign::Left, None, window, cx);
+                    let _ = shaped.paint(position, line_height, TextAlign::Left, None, window, cx);
                 };
                 match clip {
                     Some(clip) => {
@@ -472,6 +509,36 @@ fn paint_sketch(
                 }
             }
         }
+    }
+}
+
+/// The path of a polygon or polyline mark at the current transform: the kept
+/// tessellation moved when only the origin changed (a pan), else tessellated again and kept.
+fn kept_path<'a>(
+    slot: Option<&'a mut Option<Kept>>,
+    points: &[WorldPoint],
+    transform: &ViewTransform,
+    at: &impl Fn(WorldPoint) -> Point<Pixels>,
+    stats: &mut PaintStats,
+    build: impl FnOnce() -> PathBuilder,
+) -> Option<(&'a Path<Pixels>, Point<Pixels>)> {
+    let first = at(*points.first()?);
+    let slot = slot?;
+    let reuse = matches!(slot, Some(Kept::Path { scale, .. }) if *scale == transform.scale);
+    if reuse {
+        stats.paths_translated += 1;
+    } else {
+        stats.paths_built += 1;
+        let path = build().build().ok()?;
+        *slot = Some(Kept::Path {
+            path,
+            scale: transform.scale,
+            anchor: first,
+        });
+    }
+    match slot.as_ref() {
+        Some(Kept::Path { path, anchor, .. }) => Some((path, first - *anchor)),
+        _ => None,
     }
 }
 

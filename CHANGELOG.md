@@ -4,6 +4,12 @@
 
 ### Added
 
+- CachedCanvas allocation gates (`bench/tests/cached_canvas.rs`): a steady frame allocates 14 at
+  10 and 10,000 items, one changed note 33 at both, a pan 1,358 at 7,000 and 10,000 (bounded by
+  the visible notes). A pan moves kept path tessellations (`PaintStats::paths_translated`) instead
+  of tessellating again; a zoom tessellates only visible paths. A changed item repaints alone:
+  the rest of its bucket replays per-item records. gpui-fast: `Window::paint_path_at` paints a
+  path moved by an offset with one vertex copy.
 - `guiraffe_components::cached_canvas` (#240): a paint block for surfaces with thousands of items.
   `CachedCanvasState` keeps one `Sketch` (rects, polygons, polylines, `CachedPath` shapes and
   `SharedString` text, in f64 world units) per `u64` key, buckets items by layer and world cell,

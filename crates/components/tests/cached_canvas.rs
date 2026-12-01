@@ -189,3 +189,57 @@ fn removing_and_clearing_items(cx: &mut TestAppContext) {
     assert_eq!(stats(&state, cx), PaintStats::default());
     assert!(state.read_with(cx, |s, _| s.is_empty()));
 }
+
+/// A curve per row, as an automation lane draws it.
+fn curve(i: u64) -> Sketch {
+    let x = (i % 100) as f64 * 1.5;
+    let y = (i / 100) as f64;
+    let points: std::rc::Rc<[WorldPoint]> = (0..8)
+        .map(|k| WorldPoint::new(x + f64::from(k) * 0.15, y + 0.5 + 0.3 * f64::from(k % 2)))
+        .collect();
+    Sketch::new().mark(guiraffe_components::cached_canvas::Mark::Polyline {
+        points,
+        width: px(1.5),
+        color: hsla(0.3, 0.6, 0.5, 1.0),
+    })
+}
+
+#[gpui_kit::test]
+fn panning_moves_paths_and_zooming_tessellates_only_visible_ones(cx: &mut TestAppContext) {
+    let (state, _, _, cx) = mount(cx, 0);
+    state.update(cx, |s, cx| {
+        s.set_items((0..10_000).map(|i| (i, curve(i))), cx)
+    });
+    cx.run_until_parked();
+    let first = stats(&state, cx);
+    assert!(first.paths_built > 0);
+    assert_eq!(first.paths_built, first.items_painted, "{first:?}");
+
+    // Pan, then pan back: the second pan shows only paths built before.
+    state.update(cx, |s, cx| s.set_transform(view(0.3, 0.4, 50., 12.), cx));
+    cx.run_until_parked();
+    let panned = stats(&state, cx);
+    assert!(panned.paths_translated > 0, "{panned:?}");
+    assert!(
+        panned.paths_built < panned.paths_translated / 4,
+        "only paths coming into view are built: {panned:?}"
+    );
+    state.update(cx, |s, cx| s.set_transform(view(0., 0., 50., 12.), cx));
+    cx.run_until_parked();
+    let back = stats(&state, cx);
+    assert_eq!(back.paths_built, 0, "a pan tessellates nothing: {back:?}");
+    assert_eq!(back.paths_translated, back.items_painted, "{back:?}");
+
+    state.update(cx, |s, cx| s.set_transform(view(0., 0., 100., 24.), cx));
+    cx.run_until_parked();
+    let zoomed = stats(&state, cx);
+    assert_eq!(
+        zoomed.paths_translated, 0,
+        "a zoom tessellates again: {zoomed:?}"
+    );
+    assert_eq!(
+        zoomed.paths_built, zoomed.items_painted,
+        "only the visible: {zoomed:?}"
+    );
+    assert!(zoomed.paths_built < 10_000 / 4, "{zoomed:?}");
+}
