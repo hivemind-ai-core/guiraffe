@@ -837,39 +837,23 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Wavetable frame view over a host-written SampleBuffer table; documents cannot supply the table.",
     ),
     (
-        "components::Meter",
+        "components::MeterBank::channel_states",
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),
     (
-        "components::Meter::channel_states",
+        "components::MeterBank::options",
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),
     (
-        "components::Meter::clipped",
+        "components::MeterBank::lufs_readout",
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),
     (
-        "components::Meter::event ClipReset",
+        "components::MeterOptions::field scale",
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),
     (
-        "components::Meter::feed",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
-    ),
-    (
-        "components::Meter::new",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
-    ),
-    (
-        "components::Meter::options",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
-    ),
-    (
-        "components::Meter::register",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
-    ),
-    (
-        "components::Meter::reset_clip",
+        "components::MeterBank::bars_bounds",
         "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
     ),
     (

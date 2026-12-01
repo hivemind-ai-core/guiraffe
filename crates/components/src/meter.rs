@@ -1,22 +1,24 @@
 //! Meter: a level or gain-reduction meter fed with plain `f32` dB values every frame.
 //!
 //! The host keeps a [`MeterFeed`], writes levels into it (no `cx`, no allocation) and calls
-//! [`MeterFeed::publish`], which notifies the meter's bar view alone. The bars read the shared
+//! [`MeterFeed::publish`], which notifies the bank's view alone. The bars read the shared
 //! cell while they render and paint in one canvas; the scale, the LUFS readout and the
 //! host's own views are not rendered again. Decay and peak hold are pure functions of time
 //! ([`ChannelState`]), so they look the same at any frame rate, and the bars keep animating
 //! a decay on their own after the host stops feeding.
 //!
 //! ```ignore
-//! let meter = Meter::new(MeterOptions::stereo(), cx);
-//! let feed = meter.read(cx).feed();
+//! // One meter is a bank of one.
+//! let meter = MeterBank::new(1, MeterOptions::stereo(), cx);
+//! let feed = meter.read(cx).feed(0)?;
 //! // every audio frame:
 //! feed.set_stereo(Level::new(peak_l, rms_l), Level::new(peak_r, rms_r));
 //! feed.publish(cx);
 //! ```
 //!
-//! The clip latch resets on a click on the bars, or with the `reset_clip` bus action once the
-//! meter is registered ([`Meter::register`]), so shortcuts and scripts can reset it too.
+//! The clip latch resets on a click in a meter's clip area (its top, or its right end when
+//! horizontal), or with the `reset_clip` bus action once the bank is registered
+//! ([`MeterBank::register`]), so shortcuts and scripts can reset it too.
 
 use std::{cell::Cell, rc::Rc};
 
@@ -244,7 +246,10 @@ pub struct MeterOptions {
     pub ballistics: Ballistics,
     /// dB marks drawn beside the bars (empty: no scale).
     pub ticks: Vec<f32>,
-    /// Show a LUFS readout slot.
+    /// Draw the labels of `ticks` as a shared scale on this side of the meters (`None`: no
+    /// scale). [`MeterBank::set_scale`] changes it later.
+    pub scale: Option<ScaleSide>,
+    /// Show a LUFS readout under (vertical) or beside (horizontal) each meter.
     pub lufs: bool,
     /// Bar thickness and length in pixels.
     pub thickness: f32,
@@ -270,6 +275,7 @@ impl Default for MeterOptions {
             well: None,
             ballistics: Ballistics::default(),
             ticks: vec![0.0, -6.0, -12.0, -24.0, -48.0],
+            scale: None,
             lufs: false,
             thickness: 10.0,
             length: 160.0,
@@ -299,6 +305,12 @@ impl MeterOptions {
     /// Fill the parent along the bar (see [`MeterOptions::fill`]).
     pub fn fill(mut self) -> Self {
         self.fill = true;
+        self
+    }
+
+    /// Draw the tick scale on `side` (see [`MeterOptions::scale`]).
+    pub fn with_scale(mut self, side: ScaleSide) -> Self {
+        self.scale = Some(side);
         self
     }
 
@@ -384,18 +396,6 @@ impl MeterFeed {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClipReset;
 
-/// The bar view: reads the cell, advances the ballistics and paints. The only part of a
-/// meter that renders per frame.
-pub(crate) struct MeterBars {
-    cell: Rc<MeterCell>,
-    options: Rc<MeterOptions>,
-    states: [ChannelState; 2],
-    /// Time zero for the ballistics.
-    epoch: std::time::Instant,
-    /// Theme colors resolved for the current theme: zones, clip, gain reduction, track.
-    colors: Option<(GuiraffeTheme, Colors)>,
-}
-
 #[derive(Clone, Copy)]
 struct Colors {
     zones: [(f32, Hsla); 4],
@@ -413,60 +413,6 @@ struct Frame {
     rms: [f32; 2],
     clipped: bool,
     gain_reduction: f32,
-}
-
-impl MeterBars {
-    /// Seconds since the meter was made, on the executor's clock (deterministic in tests).
-    fn now(&self, cx: &App) -> f64 {
-        cx.background_executor()
-            .now()
-            .saturating_duration_since(self.epoch)
-            .as_secs_f64()
-    }
-
-    fn reset_clip(&mut self, cx: &mut Context<Self>) -> bool {
-        let was = self.states.iter().any(|s| s.clipped);
-        for s in &mut self.states {
-            s.reset_clip();
-        }
-        if was {
-            cx.notify();
-        }
-        was
-    }
-
-    pub(crate) fn states(&self) -> &[ChannelState; 2] {
-        &self.states
-    }
-}
-
-impl Render for MeterBars {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let options = &*self.options;
-        let now = self.now(cx);
-        let (frame, animating) = advance(&self.cell, options, &mut self.states, now);
-        // Keep the decay moving after the host stops publishing.
-        if animating && !cx.reduce_motion() {
-            window.request_animation_frame();
-        }
-        let theme = GuiraffeTheme::global(cx);
-        let colors = match &self.colors {
-            Some((seen, colors)) if seen == theme => *colors,
-            _ => {
-                let colors = resolve_colors(theme, options);
-                self.colors = Some((theme.clone(), colors));
-                colors
-            }
-        };
-        BarsElement {
-            options: self.options.clone(),
-            frame,
-            zones: colors.zones,
-            clip: colors.clip,
-            gr: colors.gr,
-            track: colors.track,
-        }
-    }
 }
 
 /// Take a meter's input at `now`: the frame to paint and whether a decay is still moving.
@@ -550,79 +496,6 @@ fn resolve_colors(theme: &GuiraffeTheme, options: &MeterOptions) -> Colors {
         clip,
         gr: readable(theme, ColorName::Orange, well).to_hsla(),
         track: well.to_hsla(),
-    }
-}
-
-/// The bars as one element: a plain struct the frame arena holds, so a render allocates
-/// nothing on the heap (a `canvas` would box its closures).
-struct BarsElement {
-    options: Rc<MeterOptions>,
-    frame: Frame,
-    zones: [(f32, Hsla); 4],
-    clip: Hsla,
-    gr: Hsla,
-    track: Hsla,
-}
-
-impl IntoElement for BarsElement {
-    type Element = Self;
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
-impl Element for BarsElement {
-    type RequestLayoutState = ();
-    type PrepaintState = ();
-    fn id(&self) -> Option<ElementId> {
-        None
-    }
-    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
-        None
-    }
-    fn request_layout(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> (LayoutId, ()) {
-        let style = Style {
-            size: size(relative(1.).into(), relative(1.).into()),
-            ..Style::default()
-        };
-        (window.request_layout(style, [], cx), ())
-    }
-    fn prepaint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
-        _: &mut (),
-        _: &mut Window,
-        _: &mut App,
-    ) {
-    }
-    fn paint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
-        _: &mut (),
-        _: &mut (),
-        window: &mut Window,
-        _: &mut App,
-    ) {
-        paint(
-            bounds,
-            &self.options,
-            self.frame,
-            self.zones,
-            self.clip,
-            self.gr,
-            self.track,
-            window,
-        );
     }
 }
 
@@ -758,105 +631,6 @@ impl Render for LufsLabel {
     }
 }
 
-/// A level or gain-reduction meter (mono or a stereo pair). Renders once; its bars repaint
-/// per frame through the [`MeterFeed`].
-pub struct Meter {
-    options: Rc<MeterOptions>,
-    bars: Entity<MeterBars>,
-    lufs: Option<Entity<LufsLabel>>,
-    feed: MeterFeed,
-    id: Option<ControlId>,
-    /// The scale's labels, built once.
-    marks: Vec<ScaleMark>,
-}
-
-impl EventEmitter<ClipReset> for Meter {}
-
-impl Meter {
-    pub fn new(options: MeterOptions, cx: &mut App) -> Entity<Self> {
-        cx.new(|cx| {
-            let options = Rc::new(options);
-            let cell = new_cell();
-            let epoch = cx.background_executor().now();
-            let bars = cx.new(|_| MeterBars {
-                cell: cell.clone(),
-                options: options.clone(),
-                states: [ChannelState::default(); 2],
-                epoch,
-                colors: None,
-            });
-            let lufs = options.lufs.then(|| {
-                cx.new(|_| LufsLabel {
-                    cell: cell.clone(),
-                    shown: Some(f32::NAN),
-                    text: SharedString::default(),
-                })
-            });
-            let feed = MeterFeed {
-                cell,
-                bars: bars.entity_id(),
-                lufs: lufs.as_ref().map(|l| l.entity_id()),
-            };
-            Self {
-                marks: scale_marks(&options),
-                options,
-                bars,
-                lufs,
-                feed,
-                id: None,
-            }
-        })
-    }
-
-    /// The host's feed: write levels, then publish once per frame.
-    pub fn feed(&self) -> MeterFeed {
-        self.feed.clone()
-    }
-
-    pub fn options(&self) -> &MeterOptions {
-        &self.options
-    }
-
-    /// Each channel's displayed state as of the last repaint.
-    pub fn channel_states(&self, cx: &App) -> [ChannelState; 2] {
-        *self.bars.read(cx).states()
-    }
-
-    /// Whether the clip latch is set.
-    pub fn clipped(&self, cx: &App) -> bool {
-        self.bars.read(cx).states.iter().any(|s| s.clipped)
-    }
-
-    /// Register on the window's action bus at `path`: `reset_clip` then resets the latch
-    /// from shortcuts, scripts or MCP, and a click goes through the bus too.
-    pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
-        let id = ActionBus::register(path, view, "meter", Capabilities::ACTIVATE, window, cx);
-        view.update(cx, |m, _| m.id = Some(id));
-        id
-    }
-
-    /// Reset the clip latch (a user action; emits [`ClipReset`] when it was set).
-    pub fn reset_clip(&mut self, cx: &mut Context<Self>) -> bool {
-        let reset = self.bars.update(cx, |bars, cx| bars.reset_clip(cx));
-        if reset {
-            cx.emit(ClipReset);
-        }
-        reset
-    }
-
-    fn route_reset(owner: &WeakEntity<Self>, source: Source, window: &mut Window, cx: &mut App) {
-        let Some(meter) = owner.upgrade() else { return };
-        match meter.read(cx).id {
-            Some(id) => {
-                ActionBus::dispatch(id, &reset_clip_action(), source, window, cx).ok();
-            }
-            None => {
-                meter.update(cx, |m, cx| m.reset_clip(cx));
-            }
-        }
-    }
-}
-
 /// The erased `reset_clip` action.
 pub fn reset_clip_action() -> Action {
     Action {
@@ -867,34 +641,6 @@ pub fn reset_clip_action() -> Action {
 
 /// The bus action that resets a meter's clip latch.
 pub const RESET_CLIP: &str = "reset_clip";
-
-impl Observe for Meter {
-    type Snapshot = ControlSnapshot;
-    fn snapshot(&self, cx: &App) -> ControlSnapshot {
-        ControlSnapshot {
-            checked: Some(self.clipped(cx)),
-            ..Default::default()
-        }
-    }
-}
-
-impl Drive for Meter {
-    type Action = ();
-    type Output = ();
-    fn decode(action: &Action) -> Result<(), ActionError> {
-        if action.name.as_ref() == RESET_CLIP
-            || action.name.as_ref() == guiraffe_core::protocol::names::ACTIVATE
-        {
-            Ok(())
-        } else {
-            Err(ActionError::Unsupported)
-        }
-    }
-    fn apply(&mut self, (): (), _: &mut Window, cx: &mut Context<Self>) -> Result<(), ActionError> {
-        self.reset_clip(cx);
-        Ok(())
-    }
-}
 
 /// One label of a meter scale: where it sits along the bar and what it reads.
 #[derive(Debug, Clone, PartialEq)]
@@ -1020,71 +766,53 @@ fn along<T: Styled>(d: T, o: &MeterOptions) -> T {
     }
 }
 
-impl Render for Meter {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let o = &*self.options;
-        let theme = GuiraffeTheme::global(cx);
-        let dim = theme.surfaces().dimmed.to_hsla();
-        let vertical = o.orientation == Orientation::Vertical;
-        let lanes = o.channels.clamp(1, 2) as f32;
-        let thick = o.thickness * lanes + 2.0 * (lanes - 1.0);
-        let owner = cx.weak_entity();
-        let bars = div()
-            .id("meter-bars")
-            .debug_selector(|| "meter-bars".into())
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                Meter::route_reset(&owner, Source::Pointer, window, cx);
-            })
-            .flex_none()
-            .when(vertical, |d| d.w(px(thick)))
-            .when(!vertical, |d| d.h(px(thick)))
-            .map(|d| along(d, o))
-            .child(self.bars.clone());
-        // The scale: labels placed along the bar at their dB.
-        let scale = (!o.ticks.is_empty()).then(|| scale_column(o, dim, &self.marks));
-        let filled = |d: gpui_kit::Div| match (o.fill, vertical) {
-            (false, _) => d,
-            (true, true) => d.h_full(),
-            (true, false) => d.w_full(),
-        };
-        div()
-            .flex()
-            .gap(px(2.))
-            .when(vertical, |d| d.flex_col())
-            .map(filled)
-            .child(
-                div()
-                    .flex()
-                    .gap(px(2.))
-                    .when(!vertical, |d| d.flex_col())
-                    .map(filled)
-                    .when(o.fill, |d| d.flex_1())
-                    .child(bars)
-                    .children(scale),
-            )
-            .children(self.lufs.clone())
+/// The gap between a bank's meters drawn side by side, in pixels.
+const BANK_GAP: f32 = 6.0;
+
+/// A bank's state: its options, cells, displayed states and placement.
+struct BankShared {
+    options: Rc<MeterOptions>,
+    cells: Vec<Rc<MeterCell>>,
+    states: std::cell::RefCell<Vec<[ChannelState; 2]>>,
+    /// Set once the host takes the bank's cells ([`MeterBank::cells`]): the bars then paint
+    /// each meter where its cell was drawn instead of side by side.
+    placed: std::cell::RefCell<Option<Rc<Placed>>>,
+    /// Time zero for the ballistics.
+    epoch: std::time::Instant,
+}
+
+impl BankShared {
+    /// One meter's thickness across: its lanes and the gap between them.
+    fn width(&self) -> f32 {
+        let lanes = self.options.channels.clamp(1, 2) as f32;
+        self.options.thickness * lanes + 2.0 * (lanes - 1.0)
     }
 }
 
-/// Many meters in one view: a mixer's worth of meters costs one view's repaint per frame,
-/// whatever their number. Each meter has its own [`MeterFeed`]; publishing any of them
-/// repaints the bank once. The documented choice for mixers. Meters share one
-/// [`MeterOptions`] (no LUFS readouts; a shared scale through [`MeterBank::set_scale`]) and sit side by side, or each in
-/// a container of the host's own through [`MeterBank::cells`].
+/// Level or gain-reduction meters (each mono or a stereo pair) drawn with one
+/// [`MeterOptions`]: the one meter component. A single meter is a bank of one
+/// (`MeterBank::new(1, options, cx)`).
+///
+/// Publishing any of its [`MeterFeed`]s repaints the bank's one view, so N meters cost one
+/// view's repaint whatever N is, and its host is not rendered. Meters sit side by
+/// side, or each in a container of the host's own through [`MeterBank::cells`]. Options add
+/// a shared dB scale ([`MeterOptions::scale`], or [`MeterBank::set_scale`]) and a LUFS
+/// readout under each meter ([`MeterOptions::lufs`]); both are views of their own that the
+/// bank places and never renders again.
 pub struct MeterBank {
-    options: Rc<MeterOptions>,
-    cells: Vec<Rc<MeterCell>>,
-    states: Vec<[ChannelState; 2]>,
+    shared: Rc<BankShared>,
     /// Reused every render: no allocation per frame.
     frames: Rc<std::cell::RefCell<Vec<Frame>>>,
-    epoch: std::time::Instant,
+    /// Theme colors resolved for the current theme: zones, clip, gain reduction, track.
     colors: Option<(GuiraffeTheme, Colors)>,
-    gap: f32,
+    /// Where the bars were last painted (side by side), for tests and hosts.
+    bars_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// This view's id: what a feed notifies.
+    view_id: EntityId,
+    /// One readout per meter when `options.lufs`.
+    lufs: Vec<Entity<LufsLabel>>,
     id: Option<ControlId>,
-    /// Set once the host takes the bank's cells ([`MeterBank::cells`]): the bank then paints
-    /// each meter where its cell was drawn instead of side by side.
-    placed: Option<Rc<Placed>>,
-    /// Repaints the bank when a cell moves or goes away.
+    /// Repaints the bars when a placed cell moves or goes away.
     _watch: Option<gpui_kit::Task<()>>,
     /// The shared scale view, made on first use ([`MeterBank::scale`]).
     scale: Option<Entity<MeterScale>>,
@@ -1098,27 +826,55 @@ impl MeterBank {
     /// `count` meters drawn with `options`.
     pub fn new(count: usize, options: MeterOptions, cx: &mut App) -> Entity<Self> {
         let epoch = cx.background_executor().now();
-        cx.new(|_| Self {
-            options: Rc::new(options),
-            cells: (0..count).map(|_| new_cell()).collect(),
-            states: vec![[ChannelState::default(); 2]; count],
-            frames: Rc::new(std::cell::RefCell::new(Vec::with_capacity(count))),
-            epoch,
-            colors: None,
-            gap: 6.0,
-            id: None,
-            placed: None,
-            _watch: None,
-            scale: None,
-            scale_side: None,
+        cx.new(|cx| {
+            let scale_side = options.scale;
+            let shared = Rc::new(BankShared {
+                options: Rc::new(options),
+                cells: (0..count).map(|_| new_cell()).collect(),
+                states: std::cell::RefCell::new(vec![[ChannelState::default(); 2]; count]),
+                placed: std::cell::RefCell::new(None),
+                epoch,
+            });
+            let lufs = if shared.options.lufs {
+                shared
+                    .cells
+                    .iter()
+                    .map(|cell| {
+                        cx.new(|_| LufsLabel {
+                            cell: cell.clone(),
+                            shown: Some(f32::NAN),
+                            text: SharedString::default(),
+                        })
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            Self {
+                shared,
+                frames: Rc::new(std::cell::RefCell::new(Vec::with_capacity(count))),
+                colors: None,
+                bars_bounds: Rc::new(Cell::new(None)),
+                view_id: cx.entity_id(),
+                lufs,
+                id: None,
+                _watch: None,
+                scale: None,
+                scale_side,
+            }
         })
     }
 
+    pub fn options(&self) -> &MeterOptions {
+        &self.shared.options
+    }
+
     /// Draw a shared dB scale (the labels of `options.ticks`) beside the bank's meters, on
-    /// `side`, aligned with their length; `None` removes it. The scale is a view of its own
-    /// ([`MeterScale`]): it renders once, and publishing levels repaints the meters alone.
-    /// A bank whose cells are placed ([`MeterBank::cells`]) draws nothing in its own place;
-    /// its host puts [`MeterBank::scale`] where it wants it instead.
+    /// `side`, aligned with their length; `None` removes it. Starts as
+    /// [`MeterOptions::scale`]. The scale is a view of its own ([`MeterScale`]): it renders
+    /// once, and publishing levels repaints the meters alone. A bank whose cells are placed
+    /// ([`MeterBank::cells`]) draws nothing in its own place; its host puts
+    /// [`MeterBank::scale`] where it wants it instead.
     pub fn set_scale(&mut self, side: Option<ScaleSide>, cx: &mut Context<Self>) {
         if self.scale_side != side {
             self.scale_side = side;
@@ -1141,31 +897,40 @@ impl MeterBank {
         match &self.scale {
             Some(scale) => scale.clone(),
             None => {
-                let scale = MeterScale::shared(self.options.clone(), cx);
+                let scale = MeterScale::shared(self.shared.options.clone(), cx);
                 self.scale = Some(scale.clone());
                 scale
             }
         }
     }
 
+    /// Meter `index`'s LUFS readout, for a host that places cells ([`MeterBank::cells`]) to
+    /// put beside its cell; `None` without [`MeterOptions::lufs`]. It renders only when its
+    /// value changes ([`MeterFeed::set_lufs`]).
+    pub fn lufs_readout(&self, index: usize) -> Option<gpui_kit::AnyView> {
+        self.lufs.get(index).map(|l| l.clone().into())
+    }
+
     /// The bank's cells, to place one by one in the host's own containers (a mixer strip, a
     /// track header row): [`MeterCells::cell`] is a plain element the host puts anywhere.
-    /// The bank still does all the per-frame work: publishing a feed repaints the bank's one
-    /// view, which paints every cell where it was last drawn, and the hosts holding the cells
-    /// are not rendered again.
+    /// The bank still does all the per-frame work: publishing a feed repaints the bank's
+    /// one view, which paints every cell where it was last drawn, and the hosts holding the
+    /// cells are not rendered again.
     ///
-    /// Once the cells are taken the bank draws nothing in its own place: render the bank's
-    /// view after the hosts (a later sibling, so its meters paint over their backgrounds) and
-    /// where no ancestor clips it; each cell is clipped as its host clips it. When a host
-    /// moves a cell (scrolls, resizes), an idle bank repaints it on the next frame; a fed
-    /// bank paints it in place on the same frame. A cell the host stops drawing disappears.
+    /// Once the cells are taken the bank draws nothing in its own place (its host places the
+    /// scale and any [`MeterBank::lufs_readout`]): render the bank's view after the hosts (a later sibling, so its meters paint over
+    /// their backgrounds) and where no ancestor clips it; each cell is clipped as its host
+    /// clips it. When a host moves a cell (scrolls, resizes), an idle bank repaints it on the
+    /// next frame; a fed bank paints it in place on the same frame. A cell the host stops
+    /// drawing disappears.
     pub fn cells(view: &Entity<Self>, cx: &mut App) -> MeterCells {
         view.update(cx, |bank, cx| {
-            let placed = match &bank.placed {
-                Some(placed) => placed.clone(),
+            let existing = bank.shared.placed.borrow().clone();
+            let placed = match existing {
+                Some(placed) => placed,
                 None => {
                     let placed = Rc::new(Placed {
-                        slots: std::cell::RefCell::new(CellSlots::new(bank.cells.len())),
+                        slots: std::cell::RefCell::new(CellSlots::new(bank.shared.cells.len())),
                         changed: Cell::new(false),
                         waker: Cell::new(None),
                     });
@@ -1186,16 +951,16 @@ impl MeterBank {
                             }
                         }
                     }));
-                    bank.placed = Some(placed.clone());
+                    *bank.shared.placed.borrow_mut() = Some(placed.clone());
                     cx.notify();
                     placed
                 }
             };
             MeterCells {
                 placed,
-                options: bank.options.clone(),
-                width: bank.width(),
-                count: bank.cells.len(),
+                options: bank.shared.options.clone(),
+                width: bank.shared.width(),
+                count: bank.shared.cells.len(),
                 owner: cx.weak_entity(),
             }
         })
@@ -1203,58 +968,62 @@ impl MeterBank {
 
     /// Where meter `index`'s cell was last drawn (window coordinates), if it is placed.
     pub fn cell_bounds(&self, index: usize) -> Option<Bounds<Pixels>> {
-        let placed = self.placed.as_ref()?;
-        placed.slots.borrow().place(index).map(|p| p.bounds)
+        let placed = self.shared.placed.borrow();
+        let place = placed.as_ref()?.slots.borrow().place(index);
+        place.map(|p| p.bounds)
+    }
+
+    /// Where the meters were last painted side by side (window coordinates); `None` before
+    /// the first paint or once the cells are placed ([`MeterBank::cell_bounds`]).
+    pub fn bars_bounds(&self) -> Option<Bounds<Pixels>> {
+        if self.shared.placed.borrow().is_some() {
+            return None;
+        }
+        self.bars_bounds.get()
+    }
+
+    fn feed_for(&self, index: usize) -> Option<MeterFeed> {
+        Some(MeterFeed {
+            cell: self.shared.cells.get(index)?.clone(),
+            bars: self.view_id,
+            lufs: self.lufs.get(index).map(|l| l.entity_id()),
+        })
     }
 
     /// Meter `index`'s feed.
-    pub fn feed(&self, index: usize, cx: &Context<Self>) -> Option<MeterFeed> {
-        Some(MeterFeed {
-            cell: self.cells.get(index)?.clone(),
-            bars: cx.entity_id(),
-            lufs: None,
-        })
+    pub fn feed(&self, index: usize) -> Option<MeterFeed> {
+        self.feed_for(index)
     }
 
     /// Every meter's feed, in order.
     pub fn feeds(view: &Entity<Self>, cx: &App) -> Vec<MeterFeed> {
         let bank = view.read(cx);
-        bank.cells
-            .iter()
-            .map(|cell| MeterFeed {
-                cell: cell.clone(),
-                bars: view.entity_id(),
-                lufs: None,
-            })
-            .collect()
+        (0..bank.len()).filter_map(|i| bank.feed_for(i)).collect()
     }
 
     pub fn len(&self) -> usize {
-        self.cells.len()
+        self.shared.cells.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.cells.is_empty()
+        self.shared.cells.is_empty()
+    }
+
+    /// Meter `index`'s channels as displayed at the last repaint.
+    pub fn channel_states(&self, index: usize) -> Option<[ChannelState; 2]> {
+        self.shared.states.borrow().get(index).copied()
     }
 
     /// Whether meter `index`'s clip latch is set.
     pub fn clipped(&self, index: usize) -> bool {
-        self.states
-            .get(index)
+        self.channel_states(index)
             .is_some_and(|s| s.iter().any(|c| c.clipped))
     }
 
-    /// Reset meter `index`'s clip latch, or every meter's with `None` (a user action).
+    /// Reset meter `index`'s clip latch, or every meter's with `None` (a user action; emits
+    /// [`ClipReset`] when one was set).
     pub fn reset_clip(&mut self, index: Option<usize>, cx: &mut Context<Self>) -> bool {
-        let mut reset = false;
-        for (i, states) in self.states.iter_mut().enumerate() {
-            if index.is_none_or(|n| n == i) {
-                for s in states.iter_mut() {
-                    reset |= s.clipped;
-                    s.reset_clip();
-                }
-            }
-        }
+        let reset = reset_latches(&mut self.shared.states.borrow_mut(), index);
         if reset {
             cx.emit(ClipReset);
             cx.notify();
@@ -1262,7 +1031,8 @@ impl MeterBank {
         reset
     }
 
-    /// Register on the bus: `reset_clip` with a meter index (a number), or `null` for all.
+    /// Register on the bus: `reset_clip` with a meter index (a number), or `null` (and
+    /// `activate`) for all.
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
         let id = ActionBus::register(path, view, "meter-bank", Capabilities::ACTIVATE, window, cx);
         view.update(cx, |m, _| m.id = Some(id));
@@ -1284,18 +1054,30 @@ impl MeterBank {
             }
         }
     }
+}
 
-    fn width(&self) -> f32 {
-        let lanes = self.options.channels.clamp(1, 2) as f32;
-        self.options.thickness * lanes + 2.0 * (lanes - 1.0)
+/// Clear the clip latch of meter `index`, or of every meter with `None`. True when one was
+/// set. Pure.
+fn reset_latches(states: &mut [[ChannelState; 2]], index: Option<usize>) -> bool {
+    let mut reset = false;
+    for (i, channels) in states.iter_mut().enumerate() {
+        if index.is_none_or(|n| n == i) {
+            for s in channels.iter_mut() {
+                reset |= s.clipped;
+                s.reset_clip();
+            }
+        }
     }
+    reset
 }
 
 impl Observe for MeterBank {
     type Snapshot = ControlSnapshot;
+    /// `selected`: the meters whose latch is set; `checked`: whether any is.
     fn snapshot(&self, _: &App) -> ControlSnapshot {
         let clipped: Vec<usize> = (0..self.len()).filter(|i| self.clipped(*i)).collect();
         ControlSnapshot {
+            checked: Some(!clipped.is_empty()),
             selected: Some(clipped.into()),
             ..Default::default()
         }
@@ -1306,6 +1088,9 @@ impl Drive for MeterBank {
     type Action = Option<usize>;
     type Output = ();
     fn decode(action: &Action) -> Result<Option<usize>, ActionError> {
+        if action.name.as_ref() == guiraffe_core::protocol::names::ACTIVATE {
+            return Ok(None);
+        }
         if action.name.as_ref() != RESET_CLIP {
             return Err(ActionError::Unsupported);
         }
@@ -1327,22 +1112,27 @@ impl Drive for MeterBank {
 }
 
 impl Render for MeterBank {
+    /// Per frame: advances every meter and paints them as one element. The scale and LUFS
+    /// readouts are views of their own, placed here and never rendered again.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let shared = self.shared.clone();
         let now = cx
             .background_executor()
             .now()
-            .saturating_duration_since(self.epoch)
+            .saturating_duration_since(shared.epoch)
             .as_secs_f64();
         let mut animating = false;
         {
             let mut frames = self.frames.borrow_mut();
+            let mut states = shared.states.borrow_mut();
             frames.clear();
-            for (cell, states) in self.cells.iter().zip(self.states.iter_mut()) {
-                let (frame, moving) = advance(cell, &self.options, states, now);
+            for (cell, states) in shared.cells.iter().zip(states.iter_mut()) {
+                let (frame, moving) = advance(cell, &shared.options, states, now);
                 frames.push(frame);
                 animating |= moving;
             }
         }
+        // Keep the decay moving after the host stops publishing.
         if animating && !cx.reduce_motion() {
             window.request_animation_frame();
         }
@@ -1350,38 +1140,62 @@ impl Render for MeterBank {
         let colors = match &self.colors {
             Some((seen, colors)) if seen == theme => *colors,
             _ => {
-                let colors = resolve_colors(theme, &self.options);
+                let colors = resolve_colors(theme, &shared.options);
                 self.colors = Some((theme.clone(), colors));
                 colors
             }
         };
+        let placed = shared.placed.borrow().clone();
+        let side = self.scale_side.filter(|_| placed.is_none());
+        let readouts = !self.lufs.is_empty() && placed.is_none();
         let bank = BankElement {
-            options: self.options.clone(),
+            options: shared.options.clone(),
             frames: self.frames.clone(),
             colors,
-            width: self.width(),
-            gap: self.gap,
+            width: shared.width(),
+            gap: BANK_GAP,
             owner: cx.weak_entity(),
-            placed: self.placed.clone(),
+            placed,
+            painted: self.bars_bounds.clone(),
         };
-        let side = match self.scale_side {
-            Some(side) if self.placed.is_none() => side,
-            _ => return bank.into_any_element(),
+        if side.is_none() && !readouts {
+            // The common case: the meters alone, no wrapper.
+            return bank.into_any_element();
+        }
+        let scale = side.map(|_| self.scale_view(cx));
+        let o = &*shared.options;
+        let vertical = o.orientation == Orientation::Vertical;
+        let filled = |d: gpui_kit::Div| match (o.fill, vertical) {
+            (false, _) => d,
+            (true, true) => d.h_full(),
+            (true, false) => d.w_full(),
         };
-        // The scale is its own view: this render only places it, it never renders again
-        // when levels change.
-        let scale = self.scale_view(cx);
-        let vertical = self.options.orientation == Orientation::Vertical;
-        let fill = self.options.fill;
-        div()
+        // Meters and scale along one axis; the LUFS readouts after them on the other.
+        let row = div()
             .flex()
             .gap(px(2.))
             .when(!vertical, |d| d.flex_col())
-            .when(fill && vertical, |d| d.h_full())
-            .when(fill && !vertical, |d| d.w_full())
-            .when(side == ScaleSide::Start, |d| d.child(scale.clone()))
+            .map(filled)
+            .when(o.fill, |d| d.flex_1())
+            .when(side == Some(ScaleSide::Start), |d| {
+                d.children(scale.clone())
+            })
             .child(bank)
-            .when(side == ScaleSide::End, |d| d.child(scale))
+            .when(side == Some(ScaleSide::End), |d| d.children(scale));
+        let readouts = readouts.then(|| {
+            div()
+                .flex()
+                .gap(px(BANK_GAP))
+                .when(!vertical, |d| d.flex_col())
+                .children(self.lufs.iter().cloned())
+        });
+        div()
+            .flex()
+            .gap(px(2.))
+            .when(vertical, |d| d.flex_col())
+            .map(filled)
+            .child(row)
+            .children(readouts)
             .into_any_element()
     }
 }
@@ -1396,6 +1210,8 @@ struct BankElement {
     owner: WeakEntity<MeterBank>,
     /// Placed cells: paint each where it was drawn, take no room here.
     placed: Option<Rc<Placed>>,
+    /// Where the meters were painted side by side.
+    painted: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 /// Depth of a meter's clip area from its top (vertical) or right end (horizontal).
@@ -1512,6 +1328,7 @@ impl Element for BankElement {
             }
             return;
         }
+        self.painted.set(Some(bounds));
         let vertical = self.options.orientation == Orientation::Vertical;
         let step = self.width + self.gap;
         for (i, frame) in self.frames.borrow().iter().enumerate() {

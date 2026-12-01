@@ -316,7 +316,7 @@ is `activate` only. A latched button is a `ToggleControl` with
 `ToggleStyle::LATCHED`: its click is `toggle` (also `set_value`), and it emits
 `ToggleEvent` with a window-free, non-emitting `set_checked`. M / S / R chips are
 `ToggleStyle::CHIP` (#228). `SliderControl::vertical()` and `.length(px)`
-make a fader. `MeterOptions::fill()` makes a `Meter` or `MeterBank` take its
+make a fader. `MeterOptions::fill()` makes a `MeterBank` take its
 parent's length along the bar, as pure layout.
 
 `CycleControl` displays one label from an ordered list of `CycleOption` values.

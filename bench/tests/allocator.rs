@@ -1249,7 +1249,7 @@ fn meter_frames_with(
     scale: bool,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
     use gpui_kit::AppContext;
-    use guiraffe_components::{Level, Meter, MeterBank, MeterOptions};
+    use guiraffe_components::{Level, MeterBank, MeterOptions};
     let text = gpui_kit::platform::current_platform(true).text_system();
     let mut app = gpui_kit::HeadlessAppContext::with_platform(
         text,
@@ -1280,8 +1280,9 @@ fn meter_frames_with(
                         } else {
                             MeterOptions::default().with_lufs()
                         };
-                        let meter = Meter::new(options, cx);
-                        feeds.push(meter.read(cx).feed());
+                        // A single meter: a bank of one.
+                        let meter = MeterBank::new(1, options, cx);
+                        feeds.extend(meter.read(cx).feed(0));
                         meter.into()
                     })
                     .collect()
@@ -1343,15 +1344,20 @@ fn meters_fed_every_frame_never_render_their_parent_and_cost_a_fixed_amount_each
             (0, 0),
             "an idle frame allocates nothing"
         );
+        // Half the meters show a LUFS readout, so their bank wraps its meters in a div: the
+        // first fed frame after an idle one costs at most one more allocation per wrapped
+        // meter than the next (measured: 9 for 8, 17 for 16), then it is stable.
+        let settled = |n: u64, a: u64, b: u64| a.abs_diff(b) <= n / 2 + 2;
         assert!(
-            close(small[1].allocations, small[2].allocations),
+            settled(16, small[1].allocations, small[2].allocations),
             "stable frame to frame"
         );
-        assert!(close(large[1].allocations, large[2].allocations));
+        assert!(settled(32, large[1].allocations, large[2].allocations));
         // The per-view re-render cost of gpui-fast (KNOWN_ISSUES): the same for every meter.
-        // Each extra meter adds the same per-view cost (about 60 today).
+        // Each extra meter, a bank of one, adds the same cost (about 15 today; a separate
+        // `Meter` cost about 60 before #234).
         let per_meter = (large[1].allocations - small[1].allocations) / 16;
-        assert!(per_meter <= 64, "{per_meter} allocations per fed meter");
+        assert!(per_meter <= 20, "{per_meter} allocations per fed meter");
     } else {
         // Upstream redraws the window every frame (KNOWN_ISSUES); fed frames stay stable.
         assert!(close(large[1].allocations, large[2].allocations));
@@ -2037,16 +2043,20 @@ enum Signal {
     Spectrum(usize),
     /// A 256 × 2048 wavetable, republished unchanged.
     Wavetable,
-    /// One fed stereo meter, the reference.
+    /// One fed stereo meter (a bank of one), the reference.
     Meter,
 }
+
+/// Allocations of one fed stereo `Meter` frame (gpui-fast, upstream) before #234 made a meter
+/// a bank of one, measured on 64c602be: a bank of one must cost no more.
+const METER_BEFORE_234: (u64, u64) = (53, 67);
 
 /// One idle and two fed frames of one signal view, after warm-up, and the parent's renders.
 fn signal_frames(
     signal: Signal,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
     use gpui_kit::AppContext;
-    use guiraffe_components::{Level, Meter, MeterOptions};
+    use guiraffe_components::{Level, MeterBank, MeterOptions};
     use guiraffe_timeline::{
         SampleBuffer, Scope, ScopeOptions, Spectrum, SpectrumOptions, Wavetable, WavetableOptions,
     };
@@ -2089,8 +2099,8 @@ fn signal_frames(
                     view.into()
                 }
                 Signal::Meter => {
-                    let view = Meter::new(MeterOptions::stereo(), cx);
-                    meter = Some(view.read(cx).feed());
+                    let view = MeterBank::new(1, MeterOptions::stereo(), cx);
+                    meter = view.read(cx).feed(0);
                     view.into()
                 }
             };
@@ -2173,8 +2183,15 @@ fn a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs() -> anyhow::Result<()> 
             close(small[1].allocations, large[1].allocations),
             "the window size costs no allocation"
         );
+        // A meter is a bank of one (#234): no more than the separate `Meter` cost.
+        assert!(
+            meter[1].allocations <= METER_BEFORE_234.0,
+            "a fed bank of one: {} allocations, a Meter cost {}",
+            meter[1].allocations,
+            METER_BEFORE_234.0
+        );
         // The per-view re-render cost of gpui-fast (KNOWN_ISSUES), and nothing per sample or
-        // per bin: within a fed meter's frame.
+        // per bin: within the nested-view Meter's frame (a bank of one, one view, is cheaper).
         // A wavetable repaint walks cached columns: nothing per wavetable frame or sample.
         for (name, fed) in [
             ("scope", large[1]),
@@ -2182,14 +2199,20 @@ fn a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs() -> anyhow::Result<()> 
             ("wavetable", table[1]),
         ] {
             assert!(
-                fed.allocations <= meter[1].allocations + 2,
-                "{name}: {} allocations, a meter {}",
+                fed.allocations <= METER_BEFORE_234.0 + 2,
+                "{name}: {} allocations, a view repaint {}",
                 fed.allocations,
-                meter[1].allocations
+                METER_BEFORE_234.0
             );
         }
     } else {
         // Upstream redraws the window every frame (KNOWN_ISSUES); fed frames stay stable.
+        assert!(
+            meter[1].allocations <= METER_BEFORE_234.1,
+            "a fed bank of one: {} allocations, a Meter cost {}",
+            meter[1].allocations,
+            METER_BEFORE_234.1
+        );
         assert!(close(large[1].allocations, large[2].allocations));
         assert!(close(spectrum[1].allocations, spectrum[2].allocations));
         assert!(close(table[1].allocations, table[2].allocations));

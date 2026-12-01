@@ -13,7 +13,7 @@ use guiraffe_components::controls::{
     ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, SliderControl,
     ToggleControl, ToggleStyle,
 };
-use guiraffe_components::{Level, Meter, MeterBank, MeterOptions};
+use guiraffe_components::{Level, MeterBank, MeterOptions, ScaleSide};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
@@ -138,11 +138,14 @@ fn render(scheme: Scheme) -> image::RgbaImage {
             .label("Volume")
             .build(window, cx)
             .into();
-        let meter = Meter::new(MeterOptions::stereo().fill(), cx);
-        meter
-            .read(cx)
-            .feed()
-            .set_stereo(Level::new(-9.0, -15.0), Level::new(-4.0, -11.0));
+        let meter = MeterBank::new(
+            1,
+            MeterOptions::stereo().fill().with_scale(ScaleSide::End),
+            cx,
+        );
+        if let Some(feed) = meter.read(cx).feed(0) {
+            feed.set_stereo(Level::new(-9.0, -15.0), Level::new(-4.0, -11.0));
+        }
         let bank = MeterBank::new(
             4,
             MeterOptions {

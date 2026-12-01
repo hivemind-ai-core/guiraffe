@@ -80,12 +80,12 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
 | Label edit among 3,000 live rows | 19-46 ms | work independent of row count |
 
 - **A view re-render costs about 61 allocations on gpui-fast, even for a view that only
-  paints.** `Meter` repaints per frame through its bar view alone (the parent never renders and an
-  idle frame allocates nothing), but each fed meter still costs that per-view overhead, because
-  GPUI has no way to repaint a retained element without rendering its view again. Mixers should use
-  `MeterBank`, which paints any number of meters in one view, so the cost is one view's per frame.
+  paints.** A `MeterBank` repaints per frame through its bars view alone (the parent never
+  renders and an idle frame allocates nothing), but each fed bank still costs that per-view
+  overhead, because GPUI has no way to repaint a retained element without rendering its view
+  again. Mixers should put their meters in one bank, so the cost is one view's per frame.
   The fix is a paint-only repaint (a retained element repainted without re-rendering its view):
-  ROADMAP 0.5 item 5, sinks that skip the view tree, in our GPUI fork. `Meter` is its first client.
+  ROADMAP 0.5 item 5, sinks that skip the view tree, in our GPUI fork. `MeterBank` is its first client.
   On upstream GPUI every frame redraws the window (about 3,000 allocations here, fed or idle).
   `MeterBank::cells` places a bank's meters in separate host containers at the same one-view
   cost. Its limits on gpui-fast: when a host moves a cell (scroll, resize) while the bank is

@@ -173,6 +173,21 @@
 
 ### Changed
 
+- One meter component (#234): `Meter` is removed, with no alias; a single meter is a
+  `MeterBank` of one. `Meter::new(options, cx)` becomes `MeterBank::new(1, options, cx)`,
+  `meter.read(cx).feed()` becomes `meter.read(cx).feed(0)` (an `Option`),
+  `channel_states(cx)` becomes `channel_states(0)` (an `Option`), `clipped(cx)` becomes
+  `clipped(0)`, `reset_clip(cx)` becomes `reset_clip(None, cx)`, and `Meter::register`
+  becomes `MeterBank::register` (bus kind `meter-bank`, which now also takes `activate`).
+  `MeterBank::feed(i, cx)` loses its `cx`: `feed(i)`. The tick scale and the LUFS readout
+  are options on any bank: `MeterOptions::scale` (`with_scale(ScaleSide::End)` draws the
+  ticks where `Meter` drew them; a bank draws no scale by default, so a `Meter` with ticks
+  needs it) and `MeterOptions::lufs` (one readout per meter; `MeterBank::lufs_readout(i)`
+  for placed cells). New: `MeterBank::options`, `MeterBank::channel_states`,
+  `MeterBank::bars_bounds`. The clip latch resets on a click in the clip area (the top
+  12 px), not anywhere on the bars. A bank of one costs fewer allocations per fed frame
+  than `Meter` did (one view instead of a view nested in a view). See `docs/guides/meter-bank-migration.md`.
+
 - One `Spotlight` element for every Spotlight presentation (#233): it takes a
   `SpotlightPresentation` (`Overlay`, `Inline`, the default, or `Anchored`) through
   `.presentation(..)` or the presets `Spotlight::inline`, `Spotlight::anchored` and

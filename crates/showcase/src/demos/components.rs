@@ -99,7 +99,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "Meter",
             summary: "Peak, RMS, hold and clip latch; gain reduction; stereo; LUFS; MeterBank with a shared dB scale and its placed cells for mixers.",
-            covers: &["Meter", "MeterBank", "MeterScale"],
+            covers: &["MeterBank", "MeterScale"],
             demo: meter,
         },
         Entry {
@@ -543,7 +543,7 @@ fn step_grid(_: &mut Window, cx: &mut App) -> AnyView {
 
 /// Meters with fixed levels (a host feeds them every frame; see `MeterFeed`).
 struct MeterDemo {
-    meters: Vec<Entity<Meter>>,
+    meters: Vec<Entity<MeterBank>>,
     bank: Entity<MeterBank>,
     strips: Vec<Entity<CellStrip>>,
     placed: Entity<MeterBank>,
@@ -604,14 +604,27 @@ impl gpui_kit::Render for MeterDemo {
 }
 
 fn meter(_: &mut Window, cx: &mut App) -> AnyView {
+    // Single meters are banks of one.
+    let end = guiraffe_components::ScaleSide::End;
     let meters = vec![
-        Meter::new(MeterOptions::default(), cx),
-        Meter::new(MeterOptions::stereo(), cx),
-        Meter::new(MeterOptions::stereo(), cx),
-        Meter::new(MeterOptions::default().gain_reduction(20.), cx),
-        Meter::new(MeterOptions::stereo().horizontal().with_lufs(), cx),
+        MeterBank::new(1, MeterOptions::default().with_scale(end), cx),
+        MeterBank::new(1, MeterOptions::stereo().with_scale(end), cx),
+        MeterBank::new(1, MeterOptions::stereo().with_scale(end), cx),
+        MeterBank::new(
+            1,
+            MeterOptions::default().gain_reduction(20.).with_scale(end),
+            cx,
+        ),
+        MeterBank::new(
+            1,
+            MeterOptions::stereo()
+                .horizontal()
+                .with_lufs()
+                .with_scale(end),
+            cx,
+        ),
     ];
-    let feeds: Vec<_> = meters.iter().map(|m| m.read(cx).feed()).collect();
+    let feeds: Vec<_> = meters.iter().filter_map(|m| m.read(cx).feed(0)).collect();
     feeds[0].set(0, Level::new(-18., -24.));
     feeds[1].set_stereo(Level::new(-8., -14.), Level::new(-4., -10.));
     feeds[2].set_stereo(Level::new(0.8, -4.), Level::new(-2., -6.));
@@ -623,13 +636,10 @@ fn meter(_: &mut Window, cx: &mut App) -> AnyView {
         MeterOptions {
             length: 120.,
             thickness: 6.,
-            ..MeterOptions::stereo()
+            ..MeterOptions::stereo().with_scale(guiraffe_components::ScaleSide::Start)
         },
         cx,
     );
-    bank.update(cx, |b, cx| {
-        b.set_scale(Some(guiraffe_components::ScaleSide::Start), cx)
-    });
     for (i, feed) in MeterBank::feeds(&bank, cx).iter().enumerate() {
         let level = -40. + (i as f32 * 4.7) % 36.;
         feed.set_stereo(
@@ -676,7 +686,7 @@ struct PanelDemo {
     transport: Vec<AnyView>,
     chips: Vec<AnyView>,
     fader: AnyView,
-    meter: Entity<Meter>,
+    meter: Entity<MeterBank>,
     bank: Entity<MeterBank>,
 }
 
@@ -792,11 +802,16 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
         .label("Volume")
         .build(window, cx)
         .into();
-    let meter = Meter::new(MeterOptions::stereo().fill(), cx);
-    meter
-        .read(cx)
-        .feed()
-        .set_stereo(Level::new(-9., -15.), Level::new(-4., -11.));
+    let meter = MeterBank::new(
+        1,
+        MeterOptions::stereo()
+            .fill()
+            .with_scale(guiraffe_components::ScaleSide::End),
+        cx,
+    );
+    if let Some(feed) = meter.read(cx).feed(0) {
+        feed.set_stereo(Level::new(-9., -15.), Level::new(-4., -11.));
+    }
     let bank = MeterBank::new(
         4,
         MeterOptions {

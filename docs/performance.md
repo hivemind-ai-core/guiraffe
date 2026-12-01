@@ -294,7 +294,7 @@ never renders and an idle frame allocates nothing (`a_fed_scope_or_spectrum_cost
 
 | View | gpui-fast | Upstream |
 |---|---:|---:|
-| Fed stereo `Meter` (reference) | 53 | 72 |
+| Fed stereo meter, a `MeterBank` of one (reference; a separate `Meter` cost 53 and 67 before #234) | 22 | 4 |
 | `Scope`, 512-sample window | 45 | 112 |
 | `Scope`, 4096-sample window | 45 | 112 |
 | `Spectrum`, 2049 bins | 45 | 402 |

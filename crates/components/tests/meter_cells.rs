@@ -7,7 +7,7 @@ use gpui_kit::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, point, px, size,
 };
-use guiraffe_components::{Level, Meter, MeterBank, MeterCells, MeterOptions, ScaleSide};
+use guiraffe_components::{Level, MeterBank, MeterCells, MeterOptions, ScaleSide};
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
@@ -246,9 +246,9 @@ fn two_banks_cells_with_one_index_share_a_parent(cx: &mut TestAppContext) {
     );
 }
 
-/// The same strips holding plain `Meter`s: the pixels placed cells must match.
+/// The same strips holding one-cell `MeterBank`s: the pixels placed cells must match.
 struct RefStrip {
-    meters: Vec<Entity<Meter>>,
+    meters: Vec<Entity<MeterBank>>,
 }
 
 impl Render for RefStrip {
@@ -318,9 +318,10 @@ fn reference_image() -> image::RgbaImage {
             |_, cx| {
                 let strips = (0..3)
                     .map(|_| {
-                        let meters: Vec<_> = (0..2).map(|_| Meter::new(options(), cx)).collect();
+                        let meters: Vec<_> =
+                            (0..2).map(|_| MeterBank::new(1, options(), cx)).collect();
                         fed.borrow_mut()
-                            .extend(meters.iter().map(|m| m.read(cx).feed()));
+                            .extend(meters.iter().filter_map(|m| m.read(cx).feed(0)));
                         cx.new(|_| RefStrip { meters })
                     })
                     .collect();
