@@ -1192,7 +1192,9 @@ fn tracks_transfer_frame() -> anyhow::Result<(
     }
     // The same window update with only a notify: what a step costs without the drag.
     let (result, idle) = count_allocations(|| {
-        app.update_window(window.into(), |_, _, cx| view.update(cx, |_, cx| cx.notify()))
+        app.update_window(window.into(), |_, _, cx| {
+            view.update(cx, |_, cx| cx.notify())
+        })
     })?;
     result?;
     let (result, preview) = count_allocations(|| step(&mut app, 0))?;
@@ -1217,7 +1219,10 @@ fn a_300_clip_transfer_preview_with_300_snap_targets_allocates_nothing_extra() -
 {
     let (plain, preview, ghosts) = tracks_transfer_frame()?;
     eprintln!("tracks transfer: plain {plain:?}, preview step {preview:?}, ghost frame {ghosts:?}");
-    assert_eq!(preview, 0, "a drag step (group snap, plan, filter) allocates nothing");
+    assert_eq!(
+        preview, 0,
+        "a drag step (group snap, plan, filter) allocates nothing"
+    );
     assert_eq!(
         ghosts.allocations, plain.allocations,
         "300 ghosts paint without allocating"

@@ -559,11 +559,16 @@ impl TracksModel {
 
     /// A same-row group move: every clip keeps its id (`to == from`), its track is resorted.
     fn shift_in_place(&mut self, plan: &[TransferTarget]) -> Option<TracksChange> {
-        if plan.iter().all(|t| self.clip(t.from).is_some_and(|c| c.start == t.span.start)) {
+        if plan
+            .iter()
+            .all(|t| self.clip(t.from).is_some_and(|c| c.start == t.span.start))
+        {
             return None;
         }
         for t in plan {
-            self.row_mut(t.track)?.track.place(t.from.clip, t.span.start);
+            self.row_mut(t.track)?
+                .track
+                .place(t.from.clip, t.span.start);
         }
         // `plan` is sorted by row: resort each touched track once.
         for (i, t) in plan.iter().enumerate() {
@@ -1563,13 +1568,26 @@ mod tests {
         let set = [ClipRef::new(2, 1), ClipRef::new(1, 1)];
         assert!(m.apply(xfer(&set, 1, -5.0, false)).is_some());
         let starts: Vec<_> = (1..3)
-            .map(|i| m.rows()[i].track.clips().iter().map(|c| c.start).collect::<Vec<_>>())
+            .map(|i| {
+                m.rows()[i]
+                    .track
+                    .clips()
+                    .iter()
+                    .map(|c| c.start)
+                    .collect::<Vec<_>>()
+            })
             .collect();
         assert_eq!(starts, [vec![0.0], vec![2.0]]);
         // A single clip and a transfer stop at the minimum time when one is set.
         m.min_time = Some(0.5);
         let d = ClipRef::new(4, 1);
-        assert!(m.apply(TracksAction::MoveClip { clip: d, start: -3.0 }).is_some());
+        assert!(
+            m.apply(TracksAction::MoveClip {
+                clip: d,
+                start: -3.0
+            })
+            .is_some()
+        );
         assert_eq!(m.clip(d).map(|c| c.start), Some(0.5));
         let mut plan = Vec::new();
         assert!(m.plan_transfer(&[d], -1, -9.0, true, &mut plan));
