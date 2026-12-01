@@ -4,6 +4,22 @@
 
 ### Added
 
+- Gesture block (#238): `guiraffe_components::gesture`. The pure `Gesture<H>` machine (press,
+  click versus drag by a threshold, click count, modifiers captured and live, cancel) now
+  reports `GestureStep::Press(Press<H>)` first; `Press::is_double` and `Click::is_double`.
+  `Gestures<H>` attaches it to any element with `GestureExt::gestures(&g)`: pointer capture
+  outside the element, Escape, live modifier changes, a lost release (cancels) and the wheel
+  (`on_wheel`, `Wheel`), all in element-local coordinates. Builder: `only(button)`,
+  `focus_on_press`, `hit`, `on_step`; host `cancel()`. Canvas, XyPad, ValueControl,
+  TracksView, CurveView and WaveformView run on it. See docs/design/blocks/gesture.md.
+- Canvas keyboard editing (#250): the canvas is a tab stop; `CanvasState::on_item_key` hears
+  the focused item's keys (every press and repeat, with `guiraffe_geometry::Modifiers`) before
+  navigation and answers `ItemKeyOutcome::Handled` or `Unhandled`; `ItemNavigation::{Arrows,
+  Tab, Along(Orientation)}` picks how unhandled keys move focus; `set_arrow_target` lets a
+  spatial index pick arrow targets. Re-entering the canvas restores its focused item.
+- `guiraffe_geometry::{Modifiers, Modifier}` (GPUI-free modifier keys and one-key settings)
+  and `guiraffe_core::ModifiersExt::to_modifiers()` for GPUI's modifiers.
+
 - `guiraffe_layout::Layers` (#225): an underlay, the content and an overlay stacked in the same
   bounds, driven by a `LayersState`. `set_active_layer(slot, window, cx)` picks the layer that takes
   pointer and keyboard input; the others pass it through (they register no hitboxes, occlude
@@ -196,6 +212,24 @@
   `takes_selected_color`); semantic variants keep their colour. Unset, nothing changes.
 
 ### Changed
+
+- Gesture types moved (#238): `components::canvas::gesture::*` and the `canvas::{Click,
+  DRAG_THRESHOLD, Drag, Gesture, GestureStep, Hover, HoverChange}` re-exports are now
+  `components::gesture::*` (also at the crate root, except `Hover`/`HoverChange`). `Drag`,
+  `Click` and `GestureStep` carry `guiraffe_geometry::Modifiers` instead of GPUI's (same field
+  names). `Gesture::press` returns `GestureStep::Press` instead of `None`: add an arm (or
+  `_ => {}`) to exhaustive matches.
+- `CanvasState::set_item_navigation(bool)` takes an `ItemNavigation` (#250):
+  `true` becomes `ItemNavigation::Arrows` (the default); for `false`, handle the keys in
+  `on_item_key`. The canvas is now a tab stop.
+- `controls::value_press` and `controls::is_fine` take `&guiraffe_core::Modifiers`: pass
+  `&e.modifiers.to_modifiers()` (`use guiraffe_core::ModifiersExt`).
+- `timeline::SnapBypass::held` takes `&guiraffe_core::Modifiers`: pass
+  `&e.modifiers.to_modifiers()`.
+- Escape now cancels an XyPad or value-control drag (the preview is dropped, nothing commits),
+  and a CurveView drag ends where it is. WaveformView decides seek versus selection by the
+  gesture block's 3 px threshold in any direction (was horizontal distance only), and a
+  TracksView drag whose release happens outside the window is cancelled instead of committed.
 
 - One meter component (#234): `Meter` is removed, with no alias; a single meter is a
   `MeterBank` of one. `Meter::new(options, cx)` becomes `MeterBank::new(1, options, cx)`,

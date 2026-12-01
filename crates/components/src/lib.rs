@@ -47,7 +47,10 @@ pub mod typography;
 
 pub use avatar_group::{AvatarGroup, Person};
 pub use burger::Burger;
-pub use canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem};
+pub use canvas::{
+    Canvas, CanvasEvent, CanvasState, Direction, ItemKeyEvent, ItemKeyOutcome, ItemNavigation,
+    VirtualItem,
+};
 pub use color_swatch::{ColorSwatch, SwatchSelected, check_color};
 pub use copy_button::CopyButton;
 pub use disclosure::{
@@ -96,6 +99,7 @@ pub fn init(cx: &mut gpui_kit::App) {
     guiraffe_core::init(cx);
     guiraffe_motion::init(cx);
     segmented::init(cx);
+    canvas::init(cx);
     segmented::document::register(cx);
     burger::document::register(cx);
     disclosure::document::register(cx);

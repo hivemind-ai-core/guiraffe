@@ -496,3 +496,206 @@ fn ten_thousand_items_register_and_page(cx: &mut TestAppContext) {
     assert_eq!(page[0].0, 9_990);
     assert_eq!(page[0].1.label.as_deref(), Some("Cell 9990"));
 }
+
+// --- Keyboard editing of focused items (#250) -----------------------------------
+
+use guiraffe_components::canvas::{Direction, ItemKeyOutcome, ItemNavigation};
+
+/// A focusable neighbour, a canvas of three cells, then another neighbour.
+struct Row {
+    before: gpui_kit::FocusHandle,
+    state: Entity<CanvasState<u32>>,
+    after: gpui_kit::FocusHandle,
+}
+
+impl Render for Row {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use gpui_kit::InteractiveElement;
+        div()
+            .flex()
+            .child(
+                div()
+                    .id("before")
+                    .track_focus(&self.before)
+                    .w(px(20.))
+                    .h(px(20.)),
+            )
+            .child(
+                Canvas::new("row", &self.state, cx)
+                    .hit_test(cell_at)
+                    .w(px(200.))
+                    .h(px(100.)),
+            )
+            .child(
+                div()
+                    .id("after")
+                    .track_focus(&self.after)
+                    .w(px(20.))
+                    .h(px(20.)),
+            )
+    }
+}
+
+type Keys = Rc<RefCell<Vec<(u64, String, bool, bool)>>>;
+
+/// Mount a row in `mode`; the host handles `handled` keys and records every key it hears.
+fn mount_row<'a>(
+    cx: &'a mut TestAppContext,
+    mode: ItemNavigation,
+    handled: &'static [&'static str],
+) -> (Entity<Row>, Keys, &'a mut VisualTestContext) {
+    cx.update(guiraffe_components::init);
+    let keys: Keys = Rc::default();
+    let k = keys.clone();
+    let (row, vcx) = cx.add_window_view(|_, cx| {
+        let state = CanvasState::<u32>::new(cx);
+        state.update(cx, |c, cx| {
+            c.set_items(cells(3), cx);
+            c.set_item_navigation(mode);
+            c.on_item_key(move |item, e, _, _| {
+                k.borrow_mut()
+                    .push((item, e.key.to_owned(), e.modifiers.shift, e.is_repeat));
+                if handled.contains(&e.key) {
+                    ItemKeyOutcome::Handled
+                } else {
+                    ItemKeyOutcome::Unhandled
+                }
+            });
+        });
+        Row {
+            before: cx.focus_handle().tab_stop(true),
+            state,
+            after: cx.focus_handle().tab_stop(true),
+        }
+    });
+    vcx.simulate_resize(size(px(400.), px(200.)));
+    vcx.update(|w, cx| {
+        w.render_frame(cx);
+        let handle = row.read(cx).state.read(cx).focus_handle(cx);
+        handle.focus(w, cx);
+    });
+    vcx.run_until_parked();
+    (row, keys, vcx)
+}
+
+fn focused_item(row: &Entity<Row>, vcx: &mut VisualTestContext) -> Option<u64> {
+    vcx.update(|_, cx| row.read(cx).state.read(cx).focused_item())
+}
+
+fn canvas_focused(row: &Entity<Row>, vcx: &mut VisualTestContext) -> bool {
+    vcx.update(|w, cx| row.read(cx).state.read(cx).focus_handle(cx).is_focused(w))
+}
+
+#[gpui_kit::test]
+fn tab_mode_moves_between_items_leaves_at_the_ends_and_gives_arrows_to_the_host(
+    cx: &mut TestAppContext,
+) {
+    let (row, keys, vcx) = mount_row(cx, ItemNavigation::Tab, &["left", "right", "delete"]);
+    vcx.simulate_keystrokes("tab");
+    assert_eq!(focused_item(&row, vcx), Some(0));
+    vcx.simulate_keystrokes("tab");
+    assert_eq!(focused_item(&row, vcx), Some(1));
+    vcx.simulate_keystrokes("shift-right delete");
+    assert_eq!(focused_item(&row, vcx), Some(1), "arrows are the host's");
+    assert_eq!(
+        *keys.borrow(),
+        [
+            (0, "tab".to_owned(), false, false),
+            (1, "right".to_owned(), true, false),
+            (1, "delete".to_owned(), false, false),
+        ],
+        "the host hears keys first, with modifiers"
+    );
+    vcx.simulate_keystrokes("tab tab");
+    assert!(!canvas_focused(&row, vcx), "Tab past the last item leaves");
+    assert!(vcx.update(|w, cx| row.read(cx).after.is_focused(w)));
+    // Back in: the last focused item is restored.
+    vcx.update(|w, cx| {
+        let handle = row.read(cx).state.read(cx).focus_handle(cx);
+        handle.focus(w, cx);
+    });
+    assert_eq!(focused_item(&row, vcx), Some(2), "re-entry keeps the item");
+    vcx.simulate_keystrokes("shift-tab shift-tab");
+    assert_eq!(focused_item(&row, vcx), Some(0));
+    vcx.simulate_keystrokes("shift-tab");
+    assert!(vcx.update(|w, cx| row.read(cx).before.is_focused(w)));
+}
+
+#[gpui_kit::test]
+fn arrows_mode_navigates_unless_the_host_handles_the_key(cx: &mut TestAppContext) {
+    let (row, keys, vcx) = mount_row(cx, ItemNavigation::Arrows, &["delete", "shift-left"]);
+    vcx.simulate_keystrokes("right right");
+    assert_eq!(
+        focused_item(&row, vcx),
+        Some(1),
+        "unhandled arrows navigate"
+    );
+    vcx.simulate_keystrokes("delete");
+    assert_eq!(focused_item(&row, vcx), Some(1));
+    assert!(
+        keys.borrow()
+            .iter()
+            .any(|(k, key, _, _)| *k == 1 && key == "delete")
+    );
+    vcx.simulate_keystrokes("home");
+    assert_eq!(focused_item(&row, vcx), Some(0));
+    vcx.simulate_keystrokes("end");
+    assert_eq!(focused_item(&row, vcx), Some(2));
+}
+
+#[gpui_kit::test]
+fn along_mode_moves_along_the_axis_and_repeats_reach_the_host(cx: &mut TestAppContext) {
+    let (row, keys, vcx) = mount_row(
+        cx,
+        ItemNavigation::Along(guiraffe_components::Orientation::Horizontal),
+        &["up", "down"],
+    );
+    vcx.simulate_keystrokes("right right left");
+    assert_eq!(focused_item(&row, vcx), Some(0));
+    vcx.simulate_keystrokes("up");
+    let held = gpui_kit::Keystroke::parse("up").unwrap_or_else(|_| panic!("a key"));
+    for _ in 0..3 {
+        let held = held.clone();
+        vcx.update(move |w, cx| {
+            w.dispatch_event(
+                gpui_kit::PlatformInput::KeyDown(gpui_kit::KeyDownEvent {
+                    keystroke: held,
+                    is_held: true,
+                    prefer_character_input: false,
+                }),
+                cx,
+            );
+        });
+    }
+    let ups: Vec<bool> = keys
+        .borrow()
+        .iter()
+        .filter(|(_, k, _, _)| k == "up")
+        .map(|(_, _, _, repeat)| *repeat)
+        .collect();
+    assert_eq!(
+        ups,
+        [false, true, true, true],
+        "one call per press and per repeat"
+    );
+    assert_eq!(
+        focused_item(&row, vcx),
+        Some(0),
+        "across the axis stays put"
+    );
+}
+
+#[gpui_kit::test]
+fn an_arrow_target_replaces_host_order(cx: &mut TestAppContext) {
+    let (row, _, vcx) = mount_row(cx, ItemNavigation::Arrows, &[]);
+    vcx.update(|_, cx| {
+        let state = row.read(cx).state.clone();
+        state.update(cx, |c, _| {
+            c.set_arrow_target(|_, d, _| (d == Direction::Right).then_some(2))
+        });
+    });
+    vcx.simulate_keystrokes("right");
+    assert_eq!(focused_item(&row, vcx), Some(2));
+    vcx.simulate_keystrokes("left");
+    assert_eq!(focused_item(&row, vcx), Some(2), "no target keeps focus");
+}
