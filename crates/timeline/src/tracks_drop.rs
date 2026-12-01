@@ -30,6 +30,15 @@ pub struct ExternalDropPreview {
     pub length: Option<f64>,
 }
 
+/// The transfer a clip drag would drop, as [`TracksView::transfer_preview`] reports it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TransferPreview<'a> {
+    /// Where each dragged clip lands, sorted by target row, then start.
+    pub targets: &'a [crate::tracks_model::TransferTarget],
+    /// Whether the drop copies (Alt or Ctrl held) rather than moves.
+    pub copy: bool,
+}
+
 /// A pending clip edge trim, as [`TracksView::trim_preview`] reports it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrimPreview {

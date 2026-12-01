@@ -2340,7 +2340,7 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Rust hosts open their own popup at this window position; the timeline document adapter exposes no clip menu.",
     ),
     (
-        "timeline::TracksView::event ClipTransferred",
+        "timeline::TracksView::event ClipsTransferred",
         "Only with set_cross_track_drag, a Rust host policy; documents keep clips on their tracks.",
     ),
     (
@@ -2550,6 +2550,22 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::TracksView::transfer_preview",
         "Read-only gesture state for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::set_snap_targets",
+        "Host snap targets come from the application's own document (edges, markers, playhead).",
+    ),
+    (
+        "timeline::TracksView::snap_targets",
+        "Read-only snap configuration for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::drag_snapped",
+        "Read-only gesture state for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::drag_across",
+        "A test and scripting driver for the pointer's clip drag; the rendered body drives it.",
     ),
     (
         "timeline::TracksView::set_drop_filter",

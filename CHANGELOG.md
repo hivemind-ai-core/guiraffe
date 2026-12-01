@@ -4,6 +4,15 @@
 
 ### Added
 
+- TracksView host snap targets: `TracksView::set_snap_targets(SnapTargets)` (clip edges,
+  markers, the playhead; sorted once, read without allocating per move) with `Snap::targets`
+  and `Snap::radius_px` as the reach. Within the reach a target beats the grid; the bypass
+  (Shift) turns all snapping off. A moved group snaps as one: the smallest correction that
+  puts any moving clip's start or end on a target moves every clip, keeping offsets; a clip
+  never snaps to its own original edges. Trims snap their edge the same way. The preview is
+  the drop (no jump on release), and `TracksView::drag_snapped() -> Option<Snapped>` reports
+  the time and source (`Target`, `Grid`, `Bypassed`) that won, for the host's indicator.
+  Gated with 300 targets and a 300-clip group (`bench/tests/allocator.rs`).
 - **Viewport and axis blocks (#245).** `guiraffe_geometry::axis` is the one home of the axis
   maths: `Axis` (now with `scale_px`, `fit_px`, `reveal`, `clamp_to`, `transform`,
   `set_from_transform_x`/`_y`), `ValueAxis`, `LinearAxis`, `LogAxis`, `TaperAxis`, `AxisMap`,
@@ -380,6 +389,31 @@
 
 ### Changed
 
+- **TracksView moves multi-clip selections across tracks as one edit (a same-row move keeps clip ids; every move clamps at time 0 or the minimum time, keeping offsets); `TransferClip` is now
+  `TransferClips`.** Pressing a clip of a multi-selection (with `set_cross_track_drag` on)
+  keeps the selection and drags all of it, each clip keeping its row offset and timing; one
+  dashed ghost per clip, painted in one pass. The drop is atomic (refused whole if any clip
+  leaves the rows, overlaps, is locked or is refused by the drop filter, which is asked per
+  clip), one action, one event and one undo step. New: `TracksModel::plan_transfer`,
+  `tracks_model::{TransferTarget, ClipTransfer}`, `TransferPreview`,
+  `TracksView::drag_across`. Migrate:
+  - `TracksAction::TransferClip { clip, track, start, copy }` ->
+    `TracksAction::TransferClips { clips: [clip].into(), rows, dt, copy }`, where `rows` is the
+    target row minus the clip's row (display positions) and `dt = start - clip.start`.
+  - Erased `transfer_clip` `{track, clip, toTrack, start, copy}` -> `transfer_clips`
+    `{clips: [{track, clip}], rows, dt, copy}` (`action_names::TRANSFER_CLIP` ->
+    `TRANSFER_CLIPS`).
+  - `TracksChange::ClipTransferred { from, to, copy, span }` ->
+    `TracksChange::ClipsTransferred { clips: Arc<[ClipTransfer]>, copy }` (each
+    `ClipTransfer { from, to, span }`); bus outcome kind `clipTransferred` ->
+    `clipsTransferred` with a `clips` list.
+  - `TracksEvent::ClipTransferred { from, to, copy, source }` ->
+    `TracksEvent::ClipsTransferred { clips, copy, source }`: apply every clip as one undo group.
+  - `transfer_preview() -> Option<(TrackId, f64, bool)>` ->
+    `Option<TransferPreview { targets: &[TransferTarget], copy }>`; for one clip read
+    `targets[0].track` and `targets[0].span.start`.
+  - `DropFilter` and `GhostStyle` keep their `ClipDrop` signature but now run once per dragged
+    clip; `refused_drop()` reports the grabbed clip's drop.
 - **Axes moved to `guiraffe_geometry::axis` (#245); `guiraffe_timeline` re-exports none of
   them.** Migration: `guiraffe_timeline::{Axis, TimeFormat, ValueRange}`,
   `guiraffe_timeline::axis::{label, snap, civil_from_days}`,
