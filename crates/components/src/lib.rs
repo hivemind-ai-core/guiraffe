@@ -17,6 +17,7 @@ mod widget_specs;
 
 pub mod avatar_group;
 pub mod burger;
+pub mod cached_canvas;
 pub mod canvas;
 pub mod color_swatch;
 pub mod controls;
@@ -41,11 +42,13 @@ pub mod speed_dial;
 pub mod spoiler;
 pub mod step_grid;
 pub mod step_model;
+pub mod strip;
 mod style;
 pub mod typography;
 
 pub use avatar_group::{AvatarGroup, Person};
 pub use burger::Burger;
+pub use cached_canvas::{CachedCanvas, CachedCanvasState, CachedPath};
 pub use canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem};
 pub use color_swatch::{ColorSwatch, SwatchSelected, check_color};
 pub use copy_button::CopyButton;
@@ -64,9 +67,7 @@ pub use meter::{
     scale_label, scale_marks,
 };
 pub use misc::{Blockquote, Indicator, IndicatorPosition, Pill};
-pub use overflow::{
-    OverflowRow, OverflowSplit, OverflowState, OverflowToolbar, ToolbarItem, overflow_split,
-};
+pub use overflow::{OverflowRow, OverflowSplit, OverflowState, overflow_split};
 pub use paper::{Card, CardSection, Paper};
 pub use progress_rail::{
     ActiveLook, ProgressRail, ProgressRailStyle, RailBullet, RailItem, RailState,
@@ -83,6 +84,9 @@ pub use spoiler::Spoiler;
 pub use step_grid::{
     LevelStyle, RowId, StepCell, StepCellColors, StepGrid, StepGridEvent, StepGridOptions,
     StepPlayheadFeed, StepRow, StepRowHeader,
+};
+pub use strip::{
+    Ring, Strip, StripAlign, StripItem, StripKey, StripLayout, ring_offsets, strip_step,
 };
 pub use typography::{Text, Title};
 

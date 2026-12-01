@@ -1032,28 +1032,52 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
     ),
     (
-        "components::OverflowToolbar",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+        "components::Strip",
+        "Strip for Rust hosts: items are host elements with focus handles and callbacks or bus control ids.",
     ),
     (
-        "components::OverflowToolbar::item",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+        "components::Strip::align",
+        "Strip for Rust hosts: items are host elements with focus handles and callbacks or bus control ids.",
     ),
     (
-        "components::OverflowToolbar::items",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+        "components::Strip::item",
+        "Strip for Rust hosts: items are host elements with focus handles and callbacks or bus control ids.",
     ),
     (
-        "components::OverflowToolbar::new",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+        "components::Strip::items",
+        "Strip for Rust hosts: items are host elements with focus handles and callbacks or bus control ids.",
     ),
     (
-        "components::OverflowToolbar::size",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+        "components::Strip::layout",
+        "Strip for Rust hosts: items are host elements with focus handles and callbacks or bus control ids.",
     ),
     (
-        "components::OverflowToolbar::spacing",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
+        "components::Strip::new",
+        "Strip for Rust hosts: items are host elements with focus handles and callbacks or bus control ids.",
+    ),
+    (
+        "components::Strip::orientation",
+        "Strip for Rust hosts: items are host elements with focus handles and callbacks or bus control ids.",
+    ),
+    (
+        "components::Strip::overflow",
+        "Strip for Rust hosts: items are host elements with focus handles and callbacks or bus control ids.",
+    ),
+    (
+        "components::Strip::size",
+        "Strip for Rust hosts: items are host elements with focus handles and callbacks or bus control ids.",
+    ),
+    (
+        "components::Strip::spacing",
+        "Strip for Rust hosts: items are host elements with focus handles and callbacks or bus control ids.",
+    ),
+    (
+        "inputs::ChipGroup::set_orientation",
+        "Host-side orientation setter: the document node is horizontal only (showcase entry pending (#248)).",
+    ),
+    (
+        "inputs::RangeSlider::set_orientation",
+        "Host-side orientation setter: the document node is horizontal only (showcase entry pending (#248)).",
     ),
     (
         "components::fn more_button",
@@ -1286,6 +1310,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "components::MeterBank::set_cells",
         "Rust-only meter bank keys (#241): track ids address meters and resize the bank in place from Rust; documents use the bus reset_clip action.",
+    ),
+    (
+        "components::CachedCanvas",
+        "Rust-only paint block (#240): items are host-built Sketches keyed by id and painted from a retained cache; no document kind.",
+    ),
+    (
+        "components::CachedCanvas::new",
+        "Rust-only paint block (#240): items are host-built Sketches keyed by id and painted from a retained cache; no document kind.",
+    ),
+    (
+        "components::Mark::world_bounds",
+        "Rust-only paint block (#240): items are host-built Sketches keyed by id and painted from a retained cache; no document kind.",
     ),
     (
         "layout::Layers",
@@ -3500,6 +3536,7 @@ fn covered(surface: &str) -> bool {
                 ("components::Text", "fw") => "font-weight".into(),
                 ("components::RingProgress", "section") => "sections".into(),
                 ("layout::Divider", "vertical") => "orientation".into(),
+                ("layout::Splitter", "orientation") => "axis".into(),
                 ("layout::ScrollArea", "both") => "scroll-x".into(),
                 ("layout::Space", "h") => "height".into(),
                 ("layout::Space", "w") => "width".into(),

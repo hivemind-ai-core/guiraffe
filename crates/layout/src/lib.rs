@@ -103,18 +103,19 @@ pub use compose::{
     Region, paint_view, region,
 };
 pub use container::Container;
-pub use divider::{Divider, DividerOrientation, LabelPosition};
+pub use divider::{Divider, LabelPosition};
 pub use flex::{Flex, FlexDirection};
 pub use grid::{Col, DEFAULT_COLUMNS, Grid, GridPlacement, Span};
 pub use group::Group;
+pub use guiraffe_core::Orientation;
 pub use layers::{LayerRouting, LayerSlot, Layers, LayersEvent, LayersState, layer_view};
 pub use responsive::{Breakpoint, Responsive};
 pub use scroll_area::ScrollArea;
 pub use simple_grid::{SimpleGrid, columns_for_min_width};
 pub use space::Space;
 pub use splitter::{
-    LayoutPersist, LayoutStore, MemoryPersist, Splitter, SplitterAxis, SplitterEvent,
-    SplitterSizes, SplitterState, layout_store,
+    LayoutPersist, LayoutStore, MemoryPersist, Splitter, SplitterEvent, SplitterSizes,
+    SplitterState, layout_store,
 };
 pub use stack::Stack;
 pub use tokens::Size;

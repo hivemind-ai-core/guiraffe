@@ -179,13 +179,15 @@ fn a_mounted_deferred_control_redraws_as_a_window_built_one(cx: &mut TestAppCont
 #[should_panic(expected = "duplicate control")]
 fn a_path_reserved_twice_is_rejected_in_debug_builds(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
-    cx.update(|cx| {
-        let _first = ToggleControl::new(ToggleStyle::CHECKBOX)
+    // Both stay alive past the update; a control dropped by then was rebuilt, not doubled.
+    let _kept = cx.update(|cx| {
+        let first = ToggleControl::new(ToggleStyle::CHECKBOX)
             .path(PATH)
             .build_later(cx);
-        let _second = ToggleControl::new(ToggleStyle::SWITCH)
+        let second = ToggleControl::new(ToggleStyle::SWITCH)
             .path(PATH)
             .build_later(cx);
+        (first, second)
     });
 }
 

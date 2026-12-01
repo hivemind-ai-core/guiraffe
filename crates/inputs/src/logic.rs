@@ -171,6 +171,16 @@ impl Range2 {
         self.min + (self.max - self.min) * t
     }
 
+    /// The track fraction under a pointer at `pos` (along the track's axis) on a track
+    /// starting at `origin` and `length` long. A vertical track runs bottom (0) to top (1).
+    pub fn track_fraction(vertical: bool, pos: f32, origin: f32, length: f32) -> f32 {
+        if length.is_nan() || length <= 0.0 {
+            return 0.0;
+        }
+        let t = ((pos - origin) / length).clamp(0.0, 1.0);
+        if vertical { 1.0 - t } else { t }
+    }
+
     /// Fraction of the track for value `v`.
     pub fn fraction(&self, v: f32) -> f32 {
         ((v - self.min) / (self.max - self.min)).clamp(0.0, 1.0)
@@ -306,6 +316,11 @@ mod tests {
         );
         assert!(!r.set(Thumb::High, r.high), "no-op reports no change");
         assert_eq!(Range2::new(0.0, 10.0, 1.0, 3.4, 7.6).low, 3.0);
+        // Horizontal tracks run left to right, vertical ones bottom to top.
+        assert_eq!(Range2::track_fraction(false, 30.0, 10.0, 80.0), 0.25);
+        assert_eq!(Range2::track_fraction(true, 30.0, 10.0, 80.0), 0.75);
+        assert_eq!(Range2::track_fraction(true, 500.0, 10.0, 80.0), 0.0);
+        assert_eq!(Range2::track_fraction(false, 30.0, 10.0, 0.0), 0.0);
         let bad = Range2::new(f32::NAN, -1.0, 0.0, f32::INFINITY, f32::NAN);
         assert!(bad.low.is_finite() && bad.high.is_finite() && bad.min < bad.max && bad.step > 0.0);
         let r = Range2::new(0.0, 100.0, 1.0, 40.0, 40.0);
