@@ -851,12 +851,14 @@ fn overflow_toolbar(_: &mut Window, cx: &mut App) -> AnyView {
         "Humanize",
     ];
     fn toolbar(id: &'static str) -> Strip {
-        Strip::new(id).overflow(true).items(TOOLS.iter().enumerate().map(|(i, label)| {
-            StripItem::new(
-                *label,
-                Button::new((id, i)).label(*label).small().tab_stop(false),
-            )
-        }))
+        Strip::new(id)
+            .overflow(true)
+            .items(TOOLS.iter().enumerate().map(|(i, label)| {
+                StripItem::new(
+                    *label,
+                    Button::new((id, i)).label(*label).small().tab_stop(false),
+                )
+            }))
     }
     stateless(
         |_, _| {
