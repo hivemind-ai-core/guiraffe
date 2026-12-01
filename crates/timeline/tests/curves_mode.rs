@@ -7,8 +7,10 @@ use gpui_kit::{
     ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, div, px, size,
 };
 use guiraffe_core::apply;
+
+use guiraffe_geometry::axis::TimeFormat;
 use guiraffe_timeline::{
-    Interp, TimeFormat,
+    Interp,
     dope_sheet::{DopeChannel, DopeDoc, DopeKey, DopeSheet, ValueBounds, dope_store},
 };
 

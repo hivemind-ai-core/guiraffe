@@ -4,6 +4,8 @@ use gpui_kit::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     div, px,
 };
+
+use guiraffe_geometry::axis::{Axis, LogAxis, TimeFormat, ValueAxis};
 use guiraffe_timeline::*;
 
 use gpui_kit::component::button::Button;
@@ -706,7 +708,7 @@ fn dope_curves(_: &mut Window, cx: &mut App) -> AnyView {
     use guiraffe_timeline::dope_sheet::{
         DopeChannel, DopeDoc, DopeKey, NumberFormat, ValueBounds, dope_store,
     };
-    use guiraffe_timeline::value_axis::{LogAxis, ValueAxis};
+
     use std::rc::Rc;
     let doc = DopeDoc::new(vec![
         DopeChannel::value(

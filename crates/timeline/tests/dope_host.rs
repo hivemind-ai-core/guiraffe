@@ -11,8 +11,10 @@ use guiraffe_core::{
     protocol::{ActionBus, Source},
 };
 use guiraffe_state::Store;
+
+use guiraffe_geometry::axis::TimeFormat;
 use guiraffe_timeline::{
-    Interp, TimeFormat,
+    Interp,
     dope_sheet::{
         ChannelId, DopeAction, DopeChannel, DopeDoc, DopeEvent, DopeKey, DopeSheet, KeyRef, ROW_H,
         RULER_H, ValueBounds, dope_store,

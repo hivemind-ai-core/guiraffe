@@ -60,6 +60,7 @@ use crate::Orientation;
 use crate::gesture::{
     Click, DRAG_THRESHOLD, Drag, GestureHit, GestureStep, Gestures, Hover, HoverChange,
 };
+use guiraffe_geometry::{WorldPoint, spatial::RectIndex};
 
 /// A virtual item's stable key, chosen by the host. At most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1): the
 /// action bus carries it as an `f64` and rejects larger keys.
@@ -203,6 +204,37 @@ pub enum ItemKeyOutcome {
 
 type ItemKeyFn = Rc<dyn Fn(ItemKey, &ItemKeyEvent, &mut Window, &mut App) -> ItemKeyOutcome>;
 type ArrowTargetFn = Rc<dyn Fn(Option<ItemKey>, Direction, &App) -> Option<ItemKey>>;
+
+/// The item an arrow moves to in `index` from `from` (see
+/// [`CanvasState::set_arrow_target_index`]).
+pub fn arrow_target(
+    index: &RectIndex<ItemKey>,
+    from: Option<ItemKey>,
+    dir: Direction,
+) -> Option<ItemKey> {
+    let Some(rect) = from.and_then(|k| index.get(k)) else {
+        // Nothing focused: the first item in reading order (top row, then leftmost).
+        return index
+            .iter()
+            .min_by(|a, b| {
+                (a.1.origin.y, a.1.origin.x)
+                    .partial_cmp(&(b.1.origin.y, b.1.origin.x))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|(k, _)| k);
+    };
+    let centre = WorldPoint::new(
+        rect.origin.x + rect.size.0 / 2.0,
+        rect.origin.y + rect.size.1 / 2.0,
+    );
+    let v = match dir {
+        Direction::Up => (0.0, -1.0),
+        Direction::Down => (0.0, 1.0),
+        Direction::Left => (-1.0, 0.0),
+        Direction::Right => (1.0, 0.0),
+    };
+    index.nearest_toward(centre, v, from)
+}
 
 /// What an unhandled key does under a navigation mode. `K` is an item key (or an index).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -443,6 +475,15 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
         f: impl Fn(Option<ItemKey>, Direction, &App) -> Option<ItemKey> + 'static,
     ) {
         self.core.borrow_mut().arrow_target = Some(Rc::new(f));
+    }
+
+    /// Spatial arrow navigation from a [`RectIndex`] of item rects (world units, y down):
+    /// an arrow moves focus to the nearest item ahead of the focused one, favouring items in
+    /// line ([`RectIndex::nearest_toward`]). With nothing focused, the first arrow focuses
+    /// the item nearest the index's top-left. The host keeps the index up to date as items
+    /// move; queries allocate nothing.
+    pub fn set_arrow_target_index(&mut self, index: Rc<RefCell<RectIndex<ItemKey>>>) {
+        self.set_arrow_target(move |from, dir, _| arrow_target(&index.borrow(), from, dir));
     }
 
     /// The hovered item.

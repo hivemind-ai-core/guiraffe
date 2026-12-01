@@ -531,7 +531,8 @@ pub fn timeline_box_select_100k() {
 }
 
 pub fn timeline_navigation_hit_100k() {
-    use guiraffe_timeline::{Axis, ResizeEdges, Track, tracks_view::hit};
+    use guiraffe_geometry::axis::Axis;
+    use guiraffe_timeline::{ResizeEdges, Track, tracks_view::hit};
     static TRACK: std::sync::OnceLock<Track> = std::sync::OnceLock::new();
     let track = TRACK.get_or_init(|| {
         let mut track = Track::default();

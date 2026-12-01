@@ -2,7 +2,9 @@
 //! per pixel into a reused buffer, so it allocates nothing however long the asset is.
 
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
-use guiraffe_timeline::{Axis, WaveformPeaks, waveform::Column};
+
+use guiraffe_geometry::axis::Axis;
+use guiraffe_timeline::{WaveformPeaks, waveform::Column};
 
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;

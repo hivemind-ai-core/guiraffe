@@ -1,4 +1,4 @@
-//! Value axes (#182): how values map onto a plot's vertical axis, so a curve editor can
+//! Value axes (#182): how values map onto a plot axis, so a curve editor can
 //! follow a parameter's taper (log for frequencies, a power curve for times) and label it in
 //! the parameter's unit.
 //!
@@ -13,8 +13,7 @@
 //! a view zoomed out past the range shows the ends flat.)
 //!
 //! ```
-//! use guiraffe_timeline::value_axis::{LogAxis, ValueAxis, AxisMap};
-//! use guiraffe_timeline::ValueRange;
+//! use guiraffe_geometry::axis::{AxisMap, LogAxis};
 //! use std::rc::Rc;
 //!
 //! let axis = Rc::new(LogAxis::new(20.0));
@@ -26,10 +25,54 @@
 
 use std::{fmt::Write, rc::Rc};
 
-use crate::{
-    Axis, TimeFormat, ValueRange,
-    plot::{Ink, Layer, PlotContext, Primitive},
-};
+use super::{Axis, TimeFormat};
+
+/// A vertical window over values (or value-axis coordinates): `lo` at the bottom, `hi` at
+/// the top, across `height` pixels (pixel 0 is the top).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ValueRange {
+    pub lo: f64,
+    pub hi: f64,
+    pub height: f64,
+}
+
+impl ValueRange {
+    /// A range with `lo`/`hi` swapped if needed and a non-degenerate span.
+    pub fn new(lo: f64, hi: f64, height: f64) -> Self {
+        let lo = if lo.is_finite() { lo } else { 0. };
+        let hi = if hi.is_finite() { hi } else { 1. };
+        let height = if height.is_finite() && height > 0. {
+            height
+        } else {
+            1.
+        };
+        let (lo, hi) = if lo <= hi { (lo, hi) } else { (hi, lo) };
+        let hi = if hi - lo < 1e-9 { lo + 1.0 } else { hi };
+        Self { lo, hi, height }
+    }
+
+    /// Pixel y of `v` (top is 0).
+    pub fn y(&self, v: f64) -> f64 {
+        let span = (self.hi - self.lo).max(f64::EPSILON);
+        (self.hi - v) / span * self.height
+    }
+
+    /// The value at pixel y.
+    pub fn v(&self, y: f64) -> f64 {
+        let span = (self.hi - self.lo).max(f64::EPSILON);
+        self.hi - y / self.height.max(f64::EPSILON) * span
+    }
+
+    /// This window as a flipped y [`Axis`] (larger values sit higher).
+    pub fn axis(&self) -> Axis {
+        Axis::new(self.lo, self.hi, self.height)
+    }
+
+    /// The window a flipped y axis shows.
+    pub fn from_axis(axis: &Axis) -> Self {
+        Self::new(axis.start, axis.end(), axis.width)
+    }
+}
 
 /// A monotonic mapping from values to axis coordinates, with labels.
 // `from_axis` is the inverse of `to_axis`, as hosts name it, not a constructor.
@@ -207,45 +250,11 @@ pub fn window(axis: Option<&dyn ValueAxis>, lo: f64, hi: f64, height: f64) -> Va
     }
 }
 
-/// Grid line positions (axis coordinates) roughly every `min_px` pixels: the same ladder
-/// the linear [`crate::Gridlines`] uses, so labels sit on the lines.
-pub fn ticks(range: &ValueRange, min_px: f64) -> Vec<f64> {
+/// Grid line positions (axis coordinates) roughly every `min_px` pixels, into `out`
+/// (cleared first): the same 1/2/5 ladder the linear gridlines use, so labels sit on lines.
+pub fn value_ticks_into(range: &ValueRange, min_px: f64, out: &mut Vec<f64>) {
     let axis = Axis::new(range.lo, range.hi, range.height.max(1.));
-    axis.ticks(axis.tick_step(min_px, TimeFormat::Seconds))
-}
-
-/// Value labels through a [`ValueAxis`]: at the grid lines, each reading the value there.
-/// The plot's window (`PlotContext::y`) is in axis coordinates. Paint it in a foreground
-/// pass, like [`crate::plot::ValueLabels`].
-#[derive(Clone)]
-pub struct MappedValueLabels(pub Rc<dyn ValueAxis>);
-
-impl Layer for MappedValueLabels {
-    fn prepaint(&self, p: &PlotContext, o: &mut Vec<Primitive>) {
-        if p.header {
-            return;
-        }
-        let Some(y) = p.y else { return };
-        let mut text = String::new();
-        for a in ticks(&y, 48.) {
-            self.0.label(self.0.from_axis(a), &mut text);
-            let yy = (y.y(a) - 8.).clamp(2., (p.height - 18.).max(2.));
-            let width = (text.len() as f64 * 7. + 8.).min(p.x.width);
-            o.push(Primitive::Rect {
-                x: 2.,
-                y: yy,
-                w: width,
-                h: 16.,
-                ink: Ink::LabelBackground,
-            });
-            o.push(Primitive::Text {
-                x: 6.,
-                y: yy,
-                text: text.clone().into(),
-                ink: Ink::Dimmed,
-            });
-        }
-    }
+    axis.ticks_into(axis.tick_step(min_px, TimeFormat::Seconds), out);
 }
 
 #[cfg(test)]
@@ -313,30 +322,10 @@ mod tests {
     }
 
     #[test]
-    fn mapped_labels_read_the_value_at_each_grid_line() {
-        let axis: Rc<dyn ValueAxis> = Rc::new(LogAxis::new(1.0));
-        let map = AxisMap::new(Some(axis.clone()), 10.0, 10_000.0, 300.0);
-        let plot = PlotContext {
-            x: Axis::new(0., 1., 400.),
-            y: Some(map.range),
-            height: 300.,
-            row_height: 1.,
-            row_offset: 0.,
-            header: false,
-        };
+    fn value_ticks_follow_the_ladder() {
         let mut out = Vec::new();
-        MappedValueLabels(axis).prepaint(&plot, &mut out);
-        let labels: Vec<&str> = out
-            .iter()
-            .filter_map(|p| match p {
-                Primitive::Text { text, .. } => Some(text.as_str()),
-                _ => None,
-            })
-            .collect();
-        assert!(
-            labels.contains(&"100") && labels.contains(&"1000"),
-            "{labels:?}"
-        );
+        value_ticks_into(&ValueRange::new(0.0, 10.0, 100.0), 20.0, &mut out);
+        assert_eq!(out, [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]);
     }
 
     #[test]

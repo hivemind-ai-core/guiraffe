@@ -12,7 +12,13 @@ use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_core::{ColorName, GuiraffeTheme, ModifiersExt, Variant};
 
 use crate::{axis::Axis, curves::Curve};
-use guiraffe_geometry::snap::{FixedMeter, MeterMap, Snap2, SnapTargets};
+use guiraffe_components::hit::HitTest;
+use guiraffe_geometry::{
+    Point as PxPoint,
+    axis::ValueRange,
+    snap::{FixedMeter, MeterMap, Snap2, SnapTargets},
+    spatial::{GRAB_EDGE, GRAB_HANDLE, pick_nearest},
+};
 
 // Include the same margin as key picking so partially visible handles do not pop.
 fn visible_key_indices(keys: &[crate::Key], axis: Axis) -> std::ops::Range<usize> {
@@ -22,43 +28,72 @@ fn visible_key_indices(keys: &[crate::Key], axis: Axis) -> std::ops::Range<usize
 }
 
 /// Vertical value mapping: `hi` at y = 0, `lo` at y = height.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ValueRange {
-    pub lo: f64,
-    pub hi: f64,
-    pub height: f64,
+/// What a point on a [`CurveView`] is over ([`HitTest::hit`]; a press grabs the same). Curves and keys are
+/// indices into [`CurveView::curves`] and each curve's keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CurveHit {
+    Key {
+        curve: usize,
+        key: usize,
+    },
+    /// A tangent handle of the selected key; `incoming` is the left one.
+    Handle {
+        curve: usize,
+        key: usize,
+        incoming: bool,
+    },
+    /// The segment starting at `key`.
+    Segment {
+        curve: usize,
+        key: usize,
+    },
+    Empty,
 }
 
-impl ValueRange {
-    /// A range with `lo`/`hi` swapped if needed and a non-degenerate span.
-    pub fn new(lo: f64, hi: f64, height: f64) -> Self {
-        let lo = if lo.is_finite() { lo } else { 0. };
-        let hi = if hi.is_finite() { hi } else { 1. };
-        let height = if height.is_finite() && height > 0. {
-            height
-        } else {
-            1.
-        };
-        let (lo, hi) = if lo <= hi { (lo, hi) } else { (hi, lo) };
-        let hi = if hi - lo < 1e-9 { lo + 1.0 } else { hi };
-        Self { lo, hi, height }
+impl HitTest for CurveView {
+    type Target = CurveHit;
+
+    /// `local` is relative to the plot body (where time 0 of the view is x 0).
+    fn hit(&self, local: gpui_kit::Point<Pixels>, _: &App) -> Option<CurveHit> {
+        let (x, y) = (f64::from(f32::from(local.x)), f64::from(f32::from(local.y)));
+        let size = self.body.get().size;
+        if x < 0. || y < 0. || x > f64::from(f32::from(size.width)).max(self.surface.axis.width) {
+            return None;
+        }
+        Some(self.hit_at(x, y))
     }
 
-    pub fn y(&self, v: f64) -> f64 {
-        let span = (self.hi - self.lo).max(f64::EPSILON);
-        (self.hi - v) / span * self.height
-    }
-
-    pub fn v(&self, y: f64) -> f64 {
-        let span = (self.hi - self.lo).max(f64::EPSILON);
-        self.hi - y / self.height.max(f64::EPSILON) * span
+    /// The keys whose markers lie in body-local `rect`, as [`CurveHit::Key`].
+    fn hits_in(&self, rect: gpui_kit::Bounds<Pixels>, _: &App, out: &mut Vec<CurveHit>) {
+        let map = self.axis_map();
+        let axis = &self.surface.axis;
+        let (x0, y0) = (
+            f64::from(f32::from(rect.origin.x)),
+            f64::from(f32::from(rect.origin.y)),
+        );
+        let (x1, y1) = (
+            x0 + f64::from(f32::from(rect.size.width)),
+            y0 + f64::from(f32::from(rect.size.height)),
+        );
+        for (c, series) in self.curves.iter().enumerate().filter(|(_, c)| c.visible) {
+            let keys = series.curve.keys();
+            let lo = keys.partition_point(|k| axis.x(k.t) < x0);
+            for (i, k) in keys.iter().enumerate().skip(lo) {
+                if axis.x(k.t) > x1 {
+                    break;
+                }
+                if (y0..=y1).contains(&map.y(k.v)) {
+                    out.push(CurveHit::Key { curve: c, key: i });
+                }
+            }
+        }
     }
 }
 
-/// Pixel radius within which a press grabs a key.
-pub const KEY_GRAB: f64 = 7.0;
+/// The key grab radius ([`GRAB_HANDLE`]) in the f64 pixels this view computes in.
+const KEY_GRAB: f64 = GRAB_HANDLE as f64;
 
-/// Index of the nearest key within [`KEY_GRAB`] of pixel `(x, y)`.
+/// Index of the nearest key within [`GRAB_HANDLE`] of pixel `(x, y)`.
 pub fn pick_key(curve: &Curve, axis: &Axis, range: &ValueRange, x: f64, y: f64) -> Option<usize> {
     pick(curve, axis, |v| range.y(v), x, y)
 }
@@ -68,14 +103,16 @@ fn pick(curve: &Curve, axis: &Axis, y_of: impl Fn(f64) -> f64, x: f64, y: f64) -
     let keys = curve.keys();
     let lo = keys.partition_point(|k| k.t < axis.t(x - KEY_GRAB));
     let hi = keys.partition_point(|k| k.t <= axis.t(x + KEY_GRAB));
-    keys.get(lo..hi)
-        .unwrap_or(&[])
-        .iter()
-        .enumerate()
-        .map(|(i, k)| (i, (axis.x(k.t) - x).hypot(y_of(k.v) - y)))
-        .filter(|(_, d)| *d <= KEY_GRAB)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(i, _)| lo + i)
+    let point = |x: f64, y: f64| PxPoint::new(x as f32, y as f32);
+    pick_nearest(
+        keys.get(lo..hi)
+            .unwrap_or(&[])
+            .iter()
+            .enumerate()
+            .map(|(i, k)| (lo + i, point(axis.x(k.t), y_of(k.v)))),
+        point(x, y),
+        GRAB_HANDLE,
+    )
 }
 
 /// Effective handle locations include visible defaults for newly enabled Bezier keys.
@@ -167,7 +204,7 @@ pub struct CurveView {
     focus: FocusHandle,
     focusable: Option<bool>,
     /// `None` is linear; the surface's range is in this axis's coordinates.
-    value_axis: Option<Rc<dyn crate::value_axis::ValueAxis>>,
+    value_axis: Option<Rc<dyn guiraffe_geometry::axis::ValueAxis>>,
     tab_navigation: bool,
     snap: Snap2,
     /// The bars a musical time grid follows (`None`: [`FixedMeter::NONE`]).
@@ -186,6 +223,19 @@ impl Focusable for CurveView {
     }
 }
 impl CurveView {
+    /// The view as the shared [`guiraffe_geometry::ViewTransform`] (time on x, the value window (in value-axis coordinates) on y).
+    pub fn transform(&self) -> guiraffe_geometry::ViewTransform {
+        self.surface.transform()
+    }
+
+    /// Show what `t` (a `Viewport`'s transform) shows: time on x, the value window (in value-axis coordinates) on y. The view keeps its own
+    /// pixel size. Nothing happens, and nothing repaints, when it is unchanged.
+    pub fn set_transform(&mut self, t: guiraffe_geometry::ViewTransform, cx: &mut Context<Self>) {
+        if self.surface.set_transform(&t) {
+            cx.notify();
+        }
+    }
+
     pub fn new(curve: Curve, t0: f64, t1: f64, lo: f64, hi: f64, cx: &mut App) -> Entity<Self> {
         let mut surface =
             crate::PlotSurface::timeline(Axis::new(t0, t1, 600.), crate::TimeFormat::Seconds);
@@ -227,13 +277,13 @@ impl CurveView {
     /// the axis. No event.
     pub fn set_value_axis(
         &mut self,
-        axis: Option<Rc<dyn crate::value_axis::ValueAxis>>,
+        axis: Option<Rc<dyn guiraffe_geometry::axis::ValueAxis>>,
         cx: &mut Context<Self>,
     ) {
         let (lo, hi) = self.value_window();
         let height = self.range().height;
         self.value_axis = axis;
-        self.surface.range = Some(crate::value_axis::window(
+        self.surface.range = Some(guiraffe_geometry::axis::window(
             self.value_axis.as_deref(),
             lo,
             hi,
@@ -243,8 +293,8 @@ impl CurveView {
     }
 
     /// The vertical mapping: the window in axis coordinates and the axis.
-    pub fn axis_map(&self) -> crate::value_axis::AxisMap {
-        crate::value_axis::AxisMap {
+    pub fn axis_map(&self) -> guiraffe_geometry::axis::AxisMap {
+        guiraffe_geometry::axis::AxisMap {
             range: *self.range(),
             axis: self.value_axis.clone(),
         }
@@ -336,8 +386,12 @@ impl CurveView {
             axis.start = start;
             axis.scale = scale.clamp(axis.min_scale, axis.max_scale);
         }
-        let range =
-            crate::value_axis::window(self.value_axis.as_deref(), lo, hi, self.range().height);
+        let range = guiraffe_geometry::axis::window(
+            self.value_axis.as_deref(),
+            lo,
+            hi,
+            self.range().height,
+        );
         if self.surface.axis != axis || self.surface.range != Some(range) {
             self.surface.axis = axis;
             self.surface.range = Some(range);
@@ -538,7 +592,7 @@ impl CurveView {
         }
         self.surface.fit(times.0, times.1, 0.05);
         if normalize && values.0.is_finite() {
-            self.surface.range = Some(crate::value_axis::window(
+            self.surface.range = Some(guiraffe_geometry::axis::window(
                 self.value_axis.as_deref(),
                 values.0,
                 values.1,
@@ -606,50 +660,97 @@ impl CurveView {
 
     /// Host write: the value window (swapped if reversed; no event).
     pub fn set_value_window(&mut self, lo: f64, hi: f64, cx: &mut Context<Self>) {
-        let range =
-            crate::value_axis::window(self.value_axis.as_deref(), lo, hi, self.range().height);
+        let range = guiraffe_geometry::axis::window(
+            self.value_axis.as_deref(),
+            lo,
+            hi,
+            self.range().height,
+        );
         if self.surface.range != Some(range) {
             self.surface.range = Some(range);
             cx.notify();
         }
     }
 
+    /// What body-local pixel `(x, y)` is over: the selected key's tangent handles first, then
+    /// keys (topmost curve first), then a segment within [`GRAB_EDGE`] of its line. This is
+    /// what a press grabs.
+    fn hit_at(&self, x: f64, y: f64) -> CurveHit {
+        let map = self.axis_map();
+        let axis = &self.surface.axis;
+        if let Some((c, i)) = self.selected
+            && let Some(series) = self.curves.get(c)
+            && let Some(key) = series.curve.keys().get(i)
+        {
+            let grips = tangent_handles(&series.curve, i)
+                .into_iter()
+                .flatten()
+                .filter(|(_, h)| *h != (0., 0.))
+                .map(|(incoming, h)| {
+                    (
+                        incoming,
+                        PxPoint::new(axis.x(key.t + h.0) as f32, map.y(key.v + h.1) as f32),
+                    )
+                });
+            if let Some(incoming) =
+                pick_nearest(grips, PxPoint::new(x as f32, y as f32), GRAB_HANDLE)
+            {
+                return CurveHit::Handle {
+                    curve: c,
+                    key: i,
+                    incoming,
+                };
+            }
+        }
+        let shown = || {
+            self.curves
+                .iter()
+                .enumerate()
+                .rev()
+                .filter(|(_, c)| c.visible)
+        };
+        for (c, series) in shown() {
+            if let Some(i) = pick(&series.curve, axis, |v| map.y(v), x, y) {
+                return CurveHit::Key { curve: c, key: i };
+            }
+        }
+        let t = axis.t(x);
+        for (c, series) in shown() {
+            let keys = series.curve.keys();
+            let Some(i) = keys.partition_point(|k| k.t <= t).checked_sub(1) else {
+                continue;
+            };
+            if i + 1 < keys.len() && (map.y(series.curve.eval(t)) - y).abs() <= f64::from(GRAB_EDGE)
+            {
+                return CurveHit::Segment { curve: c, key: i };
+            }
+        }
+        CurveHit::Empty
+    }
+
     pub fn press(&mut self, x: f64, y: f64) -> bool {
         self.drag = None;
         self.drag_at = None;
-        let map = self.axis_map();
-        if let Some((c, i)) = self.selected
-            && let Some(key) = self.curves[c].curve.keys().get(i)
-        {
-            for (incoming, h) in tangent_handles(&self.curves[c].curve, i)
-                .into_iter()
-                .flatten()
-            {
-                if h != (0., 0.)
-                    && (self.surface.axis.x(key.t + h.0) - x).hypot(map.y(key.v + h.1) - y)
-                        <= KEY_GRAB
-                {
-                    self.drag = self.editable.then_some(Drag::Handle(c, i, incoming));
-                    return true;
-                }
+        match self.hit_at(x, y) {
+            CurveHit::Handle {
+                curve,
+                key,
+                incoming,
+            } => {
+                self.drag = self.editable.then_some(Drag::Handle(curve, key, incoming));
+                true
+            }
+            CurveHit::Key { curve, key } => {
+                self.selected = Some((curve, key));
+                self.active = curve;
+                self.drag = self.editable.then_some(Drag::Key(curve, key));
+                true
+            }
+            CurveHit::Segment { .. } | CurveHit::Empty => {
+                self.selected = None;
+                false
             }
         }
-        for (c, series) in self
-            .curves
-            .iter()
-            .enumerate()
-            .rev()
-            .filter(|(_, c)| c.visible)
-        {
-            if let Some(i) = pick(&series.curve, &self.surface.axis, |v| map.y(v), x, y) {
-                self.selected = Some((c, i));
-                self.active = c;
-                self.drag = self.editable.then_some(Drag::Key(c, i));
-                return true;
-            }
-        }
-        self.selected = None;
-        false
     }
     pub fn drag_to(&mut self, x: f64, y: f64, cx: &mut Context<Self>) {
         if !self.editable {
@@ -907,7 +1008,7 @@ impl Render for CurveView {
                     let mut labels = crate::PlotSurface::new(self.surface.axis);
                     labels.range = self.surface.range;
                     labels.surface = self.surface.surface;
-                    labels.add_layer(crate::value_axis::MappedValueLabels(axis.clone()));
+                    labels.add_layer(crate::plot::MappedValueLabels(axis.clone()));
                     labels.element(theme, false, 1., 0.)
                 }
                 None => self.surface.value_labels(theme),
@@ -991,6 +1092,45 @@ mod tests {
     }
 
     #[test]
+    fn the_hit_test_agrees_with_what_a_press_grabs_and_set_transform_round_trips() {
+        let cx = gpui_kit::TestAppContext::single();
+        let view = cx.update(|cx| CurveView::new(curve(), 0.0, 2.0, 0.0, 1.0, cx));
+        view.update(&mut cx.clone(), |v, cx| {
+            let (a, r) = (*v.axis(), *v.range());
+            let (x, y) = (a.x(1.0), r.y(1.0));
+            assert_eq!(
+                v.hit_at(x + 2.0, y - 2.0),
+                CurveHit::Key { curve: 0, key: 1 }
+            );
+            assert!(v.press(x + 2.0, y - 2.0));
+            assert_eq!(v.selection(), Some((0, 1)));
+            v.release();
+            // On the line between keys 0 and 1, away from both.
+            let t = 0.5;
+            let on_line = r.y(v.curve().eval(t));
+            assert_eq!(
+                v.hit_at(a.x(t), on_line + 3.0),
+                CurveHit::Segment { curve: 0, key: 0 }
+            );
+            assert_eq!(v.hit_at(a.x(t), on_line + 40.0), CurveHit::Empty);
+            let mut out = Vec::new();
+            let all = gpui_kit::Bounds::new(
+                gpui_kit::point(gpui_kit::px(-1.), gpui_kit::px(-1.)),
+                gpui_kit::size(gpui_kit::px(1e4), gpui_kit::px(1e4)),
+            );
+            v.hits_in(all, cx, &mut out);
+            assert_eq!(out.len(), v.curve().keys().len());
+            // The view as a transform, and back: the same window.
+            let t = v.transform();
+            let mut moved = t;
+            moved.origin.0 += 0.25;
+            v.set_transform(moved, cx);
+            assert!((v.axis().start - (a.start + 0.25)).abs() < 1e-9);
+            assert!((v.range().hi - r.hi).abs() < 1e-9 && (v.range().lo - r.lo).abs() < 1e-9);
+        });
+    }
+
+    #[test]
     fn a_value_axis_maps_keys_and_keeps_the_shown_values() {
         let cx = gpui_kit::TestAppContext::single();
         let mut c = Curve::default();
@@ -998,7 +1138,10 @@ mod tests {
         c.set(Key::new(1.0, 100.0, Interp::Linear));
         let view = cx.update(|cx| CurveView::new(c, 0.0, 2.0, 1.0, 1000.0, cx));
         view.update(&mut cx.clone(), |v, cx| {
-            v.set_value_axis(Some(Rc::new(crate::value_axis::LogAxis::new(1.0))), cx);
+            v.set_value_axis(
+                Some(Rc::new(guiraffe_geometry::axis::LogAxis::new(1.0))),
+                cx,
+            );
             let (lo, hi) = v.value_window();
             assert!((lo - 1.0).abs() < 1e-9 && (hi - 1000.0).abs() < 1e-9);
             // On a log axis 1..1000, 10 is a third of the way up and 100 two thirds.
@@ -1033,7 +1176,7 @@ mod tests {
         });
     }
 
-    fn press_key_1(v: &mut CurveView) -> (Axis, crate::value_axis::AxisMap) {
+    fn press_key_1(v: &mut CurveView) -> (Axis, guiraffe_geometry::axis::AxisMap) {
         let (a, m) = (*v.axis(), v.axis_map());
         assert!(v.press(a.x(1.0), m.y(1.0)));
         (a, m)
