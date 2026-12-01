@@ -165,7 +165,7 @@ builder calls and costs the same (gated in `guiraffe-bench`).
 
 ### Protocol control entities
 
-The controls in `guiraffe_components::controls` (`SwitchControl`, `CheckboxControl`,
+The controls in `guiraffe_components::controls` (`ToggleControl`,
 `SliderControl`, `TextInputControl`, `SelectControl`, and `KnobControl` and `NumberFieldControl`
 from [Parameters](parameters.md)) own their state and register on the bus.
 Bind one with a single binding. The rest of its body configures its builder:
@@ -173,7 +173,7 @@ Bind one with a single binding. The rest of its body configures its builder:
 ```rust
 ui! {
     store(prefs) {
-        SwitchControl { checked <=> dark  .path("prefs/dark")  .label("Dark") }
+        ToggleControl { checked <=> dark  .style(ToggleStyle::SWITCH)  .path("prefs/dark")  .label("Dark") }
         SliderControl { value <=> volume  .path("prefs/volume")  .range(0., 1.) }
         SelectControl { value <=> theme  .values([(Theme::Light, "Light"), (Theme::Dark, "Dark")]) }
         TextInputControl { value <=> reason  .path("review/reason")  handle: reason }

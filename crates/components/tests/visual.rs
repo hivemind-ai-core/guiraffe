@@ -116,21 +116,27 @@ impl Render for KitchenSink {
                     ),
             )
             .child(
-                Stepper::new([
-                    Step::new("Account").description("Your details"),
-                    Step::new("Verify").description("Confirm email"),
-                    Step::new("Done"),
-                ])
+                ProgressRail::new(
+                    ProgressRailStyle::STEPPER,
+                    [
+                        RailItem::new("Account").description("Your details"),
+                        RailItem::new("Verify").description("Confirm email"),
+                        RailItem::new("Done"),
+                    ],
+                )
                 .active(1)
                 .color(ColorName::Teal),
             )
             .child(self.spoiler.clone())
             .child(
-                Timeline::new([
-                    TimelineItem::new("Created").description("2 hours ago"),
-                    TimelineItem::new("Deployed").color(ColorName::Teal),
-                    TimelineItem::new("Verified"),
-                ])
+                ProgressRail::new(
+                    ProgressRailStyle::TIMELINE,
+                    [
+                        RailItem::new("Created").description("2 hours ago"),
+                        RailItem::new("Deployed").color(ColorName::Teal),
+                        RailItem::new("Verified"),
+                    ],
+                )
                 .active(1),
             )
             .child(

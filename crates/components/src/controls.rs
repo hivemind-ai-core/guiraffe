@@ -5,7 +5,7 @@
 //! needs an inspect path or (from item 9) a store binding.
 //!
 //! ```ignore
-//! let theme = CheckboxControl::new().label("Dark mode").path("settings/dark").build(window, cx);
+//! let theme = ToggleControl::new(ToggleStyle::SWITCH).label("Dark mode").path("settings/dark").build(window, cx);
 //! ```
 //!
 //! Every control has the same surface:
@@ -275,8 +275,8 @@ macro_rules! identified {
 
 // --- Button -------------------------------------------------------------------
 
-/// Emitted when a plain [`ButtonControl`] is activated. A latched button (built with
-/// [`ButtonBuilder::toggled`]) emits [`ToggleEvent`] instead.
+/// Emitted when a [`ButtonControl`] is activated. A latched button is a [`ToggleControl`]
+/// with [`ToggleStyle::LATCHED`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ButtonEvent {
     Activated(Source),
@@ -308,7 +308,6 @@ pub struct ButtonBuilder {
     icon: Option<IconName>,
     tooltip: Option<SharedString>,
     size: ControlSize,
-    toggled: Option<bool>,
     variant: ButtonVariant,
     disabled: bool,
     path: Option<SharedString>,
@@ -336,12 +335,6 @@ impl ButtonBuilder {
     }
     pub fn xsmall(mut self) -> Self {
         self.size = ControlSize::XSmall;
-        self
-    }
-    /// A latched button (Record, Arm): a click toggles it, it shows its state and emits
-    /// [`ToggleEvent`]. Actions: `toggle`, `set_value` (bool).
-    pub fn toggled(mut self, on: bool) -> Self {
-        self.toggled = Some(on);
         self
     }
     /// The kit's style variant: primary, danger, ghost and so on.
@@ -374,14 +367,9 @@ impl ButtonBuilder {
         self.build_with(None, cx)
     }
     fn build_with(self, window: Option<&mut Window>, cx: &mut App) -> Entity<ButtonControl> {
-        let capabilities = if self.toggled.is_some() {
-            Capabilities::TOGGLE | Capabilities::SET_VALUE
-        } else {
-            Capabilities::ACTIVATE
-        };
         build(
             "button",
-            capabilities,
+            Capabilities::ACTIVATE,
             self.path,
             self.name,
             window,
@@ -392,7 +380,6 @@ impl ButtonBuilder {
                 icon: self.icon,
                 tooltip: self.tooltip,
                 size: self.size,
-                toggled: self.toggled,
                 variant: self.variant,
                 disabled: self.disabled,
             },
@@ -400,15 +387,13 @@ impl ButtonBuilder {
     }
 }
 
-/// A push button, or a latched one. Actions: `activate`; latched: `toggle` and
-/// `set_value` (bool), with the new state as outcome.
+/// A push button. Action: `activate`. A latched button is a [`ToggleControl`].
 pub struct ButtonControl {
     identity: Identity,
     label: SharedString,
     icon: Option<IconName>,
     tooltip: Option<SharedString>,
     size: ControlSize,
-    toggled: Option<bool>,
     variant: ButtonVariant,
     disabled: bool,
 }
@@ -417,7 +402,6 @@ pub struct ButtonControl {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ButtonAction {
     Activate,
-    Toggle(ToggleAction),
 }
 
 impl ButtonControl {
@@ -450,20 +434,6 @@ impl ButtonControl {
             cx.notify();
         }
     }
-    /// A latched button's state; `None` for a plain button.
-    pub fn toggled(&self) -> Option<bool> {
-        self.toggled
-    }
-    /// Host write: a latched button's state, without emitting. Needs no window. A plain
-    /// button stays plain: its capabilities were registered at build.
-    pub fn set_toggled(&mut self, on: bool, cx: &mut Context<Self>) {
-        if let Some(current) = self.toggled.as_mut()
-            && *current != on
-        {
-            *current = on;
-            cx.notify();
-        }
-    }
     /// The accessible name: the label, else the tooltip.
     fn name(&self) -> Option<&SharedString> {
         Some(&self.label)
@@ -473,14 +443,12 @@ impl ButtonControl {
 }
 
 impl EventEmitter<ButtonEvent> for ButtonControl {}
-impl EventEmitter<ToggleEvent> for ButtonControl {}
 
 impl Observe for ButtonControl {
     type Snapshot = ControlSnapshot;
     fn snapshot(&self, _: &App) -> ControlSnapshot {
         ControlSnapshot {
             label: self.name().map(|l| l.as_ref().into()),
-            checked: self.toggled,
             disabled: Some(self.disabled),
             ..ControlSnapshot::default()
         }
@@ -497,12 +465,6 @@ impl Drive for ButtonControl {
             Err(ActionError::Unsupported)
         }
     }
-    fn decode_for(&self, action: &Action) -> Result<ButtonAction, ActionError> {
-        match self.toggled {
-            Some(_) => decode_toggle(action).map(ButtonAction::Toggle),
-            None => Self::decode(action),
-        }
-    }
     fn apply(
         &mut self,
         action: ButtonAction,
@@ -510,25 +472,9 @@ impl Drive for ButtonControl {
         cx: &mut Context<Self>,
     ) -> Result<Outcome, ActionError> {
         enabled(self.disabled)?;
-        match (action, self.toggled) {
-            (ButtonAction::Activate, _) => {
-                cx.emit(ButtonEvent::Activated(self.identity.source(cx)));
-                Ok(Outcome::EMPTY)
-            }
-            (ButtonAction::Toggle(toggle), Some(current)) => {
-                let next = match toggle {
-                    ToggleAction::Toggle => !current,
-                    ToggleAction::Set(value) => value,
-                };
-                if next != current {
-                    self.toggled = Some(next);
-                    cx.emit(ToggleEvent::Changed(next, self.identity.source(cx)));
-                    cx.notify();
-                }
-                Ok(Outcome(Value::Bool(next)))
-            }
-            (ButtonAction::Toggle(_), None) => Err(ActionError::Unsupported),
-        }
+        let ButtonAction::Activate = action;
+        cx.emit(ButtonEvent::Activated(self.identity.source(cx)));
+        Ok(Outcome::EMPTY)
     }
 }
 
@@ -569,17 +515,9 @@ impl Render for ButtonControl {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         mount(self, window, cx);
         let this = cx.entity().downgrade();
-        let latched = self.toggled.is_some();
-        // A latched button shows its variant only while on, in the theme's selection colour.
-        let variant = match self.toggled {
-            Some(false) => ButtonVariant::Default,
-            Some(true) => selected_variant(self.variant, cx),
-            None => self.variant,
-        };
         let mut button = Button::new(self.identity.element())
-            .with_variant(variant)
+            .with_variant(self.variant)
             .with_size(self.size.kit())
-            .selected(self.toggled.unwrap_or(false))
             .disabled(self.disabled);
         if !self.label.is_empty() {
             button = button.label(self.label.clone());
@@ -594,210 +532,9 @@ impl Render for ButtonControl {
             button = button.accessibility_label(name.clone());
         }
         button.on_click(move |_, window, cx| {
-            let action = if latched {
-                action(names::TOGGLE, Value::Null)
-            } else {
-                action(names::ACTIVATE, Value::Null)
-            };
-            route(&this, action, Source::Pointer, window, cx).ok();
-        })
-    }
-}
-
-// --- Toggle chip ----------------------------------------------------------------
-
-/// Builder for [`ToggleChipControl`].
-#[derive(Default)]
-pub struct ToggleChipBuilder {
-    label: SharedString,
-    tooltip: Option<SharedString>,
-    checked: bool,
-    variant: ButtonVariant,
-    size: ControlSize,
-    disabled: bool,
-    path: Option<SharedString>,
-    name: Option<SharedString>,
-}
-
-impl ToggleChipBuilder {
-    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
-        self.label = label.into();
-        self
-    }
-    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
-        self.tooltip = Some(tooltip.into());
-        self
-    }
-    pub fn checked(mut self, checked: bool) -> Self {
-        self.checked = checked;
-        self
-    }
-    /// The variant shown while the chip is on (off chips are ghost).
-    pub fn variant(mut self, variant: ButtonVariant) -> Self {
-        self.variant = variant;
-        self
-    }
-    pub fn small(mut self) -> Self {
-        self.size = ControlSize::Small;
-        self
-    }
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-    /// Register on the window's action bus under this inspect path.
-    pub fn path(mut self, path: impl Into<SharedString>) -> Self {
-        self.path = Some(path.into());
-        self
-    }
-    /// Element id. Without it, the path (if any) names the element; with both, this wins.
-    pub fn element_id(mut self, name: impl Into<SharedString>) -> Self {
-        self.name = Some(name.into());
-        self
-    }
-    /// Build the control, registering its path (if any) in `window`.
-    pub fn build(self, window: &mut Window, cx: &mut App) -> Entity<ToggleChipControl> {
-        self.build_with(Some(window), cx)
-    }
-    /// Build the control without a window. A path is reserved now and registers in the
-    /// window the control first renders in, following it to another window; until then,
-    /// the bus answers queries for it with `ActionError::NotMounted`.
-    pub fn build_later(self, cx: &mut App) -> Entity<ToggleChipControl> {
-        self.build_with(None, cx)
-    }
-    fn build_with(self, window: Option<&mut Window>, cx: &mut App) -> Entity<ToggleChipControl> {
-        build(
-            "toggle_chip",
-            Capabilities::TOGGLE | Capabilities::SET_VALUE,
-            self.path,
-            self.name,
-            window,
-            cx,
-            |identity, _, _| ToggleChipControl {
-                identity,
-                label: self.label,
-                tooltip: self.tooltip,
-                checked: self.checked,
-                variant: self.variant,
-                size: self.size,
-                disabled: self.disabled,
-            },
-        )
-    }
-}
-
-/// A compact toggle that looks like a small button (mute, solo, record-arm chips).
-/// Extra-small by default. Actions: `toggle`, `set_value` (bool). Outcome: the new state.
-pub struct ToggleChipControl {
-    identity: Identity,
-    label: SharedString,
-    tooltip: Option<SharedString>,
-    checked: bool,
-    variant: ButtonVariant,
-    size: ControlSize,
-    disabled: bool,
-}
-
-impl ToggleChipControl {
-    #[allow(clippy::new_ret_no_self)]
-    pub fn new() -> ToggleChipBuilder {
-        ToggleChipBuilder {
-            size: ControlSize::XSmall,
-            variant: ButtonVariant::Primary,
-            ..ToggleChipBuilder::default()
-        }
-    }
-    pub fn checked(&self) -> bool {
-        self.checked
-    }
-    /// Host write: changes state without emitting an event. Needs no window.
-    pub fn set_checked(&mut self, checked: bool, cx: &mut Context<Self>) {
-        if self.checked != checked {
-            self.checked = checked;
-            cx.notify();
-        }
-    }
-    /// Host write: one-way.
-    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
-        if disabled != self.disabled {
-            self.disabled = disabled;
-            cx.notify();
-        }
-    }
-    /// Host write: one-way.
-    pub fn set_label(&mut self, label: impl Into<SharedString>, cx: &mut Context<Self>) {
-        let label = label.into();
-        if label != self.label {
-            self.label = label;
-            cx.notify();
-        }
-    }
-}
-
-impl EventEmitter<ToggleEvent> for ToggleChipControl {}
-
-impl Observe for ToggleChipControl {
-    type Snapshot = ControlSnapshot;
-    fn snapshot(&self, _: &App) -> ControlSnapshot {
-        ControlSnapshot {
-            checked: Some(self.checked),
-            label: Some(self.tooltip.as_ref().unwrap_or(&self.label).as_ref().into()),
-            disabled: Some(self.disabled),
-            ..ControlSnapshot::default()
-        }
-    }
-}
-
-impl Drive for ToggleChipControl {
-    type Action = ToggleAction;
-    type Output = Outcome;
-    fn decode(action: &Action) -> Result<ToggleAction, ActionError> {
-        decode_toggle(action)
-    }
-    fn apply(
-        &mut self,
-        action: ToggleAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Result<Outcome, ActionError> {
-        enabled(self.disabled)?;
-        let next = match action {
-            ToggleAction::Toggle => !self.checked,
-            ToggleAction::Set(value) => value,
-        };
-        if next != self.checked {
-            self.checked = next;
-            cx.emit(ToggleEvent::Changed(next, self.identity.source(cx)));
-            cx.notify();
-        }
-        Ok(Outcome(Value::Bool(next)))
-    }
-}
-
-impl Render for ToggleChipControl {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        mount(self, window, cx);
-        let this = cx.entity().downgrade();
-        let mut chip = Button::new(self.identity.element())
-            .label(self.label.clone())
-            .with_variant(if self.checked {
-                selected_variant(self.variant, cx)
-            } else {
-                ButtonVariant::Ghost
-            })
-            .with_size(self.size.kit())
-            .compact()
-            .selected(self.checked)
-            .disabled(self.disabled);
-        if let Some(tooltip) = &self.tooltip {
-            chip = chip
-                .tooltip(tooltip.clone())
-                .accessibility_label(tooltip.clone());
-        }
-        chip.on_click(move |_, window, cx| {
             route(
                 &this,
-                action(names::TOGGLE, Value::Null),
+                action(names::ACTIVATE, Value::Null),
                 Source::Pointer,
                 window,
                 cx,
@@ -806,205 +543,6 @@ impl Render for ToggleChipControl {
         })
     }
 }
-
-// --- Checkbox and Switch --------------------------------------------------------
-
-/// Emitted when a checkbox or switch changes state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ToggleEvent {
-    Changed(bool, Source),
-}
-
-/// Typed actions of a checkbox or switch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ToggleAction {
-    Toggle,
-    Set(bool),
-}
-
-fn decode_toggle(action: &Action) -> Result<ToggleAction, ActionError> {
-    match action.name.as_ref() {
-        names::TOGGLE => Ok(ToggleAction::Toggle),
-        names::SET_VALUE => bool_payload(action).map(ToggleAction::Set),
-        _ => Err(ActionError::Unsupported),
-    }
-}
-
-macro_rules! toggle_control {
-    ($control:ident, $builder:ident, $kind:literal, $kit:ident, $doc:literal) => {
-        /// Builder for the control of the same name.
-        #[derive(Default)]
-        pub struct $builder {
-            label: SharedString,
-            checked: bool,
-            disabled: bool,
-            path: Option<SharedString>,
-            name: Option<SharedString>,
-        }
-
-        impl $builder {
-            pub fn label(mut self, label: impl Into<SharedString>) -> Self {
-                self.label = label.into();
-                self
-            }
-            pub fn checked(mut self, checked: bool) -> Self {
-                self.checked = checked;
-                self
-            }
-            pub fn disabled(mut self, disabled: bool) -> Self {
-                self.disabled = disabled;
-                self
-            }
-            /// Register on the window's action bus under this inspect path.
-            pub fn path(mut self, path: impl Into<SharedString>) -> Self {
-                self.path = Some(path.into());
-                self
-            }
-            /// Element id. Without it, the path (if any) names the element; with both, this wins.
-            pub fn element_id(mut self, name: impl Into<SharedString>) -> Self {
-                self.name = Some(name.into());
-                self
-            }
-            /// Build the control, registering its path (if any) in `window`.
-            pub fn build(self, window: &mut Window, cx: &mut App) -> Entity<$control> {
-                self.build_with(Some(window), cx)
-            }
-            /// Build the control without a window. A path is reserved now and registers in the
-            /// window the control first renders in, following it to another window; until then,
-            /// the bus answers queries for it with `ActionError::NotMounted`.
-            pub fn build_later(self, cx: &mut App) -> Entity<$control> {
-                self.build_with(None, cx)
-            }
-            fn build_with(self, window: Option<&mut Window>, cx: &mut App) -> Entity<$control> {
-                build(
-                    $kind,
-                    Capabilities::TOGGLE | Capabilities::SET_VALUE,
-                    self.path,
-                    self.name,
-                    window,
-                    cx,
-                    |identity, _, _| $control {
-                        identity,
-                        label: self.label,
-                        checked: self.checked,
-                        disabled: self.disabled,
-                    },
-                )
-            }
-        }
-
-        #[doc = $doc]
-        /// Actions: `toggle`, `set_value` (bool). Outcome: the new state.
-        pub struct $control {
-            identity: Identity,
-            label: SharedString,
-            checked: bool,
-            disabled: bool,
-        }
-
-        impl $control {
-            #[allow(clippy::new_ret_no_self)]
-            pub fn new() -> $builder {
-                $builder::default()
-            }
-            pub fn checked(&self) -> bool {
-                self.checked
-            }
-            /// Host write: changes state without emitting an event.
-            pub fn set_checked(&mut self, checked: bool, cx: &mut Context<Self>) {
-                if self.checked != checked {
-                    self.checked = checked;
-                    cx.notify();
-                }
-            }
-            /// Host write: one-way.
-            pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
-                if disabled != self.disabled {
-                    self.disabled = disabled;
-                    cx.notify();
-                }
-            }
-            /// Host write: one-way.
-            pub fn set_label(&mut self, label: impl Into<SharedString>, cx: &mut Context<Self>) {
-                let label = label.into();
-                if label != self.label {
-                    self.label = label;
-                    cx.notify();
-                }
-            }
-        }
-
-        impl EventEmitter<ToggleEvent> for $control {}
-
-        impl Observe for $control {
-            type Snapshot = ControlSnapshot;
-            fn snapshot(&self, _: &App) -> ControlSnapshot {
-                ControlSnapshot {
-                    checked: Some(self.checked),
-                    label: Some(self.label.as_ref().into()),
-                    disabled: Some(self.disabled),
-                    ..ControlSnapshot::default()
-                }
-            }
-        }
-
-        impl Drive for $control {
-            type Action = ToggleAction;
-            type Output = Outcome;
-            fn decode(action: &Action) -> Result<ToggleAction, ActionError> {
-                decode_toggle(action)
-            }
-            fn apply(
-                &mut self,
-                action: ToggleAction,
-                _: &mut Window,
-                cx: &mut Context<Self>,
-            ) -> Result<Outcome, ActionError> {
-                enabled(self.disabled)?;
-                let next = match action {
-                    ToggleAction::Toggle => !self.checked,
-                    ToggleAction::Set(value) => value,
-                };
-                if next != self.checked {
-                    self.checked = next;
-                    cx.emit(ToggleEvent::Changed(next, self.identity.source(cx)));
-                    cx.notify();
-                }
-                Ok(Outcome(Value::Bool(next)))
-            }
-        }
-
-        impl Render for $control {
-            fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-                mount(self, window, cx);
-                let this = cx.entity().downgrade();
-                $kit::new(self.identity.element())
-                    .label(self.label.clone())
-                    .checked(self.checked)
-                    .disabled(self.disabled)
-                    .on_click(move |requested, window, cx| {
-                        route(
-                            &this,
-                            action(names::SET_VALUE, Value::Bool(*requested)),
-                            Source::Pointer,
-                            window,
-                            cx,
-                        )
-                        .ok();
-                    })
-            }
-        }
-    };
-}
-
-toggle_control!(
-    CheckboxControl,
-    CheckboxBuilder,
-    "checkbox",
-    Checkbox,
-    "A checkbox."
-);
-toggle_control!(SwitchControl, SwitchBuilder, "switch", Switch, "A switch.");
 
 // --- Slider ---------------------------------------------------------------------
 
@@ -1460,6 +998,9 @@ impl Render for SliderControl {
 
 mod cycle;
 pub use cycle::*;
+
+mod toggle;
+pub use toggle::*;
 
 mod knob;
 pub use knob::*;
@@ -2278,15 +1819,7 @@ impl Render for MenuControl {
     }
 }
 
-identified!(
-    ButtonControl,
-    ToggleChipControl,
-    CheckboxControl,
-    SwitchControl,
-    SliderControl,
-    TextInputControl,
-    MenuControl
-);
+identified!(ButtonControl, SliderControl, TextInputControl, MenuControl);
 
 #[cfg(test)]
 mod tests {

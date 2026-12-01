@@ -13,7 +13,7 @@ use gpui_kit::{
 };
 use guiraffe_components::SegmentedControl;
 use guiraffe_components::controls::{
-    ButtonControl, ButtonVariant, ToggleChipControl, selected_variant, takes_selected_color,
+    ButtonVariant, ControlSize, ToggleControl, ToggleStyle, selected_variant, takes_selected_color,
 };
 use guiraffe_components::segmented::{
     SegmentId as TabId, SegmentedControl as Tabs, SegmentedDoc as TabsDoc, SegmentedEvent,
@@ -265,32 +265,38 @@ fn selected_token_light_and_dark() {
                 let segmented = SegmentedControl::new(["Bars", "Beats", "Time"], cx);
                 segmented.update(cx, |c, cx| c.set_selected_index(Some(1), cx));
                 let buttons: Vec<AnyView> = vec![
-                    ButtonControl::new()
-                        .label("Loop")
-                        .small()
-                        .toggled(true)
-                        .build(window, cx)
-                        .into(),
-                    ButtonControl::new()
-                        .label("Snap")
-                        .variant(ButtonVariant::Ghost)
-                        .small()
-                        .toggled(true)
-                        .build(window, cx)
-                        .into(),
-                    ButtonControl::new()
-                        .label("Rec")
-                        .variant(ButtonVariant::Danger)
-                        .small()
-                        .toggled(true)
-                        .build(window, cx)
-                        .into(),
-                    ToggleChipControl::new()
+                    ToggleControl::new(ToggleStyle {
+                        size: Some(ControlSize::Small),
+                        ..ToggleStyle::LATCHED
+                    })
+                    .label("Loop")
+                    .checked(true)
+                    .build(window, cx)
+                    .into(),
+                    ToggleControl::new(ToggleStyle {
+                        on_variant: ButtonVariant::Ghost,
+                        size: Some(ControlSize::Small),
+                        ..ToggleStyle::LATCHED
+                    })
+                    .label("Snap")
+                    .checked(true)
+                    .build(window, cx)
+                    .into(),
+                    ToggleControl::new(ToggleStyle {
+                        on_variant: ButtonVariant::Danger,
+                        size: Some(ControlSize::Small),
+                        ..ToggleStyle::LATCHED
+                    })
+                    .label("Rec")
+                    .checked(true)
+                    .build(window, cx)
+                    .into(),
+                    ToggleControl::new(ToggleStyle::CHIP)
                         .label("S")
                         .checked(true)
                         .build(window, cx)
                         .into(),
-                    ToggleChipControl::new()
+                    ToggleControl::new(ToggleStyle::CHIP)
                         .label("M")
                         .checked(false)
                         .build(window, cx)

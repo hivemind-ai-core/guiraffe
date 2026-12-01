@@ -1813,7 +1813,7 @@ fn native_navigation_loader_and_activity_documents_render(cx: &mut TestAppContex
 #[test]
 fn ui_macro_accepts_activity_and_navigation_component_builders() {
     use guiraffe_components::{
-        Burger, Loader, LoaderType, SegmentedControl, Timeline, TimelineItem,
+        Burger, Loader, LoaderType, ProgressRail, ProgressRailStyle, RailItem, SegmentedControl,
     };
     use guiraffe_core::Size;
 
@@ -1823,15 +1823,20 @@ fn ui_macro_accepts_activity_and_navigation_component_builders() {
         let loader = Loader::new(cx);
         loader.update(cx, |loader, cx| loader.set_kind(LoaderType::Dots, cx));
         let scope = SegmentedControl::new(["Current", "All"], cx);
-        let items = [TimelineItem::new("Started")
+        let items = [RailItem::new("Started")
             .description("The work began.")
             .bullet("A")];
+        let rail = ProgressRailStyle {
+            bullet_size: Some(24.),
+            line_width: Some(2.),
+            ..ProgressRailStyle::TIMELINE
+        };
         ui! {
             div {
                 {burger}
                 {loader}
                 {scope}
-                Timeline(items) { active: 0; size: Size::Sm; bullet_size: 24.; line_width: 2. }
+                ProgressRail(ProgressRailStyle::TIMELINE, items) { active: 0; size: Size::Sm; rail_style: rail }
             }
         }
     }
@@ -1879,8 +1884,7 @@ fn native_disclosure_documents_drive_open_values_and_body_options(cx: &mut TestA
 #[test]
 fn ui_macro_accepts_native_disclosure_controls() {
     use guiraffe_components::{
-        Accordion, AccordionOptions, AccordionVariant, ChevronPosition, DisclosureItem,
-        ExpandingList,
+        BodyHeight, ChevronPosition, Disclosure, DisclosureItem, DisclosureStyle, DisclosureVariant,
     };
 
     fn example(cx: &mut gpui_kit::App) -> impl IntoElement {
@@ -1889,18 +1893,27 @@ fn ui_macro_accepts_native_disclosure_controls() {
                 "Content".into_any_element()
             })]
         };
-        let accordion = Accordion::new(
+        let accordion = Disclosure::new(
             items(),
-            AccordionOptions {
-                variant: AccordionVariant::Separated,
+            DisclosureStyle {
+                variant: DisclosureVariant::Separated,
                 chevron: ChevronPosition::Start,
                 multiple: true,
                 focusable: Some(true),
+                ..DisclosureStyle::ACCORDION
             },
             vec![0],
             cx,
         );
-        let list = ExpandingList::new(items(), px(120.), cx);
+        let list = Disclosure::new(
+            items(),
+            DisclosureStyle {
+                body: BodyHeight::Reserved(120.),
+                ..DisclosureStyle::EXPANDING_LIST
+            },
+            Vec::new(),
+            cx,
+        );
         ui! { div { {accordion} {list} } }
     }
     let _ = example;
@@ -2212,7 +2225,7 @@ fn native_commands_icons_steps_and_splitter_render(cx: &mut TestAppContext) {
 fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
     use gpui_kit::{Entity, ParentElement, assets::IconName, div, px};
     use guiraffe_commands::{CommandScope, Commands, Menu};
-    use guiraffe_components::{ActionIcon, Step, Stepper, ThemeIcon};
+    use guiraffe_components::{ActionIcon, ProgressRail, ProgressRailStyle, RailItem, ThemeIcon};
     use guiraffe_core::{ColorName, Size, Variant};
     use guiraffe_layout::{Splitter, SplitterAxis, SplitterState};
     use guiraffe_ui::ui;
@@ -2221,11 +2234,15 @@ fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
         let menu = ui! {
             Menu("commands", commands) { show_categories: false; show_keybindings: true }
         };
+        let focusable = ProgressRailStyle {
+            focusable: Some(true),
+            ..ProgressRailStyle::STEPPER
+        };
         let controls = ui! {
             div {
                 ThemeIcon(IconName::Check) { radius: Size::Xs; variant: Variant::Outline }
                 ActionIcon("search", IconName::Check) { label: "Search"; color: ColorName::Teal; focusable: true }
-                Stepper([Step::new("Start")]) { active: 0; size: Size::Sm; focusable: true }
+                ProgressRail(ProgressRailStyle::STEPPER, [RailItem::new("Start")]) { active: 0; size: Size::Sm; rail_style: focusable }
             }
         };
         let split = Splitter::new(state)

@@ -457,7 +457,7 @@ impl Render for PopHost {
                         dropped.borrow_mut().push(drag.id.to_string())
                     }),
             )
-            .child(SpotlightPopover::new(&self.state))
+            .child(Spotlight::anchored(&self.state))
     }
 }
 
@@ -634,4 +634,73 @@ fn only_enabled_draggable_actions_carry_a_drag_payload() {
         })
     );
     assert_eq!(base.draggable(true).disabled(true).drag(), None);
+}
+
+struct Presented {
+    state: Entity<SpotlightState>,
+    presentation: SpotlightPresentation,
+}
+impl Render for Presented {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .child(Spotlight::new(&self.state).presentation(self.presentation))
+    }
+}
+
+fn presented(
+    cx: &mut TestAppContext,
+    presentation: SpotlightPresentation,
+) -> (WindowHandle<Presented>, Entity<SpotlightState>) {
+    cx.update(crate::init);
+    let log = Log::default();
+    let mut slot = None;
+    let handle = cx
+        .update(|cx| {
+            cx.open_window(gpui_kit::WindowOptions::default(), |window, cx| {
+                let state = palette(window, cx, &log);
+                slot = Some(state.clone());
+                cx.new(|_| Presented {
+                    state,
+                    presentation,
+                })
+            })
+        })
+        .expect("window");
+    (handle, slot.expect("state"))
+}
+
+#[gpui_kit::test]
+fn presentation_picks_where_the_panel_renders(cx: &mut TestAppContext) {
+    let (inline, _) = presented(cx, SpotlightPresentation::Inline);
+    cx.update_window(inline.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("spotlight-results").is_some(), "inline");
+        assert!(window.try_find("spotlight-popover").is_none());
+    })
+    .expect("window");
+
+    let (overlay, _) = presented(cx, SpotlightPresentation::Overlay);
+    cx.update_window(overlay.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert!(
+            window.try_find("spotlight-results").is_none(),
+            "the overlay host draws an overlay, not the element"
+        );
+    })
+    .expect("window");
+
+    let (anchored, state) = presented(cx, SpotlightPresentation::Anchored);
+    cx.update_window(anchored.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("spotlight-results").is_none(), "closed");
+        state.update(cx, |s, cx| s.open_at(point(px(40.), px(40.)), window, cx));
+        window.render_frame(cx);
+        assert!(
+            window.try_find("spotlight-popover").is_some(),
+            "anchored open"
+        );
+        assert!(window.try_find("spotlight-results").is_some());
+    })
+    .expect("window");
 }

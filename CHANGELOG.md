@@ -26,6 +26,21 @@
   close) take the pointer; clicks and wheel events elsewhere on a toast reach the UI below.
   Hovering still pauses the countdown. The vendored `Notification` gains `occlude(bool)`.
 
+- One `ToggleControl` for checkboxes, switches, toggle chips and latched buttons (#228),
+  styled by `ToggleStyle`: plain public fields (`look`: `ToggleLook::{Checkbox, Switch,
+  Button}`, `off_variant`, `on_variant`, `size`, `compact`) and `const` presets `CHECKBOX`,
+  `SWITCH`, `CHIP` and `LATCHED`. Builder `ToggleControl::new(style)` with `label`, `icon`,
+  `tooltip`, `checked`, `disabled`, `path`, `element_id`, `style`; host setters
+  `set_checked`, `set_label`, `set_disabled`, `set_style`, `update_style`. Actions `toggle`
+  and `set_value` (bool), event `ToggleEvent`. The `checkbox` and `switch` document kinds
+  render the `CHECKBOX` and `SWITCH` presets.
+- One `ProgressRail` for step indicators and activity timelines (#230), styled by
+  `ProgressRailStyle`: public fields `orientation`, `interactive`, `bullet` (`Numbered`,
+  `Dot`), `active_look` (`Ring`, `Filled`), `connector_includes_active`, `focusable`,
+  `bullet_size`, `line_width`, and `const` presets `STEPPER` and `TIMELINE`. Items are
+  `RailItem`s (title, description, colour, custom bullet). The `stepper` and
+  `activity-timeline` document kinds render the two presets.
+
 - One `SegmentedControl` for tab rows, segmented controls and single-select chips (#235),
   styled by `SegmentedStyle`: plain public fields (`look`, `indicator`, `role`, `activation`,
   `orientation`, `overflow`, `size`, `full_width`, `closable`, `focus`, `strip_width`,
@@ -38,6 +53,13 @@
   segmented radio group (Up/Down, icon-only segments with tooltips) covers daw#1137. The
   showcase has one SegmentedControl entry with a preset switcher. The `tabs` document kind
   and a `preset` property on `segmented-control` map documents to presets.
+
+- One `Disclosure` for accordions and expanding lists (#229), styled by `DisclosureStyle`:
+  plain public fields (`variant`: `Contained`, `Separated`, `Filled`, `Rising`; `chevron`,
+  `multiple`, `body`: `BodyHeight::Natural` or `Reserved(px)`, `heading_level`,
+  `escape_closes`, `focusable`) and `const` presets `ACCORDION` and `EXPANDING_LIST`. One
+  change event, `DisclosureChange(Vec<usize>)`, carries the open set. The `accordion` and
+  `expanding-list` document kinds map to the presets.
 
 - Splitter per-pane limits (#224): `pane_min_size(index, px)` and `pane_max_size(index, px)`
   replace the shared `min_size`/`max_size` for one pane (DataUi `pane-min-sizes`,
@@ -171,6 +193,24 @@
   one test pass, and screenshot goldens live directly in `tests/snapshots/` (no `upstream/` or
   `gpui-fast/` directory; `SnapshotConfig::new` no longer adds one). Apps drop `gpui-fast` from
   the features of their GUIraffe dependencies (a GUIraffe crate no longer has that feature).
+- One `Spotlight` element for every Spotlight presentation (#233): it takes a
+  `SpotlightPresentation` (`Overlay`, `Inline`, the default, or `Anchored`) through
+  `.presentation(..)` or the presets `Spotlight::inline`, `Spotlight::anchored` and
+  `Spotlight::overlay`. `SpotlightPopover` is removed, with no alias:
+  `SpotlightPopover::new(&state)` becomes `Spotlight::anchored(&state)`.
+  `Spotlight::new(&state)` is unchanged (inline). `SpotlightState::open`, `open_at` and
+  `close_anchored` are unchanged. See
+  [docs/guides/spotlight-presentation.md](docs/guides/spotlight-presentation.md).
+- `Stepper` and the components `Timeline` are replaced by `ProgressRail` (#230); see
+  [the migration guide](docs/guides/progress-rail-migration.md). `Stepper::new(steps)` becomes
+  `ProgressRail::new(ProgressRailStyle::STEPPER, items)`, `Timeline::new(items)` becomes
+  `ProgressRail::new(ProgressRailStyle::TIMELINE, items)`; `Step`/`TimelineItem` become
+  `RailItem` (`Step::icon` is `RailItem::bullet`); `on_step_click` becomes `on_item_click`;
+  `Stepper::focusable`, `Timeline::bullet_size` and `line_width` become style fields
+  (`update_style`); `StepState`/`ItemState` become `RailState`, `step_state` becomes
+  `rail_state`, `connector_complete(i, a)` takes `includes_active` (`false` for the old
+  stepper, `true` for the old `line_reached`). Test selectors `gr-step:{i}` and
+  `gr-step-bubble:{i}` are `gr-rail-item:{i}` and `gr-rail-bullet:{i}`.
 
 - `DopeModifiers::add_select` is replaced by `toggle_select` (Ctrl or Cmd by default) and
   `extend_select` (Shift by default) (#215): `add_select: GestureModifier::Command` becomes
@@ -189,6 +229,22 @@
   `WindowNotification::kind(NotificationKind::X)` to `.severity(Severity::X)` and the field
   `kind` to `severity`; the variants are unchanged, and `WindowNotification` still defaults
   to `Info`.
+- `CheckboxControl`, `SwitchControl`, `ToggleChipControl` and the latched `ButtonControl`
+  (`ButtonBuilder::toggled`) are replaced by one `ToggleControl` (#228); there are no
+  deprecated aliases. `ButtonControl` is a plain push button: `toggled`, `set_toggled`,
+  `ButtonAction::Toggle` and its `ToggleEvent` are gone. Old to new:
+  `CheckboxControl::new()` → `ToggleControl::new(ToggleStyle::CHECKBOX)`,
+  `SwitchControl::new()` → `ToggleControl::new(ToggleStyle::SWITCH)`,
+  `ToggleChipControl::new().variant(v)` → `ToggleControl::new(ToggleStyle { on_variant: v,
+  ..ToggleStyle::CHIP })`, `ButtonControl::new().variant(v).small().toggled(on)` →
+  `ToggleControl::new(ToggleStyle { on_variant: v, size: Some(ControlSize::Small),
+  ..ToggleStyle::LATCHED }).checked(on)`, `set_toggled(on)` → `set_checked(on)`,
+  `toggled()` → `checked()`. Every call: [docs/guides/toggle-control-migration.md](docs/guides/toggle-control-migration.md).
+- `Accordion` and `ExpandingList` are replaced by `Disclosure` (#229); there are no deprecated
+  aliases. `AccordionOptions` → `DisclosureStyle`, `AccordionVariant` → `DisclosureVariant`,
+  `AccordionChange` and `ExpandingListChange` → `DisclosureChange`, `set_options` →
+  `set_style`, `ExpandingList::set_focusable` → `update_style`. Every old call and its
+  replacement: [docs/guides/disclosure-migration.md](docs/guides/disclosure-migration.md).
 
 - `Tabs`, `TabsControl` and the index-based `SegmentedControl` API are replaced by the one
   `SegmentedControl` (#235); there are no deprecated aliases. `ChipGroup` is multi-select
@@ -247,6 +303,7 @@ Catalogue 1.0.0 snapshot `3b5ae0c8b27d9e56` introduces descriptors and a schema 
 Catalogue 1.1.0 snapshot `135f06ec7e53a9cb` adds invalid text-input and select states.
 Catalogue 1.2.0 snapshot `9cfca66b723596b0` adds crate-owned views and controls, plus more properties and events on existing components (including the Spotlight command bar, picker, input-wrapper and event-timeline kinds, and PropertyGrid editing options).
 Catalogue 1.3.0 snapshot `f02fd1904da6e29f` adds the `sheet` kind, PropertyGrid and Stack `animate-layout`, and ActionIcon `toggled` and `tooltip`.
+Catalogue 1.4.0 snapshot `22c2039e50e7f7bf` adds the toast `severity` property.
 Catalogue 1.4.0 snapshot `76541662a452565a` adds the DopeSheet `right-click-cycles-interp` property.
 Catalogue 1.4.0 snapshot `0edb361650440556` adds musical timing to tracks, dope sheets and curve editors.
 Catalogue 1.4.0 snapshot `32f852d2b157035f` adds the `calendar` kind.

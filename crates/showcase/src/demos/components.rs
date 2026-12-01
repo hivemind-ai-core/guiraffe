@@ -29,14 +29,14 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "Accordion",
             summary: "Disclosure panels with configurable surfaces and chevrons.",
-            covers: &["Accordion"],
+            covers: &["Disclosure"],
             demo: accordion,
         },
         Entry {
             krate: "components",
             name: "ExpandingList",
             summary: "Elevated cards open in place with spring motion.",
-            covers: &["ExpandingList"],
+            covers: &["Disclosure"],
             demo: expanding_list,
         },
         Entry {
@@ -120,7 +120,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "Panel controls",
             summary: "Workstation panels on the bus: grid resolution cycle, icon and latched buttons, M / S / R toggle chips, a vertical fader, meters that fill their container.",
-            covers: &["ToggleChipControl", "CycleControl"],
+            covers: &["ToggleControl", "CycleControl"],
             demo: panel_controls,
         },
         Entry {
@@ -708,11 +708,20 @@ impl gpui_kit::Render for PanelDemo {
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
     use gpui_kit::component::IconName;
     use guiraffe_components::controls::{
-        ButtonControl, ButtonVariant, CycleControl, CycleOption, SliderControl, ToggleChipControl,
+        ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, SliderControl,
+        ToggleControl, ToggleStyle,
     };
     let button = |b: guiraffe_components::controls::ButtonBuilder,
                   window: &mut Window,
                   cx: &mut App| { AnyView::from(b.small().build(window, cx)) };
+    let latched = |b: guiraffe_components::controls::ToggleBuilder,
+                   window: &mut Window,
+                   cx: &mut App| { AnyView::from(b.build(window, cx)) };
+    let record = ToggleStyle {
+        on_variant: ButtonVariant::Danger,
+        size: Some(ControlSize::Small),
+        ..ToggleStyle::LATCHED
+    };
     let transport = vec![
         CycleControl::new()
             .options(
@@ -735,19 +744,13 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
             window,
             cx,
         ),
-        button(
-            ButtonControl::new()
-                .label("Rec")
-                .variant(ButtonVariant::Danger)
-                .toggled(true),
+        latched(
+            ToggleControl::new(record).label("Rec").checked(true),
             window,
             cx,
         ),
-        button(
-            ButtonControl::new()
-                .label("Arm")
-                .variant(ButtonVariant::Danger)
-                .toggled(false),
+        latched(
+            ToggleControl::new(record).label("Arm").checked(false),
             window,
             cx,
         ),
@@ -769,13 +772,15 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
     ]
     .into_iter()
     .map(|(label, tooltip, on, variant)| {
-        ToggleChipControl::new()
-            .label(label)
-            .tooltip(tooltip)
-            .checked(on)
-            .variant(variant)
-            .build(window, cx)
-            .into()
+        ToggleControl::new(ToggleStyle {
+            on_variant: variant,
+            ..ToggleStyle::CHIP
+        })
+        .label(label)
+        .tooltip(tooltip)
+        .checked(on)
+        .build(window, cx)
+        .into()
     })
     .collect();
     let fader = SliderControl::new()
@@ -1107,9 +1112,9 @@ fn accordion(window: &mut Window, cx: &mut App) -> AnyView {
         ],
         |_, cx| {
             let control =
-                Accordion::new(disclosure_items(), AccordionOptions::default(), vec![0], cx);
+                Disclosure::new(disclosure_items(), DisclosureStyle::ACCORDION, vec![0], cx);
             let log = EventLog::new(cx);
-            EventLog::watch::<AccordionChange, _>(&log, &control, cx);
+            EventLog::watch::<DisclosureChange, _>(&log, &control, cx);
             (control, log)
         },
         |(control, _), v, cx| {
@@ -1117,9 +1122,9 @@ fn accordion(window: &mut Window, cx: &mut App) -> AnyView {
                 .pick(
                     0,
                     &[
-                        AccordionVariant::Contained,
-                        AccordionVariant::Separated,
-                        AccordionVariant::Filled,
+                        DisclosureVariant::Contained,
+                        DisclosureVariant::Separated,
+                        DisclosureVariant::Filled,
                     ],
                 )
                 .unwrap_or_default();
@@ -1127,12 +1132,13 @@ fn accordion(window: &mut Window, cx: &mut App) -> AnyView {
                 .pick(1, &[ChevronPosition::End, ChevronPosition::Start])
                 .unwrap_or_default();
             control.update(cx, |control, cx| {
-                control.set_options(
-                    AccordionOptions {
+                control.set_style(
+                    DisclosureStyle {
                         variant,
                         chevron,
                         multiple: v.on(2),
                         focusable: Some(true),
+                        ..DisclosureStyle::ACCORDION
                     },
                     cx,
                 )
@@ -1154,13 +1160,23 @@ fn expanding_list(window: &mut Window, cx: &mut App) -> AnyView {
         "ExpandingList",
         &[Knob::toggle("Keyboard navigation")],
         |_, cx| {
-            let control = ExpandingList::new(disclosure_items(), px(72.), cx);
+            let control = Disclosure::new(
+                disclosure_items(),
+                DisclosureStyle {
+                    body: BodyHeight::Reserved(72.),
+                    ..DisclosureStyle::EXPANDING_LIST
+                },
+                Vec::new(),
+                cx,
+            );
             let log = EventLog::new(cx);
-            EventLog::watch::<ExpandingListChange, _>(&log, &control, cx);
+            EventLog::watch::<DisclosureChange, _>(&log, &control, cx);
             (control, log)
         },
         |(control, _), v, cx| {
-            control.update(cx, |control, cx| control.set_focusable(Some(v.on(0)), cx));
+            control.update(cx, |control, cx| {
+                control.update_style(|style| style.focusable = Some(v.on(0)), cx)
+            });
         },
         |(control, log), _, _, _| {
             column([

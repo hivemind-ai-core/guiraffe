@@ -490,7 +490,7 @@ pub fn register(r: &mut Registry) {
     r.register(
         ACTIVITY_TIMELINE.0.id,
         widget(&ACTIVITY_TIMELINE.1, |n, _, _, _| {
-            use guiraffe_components::{Timeline, TimelineItem};
+            use guiraffe_components::{ProgressRail, ProgressRailStyle, RailItem};
             let values = n.prop(n.prop_index("items"));
             let title = ["title".into()];
             let description = ["description".into()];
@@ -498,7 +498,7 @@ pub fn register(r: &mut Registry) {
             let bullet = ["bullet".into()];
             let items = (0..values.list_len().unwrap_or_default()).filter_map(|index| {
                 let value = values.list_get(index)?;
-                let mut item = TimelineItem::new(value.field(&title).as_str()?.to_owned());
+                let mut item = RailItem::new(value.field(&title).as_str()?.to_owned());
                 if let Some(description) = value.field(&description).as_str() {
                     item = item.description(description.to_owned());
                 }
@@ -514,19 +514,23 @@ pub fn register(r: &mut Registry) {
                 .num(n.prop_index("active"))
                 .unwrap_or_default()
                 .clamp(0., f64::from(u32::MAX)) as usize;
-            let mut timeline = Timeline::new(items).active(active);
+            let mut timeline = ProgressRail::new(ProgressRailStyle::TIMELINE, items).active(active);
             if let Some(color) = n.color(n.prop_index("color")) {
                 timeline = timeline.color(color);
             }
             if let Some(size) = n.size(n.prop_index("size")) {
                 timeline = timeline.size(size);
             }
-            if let Some(diameter) = n.num(n.prop_index("bullet-size")) {
-                timeline = timeline.bullet_size(diameter.clamp(1., f64::from(f32::MAX)) as f32);
-            }
-            if let Some(width) = n.num(n.prop_index("line-width")) {
-                timeline = timeline.line_width(width.clamp(1., f64::from(f32::MAX)) as f32);
-            }
+            let bullet_size = n.num(n.prop_index("bullet-size"));
+            let line_width = n.num(n.prop_index("line-width"));
+            timeline = timeline.update_style(|style| {
+                if let Some(diameter) = bullet_size {
+                    style.bullet_size = Some(diameter.clamp(1., f64::from(f32::MAX)) as f32);
+                }
+                if let Some(width) = line_width {
+                    style.line_width = Some(width.clamp(1., f64::from(f32::MAX)) as f32);
+                }
+            });
             timeline.into_any_element()
         }),
     );
@@ -594,19 +598,19 @@ pub fn register(r: &mut Registry) {
     r.register(
         STEPPER.0.id,
         widget(&STEPPER.1, |n, _, _, _| {
-            use guiraffe_components::{Step, Stepper};
+            use guiraffe_components::{ProgressRail, ProgressRailStyle, RailItem};
             let values = n.prop(n.prop_index("steps"));
             let label = ["label".into()];
             let description = ["description".into()];
             let icon = ["icon".into()];
             let steps = (0..values.list_len().unwrap_or_default()).filter_map(|index| {
                 let entry = values.list_get(index)?;
-                let mut step = Step::new(entry.field(&label).as_str()?.to_owned());
+                let mut step = RailItem::new(entry.field(&label).as_str()?.to_owned());
                 if let Some(description) = entry.field(&description).as_str() {
                     step = step.description(description.to_owned());
                 }
                 if let Some(icon) = entry.field(&icon).as_str() {
-                    step = step.icon(gpui_kit::component::Icon::default().path(icon.to_owned()));
+                    step = step.bullet(gpui_kit::component::Icon::default().path(icon.to_owned()));
                 }
                 Some(step)
             });
@@ -614,7 +618,7 @@ pub fn register(r: &mut Registry) {
                 .num(n.prop_index("active"))
                 .unwrap_or_default()
                 .clamp(0., f64::from(u32::MAX)) as usize;
-            let mut stepper = Stepper::new(steps).active(active);
+            let mut stepper = ProgressRail::new(ProgressRailStyle::STEPPER, steps).active(active);
             if let Some(size) = n.size(n.prop_index("size")) {
                 stepper = stepper.size(size);
             }
@@ -622,10 +626,10 @@ pub fn register(r: &mut Registry) {
                 stepper = stepper.color(color);
             }
             if let Some(focusable) = n.prop(n.prop_index("focusable")).as_bool() {
-                stepper = stepper.focusable(focusable);
+                stepper = stepper.update_style(|style| style.focusable = Some(focusable));
             }
             if let Some(handler) = n.handler(n.event_index("step-click")) {
-                stepper = stepper.on_step_click(move |index, _, window, cx| {
+                stepper = stepper.on_item_click(move |index, _, window, cx| {
                     handler(crate::Value::Num(index as f64), window, cx);
                 });
             }

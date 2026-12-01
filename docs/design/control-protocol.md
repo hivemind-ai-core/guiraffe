@@ -255,7 +255,7 @@ eight allocates nothing and has a 8,000 instruction ceiling (6,407 measured).
 ## Adopted controls (item 10)
 
 `guiraffe_components::controls` holds opt-in control entities: `ButtonControl`,
-`CheckboxControl`, `SwitchControl`, `SliderControl`, `TextInputControl`,
+`ToggleControl` (checkbox, switch, chip or latched button by `ToggleStyle`), `SliderControl`, `TextInputControl`,
 `SelectControl`, `TabsControl` and `MenuControl`. The kit builders stay
 untouched and remain the default for a control with no id or binding, so an
 unbound kit control costs what it did in 0.2.
@@ -311,11 +311,11 @@ guiraffe-components drives each control by pointer or keys and over the bus,
 and checks identical events, snapshots and kit state.
 
 Workstation panels (0.3.1, #143 and #144): `ButtonControl` takes `icon`,
-`tooltip` (the accessible name of an icon-only button), `small`/`xsmall` and
-`toggled(bool)`. A latched button's click is `toggle` (also `set_value`), and it
-emits `ToggleEvent` with a window-free, non-emitting `set_toggled`; a plain
-button stays `activate`. `ToggleChipControl` is a compact toggle drawn as a
-small button for M / S / R chips. `SliderControl::vertical()` and `.length(px)`
+`tooltip` (the accessible name of an icon-only button) and `small`/`xsmall`; it
+is `activate` only. A latched button is a `ToggleControl` with
+`ToggleStyle::LATCHED`: its click is `toggle` (also `set_value`), and it emits
+`ToggleEvent` with a window-free, non-emitting `set_checked`. M / S / R chips are
+`ToggleStyle::CHIP` (#228). `SliderControl::vertical()` and `.length(px)`
 make a fader. `MeterOptions::fill()` makes a `Meter` or `MeterBank` take its
 parent's length along the bar, as pure layout.
 

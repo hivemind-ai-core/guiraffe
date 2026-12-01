@@ -315,10 +315,10 @@ pub fn field<'a>(value: &'a Value, name: &'static str) -> Option<&'a Value> {
 // ---- Bound control entities (`guiraffe_components::controls`) ---------------------------
 
 use guiraffe_components::controls::{
-    ButtonBuilder, ButtonControl, ButtonEvent, CheckboxBuilder, CheckboxControl, KnobBuilder,
-    KnobControl, NumberFieldBuilder, NumberFieldControl, ParamEvent, SelectBuilder, SelectControl,
-    SelectValue, SelectedValue, SliderBuilder, SliderControl, SliderControlEvent, SwitchBuilder,
-    SwitchControl, TextInputBuilder, TextInputControl, TextInputEvent, ToggleEvent,
+    ButtonBuilder, ButtonControl, ButtonEvent, KnobBuilder, KnobControl, NumberFieldBuilder,
+    NumberFieldControl, ParamEvent, SelectBuilder, SelectControl, SelectValue, SelectedValue,
+    SliderBuilder, SliderControl, SliderControlEvent, TextInputBuilder, TextInputControl,
+    TextInputEvent, ToggleBuilder, ToggleControl, ToggleEvent, ToggleStyle,
 };
 use guiraffe_core::protocol::Source;
 
@@ -371,8 +371,17 @@ macro_rules! control_entity {
     };
 }
 control_entity!(ButtonControl, ButtonBuilder);
-control_entity!(CheckboxControl, CheckboxBuilder);
-control_entity!(SwitchControl, SwitchBuilder);
+
+/// `ui!` starts a toggle as a checkbox; `.style(ToggleStyle::SWITCH)` picks another look.
+impl ControlEntity for ToggleControl {
+    type Builder = ToggleBuilder;
+    fn builder() -> ToggleBuilder {
+        ToggleControl::new(ToggleStyle::CHECKBOX)
+    }
+    fn build(builder: ToggleBuilder, window: &mut Window, cx: &mut App) -> gpui_kit::Entity<Self> {
+        builder.build(window, cx)
+    }
+}
 control_entity!(SliderControl, SliderBuilder);
 
 impl ControlEntity for TextInputControl {
@@ -473,8 +482,7 @@ macro_rules! toggle_binding {
         }
     };
 }
-toggle_binding!(CheckboxControl);
-toggle_binding!(SwitchControl);
+toggle_binding!(ToggleControl);
 
 impl ControlBinding for SliderControl {
     type Value = f32;
