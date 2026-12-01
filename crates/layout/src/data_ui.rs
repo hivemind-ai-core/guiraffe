@@ -4,8 +4,8 @@ use gpui_kit::{App, IntoElement, px};
 use guiraffe_core::widget_catalog::{WidgetNode, WidgetRegistration, WidgetRegistry};
 
 use crate::{
-    Align, AspectRatio, Center, Container, Divider, DividerOrientation, Flex, FlexDirection,
-    Justify, LabelPosition, ScrollArea, SimpleGrid, Space, widget_specs,
+    Align, AspectRatio, Center, Container, Divider, Flex, FlexDirection, Justify, LabelPosition,
+    Orientation, ScrollArea, SimpleGrid, Space, widget_specs,
 };
 
 pub(crate) fn register(cx: &mut App) {
@@ -89,7 +89,7 @@ pub(crate) fn register(cx: &mut App) {
                 spec: &widget_specs::SPLITTER,
                 schema: guiraffe_core::widget_schema!(&widget_specs::SPLITTER),
                 render: |node, children, window, cx| {
-                    use crate::{Splitter, SplitterAxis, SplitterState};
+                    use crate::{Orientation, Splitter, SplitterState};
                     use guiraffe_core::widget_value::Value;
 
                     let state = window
@@ -97,10 +97,10 @@ pub(crate) fn register(cx: &mut App) {
                         .read(cx)
                         .clone();
                     let mut splitter = Splitter::new(&state)
-                        .axis(if node.prop(0).as_str() == Some("vertical") {
-                            SplitterAxis::Vertical
+                        .orientation(if node.prop(0).as_str() == Some("vertical") {
+                            Orientation::Vertical
                         } else {
-                            SplitterAxis::Horizontal
+                            Orientation::Horizontal
                         })
                         .panes(children);
                     let size = |value: &Value| {
@@ -435,8 +435,8 @@ fn flex(node: &dyn WidgetNode) -> Flex {
 
 fn divider(node: &dyn WidgetNode) -> Divider {
     let orientation = match node.prop(0).as_str() {
-        Some("vertical") => DividerOrientation::Vertical,
-        _ => DividerOrientation::Horizontal,
+        Some("vertical") => Orientation::Vertical,
+        _ => Orientation::Horizontal,
     };
     let position = match node.prop(2).as_str() {
         Some("start") => LabelPosition::Start,

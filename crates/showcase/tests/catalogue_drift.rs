@@ -1032,30 +1032,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
     ),
     (
-        "components::OverflowToolbar",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
-    ),
-    (
-        "components::OverflowToolbar::item",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
-    ),
-    (
-        "components::OverflowToolbar::items",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
-    ),
-    (
-        "components::OverflowToolbar::new",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
-    ),
-    (
-        "components::OverflowToolbar::size",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
-    ),
-    (
-        "components::OverflowToolbar::spacing",
-        "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
-    ),
-    (
         "components::fn more_button",
         "Overflow toolbar row for Rust hosts: items are host elements and callbacks or bus control ids.",
     ),

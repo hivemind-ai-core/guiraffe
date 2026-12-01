@@ -15,6 +15,7 @@ pub mod context;
 pub mod control;
 pub mod focus_policy;
 pub mod menu_section;
+pub mod orientation;
 pub mod palette;
 pub mod severity;
 pub mod text_menu;
@@ -42,6 +43,7 @@ pub use kit_bridge::{KitColors, kit_size};
 pub use menu_section::{
     MenuSectionAlign, MenuSectionId, MenuSectionStyle, RegisterMenuSection, set_menu_section_styles,
 };
+pub use orientation::Orientation;
 pub use palette::{ColorName, Shade};
 pub use severity::Severity;
 pub use state::{Contrast, DragPreviewColors, StateColors, StateKind, contrast_checks};
