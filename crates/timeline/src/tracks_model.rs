@@ -375,6 +375,8 @@ impl TracksModel {
                 Some(TracksChange::TrackResized { track, height })
             }
             TracksAction::MoveClip { clip, start } => {
+                // Never earlier than the time floor (a clip already before it stays put).
+                let start = start.max(self.time_floor().min(self.clip(clip)?.start));
                 let next = self.row_by_id(clip.track)?.track.moved(clip.clip, start)?;
                 self.set_clip(clip, next, ClipEdit::Move)
             }
@@ -401,6 +403,24 @@ impl TracksModel {
                 })
             }
         }
+    }
+
+    /// The earliest time a clip move may reach: the minimum time, and never before 0.
+    pub fn time_floor(&self) -> f64 {
+        self.min_time.unwrap_or(0.0).max(0.0)
+    }
+
+    /// The lowest shift that keeps `clips` at or after [`TracksModel::time_floor`]: the
+    /// earliest clip lands on the floor (0 when it already starts before it). Missing clips
+    /// are ignored.
+    pub fn min_shift(&self, clips: &[ClipRef]) -> f64 {
+        let floor = self.time_floor();
+        clips
+            .iter()
+            .filter_map(|at| self.clip(*at))
+            .map(|c| (floor - c.start).min(0.0))
+            .fold(f64::NEG_INFINITY, f64::max)
+            .min(0.0)
     }
 
     /// Plan moving (or with `copy`, copying) `clips` by `rows` display rows and `dt`
@@ -437,6 +457,8 @@ impl TracksModel {
         if clips.is_empty() || !dt.is_finite() {
             return None;
         }
+        // Clamped so the earliest clip stops at the time floor, keeping offsets.
+        let dt = dt.max(self.min_shift(clips));
         for &from in clips {
             let source = self.index_of(from.track)?;
             let row = source
@@ -504,6 +526,9 @@ impl TracksModel {
         if !self.plan_transfer(clips, rows, dt, copy, &mut plan) {
             return None;
         }
+        if rows == 0 && !copy {
+            return self.shift_in_place(&plan);
+        }
         if !copy {
             for t in &plan {
                 self.row_mut(t.from.track)?.track.remove(t.from.clip)?;
@@ -529,6 +554,33 @@ impl TracksModel {
         Some(TracksChange::ClipsTransferred {
             clips: moved.into(),
             copy,
+        })
+    }
+
+    /// A same-row group move: every clip keeps its id (`to == from`), its track is resorted.
+    fn shift_in_place(&mut self, plan: &[TransferTarget]) -> Option<TracksChange> {
+        if plan.iter().all(|t| self.clip(t.from).is_some_and(|c| c.start == t.span.start)) {
+            return None;
+        }
+        for t in plan {
+            self.row_mut(t.track)?.track.place(t.from.clip, t.span.start);
+        }
+        // `plan` is sorted by row: resort each touched track once.
+        for (i, t) in plan.iter().enumerate() {
+            if i == 0 || plan[i - 1].row != t.row {
+                self.row_mut(t.track)?.track.resort();
+            }
+        }
+        Some(TracksChange::ClipsTransferred {
+            clips: plan
+                .iter()
+                .map(|t| ClipTransfer {
+                    from: t.from,
+                    to: t.from,
+                    span: t.span,
+                })
+                .collect(),
+            copy: false,
         })
     }
 
@@ -670,8 +722,11 @@ pub enum TracksAction {
     /// its row offset and its timing relative to the others, and gets a new id on its target
     /// track. All or nothing (see [`TracksModel::plan_transfer`]): a set where any clip would
     /// leave the rows or overlap a clip that stays is refused whole. The new clips become the
-    /// selection, the first listed clip's copy the primary. One clip moved by 0 rows without
-    /// `copy` is a [`TracksAction::MoveClip`] (clamped by its neighbours).
+    /// selection, the first listed clip's copy the primary. A move by 0 rows without `copy`
+    /// is a move in place: every clip keeps its id (`to == from`) and the selection stays;
+    /// one such clip is a [`TracksAction::MoveClip`] (clamped by its neighbours). `dt` is
+    /// clamped so the earliest clip stops at [`TracksModel::time_floor`] (0, or the minimum
+    /// time), keeping offsets.
     TransferClips {
         clips: Arc<[ClipRef]>,
         rows: isize,
@@ -1479,6 +1534,46 @@ mod tests {
             [4.0, 8.0]
         );
         assert!(m.apply(xfer(&a, 0, 4.0, false)).is_some());
+    }
+
+    #[test]
+    fn a_same_row_group_move_keeps_ids_and_the_selection() {
+        let mut m = four();
+        let set = [ClipRef::new(1, 1), ClipRef::new(2, 1)];
+        m.replace_selection(set);
+        let Some(TracksChange::ClipsTransferred { clips, copy: false }) =
+            m.apply(xfer(&set, 0, 1.5, false))
+        else {
+            panic!("the move applies");
+        };
+        assert!(clips.iter().all(|c| c.from == c.to), "ids kept: {clips:?}");
+        assert_eq!(m.clip(set[0]).map(|c| c.start), Some(1.5));
+        assert_eq!(m.clip(set[1]).map(|c| c.start), Some(3.5));
+        assert!(m.is_selected(set[0]) && m.is_selected(set[1]));
+        // Clips that land where a moving neighbour was are fine.
+        let a = [ClipRef::new(1, 1), ClipRef::new(1, 2)];
+        assert!(m.apply(xfer(&a, 0, 4.0, false)).is_some());
+        assert!(m.rows().iter().all(|r| r.track.is_valid()));
+    }
+
+    #[test]
+    fn moves_clamp_at_the_time_floor_keeping_offsets() {
+        let mut m = four();
+        // A's 0..1 and B's 2..3 dragged 5 s earlier: the earliest stops at 0, B keeps +2 s.
+        let set = [ClipRef::new(2, 1), ClipRef::new(1, 1)];
+        assert!(m.apply(xfer(&set, 1, -5.0, false)).is_some());
+        let starts: Vec<_> = (1..3)
+            .map(|i| m.rows()[i].track.clips().iter().map(|c| c.start).collect::<Vec<_>>())
+            .collect();
+        assert_eq!(starts, [vec![0.0], vec![2.0]]);
+        // A single clip and a transfer stop at the minimum time when one is set.
+        m.min_time = Some(0.5);
+        let d = ClipRef::new(4, 1);
+        assert!(m.apply(TracksAction::MoveClip { clip: d, start: -3.0 }).is_some());
+        assert_eq!(m.clip(d).map(|c| c.start), Some(0.5));
+        let mut plan = Vec::new();
+        assert!(m.plan_transfer(&[d], -1, -9.0, true, &mut plan));
+        assert_eq!(plan[0].span.start, 0.5);
     }
 
     #[test]

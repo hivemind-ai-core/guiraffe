@@ -85,7 +85,9 @@ pub enum TracksEvent {
     },
     /// Clips were dragged onto other tracks or times as one edit (or copied, with Alt or
     /// Ctrl held), see [`TracksView::set_cross_track_drag`]: each clip's original and new
-    /// key and span. The new clips are now the selection. One change, one undo step.
+    /// key and span. One change, one undo step. A move along the clips' own rows (no copy)
+    /// keeps every id (`to == from`) and the selection; otherwise the clips get new ids and
+    /// the new clips become the selection.
     ClipsTransferred {
         clips: Arc<[ClipTransfer]>,
         copy: bool,
@@ -804,8 +806,10 @@ impl TracksView {
             *event_source = source;
         }
         cx.emit(event);
-        // A transfer also moves the selection onto the new clips.
-        if let TracksChange::ClipsTransferred { .. } = change {
+        // A transfer to new ids also moves the selection onto the new clips.
+        if let TracksChange::ClipsTransferred { clips, .. } = &change
+            && clips.iter().any(|c| c.from != c.to)
+        {
             let model = self.store.state(cx);
             let selected = model.selection;
             let clips: Arc<[ClipRef]> = model.selected_clips().collect();
@@ -1404,6 +1408,20 @@ impl TracksView {
     /// that puts any carried clip's start or end on a host target within reach, else the
     /// grabbed clip's start on the grid. Returns the grabbed clip's snapped start.
     fn snap_move(&mut self, grabbed: ClipRef, raw: f64, cx: &App) -> f64 {
+        // Clamp at the time floor first (the group's earliest clip stops there), snap, then
+        // clamp again so a snap never pulls the group back past it.
+        let one = [grabbed];
+        let model = self.model(cx);
+        let set = self.drag_set.as_deref().unwrap_or(&one);
+        let floor = model
+            .clip(grabbed)
+            .map_or(f64::NEG_INFINITY, |c| c.start + model.min_shift(set));
+        let raw = raw.max(floor);
+        let start = self.snap_move_unclamped(grabbed, raw, cx);
+        start.max(floor)
+    }
+
+    fn snap_move_unclamped(&mut self, grabbed: ClipRef, raw: f64, cx: &App) -> f64 {
         if self.bypassing {
             self.drag_snap = Some(Snapped {
                 value: raw,
