@@ -9,7 +9,7 @@ use gpui_kit::{
     TestAppContext, VisualTestContext, Window, div, px, size, test::TestWindowExt,
 };
 use guiraffe_components::{
-    OverflowToolbar, ToolbarItem,
+    Strip, StripItem,
     controls::{ButtonControl, ButtonEvent},
     overflow::more_button_id,
     segmented::{
@@ -323,13 +323,13 @@ struct Bar {
 
 impl Render for Bar {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let items: Vec<ToolbarItem> = self
+        let items: Vec<StripItem> = self
             .buttons
             .iter()
             .zip(TOOLS)
             .enumerate()
             .map(|(i, ((b, id), label))| {
-                let item = ToolbarItem::new(label, b.clone());
+                let item = StripItem::new(label, b.clone());
                 if i < 5 {
                     item.control(*id)
                 } else {
@@ -341,7 +341,7 @@ impl Render for Bar {
         div()
             .size_full()
             .p(px(8.))
-            .child(OverflowToolbar::new("piano-toolbar").items(items))
+            .child(Strip::new("piano-toolbar").overflow(true).items(items))
     }
 }
 

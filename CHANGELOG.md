@@ -17,6 +17,15 @@
   mask or opacity); `Path::<Pixels>::translated` moves a built path without tessellating it again.
 - `guiraffe_geometry::{WorldPoint, WorldRect, PxRect, ViewTransform}`: the world coordinates and
   view transform every surface consumes (docs/design/blocks/viewport-axes.md).
+- Orientation-generic base controls (#248). `Strip` (`guiraffe_components::strip`): a row,
+  column or ring of arbitrary controls (`StripItem`s), with spacing, cross-axis `StripAlign`,
+  optional overflow into a "…" menu (`.overflow(true)`, rows and columns, the `OverflowRow`
+  machinery) and keyboard stepping that follows the layout: Left/Right in a row, Up/Down in a
+  column, either pair around a `Ring` (wrapping on a full ring), Home/End to the ends, for
+  items given a `StripItem::focus` handle. `StripLayout::{Line(Orientation), Ring(Ring)}`;
+  pure logic in `strip_step` and `ring_offsets`. `RangeSlider::set_orientation` (vertical:
+  bottom to top, Up/Down keys) and `ChipGroup::set_orientation` (vertical: one column).
+  One shared `guiraffe_core::Orientation` (default `Horizontal`) for every orientable control.
 
 - `guiraffe_layout::Layers` (#225): an underlay, the content and an overlay stacked in the same
   bounds, driven by a `LayersState`. `set_active_layer(slot, window, cx)` picks the layer that takes
@@ -225,6 +234,16 @@
   `ui/controls/knob.rs`, the `unregister` before `make` in `bridged`, `LivePads` and
   `free` in `ui/controls/xy_pad.rs`), and give the pad its bus path back (add
   `.derived_axes(false)` to bind it as a whole).
+- Orientation (#248), migration:
+  - `OverflowToolbar` and `ToolbarItem` are gone: use `Strip::new(id).overflow(true)` with
+    `StripItem` (same `label`/`icon`/`disabled`/`control`/`on_activate`; add `.focus(handle)` for
+    arrow keys). A strip without `.overflow(true)` lays out every item.
+  - `guiraffe_layout::DividerOrientation` and `SplitterAxis` are replaced by
+    `guiraffe_layout::Orientation` (= `guiraffe_core::Orientation`, same variant names), and
+    `Splitter::axis(..)` is `Splitter::orientation(..)`.
+  - `guiraffe_components::Orientation` is now `guiraffe_core::Orientation` (re-exported, same
+    variants); its `Default` is `Horizontal` (meters still default to vertical in
+    `MeterOptions`).
 
 - One meter component (#234): `Meter` is removed, with no alias; a single meter is a
   `MeterBank` of one. `Meter::new(options, cx)` becomes `MeterBank::new(1, options, cx)`,

@@ -42,6 +42,7 @@ pub mod speed_dial;
 pub mod spoiler;
 pub mod step_grid;
 pub mod step_model;
+pub mod strip;
 mod style;
 pub mod typography;
 
@@ -66,9 +67,7 @@ pub use meter::{
     scale_marks,
 };
 pub use misc::{Blockquote, Indicator, IndicatorPosition, Pill};
-pub use overflow::{
-    OverflowRow, OverflowSplit, OverflowState, OverflowToolbar, ToolbarItem, overflow_split,
-};
+pub use overflow::{OverflowRow, OverflowSplit, OverflowState, overflow_split};
 pub use paper::{Card, CardSection, Paper};
 pub use progress_rail::{
     ActiveLook, ProgressRail, ProgressRailStyle, RailBullet, RailItem, RailState,
@@ -85,6 +84,9 @@ pub use spoiler::Spoiler;
 pub use step_grid::{
     LevelStyle, RowId, StepCell, StepCellColors, StepGrid, StepGridEvent, StepGridOptions,
     StepPlayheadFeed, StepRow, StepRowHeader,
+};
+pub use strip::{
+    Ring, Strip, StripAlign, StripItem, StripKey, StripLayout, ring_offsets, strip_step,
 };
 pub use typography::{Text, Title};
 
