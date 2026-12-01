@@ -1,5 +1,13 @@
 # Block: compositing (#241)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+
+| Item | Status |
+|---|---|
+| `Layers`, `LayersState`, `LayerRouting`, `LayerSlot`, `layer_view` | EXISTS (#225) |
+| `region`, `PaintView`, `Painter`, `paint_view`, `Fused`, `Decorate`, `Decorated` | IN PROGRESS (`danielytics/blk-compose`) |
+| `Layers` built on `Decorate` | PLANNED (after both land) |
+
 Custom controls must not pay for each other's redraws. Four blocks in `guiraffe-layout`
 (`src/compose/`), all built on gpui-fast's cached views and splice (`fast/splice.rs`,
 `fast/patch.rs`, `fast/retained.rs`); none needs a GPUI change.
@@ -10,7 +18,7 @@ Custom controls must not pay for each other's redraws. Four blocks in `guiraffe-
 | something that changes often at a fixed size (playhead, meter, readout, scrolling waveform) | `PaintView` + `paint_view` | one paint call; no render of anything else, no new layout node |
 | many small items in many hosts (meters in mixer strips, LEDs in track rows, clip badges) | `Fused` | one view painting N items; hosts not rendered |
 | a decoration on any element (selection wash, drop target, grid under a roll, focus ring) | `.with_overlay(..)` / `.with_underlay(..)` | no wrapper box, no state entity; drawn at the element's bounds |
-| several full-size layers with a switch for which takes input | `Layers` (#225, unchanged) | as `region` per layer |
+| several independent full-size views with a switch for which takes input | `Layers` (#225): `region` views + `Decorate` + input routing | as `region` per layer |
 
 ## API
 
@@ -97,7 +105,12 @@ impl Decorated {
   playhead and rubber band in a `PaintView` overlay so moving them never touches its buckets.
 - **Gestures (#238)**: attach gestures to the decorated child or to an `overlay_input(true)`
   overlay; a `PaintView`'s painter gets `bounds()` for hit tests.
-- **Layers (#225)**: unchanged. `layer_view(&v)` is now `region(&v).absolute().inset_0().size_full()`.
+- **Layers (#225)**: a composition, not a second overlay mechanism. **Rule:** `Decorate`
+  (`with_overlay`/`with_underlay` on any element, input passes through by default) is the
+  overlay primitive; use it for anything drawn over or under one element. `Layers` is
+  `region()` views stacked with `Decorate`, adding only input routing between independent
+  views (`set_active_layer`). `layer_view(&v)` is `region(&v).absolute().inset_0().size_full()`.
+  Once both are on main, `Layers` is re-implemented on `Decorate` (PLANNED).
 
 ## Example: a mixer strip and a piano roll
 
