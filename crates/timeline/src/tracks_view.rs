@@ -15,11 +15,11 @@ use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use gpui_kit::{
     AnyElement, App, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable,
-    Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement,
-    Pixels, Render, Role, ScrollEvent, SharedString, Styled, TestSupportExt, WeakEntity, Window,
-    canvas, div, prelude::*, px,
+    Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render,
+    Role, ScrollEvent, SharedString, Styled, TestSupportExt, WeakEntity, Window, canvas, div,
+    prelude::*, px,
 };
-use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers, Press};
 use guiraffe_core::{
     GuiraffeTheme, ModifiersExt, StateKind, Variant, focus_ring,
     protocol::{
@@ -197,41 +197,38 @@ pub type DropFilter = Rc<dyn Fn(&ClipDrop, &App) -> bool>;
 /// each paint during the drag, so keep it cheap.
 pub type GhostStyle = Rc<dyn Fn(&ClipDrop, &App) -> Option<SelectionStyle>>;
 
-/// First refusal on pointer events inside a clip: the interaction counterpart of
-/// [`ClipPainter`], set with [`TracksView::set_clip_content_handler`].
+/// First refusal on pointer input inside a clip: the interaction counterpart of
+/// [`ClipPainter`], set with [`TracksView::set_clip_content_handler`]. It hears the view's
+/// gesture ([`GestureStep`], positions local to the clip's top-left corner, as
+/// [`ClipPointer::local`]) and hover moves.
 ///
-/// Each method returns whether it consumed the event. A consumed press starts no move, trim,
-/// selection or marquee; the handler edits through its own store actions. After a consumed
-/// left press, every move over the body and the release (even outside the body) go to the
-/// handler until the button comes up, whatever it returns. Without a capture, moves and
-/// releases over a clip are offered while the view has no gesture of its own; a consumed
-/// hover clears the view's move/trim cursor.
+/// [`ClipContentHandler::step`] is offered each press over a clip ([`GestureStep::Press`],
+/// left or right button) and returns whether it consumed it. A consumed press starts no
+/// move, trim, selection or marquee; the handler edits through its own store actions. After
+/// a consumed left press, every later step of that gesture (`Begin`, `Update`, `End`,
+/// `Click`, or `Cancel` on Escape or a lost release) goes to the handler, even outside the
+/// body, whatever it returns. A consumed right press suppresses the clip's selection and
+/// [`TracksEvent::ContextMenu`]. [`ClipContentHandler::hover`] is offered moves with no
+/// button down while the view has no gesture of its own; a consumed hover clears the view's
+/// move/trim cursor.
 ///
 /// The view keeps priority on a row's bottom resize edge and on trimmable clip edges
 /// ([`EDGE_GRAB`] pixels, capped at a third of the clip's width). Rows drawn at overview
-/// density (no painted content) are not offered. A consumed right press suppresses the
-/// clip's selection and [`TracksEvent::ContextMenu`].
+/// density (no painted content) are not offered.
 pub trait ClipContentHandler: 'static {
-    fn mouse_down(
+    /// A gesture step over (or captured by) a clip; see the trait docs.
+    fn step(
         &self,
         at: &ClipPointer,
-        event: &MouseDownEvent,
+        step: &GestureStep<()>,
         window: &mut Window,
         cx: &mut App,
     ) -> bool;
-    fn mouse_move(
+    /// The pointer moved over a clip with no button down.
+    fn hover(
         &self,
         _at: &ClipPointer,
-        _event: &MouseMoveEvent,
-        _window: &mut Window,
-        _cx: &mut App,
-    ) -> bool {
-        false
-    }
-    fn mouse_up(
-        &self,
-        _at: &ClipPointer,
-        _event: &MouseUpEvent,
+        _modifiers: Modifiers,
         _window: &mut Window,
         _cx: &mut App,
     ) -> bool {
@@ -1927,11 +1924,18 @@ impl TracksView {
     ) {
         let Some(entity) = view.upgrade() else { return };
         let offer = entity.read(cx).content_offer(e.position, cx);
-        if let Some((handler, at)) = offer
-            && handler.mouse_down(&at, e, window, cx)
-        {
-            window.prevent_default();
-            return;
+        if let Some((handler, at)) = offer {
+            let press = GestureStep::Press(Press {
+                item: None,
+                button: e.button,
+                position: e.position,
+                modifiers: e.modifiers.to_modifiers(),
+                click_count: e.click_count,
+            });
+            if handler.step(&at, &clip_step(&press, &at), window, cx) {
+                window.prevent_default();
+                return;
+            }
         }
         let this = entity.read(cx);
         let (x, y) = this.local(e.position);
@@ -2005,66 +2009,67 @@ impl TracksView {
         });
     }
 
-    /// One step of the left-button gesture. Clip content handlers take GPUI's pointer events
-    /// (their public contract), so each step is handed on as one, in window space.
+    /// One step of the left-button gesture (positions local to the body).
     fn step(view: &WeakEntity<Self>, step: GestureStep<()>, window: &mut Window, cx: &mut App) {
         let Some(entity) = view.upgrade() else { return };
         let origin = entity.read(cx).gestures.bounds().origin;
-        match step {
-            GestureStep::Press(p) => {
-                let e = MouseDownEvent {
-                    button: p.button,
-                    position: origin + p.position,
-                    modifiers: gpui_modifiers(&p.modifiers),
-                    click_count: p.click_count,
-                    first_mouse: false,
-                };
-                Self::mouse_down(view, &e, window, cx);
-            }
-            GestureStep::Begin(d) | GestureStep::Update(d) => {
-                let e = MouseMoveEvent {
-                    position: origin + d.position,
-                    pressed_button: Some(d.button),
-                    modifiers: gpui_modifiers(&d.modifiers),
-                };
-                Self::mouse_move(view, &e, window, cx);
-            }
+        match &step {
+            GestureStep::Press(p) => Self::pointer_press(
+                view,
+                &step,
+                origin + p.position,
+                p.modifiers,
+                p.click_count,
+                window,
+                cx,
+            ),
+            GestureStep::Begin(d) | GestureStep::Update(d) => Self::pointer_move(
+                view,
+                origin + d.position,
+                d.modifiers,
+                Some(&step),
+                window,
+                cx,
+            ),
             GestureStep::End(d) => {
-                let e = MouseUpEvent {
-                    button: d.button,
-                    position: origin + d.position,
-                    modifiers: gpui_modifiers(&d.modifiers),
-                    click_count: 1,
-                };
-                Self::mouse_up(view, &e, window, cx);
+                Self::pointer_release(view, &step, origin + d.position, window, cx)
             }
             GestureStep::Click(c) => {
-                let e = MouseUpEvent {
-                    button: c.button,
-                    position: origin + c.position,
-                    modifiers: gpui_modifiers(&c.modifiers),
-                    click_count: c.click_count,
-                };
-                Self::mouse_up(view, &e, window, cx);
+                Self::pointer_release(view, &step, origin + c.position, window, cx)
             }
             // Escape, or the release happened outside the window: drop everything.
-            GestureStep::Cancel(_) => entity.update(cx, |this, cx| {
-                this.capture = None;
-                this.cancel_drag();
-                this.bypassing = false;
-                cx.notify();
-            }),
+            GestureStep::Cancel(d) => {
+                let captured = entity.read(cx).captured_pointer(origin + d.position, cx);
+                if let Some((handler, at)) = captured {
+                    handler.step(&at, &clip_step(&step, &at), window, cx);
+                }
+                entity.update(cx, |this, cx| {
+                    this.capture = None;
+                    this.cancel_drag();
+                    this.bypassing = false;
+                    cx.notify();
+                })
+            }
             GestureStep::None => {}
         }
     }
 
-    fn mouse_down(view: &WeakEntity<Self>, e: &MouseDownEvent, window: &mut Window, cx: &mut App) {
+    /// A left press at `position` (window space).
+    fn pointer_press(
+        view: &WeakEntity<Self>,
+        step: &GestureStep<()>,
+        position: gpui_kit::Point<Pixels>,
+        modifiers: Modifiers,
+        click_count: usize,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         // Claim focus only for a clicked item in an explicitly opted-in editor.
         window.prevent_default();
         let Some(entity) = view.upgrade() else { return };
-        let offer = entity.read(cx).content_offer(e.position, cx);
+        let offer = entity.read(cx).content_offer(position, cx);
         if let Some((handler, at)) = offer
-            && handler.mouse_down(&at, e, window, cx)
+            && handler.step(&at, &clip_step(step, &at), window, cx)
         {
             entity.update(cx, |this, cx| {
                 this.cancel_drag();
@@ -2082,7 +2087,7 @@ impl TracksView {
             return;
         }
         let (select, focus) = entity.update(cx, |this, cx| {
-            let (x, y) = this.local(e.position);
+            let (x, y) = this.local(position);
             if y < 0.0 {
                 return (None, false);
             }
@@ -2097,8 +2102,8 @@ impl TracksView {
                 cx.notify();
                 return (None, false);
             }
-            this.bypassing = this.snap.bypassed(&e.modifiers.to_modifiers());
-            let held = e.modifiers.to_modifiers();
+            this.bypassing = this.snap.bypassed(&modifiers);
+            let held = modifiers;
             let mode = this.select_modifiers.click_mode(&held);
             let additive = this.select_modifiers.box_mode(&held) != SelectMode::Replace;
             let row = this.layout.index_at(f64::from(content));
@@ -2121,7 +2126,7 @@ impl TracksView {
                     this.clicks.set_anchor_focus(Some(at), Some(at));
                     this.press_item(row, x, cx)
                 }
-                (Some(row), None) if e.click_count == 2 && this.editable => {
+                (Some(row), None) if click_count == 2 && this.editable => {
                     if let Some(track) = this.model(cx).row(row).map(|r| r.id) {
                         let time = this.pointer_snapped(this.surface.axis.t(x)).max(0.0);
                         cx.emit(TracksEvent::EmptyDoubleClick {
@@ -2157,15 +2162,28 @@ impl TracksView {
         }
     }
 
-    fn mouse_move(view: &WeakEntity<Self>, e: &MouseMoveEvent, window: &mut Window, cx: &mut App) {
+    /// The pointer moved to `position` (window space): during the left gesture (`step`) or a
+    /// hover (`None`).
+    fn pointer_move(
+        view: &WeakEntity<Self>,
+        position: gpui_kit::Point<Pixels>,
+        modifiers: Modifiers,
+        step: Option<&GestureStep<()>>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let Some(entity) = view.upgrade() else { return };
         if entity.read(cx).content.is_some() {
-            let offer = entity.read(cx).pointer_offer(e.position, cx);
+            let offer = entity.read(cx).pointer_offer(position, cx);
             if let Some((handler, at, captured)) = offer {
-                let consumed = handler.mouse_move(&at, e, window, cx);
-                if captured {
-                    return;
-                }
+                let consumed = match step {
+                    Some(step) if captured => {
+                        handler.step(&at, &clip_step(step, &at), window, cx);
+                        return;
+                    }
+                    Some(_) => false,
+                    None => handler.hover(&at, modifiers, window, cx),
+                };
                 if consumed {
                     entity.update(cx, |this, cx| {
                         if this.hover.take().is_some() || std::mem::take(&mut this.hover_resize) {
@@ -2176,18 +2194,19 @@ impl TracksView {
                 }
             }
         }
+        let left = step.is_some();
         entity.update(cx, |this, cx| {
-            let (x, y) = this.local(e.position);
+            let (x, y) = this.local(position);
             if let Some(m) = &mut this.marquee {
-                if e.pressed_button == Some(MouseButton::Left) {
+                if left {
                     m.end = (x, y + this.scroll_y);
                 } else {
                     this.marquee = None;
                 }
                 cx.notify();
-            } else if e.pressed_button == Some(MouseButton::Left) && this.drag.is_some() {
-                let copy = e.modifiers.alt || e.modifiers.control;
-                this.bypassing = this.snap.bypassed(&e.modifiers.to_modifiers());
+            } else if left && this.drag.is_some() {
+                let copy = modifiers.alt || modifiers.control;
+                this.bypassing = this.snap.bypassed(&modifiers);
                 let content = y + this.scroll_y;
                 if this.drag_preview_at(x, content, Some((content, copy)), cx) {
                     cx.notify();
@@ -2198,20 +2217,24 @@ impl TracksView {
         });
     }
 
-    fn mouse_up(view: &WeakEntity<Self>, e: &MouseUpEvent, window: &mut Window, cx: &mut App) {
+    /// The left button came up at `position` (window space): `End` or `Click`.
+    fn pointer_release(
+        view: &WeakEntity<Self>,
+        step: &GestureStep<()>,
+        position: gpui_kit::Point<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let Some(entity) = view.upgrade() else { return };
-        let offer = entity.read(cx).pointer_offer(e.position, cx);
-        if let Some((handler, at, captured)) = offer {
-            if captured {
-                entity.update(cx, |this, _| this.capture = None);
-            }
-            if handler.mouse_up(&at, e, window, cx) || captured {
-                return;
-            }
+        let captured = entity.read(cx).captured_pointer(position, cx);
+        if let Some((handler, at)) = captured {
+            entity.update(cx, |this, _| this.capture = None);
+            handler.step(&at, &clip_step(step, &at), window, cx);
+            return;
         }
         let commit = entity.update(cx, |this, cx| {
             if let Some(mut m) = this.marquee.take() {
-                let (x, y) = this.local(e.position);
+                let (x, y) = this.local(position);
                 m.end = (x, y + this.scroll_y);
                 cx.notify();
                 if !m.moved() {
@@ -2506,7 +2529,7 @@ impl Render for TracksView {
                                 let view = view.clone();
                                 move |e: &MouseMoveEvent, window: &mut Window, cx: &mut App| {
                                     if !view.upgrade().is_some_and(|v| v.read(cx).gestures.is_active()) {
-                                        Self::mouse_move(&view, e, window, cx)
+                                        Self::pointer_move(&view, e.position, e.modifiers.to_modifiers(), None, window, cx)
                                     }
                                 }
                             })
@@ -2867,15 +2890,12 @@ impl TracksView {
 mod drop;
 pub use drop::{ExternalDropAt, ExternalDropPreview, TrimPreview};
 
-/// GPUI's modifiers from GUIraffe's, for the pointer events clip content handlers take.
-fn gpui_modifiers(m: &guiraffe_core::Modifiers) -> gpui_kit::Modifiers {
-    gpui_kit::Modifiers {
-        control: m.control,
-        alt: m.alt,
-        shift: m.shift,
-        platform: m.platform,
-        function: m.function,
-    }
+/// A body-local gesture step re-based on the clip `at` points into (clip-local positions).
+fn clip_step(step: &GestureStep<()>, at: &ClipPointer) -> GestureStep<()> {
+    let by = step
+        .position()
+        .map_or_else(Default::default, |p| at.local - p);
+    step.clone().offset(by)
 }
 
 #[cfg(test)]

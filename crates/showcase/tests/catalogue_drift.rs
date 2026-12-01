@@ -1808,6 +1808,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Finishes the active native input gesture.",
     ),
     (
+        "timeline::DopeSheet::hit_test",
+        "Native hit test for app-drawn row content; returns the row, channel, time and key under a window point.",
+    ),
+    (
+        "timeline::DopeSheet::set_content_handler",
+        "Native extension hook: a Rust trait object hears pointer gestures over the rows first.",
+    ),
+    (
         "timeline::CurveView::set_curve",
         "Host write for an embedding view; documents bind the curves prop.",
     ),

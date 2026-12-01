@@ -64,11 +64,15 @@ impl Render for Workspace {
                     )
                     .children(self.log.iter().cloned()),
             )
-            .children(
-                self.drag_overlay.clone().map(|overlay| {
-                    overlay.cached(StyleRefinement::default().absolute().size_full())
-                }),
-            )
+            .children(self.drag_overlay.clone().map(|overlay| {
+                overlay.cached(
+                    StyleRefinement::default()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
+                )
+            }))
     }
 }
 

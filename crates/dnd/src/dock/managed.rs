@@ -1,10 +1,9 @@
 use crate::chrome::{DropOutline, IndicatorStyle, Preview, set_indicators};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    AnyElement, App, AppContext, Axis, Bounds, ClickEvent, Context, CursorStyle, DispatchPhase,
-    Entity, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, Role, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, Subscription, WeakEntity, Window,
+    AnyElement, App, AppContext, Axis, Bounds, ClickEvent, Context, CursorStyle, Entity,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Point,
+    Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, WeakEntity, Window,
     assets::IconName,
     base::{ElementExt, Placement, TestSupportExt},
     canvas,
@@ -16,6 +15,9 @@ use gpui_kit::{
     div, point, px, size,
 };
 use guiraffe_components::ActionIcon;
+use guiraffe_components::gesture::{
+    DRAG_THRESHOLD, Drag as GestureDrag, GestureExt, GestureStep, Gestures,
+};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, RING_WIDTH, Size, StateKind, Variant, keyed_focus, ring_visible,
 };
@@ -38,6 +40,21 @@ struct Zone {
 }
 
 type Zones = Rc<RefCell<HashMap<ZoneKind, Rc<Zone>>>>;
+
+/// What a left press can grab besides split handles: a draggable tab or a dock's edge.
+#[derive(Clone)]
+enum Grab {
+    Tab {
+        panel: PanelId,
+        source: NodeId,
+        index: usize,
+        label: SharedString,
+    },
+    Side(DockContext),
+}
+
+/// The grab areas painted this frame (window bounds as of the last prepaint), topmost last.
+type Grabs = Rc<RefCell<Vec<(Rc<Cell<Bounds<Pixels>>>, Grab)>>>;
 
 #[derive(Clone)]
 struct SplitResize {
@@ -80,34 +97,35 @@ impl SplitResize {
     }
 }
 
-enum Gesture {
+/// The edit a left press started.
+enum Edit {
     Tab {
         panel: PanelId,
         source: NodeId,
         index: usize,
-        origin: Point<Pixels>,
         active: bool,
         preview: Entity<Preview>,
     },
     Split {
         resize: SplitResize,
-        origin: Point<Pixels>,
     },
     Side {
         dock: DockContext,
-        origin: Point<Pixels>,
         outline: Bounds<Pixels>,
     },
 }
 
-/// Mount beside the cached dock host. Pointer moves update only the preview and outline.
+/// Mount beside the cached dock host, covering it (absolute, top-left, full size): its
+/// gesture takes the dock's presses. Pointer moves update only the preview and outline.
 pub struct DockDragOverlay {
     area: WeakEntity<DockArea>,
     zones: Zones,
-    gesture: Option<Gesture>,
+    grabs: Grabs,
+    gesture: Option<Edit>,
+    /// The left-button pointer gesture: tab moves, split and dock-edge resizes.
+    gestures: Gestures<()>,
     outline: Entity<DropOutline>,
     origin: Rc<Cell<Point<Pixels>>>,
-    escape: Option<Subscription>,
     keyboard_panel: Option<PanelId>,
 }
 
@@ -131,33 +149,85 @@ impl DockDragOverlay {
 
     /// Whether a tab is being dragged.
     fn is_dragging_tab(&self) -> bool {
-        matches!(self.gesture, Some(Gesture::Tab { active: true, .. }))
+        matches!(self.gesture, Some(Edit::Tab { active: true, .. }))
     }
 
-    fn begin(&mut self, gesture: Gesture, window: &Window, cx: &mut Context<Self>) {
-        let weak = cx.weak_entity();
-        let window_id = window.window_handle().window_id();
-        self.escape = Some(cx.intercept_keystrokes(move |event, window, cx| {
-            if event.keystroke.key == "escape"
-                && window.window_handle().window_id() == window_id
-                && weak
-                    .update(cx, |overlay, cx| overlay.cancel(cx).is_some())
-                    .unwrap_or(false)
-            {
-                cx.stop_propagation();
-            }
-        }));
+    fn begin(&mut self, gesture: Edit) {
         self.keyboard_panel = None;
-
         self.gesture = Some(gesture);
     }
 
-    fn cancel(&mut self, cx: &mut Context<Self>) -> Option<Gesture> {
+    /// One step of the pointer gesture (positions local to the overlay).
+    fn step(&mut self, step: GestureStep<()>, window: &mut Window, cx: &mut Context<Self>) {
+        let origin = self.gestures.bounds().origin;
+        match step {
+            GestureStep::Press(p) => self.press(origin + p.position, cx),
+            GestureStep::Begin(d) | GestureStep::Update(d) => {
+                self.moved(origin + d.start, origin + d.position, cx)
+            }
+            GestureStep::End(GestureDrag {
+                start, position, ..
+            }) => self.released(origin + start, origin + position, window, cx),
+            GestureStep::Click(c) => {
+                self.released(origin + c.position, origin + c.position, window, cx)
+            }
+            GestureStep::Cancel(_) => {
+                self.cancel(cx);
+            }
+            GestureStep::None => {}
+        }
+    }
+
+    /// A left press at window point `position`: a split handle, a dock edge or a tab.
+    fn press(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
+        if let Some(resize) = self.split_handle(position, cx) {
+            self.begin(Edit::Split { resize });
+            cx.stop_propagation();
+            return;
+        }
+        let grab = self
+            .grabs
+            .borrow()
+            .iter()
+            .rev()
+            .find(|(bounds, _)| bounds.get().contains(&position))
+            .map(|(bounds, grab)| (bounds.get(), grab.clone()));
+        match grab {
+            Some((outline, Grab::Side(dock))) => {
+                self.begin(Edit::Side { dock, outline });
+                cx.stop_propagation();
+            }
+            Some((
+                _,
+                Grab::Tab {
+                    panel,
+                    source,
+                    index,
+                    label,
+                },
+            )) => {
+                let preview = cx.new(|_| Preview {
+                    label,
+                    position,
+                    origin: self.origin.clone(),
+                });
+                self.begin(Edit::Tab {
+                    panel,
+                    source,
+                    index,
+                    active: false,
+                    preview,
+                });
+            }
+            None => {}
+        }
+    }
+
+    fn cancel(&mut self, cx: &mut Context<Self>) -> Option<Edit> {
         let finished = self.gesture.take()?;
-        self.escape = None;
         self.outline(None, None, cx);
         cx.notify();
-        if matches!(finished, Gesture::Tab { active: true, .. }) {
+        if matches!(finished, Edit::Tab { active: true, .. }) {
             self.notify_area(cx);
         }
         Some(finished)
@@ -298,70 +368,58 @@ impl DockDragOverlay {
         })
     }
 
-    fn moved(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
-        if event.pressed_button != Some(MouseButton::Left) {
-            self.cancel(cx);
-            return;
-        }
+    /// The pointer moved from the press at `origin` to `position` (window points), past the
+    /// drag threshold.
+    fn moved(&mut self, origin: Point<Pixels>, position: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(gesture) = self.gesture.take() else {
             return;
         };
         let next = match gesture {
-            Gesture::Tab {
+            Edit::Tab {
                 panel,
                 source,
                 index,
-                origin,
-                mut active,
+                active,
                 preview,
             } => {
-                let delta = event.position - origin;
-                if active || delta.x.abs().max(delta.y.abs()) >= px(5.) {
-                    let started = !active;
-                    active = true;
-                    preview.update(cx, |preview, cx| {
-                        preview.position = event.position;
-                        cx.notify();
-                    });
-                    self.outline(
-                        self.resolve(event.position, source)
-                            .map(|(target, bounds)| (bounds, indicator_style(&target))),
-                        Some(CursorStyle::ClosedHand),
-                        cx,
-                    );
-                    if started {
-                        cx.notify();
-                        self.notify_area(cx);
-                    }
-                    cx.stop_propagation();
+                let started = !active;
+                preview.update(cx, |preview, cx| {
+                    preview.position = position;
+                    cx.notify();
+                });
+                self.outline(
+                    self.resolve(position, source)
+                        .map(|(target, bounds)| (bounds, indicator_style(&target))),
+                    Some(CursorStyle::ClosedHand),
+                    cx,
+                );
+                if started {
+                    cx.notify();
+                    self.notify_area(cx);
                 }
-                Gesture::Tab {
+                cx.stop_propagation();
+                Edit::Tab {
                     panel,
                     source,
                     index,
-                    origin,
-                    active,
+                    active: true,
                     preview,
                 }
             }
-            Gesture::Split { resize, origin } => {
+            Edit::Split { resize } => {
                 self.outline(
                     Some((
-                        guide(resize.outline_at(event.position - origin), resize.axis),
+                        guide(resize.outline_at(position - origin), resize.axis),
                         IndicatorStyle::Line,
                     )),
                     Some(resize_cursor(resize.axis)),
                     cx,
                 );
                 cx.stop_propagation();
-                Gesture::Split { resize, origin }
+                Edit::Split { resize }
             }
-            Gesture::Side {
-                dock,
-                origin,
-                outline,
-            } => {
-                let delta = event.position - origin;
+            Edit::Side { dock, outline } => {
+                let delta = position - origin;
                 let delta = match dock.placement().axis() {
                     Axis::Horizontal => point(delta.x, px(0.)),
                     Axis::Vertical => point(px(0.), delta.y),
@@ -378,25 +436,25 @@ impl DockDragOverlay {
                     cx,
                 );
                 cx.stop_propagation();
-                Gesture::Side {
-                    dock,
-                    origin,
-                    outline,
-                }
+                Edit::Side { dock, outline }
             }
         };
         self.gesture = Some(next);
     }
 
-    fn released(&mut self, event: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.button != MouseButton::Left {
-            return;
-        }
+    /// The button came up at `position` after a press at `origin` (window points).
+    fn released(
+        &mut self,
+        origin: Point<Pixels>,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(gesture) = self.cancel(cx) else {
             return;
         };
         match gesture {
-            Gesture::Tab {
+            Edit::Tab {
                 panel,
                 source,
                 index,
@@ -406,7 +464,7 @@ impl DockDragOverlay {
                 if !active {
                     return;
                 }
-                if let Some((target, _)) = self.resolve(event.position, source)
+                if let Some((target, _)) = self.resolve(position, source)
                     && let Some(area) = self.area.upgrade()
                 {
                     let target = match target {
@@ -430,22 +488,22 @@ impl DockDragOverlay {
                     area.update(cx, |area, cx| area.move_panel(panel, target, window, cx));
                 }
             }
-            Gesture::Split { resize, origin } => {
+            Edit::Split { resize } => {
                 if let Some(area) = self.area.upgrade()
-                    && origin != event.position
+                    && origin != position
                 {
                     area.update(cx, |area, cx| {
                         area.set_split_sizes(
                             resize.node,
-                            resize.sizes_at(event.position - origin),
+                            resize.sizes_at(position - origin),
                             window,
                             cx,
                         )
                     });
                 }
             }
-            Gesture::Side { dock, .. } => {
-                dock.resize_to(event.position, window, cx);
+            Edit::Side { dock, .. } => {
+                dock.resize_to(position, window, cx);
                 dock.end_resize(window, cx);
             }
         }
@@ -501,13 +559,10 @@ fn split_edge(bounds: Bounds<Pixels>, pointer: Point<Pixels>) -> Option<Placemen
 }
 
 impl Render for DockDragOverlay {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let down = cx.weak_entity();
-        let movement = down.clone();
-        let release = down.clone();
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let origin = self.origin.clone();
         let preview = match &self.gesture {
-            Some(Gesture::Tab {
+            Some(Edit::Tab {
                 preview,
                 active: true,
                 ..
@@ -522,41 +577,12 @@ impl Render for DockDragOverlay {
             .child(
                 canvas(
                     move |bounds, _, _| origin.set(bounds.origin),
-                    move |_, _, window, _| {
-                        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-                            if phase == DispatchPhase::Capture && event.button == MouseButton::Left
-                            {
-                                let _ = down.update(cx, |overlay, cx| {
-                                    if let Some(resize) = overlay.split_handle(event.position, cx) {
-                                        overlay.begin(
-                                            Gesture::Split {
-                                                resize,
-                                                origin: event.position,
-                                            },
-                                            window,
-                                            cx,
-                                        );
-                                        cx.stop_propagation();
-                                    }
-                                });
-                            }
-                        });
-                        window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                            if phase == DispatchPhase::Capture {
-                                let _ = movement.update(cx, |overlay, cx| overlay.moved(event, cx));
-                            }
-                        });
-                        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
-                            if phase == DispatchPhase::Capture {
-                                let _ = release
-                                    .update(cx, |overlay, cx| overlay.released(event, window, cx));
-                            }
-                        });
-                    },
+                    |_, _, _, _| {},
                 )
                 .absolute()
                 .size_full(),
             )
+            .gestures(&self.gestures)
             .child(self.outline.clone())
             .children(preview)
     }
@@ -567,6 +593,7 @@ struct Renderer {
     overlay: WeakEntity<DockDragOverlay>,
     area: WeakEntity<DockArea>,
     zones: Zones,
+    grabs: Grabs,
 }
 
 impl Renderer {
@@ -591,6 +618,7 @@ fn measure(zone: Rc<Zone>) -> impl FnOnce(Bounds<Pixels>, &mut Window, &mut App)
 impl DockAreaRenderer for Renderer {
     fn frame(&self, _: &mut Window, _: &mut App) -> Stateful<gpui_kit::Div> {
         self.zones.borrow_mut().clear();
+        self.grabs.borrow_mut().clear();
         div().id("managed-dock")
     }
 
@@ -616,8 +644,12 @@ impl DockAreaRenderer for Renderer {
         let border = GuiraffeTheme::global(cx).surfaces().border.to_hsla();
         let dock = dock.clone();
         let placement = dock.placement();
-        let overlay = self.overlay.clone();
         let bounds = Rc::new(Cell::new(Bounds::default()));
+        if dock.is_open() {
+            self.grabs
+                .borrow_mut()
+                .push((bounds.clone(), Grab::Side(dock.clone())));
+        }
         let grip = div()
             .id(("dock-side-resize", placement as usize))
             .absolute()
@@ -645,23 +677,6 @@ impl DockAreaRenderer for Renderer {
             .on_prepaint({
                 let bounds = bounds.clone();
                 move |value, _, _| bounds.set(value)
-            })
-            .on_mouse_down(MouseButton::Left, {
-                let dock = dock.clone();
-                move |event, window, cx| {
-                    let _ = overlay.update(cx, |overlay, cx| {
-                        overlay.begin(
-                            Gesture::Side {
-                                dock: dock.clone(),
-                                origin: event.position,
-                                outline: bounds.get(),
-                            },
-                            window,
-                            cx,
-                        )
-                    });
-                    cx.stop_propagation();
-                }
             });
         div()
             .size_full()
@@ -803,38 +818,35 @@ impl TabGroupRenderer for Renderer {
                     )
                 });
             let mut tab = tab.relative();
-            if group.is_droppable() {
-                tab = tab.on_prepaint(measure(self.zone(ZoneKind::Tab(node, index))));
+            let tab_bounds = Rc::new(Cell::new(Bounds::default()));
+            if group.is_draggable() {
+                self.grabs.borrow_mut().push((
+                    tab_bounds.clone(),
+                    Grab::Tab {
+                        panel: id,
+                        source: node,
+                        index,
+                        label: label.clone(),
+                    },
+                ));
             }
+            let zone = group
+                .is_droppable()
+                .then(|| self.zone(ZoneKind::Tab(node, index)));
+            tab = tab.on_prepaint(move |bounds, window, _| {
+                let bounds = bounds.intersect(&window.content_mask().bounds);
+                tab_bounds.set(bounds);
+                if let Some(zone) = zone {
+                    zone.bounds.set(bounds);
+                }
+            });
             if group.is_draggable() {
                 let overlay = self.overlay.clone();
                 let keyboard = overlay.clone();
                 let area = self.area.clone();
                 let count = group.panels().len();
-                tab = tab
-                    .cursor(CursorStyle::OpenHand)
-                    .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-                        let _ = overlay.update(cx, |overlay, cx| {
-                            let preview = cx.new(|_| Preview {
-                                label: label.clone(),
-                                position: event.position,
-                                origin: overlay.origin.clone(),
-                            });
-                            overlay.begin(
-                                Gesture::Tab {
-                                    panel: id,
-                                    source: node,
-                                    index,
-                                    origin: event.position,
-                                    active: false,
-                                    preview,
-                                },
-                                window,
-                                cx,
-                            );
-                        });
-                    })
-                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                tab = tab.cursor(CursorStyle::OpenHand).on_key_down(
+                    move |event: &KeyDownEvent, window, cx| {
                         if event.keystroke.key == "escape" {
                             if keyboard
                                 .update(cx, |overlay, _| overlay.keyboard_panel.take().is_some())
@@ -902,7 +914,8 @@ impl TabGroupRenderer for Renderer {
                         };
                         let _ = area.update(cx, |area, cx| area.move_panel(id, target, window, cx));
                         cx.stop_propagation();
-                    });
+                    },
+                );
             }
             let group = group.clone();
             let weak_area = self.area.clone();
@@ -966,22 +979,35 @@ pub(super) fn new(
     cx: &mut App,
 ) -> (Entity<DockArea>, Entity<DockDragOverlay>) {
     let zones = Zones::default();
+    let grabs = Grabs::default();
     let origin = Rc::new(Cell::new(Point::default()));
     let outline = cx.new(|_| DropOutline::new(origin.clone()));
     let overlay = cx.new(|_| DockDragOverlay {
         area: WeakEntity::new_invalid(),
         zones: zones.clone(),
+        grabs: grabs.clone(),
         gesture: None,
+        gestures: Gestures::default(),
         outline,
         origin,
-        escape: None,
         keyboard_panel: None,
+    });
+    overlay.update(cx, |overlay, cx| {
+        let view = cx.weak_entity();
+        overlay.gestures = Gestures::new(DRAG_THRESHOLD)
+            .only(MouseButton::Left)
+            .on_step(move |step, window, cx| {
+                if let Some(view) = view.upgrade() {
+                    view.update(cx, |overlay, cx| overlay.step(step, window, cx));
+                }
+            });
     });
     let area = cx.new(|cx| {
         let renderer = Rc::new(Renderer {
             overlay: overlay.downgrade(),
             area: cx.weak_entity(),
             zones,
+            grabs,
         });
         DockArea::new(id, Some(version), window, cx).with_renderer(renderer)
     });
@@ -1042,9 +1068,13 @@ mod tests {
                         .cached(StyleRefinement::default().w(px(720.)).h(px(420.))),
                 )
                 .child(
-                    self.overlay
-                        .clone()
-                        .cached(StyleRefinement::default().absolute().size_full()),
+                    self.overlay.clone().cached(
+                        StyleRefinement::default()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .size_full(),
+                    ),
                 )
         }
     }
@@ -1363,7 +1393,7 @@ mod tests {
             let root = root.read(cx);
             assert!(matches!(
                 root.overlay.read(cx).gesture,
-                Some(Gesture::Split { .. })
+                Some(Edit::Split { .. })
             ));
             assert!(!cx.has_active_drag());
         });

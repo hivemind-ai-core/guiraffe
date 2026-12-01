@@ -852,3 +852,73 @@ fn telemetry_repaint_reuses_native_sheet_and_preserves_pointer_edits(cx: &mut Te
         Some(Interp::Bezier)
     );
 }
+
+/// Records the steps a dope content handler hears; consumes when `consume` is set.
+#[derive(Default)]
+struct Claims {
+    consume: std::cell::Cell<bool>,
+    steps: RefCell<Vec<(&'static str, guiraffe_timeline::DopeHit)>>,
+}
+struct Claimer(Rc<Claims>);
+impl guiraffe_timeline::DopeContentHandler for Claimer {
+    fn step(
+        &self,
+        at: &guiraffe_timeline::DopeHit,
+        step: &guiraffe_components::gesture::GestureStep<()>,
+        _: &mut Window,
+        _: &mut App,
+    ) -> bool {
+        use guiraffe_components::gesture::GestureStep as S;
+        let kind = match step {
+            S::Press(_) => "press",
+            S::Begin(_) | S::Update(_) => "move",
+            S::End(_) => "end",
+            S::Click(_) => "click",
+            S::Cancel(_) => "cancel",
+            S::None => "none",
+        };
+        self.0.steps.borrow_mut().push((kind, *at));
+        self.0.consume.get()
+    }
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn a_content_handler_claims_presses_and_hit_test_names_the_key(cx: &mut TestAppContext) {
+    let mut m = mount(cx, true);
+    let claims = Rc::new(Claims::default());
+    claims.consume.set(true);
+    let handler: Rc<dyn guiraffe_timeline::DopeContentHandler> = Rc::new(Claimer(claims.clone()));
+    m.vcx.update(|_, cx| {
+        m.sheet
+            .update(cx, |s, cx| s.set_content_handler(Some(handler), cx))
+    });
+    // Key 3 sits at t = 2 on the value row.
+    let key = m.at(2.0, 0, 0.);
+    let hit = m.vcx.update(|_, cx| m.sheet.read(cx).hit_test(key, cx));
+    let hit = hit.expect("over the value row");
+    assert_eq!((hit.row, hit.channel), (0, Some(ChannelId(10))));
+    assert_eq!(
+        hit.target,
+        Some(guiraffe_timeline::dope_sheet::DopeHover::Key(KeyRef::new(
+            10, 3
+        )))
+    );
+    // A consumed drag retimes nothing and the handler hears the whole gesture.
+    let (a, b) = (key, m.at(2.4, 0, 0.));
+    m.drag(a, b, Modifiers::default());
+    let kinds: Vec<_> = claims.steps.borrow().iter().map(|s| s.0).collect();
+    assert_eq!(kinds, ["press", "move", "move", "end"]);
+    assert_eq!(m.doc().key(KeyRef::new(10, 3)).map(|k| k.key.t), Some(2.0));
+    assert!(m.log.actions.borrow().is_empty(), "no bus action");
+    // Refused: the sheet's own retime runs as before.
+    claims.consume.set(false);
+    claims.steps.borrow_mut().clear();
+    m.drag(a, b, Modifiers::default());
+    let kinds: Vec<_> = claims.steps.borrow().iter().map(|s| s.0).collect();
+    assert_eq!(kinds, ["press"]);
+    assert_eq!(m.doc().key(KeyRef::new(10, 3)).map(|k| k.key.t), Some(2.4));
+}

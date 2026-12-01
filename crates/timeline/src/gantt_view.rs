@@ -5,10 +5,11 @@ use std::{collections::HashMap, rc::Rc};
 
 use gpui_kit::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, Hsla, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, PathBuilder, Pixels, Point, Render,
-    Role, ScrollEvent, StyleRefinement, Styled, TestSupportExt, WeakEntity, Window, canvas, div,
-    point, prelude::*, px,
+    MouseButton, MouseMoveEvent, ParentElement, PathBuilder, Pixels, Point, Render, Role,
+    ScrollEvent, StyleRefinement, Styled, TestSupportExt, WeakEntity, Window, canvas, div, point,
+    prelude::*, px,
 };
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_core::{ColorName, GuiraffeTheme, StateKind, Variant, focus_ring, ring_visible};
 
 use crate::{
@@ -40,8 +41,9 @@ pub enum GanttEvent {
 /// Shortest duration an edge drag can produce (seconds).
 pub const MIN_DURATION: f64 = 1e-3;
 
+/// What a press grabbed: the task and how.
 #[derive(Clone, Copy)]
-struct Drag {
+struct Grabbed {
     id: u32,
     grab: Grab,
 }
@@ -135,7 +137,8 @@ pub struct GanttView {
     format: TimeFormat,
     lock_style: crate::LockStyle,
     global_lock_style: crate::LockStyle,
-    drag: Option<Drag>,
+    drag: Option<Grabbed>,
+    gestures: Gestures<()>,
     body: Rc<std::cell::Cell<Bounds<Pixels>>>,
     scroll_y: f64,
     /// Range to fit once the real width is known.
@@ -181,6 +184,16 @@ impl GanttView {
             lock_style: crate::LockStyle::Badge,
             global_lock_style: crate::LockStyle::None,
             drag: None,
+            gestures: {
+                let view = cx.weak_entity();
+                Gestures::new(0.)
+                    .only(MouseButton::Left)
+                    .on_step(move |step, window, cx| {
+                        if let Some(view) = view.upgrade() {
+                            view.update(cx, |this: &mut Self, cx| this.step(step, window, cx));
+                        }
+                    })
+            },
             body: Rc::default(),
             scroll_y: 0.0,
             pending_fit: Some((lo, hi)),
@@ -389,7 +402,7 @@ impl GanttView {
                 hit = true;
             }
         }
-        self.drag = self.grab(row, x).map(|(id, grab)| Drag { id, grab });
+        self.drag = self.grab(row, x).map(|(id, grab)| Grabbed { id, grab });
         hit
     }
 
@@ -490,6 +503,37 @@ impl GanttView {
             cx.notify();
         } else {
             self.hover = g;
+        }
+    }
+
+    /// One step of the left-button gesture (positions local to the body).
+    fn step(&mut self, step: GestureStep<()>, window: &mut Window, cx: &mut Context<Self>) {
+        match step {
+            GestureStep::Press(p) => {
+                // Claim focus only for a clicked item in an explicitly opted-in editor.
+                window.prevent_default();
+                let selected = self.selected;
+                let cursor = cursor_for(self.drag.map(|d| d.grab).or(self.hover));
+                let y = f64::from(f32::from(p.position.y));
+                if y < 0.0 {
+                    return;
+                }
+                let x = f64::from(f32::from(p.position.x));
+                let hit = self.press_item(((y + self.scroll_y) / f64::from(ROW_H)) as usize, x);
+                if hit && self.focusable == Some(true) {
+                    self.focus.focus(window, cx);
+                }
+                if selected != self.selected
+                    || cursor != cursor_for(self.drag.map(|d| d.grab).or(self.hover))
+                {
+                    cx.notify();
+                }
+            }
+            GestureStep::Begin(d) | GestureStep::Update(d) => {
+                self.drag_to(f64::from(f32::from(d.position.x)), cx)
+            }
+            GestureStep::End(_) | GestureStep::Click(_) | GestureStep::Cancel(_) => self.release(),
+            GestureStep::None => {}
         }
     }
 
@@ -959,44 +1003,12 @@ impl Render for GanttView {
                             .relative()
                             .flex_1()
                             .overflow_hidden()
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                                    // Claim focus only for a clicked item in an explicitly opted-in editor.
-                                    window.prevent_default();
-                                    let selected = this.selected;
-                                    let cursor =
-                                        cursor_for(this.drag.map(|d| d.grab).or(this.hover));
-                                    let b = this.body.get();
-                                    let y = f32::from(e.position.y - b.origin.y);
-                                    if y >= 0.0 {
-                                        let x = f64::from(f32::from(e.position.x - b.origin.x));
-                                        let hit = this.press_item(
-                                            ((f64::from(y) + this.scroll_y) / f64::from(ROW_H))
-                                                as usize,
-                                            x,
-                                        );
-                                        if hit && this.focusable == Some(true) {
-                                            this.focus.focus(window, cx);
-                                        }
-                                        if selected != this.selected
-                                            || cursor
-                                                != cursor_for(
-                                                    this.drag.map(|d| d.grab).or(this.hover),
-                                                )
-                                        {
-                                            cx.notify();
-                                        }
-                                    }
-                                }),
-                            )
                             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
                                 let b = this.body.get();
                                 let x = f64::from(f32::from(e.position.x - b.origin.x));
                                 let y = f32::from(e.position.y - b.origin.y);
-                                if e.pressed_button == Some(MouseButton::Left) {
-                                    this.drag_to(x, cx);
-                                } else if y >= 0.0 {
+                                // Hover only: a held left button is the gesture's.
+                                if !this.gestures.is_active() && y >= 0.0 {
                                     this.hover_at(
                                         ((f64::from(y) + this.scroll_y) / f64::from(ROW_H))
                                             as usize,
@@ -1005,10 +1017,7 @@ impl Render for GanttView {
                                     );
                                 }
                             }))
-                            .on_mouse_up(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, _| this.release()),
-                            )
+                            .gestures(&self.gestures)
                             .child(
                                 canvas(
                                     move |b, _, cx| crate::measure::record(&body, b, cx, owner),

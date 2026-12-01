@@ -19,6 +19,7 @@ pub type Flow = FlowState;
 mod tests;
 use core::{ConnectionValidator, FlowError, Graph, Node, Point as WorldPoint, Viewport, Visible};
 use gpui_kit::{prelude::*, *};
+use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, protocol::Source};
 pub use guiraffe_flow_core as core;
 pub use interaction::{Gesture, Interaction};
@@ -159,7 +160,10 @@ pub struct FlowViewport {
     camera_explicit: Cell<bool>,
     /// The source a selection change in [`FlowViewport::publish`] is tagged with.
     selection_source: Source,
-    minimap_drag: bool,
+    /// The canvas's left-button gesture (pan, move, box, connect).
+    gestures: Gestures<()>,
+    /// The minimap's: press or drag pans to the point.
+    minimap: Gestures<()>,
     config: Rc<RefCell<Option<state::Config>>>,
     theme_cache: Option<Rc<GuiraffeTheme>>,
     ordered_ids: Vec<core::NodeId>,
@@ -285,7 +289,26 @@ impl FlowViewport {
             index_job: None,
             camera_explicit: Cell::new(false),
             selection_source: Source::Pointer,
-            minimap_drag: false,
+            gestures: {
+                let view = cx.weak_entity();
+                Gestures::new(0.)
+                    .only(MouseButton::Left)
+                    .on_step(move |step, window, cx| {
+                        if let Some(view) = view.upgrade() {
+                            view.update(cx, |this, cx| this.canvas_step(step, window, cx));
+                        }
+                    })
+            },
+            minimap: {
+                let view = cx.weak_entity();
+                Gestures::new(0.)
+                    .only(MouseButton::Left)
+                    .on_step(move |step, window, cx| {
+                        if let Some(view) = view.upgrade() {
+                            view.update(cx, |this, cx| this.minimap_step(step, window, cx));
+                        }
+                    })
+            },
             config: Rc::new(RefCell::new(None)),
             theme_cache: None,
             ordered_ids: Vec::new(),
@@ -715,6 +738,75 @@ impl FlowViewport {
         }
         self.publish(before, cx);
     }
+    /// One step of the canvas gesture (positions local to the canvas).
+    fn canvas_step(&mut self, step: GestureStep<()>, window: &mut Window, cx: &mut Context<Self>) {
+        let at = |p: Point<Pixels>| WorldPoint::new(p.x.as_f32(), p.y.as_f32());
+        match step {
+            GestureStep::Press(p) => {
+                let was_animating = self.layout_preview.take().is_some();
+                if let Some(model) = &self.model {
+                    let _ = model.update(cx, |model, _| model.abort_layout());
+                }
+                if was_animating {
+                    cx.notify();
+                    return;
+                }
+                let before = self.stamp();
+                self.focus.focus(window, cx);
+                let m = p.modifiers;
+                self.interaction
+                    .press(at(p.position), m.control || m.platform, m.shift);
+                self.publish(before, cx);
+            }
+            GestureStep::Begin(d) | GestureStep::Update(d) => {
+                if self.interaction.gesture.is_some() {
+                    let before = self.stamp();
+                    self.interaction
+                        .motion_with(at(d.position), d.modifiers.shift);
+                    self.publish(before, cx);
+                }
+            }
+            GestureStep::End(GestureDrag {
+                position,
+                modifiers,
+                ..
+            })
+            | GestureStep::Click(Click {
+                position,
+                modifiers,
+                ..
+            }) => {
+                let before = self.stamp();
+                self.interaction.motion_with(at(position), modifiers.shift);
+                let result = self.interaction.release(self.validator.as_deref());
+                self.finish(result);
+                self.publish(before, cx);
+            }
+            GestureStep::Cancel(_) => {
+                let before = self.stamp();
+                self.interaction.cancel();
+                self.publish(before, cx);
+            }
+            GestureStep::None => {}
+        }
+    }
+
+    /// One step of the minimap gesture: a press or a drag pans to the point under it.
+    fn minimap_step(&mut self, step: GestureStep<()>, window: &mut Window, cx: &mut Context<Self>) {
+        let origin = self.minimap.bounds().origin;
+        match step {
+            GestureStep::Press(p) => {
+                self.focus.focus(window, cx);
+                self.pan_minimap(origin + p.position, cx);
+            }
+            GestureStep::Begin(d) | GestureStep::Update(d) | GestureStep::End(d) => {
+                self.pan_minimap(origin + d.position, cx)
+            }
+            GestureStep::Click(c) => self.pan_minimap(origin + c.position, cx),
+            GestureStep::Cancel(_) | GestureStep::None => {}
+        }
+    }
+
     fn local(&self, p: Point<Pixels>) -> WorldPoint {
         let origin = self.bounds.get().origin;
         WorldPoint::new((p.x - origin.x).as_f32(), (p.y - origin.y).as_f32())
@@ -1065,6 +1157,7 @@ impl Render for FlowViewport {
             .size_full()
             .overflow_hidden()
             .bg(surfaces.body.to_hsla())
+            .gestures(&self.gestures)
             .child(
                 canvas(
                     move |b, _, cx| {
@@ -1133,34 +1226,7 @@ impl Render for FlowViewport {
                         .rounded_md()
                         .shadow_md()
                         .occlude()
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                                this.focus.focus(window, cx);
-                                this.interaction.cancel();
-                                this.minimap_drag = true;
-                                this.pan_minimap(e.position, cx);
-                                cx.stop_propagation();
-                            }),
-                        )
-                        .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
-                            if this.minimap_drag && e.pressed_button == Some(MouseButton::Left) {
-                                this.pan_minimap(e.position, cx);
-                            } else {
-                                this.minimap_drag = false;
-                            }
-                            cx.stop_propagation();
-                        }))
-                        .on_mouse_up(
-                            MouseButton::Left,
-                            cx.listener(|this, e: &MouseUpEvent, _, cx| {
-                                if this.minimap_drag {
-                                    this.pan_minimap(e.position, cx);
-                                }
-                                this.minimap_drag = false;
-                                cx.stop_propagation();
-                            }),
-                        ),
+                        .gestures(&self.minimap),
                 )
                 .child(
                     canvas(
@@ -1175,66 +1241,7 @@ impl Render for FlowViewport {
                     .size_full(),
                 )
             })
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                    let was_animating = this.layout_preview.take().is_some();
-                    if let Some(model) = &this.model {
-                        let _ = model.update(cx, |model, _| model.abort_layout());
-                    }
-                    if was_animating {
-                        cx.notify();
-                        return;
-                    }
-                    let before = this.stamp();
-                    this.focus.focus(window, cx);
-                    let p = this.local(event.position);
-                    let m = event.modifiers;
-                    this.minimap_drag = false;
-                    this.interaction.press(p, m.control || m.platform, m.shift);
-                    this.publish(before, cx);
-                }),
-            )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                if this.minimap_drag {
-                    if event.pressed_button != Some(MouseButton::Left) {
-                        this.minimap_drag = false;
-                        return;
-                    }
-                    this.pan_minimap(event.position, cx);
-                } else if this.interaction.gesture.is_some() {
-                    let before = this.stamp();
-                    this.interaction
-                        .motion_with(this.local(event.position), event.modifiers.shift);
-                    this.publish(before, cx);
-                }
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseUpEvent, _, cx| {
-                    this.minimap_drag = false;
-                    let before = this.stamp();
-                    this.interaction
-                        .motion_with(this.local(event.position), event.modifiers.shift);
-                    let result = this.interaction.release(this.validator.as_deref());
-                    this.finish(result);
-                    this.publish(before, cx);
-                }),
-            )
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseUpEvent, _, cx| {
-                    this.minimap_drag = false;
-                    let before = this.stamp();
-                    this.interaction
-                        .motion_with(this.local(event.position), event.modifiers.shift);
-                    let result = this.interaction.release(this.validator.as_deref());
-                    this.finish(result);
-                    this.publish(before, cx);
-                }),
-            )
             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
-                this.minimap_drag = false;
                 let delta = event.delta.pixel_delta(px(20.));
                 if event.modifiers.control || event.modifiers.platform {
                     this.zoom(
@@ -1256,9 +1263,6 @@ impl Render for FlowViewport {
                 this.zoom(this.local(event.position), 1. + event.delta, cx)
             }))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    this.minimap_drag = false;
-                }
                 this.selection_source = Source::Keyboard;
                 this.key(event, cx);
                 this.selection_source = Source::Pointer;
