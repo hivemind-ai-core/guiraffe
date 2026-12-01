@@ -24,6 +24,10 @@ pub trait Painter: 'static {
 /// and its size is the node its host laid out, so nothing is laid out again:
 /// the view's one leaf node is reused. Use it for anything whose look changes
 /// often and whose size does not.
+///
+/// The painter paints inside a paint layer over the view's bounds, so a
+/// primitive it moves over other content (a playhead over a piano roll) is
+/// patched into last frame instead of making the window draw again.
 pub struct PaintView<P: Painter> {
     painter: Rc<RefCell<P>>,
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
@@ -133,7 +137,10 @@ impl<P: Painter> Element for PaintLeaf<P> {
     ) {
         self.bounds.set(Some(bounds));
         if let Ok(mut painter) = self.painter.try_borrow_mut() {
-            painter.paint(bounds, window, cx);
+            // In a layer over the view's bounds: what it paints takes the layer's draw
+            // order wherever it lies, so a moving primitive over cached content is patched
+            // into last frame (a bare one meeting other primitives each frame would not be).
+            window.paint_layer(bounds, |window| painter.paint(bounds, window, cx));
         }
     }
 }

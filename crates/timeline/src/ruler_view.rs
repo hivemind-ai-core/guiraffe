@@ -297,18 +297,15 @@ impl Painter for PlayheadPainter {
         if !(0.0..=self.axis.width).contains(&x) {
             return;
         }
-        // In a layer over the whole row: the line takes the layer's draw order wherever it
-        // lies, so a move is patched into last frame without redrawing around it (a bare
-        // quad meeting different tick lines each frame would not be).
-        window.paint_layer(b, |window| {
-            window.paint_quad(gpui_kit::fill(
-                gpui_kit::Bounds::new(
-                    gpui_kit::point(b.origin.x + px(x as f32), b.origin.y),
-                    gpui_kit::size(px(1.), b.size.height),
-                ),
-                self.color,
-            ))
-        });
+        // `PaintView` paints this in a layer over the row, so a move is patched into last
+        // frame (see docs/design/blocks/compositing.md).
+        window.paint_quad(gpui_kit::fill(
+            gpui_kit::Bounds::new(
+                gpui_kit::point(b.origin.x + px(x as f32), b.origin.y),
+                gpui_kit::size(px(1.), b.size.height),
+            ),
+            self.color,
+        ));
     }
 }
 

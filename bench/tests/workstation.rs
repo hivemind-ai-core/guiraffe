@@ -20,7 +20,7 @@ use gpui_kit::{
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_core::live::{LiveCell, LivePublisher, LivePulse, LiveRing};
 use guiraffe_layout::{
-    Decorate, Fused, PaintView, Painter, live_view, paint_view, pulse_view, region,
+    Decorate, Decorated, Fused, PaintView, Painter, live_view, paint_view, pulse_view, region,
 };
 use guiraffe_test::render::RenderCounter;
 use std::rc::Rc;
@@ -59,7 +59,7 @@ struct Counts {
     trigger_paints: RenderCounter,
 }
 
-/// The heavy content: 20,000 note rectangles in one canvas.
+/// The heavy content: 20,000 note rectangles in one canvas, some marked.
 struct Notes {
     counts: Counts,
     rects: Rc<Vec<Bounds<Pixels>>>,
@@ -74,11 +74,15 @@ impl Render for Notes {
             |_, _, _| (),
             move |bounds, _, window, _| {
                 paints.hit();
-                for r in rects.iter() {
-                    window.paint_quad(fill(
-                        Bounds::new(bounds.origin + r.origin, r.size),
-                        Hsla::blue(),
-                    ));
+                for (i, r) in rects.iter().enumerate() {
+                    let at = bounds.origin + r.origin;
+                    window.paint_quad(fill(Bounds::new(at, r.size), Hsla::blue()));
+                    // A velocity mark over every seventh note: the content stacks, so an
+                    // overlay crossing it meets primitives of different draw orders.
+                    if i % 7 == 0 {
+                        window
+                            .paint_quad(fill(Bounds::new(at, size(px(1.), px(2.))), Hsla::white()));
+                    }
                 }
             },
         )
@@ -548,4 +552,231 @@ fn a_playing_workstation_paints_only_what_moved() {
         writer.max_write
     );
     assert!(writer.events > 50, "the writer ran: {writer:?}");
+}
+
+/// The render-only overlays of a piano roll: each moves over cached content.
+struct Roll {
+    notes: Entity<Notes>,
+    playhead: gpui_kit::AnyView,
+    highlight: gpui_kit::AnyView,
+    trigger: gpui_kit::AnyView,
+    caret: Entity<Caret>,
+}
+
+/// A plain view (no `PaintView`) drawing an edit caret on the first row with a canvas.
+struct Caret {
+    x: f32,
+    paints: RenderCounter,
+}
+
+impl Render for Caret {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let (x, paints) = (self.x, self.paints.clone());
+        canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                paints.hit();
+                window.paint_quad(fill(
+                    Bounds::new(
+                        point(bounds.left() + px(x), bounds.top()),
+                        size(px(1.), px(6.)),
+                    ),
+                    Hsla::black(),
+                ));
+            },
+        )
+        .size_full()
+    }
+}
+
+impl Render for Roll {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            div()
+                .relative()
+                .w_full()
+                .h(px(400.))
+                .child(
+                    Decorated::new(
+                        region(&self.notes)
+                            .size_full()
+                            .with_overlay(region(&self.caret).size_full()),
+                    )
+                    .with_overlay(placed(&self.playhead).size_full()),
+                )
+                .child(placed(&self.highlight).absolute().size_full())
+                .child(
+                    placed(&self.trigger)
+                        .absolute()
+                        .size_full()
+                        .with_underlay(div().size_full()),
+                ),
+        )
+    }
+}
+
+/// A playhead (a `Decorate` overlay), a note highlight (an absolute
+/// `paint_view`), an edit caret (a plain view in a `Decorate` overlay right
+/// over the notes) and a pulse-lit note (a `pulse_view`, lit for one frame), each a bare primitive
+/// that crosses other notes every frame. With only it changed, the frame is
+/// patched into last frame: it is built once, nothing else is, and gpui-fast
+/// never refuses the patch.
+#[test]
+fn a_moving_overlay_over_cached_content_is_patched_and_built_once() {
+    let mut app = app();
+    let counts = Counts::default();
+    let (playhead, highlight, pulse) = app.update(|cx| {
+        (
+            LiveCell::new(0.0f64, cx),
+            LiveCell::new(0usize, cx),
+            LivePulse::new(cx),
+        )
+    });
+    let note = Rc::new(std::cell::Cell::new(0usize));
+    let cells = (
+        playhead.clone(),
+        highlight.clone(),
+        pulse.clone(),
+        note.clone(),
+    );
+    let counts2 = counts.clone();
+    let rect = |i: usize| {
+        let x = (i % 1000) as f32 * 1.2;
+        let y = (i / 1000) as f32 * 20.;
+        Bounds::new(point(px(x), px(y)), size(px(1.), px(6.)))
+    };
+    let handle = app
+        .open_window(size(px(1200.), px(800.)), move |window, cx| {
+            LivePublisher::attach(window, cx);
+            let (playhead, highlight, pulse, note) = cells;
+            let counts = counts2;
+            let notes = cx.new(|_| Notes {
+                counts: counts.clone(),
+                rects: Rc::new((0..NOTES).map(rect).collect()),
+            });
+            let c = counts.playhead_paints.clone();
+            let playhead = live_view(
+                &playhead,
+                move |ticks, bounds, window, _| {
+                    c.hit();
+                    let x = bounds.left() + px((ticks % 1000.) as f32);
+                    window.paint_quad(fill(
+                        Bounds::new(point(x, bounds.top()), size(px(1.), bounds.size.height)),
+                        Hsla::red(),
+                    ));
+                },
+                cx,
+            );
+            let c = counts.meter_paints.clone();
+            let highlight = live_view(
+                &highlight,
+                move |i, bounds, window, _| {
+                    c.hit();
+                    let r = rect(i);
+                    window.paint_quad(fill(
+                        Bounds::new(bounds.origin + r.origin, size(px(30.), r.size.height)),
+                        Hsla::white(),
+                    ));
+                },
+                cx,
+            );
+            let c = counts.trigger_paints.clone();
+            let trigger = pulse_view(
+                &pulse,
+                move |_, bounds, window, _| {
+                    c.hit();
+                    let r = rect(note.get());
+                    window.paint_quad(fill(
+                        Bounds::new(bounds.origin + r.origin, size(px(12.), r.size.height)),
+                        Hsla::green(),
+                    ));
+                },
+                cx,
+            );
+            let caret2 = cx.new(|_| Caret {
+                x: 0.,
+                paints: counts.spark_paints.clone(),
+            });
+            cx.new(|_| Roll {
+                notes,
+                playhead: playhead.into(),
+                highlight: highlight.into(),
+                trigger: trigger.into(),
+                caret: caret2,
+            })
+        })
+        .expect("window");
+    app.run_until_parked();
+    let caret = handle
+        .update(&mut app, |roll, _, _| roll.caret.clone())
+        .expect("caret");
+    let any: gpui_kit::AnyWindowHandle = handle.into();
+    // `caret_x` moves the caret inside the frame's update, as an app's event handler
+    // would, so the headless app does not draw it before the frame does.
+    let draw = |app: &mut HeadlessAppContext, caret_x: Option<f32>| {
+        any.update(app, |_, window, cx| {
+            if let Some(x) = caret_x {
+                caret.update(cx, |c, cx| {
+                    c.x = x;
+                    cx.notify();
+                });
+            }
+            window.reset_layout_stats();
+            window.run_frame_observers(cx);
+            window.draw(cx).clear(cx);
+            (
+                window.layout_stats().views_built,
+                window.frame_patch_stats(),
+            )
+        })
+        .expect("frame")
+    };
+    let mut last = draw(&mut app, None).1;
+    for _ in 0..3 {
+        last = draw(&mut app, None).1;
+    }
+    let paints = |c: &Counts| {
+        [
+            c.playhead_paints.get(),
+            c.meter_paints.get(),
+            c.trigger_paints.get(),
+            c.spark_paints.get(),
+            c.notes_renders.get() + c.notes_paints.get(),
+        ]
+    };
+    for f in 0..FRAMES {
+        // The fourth frame moves nothing else: the pulse lit on the third goes dark.
+        let which = match f % 5 {
+            3 => 2,
+            4 => 3,
+            k => k,
+        };
+        match f % 5 {
+            0 => playhead.set(f as f64 * 7.0 + 0.6),
+            1 => highlight.set((f * 37) % NOTES),
+            2 => {
+                note.set((f * 53) % NOTES);
+                pulse.fire();
+            }
+            _ => {}
+        }
+        let caret_x = (f % 5 == 4).then(|| (f * 11 % 1000) as f32 + 0.3);
+        let before = paints(&counts);
+        let (built, stats) = draw(&mut app, caret_x);
+        let after = paints(&counts);
+        let mut expected = [0; 5];
+        expected[which] = 1;
+        let painted: Vec<usize> = (0..5).map(|k| after[k] - before[k]).collect();
+        assert_eq!(
+            painted, expected,
+            "frame {f}: only the moved overlay paints"
+        );
+        assert_eq!(built, 1, "frame {f}: the overlay is built once");
+        assert_eq!(
+            (stats.patched - last.patched, stats.refused - last.refused),
+            (1, 0),
+            "frame {f}: the move is patched into last frame"
+        );
+        last = stats;
+    }
 }

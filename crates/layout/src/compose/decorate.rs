@@ -21,7 +21,9 @@ struct Layer {
 /// `size_full` decoration fills it), after the element. By default they pass
 /// input through: no hitbox, never hovered, occluding nothing. Use a
 /// [`region`](crate::region) or [`paint_view`](crate::paint_view) as the
-/// decoration to redraw it without the element.
+/// decoration to redraw it without the element. Each decoration paints
+/// inside a paint layer at the element's bounds, so one that moves over the
+/// element is patched into last frame.
 pub struct Decorated {
     child: AnyElement,
     underlay: Option<Layer>,
@@ -121,10 +123,20 @@ fn prepaint_layer(
     });
 }
 
-fn paint_layer(layer: &mut Option<Layer>, window: &mut Window, cx: &mut App) {
+/// Paints a decoration inside a paint layer at the element's bounds: what it
+/// draws takes the layer's draw order wherever it lies, so a decoration that
+/// moves over the element is patched into last frame.
+fn paint_decoration(
+    layer: &mut Option<Layer>,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let Some(layer) = layer else { return };
     let element = &mut layer.element;
-    window.with_input_inert(!layer.input, |window| element.paint(window, cx));
+    window.with_input_inert(!layer.input, |window| {
+        window.paint_layer(bounds, |window| element.paint(window, cx))
+    });
 }
 
 impl Element for Decorated {
@@ -168,14 +180,14 @@ impl Element for Decorated {
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
+        bounds: Bounds<Pixels>,
         _: &mut (),
         _: &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
-        paint_layer(&mut self.underlay, window, cx);
+        paint_decoration(&mut self.underlay, bounds, window, cx);
         self.child.paint(window, cx);
-        paint_layer(&mut self.overlay, window, cx);
+        paint_decoration(&mut self.overlay, bounds, window, cx);
     }
 }

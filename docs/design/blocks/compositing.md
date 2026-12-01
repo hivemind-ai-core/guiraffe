@@ -123,6 +123,17 @@ impl Decorated {
   `overlay_input(true)` puts the overlay over the child for input as well. Make a decoration a
   `region` or `paint_view` to redraw it without the child.
 
+- **Patch-safe overlays (rule)**: a `PaintView` (and so `live_view` and `pulse_view`) paints
+  its painter inside a paint layer over its bounds, and `Decorated` paints each decoration inside
+  a paint layer over the child's bounds. When only such an overlay changed, gpui-fast patches the
+  frame into last frame: the overlay is built once and nothing else is. A bare primitive outside
+  any layer takes its draw order from what it meets, so it may only move where it meets what it
+  met before; a playhead or note highlight crossing other content would make the patch refuse,
+  and the frame would build the overlay a second time. Painters need not add their own layer.
+  Anything else that paints a moving primitive over cached content (a plain view used as an
+  overlay without `Decorate`) wraps it in `window.paint_layer(bounds, ..)`. Gated:
+  `bench/tests/workstation.rs`, `a_moving_overlay_over_cached_content_is_patched_and_built_once`.
+
 ## Composing with stores and other blocks
 
 - **Store**: a store observer updates the leaf view that shows the field (`PaintView::update`,
@@ -172,6 +183,7 @@ CachedCanvas::new(&notes).size_full()
 | a fused cell moves | host as usual; owner once next frame | as usual | — |
 | `MeterBank::set_cells` (resize) | the bank only (parent 0) | the bank's own content | vectors of the new size; steady-state frames unchanged |
 | draw a `Decorated` | — | child as usual + one root layout per decoration | ≤ the same in `Layers` |
+| move an overlay over cached content (only it changed) | the overlay once; frame patched, never refused | none | ≤ an isolated cached view |
 
 Render-count gates: `crates/layout/tests/compose.rs`.
 

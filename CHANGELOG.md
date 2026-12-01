@@ -450,6 +450,14 @@
 
 ### Changed
 
+- **Render-only overlays are patch-safe.** `PaintView` (and `live_view`, `pulse_view`) paints
+  its painter inside a paint layer over its bounds, and `Decorated` paints each underlay and
+  overlay inside a paint layer over the child's bounds. A playhead, caret or note highlight
+  moving over cached content is now patched into last frame and built once, instead of the
+  patch being refused and the overlay built twice. Migration: none required; painters that
+  wrapped their own output in `window.paint_layer` for this reason may drop it (`TimeRuler`'s
+  playhead did).
+
 - **TracksView clicks no longer nudge clips; ruler stacks; edge width parameters.**
   Migration:
   - A press on a clip now moves, trims, resizes a row or starts a marquee only after the
