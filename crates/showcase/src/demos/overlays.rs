@@ -14,7 +14,7 @@ use guiraffe_components::{Text, Title};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 use guiraffe_overlays::{
     Affix, Drawer, FloatingTooltip, LoadingOverlay, OverlayHost, Spotlight, SpotlightAction,
-    SpotlightDrag, SpotlightEvent, SpotlightPopover, SpotlightState,
+    SpotlightDrag, SpotlightEvent, SpotlightState,
     position::{Align as FloatAlign, FloatingOptions, Rect, Side},
     stack::Policy,
     toast::{Toast, ToastId, ToastPosition},
@@ -47,7 +47,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "overlays",
             name: "Spotlight popover",
             summary: "The command bar anchored to a button as a non-modal popover (no scrim, Escape or a press outside closes it), with rows you can drag out onto the page.",
-            covers: &["SpotlightPopover"],
+            covers: &["SpotlightPresentation"],
             demo: spotlight_popover,
         },
         Entry {
@@ -996,7 +996,7 @@ impl Render for SpotlightPopoverDemo {
                                 EventLog::log(&log, format!("dropped {}", drag.id), cx)
                             }),
                     )
-                    .child(SpotlightPopover::new(&self.state)),
+                    .child(Spotlight::anchored(&self.state)),
             ),
             example("Events", self.log.clone()),
         ])

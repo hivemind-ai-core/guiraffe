@@ -29,7 +29,8 @@ pub use widgets::{Affix, LoadingOverlay};
 pub mod desktop;
 pub mod spotlight;
 pub use spotlight::{
-    Spotlight, SpotlightAction, SpotlightDrag, SpotlightEvent, SpotlightPopover, SpotlightState,
+    Spotlight, SpotlightAction, SpotlightDrag, SpotlightEvent, SpotlightPresentation,
+    SpotlightState,
 };
 #[cfg(test)]
 mod gpui_tests;

@@ -165,6 +165,14 @@
 
 ### Changed
 
+- One `Spotlight` element for every Spotlight presentation (#233): it takes a
+  `SpotlightPresentation` (`Overlay`, `Inline`, the default, or `Anchored`) through
+  `.presentation(..)` or the presets `Spotlight::inline`, `Spotlight::anchored` and
+  `Spotlight::overlay`. `SpotlightPopover` is removed, with no alias:
+  `SpotlightPopover::new(&state)` becomes `Spotlight::anchored(&state)`.
+  `Spotlight::new(&state)` is unchanged (inline). `SpotlightState::open`, `open_at` and
+  `close_anchored` are unchanged. See
+  [docs/guides/spotlight-presentation.md](docs/guides/spotlight-presentation.md).
 - `DopeModifiers::add_select` is replaced by `toggle_select` (Ctrl or Cmd by default) and
   `extend_select` (Shift by default) (#215): `add_select: GestureModifier::Command` becomes
   `toggle_select: GestureModifier::Command` (now the default, so the override can go). A

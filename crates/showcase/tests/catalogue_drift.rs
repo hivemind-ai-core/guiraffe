@@ -1337,12 +1337,20 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only popover position for Rust hosts.",
     ),
     (
-        "overlays::SpotlightPopover",
+        "overlays::Spotlight::anchored",
         "Rust host layer for the anchored popover; documents mount the panel inline.",
     ),
     (
-        "overlays::SpotlightPopover::new",
-        "Rust host layer for the anchored popover; documents mount the panel inline.",
+        "overlays::Spotlight::inline",
+        "Rust preset equal to Spotlight::new; documents mount the panel inline.",
+    ),
+    (
+        "overlays::Spotlight::overlay",
+        "Rust placeholder for the window overlay drawn by the overlay host; documents mount the panel inline.",
+    ),
+    (
+        "overlays::Spotlight::presentation",
+        "Rust presentation choice (overlay, inline, anchored); documents mount the panel inline.",
     ),
     (
         "overlays::SpotlightState::open",

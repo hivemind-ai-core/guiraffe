@@ -6,7 +6,7 @@
 //! window overlay (centered in the upper third over the theme scrim, focus restored on
 //! close) with [`SpotlightState::open`], embed it with [`Spotlight::new`], or anchor it
 //! next to a button as a non-modal popover with [`SpotlightState::open_at`] and
-//! [`SpotlightPopover`] (no scrim and no focus trap; Escape or a press outside closes it).
+//! [`Spotlight::anchored`] (no scrim and no focus trap; Escape or a press outside closes it).
 //! Rows of [`SpotlightAction::draggable`] actions can be dragged out as a [`SpotlightDrag`].
 //!
 //! ```no_run
@@ -433,7 +433,7 @@ impl SpotlightState {
     }
 
     /// Open as a non-modal popover at `position` (window coordinates, typically a button's
-    /// bottom-left corner). Render [`SpotlightPopover`] somewhere in the window for it to
+    /// bottom-left corner). Render [`Spotlight::anchored`] somewhere in the window for it to
     /// appear. The query is cleared and the input focused; focus returns on close. The rest
     /// of the window stays interactive, so rows can be dragged out onto it.
     pub fn open_at(
@@ -1261,67 +1261,67 @@ impl Render for RowTooltip {
     }
 }
 
-/// Renders an anchored [`SpotlightState`] (opened with [`SpotlightState::open_at`]) as a
-/// non-modal popover above the window's content; nothing while it is closed. A press
-/// outside it closes it.
-#[derive(IntoElement)]
-pub struct SpotlightPopover {
-    state: Entity<SpotlightState>,
+/// How a [`Spotlight`] element presents its [`SpotlightState`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SpotlightPresentation {
+    /// A window overlay over the theme scrim, opened with [`SpotlightState::open`]. The
+    /// overlay host draws the panel, so the element itself renders nothing.
+    Overlay,
+    /// The panel embedded in place, always shown. Size it through [`Styled`].
+    #[default]
+    Inline,
+    /// A non-modal popover at the position given to [`SpotlightState::open_at`], above the
+    /// window's content; nothing while closed. A press outside it closes it.
+    Anchored,
 }
 
-impl SpotlightPopover {
-    pub fn new(state: &Entity<SpotlightState>) -> Self {
-        Self {
-            state: state.clone(),
+impl SpotlightPresentation {
+    /// Whether the element draws the panel in place, given whether the state is anchored
+    /// open. Pure, so it is unit-tested without a window.
+    pub fn renders_panel(self, anchored_open: bool) -> bool {
+        match self {
+            Self::Overlay => false,
+            Self::Inline => true,
+            Self::Anchored => anchored_open,
         }
     }
 }
 
-impl RenderOnce for SpotlightPopover {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let (anchor, width) = {
-            let state = self.state.read(cx);
-            (state.anchor, state.panel_width())
-        };
-        let Some(anchor) = anchor else {
-            return div().into_any_element();
-        };
-        let close = self.state.downgrade();
-        gpui_kit::deferred(
-            gpui_kit::anchored()
-                .position(anchor)
-                .snap_to_window_with_margin(px(Size::Xs.spacing()))
-                .child(
-                    div()
-                        .id("spotlight-popover")
-                        .test_support()
-                        .occlude()
-                        .w(width)
-                        .on_mouse_down_out(move |_, window, cx| {
-                            let _ = close.update(cx, |state, cx| state.close_anchored(window, cx));
-                        })
-                        .child(self.state),
-                ),
-        )
-        .with_priority(1)
-        .into_any_element()
-    }
-}
-
-/// Embeds a [`SpotlightState`] inline (the overlay uses the same panel). Implements
-/// [`Styled`] so callers can size it.
+/// Renders a [`SpotlightState`] in one of three [`SpotlightPresentation`]s: inline (the
+/// default, [`Spotlight::new`] / [`Spotlight::inline`]), as an anchored popover
+/// ([`Spotlight::anchored`]) or as a window overlay ([`Spotlight::overlay`], drawn by the
+/// overlay host). Implements [`Styled`] so callers can size the inline panel.
 #[derive(IntoElement)]
 pub struct Spotlight {
     state: Entity<SpotlightState>,
+    presentation: SpotlightPresentation,
     style: StyleRefinement,
 }
 
 impl Spotlight {
+    /// The inline panel.
     pub fn new(state: &Entity<SpotlightState>) -> Self {
         Self {
             state: state.clone(),
+            presentation: SpotlightPresentation::default(),
             style: StyleRefinement::default(),
         }
+    }
+    /// Preset: [`SpotlightPresentation::Inline`].
+    pub fn inline(state: &Entity<SpotlightState>) -> Self {
+        Self::new(state)
+    }
+    /// Preset: [`SpotlightPresentation::Anchored`].
+    pub fn anchored(state: &Entity<SpotlightState>) -> Self {
+        Self::new(state).presentation(SpotlightPresentation::Anchored)
+    }
+    /// Preset: [`SpotlightPresentation::Overlay`].
+    pub fn overlay(state: &Entity<SpotlightState>) -> Self {
+        Self::new(state).presentation(SpotlightPresentation::Overlay)
+    }
+    pub fn presentation(mut self, presentation: SpotlightPresentation) -> Self {
+        self.presentation = presentation;
+        self
     }
 }
 
@@ -1333,11 +1333,58 @@ impl Styled for Spotlight {
 
 impl RenderOnce for Spotlight {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let width = self.state.read(cx).panel_width();
-        div()
-            .w(width)
-            .max_w_full()
-            .refine_style(&self.style)
-            .child(self.state)
+        let (anchor, width) = {
+            let state = self.state.read(cx);
+            (state.anchor, state.panel_width())
+        };
+        if !self.presentation.renders_panel(anchor.is_some()) {
+            return div().into_any_element();
+        }
+        match (self.presentation, anchor) {
+            (SpotlightPresentation::Anchored, Some(anchor)) => {
+                let close = self.state.downgrade();
+                gpui_kit::deferred(
+                    gpui_kit::anchored()
+                        .position(anchor)
+                        .snap_to_window_with_margin(px(Size::Xs.spacing()))
+                        .child(
+                            div()
+                                .id("spotlight-popover")
+                                .test_support()
+                                .occlude()
+                                .w(width)
+                                .on_mouse_down_out(move |_, window, cx| {
+                                    let _ = close
+                                        .update(cx, |state, cx| state.close_anchored(window, cx));
+                                })
+                                .child(self.state),
+                        ),
+                )
+                .with_priority(1)
+                .into_any_element()
+            }
+            _ => div()
+                .w(width)
+                .max_w_full()
+                .refine_style(&self.style)
+                .child(self.state)
+                .into_any_element(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod presentation_tests {
+    use super::SpotlightPresentation as P;
+
+    #[test]
+    fn renders_panel_per_presentation() {
+        assert_eq!(P::default(), P::Inline);
+        assert!(P::Inline.renders_panel(false));
+        assert!(P::Inline.renders_panel(true));
+        assert!(!P::Overlay.renders_panel(false));
+        assert!(!P::Overlay.renders_panel(true));
+        assert!(!P::Anchored.renders_panel(false));
+        assert!(P::Anchored.renders_panel(true));
     }
 }
