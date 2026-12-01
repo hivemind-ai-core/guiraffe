@@ -84,9 +84,10 @@ pub use gantt::{ScheduleError, Scheduled, Task, schedule};
 pub use gantt_view::{GanttEvent, GanttView};
 use guiraffe_geometry::axis::{self, Axis, TimeFormat, ValueRange};
 pub use tracks_view::{
-    ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, DropFilter, ExternalDropAt,
-    ExternalDropPreview, GhostStyle, HeaderMode, HeaderRow, LanePaint, LanePainter, SelectionStyle,
-    TracksEvent, TracksHit, ClipZone, ClipZones, ZoneQuery, ZoneTarget, TracksView, TransferPreview, TrimPreview,
+    ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, ClipZone, ClipZones,
+    DropFilter, ExternalDropAt, ExternalDropPreview, GhostStyle, HeaderMode, HeaderRow, LanePaint,
+    LanePainter, SelectionStyle, TracksEvent, TracksHit, TracksView, TransferPreview, TrimPreview,
+    ZoneQuery, ZoneTarget,
 };
 
 pub use edit::ResizeEdges;

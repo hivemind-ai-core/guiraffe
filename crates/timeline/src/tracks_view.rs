@@ -247,7 +247,15 @@ pub trait ClipZones: 'static {
     /// A step of a gesture that pressed a [`ZoneTarget::Host`] zone: the `Press`, then every
     /// later step (`Begin`, `Update`, `End`, `Click` or `Cancel`) wherever the pointer is.
     /// Edit through your own store actions.
-    fn step(&self, _zone: &ClipZone, _at: &ClipPointer, _step: &GestureStep<()>, _window: &mut Window, _cx: &mut App) {}
+    fn step(
+        &self,
+        _zone: &ClipZone,
+        _at: &ClipPointer,
+        _step: &GestureStep<()>,
+        _window: &mut Window,
+        _cx: &mut App,
+    ) {
+    }
 }
 
 /// A host zone's captured gesture: the zone, its clip and the clip's rectangle at the press.
@@ -627,7 +635,13 @@ pub fn clip_element_id(track: usize, clip: u32) -> ElementId {
 
 /// Decide what a press at time `t` (pixel `x`) on `track` grabs. Pure; tested.
 /// `edge` is the trim zone's width in pixels ([`EDGE_GRAB`] by default).
-pub fn hit(track: &Track, axis: &Axis, x: f64, edges: ResizeEdges, edge: f64) -> Option<(u32, Grab)> {
+pub fn hit(
+    track: &Track,
+    axis: &Axis,
+    x: f64,
+    edges: ResizeEdges,
+    edge: f64,
+) -> Option<(u32, Grab)> {
     let (index, grab) = hit_index(track, axis, x, edges, edge)?;
     Some((track.clips()[index].id, grab))
 }
@@ -967,7 +981,11 @@ impl TracksView {
     /// The trim zone's width at each clip edge, in pixels ([`EDGE_GRAB`] by default; capped
     /// at a third of the clip's width).
     pub fn set_edge_grab(&mut self, px: f64, cx: &mut Context<Self>) {
-        let px = if px.is_finite() { px.max(0.) } else { EDGE_GRAB };
+        let px = if px.is_finite() {
+            px.max(0.)
+        } else {
+            EDGE_GRAB
+        };
         if self.edge_grab != px {
             self.edge_grab = px;
             cx.notify();
@@ -1057,7 +1075,11 @@ impl TracksView {
     }
 
     /// The pointer for a zone's captured gesture.
-    fn zone_pointer(&self, capture: &ZoneCapture, position: gpui_kit::Point<Pixels>) -> ClipPointer {
+    fn zone_pointer(
+        &self,
+        capture: &ZoneCapture,
+        position: gpui_kit::Point<Pixels>,
+    ) -> ClipPointer {
         let (x, _) = self.local(position);
         ClipPointer {
             clip: capture.clip,
@@ -1805,17 +1827,25 @@ impl TracksView {
         let model = self.model(cx);
         let id = model.row(track)?.id;
         let hit = model.row(track).and_then(|row| {
-            hit_index(&row.track, &self.surface.axis, x, ResizeEdges::None, EDGE_GRAB)
-                .map(|(index, _)| row.track.clips()[index].id)
+            hit_index(
+                &row.track,
+                &self.surface.axis,
+                x,
+                ResizeEdges::None,
+                EDGE_GRAB,
+            )
+            .map(|(index, _)| row.track.clips()[index].id)
         });
         self.preview = None;
         self.refused = None;
         self.transfer.clear();
         self.deferred_select = None;
-        self.drag = forced.or_else(|| self.grab(track, x, cx)).map(|(clip, grab)| Drag::Clip {
-            clip: ClipRef::new(id, clip),
-            grab,
-        });
+        self.drag = forced
+            .or_else(|| self.grab(track, x, cx))
+            .map(|(clip, grab)| Drag::Clip {
+                clip: ClipRef::new(id, clip),
+                grab,
+            });
         let multi = model.selected_clips().nth(1).is_some();
         // A move grab on a clip of a multi-selection carries the selection across tracks.
         let group = match self.drag {
@@ -1867,8 +1897,14 @@ impl TracksView {
             return None;
         }
         let row = self.model(cx).row(track)?;
-        hit(&row.track, &self.surface.axis, x, self.resize, self.edge_grab)
-            .filter(|(clip, _)| !self.locked.contains(&ClipRef::new(row.id, *clip)))
+        hit(
+            &row.track,
+            &self.surface.axis,
+            x,
+            self.resize,
+            self.edge_grab,
+        )
+        .filter(|(clip, _)| !self.locked.contains(&ClipRef::new(row.id, *clip)))
     }
 
     /// Which clip edges resize (default: both).
@@ -2402,6 +2438,59 @@ fn clip_rect(
     )
 }
 
+/// The [`LanePainter`]'s pass: each visible row's lane, behind the clips. Nothing runs
+/// without a painter.
+fn paint_lanes(
+    view: &Entity<TracksView>,
+    rows: std::ops::Range<usize>,
+    b: Bounds<Pixels>,
+    axis: Axis,
+    scroll: f32,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let (painter, cell, mut jobs) = {
+        let view = view.read(cx);
+        let Some(painter) = view.lane_painter.clone() else {
+            return;
+        };
+        let mut jobs = view.lane_jobs.take();
+        jobs.clear();
+        let model = view.model(cx);
+        for row in rows {
+            let Some(r) = model.rows().get(row) else {
+                continue;
+            };
+            let top = view.layout.start(row) as f32 - scroll;
+            jobs.push(LaneJob {
+                row,
+                track: r.clone(),
+                bounds: Bounds::new(
+                    b.origin + gpui_kit::point(px(0.), px(top)),
+                    gpui_kit::size(b.size.width, px(view.layout.size(row))),
+                ),
+            });
+        }
+        (painter, view.lane_jobs.clone(), jobs)
+    };
+    window.paint_layer(b, |window| {
+        for job in &jobs {
+            painter.paint(
+                &LanePaint {
+                    track: job.row,
+                    row: &job.track,
+                    bounds: job.bounds,
+                    axis: &axis,
+                },
+                window,
+                cx,
+            );
+        }
+    });
+    jobs.clear();
+    cell.set(jobs);
+}
+
 /// Pick only the painted clip body, excluding the vertical gutters between clips.
 fn menu_clip(row: &TrackRow, axis: &Axis, x: f64, row_y: f32) -> Option<ClipRef> {
     if row_y < CLIP_INSET || row_y >= row.height - CLIP_INSET {
@@ -2512,12 +2601,14 @@ impl TracksView {
         // A host zone's gesture: every later step goes to the zones.
         let captured = {
             let this = entity.read(cx);
-            this.zone_capture.zip(this.zones.clone()).map(|(capture, zones)| {
-                let at = step
-                    .position()
-                    .map(|p| this.zone_pointer(&capture, origin + p));
-                (capture, zones, at)
-            })
+            this.zone_capture
+                .zip(this.zones.clone())
+                .map(|(capture, zones)| {
+                    let at = step
+                        .position()
+                        .map(|p| this.zone_pointer(&capture, origin + p));
+                    (capture, zones, at)
+                })
         };
         if let Some((capture, zones, at)) = captured
             && !matches!(step, GestureStep::Press(_))
@@ -3110,45 +3201,6 @@ impl Render for TracksView {
                                 .size_full(),
                             )
                             .child(this.surface.element(t.clone(), false, 32., 0.))
-                            .when(this.lane_painter.is_some() && !accessibility, |el| el.child(canvas(|_, _, _| (), {
-                                let view = view.clone();
-                                let rows = rows.clone();
-                                move |b, _, window, cx| {
-                                    let Some(entity) = view.upgrade() else { return };
-                                    let (painter, cell, mut jobs) = {
-                                        let view = entity.read(cx);
-                                        let mut jobs = view.lane_jobs.take();
-                                        jobs.clear();
-                                        let model = view.model(cx);
-                                        for row in rows.clone() {
-                                            let Some(r) = model.rows().get(row) else { continue };
-                                            let top = view.layout.start(row) as f32 - scroll;
-                                            jobs.push(LaneJob {
-                                                row,
-                                                track: r.clone(),
-                                                bounds: Bounds::new(
-                                                    b.origin + gpui_kit::point(px(0.), px(top)),
-                                                    gpui_kit::size(b.size.width, px(view.layout.size(row))),
-                                                ),
-                                            });
-                                        }
-                                        (view.lane_painter.clone(), view.lane_jobs.clone(), jobs)
-                                    };
-                                    if let Some(painter) = &painter {
-                                        window.paint_layer(b, |window| {
-                                            for job in &jobs {
-                                                painter.paint(
-                                                    &LanePaint { track: job.row, row: &job.track, bounds: job.bounds, axis: &axis },
-                                                    window,
-                                                    cx,
-                                                );
-                                            }
-                                        });
-                                    }
-                                    jobs.clear();
-                                    cell.set(jobs);
-                                }
-                            }).absolute().size_full()))
                             .child(canvas(
                                 |_, _, _| (),
                                 {
@@ -3157,6 +3209,10 @@ impl Render for TracksView {
                                     let rows = rows.clone();
                                     move |b, _, window, cx| {
                                         let Some(view) = view.upgrade() else { return };
+                                        // Lanes first, behind every clip.
+                                        if !accessibility {
+                                            paint_lanes(&view, rows.clone(), b, axis, scroll, window, cx);
+                                        }
                                         let view = view.read(cx);
                                         let model = view.model(cx);
                                         let count = axis.width.ceil().clamp(1., 16_384.);

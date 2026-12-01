@@ -2103,7 +2103,11 @@ fn a_wobble_under_the_drag_slop_selects_without_an_edit(cx: &mut TestAppContext)
     m.drag(a, a + point(px(2.0), px(1.0)));
     let model = m.model();
     assert_eq!(model.row(0).map(|r| r.track.clips()[0].start), Some(1.0));
-    assert_eq!(model.selection, Some(ClipRef::new(100, 1)), "a click selects");
+    assert_eq!(
+        model.selection,
+        Some(ClipRef::new(100, 1)),
+        "a click selects"
+    );
     assert!(
         !m.events
             .borrow()
@@ -2120,10 +2124,14 @@ fn a_wobble_under_the_drag_slop_selects_without_an_edit(cx: &mut TestAppContext)
         Some(3.0)
     );
     // Past the slop it moves; a per-view slop of 0 makes it press-to-drag.
-    m.vcx.update(|_, cx| m.view.update(cx, |v, _| v.set_drag_slop(Some(0.))));
+    m.vcx
+        .update(|_, cx| m.view.update(cx, |v, _| v.set_drag_slop(Some(0.))));
     let a = m.at(2.0, 20.0);
     m.drag(a, a + point(px(2.0), px(0.0)));
-    assert_ne!(m.model().row(0).map(|r| r.track.clips()[0].start), Some(1.0));
+    assert_ne!(
+        m.model().row(0).map(|r| r.track.clips()[0].start),
+        Some(1.0)
+    );
 }
 
 /// Zones: a gain handle along the top 6 px (the host's), and a repeat edge in the right
@@ -2189,7 +2197,10 @@ fn host_zones_take_presses_before_move_and_trim(cx: &mut TestAppContext) {
     m.vcx.simulate_mouse_move(gain, None, Default::default());
     m.vcx.run_until_parked();
     let hovered = m.vcx.update(|_, cx| m.view.read(cx).hovered_zone());
-    assert_eq!(hovered.map(|(c, z)| (c, z.kind)), Some((ClipRef::new(100, 1), 1)));
+    assert_eq!(
+        hovered.map(|(c, z)| (c, z.kind)),
+        Some((ClipRef::new(100, 1), 1))
+    );
     // Its drag goes to the host: no move, no selection, no bus action.
     let to = m.at(2.5, 30.0);
     m.drag(gain, to);
@@ -2234,8 +2245,9 @@ fn the_lane_painter_runs_for_visible_rows_only(cx: &mut TestAppContext) {
     let m = mount(cx, 8, true);
     let calls = Rc::new(RefCell::new(Vec::new()));
     m.vcx.update(|_, cx| {
-        m.view
-            .update(cx, |v, cx| v.set_lane_painter(Some(Rc::new(Lanes(calls.clone()))), cx))
+        m.view.update(cx, |v, cx| {
+            v.set_lane_painter(Some(Rc::new(Lanes(calls.clone()))), cx)
+        })
     });
     m.vcx.run_until_parked();
     let rows: std::collections::BTreeSet<_> = calls.borrow().iter().map(|c| c.0).collect();

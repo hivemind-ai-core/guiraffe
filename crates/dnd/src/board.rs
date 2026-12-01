@@ -16,9 +16,7 @@ use gpui_kit::{
     prelude::FluentBuilder,
     px, size,
 };
-use guiraffe_components::gesture::{
-    Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures,
-};
+use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, RING_OFFSET, RING_WIDTH, Size, StateColors, StateKind, Variant,
     focus_ring, ring_visible,

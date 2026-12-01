@@ -217,12 +217,13 @@ impl WaveformView {
     pub fn new(peaks: Option<Arc<WaveformPeaks>>, cx: &mut App) -> Entity<Self> {
         cx.new(|cx| {
             let view = cx.weak_entity();
-            let gestures = Gestures::themed()
-                .only(MouseButton::Left)
-                .on_step(move |step, window, cx| {
-                    let Some(v) = view.upgrade() else { return };
-                    v.update(cx, |v: &mut Self, cx| v.step(step, window, cx));
-                });
+            let gestures =
+                Gestures::themed()
+                    .only(MouseButton::Left)
+                    .on_step(move |step, window, cx| {
+                        let Some(v) = view.upgrade() else { return };
+                        v.update(cx, |v: &mut Self, cx| v.step(step, window, cx));
+                    });
             Self::with_gestures(peaks, gestures, cx)
         })
     }

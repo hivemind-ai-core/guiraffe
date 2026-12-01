@@ -433,3 +433,69 @@ fn the_time_scrollbar_pans_and_zooms_and_reports_the_view(cx: &mut TestAppContex
     assert!(m.actions.borrow().is_empty(), "navigation is not an edit");
     assert!(m.vcx.debug_bounds("dope-row-scrollbar").is_some());
 }
+
+/// Paints value keys as its own shape (a bar) and leaves the others to the sheet.
+struct Bars(Rc<RefCell<Vec<(ChannelId, f64, bool)>>>);
+impl guiraffe_timeline::DopeKeyPainter for Bars {
+    fn paint(
+        &self,
+        key: &guiraffe_timeline::DopeKeyPaint,
+        window: &mut Window,
+        _: &gpui_kit::App,
+    ) -> bool {
+        self.0
+            .borrow_mut()
+            .push((key.channel, key.time, key.selected));
+        if key.channel != ChannelId(10) {
+            return false;
+        }
+        window.paint_quad(gpui_kit::fill(
+            Bounds::new(
+                key.center - point(px(1.), key.radius),
+                size(px(2.), key.radius * 2.),
+            ),
+            key.ink,
+        ));
+        true
+    }
+}
+
+struct Strips(Rc<RefCell<Vec<(ChannelId, bool, Pixels)>>>);
+impl guiraffe_timeline::DopeRowPainter for Strips {
+    fn paint(&self, row: &guiraffe_timeline::DopeRowPaint<'_>, _: &mut Window, _: &gpui_kit::App) {
+        self.0
+            .borrow_mut()
+            .push((row.channel, row.summary, row.bounds.size.height));
+    }
+}
+
+#[gpui_kit::test]
+fn key_and_row_painters_see_each_visible_key_and_row(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    let keys = Rc::new(RefCell::new(Vec::new()));
+    let rows = Rc::new(RefCell::new(Vec::new()));
+    let (k, r) = (keys.clone(), rows.clone());
+    m.update(move |s, cx| {
+        s.set_key_painter(Some(Rc::new(Bars(k))), cx);
+        s.set_row_painter(Some(Rc::new(Strips(r))), cx);
+    });
+    let painted: Vec<_> = keys.borrow().iter().map(|k| (k.0, k.1)).collect();
+    for t in [0.0, 1.0, 2.0] {
+        assert!(painted.contains(&(ChannelId(10), t)), "{painted:?}");
+    }
+    // The collapsed group's summary key.
+    assert!(painted.iter().any(|k| k.0 == ChannelId(100)), "{painted:?}");
+    {
+        let rows = rows.borrow();
+        assert!(
+            rows.iter().any(|r| r.0 == ChannelId(10) && !r.1),
+            "{rows:?}"
+        );
+        assert!(rows.iter().any(|r| r.0 == ChannelId(100)), "{rows:?}");
+        assert!(rows.iter().all(|r| r.2 == px(ROW_H)));
+    }
+    // Clearing the painter restores the sheet's own shapes.
+    keys.borrow_mut().clear();
+    m.update(|s, cx| s.set_key_painter(None, cx));
+    assert!(keys.borrow().is_empty());
+}

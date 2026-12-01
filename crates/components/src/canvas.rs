@@ -57,9 +57,7 @@ use guiraffe_core::{
 };
 
 use crate::Orientation;
-use crate::gesture::{
-    Click, Drag, GestureHit, GestureStep, Gestures, Hover, HoverChange,
-};
+use crate::gesture::{Click, Drag, GestureHit, GestureStep, Gestures, Hover, HoverChange};
 use guiraffe_geometry::{WorldPoint, spatial::RectIndex};
 
 /// A virtual item's stable key, chosen by the host. At most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1): the
@@ -419,17 +417,18 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
             let focus = cx.focus_handle().tab_stop(true);
             let (state, weak_core) = (cx.weak_entity(), Rc::downgrade(&core));
             // Keyboard-first: the press focuses the canvas (Escape, arrows).
-            let gestures = Gestures::themed()
-                .focus_on_press(focus.clone())
-                .on_step(move |step, _, cx| {
-                    let Some(core) = weak_core.upgrade() else {
-                        return;
-                    };
-                    let Some(state) = state.upgrade() else { return };
-                    let gestures = state.read(cx).gestures.clone();
-                    emit(&state, step_event(step), None, cx);
-                    recheck_cursor(&core, &gestures, cx);
-                });
+            let gestures =
+                Gestures::themed()
+                    .focus_on_press(focus.clone())
+                    .on_step(move |step, _, cx| {
+                        let Some(core) = weak_core.upgrade() else {
+                            return;
+                        };
+                        let Some(state) = state.upgrade() else { return };
+                        let gestures = state.read(cx).gestures.clone();
+                        emit(&state, step_event(step), None, cx);
+                        recheck_cursor(&core, &gestures, cx);
+                    });
             Self {
                 core,
                 gestures,

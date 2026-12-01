@@ -546,7 +546,16 @@ pub fn timeline_navigation_hit_100k() {
         axis.pan_px(black_box(-24.));
         assert!(axis.zoom_at(black_box(600.), 2.));
         let x = axis.x(start + 50.5);
-        assert!(black_box(hit(track, &axis, x, ResizeEdges::Both)).is_some());
+        assert!(
+            black_box(hit(
+                track,
+                &axis,
+                x,
+                ResizeEdges::Both,
+                guiraffe_timeline::tracks_view::EDGE_GRAB
+            ))
+            .is_some()
+        );
     }
 }
 
