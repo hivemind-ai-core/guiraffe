@@ -32,6 +32,7 @@
 //! (post-modulation) marker repaints alone through a [`LiveFeed`].
 
 use super::{Identified, Identity, action, build, enabled, mount, num_payload, route};
+use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::style::{hsla, surfaces};
 use gpui_kit::TestSupportExt as _;
@@ -256,8 +257,13 @@ impl ValueBuilder {
                 let map = self.map;
                 let value = map.constrain(self.value.unwrap_or_else(|| map.default_value()));
                 let reset = map.constrain(self.reset.unwrap_or_else(|| map.default_value()));
+                let weak = cx.weak_entity();
+                let gestures = Gestures::new(0.)
+                    .only(MouseButton::Left)
+                    .on_step(move |step, window, cx| value_step(&weak, step, window, cx));
                 ValueControl {
                     identity,
+                    gestures,
                     map,
                     value,
                     reset,
@@ -288,6 +294,8 @@ impl ValueBuilder {
 /// slider, a fader or a number field. See the [module docs](self).
 pub struct ValueControl {
     identity: Identity,
+    /// Press, capture, release and Escape (press-to-drag: threshold 0).
+    gestures: Gestures<()>,
     map: Rc<dyn ValueMapping>,
     value: f64,
     reset: f64,
@@ -918,37 +926,6 @@ fn floating(id: &'static str, text: SharedString, cx: &App) -> impl IntoElement 
         .child(text)
 }
 
-/// While dragging, follow the pointer anywhere in the window.
-fn drag_listeners(this: WeakEntity<ValueControl>) -> impl IntoElement {
-    canvas(
-        |_, _, _| (),
-        move |_, _, window, _| {
-            let moves = this.clone();
-            window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
-                if phase != DispatchPhase::Bubble {
-                    return;
-                }
-                let Some(entity) = moves.upgrade() else {
-                    return;
-                };
-                entity.update(cx, |c, cx| {
-                    if c.drag_to(e.position, super::is_fine(&e.modifiers)) {
-                        cx.notify();
-                    }
-                });
-            });
-            let ups = this.clone();
-            window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble && e.button == MouseButton::Left {
-                    drag_release(&ups, window, cx);
-                }
-            });
-        },
-    )
-    .absolute()
-    .size_0()
-}
-
 impl Render for ValueControl {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         mount(self, window, cx);
@@ -1001,7 +978,7 @@ impl Render for ValueControl {
             .hovered
             .and_then(|i| self.arcs.as_ref()?.get(i)?.tooltip.clone());
         let bounds = self.bounds.clone();
-        let (down, wheel, keys) = (this.clone(), this.clone(), this.clone());
+        let (wheel, keys) = (this.clone(), this.clone());
         let body = div().relative();
         let body = match look {
             ValueLook::Knob => body.child(dial::dial(
@@ -1040,8 +1017,7 @@ impl Render for ValueControl {
             })
             .when_some(arc_tip, |el, tip| {
                 el.child(floating("knob-arc-tip", tip, cx))
-            })
-            .when(dragging, |el| el.child(drag_listeners(this.clone())));
+            });
         let slider = look == ValueLook::Slider;
         root.flex()
             .when(!slider || vertical, |el| el.flex_col())
@@ -1059,9 +1035,6 @@ impl Render for ValueControl {
                 } else {
                     el.cursor_ns_resize()
                 }
-            })
-            .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, window, cx| {
-                value_down(&down, e, window, cx);
             })
             .on_scroll(move |e: &ScrollEvent, window, cx| {
                 let dy = match e.delta {
@@ -1087,6 +1060,7 @@ impl Render for ValueControl {
                 })
             })
             .child(body)
+            .gestures(&self.gestures)
             .map(|el| match (compact, dragging) {
                 // Compact: the value floats above while dragging, without layout.
                 (true, true) => el.relative().child(floating("knob-drag-readout", text, cx)),
@@ -1151,8 +1125,7 @@ impl ValueControl {
                 .test_support()
                 .into_any_element();
         }
-        let this = cx.weak_entity();
-        let dragging = self.drag.is_some();
+        let keys = cx.weak_entity();
         let modulation = self
             .modulation
             .filter(|_| self.style.show_mod_arcs)
@@ -1161,12 +1134,8 @@ impl ValueControl {
             .primary_color()
             .to_hsla()
             .opacity(0.45);
-        let (down, keys) = (this.clone(), this.clone());
         base.relative()
             .cursor_ew_resize()
-            .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, window, cx| {
-                value_down(&down, e, window, cx);
-            })
             .on_key_down(move |e: &KeyDownEvent, window, cx| {
                 if e.keystroke.key == "enter" {
                     if let Some(entity) = keys.upgrade() {
@@ -1177,7 +1146,7 @@ impl ValueControl {
                 }
                 value_key(&keys, e, window, cx);
             })
-            .when(dragging, |el| el.child(drag_listeners(this.clone())))
+            .gestures(&self.gestures)
             .when_some(modulation, |el, (lo, hi)| {
                 // The modulation range as an underline across the field.
                 let (lo, hi) = (lo.min(hi) as f32, lo.max(hi) as f32);
@@ -1199,9 +1168,45 @@ impl ValueControl {
 
 // --- Input ----------------------------------------------------------------------------
 
+/// One step of the control's gesture. Positions arrive local to the control; the drag
+/// maths reads them in window space, against the dial's or track's painted bounds.
+fn value_step(
+    this: &WeakEntity<ValueControl>,
+    step: GestureStep<()>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Some(entity) = this.upgrade() else { return };
+    let origin = entity.read(cx).gestures.bounds().origin;
+    match step {
+        GestureStep::Press(p) => value_down(
+            this,
+            origin + p.position,
+            &p.modifiers,
+            p.click_count,
+            window,
+            cx,
+        ),
+        GestureStep::Begin(d) | GestureStep::Update(d) => entity.update(cx, |c, cx| {
+            if c.drag_to(origin + d.position, super::is_fine(&d.modifiers)) {
+                cx.notify();
+            }
+        }),
+        GestureStep::End(_) | GestureStep::Click(_) => drag_release(this, window, cx),
+        GestureStep::Cancel(_) => entity.update(cx, |c, cx| {
+            c.drag = None;
+            c.preview = None;
+            cx.notify();
+        }),
+        GestureStep::None => {}
+    }
+}
+
 fn value_down(
     this: &WeakEntity<ValueControl>,
-    e: &MouseDownEvent,
+    position: Point<Pixels>,
+    modifiers: &Modifiers,
+    click_count: usize,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -1214,11 +1219,11 @@ fn value_down(
         return;
     }
     // A field's double-click opens typed entry; only Control-click resets it.
-    if look == ValueLook::Field && e.click_count >= 2 && !e.modifiers.control {
+    if look == ValueLook::Field && click_count >= 2 && !modifiers.control {
         entity.update(cx, |field, cx| field.begin_entry(window, cx));
         return;
     }
-    let press = super::value_press(&e.modifiers, e.click_count);
+    let press = super::value_press(modifiers, click_count);
     if press == super::ValuePress::Reset {
         window.prevent_default();
         cx.stop_propagation();
@@ -1237,7 +1242,7 @@ fn value_down(
     }
     entity.update(cx, |c, cx| {
         window.focus(&c.focus, cx);
-        c.start_drag(e.position, press == super::ValuePress::Fine);
+        c.start_drag(position, press == super::ValuePress::Fine);
         cx.notify();
     });
 }

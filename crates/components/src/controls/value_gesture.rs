@@ -3,7 +3,7 @@
 //! reset to the configured default. The pure part ([`value_press`], [`RelativeDrag`]) is
 //! plain values, unit-tested here; [`ValueControl`](super::ValueControl) wires it in.
 
-use gpui_kit::Modifiers;
+use guiraffe_core::Modifiers;
 
 /// A fine drag moves this fraction as far as a plain one (the knob's Shift sensitivity).
 pub const FINE_SCALE: f64 = 0.1;
