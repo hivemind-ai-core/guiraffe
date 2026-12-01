@@ -80,6 +80,9 @@ pub const INTERNAL: &[(&str, &str, &str)] = &[
     ),
     ("layout", "Layers", "showcase entry pending (#225)"),
     ("layout", "PaintView", "showcase entry pending (#241)"),
+    ("layout", "VirtualList", "showcase entry pending (#242)"),
+    ("layout", "VirtualGrid", "showcase entry pending (#242)"),
+    ("layout", "Overview", "showcase entry pending (#242)"),
     (
         "sheet",
         "SheetState",

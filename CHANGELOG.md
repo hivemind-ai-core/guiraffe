@@ -4,6 +4,19 @@
 
 ### Added
 
+- Virtualised containers and scrollers (#242, `docs/design/blocks/virtualisation.md`).
+  `guiraffe_geometry::extent::{Extents, Scroll, ScrollPhysics, Kinetic}`: prefix-sum windowing
+  along one axis (uniform O(1), sparse base + overrides, or dense), binary-search `index_at`,
+  `range_in` and `edge_at`, f64 positions (exact past 10M rows); clamped `Scroll` with `reveal`
+  and `thumb`; decaying flings. `guiraffe_layout::{VirtualList, VirtualGrid, ScrollSync,
+  Overview}` (also re-exports the extent types, and `ScrollSource`, `ScrollChange`,
+  `VirtualProbe`): a 1-D list of variable-size items in either orientation, a 2-D grid with
+  frozen header rows/columns, scroll shared between panes (wheel, `fling`, `reveal`), and an
+  overview window (drag to pan, click to jump, `on_zoom` for edge drags). A scroll renders the
+  container alone (the host 0 times) and builds only items that came into view; gated at 100k
+  items (`crates/layout/tests/virtualised.rs`, `bench/tests/virtualised.rs`). Known gap: moved
+  built items still re-render (KNOWN_ISSUES.md).
+
 - CachedCanvas flings stay flat (#240): the transform's origin is snapped to whole device
   pixels when painting (`snap_transform`, `CachedCanvasState::painted_transform` for hit tests),
   so every pan, fractional trackpad offsets included, moves kept paint and draws exactly what a
@@ -308,6 +321,12 @@
   `takes_selected_color`); semantic variants keep their colour. Unset, nothing changes.
 
 ### Changed
+
+- **`tracks_model::RowLayout` is removed; `TracksView::layout()` returns
+  `guiraffe_geometry::extent::Extents` (#242).** Positions are `f64`. Migrate: `top(i)` ->
+  `start(i)` (f64), `height(i)` -> `size(i)`, `total()` -> `total()` (f64), `row_at(y)` ->
+  `index_at(f64::from(y))`, `rows_in(top, bottom)` -> `range_in(top, bottom - top, 0)`,
+  `bottom_edge_at(y, grab)` -> `edge_at(y, grab)`, `RowLayout::new` -> `Extents::new`.
 
 - gpui-fast (#244): a view placed as a `Decorate` overlay (laid out as the root of its own layout
   tree in its host's prepaint) is now rebuilt on its own when notified, instead of rendering the

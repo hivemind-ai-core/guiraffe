@@ -1,11 +1,20 @@
 use crate::NodeId;
+use guiraffe_geometry::extent::Extents;
 use std::{collections::HashMap, ops::Range};
 
-/// Stores one prefix sum per visible override. Ordinary rows need no storage.
+/// Rows the extents cover: far past any tree, still exact in f64.
+const OPEN_ENDED: usize = 1 << 40;
+
+/// Row heights by display rank: a base height plus per-node overrides, as a
+/// sparse [`Extents`]. Ordinary rows need no storage.
 #[derive(Default)]
 pub(crate) struct RowGeometry {
     overrides: HashMap<NodeId, f64>,
-    offsets: Vec<(usize, f64, f64)>,
+    extents: Extents,
+    /// The base height `extents` was built for; `None` before the first rebuild.
+    built_base: Option<f64>,
+    /// Reused while rebuilding.
+    ranked: Vec<(usize, f32)>,
 }
 
 impl RowGeometry {
@@ -29,56 +38,56 @@ impl RowGeometry {
         self.overrides.get(&id).copied()
     }
 
+    /// Lays out rows of `base` height, with the overrides of the rows `rank`
+    /// places and an open editor's height. The row count is the caller's at
+    /// query time (a filter can change it without a rebuild), so the extents
+    /// are open-ended.
     pub fn rebuild(
         &mut self,
         base: f64,
         editor: Option<(NodeId, f64)>,
         rank: impl Fn(NodeId) -> Option<usize>,
     ) {
-        self.offsets.clear();
-        self.offsets
+        self.ranked.clear();
+        self.ranked
             .extend(self.overrides.iter().filter_map(|(&id, &height)| {
                 let height = editor
                     .filter(|(row, _)| *row == id)
                     .map_or(height, |(_, edit)| height.max(edit));
-                Some((rank(id)?, height - base, 0.))
+                Some((rank(id)?, height as f32))
             }));
         if let Some((id, height)) = editor
             && !self.overrides.contains_key(&id)
             && let Some(rank) = rank(id)
         {
-            self.offsets.push((rank, height.max(base) - base, 0.));
+            self.ranked.push((rank, height.max(base) as f32));
         }
-        self.offsets.sort_unstable_by_key(|&(rank, _, _)| rank);
-        let mut sum = 0.;
-        for (rank, delta, bottom) in &mut self.offsets {
-            sum += *delta;
-            *delta = sum;
-            *bottom = (*rank + 1) as f64 * base + sum;
+        self.extents = Extents::sparse(OPEN_ENDED, base as f32, self.ranked.iter().copied());
+        self.built_base = Some(base);
+    }
+
+    /// The extents for rows of `base` height: the built ones, or uniform rows
+    /// before a rebuild for that base.
+    fn extents(&self, base: f64) -> std::borrow::Cow<'_, Extents> {
+        if self.built_base == Some(base) {
+            std::borrow::Cow::Borrowed(&self.extents)
+        } else {
+            std::borrow::Cow::Owned(Extents::uniform(OPEN_ENDED, base as f32))
         }
     }
 
+    /// The top of display row `rank`.
     pub fn top(&self, rank: usize, base: f64) -> f64 {
-        let index = self.offsets.partition_point(|&(row, _, _)| row < rank);
-        let delta = index.checked_sub(1).map_or(0., |i| self.offsets[i].1);
-        rank as f64 * base + delta
+        self.extents(base).start(rank)
     }
 
+    /// Of `count` rows, those overlapping `scroll..scroll + height`.
     pub fn window(&self, count: usize, scroll: f64, height: f64, base: f64) -> Range<usize> {
-        if self.offsets.is_empty() {
-            return ((scroll / base).floor() as usize).min(count)
-                ..(((scroll + height) / base).ceil() as usize).min(count);
+        if height.is_nan() || height <= 0. {
+            return 0..0;
         }
-        let at = |y| {
-            let split = self.offsets.partition_point(|&(_, _, bottom)| bottom <= y);
-            let delta = split.checked_sub(1).map_or(0., |i| self.offsets[i].1);
-            let rank = ((y - delta) / base).floor() as usize;
-            rank.min(self.offsets.get(split).map_or(count, |entry| entry.0))
-        };
-        let start = at(scroll);
-        let limit = scroll + height;
-        let end = at(limit);
-        start..(end + usize::from(end < count && self.top(end, base) < limit))
+        let range = self.extents(base).range_in(scroll.max(0.), height, 0);
+        range.start.min(count)..range.end.min(count)
     }
 }
 
@@ -117,29 +126,34 @@ mod tests {
     #[global_allocator]
     static ALLOCATOR: CountingAllocator = CountingAllocator;
 
+    fn geometry() -> RowGeometry {
+        let mut geometry = RowGeometry::default();
+        geometry.set([(20, 60.), (30, 44.)]);
+        geometry.rebuild(36., None, |id| match id {
+            20 => Some(2),
+            30 => Some(3),
+            _ => None,
+        });
+        geometry
+    }
+
     #[test]
     fn sparse_viewport_has_the_same_rows_and_storage_at_both_scales() {
-        let geometry = RowGeometry {
-            offsets: vec![(2, 24., 132.), (3, 8., 152.)],
-            ..Default::default()
-        };
-        assert_eq!(geometry.top(3, 36.), 132.);
-        assert_eq!(geometry.top(4, 36.), 152.);
         for count in [10_000, 10_000_000] {
+            let geometry = geometry();
+            assert_eq!(geometry.top(3, 36.), 132.);
+            assert_eq!(geometry.top(4, 36.), 176.);
             assert_eq!(geometry.window(count, 72., 80., 36.), 2..4);
-            assert_eq!(geometry.window(count, 73., 80., 36.), 2..5);
+            assert_eq!(geometry.window(count, 73., 80., 36.), 2..4);
             assert_eq!(geometry.window(count, 1_000., 144., 36.).len(), 5);
+            assert_eq!(geometry.window(count, 0., 0., 36.), 0..0);
         }
-        assert_eq!(geometry.offsets.len(), 2);
     }
 
     #[test]
     fn warm_sparse_viewports_allocate_nothing() {
-        let geometry = RowGeometry {
-            offsets: vec![(2, 24., 132.), (3, 8., 152.)],
-            ..Default::default()
-        };
         for count in [10_000, 10_000_000] {
+            let geometry = geometry();
             ALLOCATIONS.with(|allocations| allocations.set(Some(0)));
             for scroll in 0..1000 {
                 let range =
