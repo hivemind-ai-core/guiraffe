@@ -22,11 +22,11 @@ use std::{
 };
 
 use gpui_kit::{
-    AnyElement, AnyWindowHandle, App, AppContext, Bounds, ClipboardItem, Context, DispatchPhase,
-    Entity, EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement,
-    KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Render, RenderOnce, Role, ScrollEvent, SharedString,
-    StatefulInteractiveElement, StyleRefinement, Styled, TestSupportExt, Window, canvas,
+    AnyElement, AnyWindowHandle, App, AppContext, Bounds, ClipboardItem, Context, Entity,
+    EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement, KeyBinding,
+    KeyDownEvent, MouseButton, ParentElement, Pixels, Render, RenderOnce, Role, ScrollEvent,
+    SharedString, StatefulInteractiveElement, StyleRefinement, Styled, TestSupportExt, Window,
+    canvas,
     component::input::{
         Enter as InputEnter, Escape as InputEscape, IndentInline as InputTab, Input, InputState,
         MoveDown as InputDown, MoveLeft as InputLeft, MoveRight as InputRight, MoveUp as InputUp,
@@ -36,6 +36,7 @@ use gpui_kit::{
     prelude::FluentBuilder,
     px,
 };
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use guiraffe_core::{
     ColorName, Density, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
 };
@@ -729,6 +730,8 @@ pub(crate) struct Core {
     shapes: Rc<RefCell<CellShapes>>,
     cell_text: RefCell<lru::LruCache<u64, SharedString>>,
     palette: RefCell<Option<(GuiraffeTheme, Palette)>>,
+    /// The left-button pointer gesture (select, resize, reorder, scrollbars).
+    gestures: Gestures<()>,
 }
 
 impl Drop for Core {
@@ -798,7 +801,7 @@ impl GridHandle {
         };
         model.resolve_metrics();
         model.refresh_editable();
-        let core = Rc::new(Core {
+        let core = Rc::new_cyclic(|weak: &std::rc::Weak<Core>| Core {
             m: RefCell::new(model),
             focus: cx.focus_handle(),
             events: cx.new(|_| GridEvents),
@@ -808,6 +811,16 @@ impl GridHandle {
             shapes: Rc::new(RefCell::new(CellShapes::new(CELL_CACHE_CAPACITY))),
             cell_text: RefCell::new(lru::LruCache::new(CELL_CACHE_CAPACITY)),
             palette: RefCell::new(None),
+            gestures: {
+                let weak = weak.clone();
+                Gestures::new(0.)
+                    .only(MouseButton::Left)
+                    .on_step(move |step, window, cx| {
+                        if let Some(core) = weak.upgrade() {
+                            core.step(step, window, cx);
+                        }
+                    })
+            },
         });
         let header = cx.new(|_| HeaderView {
             core: Rc::downgrade(&core),
@@ -2333,12 +2346,45 @@ impl Core {
 
     // ------------------------------------------------------------------ pointer
 
-    fn mouse_down(self: &Rc<Self>, ev: &MouseDownEvent, window: &mut Window, cx: &mut App) {
-        let (p, bounds) = {
-            let m = self.m.borrow();
-            (ev.position - m.bounds.origin, m.bounds)
-        };
-        let (x, y) = (f32::from(p.x), f32::from(p.y));
+    /// One step of the left-button gesture (positions local to the grid).
+    fn step(self: &Rc<Self>, step: GestureStep<()>, window: &mut Window, cx: &mut App) {
+        let xy = |p: gpui_kit::Point<Pixels>| (f32::from(p.x), f32::from(p.y));
+        match step {
+            GestureStep::Press(p) => {
+                let (x, y) = xy(p.position);
+                self.mouse_down(x, y, &p.modifiers, p.click_count, window, cx)
+            }
+            GestureStep::Begin(d) | GestureStep::Update(d) => {
+                let (x, y) = xy(d.position);
+                self.mouse_move(x, y, cx)
+            }
+            GestureStep::End(_) | GestureStep::Click(_) => self.mouse_up(cx),
+            // Escape, or the release happened outside the window: drop the drag.
+            GestureStep::Cancel(_) => {
+                let dropped = {
+                    let mut m = self.m.borrow_mut();
+                    m.autoscroll = None;
+                    m.drag.take().is_some()
+                };
+                if dropped {
+                    self.notify_grid(cx);
+                }
+            }
+            GestureStep::None => {}
+        }
+    }
+
+    /// A left press at grid-local `(x, y)`.
+    fn mouse_down(
+        self: &Rc<Self>,
+        x: f32,
+        y: f32,
+        modifiers: &Modifiers,
+        click_count: usize,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let bounds = self.m.borrow().bounds;
         // Clicks inside the open editor belong to the Input.
         let in_editor = {
             let m = self.m.borrow();
@@ -2387,7 +2433,7 @@ impl Core {
                 m.drag = Some(Drag::Header {
                     def: placed.def,
                     start_x: x,
-                    shift: ev.modifiers.shift,
+                    shift: modifiers.shift,
                     moved: false,
                     x,
                 });
@@ -2454,33 +2500,20 @@ impl Core {
             m.drag = Some(Drag::Select);
         }
         drop(m);
-        if range_mode {
-            // Repaint so the window-level move listener (drags outside the grid) is armed.
-            self.notify_grid(cx);
-        }
-        if ev.click_count >= 2 {
+        if click_count >= 2 {
             if !self.begin_edit(pos, None, window, cx) {
                 self.emit_activated(row, cx);
             }
             return;
         }
-        let ctrl = ev.modifiers.control || ev.modifiers.platform;
-        self.change_selection(cx, |s, _| s.click(pos, ev.modifiers.shift, ctrl));
+        let ctrl = modifiers.control || modifiers.platform;
+        self.change_selection(cx, |s, _| s.click(pos, modifiers.shift, ctrl));
     }
 
-    fn mouse_move(self: &Rc<Self>, ev: &MouseMoveEvent, cx: &mut App) {
+    /// The pointer moved to grid-local `(x, y)` with the left button held.
+    fn mouse_move(self: &Rc<Self>, x: f32, y: f32, cx: &mut App) {
         let Some(drag) = self.m.borrow().drag else {
             return;
-        };
-        if ev.pressed_button != Some(MouseButton::Left) {
-            self.m.borrow_mut().drag = None;
-            self.notify_grid(cx);
-            return;
-        }
-        let (x, y) = {
-            let m = self.m.borrow();
-            let p = ev.position - m.bounds.origin;
-            (f32::from(p.x), f32::from(p.y))
         };
         match drag {
             Drag::Resize {
@@ -2955,7 +2988,6 @@ impl Render for GridView {
         drop(m);
 
         let c_record = core.clone();
-        let c_paint = core.clone();
         let (c_paste, c_cut, c_clear, c_undo, c_redo) = (
             core.clone(),
             core.clone(),
@@ -2965,13 +2997,7 @@ impl Render for GridView {
         );
         let (c_tab, c_btab, c_senter, c_type) =
             (core.clone(), core.clone(), core.clone(), core.clone());
-        let (c_down, c_move, c_up, c_up_out, c_wheel) = (
-            core.clone(),
-            core.clone(),
-            core.clone(),
-            core.clone(),
-            core.clone(),
-        );
+        let c_wheel = core.clone();
         let (c_all, c_copy, c_edit, c_act) =
             (core.clone(), core.clone(), core.clone(), core.clone());
         let el = div()
@@ -3059,20 +3085,7 @@ impl Render for GridView {
                             cx.defer(move |cx| c.sync(old_size.width != bounds.size.width, cx));
                         }
                     },
-                    move |_, _, window, _| {
-                        // A range drag keeps extending (and autoscrolling) with the pointer
-                        // outside the grid; inside, the element's own listener handles it.
-                        if c_paint.m.borrow().drag != Some(Drag::Select) {
-                            return;
-                        }
-                        let c = c_paint.clone();
-                        window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
-                            let outside = !c.m.borrow().bounds.contains(&ev.position);
-                            if phase == DispatchPhase::Bubble && outside {
-                                c.mouse_move(ev, cx);
-                            }
-                        });
-                    },
+                    |_, _, _, _| {},
                 )
                 .absolute()
                 .size_full(),
@@ -3106,16 +3119,7 @@ impl Render for GridView {
             .when(focused && tab, |el| {
                 guiraffe_core::focus_ring(el, window.last_input_was_keyboard(), px(0.), pal.ring)
             })
-            .on_mouse_down(MouseButton::Left, move |ev, window, cx| {
-                c_down.mouse_down(ev, window, cx)
-            })
-            .on_mouse_move(move |ev, _, cx| c_move.mouse_move(ev, cx))
-            .on_mouse_up(MouseButton::Left, move |_: &MouseUpEvent, _, cx| {
-                c_up.mouse_up(cx)
-            })
-            .on_mouse_up_out(MouseButton::Left, move |_: &MouseUpEvent, _, cx| {
-                c_up_out.mouse_up(cx)
-            })
+            .gestures(&core.gestures)
             .on_scroll(move |ev, _, cx| {
                 c_wheel.wheel(ev, cx);
                 cx.stop_propagation();

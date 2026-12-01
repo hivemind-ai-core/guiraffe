@@ -2,6 +2,7 @@
 //! which key runs which command. Pure data, so hosts can rebind or switch off single keys.
 
 use gpui_kit::{Modifiers, SharedString};
+use guiraffe_core::Modifiers as PointerModifiers;
 
 /// A modifier that selects a pointer gesture.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -20,7 +21,7 @@ pub enum GestureModifier {
 
 impl GestureModifier {
     /// Whether `modifiers` hold this modifier (`Off` never is).
-    pub fn held(self, modifiers: &Modifiers) -> bool {
+    pub fn held(self, modifiers: &PointerModifiers) -> bool {
         match self {
             Self::Off => false,
             Self::Shift => modifiers.shift,
@@ -78,7 +79,7 @@ pub enum SelectMode {
 
 impl DopeModifiers {
     /// The selection mode `modifiers` choose for a click.
-    pub fn select_mode(&self, modifiers: &Modifiers) -> SelectMode {
+    pub fn select_mode(&self, modifiers: &PointerModifiers) -> SelectMode {
         if self.toggle_select.held(modifiers) {
             SelectMode::Toggle
         } else if self.extend_select.held(modifiers) {
@@ -267,6 +268,7 @@ impl DopeKeyMap {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use guiraffe_core::ModifiersExt;
 
     fn mods(shift: bool, alt: bool, control: bool, platform: bool) -> Modifiers {
         Modifiers {
@@ -332,11 +334,11 @@ mod tests {
     #[test]
     fn gesture_modifiers_resolve_and_off_never_holds() {
         let alt = mods(false, true, false, false);
-        assert!(GestureModifier::Alt.held(&alt));
-        assert!(!GestureModifier::Off.held(&alt));
-        assert!(!GestureModifier::Shift.held(&alt));
-        assert!(GestureModifier::Command.held(&mods(false, false, false, true)));
-        assert!(!GestureModifier::Control.held(&mods(false, false, false, true)));
+        assert!(GestureModifier::Alt.held(&alt.to_modifiers()));
+        assert!(!GestureModifier::Off.held(&alt.to_modifiers()));
+        assert!(!GestureModifier::Shift.held(&alt.to_modifiers()));
+        assert!(GestureModifier::Command.held(&mods(false, false, false, true).to_modifiers()));
+        assert!(!GestureModifier::Control.held(&mods(false, false, false, true).to_modifiers()));
         let d = DopeModifiers::default();
         assert_eq!(d.duplicate_drag, GestureModifier::Off);
         assert_eq!(d.value_drag, GestureModifier::Alt);

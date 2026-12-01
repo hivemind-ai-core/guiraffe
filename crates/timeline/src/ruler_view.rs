@@ -4,9 +4,10 @@ use crate::{
     ruler_model::{Commit, LocatorId, RulerAction, RulerChange, RulerModel, SetRuler},
 };
 use gpui_kit::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton,
-    MouseUpEvent, Render, TestSupportExt, Window, canvas, div, prelude::*, px,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton, Render,
+    TestSupportExt, Window, canvas, div, prelude::*, px,
 };
+use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
 use guiraffe_core::{
     GuiraffeTheme,
     protocol::{
@@ -57,13 +58,14 @@ enum Target {
     Locator(LocatorId),
 }
 
+/// A left press's edit in progress: what it grabbed and where (body-local x).
 #[derive(Clone)]
-struct Gesture {
+struct Edit {
     target: Target,
     start: f64,
     current: f64,
 }
-impl Gesture {
+impl Edit {
     fn action(&self, axis: Axis, model: &RulerModel) -> RulerAction {
         let t = axis.t(self.current);
         if (self.current - self.start).abs() < 3. {
@@ -239,7 +241,8 @@ pub struct TimeRuler {
     body: crate::measure::BodyCell,
     focus: FocusHandle,
     id: Option<ControlId>,
-    gesture: Option<Gesture>,
+    gesture: Option<Edit>,
+    gestures: Gestures<()>,
     selection: Option<Range<f64>>,
     active: Option<LocatorId>,
     /// The locator whose line is under the pointer.
@@ -277,6 +280,14 @@ impl TimeRuler {
             focus: cx.focus_handle(),
             id: None,
             gesture: None,
+            gestures: {
+                let view = cx.weak_entity();
+                Gestures::new(0.).on_step(move |step, window, cx| {
+                    if let Some(view) = view.upgrade() {
+                        Self::step(&view, step, window, cx);
+                    }
+                })
+            },
             selection: None,
             active: None,
             hover_line: None,
@@ -401,7 +412,7 @@ impl TimeRuler {
             Target::Locator(id) => Some(id),
             _ => None,
         };
-        self.gesture = Some(Gesture {
+        self.gesture = Some(Edit {
             target,
             start: x,
             current: x,
@@ -430,6 +441,59 @@ impl TimeRuler {
         });
         result
     }
+    /// One pointer step on the ruler (positions local to it). Left: seek, set or move the
+    /// range, or move a locator; right on a locator: its context menu.
+    fn step(view: &Entity<Self>, step: GestureStep<()>, window: &mut Window, cx: &mut App) {
+        let origin = view.read(cx).gestures.bounds().origin;
+        match step {
+            GestureStep::Press(p) => view.update(cx, |v, cx| {
+                let x = f64::from(f32::from(p.position.x));
+                let model = v.store.state(cx);
+                // A label reaches past its line: the hovered label wins.
+                let target = match v.hover_label {
+                    Some(id) => Target::Locator(id),
+                    None => v.target(x, &model),
+                };
+                let at = origin + p.position;
+                match (p.button, target) {
+                    (MouseButton::Left, Target::Locator(id)) if p.click_count == 2 => {
+                        v.locator_gesture(id, LocatorGesture::DoubleClick, at, cx)
+                    }
+                    (MouseButton::Left, target) => v.begin(target, x, window, cx),
+                    (MouseButton::Right, Target::Locator(id)) => {
+                        v.locator_gesture(id, LocatorGesture::ContextMenu, at, cx);
+                        cx.stop_propagation();
+                    }
+                    _ => {}
+                }
+            }),
+            GestureStep::Begin(d) | GestureStep::Update(d) => view.update(cx, |v, cx| {
+                if let Some(g) = &mut v.gesture {
+                    g.current = f64::from(f32::from(d.position.x));
+                    cx.notify();
+                }
+            }),
+            GestureStep::End(GestureDrag { position, .. })
+            | GestureStep::Click(Click { position, .. }) => {
+                let action = view.update(cx, |v, cx| {
+                    let mut g = v.gesture.take()?;
+                    g.current = f64::from(f32::from(position.x));
+                    cx.notify();
+                    Some(g.action(v.axis, &v.store.state(cx)))
+                });
+                if let Some(a) = action {
+                    Self::route(view, a, Source::Pointer, window, cx);
+                }
+            }
+            GestureStep::Cancel(_) => view.update(cx, |v, cx| {
+                if v.gesture.take().is_some() {
+                    cx.notify();
+                }
+            }),
+            GestureStep::None => {}
+        }
+    }
+
     /// Report a pointer gesture on a locator, making it the active one.
     fn locator_gesture(
         &mut self,
@@ -527,20 +591,6 @@ impl Render for TimeRuler {
         };
         let body = self.body.clone();
         let owner = cx.entity_id();
-        let release = |view: gpui_kit::WeakEntity<Self>| {
-            move |e: &MouseUpEvent, w: &mut Window, cx: &mut App| {
-                let Some(v) = view.upgrade() else { return };
-                let action = v.update(cx, |v, cx| {
-                    let mut g = v.gesture.take()?;
-                    g.current = v.x(e.position.x);
-                    cx.notify();
-                    Some(g.action(v.axis, &v.store.state(cx)))
-                });
-                if let Some(a) = action {
-                    Self::route(&v, a, Source::Pointer, w, cx);
-                }
-            }
-        };
         let mut root = div()
             .id("time-ruler")
             .test_support()
@@ -568,34 +618,9 @@ impl Render for TimeRuler {
                 .absolute()
                 .size_full(),
             )
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|v, e: &gpui_kit::MouseDownEvent, w, cx| {
-                    let x = v.x(e.position.x);
-                    let target = v.target(x, &v.store.state(cx));
-                    if let (Target::Locator(id), 2) = (&target, e.click_count) {
-                        v.locator_gesture(*id, LocatorGesture::DoubleClick, e.position, cx);
-                        return;
-                    }
-                    v.begin(target, x, w, cx);
-                }),
-            )
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(|v, e: &gpui_kit::MouseDownEvent, _, cx| {
-                    let x = v.x(e.position.x);
-                    if let Some(id) = v.locator_at(x, &v.store.state(cx)) {
-                        v.locator_gesture(id, LocatorGesture::ContextMenu, e.position, cx);
-                        cx.stop_propagation();
-                    }
-                }),
-            )
+            .gestures(&self.gestures)
             .on_mouse_move(cx.listener(|v, e: &gpui_kit::MouseMoveEvent, _, cx| {
                 let x = v.x(e.position.x);
-                if let Some(g) = &mut v.gesture {
-                    g.current = x;
-                    cx.notify();
-                }
                 let near = v.locator_at(x, &v.store.state(cx));
                 if v.hover_line != near {
                     v.hover_line = near;
@@ -609,8 +634,6 @@ impl Render for TimeRuler {
                     cx.notify();
                 }
             }))
-            .on_mouse_up(MouseButton::Left, release(cx.weak_entity()))
-            .on_mouse_up_out(MouseButton::Left, release(cx.weak_entity()))
             .on_key_down({
                 let view = cx.weak_entity();
                 move |e: &gpui_kit::KeyDownEvent, window, cx| {
@@ -761,24 +784,6 @@ impl Render for TimeRuler {
                     .debug_selector(move || format!("ruler-locator-{}", id.0))
                     .cursor(gpui_kit::CursorStyle::OpenHand)
                     .when(self.active == Some(id), |el| el.bg(style.fill))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |v, e: &gpui_kit::MouseDownEvent, w, cx| {
-                            cx.stop_propagation();
-                            if e.click_count == 2 {
-                                v.locator_gesture(id, LocatorGesture::DoubleClick, e.position, cx);
-                                return;
-                            }
-                            v.begin(Target::Locator(id), v.x(e.position.x), w, cx);
-                        }),
-                    )
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |v, e: &gpui_kit::MouseDownEvent, _, cx| {
-                            cx.stop_propagation();
-                            v.locator_gesture(id, LocatorGesture::ContextMenu, e.position, cx);
-                        }),
-                    )
                     .on_hover(cx.listener(move |v, hovered: &bool, _, cx| {
                         let next = if *hovered {
                             Some(id)

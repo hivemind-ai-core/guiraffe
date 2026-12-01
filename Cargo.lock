@@ -3599,6 +3599,7 @@ name = "guiraffe-datagrid"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "guiraffe-components",
  "guiraffe-core",
  "guiraffe-test",
  "lru",
@@ -3830,6 +3831,7 @@ version = "0.1.0"
 dependencies = [
  "arc-swap",
  "gpui-kit",
+ "guiraffe-components",
  "guiraffe-core",
  "guiraffe-datagrid",
  "guiraffe-test",

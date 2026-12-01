@@ -8,6 +8,7 @@ license.workspace = true
 arc-swap = "1"
 gpui-kit.workspace = true
 guiraffe-core.workspace = true
+guiraffe-components.workspace = true
 guiraffe-datagrid.workspace = true
 imbl = "7.0"
 lru = { version = "0.18.5", default-features = false }

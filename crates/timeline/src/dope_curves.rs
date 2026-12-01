@@ -34,9 +34,10 @@ use std::{collections::BTreeSet, rc::Rc};
 
 use gpui_kit::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, PathBuilder, Pixels, Render, Role,
-    Styled, TestSupportExt, WeakEntity, Window, canvas, div, point, prelude::*, px,
+    MouseButton, ParentElement, PathBuilder, Pixels, Render, Role, Styled, TestSupportExt,
+    WeakEntity, Window, canvas, div, point, prelude::*, px,
 };
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_core::{
     GuiraffeTheme, Rgb, StateKind, Variant,
     protocol::{
@@ -95,8 +96,9 @@ pub struct DopeCurvesEvent {
 /// The default vertical window, in graph units: every channel's full range with a margin.
 const UNIT_WINDOW: (f64, f64) = (-0.05, 1.05);
 
+/// The edit a left press started (previewed until release).
 #[derive(Clone)]
-enum Gesture {
+enum Edit {
     Keys {
         from: (f64, f64),
         to: (f64, f64),
@@ -134,7 +136,8 @@ pub struct DopeCurves {
     handle_clamp: Option<HandleClamp>,
     tool: CurveTool,
     tolerance: f64,
-    gesture: Option<Gesture>,
+    gesture: Option<Edit>,
+    gestures: Gestures<()>,
     body: crate::measure::BodyCell,
     pending_fit: Option<(f64, f64)>,
     home: Option<(f64, f64)>,
@@ -200,6 +203,12 @@ impl DopeCurves {
                 tool: CurveTool::Select,
                 tolerance: stroke::DRAW_TOLERANCE,
                 gesture: None,
+                gestures: {
+                    let view = cx.weak_entity();
+                    Gestures::new(0.)
+                        .only(MouseButton::Left)
+                        .on_step(move |step, window, cx| Self::step(&view, step, window, cx))
+                },
                 body: Rc::default(),
                 pending_fit: Some((0., length)),
                 home: None,
@@ -630,7 +639,7 @@ impl DopeCurves {
     fn pending(&self, doc: &DopeDoc) -> Option<DopeAction> {
         let graph = self.graph();
         match self.gesture.as_ref()? {
-            Gesture::Keys { from, to } => {
+            Edit::Keys { from, to } => {
                 if from == to {
                     return None;
                 }
@@ -651,7 +660,7 @@ impl DopeCurves {
                 );
                 Some(DopeAction::MoveKeys(moves))
             }
-            Gesture::Handle { key, side, at } => {
+            Edit::Handle { key, side, at } => {
                 let c = doc.channel(key.channel)?;
                 let k = c.curve.key(key.key)?;
                 let mut offset = model::handle_offset_at(&graph, &self.scale(c), k, at.0, at.1);
@@ -665,7 +674,7 @@ impl DopeCurves {
                     dv: offset.1,
                 })
             }
-            Gesture::Box { from, to, add } => {
+            Edit::Box { from, to, add } => {
                 let shown = self.shown_channels(doc);
                 let scales: Vec<ChannelScale> = shown.iter().map(|c| self.scale(c)).collect();
                 let keys = model::boxed(
@@ -679,7 +688,7 @@ impl DopeCurves {
                 );
                 Some(DopeAction::Select { keys, add: *add })
             }
-            Gesture::Draw {
+            Edit::Draw {
                 channel,
                 points,
                 ramp,
@@ -706,7 +715,7 @@ impl DopeCurves {
                     keys,
                 })
             }
-            Gesture::Erase { hit, .. } => {
+            Edit::Erase { hit, .. } => {
                 (!hit.is_empty()).then(|| DopeAction::RemoveKeys(hit.iter().copied().collect()))
             }
         }
@@ -733,6 +742,43 @@ impl DopeCurves {
         }
     }
 
+    /// One step of the left-button gesture (positions local to the body).
+    fn step(view: &WeakEntity<Self>, step: GestureStep<()>, window: &mut Window, cx: &mut App) {
+        let Some(this) = view.upgrade() else { return };
+        let xy =
+            |p: gpui_kit::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
+        let action = this.update(cx, |this, cx| match step {
+            GestureStep::Press(p) => {
+                let (x, y) = xy(p.position);
+                let action = this.press(x, y, p.modifiers.shift, p.click_count, cx);
+                cx.notify();
+                action
+            }
+            GestureStep::Begin(d) | GestureStep::Update(d) => {
+                let (x, y) = xy(d.position);
+                if this.drag_to(x, y, d.modifiers.shift, cx) {
+                    cx.notify();
+                }
+                None
+            }
+            GestureStep::End(_) | GestureStep::Click(_) => {
+                let action = this.release(cx);
+                cx.notify();
+                action
+            }
+            GestureStep::Cancel(_) => {
+                if this.gesture.take().is_some() {
+                    cx.notify();
+                }
+                None
+            }
+            GestureStep::None => None,
+        });
+        if let Some(action) = action {
+            route(view, action, Source::Pointer, window, cx);
+        }
+    }
+
     /// A press at body-local `(x, y)`: starts a gesture, or returns an immediate edit.
     pub(crate) fn press(
         &mut self,
@@ -751,7 +797,7 @@ impl DopeCurves {
                 if let Some((key, side)) = self.handle_at(&doc, x, y)
                     && editable(key.channel)
                 {
-                    self.gesture = Some(Gesture::Handle {
+                    self.gesture = Some(Edit::Handle {
                         key,
                         side,
                         at: (x, y),
@@ -761,7 +807,7 @@ impl DopeCurves {
                 if let Some(key) = self.key_at(&doc, x, y) {
                     let selected = doc.selection.contains(&key);
                     if editable(key.channel) && (selected || !shift) {
-                        self.gesture = Some(Gesture::Keys {
+                        self.gesture = Some(Edit::Keys {
                             from: (x, y),
                             to: (x, y),
                         });
@@ -785,7 +831,7 @@ impl DopeCurves {
                         value: Some(self.scale(c).value(graph.u(y))),
                     });
                 }
-                self.gesture = Some(Gesture::Box {
+                self.gesture = Some(Edit::Box {
                     from: (x, y),
                     to: (x, y),
                     add: shift,
@@ -794,7 +840,7 @@ impl DopeCurves {
             }
             CurveTool::Draw => {
                 if let Some(channel) = self.active_channel(cx).filter(|id| editable(*id)) {
-                    self.gesture = Some(Gesture::Draw {
+                    self.gesture = Some(Edit::Draw {
                         channel,
                         points: vec![(x, y)],
                         ramp: shift,
@@ -806,7 +852,7 @@ impl DopeCurves {
                 if self.editable {
                     let mut hit = BTreeSet::new();
                     self.erase_hits(&doc, &[(x, y)], &mut hit);
-                    self.gesture = Some(Gesture::Erase {
+                    self.gesture = Some(Edit::Erase {
                         path: vec![(x, y)],
                         hit,
                     });
@@ -822,14 +868,14 @@ impl DopeCurves {
         let mut erase = None;
         match &mut self.gesture {
             None => return false,
-            Some(Gesture::Keys { to, .. })
-            | Some(Gesture::Box { to, .. })
-            | Some(Gesture::Handle { at: to, .. }) => *to = (x, y),
-            Some(Gesture::Draw { points, ramp, .. }) => {
+            Some(Edit::Keys { to, .. })
+            | Some(Edit::Box { to, .. })
+            | Some(Edit::Handle { at: to, .. }) => *to = (x, y),
+            Some(Edit::Draw { points, ramp, .. }) => {
                 points.push((x, y));
                 *ramp = shift;
             }
-            Some(Gesture::Erase { path, .. }) => {
+            Some(Edit::Erase { path, .. }) => {
                 let last = path.last().copied().unwrap_or((x, y));
                 path.push((x, y));
                 erase = Some([last, (x, y)]);
@@ -838,7 +884,7 @@ impl DopeCurves {
         if let Some(segment) = erase {
             let mut found = BTreeSet::new();
             self.erase_hits(&doc, &segment, &mut found);
-            if let Some(Gesture::Erase { hit, .. }) = &mut self.gesture {
+            if let Some(Edit::Erase { hit, .. }) = &mut self.gesture {
                 hit.extend(found);
             }
         }
@@ -961,7 +1007,7 @@ impl DopeCurves {
             _ => doc,
         };
         let marked: BTreeSet<KeyRef> = match &self.gesture {
-            Some(Gesture::Erase { hit, .. }) => hit.clone(),
+            Some(Edit::Erase { hit, .. }) => hit.clone(),
             _ => BTreeSet::new(),
         };
         let active = self.active_channel_in(doc);
@@ -996,7 +1042,7 @@ impl DopeCurves {
                 let selected = doc.selection.contains(&r);
                 scene.keys.push((x, y, selected, marked.contains(&r), ink));
                 if selected {
-                    let dragging = |side| matches!(&self.gesture, Some(Gesture::Handle { key, side: s, .. }) if *key == r && *s == side);
+                    let dragging = |side| matches!(&self.gesture, Some(Edit::Handle { key, side: s, .. }) if *key == r && *s == side);
                     for (offset, side) in
                         model::handle_offsets(keys, i).into_iter().zip(model::SIDES)
                     {
@@ -1023,7 +1069,7 @@ impl DopeCurves {
         }
         // Gesture feedback.
         match &self.gesture {
-            Some(Gesture::Box { from, to, .. }) => {
+            Some(Edit::Box { from, to, .. }) => {
                 let (a, b) = (*from, *to);
                 for (p, q) in [
                     ((a.0, a.1), (b.0, a.1)),
@@ -1038,14 +1084,14 @@ impl DopeCurves {
                     });
                 }
             }
-            Some(Gesture::Draw { points, ramp, .. }) => {
+            Some(Edit::Draw { points, ramp, .. }) => {
                 scene.stroke = if *ramp {
                     stroke::ramp(points)
                 } else {
                     points.clone()
                 };
             }
-            Some(Gesture::Erase { path, .. }) => scene.stroke = path.clone(),
+            Some(Edit::Erase { path, .. }) => scene.stroke = path.clone(),
             _ => {}
         }
         // Value labels in the active channel's values and unit.
@@ -1214,43 +1260,7 @@ impl Render for DopeCurves {
                     cx.notify();
                 }
             }))
-            .on_mouse_down(MouseButton::Left, {
-                let view = view.clone();
-                move |e: &MouseDownEvent, window, cx| {
-                    let Some(this) = view.upgrade() else { return };
-                    let action = this.update(cx, |this, cx| {
-                        let (x, y) = this.local(e.position);
-                        let action = this.press(x, y, e.modifiers.shift, e.click_count, cx);
-                        cx.notify();
-                        action
-                    });
-                    if let Some(action) = action {
-                        route(&view, action, Source::Pointer, window, cx);
-                    }
-                }
-            })
-            .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
-                if e.pressed_button == Some(MouseButton::Left) {
-                    let (x, y) = this.local(e.position);
-                    if this.drag_to(x, y, e.modifiers.shift, cx) {
-                        cx.notify();
-                    }
-                }
-            }))
-            .on_mouse_up(MouseButton::Left, {
-                let view = view.clone();
-                move |_, window, cx| {
-                    let Some(this) = view.upgrade() else { return };
-                    let action = this.update(cx, |this, cx| {
-                        let action = this.release(cx);
-                        cx.notify();
-                        action
-                    });
-                    if let Some(action) = action {
-                        route(&view, action, Source::Pointer, window, cx);
-                    }
-                }
-            })
+            .gestures(&self.gestures)
             .child(
                 canvas(
                     move |b, _, cx| crate::measure::record(&body, b, cx, owner),
