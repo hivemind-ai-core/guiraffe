@@ -84,7 +84,8 @@ impl<H: Clone + 'static> Gestures<H> {
     pub fn on_step(self, f: impl Fn(GestureStep<H>, &mut Window, &mut App) + 'static) -> Self;
     pub fn on_wheel(self, f: impl Fn(&Wheel, &mut Window, &mut App) + 'static) -> Self;
     // State:
-    pub fn set_threshold(&self, px: f32);  // next press
+    pub fn set_threshold(&self, px: Option<f32>);  // next press; None: the theme's drag_slop
+    // Gestures::themed() (the default) reads GuiraffeTheme::drag_slop (4 px) at each press.
     pub fn is_active(&self) -> bool;  pub fn is_dragging(&self) -> bool;
     pub fn drag(&self) -> Option<Drag<H>>;  pub fn subject(&self) -> Option<H>;
     pub fn bounds(&self) -> Bounds<Pixels>;  pub fn local(&self, p: Point<Pixels>) -> Point<Pixels>;

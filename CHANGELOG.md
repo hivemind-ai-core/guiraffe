@@ -4,6 +4,32 @@
 
 ### Added
 
+- **Extendable bases (#237): TimeRuler rows, TracksView and DopeSheet hooks.** Guide:
+  [docs/guides/extending-bases.md](docs/guides/extending-bases.md).
+  - `RulerStyle` (presets `FULL`, the default, `BARS`, `SECTIONS`, `LOOP`, `MARKERS`) and
+    `LocatorLayer` pick a `TimeRuler` row's layers (ticks, numbers, playhead, seek, loop range,
+    time selection, markers or section blocks); gestures follow the layers.
+    `TimeRuler::set_style`, `style`, `set_transform`, `transform`, `selection`,
+    `TimeSelectionEvent` (time-selection drags on a row with that layer).
+  - The ruler playhead is a render-only overlay read from a `LiveCell<f64>`
+    (`TimeRuler::playhead_cell`, `set_playhead_cell` to share one): playback writes the cell
+    and no ruler row renders (gated in `bench/tests/timeline_hooks.rs`).
+  - `TracksView::set_lane_painter` (`LanePainter`, `LanePaint`): per-row content behind clips.
+  - `TracksView::set_clip_zones` (`ClipZones`, `ClipZone`, `ZoneQuery`, `ZoneTarget`):
+    host grab zones inside clips (fade corners, a gain handle, a repeat edge), before move
+    and trim; `hovered_zone`; `set_edge_grab` sets the trim zone width.
+  - `TracksView::set_overlap_policy(OverlapPolicy::Allow)`: moves, trims and transfers run
+    over other clips; `overlap_preview` lists the covered spans (`tracks_model::Overlap`) and
+    the release emits `TracksEvent::OverlapEdit` for the host to trim under, then apply.
+    `TracksModel::plan_transfer_over`, `plan_trim_over`; `Track::trimmed_over`,
+    `Track::overlapping`.
+  - `GuiraffeTheme::drag_slop` (4 px): how far a press moves before it is a drag.
+    `Gestures::themed()` (now the default) reads it at each press; `TracksView::set_drag_slop`
+    overrides it per view.
+  - `DopeSheet::set_key_painter` (`DopeKeyPainter`, `DopeKeyPaint`): custom key shapes;
+    `DopeSheet::set_row_painter` (`DopeRowPainter`, `DopeRowPaint`): paint-level per-row
+    content behind keys.
+
 - TracksView host snap targets: `TracksView::set_snap_targets(SnapTargets)` (clip edges,
   markers, the playhead; sorted once, read without allocating per move) with `Snap::targets`
   and `Snap::radius_px` as the reach. Within the reach a target beats the grid; the bypass
@@ -388,6 +414,22 @@
   `takes_selected_color`); semantic variants keep their colour. Unset, nothing changes.
 
 ### Changed
+
+- **TracksView clicks no longer nudge clips; ruler stacks; edge width parameters.**
+  Migration:
+  - A press on a clip now moves, trims, resizes a row or starts a marquee only after the
+    pointer passes the theme's drag slop (4 px; it was press-to-drag): a smaller wobble is a
+    click that selects. `TracksView::set_drag_slop(Some(0.))` restores press-to-drag.
+  - `TracksView::set_time_ruler(Some(ruler), cx)` → `set_time_rulers(vec![ruler], cx)`;
+    `set_time_ruler(None, cx)` → `set_time_rulers(Vec::new(), cx)`.
+  - `TimeRuler::set_selection(range)` → `set_selection(range, cx)` (a row with the
+    time-selection layer shows it).
+  - `tracks_view::hit(track, axis, x, edges)` → `hit(track, axis, x, edges, EDGE_GRAB)`;
+    `edit::grab_at(.., edges)` → `grab_at(.., edges, EDGE_GRAB)`.
+  - `Gestures::set_threshold(px)` → `set_threshold(Some(px))` (`None`: the theme's slop);
+    `Gestures::default()` now follows the theme's `drag_slop`.
+  - `GuiraffeTheme` has a new field, `drag_slop`: struct literals without `..` add it.
+  - `TracksEvent` has a new variant, `OverlapEdit` (only under `OverlapPolicy::Allow`).
 
 - **TracksView moves multi-clip selections across tracks as one edit (a same-row move keeps clip ids; every move clamps at time 0 or the minimum time, keeping offsets); `TransferClip` is now
   `TransferClips`.** Pressing a clip of a multi-selection (with `set_cross_track_drag` on)
