@@ -4,6 +4,17 @@
 
 ### Added
 
+- Paths, fills and areas in `PlotSurface` (#243, `docs/design/blocks/plot-paths.md`).
+  `plot::Primitive::{Polyline, Polygon, Area, Bezier}` in world units mapped by the new
+  `PlotContext::transform()` (a `ViewTransform`), with `PathPoints` (shared `Rc` point lists,
+  pointer-first equality, `PathPoints::sample`), `Stroke` (`hairline`/`trace`/`bold`, theme
+  `StrokeWidth`s, optional `glow`), `Tint` (`Ink::alpha`) and `Baseline::{Value, Bottom, Top,
+  Trace}` (an area between two traces). `PlotSurface` now caches per layer: an unchanged
+  layer replays its paint record (no allocation), a pan moves kept paths without
+  tessellating them, and a changed polyline rebuilds only its changed 1,024-segment chunks.
+  `PlotSurface::paint` (draw a plot from your own canvas) and `PlotSurface::last_stats`
+  (`PlotPaintStats`). Gates: `bench/tests/plot_paths.rs`, `crates/timeline/tests/plot_paths.rs`.
+
 - TracksView host snap targets: `TracksView::set_snap_targets(SnapTargets)` (clip edges,
   markers, the playhead; sorted once, read without allocating per move) with `Snap::targets`
   and `Snap::radius_px` as the reach. Within the reach a target beats the grid; the bypass
@@ -396,6 +407,16 @@
   `takes_selected_color`); semantic variants keep their colour. Unset, nothing changes.
 
 ### Changed
+
+- **Plot text is `SharedString`; `plot::paint` takes a transform (#243).** Migrate:
+  `Primitive::Text { text: format!(..) }` -> `text: format!(..).into()` (a `&'static str`
+  label: `.into()`, no allocation); `Markers(Rc<[(f64, String)]>)` -> `Rc<[(f64,
+  SharedString)]>`; `plot::paint(cmds, bounds, theme, bg, window, cx)` -> `plot::paint(cmds,
+  bounds, transform, theme, bg, window, cx)` with `ViewTransform::IDENTITY` for pixel-space
+  primitives or `PlotContext::transform()`. Exhaustive `match`es on `Primitive` need arms for
+  `Polyline`, `Polygon`, `Area` and `Bezier`. Hand-built `PathBuilder` curves, fills and glows
+  in a plot become those primitives (`Stroke::trace(ink).glow(ink.alpha(0.3))`). DopeCurves
+  now strokes its curves at the theme widths (trace 1.5 px, active 2.5 px; were 1.25/2).
 
 - **TracksView moves multi-clip selections across tracks as one edit (a same-row move keeps clip ids; every move clamps at time 0 or the minimum time, keeping offsets); `TransferClip` is now
   `TransferClips`.** Pressing a clip of a multi-selection (with `set_cross_track_drag` on)

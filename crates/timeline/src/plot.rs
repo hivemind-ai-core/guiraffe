@@ -1,8 +1,7 @@
 //! Shared, chart-independent plot composition. Layers see only visible coordinates.
 use crate::{Axis, TimeFormat, ValueRange};
 use gpui_kit::{
-    AnyElement, Bounds, IntoElement, ParentElement, PathBuilder, Pixels, Styled, canvas, div,
-    point, px, size,
+    AnyElement, Bounds, IntoElement, ParentElement, Pixels, SharedString, Styled, canvas, div,
 };
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Rgb, Scheme, StateKind, SurfaceKind, Variant, readable_shade,
@@ -11,7 +10,14 @@ use guiraffe_geometry::{
     ViewTransform,
     axis::{ValueAxis, value_ticks_into},
 };
-use std::{ops::Range, rc::Rc};
+use std::{cell::RefCell, ops::Range, rc::Rc};
+
+mod cache;
+mod paths;
+pub use cache::PlotPaintStats;
+pub use paths::{
+    Baseline, CHUNK, PathPoints, Stroke, StrokeWidth, Tint, chunk_changed, chunk_ranges,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ink {
@@ -98,10 +104,11 @@ impl Ink {
             Self::Rgb(rgb) => rgb,
         }
     }
-    fn color(self, theme: &GuiraffeTheme, background: Rgb) -> gpui_kit::Hsla {
-        self.resolve(theme, background).to_hsla()
-    }
 }
+/// A drawing command of a plot layer. `Line`, `Rect`, `Text` and `Handle` are in the
+/// layer's pixels (relative to the plot's top-left); the path primitives (`Polyline`,
+/// `Polygon`, `Area`, `Bezier`) are in world units, mapped by
+/// [`PlotContext::transform`], and are tessellated once and kept: see [`PlotSurface`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum Primitive {
     Line {
@@ -119,7 +126,7 @@ pub enum Primitive {
     Text {
         x: f64,
         y: f64,
-        text: String,
+        text: SharedString,
         ink: Ink,
     },
     /// A bezier tangent handle: a line from the key at `anchor` to a grip at `at`. `active`
@@ -130,6 +137,27 @@ pub enum Primitive {
         at: (f64, f64),
         ink: Ink,
         active: bool,
+    },
+    /// An open polyline through `points`.
+    Polyline { points: PathPoints, stroke: Stroke },
+    /// A closed path through `points`, filled and/or outlined.
+    Polygon {
+        points: PathPoints,
+        fill: Option<Tint>,
+        stroke: Option<Stroke>,
+    },
+    /// The area between `trace` and `baseline`: a value, the plot's bottom or top edge, or
+    /// a second trace (a band). Outline it with a [`Primitive::Polyline`] on the same points.
+    Area {
+        trace: PathPoints,
+        baseline: Baseline,
+        fill: Tint,
+    },
+    /// Cubic beziers from `start`: each segment is `[c1, c2, end]`.
+    Bezier {
+        start: (f64, f64),
+        segments: Rc<[[(f64, f64); 3]]>,
+        stroke: Stroke,
     },
 }
 
@@ -146,6 +174,18 @@ pub struct PlotContext {
     pub header: bool,
 }
 impl PlotContext {
+    /// World units to the layer's pixels: x in the axis's units (time), y in the value
+    /// range's units (larger values higher) when the plot has one, else in pixels. Path
+    /// primitives are mapped with it.
+    pub fn transform(&self) -> ViewTransform {
+        let mut t = self.x.transform();
+        if let Some(y) = self.y {
+            t.origin.1 = y.hi;
+            t.scale.1 = -y.height / (y.hi - y.lo).max(f64::EPSILON);
+        }
+        t.size.1 = self.height as f32;
+        t
+    }
     pub fn visible_rows(&self, count: usize) -> Range<usize> {
         let row = self.row_height.max(1.);
         let start = (self.row_offset.max(0.) / row).floor() as usize;
@@ -182,7 +222,7 @@ impl Layer for Ruler {
             o.push(Primitive::Text {
                 x: x + 4.,
                 y: 4.,
-                text: crate::axis::label(t, self.0),
+                text: crate::axis::label(t, self.0).into(),
                 ink: Ink::Dimmed,
             });
         }
@@ -274,7 +314,7 @@ impl Layer for ValueLabels {
             o.push(Primitive::Text {
                 x: 6.,
                 y: yy,
-                text,
+                text: text.into(),
                 ink: Ink::Dimmed,
             });
         }
@@ -322,7 +362,7 @@ impl Layer for Playhead {
             o.push(Primitive::Text {
                 x: left + 4.,
                 y: 4.,
-                text,
+                text: text.into(),
                 ink: Ink::SelectionText,
             });
         }
@@ -352,7 +392,7 @@ impl Layer for SelectionBox {
 }
 
 #[derive(Clone)]
-pub struct Markers(pub Rc<[(f64, String)]>);
+pub struct Markers(pub Rc<[(f64, SharedString)]>);
 impl Layer for Markers {
     fn prepaint(&self, p: &PlotContext, o: &mut Vec<Primitive>) {
         for (t, text) in self
@@ -417,6 +457,14 @@ impl Layer for BackgroundBands {
         }
     }
 }
+/// A plot: an axis, an optional value range and a stack of [`Layer`]s.
+///
+/// Painting keeps, per layer, what it painted and the paths it tessellated. A frame
+/// replays a layer whose primitives equal last frame's (pointer-equal [`PathPoints`]
+/// compare in O(1)) under the same bounds, transform and theme; a changed layer paints
+/// again, moving its unchanged path primitives rather than tessellating them (a pan), and
+/// rebuilding only the changed chunks of a polyline. See [`PlotSurface::last_stats`].
+/// Clones share that cache: paint one clone in one place.
 #[derive(Clone)]
 pub struct PlotSurface {
     pub axis: Axis,
@@ -425,6 +473,7 @@ pub struct PlotSurface {
     /// resolved against it, so grids and data stay readable on a sunken well.
     pub surface: SurfaceKind,
     layers: Rc<Vec<Rc<dyn Layer>>>,
+    cache: Rc<RefCell<cache::PlotCache>>,
 }
 impl PlotSurface {
     pub fn new(axis: Axis) -> Self {
@@ -433,6 +482,7 @@ impl PlotSurface {
             range: None,
             surface: SurfaceKind::Body,
             layers: Rc::new(Vec::new()),
+            cache: Rc::default(),
         }
     }
     pub fn timeline(axis: Axis, format: TimeFormat) -> Self {
@@ -462,6 +512,74 @@ impl PlotSurface {
         }
         out
     }
+    /// What the last paint did.
+    pub fn last_stats(&self) -> PlotPaintStats {
+        self.cache.borrow().stats
+    }
+
+    /// The context a frame of `bounds` gives the layers.
+    fn context(
+        &self,
+        bounds: Bounds<Pixels>,
+        header: bool,
+        row_height: f64,
+        row_offset: f64,
+    ) -> PlotContext {
+        let mut x = self.axis;
+        x.set_width(f64::from(f32::from(bounds.size.width)));
+        let height = f64::from(f32::from(bounds.size.height));
+        let y = self.range.map(|mut y| {
+            y.height = height;
+            y
+        });
+        PlotContext {
+            x,
+            y,
+            height,
+            row_height,
+            row_offset,
+            header,
+        }
+    }
+
+    /// Paints the plot into `bounds` through its cache (see the [type docs](Self)). What
+    /// [`PlotSurface::element`] runs; call it from a canvas of your own to draw a plot
+    /// under your own hit testing.
+    #[allow(clippy::too_many_arguments)]
+    pub fn paint(
+        &self,
+        bounds: Bounds<Pixels>,
+        header: bool,
+        row_height: f64,
+        row_offset: f64,
+        theme: &GuiraffeTheme,
+        window: &mut gpui_kit::Window,
+        cx: &mut gpui_kit::App,
+    ) {
+        let context = self.context(bounds, header, row_height, row_offset);
+        let Ok(mut cache) = self.cache.try_borrow_mut() else {
+            return;
+        };
+        let frame = cache::Frame {
+            bounds,
+            transform: context.transform(),
+            theme,
+            background: theme.surfaces().of(self.surface),
+        };
+        let layers = &self.layers;
+        cache.paint(
+            layers.len(),
+            |i, out| {
+                if let Some(layer) = layers.get(i) {
+                    layer.prepaint(&context, out)
+                }
+            },
+            &frame,
+            window,
+            cx,
+        );
+    }
+
     pub fn navigate(&mut self, x: f64, dx: f64, dy: f64, zoom: bool) -> bool {
         if zoom {
             self.axis.zoom_at(x, (1. + dy * 0.002).max(0.1))
@@ -526,31 +644,14 @@ impl PlotSurface {
         row_offset: f64,
     ) -> AnyElement {
         let plot = self.clone();
-        let background = theme.surfaces().of(self.surface);
         div()
             .absolute()
             .size_full()
             .child(
                 canvas(
-                    move |b, _, _| {
-                        let mut x = plot.axis;
-                        x.set_width(f64::from(f32::from(b.size.width)));
-                        let height = f64::from(f32::from(b.size.height));
-                        let y = plot.range.map(|mut y| {
-                            y.height = height;
-                            y
-                        });
-                        plot.commands(&PlotContext {
-                            x,
-                            y,
-                            height,
-                            row_height,
-                            row_offset,
-                            header,
-                        })
-                    },
-                    move |b, commands, window, cx| {
-                        paint(&commands, b, &theme, background, window, cx)
+                    |_, _, _| {},
+                    move |b, _, window, cx| {
+                        plot.paint(b, header, row_height, row_offset, &theme, window, cx)
                     },
                 )
                 .size_full(),
@@ -559,95 +660,33 @@ impl PlotSurface {
     }
 }
 
-/// Paint plot primitives in `bounds` (coordinates are relative to its origin), resolving
-/// inks against `background`. What [`PlotSurface::element`] runs; a view with its own canvas
-/// (handles over a graph) calls it in its paint pass.
+/// Paints plot primitives in `bounds` once, without the [`PlotSurface`] cache: pixel
+/// primitives are relative to the bounds' origin, path primitives are mapped by
+/// `transform` (a [`PlotContext::transform`]). Inks resolve against `background`. For a
+/// view with its own canvas (handles over a graph) painting a few primitives per frame.
 pub fn paint(
     commands: &[Primitive],
     bounds: Bounds<Pixels>,
+    transform: ViewTransform,
     theme: &GuiraffeTheme,
     background: Rgb,
     window: &mut gpui_kit::Window,
     cx: &mut gpui_kit::App,
 ) {
-    let at = |x: f64, y: f64| {
-        point(
-            bounds.origin.x + px(x as f32),
-            bounds.origin.y + px(y as f32),
-        )
+    let frame = cache::Frame {
+        bounds,
+        transform,
+        theme,
+        background,
     };
-    let stroke = |window: &mut gpui_kit::Window, from: (f64, f64), to: (f64, f64), color| {
-        let mut path = PathBuilder::stroke(px(1.));
-        path.move_to(at(from.0, from.1));
-        path.line_to(at(to.0, to.1));
-        if let Ok(path) = path.build() {
-            window.paint_path(path, color);
-        }
-    };
-    for command in commands {
-        match command {
-            Primitive::Line { from, to, ink } => {
-                stroke(window, *from, *to, ink.color(theme, background));
-            }
-            Primitive::Rect { x, y, w, h, ink } => {
-                window.paint_quad(gpui_kit::fill(
-                    gpui_kit::Bounds::new(
-                        at(*x, *y),
-                        size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
-                    ),
-                    ink.color(theme, background),
-                ));
-            }
-            Primitive::Handle {
-                anchor,
-                at: grip,
-                ink,
-                active,
-            } => {
-                let color = ink.color(theme, background);
-                stroke(window, *anchor, *grip, color);
-                let r = if *active {
-                    HANDLE_GRIP_ACTIVE
-                } else {
-                    HANDLE_GRIP
-                };
-                window.paint_quad(
-                    gpui_kit::fill(
-                        gpui_kit::Bounds::new(
-                            at(grip.0 - r, grip.1 - r),
-                            size(px((2. * r) as f32), px((2. * r) as f32)),
-                        ),
-                        color,
-                    )
-                    .corner_radii(px(r as f32)),
-                );
-            }
-            Primitive::Text { x, y, text, ink } => {
-                let color = ink.color(theme, background);
-                let shaped = window.text_system().shape_line(
-                    text.clone().into(),
-                    px(11.),
-                    &[gpui_kit::TextRun {
-                        len: text.len(),
-                        font: gpui_kit::Font::default(),
-                        color,
-                        background_color: None,
-                        underline: None,
-                        strikethrough: None,
-                    }],
-                    None,
-                );
-                let _ = shaped.paint(
-                    at(*x, *y),
-                    px(16.),
-                    gpui_kit::TextAlign::Left,
-                    None,
-                    window,
-                    cx,
-                );
-            }
-        }
-    }
+    cache::paint_primitives(
+        commands,
+        None,
+        &frame,
+        &mut PlotPaintStats::default(),
+        window,
+        cx,
+    );
 }
 
 // Append both triangles and extend the bounds once per diamond. GPUI's
@@ -816,7 +855,7 @@ impl Layer for MappedValueLabels {
             o.push(Primitive::Text {
                 x: 6.,
                 y: yy,
-                text: text.clone(),
+                text: text.clone().into(),
                 ink: Ink::Dimmed,
             });
         }

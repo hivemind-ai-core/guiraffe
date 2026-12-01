@@ -900,7 +900,7 @@ impl Render for CurveView {
             .child(
                 canvas(
                     |_, _, _| (),
-                    move |b, _, window, _| {
+                    move |b, _, window, cx| {
                         let at = |x: f64, y: f64| {
                             point(b.origin.x + px(x as f32), b.origin.y + px(y as f32))
                         };
@@ -909,24 +909,26 @@ impl Render for CurveView {
                             if series.curve.keys().is_empty() {
                                 continue;
                             }
-                            let stroke = paint_theme
+                            let rgb = paint_theme
                                 .variant(Some(series.color), guiraffe_core::Variant::Filled)
-                                .background
-                                .to_hsla();
-                            let mut path = PathBuilder::stroke(px(1.5));
+                                .background;
+                            let stroke = rgb.to_hsla();
                             let n = (width / 2.).ceil().max(1.) as usize;
-                            for i in 0..=n {
-                                let x = width * i as f64 / n as f64;
-                                let p = at(x, range.y(series.curve.eval(axis.t(x))));
-                                if i == 0 {
-                                    path.move_to(p)
-                                } else {
-                                    path.line_to(p)
-                                }
-                            }
-                            if let Ok(path) = path.build() {
-                                window.paint_path(path, stroke);
-                            }
+                            let trace = crate::plot::Primitive::Polyline {
+                                points: crate::plot::PathPoints::sample(0.0..width, n + 1, |x| {
+                                    range.y(series.curve.eval(axis.t(x)))
+                                }),
+                                stroke: crate::plot::Stroke::trace(crate::plot::Ink::Rgb(rgb)),
+                            };
+                            crate::plot::paint(
+                                std::slice::from_ref(&trace),
+                                b,
+                                guiraffe_geometry::ViewTransform::IDENTITY,
+                                &paint_theme,
+                                rgb,
+                                window,
+                                cx,
+                            );
                             let keys = series.curve.keys();
                             let visible = visible_key_indices(keys, axis);
                             let batch = visible.len() > 512;

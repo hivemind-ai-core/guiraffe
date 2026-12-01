@@ -789,7 +789,7 @@ impl Render for TimeRuler {
                             let (x, width, color) = match command {
                                 Primitive::Rect { x, w, .. } => (*x, *w, style.fill),
                                 Primitive::Line { from, .. } => (from.0, 1., style.border),
-                                Primitive::Text { .. } | Primitive::Handle { .. } => continue,
+                                _ => continue,
                             };
                             let bounds = gpui_kit::Bounds::new(
                                 gpui_kit::point(b.origin.x + px(x as f32), b.origin.y),
