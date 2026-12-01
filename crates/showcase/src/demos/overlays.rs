@@ -47,7 +47,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "overlays",
             name: "Spotlight popover",
             summary: "The command bar anchored to a button as a non-modal popover (no scrim, Escape or a press outside closes it), with rows you can drag out onto the page.",
-            covers: &["SpotlightPresentation"],
+            covers: &["Spotlight"],
             demo: spotlight_popover,
         },
         Entry {
