@@ -10,6 +10,10 @@ mod modifiers;
 
 pub use modifiers::{Modifier, Modifiers};
 
+pub mod world;
+
+pub use world::{PxRect, ViewTransform, WorldPoint, WorldRect};
+
 /// A point or vector in any coordinate space.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
