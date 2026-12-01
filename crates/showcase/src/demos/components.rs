@@ -92,7 +92,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "Meter",
             summary: "Peak, RMS, hold and clip latch; gain reduction; stereo; LUFS; MeterBank with a shared dB scale and its placed cells for mixers.",
-            covers: &["MeterBank", "MeterScale"],
+            covers: &["MeterBank", "LevelScale"],
             demo: meter,
         },
         Entry {
@@ -457,7 +457,8 @@ fn indicator(window: &mut Window, cx: &mut App) -> AnyView {
     )
 }
 
-/// Meters with fixed levels (a host feeds them every frame; see `MeterFeed`).
+/// Meters with fixed levels (an engine writes their live cells every block; see
+/// `MeterBank::level_cell`).
 struct MeterDemo {
     meters: Vec<Entity<MeterBank>>,
     bank: Entity<MeterBank>,
@@ -540,13 +541,27 @@ fn meter(_: &mut Window, cx: &mut App) -> AnyView {
             cx,
         ),
     ];
-    let feeds: Vec<_> = meters.iter().filter_map(|m| m.read(cx).feed(0)).collect();
-    feeds[0].set(0, Level::new(-18., -24.));
-    feeds[1].set_stereo(Level::new(-8., -14.), Level::new(-4., -10.));
-    feeds[2].set_stereo(Level::new(0.8, -4.), Level::new(-2., -6.));
-    feeds[3].set_gain_reduction(7.);
-    feeds[4].set_stereo(Level::new(-12., -20.), Level::new(-6., -12.));
-    feeds[4].set_lufs(Some(-14.2), cx);
+    let feeds: Vec<_> = meters
+        .iter()
+        .filter_map(|m| m.read(cx).level_cell(0))
+        .collect();
+    feeds[0].store(MeterLevels::mono(Level::new(-18., -24.)));
+    feeds[1].store(MeterLevels::stereo(
+        Level::new(-8., -14.),
+        Level::new(-4., -10.),
+    ));
+    feeds[2].store(MeterLevels::stereo(
+        Level::new(0.8, -4.),
+        Level::new(-2., -6.),
+    ));
+    feeds[3].store(MeterLevels::gain_reduction(7.));
+    feeds[4].store(MeterLevels::stereo(
+        Level::new(-12., -20.),
+        Level::new(-6., -12.),
+    ));
+    if let Some(lufs) = meters[4].read(cx).lufs_cell(0) {
+        lufs.set(Some(-14.2));
+    }
     let bank = MeterBank::new(
         8,
         MeterOptions {
@@ -556,12 +571,12 @@ fn meter(_: &mut Window, cx: &mut App) -> AnyView {
         },
         cx,
     );
-    for (i, feed) in MeterBank::feeds(&bank, cx).iter().enumerate() {
+    for (i, feed) in MeterBank::level_cells(&bank, cx).iter().enumerate() {
         let level = -40. + (i as f32 * 4.7) % 36.;
-        feed.set_stereo(
+        feed.store(MeterLevels::stereo(
             Level::new(level, level - 6.),
             Level::new(level - 2., level - 8.),
-        );
+        ));
     }
     let placed = MeterBank::new(
         4,
@@ -573,12 +588,12 @@ fn meter(_: &mut Window, cx: &mut App) -> AnyView {
         },
         cx,
     );
-    for (i, feed) in MeterBank::feeds(&placed, cx).iter().enumerate() {
+    for (i, feed) in MeterBank::level_cells(&placed, cx).iter().enumerate() {
         let level = -30. + i as f32 * 8.;
-        feed.set_stereo(
+        feed.store(MeterLevels::stereo(
             Level::new(level, level - 6.),
             Level::new(level - 3., level - 9.),
-        );
+        ));
     }
     let cells = MeterBank::cells(&placed, cx);
     let strips = ["Drums", "Bass", "Keys", "Vox"]
@@ -726,8 +741,11 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
             .with_scale(guiraffe_components::ScaleSide::End),
         cx,
     );
-    if let Some(feed) = meter.read(cx).feed(0) {
-        feed.set_stereo(Level::new(-9., -15.), Level::new(-4., -11.));
+    if let Some(feed) = meter.read(cx).level_cell(0) {
+        feed.store(MeterLevels::stereo(
+            Level::new(-9., -15.),
+            Level::new(-4., -11.),
+        ));
     }
     let bank = MeterBank::new(
         4,
@@ -738,8 +756,11 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
         },
         cx,
     );
-    for (i, feed) in MeterBank::feeds(&bank, cx).iter().enumerate() {
-        feed.set(0, Level::new(-30. + i as f32 * 8., -36. + i as f32 * 8.));
+    for (i, feed) in MeterBank::level_cells(&bank, cx).iter().enumerate() {
+        feed.store(MeterLevels::mono(Level::new(
+            -30. + i as f32 * 8.,
+            -36. + i as f32 * 8.,
+        )));
     }
     cx.new(|_| PanelDemo {
         transport,

@@ -288,7 +288,7 @@ frames of 100 rows, the element-state map goes from 1,032,192 to 16,128 bytes, t
 
 ### Fed scope and spectrum frames
 
-A `Scope` or `Spectrum` fed through its `SampleBuffer` repaints its trace view alone; the parent
+A `Scope` or `Spectrum` fed through its `LiveRing`s repaints its trace view alone; the parent
 never renders and an idle frame allocates nothing (`a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs`,
 2026-11-28, headless). Allocations per fed frame:
 

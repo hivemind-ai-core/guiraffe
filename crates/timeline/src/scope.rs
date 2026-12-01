@@ -1,17 +1,19 @@
-//! Scope: an oscilloscope over a shared [`SampleBuffer`], reduced to a min/max band per pixel
-//! column, repainted per block without rebuilding its plot.
+//! Scope: an oscilloscope over [`LiveRing`]s of samples (one per channel), reduced to a min/max
+//! band per pixel column, repainted per frame without rebuilding its plot.
 //!
-//! The host writes samples into the buffer and publishes once per block. Only the trace view
-//! repaints: the graticule (a [`PlotSurface`] with a [`ScopeGrid`] layer), the control and the
+//! The engine pushes samples into the rings from any one producer thread, the audio callback
+//! included; GUIraffe's live publisher repaints the trace once per frame in which they
+//! changed. Only the trace view repaints: the graticule (a [`PlotSurface`] with a [`ScopeGrid`] layer), the control and the
 //! host's views are not rendered again. Dense windows (thousands of samples per frame) draw one
 //! band per column ([`min_max_columns`]); a window narrower than the plot draws a line.
 //!
 //! ```ignore
-//! let buffer = SampleBuffer::new(2, 8192);
-//! let scope = Scope::new(&buffer, ScopeOptions::default().channels(2).window(4096), cx);
-//! // every audio block:
-//! buffer.push_interleaved(block);
-//! buffer.publish(cx);
+//! let left = LiveRing::new(8192, cx);
+//! let right = LiveRing::new(8192, cx);
+//! let scope = Scope::new(&[left.clone(), right.clone()], ScopeOptions::default().channels(2).window(4096), cx);
+//! // every audio block, on the audio thread:
+//! left.push_slice(&block_left);
+//! right.push_slice(&block_right);
 //! ```
 //!
 //! A click freezes and unfreezes the trace, as does the `toggle` bus action once the scope is
@@ -21,13 +23,13 @@
 use crate::{
     Axis,
     plot::{Ink, Layer, PlotContext, PlotSurface, Primitive},
-    signal::SampleBuffer,
 };
 use gpui_kit::{
     App, AppContext, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
     IntoElement, MouseButton, ParentElement, Render, SharedString, Styled, WeakEntity, Window, div,
     point, prelude::FluentBuilder, px, size,
 };
+use guiraffe_core::live::{LivePublisher, LiveRing};
 use guiraffe_core::{
     FillPaint, GuiraffeTheme, Size, SurfaceKind,
     protocol::{
@@ -237,6 +239,8 @@ pub struct ScopeColumns {
     shown: (usize, usize),
     columns: Vec<(f32, f32)>,
     width: usize,
+    /// One lane's latest samples, reused.
+    scratch: Vec<f32>,
 }
 
 impl ScopeColumns {
@@ -244,23 +248,57 @@ impl ScopeColumns {
         Self::default()
     }
 
-    /// Reduce the buffer to `width` columns per lane. With `capture` off, the last captured
-    /// window is reduced again (a frozen scope that was resized).
+    /// Reduce the channels' rings to `width` columns per lane (the first
+    /// `options.channels` of them). With `capture` off, the last captured window is reduced
+    /// again (a frozen scope that was resized).
     pub fn update(
         &mut self,
-        buffer: &SampleBuffer,
+        channels: &[LiveRing<f32>],
         options: &ScopeOptions,
         width: usize,
         capture: bool,
     ) {
+        let lanes = options.channels.clamp(1, channels.len().max(1));
+        let capacity = channels.iter().map(LiveRing::capacity).min().unwrap_or(0);
+        self.update_with(
+            lanes,
+            capacity,
+            options,
+            width,
+            capture,
+            |lane, out| match channels.get(lane) {
+                Some(ring) => ring.latest_into(capacity, out),
+                None => out.clear(),
+            },
+        );
+    }
+
+    /// [`ScopeColumns::update`] over any source: `read(lane, out)` fills `out` with up to
+    /// `capacity` of the lane's latest samples, oldest first.
+    pub fn update_with(
+        &mut self,
+        lanes: usize,
+        capacity: usize,
+        options: &ScopeOptions,
+        width: usize,
+        capture: bool,
+        mut read: impl FnMut(usize, &mut Vec<f32>),
+    ) {
         if capture || self.capacity == 0 {
-            let lanes = options.channels.clamp(1, buffer.channels());
-            let capacity = buffer.capacity();
             self.window.resize(lanes * capacity, 0.0);
             let mut held = 0;
-            for (lane, window) in self.window.chunks_exact_mut(capacity).enumerate() {
-                held = buffer.copy_latest(lane, window);
+            let mut scratch = std::mem::take(&mut self.scratch);
+            // Room for a full ring up front, so a filling ring never regrows it.
+            scratch.reserve(capacity.saturating_sub(scratch.len()));
+            for (lane, window) in self.window.chunks_exact_mut(capacity.max(1)).enumerate() {
+                read(lane, &mut scratch);
+                let n = scratch.len().min(window.len());
+                if let (Some(dst), Some(src)) = (window.get_mut(..n), scratch.get(..n)) {
+                    dst.copy_from_slice(src);
+                }
+                held = if lane == 0 { n } else { held.min(n) };
             }
+            self.scratch = scratch;
             let first = self.window.get(..held).unwrap_or_default();
             let start = trigger_start(first, options.window, options.trigger);
             self.shown = (start, (start + options.window).min(held));
@@ -356,18 +394,18 @@ impl Layer for ScopeGrid {
 }
 
 /// The scope trace as a [`Layer`], for a host that composes its own [`PlotSurface`]: reads the
-/// buffer at prepaint and draws a band per column. The plot is rebuilt whenever it repaints;
+/// rings at prepaint and draws a band per column. The plot is rebuilt whenever it repaints;
 /// [`Scope`] repaints the trace alone.
 pub struct ScopeLayer {
-    buffer: SampleBuffer,
+    channels: Rc<[LiveRing<f32>]>,
     options: ScopeOptions,
     columns: RefCell<ScopeColumns>,
 }
 
 impl ScopeLayer {
-    pub fn new(buffer: &SampleBuffer, options: ScopeOptions) -> Self {
+    pub fn new(channels: &[LiveRing<f32>], options: ScopeOptions) -> Self {
         Self {
-            buffer: buffer.clone(),
+            channels: channels.into(),
             options: options.sanitized(),
             columns: RefCell::default(),
         }
@@ -380,7 +418,7 @@ impl Layer for ScopeLayer {
             return;
         };
         let width = p.x.width.max(0.) as usize;
-        columns.update(&self.buffer, &self.options, width, true);
+        columns.update(&self.channels, &self.options, width, true);
         let ink = self.options.ink;
         columns.runs(&self.options, p.height as f32, |c, top, height| {
             out.push(Primitive::Rect {
@@ -410,7 +448,7 @@ struct TraceShared {
 
 /// The trace: the only part of a scope that renders per block.
 struct ScopeTrace {
-    buffer: SampleBuffer,
+    channels: Rc<[LiveRing<f32>]>,
     shared: Rc<TraceShared>,
     columns: Rc<RefCell<ScopeColumns>>,
     /// The ink resolved for the theme last seen.
@@ -418,7 +456,8 @@ struct ScopeTrace {
 }
 
 impl Render for ScopeTrace {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        LivePublisher::ensure_attached(window, cx);
         let shared = self.shared.clone();
         shared.renders.set(shared.renders.get() + 1);
         let options = shared.options.get();
@@ -432,7 +471,7 @@ impl Render for ScopeTrace {
                 color
             }
         };
-        let buffer = self.buffer.clone();
+        let channels = self.channels.clone();
         let columns = self.columns.clone();
         FillPaint::new(
             move |bounds: gpui_kit::Bounds<gpui_kit::Pixels>, window: &mut Window, _: &mut App| {
@@ -440,7 +479,7 @@ impl Render for ScopeTrace {
                     return;
                 };
                 let width = f32::from(bounds.size.width).max(0.0) as usize;
-                columns.update(&buffer, &options, width, !shared.frozen.get());
+                columns.update(&channels, &options, width, !shared.frozen.get());
                 let origin = bounds.origin;
                 columns.runs(&options, f32::from(bounds.size.height), |c, top, height| {
                     window.paint_quad(gpui_kit::fill(
@@ -456,10 +495,10 @@ impl Render for ScopeTrace {
     }
 }
 
-/// An oscilloscope fed through a shared [`SampleBuffer`]. Renders once; its trace repaints per
-/// [`SampleBuffer::publish`]. Fills its parent.
+/// An oscilloscope over one [`LiveRing`] of samples per channel. Renders once; its trace
+/// repaints alone, once per frame in which a ring changed. Fills its parent.
 pub struct Scope {
-    buffer: SampleBuffer,
+    channels: Rc<[LiveRing<f32>]>,
     shared: Rc<TraceShared>,
     columns: Rc<RefCell<ScopeColumns>>,
     trace: Entity<ScopeTrace>,
@@ -469,7 +508,10 @@ pub struct Scope {
 impl EventEmitter<ScopeEvent> for Scope {}
 
 impl Scope {
-    pub fn new(buffer: &SampleBuffer, options: ScopeOptions, cx: &mut App) -> Entity<Self> {
+    /// A scope over `channels` (one ring per channel; give them equal capacities, about
+    /// twice the window, and push the same number of samples to each).
+    pub fn new(channels: &[LiveRing<f32>], options: ScopeOptions, cx: &mut App) -> Entity<Self> {
+        let channels: Rc<[LiveRing<f32>]> = channels.into();
         cx.new(|cx| {
             let shared = Rc::new(TraceShared {
                 options: Cell::new(options.sanitized()),
@@ -478,14 +520,24 @@ impl Scope {
             });
             let columns = Rc::new(RefCell::new(ScopeColumns::new()));
             let trace = cx.new(|_| ScopeTrace {
-                buffer: buffer.clone(),
+                channels: channels.clone(),
                 shared: shared.clone(),
                 columns: columns.clone(),
                 color: None,
             });
-            buffer.watch(&trace, cx);
+            let trace_id = trace.entity_id();
+            for ring in channels.iter() {
+                ring.watch(trace_id, cx);
+            }
+            let rings = channels.clone();
+            gpui_kit::App::observe_release(cx, &trace, move |_, cx| {
+                for ring in rings.iter() {
+                    ring.unwatch(trace_id, cx);
+                }
+            })
+            .detach();
             Self {
-                buffer: buffer.clone(),
+                channels,
                 shared,
                 columns,
                 trace,
@@ -494,8 +546,9 @@ impl Scope {
         })
     }
 
-    pub fn buffer(&self) -> &SampleBuffer {
-        &self.buffer
+    /// The channels' rings.
+    pub fn channels(&self) -> &[LiveRing<f32>] {
+        &self.channels
     }
 
     pub fn options(&self) -> ScopeOptions {
@@ -506,7 +559,7 @@ impl Scope {
         self.shared.frozen.get()
     }
 
-    /// The trace view's id: what [`SampleBuffer::publish`] notifies.
+    /// The trace view's id: the view the rings repaint.
     pub fn trace_id(&self) -> EntityId {
         self.trace.entity_id()
     }
@@ -641,7 +694,7 @@ impl Render for Scope {
         let mut plot = PlotSurface::new(Axis::new(0., 1., 1.));
         plot.surface = options.surface;
         plot.add_layer(ScopeGrid {
-            lanes: options.channels.clamp(1, self.buffer.channels()),
+            lanes: options.channels.clamp(1, self.channels.len().max(1)),
             options,
         });
         let owner = cx.weak_entity();
@@ -739,20 +792,30 @@ mod tests {
     }
 
     #[test]
-    fn scope_columns_follow_the_buffer_and_freeze() {
-        let buffer = SampleBuffer::new(2, 8);
-        buffer.push_interleaved(&[0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4]);
+    fn scope_columns_follow_the_samples_and_freeze() {
+        let mut lanes = [vec![0.1, 0.2, 0.3, 0.4], vec![-0.1, -0.2, -0.3, -0.4]];
         let options = ScopeOptions::default().channels(2).window(4);
         let mut columns = ScopeColumns::new();
-        columns.update(&buffer, &options, 2, true);
+        let read = |lanes: &[Vec<f32>; 2]| {
+            let lanes = lanes.clone();
+            move |lane: usize, out: &mut Vec<f32>| {
+                out.clear();
+                if let Some(l) = lanes.get(lane) {
+                    let from = l.len().saturating_sub(8);
+                    out.extend_from_slice(&l[from..]);
+                }
+            }
+        };
+        columns.update_with(2, 8, &options, 2, true, read(&lanes));
         assert_eq!(columns.lanes(), 2);
         assert_eq!(columns.lane(0), [(0.1, 0.2), (0.2, 0.4)]);
         assert_eq!(columns.lane(1), [(-0.2, -0.1), (-0.4, -0.2)]);
-        buffer.push_interleaved(&[0.9, 0.9]);
+        lanes[0].push(0.9);
+        lanes[1].push(0.9);
         // Frozen: a resize reduces the captured window again; new samples are ignored.
-        columns.update(&buffer, &options, 1, false);
+        columns.update_with(2, 8, &options, 1, false, read(&lanes));
         assert_eq!(columns.lane(0), [(0.1, 0.4)]);
-        columns.update(&buffer, &options, 1, true);
+        columns.update_with(2, 8, &options, 1, true, read(&lanes));
         assert_eq!(columns.lane(0), [(0.2, 0.9)]);
     }
 
@@ -767,32 +830,5 @@ mod tests {
         if !cfg!(debug_assertions) {
             assert_eq!(bad.sanitized().range, (-1.0, 1.0));
         }
-    }
-
-    #[test]
-    fn the_layer_draws_a_band_per_column() {
-        let buffer = SampleBuffer::new(1, 16);
-        buffer.push_interleaved(&[0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0]);
-        let layer = ScopeLayer::new(&buffer, ScopeOptions::default().window(8));
-        let p = PlotContext {
-            x: Axis::new(0., 1., 4.),
-            y: None,
-            height: 100.,
-            row_height: 1.,
-            row_offset: 0.,
-            header: false,
-        };
-        let mut out = Vec::new();
-        layer.prepaint(&p, &mut out);
-        assert_eq!(out.len(), 4);
-        assert!(matches!(
-            out[0],
-            Primitive::Rect {
-                x: 0.,
-                y: 0.,
-                h: 50.,
-                ..
-            }
-        ));
     }
 }

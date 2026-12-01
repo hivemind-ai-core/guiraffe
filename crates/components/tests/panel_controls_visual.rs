@@ -13,7 +13,7 @@ use guiraffe_components::controls::{
     ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
     ToggleStyle, ValueControl, ValueStyle,
 };
-use guiraffe_components::{Level, MeterBank, MeterOptions, ScaleSide};
+use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions, ScaleSide};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
@@ -144,8 +144,11 @@ fn render(scheme: Scheme) -> image::RgbaImage {
             MeterOptions::stereo().fill().with_scale(ScaleSide::End),
             cx,
         );
-        if let Some(feed) = meter.read(cx).feed(0) {
-            feed.set_stereo(Level::new(-9.0, -15.0), Level::new(-4.0, -11.0));
+        if let Some(feed) = meter.read(cx).level_cell(0) {
+            feed.store(MeterLevels::stereo(
+                Level::new(-9.0, -15.0),
+                Level::new(-4.0, -11.0),
+            ));
         }
         let bank = MeterBank::new(
             4,
@@ -156,11 +159,11 @@ fn render(scheme: Scheme) -> image::RgbaImage {
             },
             cx,
         );
-        for (i, feed) in MeterBank::feeds(&bank, cx).iter().enumerate() {
-            feed.set(
-                0,
-                Level::new(-30.0 + i as f32 * 8.0, -36.0 + i as f32 * 8.0),
-            );
+        for (i, feed) in MeterBank::level_cells(&bank, cx).iter().enumerate() {
+            feed.store(MeterLevels::mono(Level::new(
+                -30.0 + i as f32 * 8.0,
+                -36.0 + i as f32 * 8.0,
+            )));
         }
         cx.new(|_| Panel {
             transport,

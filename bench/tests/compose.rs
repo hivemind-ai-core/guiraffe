@@ -278,16 +278,16 @@ impl Render for MeterRoot {
 }
 
 fn fed_frame(app: &mut HeadlessAppContext, bank: &Entity<guiraffe_components::MeterBank>) -> u64 {
-    let feeds = app.update(|cx| guiraffe_components::MeterBank::feeds(bank, cx));
+    let feeds = app.update(|cx| guiraffe_components::MeterBank::level_cells(bank, cx));
     median(app, |step, cx| {
         let level = -30. + step as f32;
         for feed in &feeds {
-            feed.set_stereo(
+            feed.store(guiraffe_components::MeterLevels::stereo(
                 guiraffe_components::Level::new(level, level - 6.),
                 guiraffe_components::Level::new(level, level - 6.),
-            );
-            feed.publish(cx);
+            ));
         }
+        guiraffe_core::live::LivePublisher::publish(cx);
     })
 }
 

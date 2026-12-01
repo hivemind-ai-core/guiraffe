@@ -4,12 +4,11 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 
 | Item | Status |
 |---|---|
-| `SampleBuffer`, `MeterFeed`, `LiveFeed`, `XyLiveFeed`, `StepPlayheadFeed` (to be replaced) | EXISTS |
 | `LiveCell`, `LiveValue`, `LivePulse`, `LiveRing`, `LivePublisher`, `LiveWaker` (`guiraffe_core::live`) | IN PROGRESS (`danielytics/blk-live-244`, built) |
 | gpui-fast `Window::observe_frames`; overlay splice fixes | IN PROGRESS (`danielytics/blk-live-244`, built) |
 | `live_view`, `pulse_view` (readers are `PaintView`s) | IN PROGRESS (`danielytics/blk-live-244`, built on `danielytics/blk-compose`) |
 | Workstation stress gate (`bench/tests/workstation.rs`) | IN PROGRESS (`danielytics/blk-live-244`, passing) |
-| The five feeds rebuilt on `LiveCell`/`LiveRing` (§7) | PLANNED |
+| The five feeds rebuilt on `LiveCell`/`LiveRing` and deleted (§7); `LevelBar`, meters as level bars (#253); readers attach the publisher (§2.2) | IN PROGRESS (`danielytics/fin-meterlive`) |
 
 Part of [building blocks](../building-blocks.md). Readers are the [compositing](compositing.md)
 blocks.
@@ -109,9 +108,16 @@ The publisher is **hot** while cells are changing and **cold** when idle:
   A real-time writer never wakes anything; at worst its first write after a second of silence
   shows one idle-poll period late, then the publisher is hot.
 
-The publisher attaches to a window once (`LivePublisher::attach(window, cx)`; GUIraffe's window
-helpers do it for the main window). Without an attached window, or in tests, nothing publishes
-on its own: call `LivePublisher::publish(cx)`.
+The publisher attaches itself: every GUIraffe live reader (`live_view`, `pulse_view`,
+`LevelBar`, `MeterBank`, the value and XY live markers, the step grid's playhead, `Scope`,
+`Spectrum`, `Wavetable`) calls `LivePublisher::ensure_attached(window, cx)` when it paints (one
+global lookup after the first), so the first window that shows a live reader drives the
+publisher and an app never attaches by hand. A custom reader (a `Painter` of its own) calls
+`ensure_attached` from its paint too. When that window closes the publisher detaches, and the
+next reader to paint attaches it to its own window. `LivePublisher::attach(window, cx)` still
+picks a window explicitly. A headless test or bench that draws frames itself
+(`window.draw(cx)`) delivers no frames to the hook: call `LivePublisher::publish(cx)` before
+drawing.
 
 **gpui-fast additions.** `Window::on_next_frame` boxes a closure and reallocates the callback
 list every frame. The publisher instead registers one persistent hook:
@@ -389,12 +395,33 @@ implementation lands.
 
 | Today | Becomes |
 |---|---|
-| `SampleBuffer` (`signal.rs:44`) | `LiveRing<[f32; C]>` (or one `LiveRing<f32>` per channel) |
-| `MeterFeed` (`meter.rs:352`) | `LiveCell<MeterLevels>` + `MeterBank`'s fused cells |
-| `LiveFeed` (`value.rs:321`) | `LiveCell<Option<f64>>` from `ValueControl::live_cell` |
-| `XyLiveFeed` (`xypad.rs:821`) | `LiveCell<XyPoint>` + a `LiveRing<XyPoint>` trail |
-| `StepPlayheadFeed` (`step_grid.rs:285`) | `LiveCell<Option<usize>>` |
+| `SampleBuffer` (`signal.rs:44`) | one `LiveRing<f32>` per channel (`Scope::new(&[l, r], ..)`); a spectrum's bins and a wavetable are one `LiveRing<f32>` written with `LiveRing::replace` |
+| `MeterFeed` (`meter.rs:352`) | `LiveCell<MeterLevels>` (`MeterBank::level_cell`) watched by the bank's one view; LUFS a `LiveCell<Option<f32>>` (`MeterBank::lufs_cell`) watched by its readout |
+| `LiveFeed` (`value.rs:321`) | `LiveCell<Option<f64>>` from `ValueControl::live_cell`; the marker is a `PaintView` |
+| `XyLiveFeed` (`xypad.rs:821`) | `LiveCell<Option<[f64; 2]>>` from `XyPadControl::live_cell`; the marker is a `PaintView` whose painter keeps the trail (the positions it painted, bounded) |
+| `StepPlayheadFeed` (`step_grid.rs:285`, now `crates/app-widgets`) | `LiveCell<Option<usize>>` from `StepGrid::playhead` |
 | Passage `Readout<T>` (`ui/readouts.rs:15`) | `live_view` over a `LiveCell<T>` |
 
 Each `*_feed()` accessor becomes `*_cell()`; `feed.set(v); feed.publish(cx)` becomes
-`cell.set(v)` (from any thread; no publish).
+`cell.set(v)` (from any thread; no publish). The old types are deleted; the CHANGELOG (0.3.0
+Changed) lists the migration.
+
+**Deviations from the plan, found while building it.** The XY trail is not a `LiveRing`: a
+trail is what the overlay drew, one point per painted frame, which the painter keeps itself
+(bounded, allocated once); a ring would record every write and need a second source per pad.
+A spectrum or wavetable *replaces* its contents, so `LiveRing` gained `replace`, `clear` and
+`len` (a producer-side base position; a reader racing a replace may see the old values before
+the new ones for that one read). Meters must be written with `store`, not `set`: the
+ballistics treat every write as fresh input, and `set` skips a level equal to the last one,
+which would let a steady level decay.
+
+### 7.1 Meters as level bars (#253)
+
+A meter channel is a general `LevelBar` (`guiraffe_components::level_bar`): a value filling
+from one end (the falling peak, translucent), a secondary value drawn solid and narrower (RMS),
+a marker (the peak hold) and a latch at the far end (the clip light), coloured by `LevelZone`
+stops, with an optional shared `LevelScale` column. `MeterOptions::level_bar()` maps a meter's
+dB options onto the bar's (gain reduction fills from the far end over `0..=range_db`).
+`MeterBank` is N such bars painted by one view with `paint_level_bar`, side by side or at its
+`Fused` cells; ballistics (`ChannelState`) and the LUFS readout are the meter layer above the
+bar's value API. The fed-bank allocation gates are unchanged.

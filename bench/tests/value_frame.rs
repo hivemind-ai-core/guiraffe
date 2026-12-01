@@ -112,12 +112,12 @@ fn per_frame(
 fn fed(style: ValueStyle) -> u64 {
     let mut app = app();
     let (h, control) = mount(&mut app, style);
-    let feed = app.update(|cx| control.update(cx, |c, cx| c.live_feed(cx)));
+    let feed = app.update(|cx| control.update(cx, |c, cx| c.live_cell(cx)));
     app.run_until_parked();
     per_frame(&mut app, |app, i| {
         app.update_window(h.into(), |_, _, cx| {
             feed.set(Some(200.0 + i as f64 * 50.0));
-            feed.publish(cx);
+            guiraffe_core::live::LivePublisher::publish(cx);
         })
         .ok();
     })

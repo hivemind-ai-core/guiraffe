@@ -5,6 +5,9 @@ use std::sync::atomic::{AtomicU64, Ordering, fence};
 
 pub(crate) struct Ring {
     head: AtomicU64,
+    /// The first position still held: [`Ring::clear`] and [`Ring::replace`]
+    /// move it to drop what came before.
+    base: AtomicU64,
     /// Where the producer will have written up to once its current push ends:
     /// slots below `claimed - capacity` may be torn for a reader.
     claimed: AtomicU64,
@@ -15,6 +18,7 @@ impl Ring {
     pub(crate) fn new(capacity: usize) -> Self {
         Self {
             head: AtomicU64::new(0),
+            base: AtomicU64::new(0),
             claimed: AtomicU64::new(0),
             slots: (0..capacity.max(1)).map(|_| AtomicU64::new(0)).collect(),
         }
@@ -26,6 +30,29 @@ impl Ring {
 
     pub(crate) fn written(&self) -> u64 {
         self.head.load(Ordering::Acquire)
+    }
+
+    /// Values held: those pushed since the last clear, at most the capacity.
+    pub(crate) fn len(&self) -> usize {
+        let head = self.head.load(Ordering::Acquire);
+        let base = self.base.load(Ordering::Acquire);
+        (head.saturating_sub(base) as usize).min(self.slots.len())
+    }
+
+    /// Drops every value held (the producer).
+    pub(crate) fn clear(&self) {
+        let head = self.head.load(Ordering::Relaxed);
+        self.base.store(head, Ordering::Release);
+    }
+
+    /// Replaces the contents with `values` (the producer): pushes them, then
+    /// drops what came before. A reader racing the write may see the old
+    /// values before the new ones for that one read.
+    pub(crate) fn replace<T: LiveValue>(&self, values: &[T]) {
+        self.push(values);
+        let head = self.head.load(Ordering::Relaxed);
+        let kept = (values.len() as u64).min(self.slots.len() as u64);
+        self.base.store(head - kept, Ordering::Release);
     }
 
     /// Appends `values` (one producer). Wait-free; overwrites the oldest.
@@ -55,7 +82,8 @@ impl Ring {
         out.clear();
         let cap = self.slots.len() as u64;
         let head = self.head.load(Ordering::Acquire);
-        let count = (n as u64).min(cap).min(head);
+        let base = self.base.load(Ordering::Acquire);
+        let count = (n as u64).min(cap).min(head.saturating_sub(base));
         let start = head - count;
         for i in start..head {
             let w = self
@@ -92,6 +120,31 @@ mod tests {
         ring.latest_into::<f32>(8, &mut out);
         assert_eq!(out, vec![6.0, 7.0, 8.0, 9.0]);
         assert_eq!(ring.written(), 9);
+    }
+
+    #[test]
+    fn clear_and_replace_drop_what_came_before() {
+        let ring = Ring::new(4);
+        ring.push(&[1.0f32, 2.0, 3.0]);
+        assert_eq!(ring.len(), 3);
+        ring.clear();
+        assert_eq!(ring.len(), 0);
+        let mut out = vec![9.0];
+        ring.latest_into::<f32>(8, &mut out);
+        assert!(out.is_empty());
+        ring.replace(&[5.0f32, 6.0]);
+        assert_eq!(ring.len(), 2);
+        ring.latest_into::<f32>(8, &mut out);
+        assert_eq!(out, vec![5.0, 6.0]);
+        ring.replace(&[1.0f32, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        ring.latest_into::<f32>(8, &mut out);
+        assert_eq!(
+            out,
+            vec![3.0, 4.0, 5.0, 6.0],
+            "longer than the ring: the newest"
+        );
+        ring.replace::<f32>(&[]);
+        assert_eq!(ring.len(), 0, "replacing with nothing empties it");
     }
 
     #[test]

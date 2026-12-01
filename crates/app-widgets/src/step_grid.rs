@@ -2,22 +2,22 @@
 //!
 //! Rows × columns of fixed-size cells, painted in one pass by one element: cell state never
 //! changes layout. Row headers are host slots aligned to the rows, in their own view, so a cell
-//! edit doesn't render them. The current-column highlight is fed like a meter
-//! ([`StepPlayheadFeed`]): the host writes a column and publishes, and only the highlight
-//! repaints. The model ([`StepDoc`]) is store state keyed by [`RowId`]; edits are
+//! edit doesn't render them. The current-column highlight reads a live cell
+//! ([`StepGrid::playhead`]): the engine writes the column from any thread, and only the
+//! highlight repaints, once per frame in which it changed. The model ([`StepDoc`]) is store state keyed by [`RowId`]; edits are
 //! [`StepAction`]s on the action bus, and a drag-paint commits one `paint_cells` in a
 //! `dispatch_batch`, so it is one undo step.
 
 use std::{cell::Cell, hash::Hasher, rc::Rc};
 
 use gpui_kit::{
-    AnyElement, App, AppContext, Bounds, Context, Element, ElementId, Entity, EntityId,
-    EventEmitter, FocusHandle, Focusable, GlobalElementId, Hsla, InspectorElementId,
-    InteractiveElement, IntoElement, KeyDownEvent, LayoutId, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, SharedString,
-    StatefulInteractiveElement, Style, Styled, WeakEntity, Window, div, point,
-    prelude::FluentBuilder, px, relative, size,
+    AnyElement, App, AppContext, Bounds, Context, Element, ElementId, Entity, EventEmitter,
+    FocusHandle, Focusable, GlobalElementId, Hsla, InspectorElementId, InteractiveElement,
+    IntoElement, KeyDownEvent, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement, Pixels, Point, Render, SharedString, StatefulInteractiveElement, Style, Styled,
+    WeakEntity, Window, div, point, prelude::FluentBuilder, px, relative, size,
 };
+use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::{
     ColorName, FocusIndicator, FocusPolicy, GuiraffeTheme, ResolvedFocus, Rgb, Variant,
     protocol::{
@@ -280,34 +280,16 @@ pub fn cell_at(
         .then_some((r, c))
 }
 
-/// The host's handle for the current-column highlight.
-#[derive(Clone)]
-pub struct StepPlayheadFeed {
-    column: Rc<Cell<Option<usize>>>,
-    view: EntityId,
-}
-
-impl StepPlayheadFeed {
-    /// Set the current column (`None` hides the highlight).
-    pub fn set(&self, column: Option<usize>) {
-        self.column.set(column);
-    }
-
-    /// Repaint the highlight, and only the highlight.
-    pub fn publish(&self, cx: &mut App) {
-        cx.notify(self.view);
-    }
-}
-
 /// The highlight view: one translucent column over the ruler and the cells.
 struct StepPlayhead {
-    column: Rc<Cell<Option<usize>>>,
+    column: LiveCell<Option<usize>>,
     geometry: Rc<Cell<StepGeometry>>,
     color: Option<(GuiraffeTheme, Hsla)>,
 }
 
 impl Render for StepPlayhead {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        LivePublisher::ensure_attached(window, cx);
         let theme = GuiraffeTheme::global(cx);
         let color = match &self.color {
             Some((seen, c)) if seen == theme => *c,
@@ -792,7 +774,7 @@ pub struct StepGrid {
     header_key: u64,
     playhead: Entity<StepPlayhead>,
     ruler: Entity<StepRuler>,
-    feed: StepPlayheadFeed,
+    column: LiveCell<Option<usize>>,
     colors: Option<(GuiraffeTheme, CellColors)>,
     inks: Rc<std::cell::RefCell<Vec<Hsla>>>,
     drag: Option<Drag>,
@@ -856,7 +838,7 @@ impl StepGrid {
                 doc: first.clone(),
                 options: options.clone(),
             });
-            let column = Rc::new(Cell::new(None));
+            let column = LiveCell::new(None, cx);
             let geometry = Rc::new(Cell::new(StepGeometry {
                 cell: options.cell,
                 gap: options.gap,
@@ -868,10 +850,7 @@ impl StepGrid {
                 geometry: geometry.clone(),
                 color: None,
             });
-            let feed = StepPlayheadFeed {
-                column,
-                view: playhead.entity_id(),
-            };
+            column.watch(playhead.entity_id(), cx);
             let ruler = cx.new(|_| StepRuler {
                 columns: first.columns,
                 geometry: geometry.get(),
@@ -884,7 +863,7 @@ impl StepGrid {
                 headers,
                 playhead,
                 ruler,
-                feed,
+                column,
                 options,
                 colors: None,
                 inks: Rc::default(),
@@ -915,7 +894,6 @@ impl StepGrid {
         self.doc.get(cx)
     }
 
-    /// The current-column highlight's feed.
     /// Host write: the grid's focus policy. Needs no window.
     pub fn set_focus_policy(&mut self, policy: FocusPolicy, cx: &mut Context<Self>) {
         if policy != self.focus_policy {
@@ -941,8 +919,11 @@ impl StepGrid {
         )
     }
 
-    pub fn playhead(&self) -> StepPlayheadFeed {
-        self.feed.clone()
+    /// The current-column highlight's cell (`None` hides it). Write it from any thread, the
+    /// audio callback included; the highlight repaints alone, once per frame in which it
+    /// changed.
+    pub fn playhead(&self) -> LiveCell<Option<usize>> {
+        self.column.clone()
     }
 
     /// The keyboard cursor as (row index, column).
