@@ -439,11 +439,69 @@ impl TracksModel {
         out: &mut Vec<TransferTarget>,
     ) -> bool {
         out.clear();
-        let planned = self.plan_into(clips, rows, dt, copy, out).is_some();
+        let planned = self.plan_into(clips, rows, dt, copy, out, None).is_some();
         if !planned {
             out.clear();
         }
         planned
+    }
+
+    /// As [`TracksModel::plan_transfer`], but landing over clips that stay is allowed
+    /// ([`OverlapPolicy::Allow`](crate::tracks_view::OverlapPolicy)): each landing clip's
+    /// overlap with an existing clip is written to `overlaps` (cleared first) instead of
+    /// refusing the set. Landing clips that overlap each other still refuse it. Reuses both
+    /// buffers.
+    pub fn plan_transfer_over(
+        &self,
+        clips: &[ClipRef],
+        rows: isize,
+        dt: f64,
+        copy: bool,
+        out: &mut Vec<TransferTarget>,
+        overlaps: &mut Vec<Overlap>,
+    ) -> bool {
+        out.clear();
+        overlaps.clear();
+        let planned = self
+            .plan_into(clips, rows, dt, copy, out, Some(overlaps))
+            .is_some();
+        if !planned {
+            out.clear();
+            overlaps.clear();
+        }
+        planned
+    }
+
+    /// Clip `clip` with `edge` trimmed to `time` running over its neighbours (the
+    /// [`OverlapPolicy::Allow`](crate::tracks_view::OverlapPolicy) trim), and its overlaps with
+    /// them written to `overlaps` (cleared first).
+    pub fn plan_trim_over(
+        &self,
+        clip: ClipRef,
+        edge: Edge,
+        time: f64,
+        overlaps: &mut Vec<Overlap>,
+    ) -> Option<Clip> {
+        overlaps.clear();
+        let row = self.row(self.index_of(clip.track)?)?;
+        let span = row.track.trimmed_over(clip.clip, edge, time)?;
+        let span = if edge == Edge::Start && span.start < self.time_floor() {
+            row.track.trimmed_over(clip.clip, edge, self.time_floor())?
+        } else {
+            span
+        };
+        for c in row.track.overlapping(span.start, span.end()) {
+            if c.id != clip.clip {
+                overlaps.push(Overlap {
+                    clip,
+                    track: clip.track,
+                    span: span.start..span.end(),
+                    under: ClipRef::new(clip.track, c.id),
+                    overlapped: c.start.max(span.start)..c.end().min(span.end()),
+                });
+            }
+        }
+        Some(span)
     }
 
     fn plan_into(
@@ -453,6 +511,7 @@ impl TracksModel {
         dt: f64,
         copy: bool,
         out: &mut Vec<TransferTarget>,
+        mut overlaps: Option<&mut Vec<Overlap>>,
     ) -> Option<()> {
         if clips.is_empty() || !dt.is_finite() {
             return None;
@@ -489,14 +548,21 @@ impl TracksModel {
         for t in out.iter() {
             let row = &self.rows[t.row];
             let (start, end) = (t.span.start, t.span.end());
-            let existing = row.track.clips();
-            let first = existing.partition_point(|c| c.end() - 1e-12 <= start);
-            let blocked = existing[first..]
-                .iter()
-                .take_while(|c| end > c.start + 1e-12)
-                .any(|c| !leaves(ClipRef::new(row.id, c.id)));
-            if blocked {
-                return None;
+            for c in row.track.overlapping(start, end) {
+                let under = ClipRef::new(row.id, c.id);
+                if leaves(under) {
+                    continue;
+                }
+                match overlaps.as_deref_mut() {
+                    None => return None,
+                    Some(o) => o.push(Overlap {
+                        clip: t.from,
+                        track: t.track,
+                        span: start..end,
+                        under,
+                        overlapped: c.start.max(start)..c.end().min(end),
+                    }),
+                }
             }
         }
         // By landing place, to find landing clips that overlap each other.
@@ -770,6 +836,23 @@ pub enum TracksChange {
     Seek {
         time: f64,
     },
+}
+
+/// A landing clip running over an existing one, under
+/// [`OverlapPolicy::Allow`](crate::tracks_view::OverlapPolicy). The view never edits the clip
+/// underneath: the host trims it ("trim under") when it applies the edit.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Overlap {
+    /// The dragged or trimmed clip, on its own track.
+    pub clip: ClipRef,
+    /// The track it lands on.
+    pub track: TrackId,
+    /// Where it lands.
+    pub span: std::ops::Range<f64>,
+    /// The existing clip it runs over.
+    pub under: ClipRef,
+    /// The part of `under` it covers.
+    pub overlapped: std::ops::Range<f64>,
 }
 
 /// Where one clip of a [`TracksAction::TransferClips`] would land, as

@@ -2254,3 +2254,103 @@ fn the_lane_painter_runs_for_visible_rows_only(cx: &mut TestAppContext) {
     assert!(rows.contains(&0) && rows.contains(&1), "{rows:?}");
     assert!(!rows.contains(&7), "the last row is scrolled out of view");
 }
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn allow_overlap_previews_and_reports_what_a_drag_covers(cx: &mut TestAppContext) {
+    use guiraffe_timeline::{OverlapPolicy, tracks_model::Overlap};
+    let mut m = mount(cx, 4, true);
+    // Clamp (the default): moving 1..3 s right by 2.5 s stops at its neighbour (5 s).
+    let (a, b) = (m.at(2.0, 20.0), m.at(4.5, 20.0));
+    m.drag(a, b);
+    assert_eq!(starts(&mut m, 0), [(1, 3.0), (2, 5.0)]);
+    m.vcx.update(|_, cx| {
+        m.store.dispatch_now(guiraffe_state::UndoEvent, cx);
+        m.view
+            .update(cx, |v, cx| v.set_overlap_policy(OverlapPolicy::Allow, cx))
+    });
+    m.events.borrow_mut().clear();
+    // Allow: the same drag runs over 5..6 s; the preview shows the covered part.
+    let (a, b) = (m.at(2.0, 20.0), m.at(4.5, 20.0));
+    m.vcx
+        .simulate_mouse_down(a, MouseButton::Left, Default::default());
+    m.vcx
+        .simulate_mouse_move(b, Some(MouseButton::Left), Default::default());
+    m.vcx.run_until_parked();
+    let covered = |o: &[Overlap]| -> Vec<_> {
+        o.iter()
+            .map(|o| (o.clip, o.under, o.span.clone(), o.overlapped.clone()))
+            .collect()
+    };
+    let previewed = m
+        .vcx
+        .update(|_, cx| covered(m.view.read(cx).overlap_preview()));
+    assert_eq!(previewed.len(), 1, "{previewed:?}");
+    let (clip, under, span, overlapped) = previewed[0].clone();
+    assert_eq!((clip, under), (ClipRef::new(100, 1), ClipRef::new(100, 2)));
+    assert!(
+        (span.start - 3.5).abs() < 1e-6 && (span.end - 5.5).abs() < 1e-6,
+        "{span:?}"
+    );
+    assert!((overlapped.start - 5.0).abs() < 1e-6 && (overlapped.end - 5.5).abs() < 1e-6);
+    m.vcx
+        .simulate_mouse_up(b, MouseButton::Left, Default::default());
+    m.vcx.run_until_parked();
+    // The release hands the edit and the same overlaps to the host; nothing changed yet.
+    let edit = m.events.borrow().iter().find_map(|e| match e {
+        TracksEvent::OverlapEdit {
+            action, overlaps, ..
+        } => Some((action.clone(), covered(overlaps))),
+        _ => None,
+    });
+    let (action, reported) = edit.expect("an overlap edit");
+    assert_eq!(
+        reported, previewed,
+        "the commit reports what the preview showed"
+    );
+    assert_eq!(starts(&mut m, 0), [(1, 1.0), (2, 5.0)]);
+    assert!(
+        !m.events
+            .borrow()
+            .iter()
+            .any(|e| matches!(e, TracksEvent::ClipChanged { .. })),
+        "the view edits nothing itself"
+    );
+    // The host trims under, then applies the edit, which now fits.
+    m.vcx.update(|_, cx| {
+        m.view.update(cx, |v, cx| {
+            v.perform(
+                TracksAction::TrimClip {
+                    clip: ClipRef::new(100, 2),
+                    edge: Edge::Start,
+                    time: 5.5,
+                },
+                cx,
+            )
+            .ok();
+            v.perform(action, cx).ok();
+        })
+    });
+    let row = starts(&mut m, 0);
+    assert!(
+        (row[0].1 - 3.5).abs() < 1e-6 && (row[1].1 - 5.5).abs() < 1e-6,
+        "{row:?}"
+    );
+
+    // A trim runs over its neighbour too: the end of 3.5..5.5 dragged to 6.0 covers 5.5..6.
+    m.events.borrow_mut().clear();
+    let (a, b) = (m.at(5.5, 20.0), m.at(6.0, 20.0));
+    m.drag(a, b);
+    let trim = m.events.borrow().iter().find_map(|e| match e {
+        TracksEvent::OverlapEdit {
+            action: TracksAction::TrimClip { edge, .. },
+            overlaps,
+            ..
+        } => Some((*edge, overlaps.len())),
+        _ => None,
+    });
+    assert_eq!(trim, Some((Edge::End, 1)), "{:?}", m.events.borrow());
+}

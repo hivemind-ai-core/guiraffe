@@ -181,7 +181,7 @@ impl Track {
     /// content limit: a clip's length is the host's data, so an end trim may extend past
     /// its media (only the next clip stops it).
     pub fn trim(&mut self, id: u32, edge: Edge, t: f64) -> bool {
-        self.apply(id, |track, i| track.trimmed_at(i, edge, t))
+        self.apply(id, |track, i| track.trimmed_at(i, edge, t, track.room(i)))
     }
 
     /// Clip `id` as [`Track::move_clip`] would leave it, without changing the track.
@@ -191,7 +191,24 @@ impl Track {
 
     /// Clip `id` as [`Track::trim`] would leave it, without changing the track.
     pub fn trimmed(&self, id: u32, edge: Edge, t: f64) -> Option<Clip> {
-        self.trimmed_at(self.find(id)?, edge, t)
+        let i = self.find(id)?;
+        self.trimmed_at(i, edge, t, self.room(i))
+    }
+
+    /// Clip `id` with an edge trimmed to `t` as if it had no neighbours (for an overlap
+    /// policy that lets it run over them): only the minimum length, its source offset and
+    /// the time-0 stop limit it.
+    pub fn trimmed_over(&self, id: u32, edge: Edge, t: f64) -> Option<Clip> {
+        let i = self.find(id)?;
+        self.trimmed_at(i, edge, t, (f64::NEG_INFINITY, f64::INFINITY))
+    }
+
+    /// The clips overlapping `start..end`, in order.
+    pub fn overlapping(&self, start: f64, end: f64) -> impl Iterator<Item = &Clip> {
+        let first = self.clips.partition_point(|c| c.end() - 1e-12 <= start);
+        self.clips[first..]
+            .iter()
+            .take_while(move |c| end > c.start + 1e-12)
     }
 
     fn apply(&mut self, id: u32, next: impl FnOnce(&Self, usize) -> Option<Clip>) -> bool {
@@ -215,11 +232,10 @@ impl Track {
         Some(c)
     }
 
-    fn trimmed_at(&self, i: usize, edge: Edge, t: f64) -> Option<Clip> {
+    fn trimmed_at(&self, i: usize, edge: Edge, t: f64, (lo, hi): (f64, f64)) -> Option<Clip> {
         if !t.is_finite() {
             return None;
         }
-        let (lo, hi) = self.room(i);
         let mut c = self.clips[i];
         match edge {
             Edge::Start => {

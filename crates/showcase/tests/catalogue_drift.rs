@@ -2504,8 +2504,80 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Native host callback styling the cross-track drag ghost.",
     ),
     (
-        "timeline::TracksView::set_time_ruler",
-        "Mounts a shared native ruler entity.",
+        "timeline::TracksView::set_time_rulers",
+        "Mounts a stack of shared native ruler rows.",
+    ),
+    (
+        "timeline::DopeSheet::set_key_painter",
+        "Rust host paint hook for custom key shapes.",
+    ),
+    (
+        "timeline::DopeSheet::set_row_painter",
+        "Rust host paint hook for per-row content behind the keys.",
+    ),
+    (
+        "timeline::TimeRuler::event TimeSelectionEvent",
+        "Native source-tagged notifications for time selection edits.",
+    ),
+    (
+        "timeline::TimeRuler::playhead_cell",
+        "The live playhead cell a Rust host writes during playback.",
+    ),
+    (
+        "timeline::TimeRuler::selection",
+        "Reads the host time selection.",
+    ),
+    (
+        "timeline::TimeRuler::set_playhead_cell",
+        "Shares one live playhead cell across ruler rows and content views.",
+    ),
+    (
+        "timeline::TimeRuler::set_style",
+        "Rust host choice of a ruler row's layers (sections, loop, bars).",
+    ),
+    (
+        "timeline::TimeRuler::set_transform",
+        "Synchronizes a ruler row with the shared viewport transform.",
+    ),
+    (
+        "timeline::TimeRuler::style",
+        "Reads the ruler row's layers.",
+    ),
+    (
+        "timeline::TimeRuler::transform",
+        "Reads the ruler row's time window as a transform.",
+    ),
+    (
+        "timeline::TracksView::hovered_zone",
+        "Reads the host clip zone under the pointer.",
+    ),
+    (
+        "timeline::TracksView::set_clip_zones",
+        "Rust host grab zones inside clips (fades, gain, repeat).",
+    ),
+    (
+        "timeline::TracksView::set_drag_slop",
+        "Rust host override of the theme's drag slop.",
+    ),
+    (
+        "timeline::TracksView::set_edge_grab",
+        "Rust host trim zone width.",
+    ),
+    (
+        "timeline::TracksView::set_overlap_policy",
+        "Rust host choice of clamping or running over clips (trim under).",
+    ),
+    (
+        "timeline::TracksView::overlap_policy",
+        "Reads the overlap policy.",
+    ),
+    (
+        "timeline::TracksView::overlap_preview",
+        "Read-only overlap preview for Rust host overlays.",
+    ),
+    (
+        "timeline::TracksView::set_lane_painter",
+        "Rust host paint hook for per-row lanes behind clips.",
     ),
     (
         "timeline::TracksView::select_many",

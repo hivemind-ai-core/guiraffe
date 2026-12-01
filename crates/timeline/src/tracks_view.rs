@@ -93,6 +93,15 @@ pub enum TracksEvent {
         copy: bool,
         source: Source,
     },
+    /// Under [`OverlapPolicy::Allow`], a released edit that runs over existing clips. The
+    /// view applied nothing: the host trims the clips underneath (`overlaps`, as the drag
+    /// previewed them in [`TracksView::overlap_preview`]) and then applies `action`
+    /// ([`TracksView::perform`] or the bus), which then fits.
+    OverlapEdit {
+        action: TracksAction,
+        overlaps: Arc<[crate::tracks_model::Overlap]>,
+        source: Source,
+    },
     /// A double-click on a row where there is no clip: the host may add one there.
     EmptyDoubleClick {
         track: TrackId,
@@ -200,6 +209,19 @@ pub struct ClipPointer {
     pub time: f64,
     /// Maps time to x, as for the painter.
     pub axis: Axis,
+}
+
+/// What a move, trim or transfer does where it would run over other clips.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OverlapPolicy {
+    /// Stop at neighbours; refuse a drop over other clips (the default).
+    #[default]
+    Clamp,
+    /// Run over them: the drag previews where it lands and what it covers
+    /// ([`TracksView::overlap_preview`]), and the release hands the edit and its overlaps to
+    /// the host ([`TracksEvent::OverlapEdit`]) to trim under. Locks, the drop filter, the
+    /// time floor and the track range still refuse.
+    Allow,
 }
 
 /// What a press on a [`ClipZone`] does.
@@ -581,6 +603,9 @@ pub struct TracksView {
     paint_jobs: Rc<Cell<Vec<PaintJob>>>,
     lane_painter: Option<Rc<dyn LanePainter>>,
     zones: Option<Rc<dyn ClipZones>>,
+    overlap: OverlapPolicy,
+    /// The previewed edit's overlaps (Allow), reused between pointer moves.
+    overlaps: Vec<crate::tracks_model::Overlap>,
     zone_capture: Option<ZoneCapture>,
     /// The host zone under the pointer.
     hover_zone: Option<(ClipRef, ClipZone)>,
@@ -773,6 +798,8 @@ impl TracksView {
                 paint_jobs: Rc::default(),
                 lane_painter: None,
                 zones: None,
+                overlap: OverlapPolicy::Clamp,
+                overlaps: Vec::new(),
                 zone_capture: None,
                 hover_zone: None,
                 edge_grab: EDGE_GRAB,
@@ -990,6 +1017,26 @@ impl TracksView {
             self.edge_grab = px;
             cx.notify();
         }
+    }
+
+    /// Whether drags may run over other clips (see [`OverlapPolicy`]).
+    pub fn set_overlap_policy(&mut self, policy: OverlapPolicy, cx: &mut Context<Self>) {
+        if self.overlap != policy {
+            self.overlap = policy;
+            self.cancel_drag();
+            cx.notify();
+        }
+    }
+
+    pub fn overlap_policy(&self) -> OverlapPolicy {
+        self.overlap
+    }
+
+    /// The overlaps of the edit the drag previews (under [`OverlapPolicy::Allow`]): each
+    /// landing span and the existing clip part it covers, for the host's overlay. Empty when
+    /// nothing is covered. Releasing reports exactly these in [`TracksEvent::OverlapEdit`].
+    pub fn overlap_preview(&self) -> &[crate::tracks_model::Overlap] {
+        &self.overlaps
     }
 
     /// Host grab zones inside clips (see [`ClipZones`]). Replacing or removing them drops a
@@ -2014,7 +2061,11 @@ impl TracksView {
                                     _ => 0,
                                 };
                                 let dt = model.clip(clip).map_or(0.0, |c| start - c.start);
-                                if rows != 0 || copy || set.len() > 1 {
+                                if rows != 0
+                                    || copy
+                                    || set.len() > 1
+                                    || self.overlap == OverlapPolicy::Allow
+                                {
                                     TracksAction::TransferClips {
                                         clips: Arc::clone(set),
                                         rows,
@@ -2023,6 +2074,18 @@ impl TracksView {
                                     }
                                 } else {
                                     TracksAction::MoveClip { clip, start }
+                                }
+                            }
+                            _ if self.overlap == OverlapPolicy::Allow => {
+                                let dt = self.model(cx).clip(clip).map_or(0.0, |c| start - c.start);
+                                TracksAction::TransferClips {
+                                    clips: self
+                                        .drag_set
+                                        .clone()
+                                        .unwrap_or_else(|| Arc::from([clip])),
+                                    rows: 0,
+                                    dt,
+                                    copy: false,
                                 }
                             }
                             _ => TracksAction::MoveClip { clip, start },
@@ -2051,8 +2114,19 @@ impl TracksView {
                 dt,
                 copy,
             } => self.preview_transfer(clips, *rows, *dt, *copy, cx),
+            TracksAction::TrimClip { clip, edge, time } if self.overlap == OverlapPolicy::Allow => {
+                self.transfer.clear();
+                let model = self.model(cx);
+                let mut overlaps = std::mem::take(&mut self.overlaps);
+                let fits = model
+                    .plan_trim_over(*clip, *edge, *time, &mut overlaps)
+                    .is_some();
+                self.overlaps = overlaps;
+                (fits, None)
+            }
             _ => {
                 self.transfer.clear();
+                self.overlaps.clear();
                 let mut probe = self.model(cx).clone();
                 (probe.apply(action.clone()).is_some(), None)
             }
@@ -2089,7 +2163,20 @@ impl TracksView {
                 start: c.start + dt,
                 copy,
             });
-        let planned = model.plan_transfer(clips, rows, dt, copy, &mut self.transfer);
+        let planned = match self.overlap {
+            OverlapPolicy::Clamp => {
+                self.overlaps.clear();
+                model.plan_transfer(clips, rows, dt, copy, &mut self.transfer)
+            }
+            OverlapPolicy::Allow => model.plan_transfer_over(
+                clips,
+                rows,
+                dt,
+                copy,
+                &mut self.transfer,
+                &mut self.overlaps,
+            ),
+        };
         let allowed = planned
             && !self.transfer.iter().any(|t| self.locked.contains(&t.from))
             && self.drop_filter.as_ref().is_none_or(|filter| {
@@ -2099,6 +2186,7 @@ impl TracksView {
             });
         if !allowed {
             self.transfer.clear();
+            self.overlaps.clear();
         }
         (allowed, grabbed_drop.filter(|_| !allowed))
     }
@@ -2128,6 +2216,35 @@ impl TracksView {
         self.preview.take()
     }
 
+    /// Under [`OverlapPolicy::Allow`], hand a commit that runs over clips to the host as
+    /// [`TracksEvent::OverlapEdit`] (applying nothing); returns the commit otherwise.
+    fn overlap_commit(
+        &mut self,
+        action: Option<TracksAction>,
+        source: Source,
+        cx: &mut Context<Self>,
+    ) -> Option<TracksAction> {
+        let overlaps = std::mem::take(&mut self.overlaps);
+        match action {
+            Some(action) if !overlaps.is_empty() => {
+                let event = TracksEvent::OverlapEdit {
+                    action,
+                    overlaps: Arc::from(overlaps.as_slice()),
+                    source,
+                };
+                self.overlaps = overlaps;
+                self.overlaps.clear();
+                cx.emit(event);
+                None
+            }
+            action => {
+                self.overlaps = overlaps;
+                self.overlaps.clear();
+                action
+            }
+        }
+    }
+
     /// The edit the active drag previews (what releasing commits), if any.
     pub fn drag_preview_action(&self) -> Option<&TracksAction> {
         self.preview.as_ref()
@@ -2135,6 +2252,7 @@ impl TracksView {
 
     /// Drop an active drag without committing it.
     pub fn cancel_drag(&mut self) {
+        self.overlaps.clear();
         self.marquee = None;
         self.drag = None;
         self.drag_set = None;
@@ -2147,8 +2265,9 @@ impl TracksView {
     /// End the drag and commit its change (one action).
     pub fn release(&mut self, cx: &mut Context<Self>) {
         let deferred = self.deferred_select.take();
+        let commit = self.take_commit();
         let action = self
-            .take_commit()
+            .overlap_commit(commit, Source::Host, cx)
             .or_else(|| deferred.map(|at| TracksAction::Select(Some(at))));
         if let Some(action) = action {
             self.perform(action, cx).ok();
@@ -2301,9 +2420,12 @@ impl TracksView {
                 clip: at,
                 edge,
                 time,
-            }) if at.track == track && at.clip == clip.id => model
-                .row(row)
-                .and_then(|r| r.track.trimmed(clip.id, edge, time)),
+            }) if at.track == track && at.clip == clip.id => {
+                model.row(row).and_then(|r| match self.overlap {
+                    OverlapPolicy::Clamp => r.track.trimmed(clip.id, edge, time),
+                    OverlapPolicy::Allow => r.track.trimmed_over(clip.id, edge, time),
+                })
+            }
             _ => None,
         };
         preview.unwrap_or(*clip)
@@ -2892,12 +3014,15 @@ impl TracksView {
                 return Some(TracksAction::SelectMany(clips.into()));
             }
             let deferred = this.deferred_select.take();
-            let commit = this.take_commit().or_else(|| {
-                // A click (no drag) on a clip of a multi-selection selects just that clip.
-                deferred
-                    .filter(|_| matches!(step, GestureStep::Click(_)))
-                    .map(|at| TracksAction::Select(Some(at)))
-            });
+            let commit = this.take_commit();
+            let commit = this
+                .overlap_commit(commit, Source::Pointer, cx)
+                .or_else(|| {
+                    // A click (no drag) on a clip of a multi-selection selects just that clip.
+                    deferred
+                        .filter(|_| matches!(step, GestureStep::Click(_)))
+                        .map(|at| TracksAction::Select(Some(at)))
+                });
             cx.notify();
             commit
         });

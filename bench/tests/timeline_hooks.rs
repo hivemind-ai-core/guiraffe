@@ -320,3 +320,93 @@ fn hovering_clip_zones_renders_no_ancestor_and_allocates_nothing_per_move() {
     println!("zone hover: moves within a zone allocate at most {max}");
     assert_eq!(max, 0, "a move within a zone allocates nothing");
 }
+
+/// Under `OverlapPolicy::Allow`, a 300-clip group dragged over 300 others: each pointer
+/// move plans the landing and the 300 overlaps into reused buffers, allocating nothing
+/// beyond a plain notify, and renders no ancestor.
+#[test]
+fn an_overlapping_300_clip_group_drag_allocates_nothing_per_move() {
+    use guiraffe_timeline::{
+        OverlapPolicy,
+        tracks_model::{ClipRef, SetSelectionMany},
+    };
+    let mut app = app();
+    let renders = RenderCounter::default();
+    let counter = renders.clone();
+    let mut handle = None;
+    let w = app
+        .open_window(size(px(1200.), px(800.)), |_, cx| {
+            guiraffe_timeline::init(cx);
+            // 40 rows of 15 clips at 0, 2, 4, ... s; the top 20 rows' 300 clips are selected.
+            let rows = (0..40)
+                .map(|t| {
+                    let mut track = Track::default();
+                    for k in 0..15 {
+                        track.insert(k as f64 * 2., 1.);
+                    }
+                    TrackRow::new(t as u64, format!("Track {t}"), track).with_height(10.)
+                })
+                .collect();
+            let store = tracks_store(TracksModel::new(rows), 100, cx);
+            let all: std::sync::Arc<[ClipRef]> = (0..20u64)
+                .flat_map(|t| (1..=15).map(move |c| ClipRef::new(t, c)))
+                .collect();
+            store.dispatch_now(SetSelectionMany(all), cx);
+            let view = TracksView::with_store(store, TimeFormat::Seconds, 40., cx);
+            view.update(cx, |v, cx| {
+                v.set_cross_track_drag(true, cx);
+                v.set_overlap_policy(OverlapPolicy::Allow, cx);
+            });
+            handle = Some(view.clone());
+            cx.new(|_| TracksRoot {
+                view,
+                renders: counter,
+            })
+        })
+        .expect("window");
+    let view = handle.expect("view");
+    for _ in 0..3 {
+        app.update_window(w.into(), |_, win, cx| win.draw(cx).clear(cx))
+            .expect("frame");
+    }
+    let before = renders.get();
+    let x = |v: &TracksView, t: f64| v.axis().x(t);
+    app.update_window(w.into(), |_, _, cx| {
+        view.update(cx, |v, cx| {
+            let at = x(v, 0.5);
+            v.press(0, at, cx)
+        })
+    })
+    .expect("press");
+    // 20 rows down, 0.5 s or 0.25 s later: every clip lands over another.
+    let down = app.update(|cx| view.read(cx).layout().start(20) as f32 + 1.);
+    let step = |app: &mut HeadlessAppContext, k: u32| {
+        app.update_window(w.into(), |_, _, cx| {
+            view.update(cx, |v, cx| {
+                let at = x(v, 0.5 + [0.5, 0.25][k as usize % 2]);
+                v.drag_across(at, down, false, cx);
+            })
+        })
+        .expect("step")
+    };
+    for k in 0..8 {
+        step(&mut app, k);
+    }
+    let ((), idle) = count_allocations(|| {
+        app.update_window(w.into(), |_, _, cx| view.update(cx, |_, cx| cx.notify()))
+            .expect("idle")
+    })
+    .expect("scope");
+    let ((), preview) = count_allocations(|| step(&mut app, 0)).expect("scope");
+    let overlaps = app.update(|cx| view.read(cx).overlap_preview().len());
+    assert_eq!(overlaps, 300, "every landing clip covers one clip");
+    println!(
+        "overlapping 300-clip drag step: {} allocations (idle notify {})",
+        preview.allocations, idle.allocations
+    );
+    assert!(
+        preview.allocations <= idle.allocations,
+        "a drag step with 300 overlaps allocates nothing extra"
+    );
+    assert_eq!(renders.get(), before, "no ancestor rendered");
+}

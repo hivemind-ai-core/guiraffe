@@ -86,8 +86,8 @@ use guiraffe_geometry::axis::{self, Axis, TimeFormat, ValueRange};
 pub use tracks_view::{
     ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, ClipZone, ClipZones,
     DropFilter, ExternalDropAt, ExternalDropPreview, GhostStyle, HeaderMode, HeaderRow, LanePaint,
-    LanePainter, SelectionStyle, TracksEvent, TracksHit, TracksView, TransferPreview, TrimPreview,
-    ZoneQuery, ZoneTarget,
+    LanePainter, OverlapPolicy, SelectionStyle, TracksEvent, TracksHit, TracksView,
+    TransferPreview, TrimPreview, ZoneQuery, ZoneTarget,
 };
 
 pub use edit::ResizeEdges;
