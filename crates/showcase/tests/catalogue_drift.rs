@@ -2576,6 +2576,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only overlap preview for Rust host overlays.",
     ),
     (
+        "timeline::TracksView::event OverlapEdit",
+        "Native notification handing an overlapping edit to the host to trim under.",
+    ),
+    (
         "timeline::TracksView::set_lane_painter",
         "Rust host paint hook for per-row lanes behind clips.",
     ),
