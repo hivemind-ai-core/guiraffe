@@ -17,6 +17,7 @@ mod widget_specs;
 
 pub mod avatar_group;
 pub mod burger;
+pub mod cached_canvas;
 pub mod canvas;
 pub mod color_swatch;
 pub mod controls;
@@ -46,6 +47,7 @@ pub mod typography;
 
 pub use avatar_group::{AvatarGroup, Person};
 pub use burger::Burger;
+pub use cached_canvas::{CachedCanvas, CachedCanvasState, CachedPath};
 pub use canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem};
 pub use color_swatch::{ColorSwatch, SwatchSelected, check_color};
 pub use copy_button::CopyButton;
