@@ -450,6 +450,8 @@
 
 ### Changed
 
+- `crates/app-widgets` is removed (#249): Passage owns Wavetable, StepGrid and Cables in its own crate, built on GUIraffe's public API. The StepGrid and Wavetable allocation gates went with them.
+
 - **Render-only overlays are patch-safe.** `PaintView` (and `live_view`, `pulse_view`) paints
   its painter inside a paint layer over its bounds, and `Decorated` paints each underlay and
   overlay inside a paint layer over the child's bounds. A playhead, caret or note highlight

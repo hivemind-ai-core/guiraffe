@@ -3401,23 +3401,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "guiraffe-app-widgets"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "gpui-kit",
- "guiraffe-components",
- "guiraffe-core",
- "guiraffe-flow",
- "guiraffe-state",
- "guiraffe-test",
- "guiraffe-timeline",
- "image",
- "proptest",
- "serde_json",
-]
-
-[[package]]
 name = "guiraffe-bench"
 version = "0.1.0"
 dependencies = [
@@ -3429,7 +3412,6 @@ dependencies = [
  "ctrlc",
  "fs2",
  "gpui-kit",
- "guiraffe-app-widgets",
  "guiraffe-calendar",
  "guiraffe-charts",
  "guiraffe-chat",

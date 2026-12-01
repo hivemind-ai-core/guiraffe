@@ -135,7 +135,7 @@ branch, PLANNED).
 | Selection (`Selection`, `SelectOp`, `SelectModifiers`) | #246 | PLANNED | [selection](blocks/selection.md) |
 | Snap (`Snap`, `Snap2`, `Grid`, `MeterMap`) | #247 | PLANNED | [snap](blocks/snap.md) |
 | Orientation, `Strip` | #248 | IN PROGRESS (`danielytics/blk-orient`) | [orientation](blocks/orientation.md) |
-| App widgets out (Wavetable first) | #249 | IN PROGRESS (`danielytics/app-widgets-249`); waits for #240, #241 | |
+| App widgets out (Wavetable, StepGrid, Cables) | #249 | DONE: handed to Passage (its crates/passage-widgets); removed from GUIraffe | |
 
 Existing base pieces that are already blocks and stay: `Canvas`/`CanvasState` with accessible
 `VirtualItem`s (`crates/components/src/canvas.rs:62`), `ValueControl` and `ValueStyle`,
