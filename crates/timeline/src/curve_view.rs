@@ -28,7 +28,7 @@ fn visible_key_indices(keys: &[crate::Key], axis: Axis) -> std::ops::Range<usize
 }
 
 /// Vertical value mapping: `hi` at y = 0, `lo` at y = height.
-/// What a point on a [`CurveView`] is over (see [`CurveView::hit_at`]). Curves and keys are
+/// What a point on a [`CurveView`] is over ([`HitTest::hit`]; a press grabs the same). Curves and keys are
 /// indices into [`CurveView::curves`] and each curve's keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CurveHit {
@@ -675,7 +675,7 @@ impl CurveView {
     /// What body-local pixel `(x, y)` is over: the selected key's tangent handles first, then
     /// keys (topmost curve first), then a segment within [`GRAB_EDGE`] of its line. This is
     /// what a press grabs.
-    pub fn hit_at(&self, x: f64, y: f64) -> CurveHit {
+    fn hit_at(&self, x: f64, y: f64) -> CurveHit {
         let map = self.axis_map();
         let axis = &self.surface.axis;
         if let Some((c, i)) = self.selected

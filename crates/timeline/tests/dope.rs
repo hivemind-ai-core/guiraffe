@@ -891,7 +891,7 @@ impl guiraffe_timeline::DopeContentHandler for Claimer {
 #[gpui_kit::test]
 fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
     use guiraffe_components::hit::HitTest;
-    use guiraffe_timeline::dope_sheet::DopeTarget;
+    use guiraffe_timeline::dope_sheet::{DopeHit, DopeTarget};
     let mut m = mount(cx, true);
     let body = m.body();
     let sheet = m.sheet.clone();
@@ -899,7 +899,7 @@ fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
         m.vcx.update(|_, cx| {
             let s = sheet.read(cx);
             let origin = body.origin - s.body_origin();
-            s.hit(p - origin, cx)
+            s.hit(p - origin, cx).map(|h: DopeHit| h.target)
         })
     };
     // Key 3 (t = 2) on the value row: the hit names it, and a press there selects it.
@@ -935,12 +935,17 @@ fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
         let origin = body.origin - s.body_origin();
         s.hits_in(Bounds::from_corners(a - origin, b - origin), cx, &mut out);
     });
+    let targets: Vec<DopeTarget> = out.iter().map(|h| h.target).collect();
     assert_eq!(
-        out,
+        targets,
         [
             DopeTarget::Key(KeyRef::new(10, 2)),
             DopeTarget::Key(KeyRef::new(10, 3))
         ]
+    );
+    assert!(
+        out.iter()
+            .all(|h| h.row == Some(0) && h.channel == Some(ChannelId(10)))
     );
 }
 
@@ -960,14 +965,17 @@ fn a_content_handler_claims_presses_and_hit_test_names_the_key(cx: &mut TestAppC
     });
     // Key 3 sits at t = 2 on the value row.
     let key = m.at(2.0, 0, 0.);
-    let hit = m.vcx.update(|_, cx| m.sheet.read(cx).hit_test(key, cx));
+    let body = m.body();
+    let hit = m.vcx.update(|_, cx| {
+        use guiraffe_components::hit::HitTest;
+        let s = m.sheet.read(cx);
+        s.hit(key - (body.origin - s.body_origin()), cx)
+    });
     let hit = hit.expect("over the value row");
-    assert_eq!((hit.row, hit.channel), (0, Some(ChannelId(10))));
+    assert_eq!((hit.row, hit.channel), (Some(0), Some(ChannelId(10))));
     assert_eq!(
         hit.target,
-        Some(guiraffe_timeline::dope_sheet::DopeHover::Key(KeyRef::new(
-            10, 3
-        )))
+        guiraffe_timeline::dope_sheet::DopeTarget::Key(KeyRef::new(10, 3))
     );
     // A consumed drag retimes nothing and the handler hears the whole gesture.
     let (a, b) = (key, m.at(2.4, 0, 0.));

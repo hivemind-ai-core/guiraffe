@@ -22,11 +22,12 @@ Where the code differs from the sketch below:
   `nearest_toward(from, dir, skip)` (arrow-key navigation) search rings of cells outward.
   Rects touching more than 64 cells go on an oversize list every query checks. Cells keep a
   copy of each entry, and the maps use a cheap hasher: SipHash dominated query time.
-- The view-level targets: `DopeTarget::{Key(KeyRef), Segment(KeyRef), TransformHandle { anchor,
+- One public hit API per view. DopeSheet answers `DopeHit { target, row, channel, time }`
+  (the same value its `DopeContentHandler` receives; there is no separate `hit_test`), with
+  `DopeTarget::{Key(KeyRef), Segment(KeyRef), TransformHandle { anchor,
   edge }, Row(ChannelId), Lane(ChannelId), Ruler { t }, Empty}` (local to the whole sheet;
   `DopeSheet::body_origin()` gives the key area's offset); `CurveHit::{Key, Handle, Segment,
-  Empty}` with curve and key indices (body-local; `CurveView::hit_at` is the same answer and
-  what a press grabs); `DopeCurvesHit::{Handle(KeyRef, HandleSide), Key(KeyRef), Empty}`;
+  Empty}` with curve and key indices (body-local; what a press grabs); `DopeCurvesHit::{Handle(KeyRef, HandleSide), Key(KeyRef), Empty}`;
   `WaveHit::{Fade(FadeEdge), Crossfade, Marker(MarkerId), Sample(u64)}` (slices are markers).
 - Canvas (#250): `CanvasState::set_arrow_target_index(Rc<RefCell<RectIndex<ItemKey>>>)` serves
   arrow navigation from the index (`canvas::arrow_target` is the pure function).
@@ -138,7 +139,7 @@ pub trait HitTest {
 }
 ```
 
-Implemented by `DopeSheetState` (`DopeTarget::{Key, Segment, TransformHandle, Row, Lane, Ruler, Empty}`),
+Implemented by `DopeSheet` (`DopeHit` with `DopeTarget::{Key, Segment, TransformHandle, Row, Lane, Ruler, Empty}`),
 `CurveViewState` (`CurveHit::{Key(i), Handle(i, Side), Segment(i), Empty}`), `DopeCurves`,
 `WaveformView` (`WaveHit::{Marker(i), Slice(i), Sample(f64)}`) and MeterBank cells
 (`MeterHit::Cell(i)`). The same `hit` closure is what the gesture block's `Gestures::hit` takes

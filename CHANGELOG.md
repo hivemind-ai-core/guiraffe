@@ -23,7 +23,7 @@
   radii `GRAB_HANDLE` (7 px) and `GRAB_EDGE` (5 px). Queries borrow and allocate nothing; gates
   over 100k items check microsecond queries, allocation-free queries and moves. New
   `guiraffe_components::hit::HitTest` (`hit`, `hits_in`), implemented by `DopeSheet`
-  (`DopeTarget`), `CurveView` (`CurveHit`, also `CurveView::hit_at`), `DopeCurves`
+  (`DopeHit { target: DopeTarget, row, channel, time }`), `CurveView` (`CurveHit`), `DopeCurves`
   (`DopeCurvesHit`) and `WaveformView` (`WaveHit`); each agrees with what its own press grabs.
   `CanvasState::set_arrow_target_index` serves Canvas arrow navigation (#250) from a
   `RectIndex` (`canvas::arrow_target` is the pure step).
@@ -46,11 +46,12 @@
   (wherever focus is), and a release outside the window cancels instead of leaving a drag stuck.
   `GestureStep::offset` re-bases a step's positions into another frame; `GestureStep::position`
   and `GestureStep::modifiers` read them off any step.
-- DopeSheet extension hooks: `DopeSheet::hit_test(window point) -> Option<DopeHit>` (row,
-  channel, time, key or segment) and `DopeSheet::set_content_handler` with the
+- DopeSheet extension hooks: `DopeSheet::set_content_handler` with the
   `DopeContentHandler` trait: first refusal on presses over the rows, then the whole captured
   gesture, like TracksView's `ClipContentHandler`. Apps draw their own items with
-  `set_row_overlay` and handle them here.
+  `set_row_overlay` and handle them here. The handler receives the sheet's one hit answer,
+  `DopeHit { target, row, channel, time }`, the same value `HitTest::hit` returns (#239);
+  each view has exactly one public hit API (`HitTest`).
 - Selection block (#246): `guiraffe_geometry::select::{Selection, SelectOp, SelectMode,
   Ordering, ListOrder, IndexOrder, NoOrder, SelectModifiers, RectQuery, BoxSelect}`. One
   GPUI-free model over the caller's stable ids: an O(1) `contains`, insertion order, an anchor

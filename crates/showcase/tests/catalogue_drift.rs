@@ -1808,10 +1808,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Finishes the active native input gesture.",
     ),
     (
-        "timeline::DopeSheet::hit_test",
-        "Native hit test for app-drawn row content; returns the row, channel, time and key under a window point.",
-    ),
-    (
         "timeline::DopeSheet::set_content_handler",
         "Native extension hook: a Rust trait object hears pointer gestures over the rows first.",
     ),
@@ -2250,10 +2246,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "components::ViewportState::event Changed",
         "View state (#245): viewport changes for Rust surfaces; not document state.",
-    ),
-    (
-        "timeline::CurveView::hit_at",
-        "Hit test for Rust callers (#239).",
     ),
     (
         "timeline::DopeSheet::body_origin",

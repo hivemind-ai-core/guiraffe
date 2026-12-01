@@ -29,7 +29,7 @@ use guiraffe_components::gesture::{
 };
 use guiraffe_core::{A11yDisabledExt, ColorName, GuiraffeTheme, StateKind, Variant};
 use guiraffe_geometry::spatial::GRAB_HANDLE;
-pub use hit::DopeTarget;
+pub use hit::{DopeHit, DopeTarget};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -377,19 +377,6 @@ pub enum DopeHover {
     Key(KeyRef),
     /// A value segment, by the key it starts at.
     Segment(KeyRef),
-}
-
-/// What a window position is over, as of the last paint ([`DopeSheet::hit_test`]).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DopeHit {
-    /// The display row.
-    pub row: usize,
-    /// The channel drawn on that row (`None` past the channel rows).
-    pub channel: Option<ChannelId>,
-    /// The time under the pointer (not snapped).
-    pub time: f64,
-    /// The key or value segment under the pointer, as the hover tint picks it.
-    pub target: Option<DopeHover>,
 }
 
 /// First refusal on pointer input over the sheet's rows: the interaction hook for an app's
@@ -880,22 +867,6 @@ impl DopeSheet {
         cx.notify();
     }
 
-    /// What window position `position` is over: the row, its channel, the time and the key
-    /// or segment there. `None` outside the body or past the last row.
-    pub fn hit_test(&self, position: gpui_kit::Point<Pixels>, cx: &App) -> Option<DopeHit> {
-        if !self.body.get().contains(&position) {
-            return None;
-        }
-        let (x, y) = self.local(position);
-        let row = self.row_at(f64::from(y) + self.offset)?;
-        Some(DopeHit {
-            row,
-            channel: self.row_channel(row, cx).map(|(_, c)| c.id),
-            time: self.surface.axis.t(x),
-            target: self.hover_at(position, cx).map(|h| h.target),
-        })
-    }
-
     /// Offer `step` (at window position `position`) to the content handler: a press if
     /// it is over a row, any later step if the handler captured the gesture. Returns
     /// whether the handler has it.
@@ -914,7 +885,11 @@ impl DopeSheet {
             let Some(handler) = this.content.clone() else {
                 return false;
             };
-            (handler, this.content_capture, this.hit_test(position, cx))
+            // Presses are offered over the rows only.
+            let hit = this
+                .hit_window(position, cx)
+                .filter(|h| h.row.is_some() && this.body.get().contains(&position));
+            (handler, this.content_capture, hit)
         };
         if let Some(pressed) = captured {
             let at = hit.unwrap_or_else(|| {
@@ -922,7 +897,7 @@ impl DopeSheet {
                 let (x, _) = this.local(position);
                 DopeHit {
                     time: this.surface.axis.t(x),
-                    target: None,
+                    target: DopeTarget::Empty,
                     ..pressed
                 }
             });
