@@ -9,7 +9,9 @@ use syn::{
     UseTree, Visibility,
 };
 
-const TOOL_CRATES: &[&str] = &["bench", "cli", "mocket", "showcase", "test"];
+/// Crates outside GUIraffe's public surface: tools, and `app-widgets` (app-specific widgets
+/// staged for Passage to vendor, #249).
+const TOOL_CRATES: &[&str] = &["app-widgets", "bench", "cli", "mocket", "showcase", "test"];
 
 pub fn public_surface(crates: &Path) -> BTreeSet<String> {
     let mut result = BTreeSet::new();

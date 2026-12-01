@@ -135,7 +135,7 @@ scheme to keep 3:1 against the canvas, so typed edges and ports stay distinct in
   ports.
 - `FlowOptions::grid`: `GridStyle { color, step, dot }`; the step follows the snap grid by
   default.
-- Cables: `Cable::color` (see `cables`).
+- Cables moved to `crates/app-widgets` (#249); they colour with `guiraffe_core::variant::stroke_hue`, as edges do.
 
 ### Selection by id
 

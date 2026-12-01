@@ -4,11 +4,11 @@ use gpui_kit::{
     AnyView, AppContext, Context, Entity, IntoElement, ParentElement, Render, StyleRefinement,
     Styled, Window, div, px, size,
 };
+use guiraffe_app_widgets::cables::{Cable, CableAnchorExt, CableEnd, CableLayer, Cables};
 use guiraffe_components::controls::ValueControl;
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowCanvas, FlowOptions, FlowState,
-    cables::{Cable, CableAnchorExt, CableEnd, CableLayer, Cables},
     core::{Edge, Editor, Graph, Node, Point, Side, StrokeStyle},
 };
 use guiraffe_state::Store;

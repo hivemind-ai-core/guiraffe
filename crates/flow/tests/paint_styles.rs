@@ -1,21 +1,18 @@
 //! Flow paint styles (#160): coloured edges, typed port rings (hollow until connected),
-//! node frames (rounded, pill, none), a themed grid and no markers, with a coloured cable,
-//! in both schemes; and ports keep their hit targets and anchors.
+//! node frames (rounded, pill, none), a themed grid and no markers, in both schemes; and ports keep their hit targets and anchors.
 
 use gpui_kit::{
-    AnyView, AppContext, Context, Entity, IntoElement, ParentElement, Render, StyleRefinement,
-    Styled, TestAppContext, Window, div, px, size, test::TestWindowExt,
+    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
+    Window, div, px, size, test::TestWindowExt,
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowCanvas, FlowOptions, FlowState, GridStyle,
-    cables::{Cable, CableAnchorExt, CableEnd, CableLayer, Cables},
     core::{
         Edge, Editor, Graph, Handle, HandleKind, Hue, Node, NodeFrame, Point, PortRing, Side,
         StrokeStyle,
     },
 };
-use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 /// A synth chain: audio ports in teal, modulation in orange; one modulation input is left
@@ -100,7 +97,6 @@ fn options() -> FlowOptions {
 
 struct Patch {
     flow: Entity<FlowState>,
-    layer: Entity<CableLayer>,
 }
 
 impl Render for Patch {
@@ -123,21 +119,15 @@ impl Render for Patch {
                         div()
                             .size(px(24.))
                             .rounded_full()
-                            .bg(surfaces.border.to_hsla())
-                            .cable_anchor("macro")
-                            .side(Side::Right),
+                            .bg(surfaces.border.to_hsla()),
                     ),
             )
             .child(div().flex_1().h_full().child(FlowCanvas::new(&self.flow)))
-            .child(
-                AnyView::from(self.layer.clone())
-                    .cached(StyleRefinement::default().absolute().size_full()),
-            )
     }
 }
 
 #[test]
-fn typed_ports_coloured_edges_and_cables_in_both_schemes() -> anyhow::Result<()> {
+fn typed_ports_and_coloured_edges_in_both_schemes() -> anyhow::Result<()> {
     let editor = Editor::new(graph())?;
     let config = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
         .update_from_env();
@@ -159,23 +149,7 @@ fn typed_ports_coloured_edges_and_cables_in_both_schemes() -> anyhow::Result<()>
             })
             .render(size(px(720.), px(320.)), move |_, cx| {
                 let flow = cx.new(|cx| FlowState::from_editor(editor, cx).options(options()));
-                let mut cables = Cables::new();
-                cables.push(
-                    1,
-                    Cable::new(
-                        CableEnd::element("macro"),
-                        CableEnd::port("graph", 2, "mod"),
-                    )
-                    .style(StrokeStyle::DOTTED)
-                    .color(ColorName::Grape),
-                );
-                let store = Store::new(cables, cx);
-                let layer = cx.new(|cx| {
-                    let mut layer = CableLayer::new(&store, cx);
-                    layer.add_flow("graph", &flow, cx);
-                    layer
-                });
-                cx.new(|_| Patch { flow, layer })
+                cx.new(|_| Patch { flow })
             })?;
         assert_snapshot(name, &image, &config)?;
     }

@@ -16,10 +16,7 @@
 //! assert_eq!(&right[..3], &[-0.1, -0.2, -0.3]);
 //! ```
 
-use gpui_kit::{
-    App, Bounds, Edges, Element, ElementId, EntityId, GlobalElementId, InspectorElementId,
-    IntoElement, LayoutId, Length, Pixels, Position, Style, Window, px, relative, size,
-};
+use gpui_kit::{App, Entity, EntityId};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -196,7 +193,19 @@ impl SampleBuffer {
         self.0.views.try_borrow().map_or(0, |views| views.len())
     }
 
-    pub(crate) fn attach(&self, view: EntityId) {
+    /// Repaint `view` on every [`publish`](Self::publish) until it is released. A custom
+    /// view drawing this buffer (a trace, a meter, a table of frames) watches it from its
+    /// constructor, so publishing repaints it and nothing else: give the drawing its own
+    /// small view so its parent isn't rendered too. Watching a view twice is a no-op.
+    pub fn watch<T: 'static>(&self, view: &Entity<T>, cx: &mut App) {
+        let id = view.entity_id();
+        self.attach(id);
+        let buffer = self.clone();
+        cx.observe_release(view, move |_, _| buffer.detach(id))
+            .detach();
+    }
+
+    fn attach(&self, view: EntityId) {
         if let Ok(mut views) = self.0.views.try_borrow_mut()
             && !views.contains(&view)
         {
@@ -204,7 +213,7 @@ impl SampleBuffer {
         }
     }
 
-    pub(crate) fn detach(&self, view: EntityId) {
+    fn detach(&self, view: EntityId) {
         if let Ok(mut views) = self.0.views.try_borrow_mut() {
             views.retain(|v| *v != view);
         }
@@ -213,78 +222,6 @@ impl SampleBuffer {
     /// Whether two handles share one buffer.
     pub fn ptr_eq(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.0, &other.0)
-    }
-}
-
-/// Repaint another view from inside a `Context` (`Context::notify` notifies only itself).
-pub(crate) fn notify_view(cx: &mut App, view: EntityId) {
-    cx.notify(view);
-}
-
-/// An element that fills its parent (absolutely positioned) and runs `paint` with its bounds.
-/// The closure lives inline in the element: building one costs no allocation of its own.
-pub(crate) struct Painter<F>(Option<F>);
-
-impl<F> Painter<F> {
-    pub(crate) fn new(paint: F) -> Self {
-        Self(Some(paint))
-    }
-}
-
-impl<F: FnOnce(Bounds<Pixels>, &mut Window, &mut App) + 'static> IntoElement for Painter<F> {
-    type Element = Self;
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
-impl<F: FnOnce(Bounds<Pixels>, &mut Window, &mut App) + 'static> Element for Painter<F> {
-    type RequestLayoutState = ();
-    type PrepaintState = ();
-    fn id(&self) -> Option<ElementId> {
-        None
-    }
-    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
-        None
-    }
-    fn request_layout(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> (LayoutId, ()) {
-        let style = Style {
-            position: Position::Absolute,
-            inset: Edges::all(Length::from(px(0.))),
-            size: size(relative(1.).into(), relative(1.).into()),
-            ..Style::default()
-        };
-        (window.request_layout(style, [], cx), ())
-    }
-    fn prepaint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
-        _: &mut (),
-        _: &mut Window,
-        _: &mut App,
-    ) {
-    }
-    fn paint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
-        _: &mut (),
-        _: &mut (),
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        if let Some(paint) = self.0.take() {
-            paint(bounds, window, cx);
-        }
     }
 }
 

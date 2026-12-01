@@ -21,7 +21,7 @@
 use crate::{
     Axis,
     plot::{Ink, Layer, PlotContext, PlotSurface, Primitive},
-    signal::{Painter, SampleBuffer},
+    signal::SampleBuffer,
 };
 use gpui_kit::{
     App, AppContext, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
@@ -29,7 +29,7 @@ use gpui_kit::{
     point, prelude::FluentBuilder, px, size,
 };
 use guiraffe_core::{
-    GuiraffeTheme, Size, SurfaceKind,
+    FillPaint, GuiraffeTheme, Size, SurfaceKind,
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Source, names,
@@ -434,7 +434,7 @@ impl Render for ScopeTrace {
         };
         let buffer = self.buffer.clone();
         let columns = self.columns.clone();
-        Painter::new(
+        FillPaint::new(
             move |bounds: gpui_kit::Bounds<gpui_kit::Pixels>, window: &mut Window, _: &mut App| {
                 let Ok(mut columns) = columns.try_borrow_mut() else {
                     return;
@@ -483,10 +483,7 @@ impl Scope {
                 columns: columns.clone(),
                 color: None,
             });
-            let id = trace.entity_id();
-            buffer.attach(id);
-            cx.on_release(move |this: &mut Self, _| this.buffer.detach(id))
-                .detach();
+            buffer.watch(&trace, cx);
             Self {
                 buffer: buffer.clone(),
                 shared,
@@ -528,7 +525,7 @@ impl Scope {
     /// Host write: freeze or unfreeze, without an event. Needs no window.
     pub fn set_frozen(&mut self, frozen: bool, cx: &mut Context<Self>) {
         if self.shared.frozen.replace(frozen) != frozen {
-            crate::signal::notify_view(cx, self.trace.entity_id());
+            gpui_kit::App::notify(cx, self.trace.entity_id());
         }
     }
 
@@ -539,7 +536,7 @@ impl Scope {
         if old == options {
             return;
         }
-        crate::signal::notify_view(cx, self.trace.entity_id());
+        gpui_kit::App::notify(cx, self.trace.entity_id());
         if (
             old.channels,
             old.range,

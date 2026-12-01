@@ -5,7 +5,7 @@
 //! [`Store<Cables>`]. Put one [`CableLayer`] last in the window's root, absolutely over the
 //! content (and under popups), and register the flows whose ports cables reach with
 //! [`CableLayer::add_flow`]. The layer draws each cable with the flow edge look: the same
-//! curve ([`cable_curve`](crate::core::cable_curve)), width and colour, solid, dashed or
+//! curve ([`cable_curve`](guiraffe_flow::core::cable_curve)), width and colour, solid, dashed or
 //! dotted ([`StrokeStyle`]).
 //!
 //! # Hidden cables
@@ -16,7 +16,7 @@
 //! - an element end is visible while its anchor point lies inside the clip it was painted
 //!   in (so a knob scrolled out of its panel hides its cables) and inside the window;
 //! - a port end is visible while its port lies on the flow canvas
-//!   ([`PortAnchor::visible`](crate::PortAnchor));
+//!   ([`PortAnchor::visible`](guiraffe_flow::PortAnchor));
 //! - an end that names an element never painted, or a flow or port the layer does not know,
 //!   is not visible.
 //!
@@ -32,10 +32,10 @@
 //! do not draw it. On gpui-fast a window with a flow canvas is drawn in full, which builds
 //! cached views again, so there the layer draws on every frame (#153).
 
-use crate::core::{self, Side, StrokeStyle};
-use crate::{AnchorsMoved, FlowState};
 use gpui_kit::{prelude::*, *};
-use guiraffe_core::{ColorName, GuiraffeTheme};
+use guiraffe_core::{ColorName, GuiraffeTheme, variant::stroke_hue};
+use guiraffe_flow::core::{self, Side, StrokeStyle};
+use guiraffe_flow::{AnchorsMoved, FlowState};
 use guiraffe_state::{Event, Fx, KeyedList, Selected, Store};
 use std::collections::HashMap;
 
@@ -512,11 +512,6 @@ impl Render for CableLayer {
         let scratch = self.scratch.clone();
         let theme = GuiraffeTheme::global(cx);
         let dimmed = theme.surfaces().dimmed;
-        // Resolved only when a cable is coloured.
-        let palette = cables
-            .iter()
-            .any(|(_, cable)| cable.color.is_some())
-            .then(|| crate::ink::palette(theme));
         canvas(
             |_, _, _| {},
             move |_, (), window, cx| {
@@ -568,13 +563,9 @@ impl Render for CableLayer {
                             },
                         ),
                     }
-                    let ink = palette
-                        .as_ref()
-                        .zip(cable.color)
-                        .and_then(|(palette, c)| {
-                            crate::ink::resolve(palette, Some(crate::ink::hue(c)))
-                        })
-                        .unwrap_or(dimmed);
+                    let ink = cable
+                        .color
+                        .map_or(dimmed, |color| stroke_hue(GuiraffeTheme::global(cx), color));
                     if let Ok(path) = builder.build() {
                         window.paint_path(path, ink.to_hsla());
                     }

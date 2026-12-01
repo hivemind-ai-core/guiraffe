@@ -6,7 +6,7 @@ use gpui_kit::{
     AppContext, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
-use guiraffe_components::step_grid::{
+use guiraffe_app_widgets::step_grid::{
     LevelGesture, RowId, RulerLabel, SetColumns, SetGhosts, SetRows, StepAction, StepCell,
     StepChange, StepDoc, StepFlag, StepGrid, StepGridEvent, StepGridOptions, StepRow, step_store,
 };

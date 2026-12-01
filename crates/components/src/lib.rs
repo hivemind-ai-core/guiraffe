@@ -40,8 +40,6 @@ pub mod ring;
 pub mod segmented;
 pub mod speed_dial;
 pub mod spoiler;
-pub mod step_grid;
-pub mod step_model;
 pub mod strip;
 mod style;
 pub mod typography;
@@ -81,10 +79,6 @@ pub use segmented::{
 };
 pub use speed_dial::{DialAction, DialArc, DialLayout, SpeedDial, SpeedDialEvent};
 pub use spoiler::Spoiler;
-pub use step_grid::{
-    LevelStyle, RowId, StepCell, StepCellColors, StepGrid, StepGridEvent, StepGridOptions,
-    StepPlayheadFeed, StepRow, StepRowHeader,
-};
 pub use strip::{
     Ring, Strip, StripAlign, StripItem, StripKey, StripLayout, ring_offsets, strip_step,
 };
