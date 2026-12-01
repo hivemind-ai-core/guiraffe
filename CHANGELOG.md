@@ -365,7 +365,7 @@
 
 ### Changed
 
-- **TracksView moves multi-clip selections across tracks as one edit; `TransferClip` is now
+- **TracksView moves multi-clip selections across tracks as one edit (a same-row move keeps clip ids; every move clamps at time 0 or the minimum time, keeping offsets); `TransferClip` is now
   `TransferClips`.** Pressing a clip of a multi-selection (with `set_cross_track_drag` on)
   keeps the selection and drags all of it, each clip keeping its row offset and timing; one
   dashed ghost per clip, painted in one pass. The drop is atomic (refused whole if any clip
