@@ -3138,10 +3138,8 @@ const IMPERATIVE: &[(&str, &str)] = &[
 /// them through `ui!` lowering (item 9) and the action bus, not through their own kinds.
 const PROTOCOL_CONTROLS: &[&str] = &[
     "components::ButtonControl",
-    "components::ToggleChipControl",
+    "components::ToggleControl",
     "components::CycleControl",
-    "components::CheckboxControl",
-    "components::SwitchControl",
     "components::SliderControl",
     "components::TextInputControl",
     "components::SelectControl",

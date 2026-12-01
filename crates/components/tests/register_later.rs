@@ -61,7 +61,7 @@ fn id(cx: &App) -> ControlId {
 fn a_control_built_without_a_window_registers_at_its_first_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let control = cx.update(|cx| {
-        CheckboxControl::new()
+        ToggleControl::new(ToggleStyle::CHECKBOX)
             .label("Dark mode")
             .path(PATH)
             .build_later(cx)
@@ -103,7 +103,11 @@ fn a_control_built_without_a_window_registers_at_its_first_render(cx: &mut TestA
 #[gpui_kit::test]
 fn a_deferred_control_follows_its_view_to_another_window(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
-    let control = cx.update(|cx| CheckboxControl::new().path(PATH).build_later(cx));
+    let control = cx.update(|cx| {
+        ToggleControl::new(ToggleStyle::CHECKBOX)
+            .path(PATH)
+            .build_later(cx)
+    });
     let (first, first_cx) = host(cx, control.clone(), true);
     let first_window = first_cx.update(|window, _| window.window_handle());
     first_cx.update(|window, cx| assert!(ActionBus::query(id(cx), window, cx).is_ok()));
@@ -125,7 +129,7 @@ fn a_deferred_control_follows_its_view_to_another_window(cx: &mut TestAppContext
 fn a_mounted_deferred_control_redraws_as_a_window_built_one(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     // Once registered, a frame costs what it costs a control built with a window.
-    let redraw = |vcx: &mut VisualTestContext, control: &Entity<CheckboxControl>| {
+    let redraw = |vcx: &mut VisualTestContext, control: &Entity<ToggleControl>| {
         let mut counts: Vec<u64> = (0..12)
             .map(|_| {
                 count_allocations(|| {
@@ -139,11 +143,15 @@ fn a_mounted_deferred_control_redraws_as_a_window_built_one(cx: &mut TestAppCont
         counts.sort_unstable();
         counts[counts.len() / 2]
     };
-    let later = cx.update(|cx| CheckboxControl::new().path(PATH).build_later(cx));
+    let later = cx.update(|cx| {
+        ToggleControl::new(ToggleStyle::CHECKBOX)
+            .path(PATH)
+            .build_later(cx)
+    });
     let (_host, vcx) = host(cx, later.clone(), true);
     let deferred = redraw(vcx, &later);
     let (built_host, built_cx) = cx.add_window_view(|window, cx| Host {
-        control: CheckboxControl::new()
+        control: ToggleControl::new(ToggleStyle::CHECKBOX)
             .path("settings/built")
             .build(window, cx)
             .into(),
@@ -155,7 +163,7 @@ fn a_mounted_deferred_control_redraws_as_a_window_built_one(cx: &mut TestAppCont
             .read(cx)
             .control
             .clone()
-            .downcast::<CheckboxControl>()
+            .downcast::<ToggleControl>()
             .expect("a checkbox")
     });
     let other_cx = built_cx;
@@ -172,8 +180,12 @@ fn a_mounted_deferred_control_redraws_as_a_window_built_one(cx: &mut TestAppCont
 fn a_path_reserved_twice_is_rejected_in_debug_builds(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     cx.update(|cx| {
-        let _first = CheckboxControl::new().path(PATH).build_later(cx);
-        let _second = SwitchControl::new().path(PATH).build_later(cx);
+        let _first = ToggleControl::new(ToggleStyle::CHECKBOX)
+            .path(PATH)
+            .build_later(cx);
+        let _second = ToggleControl::new(ToggleStyle::SWITCH)
+            .path(PATH)
+            .build_later(cx);
     });
 }
 
@@ -188,18 +200,21 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
             ),
             (
                 "c/checkbox",
-                CheckboxControl::new()
+                ToggleControl::new(ToggleStyle::CHECKBOX)
                     .path("c/checkbox")
                     .build_later(cx)
                     .into(),
             ),
             (
                 "c/switch",
-                SwitchControl::new().path("c/switch").build_later(cx).into(),
+                ToggleControl::new(ToggleStyle::SWITCH)
+                    .path("c/switch")
+                    .build_later(cx)
+                    .into(),
             ),
             (
                 "c/chip",
-                ToggleChipControl::new()
+                ToggleControl::new(ToggleStyle::CHIP)
                     .label("M")
                     .path("c/chip")
                     .build_later(cx)

@@ -201,10 +201,7 @@ fn toggle_case<T>(
 
 fn element_of<T: 'static>(entity: &Entity<T>, cx: &App) -> gpui_kit::ElementId {
     let any = entity.clone().into_any();
-    if let Ok(c) = any.clone().downcast::<CheckboxControl>() {
-        return c.read(cx).element_id();
-    }
-    if let Ok(c) = any.downcast::<SwitchControl>() {
+    if let Ok(c) = any.downcast::<ToggleControl>() {
         return c.read(cx).element_id();
     }
     unreachable!("not a toggle control")
@@ -213,7 +210,7 @@ fn element_of<T: 'static>(entity: &Entity<T>, cx: &App) -> gpui_kit::ElementId {
 #[gpui_kit::test]
 fn checkbox_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     toggle_case(cx, |path, window, cx| {
-        let b = CheckboxControl::new().label("Dark");
+        let b = ToggleControl::new(ToggleStyle::CHECKBOX).label("Dark");
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -225,7 +222,7 @@ fn checkbox_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn switch_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     toggle_case(cx, |path, window, cx| {
-        let b = SwitchControl::new().label("Wi-Fi");
+        let b = ToggleControl::new(ToggleStyle::SWITCH).label("Wi-Fi");
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -237,7 +234,7 @@ fn switch_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn vetoed_pointer_input_leaves_state_unchanged(cx: &mut TestAppContext) {
     let ((_, physical, _), vcx) = mount(cx, |path, window, cx| {
-        let b = CheckboxControl::new();
+        let b = ToggleControl::new(ToggleStyle::CHECKBOX);
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -246,7 +243,7 @@ fn vetoed_pointer_input_leaves_state_unchanged(cx: &mut TestAppContext) {
     });
     let hook = sources(vcx, Some(ActionError::ReadOnly));
     let log = record(vcx, &physical);
-    click(vcx, &physical, CheckboxControl::element_id);
+    click(vcx, &physical, ToggleControl::element_id);
     assert_eq!(*hook.0.borrow(), [Source::Pointer]);
     assert!(log.borrow().is_empty());
     assert!(!vcx.update(|_, cx| physical.read(cx).checked()));
@@ -518,7 +515,9 @@ fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let views: Vec<AnyView> = vec![
             ButtonControl::new().build(window, cx).into(),
-            CheckboxControl::new().build(window, cx).into(),
+            ToggleControl::new(ToggleStyle::CHECKBOX)
+                .build(window, cx)
+                .into(),
             SliderControl::new().build(window, cx).into(),
             TextInputControl::new().build(window, cx).into(),
             SelectControl::new().options(["a"]).build(window, cx).into(),
@@ -720,7 +719,7 @@ fn one_way_disabled_blocks_pointer_and_bus(cx: &mut TestAppContext) {
 fn events_carry_the_dispatch_source(cx: &mut TestAppContext) {
     use guiraffe_core::protocol::Drive;
     let ((plain, _, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = SwitchControl::new();
+        let b = ToggleControl::new(ToggleStyle::SWITCH);
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -800,11 +799,12 @@ fn button_variants_survive_host_writes(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn latched_button_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = ButtonControl::new()
-            .icon(IconName::Play)
-            .tooltip("Record")
-            .xsmall()
-            .toggled(false);
+        let b = ToggleControl::new(ToggleStyle {
+            size: Some(ControlSize::XSmall),
+            ..ToggleStyle::LATCHED
+        })
+        .icon(IconName::Play)
+        .tooltip("Record");
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -817,9 +817,8 @@ fn latched_button_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
         record::<_, ToggleEvent>(vcx, &physical),
         record::<_, ToggleEvent>(vcx, &bus_side),
     ];
-    let activations = record::<_, ButtonEvent>(vcx, &physical);
-    click(vcx, &plain, ButtonControl::element_id);
-    click(vcx, &physical, ButtonControl::element_id);
+    click(vcx, &plain, ToggleControl::element_id);
+    click(vcx, &physical, ToggleControl::element_id);
     assert_eq!(
         bus(vcx, "test/bus", names::TOGGLE, Value::Null),
         Ok(Outcome(Value::Bool(true)))
@@ -830,10 +829,6 @@ fn latched_button_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     {
         assert_eq!(*log.borrow(), [ToggleEvent::Changed(true, source)]);
     }
-    assert!(
-        activations.borrow().is_empty(),
-        "a latched click is a toggle"
-    );
     assert_eq!(*hook.0.borrow(), [Source::Pointer, Source::Mcp]);
     assert_eq!(snapshot(vcx, "test/physical"), snapshot(vcx, "test/bus"));
     let snap = snapshot(vcx, "test/bus");
@@ -854,18 +849,20 @@ fn latched_button_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     // A host write: no window, no event.
     vcx.update(|_, cx| {
         let app: &mut App = cx;
-        bus_side.update(app, |b, cx| b.set_toggled(true, cx));
-        physical.update(app, |b, cx| b.set_toggled(false, cx));
+        bus_side.update(app, |b, cx| b.set_checked(true, cx));
+        physical.update(app, |b, cx| b.set_checked(false, cx));
     });
     vcx.run_until_parked();
     assert_eq!(logs[2].borrow().len(), 2);
-    assert_eq!(vcx.update(|_, cx| bus_side.read(cx).toggled()), Some(true));
+    assert!(vcx.update(|_, cx| bus_side.read(cx).checked()));
 }
 
 #[gpui_kit::test]
 fn toggle_chip_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = ToggleChipControl::new().label("M").tooltip("Mute");
+        let b = ToggleControl::new(ToggleStyle::CHIP)
+            .label("M")
+            .tooltip("Mute");
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -878,8 +875,8 @@ fn toggle_chip_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
         record(vcx, &physical),
         record(vcx, &bus_side),
     ];
-    click(vcx, &plain, ToggleChipControl::element_id);
-    click(vcx, &physical, ToggleChipControl::element_id);
+    click(vcx, &plain, ToggleControl::element_id);
+    click(vcx, &physical, ToggleControl::element_id);
     assert_eq!(
         bus(vcx, "test/bus", names::SET_VALUE, Value::Bool(true)),
         Ok(Outcome(Value::Bool(true)))
@@ -1049,4 +1046,47 @@ fn cycle_toolbar_labels_meet_contrast_in_both_schemes(cx: &mut TestAppContext) {
             }
         }
     });
+}
+
+#[gpui_kit::test]
+fn one_toggle_restyled_keeps_its_state_and_events(cx: &mut TestAppContext) {
+    let ((_, physical, _), vcx) = mount(cx, |path, window, cx| {
+        let b = ToggleControl::new(ToggleStyle::CHIP)
+            .label("M")
+            .tooltip("Mute");
+        match path {
+            Some(path) => b.path(path),
+            None => b,
+        }
+        .build(window, cx)
+    });
+    let log = record(vcx, &physical);
+    click(vcx, &physical, ToggleControl::element_id);
+    // The same control drawn as a switch, then a checkbox: a click still toggles it.
+    vcx.update(|_, cx| physical.update(cx, |c, cx| c.set_style(ToggleStyle::SWITCH, cx)));
+    vcx.run_until_parked();
+    click(vcx, &physical, ToggleControl::element_id);
+    vcx.update(|_, cx| {
+        physical.update(cx, |c, cx| {
+            c.update_style(|s| s.look = ToggleLook::Checkbox, cx)
+        })
+    });
+    vcx.run_until_parked();
+    click(vcx, &physical, ToggleControl::element_id);
+    assert_eq!(
+        *log.borrow(),
+        [
+            ToggleEvent::Changed(true, Source::Pointer),
+            ToggleEvent::Changed(false, Source::Pointer),
+            ToggleEvent::Changed(true, Source::Pointer),
+        ]
+    );
+    let style = vcx.update(|_, cx| *physical.read(cx).style());
+    assert_eq!(
+        style,
+        ToggleStyle {
+            look: ToggleLook::Checkbox,
+            ..ToggleStyle::SWITCH
+        }
+    );
 }

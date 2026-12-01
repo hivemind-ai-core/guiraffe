@@ -189,18 +189,18 @@ impl Controls {
                         .build(window, cx)
                         .into(),
                         1 => with_path(
-                            CheckboxControl::new().label("On"),
+                            ToggleControl::new(ToggleStyle::CHECKBOX).label("On"),
                             path,
-                            CheckboxBuilder::path,
-                            CheckboxBuilder::element_id,
+                            ToggleBuilder::path,
+                            ToggleBuilder::element_id,
                         )
                         .build(window, cx)
                         .into(),
                         2 => with_path(
-                            SwitchControl::new(),
+                            ToggleControl::new(ToggleStyle::SWITCH),
                             path,
-                            SwitchBuilder::path,
-                            SwitchBuilder::element_id,
+                            ToggleBuilder::path,
+                            ToggleBuilder::element_id,
                         )
                         .build(window, cx)
                         .into(),
@@ -241,18 +241,18 @@ impl Controls {
                             tabs.into()
                         }
                         8 => with_path(
-                            ToggleChipControl::new().label("M"),
+                            ToggleControl::new(ToggleStyle::CHIP).label("M"),
                             path,
-                            ToggleChipBuilder::path,
-                            ToggleChipBuilder::element_id,
+                            ToggleBuilder::path,
+                            ToggleBuilder::element_id,
                         )
                         .build(window, cx)
                         .into(),
                         9 => with_path(
-                            ButtonControl::new().tooltip("Rec").toggled(false),
+                            ToggleControl::new(ToggleStyle::LATCHED).tooltip("Rec"),
                             path,
-                            ButtonBuilder::path,
-                            ButtonBuilder::element_id,
+                            ToggleBuilder::path,
+                            ToggleBuilder::element_id,
                         )
                         .build(window, cx)
                         .into(),
@@ -312,13 +312,13 @@ pub struct HostWrites {
 }
 struct HostControls {
     button: Entity<guiraffe_components::controls::ButtonControl>,
-    checkbox: Entity<guiraffe_components::controls::CheckboxControl>,
+    checkbox: Entity<guiraffe_components::controls::ToggleControl>,
     slider: Entity<guiraffe_components::controls::SliderControl>,
     input: Entity<guiraffe_components::controls::TextInputControl>,
     select: Entity<guiraffe_components::controls::SelectControl>,
     tabs: Entity<guiraffe_components::SegmentedControl>,
-    latched: Entity<guiraffe_components::controls::ButtonControl>,
-    chip: Entity<guiraffe_components::controls::ToggleChipControl>,
+    latched: Entity<guiraffe_components::controls::ToggleControl>,
+    chip: Entity<guiraffe_components::controls::ToggleControl>,
 }
 impl HostWrites {
     pub fn new() -> anyhow::Result<Self> {
@@ -333,7 +333,7 @@ impl HostWrites {
         let window = app.open_window(size(px(800.), px(600.)), |window, cx| {
             let c = HostControls {
                 button: ButtonControl::new().path("host/button").build(window, cx),
-                checkbox: CheckboxControl::new()
+                checkbox: ToggleControl::new(ToggleStyle::CHECKBOX)
                     .path("host/checkbox")
                     .build(window, cx),
                 slider: SliderControl::new().path("host/slider").build(window, cx),
@@ -350,12 +350,11 @@ impl HostWrites {
                     guiraffe_components::SegmentedControl::register(&tabs, "host/tabs", window, cx);
                     tabs
                 },
-                latched: ButtonControl::new()
+                latched: ToggleControl::new(ToggleStyle::LATCHED)
                     .tooltip("Rec")
-                    .toggled(false)
                     .path("host/latched")
                     .build(window, cx),
-                chip: ToggleChipControl::new()
+                chip: ToggleControl::new(ToggleStyle::CHIP)
                     .label("M")
                     .path("host/chip")
                     .build(window, cx),
@@ -416,7 +415,7 @@ impl HostWrites {
                 });
                 c.tabs
                     .update(cx, |s, cx| s.set_selected_index(Some(usize::from(on)), cx));
-                c.latched.update(cx, |b, cx| b.set_toggled(on, cx));
+                c.latched.update(cx, |b, cx| b.set_checked(on, cx));
                 c.chip.update(cx, |b, cx| {
                     b.set_checked(on, cx);
                     b.set_label(label, cx);
