@@ -480,39 +480,65 @@ impl<K: ItemKey> RectIndex<K> {
             }
             None => reach,
         };
-        let in_extent = |c: (i64, i64)| {
-            c.0 >= i64::from(lo.0)
-                && c.0 <= i64::from(hi.0)
-                && c.1 >= i64::from(lo.1)
-                && c.1 <= i64::from(hi.1)
-        };
         let (hx, hy) = (i64::from(home.0), i64::from(home.1));
+        // Visit only occupied cells, and for an axis-aligned direction only cells level with
+        // or ahead of `p` (an item whose centre is ahead has its centre cell there).
+        let (mut xlo, mut xhi) = (i64::from(lo.0), i64::from(hi.0));
+        let (mut ylo, mut yhi) = (i64::from(lo.1), i64::from(hi.1));
+        if let Some((ux, uy)) = ahead {
+            if uy == 0.0 && ux > 0.0 {
+                xlo = xlo.max(hx);
+            } else if uy == 0.0 && ux < 0.0 {
+                xhi = xhi.min(hx);
+            } else if ux == 0.0 && uy > 0.0 {
+                ylo = ylo.max(hy);
+            } else if ux == 0.0 && uy < 0.0 {
+                yhi = yhi.min(hy);
+            }
+        }
+        if xlo > xhi || ylo > yhi {
+            return best.map(|b| b.0);
+        }
+        let reach = reach.min(
+            [hx - xlo, xhi - hx, hy - ylo, yhi - hy]
+                .into_iter()
+                .fold(0, i64::max),
+        );
+        let visit = |best: &mut Best<K>, c: (i64, i64)| {
+            for (k, e) in self.cell_items((c.0 as i32, c.1 as i32)) {
+                consider(best, k, e);
+            }
+        };
         for ring in 0..=reach {
             // Every point of ring `ring` is at least (ring - 1) cells from `p`.
             let floor = (ring - 1).max(0) as f64 * min_cell;
             if floor > max_distance || best.as_ref().is_some_and(|b| floor > b.1) {
                 break;
             }
-            let mut visit = |c: (i64, i64)| {
-                if !in_extent(c) {
-                    return;
-                }
-                let cell = (c.0 as i32, c.1 as i32);
-                for (k, e) in self.cell_items(cell) {
-                    consider(&mut best, k, e);
-                }
-            };
+            let (x0, x1) = ((hx - ring).max(xlo), (hx + ring).min(xhi));
+            let (y0, y1) = ((hy - ring).max(ylo), (hy + ring).min(yhi));
             if ring == 0 {
-                visit((hx, hy));
+                if x0 <= x1 && y0 <= y1 {
+                    visit(&mut best, (hx, hy));
+                }
                 continue;
             }
-            for x in hx - ring..=hx + ring {
-                visit((x, hy - ring));
-                visit((x, hy + ring));
+            // Top and bottom rows of the ring, clipped.
+            for y in [hy - ring, hy + ring] {
+                if (ylo..=yhi).contains(&y) {
+                    for x in x0..=x1 {
+                        visit(&mut best, (x, y));
+                    }
+                }
             }
-            for y in hy - ring + 1..hy + ring {
-                visit((hx - ring, y));
-                visit((hx + ring, y));
+            // Left and right columns, without the corners.
+            let (cy0, cy1) = ((hy - ring + 1).max(ylo), (hy + ring - 1).min(yhi));
+            for x in [hx - ring, hx + ring] {
+                if (xlo..=xhi).contains(&x) {
+                    for y in cy0..=cy1 {
+                        visit(&mut best, (x, y));
+                    }
+                }
             }
         }
         best.map(|b| b.0)

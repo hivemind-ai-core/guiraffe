@@ -378,7 +378,11 @@ impl<K: ItemKey> IntervalIndex<K> {
                 .filter(move |c| c.max_end > at)
                 .flat_map(move |c| {
                     let n = c.items.partition_point(|i| i.span.start <= at);
-                    c.items[..n].iter().rev()
+                    // Earlier items end before `at`: stop at the longest item's reach.
+                    c.items[..n]
+                        .iter()
+                        .rev()
+                        .take_while(move |i| i.span.start >= reach)
                 })
                 .filter(move |i| i.span.end > at)
                 .map(|i| i.key)
