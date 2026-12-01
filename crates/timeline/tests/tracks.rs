@@ -2091,3 +2091,154 @@ fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut Tes
     m.click(last);
     assert_eq!(selected(&mut m), [clip(102, 2)]);
 }
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn a_wobble_under_the_drag_slop_selects_without_an_edit(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 4, true);
+    let a = m.at(2.0, 20.0);
+    m.drag(a, a + point(px(2.0), px(1.0)));
+    let model = m.model();
+    assert_eq!(model.row(0).map(|r| r.track.clips()[0].start), Some(1.0));
+    assert_eq!(model.selection, Some(ClipRef::new(100, 1)), "a click selects");
+    assert!(
+        !m.events
+            .borrow()
+            .iter()
+            .any(|e| matches!(e, TracksEvent::ClipChanged { .. })),
+        "{:?}",
+        m.events.borrow()
+    );
+    // A trim edge wobbles without trimming too.
+    let a = m.at(3.0, 20.0);
+    m.drag(a, a + point(px(3.0), px(0.0)));
+    assert_eq!(
+        m.model().row(0).map(|r| r.track.clips()[0].end()),
+        Some(3.0)
+    );
+    // Past the slop it moves; a per-view slop of 0 makes it press-to-drag.
+    m.vcx.update(|_, cx| m.view.update(cx, |v, _| v.set_drag_slop(Some(0.))));
+    let a = m.at(2.0, 20.0);
+    m.drag(a, a + point(px(2.0), px(0.0)));
+    assert_ne!(m.model().row(0).map(|r| r.track.clips()[0].start), Some(1.0));
+}
+
+/// Zones: a gain handle along the top 6 px (the host's), and a repeat edge in the right
+/// 20 px that uses the view's own end trim.
+struct GainAndRepeat(Rc<RefCell<Vec<&'static str>>>);
+impl guiraffe_timeline::ClipZones for GainAndRepeat {
+    fn zone_at(
+        &self,
+        clip: &guiraffe_timeline::ZoneQuery<'_>,
+        local: Point<Pixels>,
+    ) -> Option<guiraffe_timeline::ClipZone> {
+        use guiraffe_timeline::{ClipZone, ZoneTarget};
+        if local.y < px(6.0) {
+            Some(ClipZone {
+                kind: 1,
+                cursor: gpui_kit::CursorStyle::ResizeUpDown,
+                target: ZoneTarget::Host,
+            })
+        } else if local.x > clip.size.width - px(20.0) {
+            Some(ClipZone {
+                kind: 2,
+                cursor: gpui_kit::CursorStyle::ResizeLeftRight,
+                target: ZoneTarget::Trim(Edge::End),
+            })
+        } else {
+            None
+        }
+    }
+    fn step(
+        &self,
+        zone: &guiraffe_timeline::ClipZone,
+        at: &ClipPointer,
+        step: &GestureStep<()>,
+        _: &mut Window,
+        _: &mut App,
+    ) {
+        assert_eq!(zone.kind, 1);
+        assert_eq!(step.position(), Some(at.local));
+        self.0.borrow_mut().push(match step {
+            GestureStep::Press(_) => "down",
+            GestureStep::Begin(_) | GestureStep::Update(_) => "move",
+            GestureStep::End(_) | GestureStep::Click(_) => "up",
+            GestureStep::Cancel(_) => "cancel",
+            GestureStep::None => "none",
+        });
+    }
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn host_zones_take_presses_before_move_and_trim(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 4, true);
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let zones: Rc<dyn guiraffe_timeline::ClipZones> = Rc::new(GainAndRepeat(calls.clone()));
+    m.vcx
+        .update(|_, cx| m.view.update(cx, |v, cx| v.set_clip_zones(Some(zones), cx)));
+    m.vcx.run_until_parked();
+    // Hover over the gain handle (content y 6: 2 px into the clip under its 4 px inset).
+    let gain = m.at(2.0, 6.0);
+    m.vcx.simulate_mouse_move(gain, None, Default::default());
+    m.vcx.run_until_parked();
+    let hovered = m.vcx.update(|_, cx| m.view.read(cx).hovered_zone());
+    assert_eq!(hovered.map(|(c, z)| (c, z.kind)), Some((ClipRef::new(100, 1), 1)));
+    // Its drag goes to the host: no move, no selection, no bus action.
+    let to = m.at(2.5, 30.0);
+    m.drag(gain, to);
+    assert_eq!(calls.borrow().as_slice(), ["down", "move", "up"]);
+    let model = m.model();
+    assert_eq!(model.row(0).map(|r| r.track.clips()[0].start), Some(1.0));
+    assert_eq!(model.selection, None);
+    assert!(m.log.actions.borrow().is_empty());
+    // The repeat edge (10 px before the end, a move for the view alone) trims the end.
+    let edge = m.at(2.9, 20.0);
+    let to = m.at(3.5, 20.0);
+    m.drag(edge, to);
+    let c = m.model().row(0).map(|r| r.track.clips()[0]);
+    assert_eq!(c.map(|c| c.start), Some(1.0));
+    assert!(c.is_some_and(|c| (c.end() - 3.5).abs() < 0.05), "{c:?}");
+    // Without zones, a wider edge grab trims from 10 px in as well.
+    m.vcx.update(|_, cx| {
+        m.view.update(cx, |v, cx| {
+            v.set_clip_zones(None, cx);
+            v.set_edge_grab(12.0, cx);
+        })
+    });
+    let start = m.at(1.1, 20.0);
+    let to = m.at(1.5, 20.0);
+    m.drag(start, to);
+    let c = m.model().row(0).map(|r| r.track.clips()[0]);
+    assert!(c.is_some_and(|c| (c.start - 1.5).abs() < 0.05), "{c:?}");
+}
+
+struct Lanes(Rc<RefCell<Vec<(usize, f32)>>>);
+impl guiraffe_timeline::LanePainter for Lanes {
+    fn paint(&self, lane: &guiraffe_timeline::LanePaint<'_>, _: &mut Window, _: &mut App) {
+        assert_eq!(lane.bounds.size.height, px(lane.row.height));
+        self.0
+            .borrow_mut()
+            .push((lane.track, f32::from(lane.bounds.size.height)));
+    }
+}
+
+#[gpui_kit::test]
+fn the_lane_painter_runs_for_visible_rows_only(cx: &mut TestAppContext) {
+    let m = mount(cx, 8, true);
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    m.vcx.update(|_, cx| {
+        m.view
+            .update(cx, |v, cx| v.set_lane_painter(Some(Rc::new(Lanes(calls.clone()))), cx))
+    });
+    m.vcx.run_until_parked();
+    let rows: std::collections::BTreeSet<_> = calls.borrow().iter().map(|c| c.0).collect();
+    assert!(rows.contains(&0) && rows.contains(&1), "{rows:?}");
+    assert!(!rows.contains(&7), "the last row is scrolled out of view");
+}

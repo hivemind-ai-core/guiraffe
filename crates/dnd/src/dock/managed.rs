@@ -16,7 +16,7 @@ use gpui_kit::{
 };
 use guiraffe_components::ActionIcon;
 use guiraffe_components::gesture::{
-    DRAG_THRESHOLD, Drag as GestureDrag, GestureExt, GestureStep, Gestures,
+    Drag as GestureDrag, GestureExt, GestureStep, Gestures,
 };
 use guiraffe_core::{
     ColorName, GuiraffeTheme, RING_WIDTH, Size, StateKind, Variant, keyed_focus, ring_visible,
@@ -994,7 +994,7 @@ pub(super) fn new(
     });
     overlay.update(cx, |overlay, cx| {
         let view = cx.weak_entity();
-        overlay.gestures = Gestures::new(DRAG_THRESHOLD)
+        overlay.gestures = Gestures::themed()
             .only(MouseButton::Left)
             .on_step(move |step, window, cx| {
                 if let Some(view) = view.upgrade() {

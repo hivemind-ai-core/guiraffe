@@ -30,6 +30,9 @@ type WheelFn = Rc<dyn Fn(&Wheel, &mut Window, &mut App)>;
 
 struct Inner<H: 'static> {
     machine: Gesture<H>,
+    /// `None`: the theme's [`drag_slop`](guiraffe_core::GuiraffeTheme::drag_slop), read at
+    /// each press.
+    threshold: Option<f32>,
     /// The element's bounds as last painted (window space).
     bounds: Bounds<Pixels>,
     button: Option<MouseButton>,
@@ -71,16 +74,25 @@ impl<H: 'static> Clone for Gestures<H> {
 
 impl<H: Clone + 'static> Default for Gestures<H> {
     fn default() -> Self {
-        Self::new(DRAG_THRESHOLD)
+        Self::themed()
     }
 }
 
 impl<H: Clone + 'static> Gestures<H> {
+    /// Drags start after the theme's [`drag_slop`](guiraffe_core::GuiraffeTheme::drag_slop)
+    /// (read at each press; [`DRAG_THRESHOLD`] by default). The default.
+    pub fn themed() -> Self {
+        let gestures = Self::new(DRAG_THRESHOLD);
+        gestures.inner.borrow_mut().threshold = None;
+        gestures
+    }
+
     /// Drags start after `threshold` px (see [`Gesture::new`]); 0 for press-to-drag.
     pub fn new(threshold: f32) -> Self {
         Self {
             inner: Rc::new(RefCell::new(Inner {
                 machine: Gesture::new(threshold),
+                threshold: Some(threshold),
                 bounds: Bounds::default(),
                 button: None,
                 focus: None,
@@ -134,11 +146,14 @@ impl<H: Clone + 'static> Gestures<H> {
         self
     }
 
-    /// The drag threshold; takes effect at the next press.
-    pub fn set_threshold(&self, threshold: f32) {
+    /// The drag threshold (`None`: the theme's drag slop); takes effect at the next press.
+    pub fn set_threshold(&self, threshold: Option<f32>) {
         let mut inner = self.inner.borrow_mut();
-        if !inner.machine.is_active() {
-            inner.machine = Gesture::new(threshold);
+        inner.threshold = threshold;
+        if !inner.machine.is_active()
+            && let Some(t) = threshold
+        {
+            inner.machine = Gesture::new(t);
         }
     }
 
@@ -239,6 +254,15 @@ impl<H: Clone + 'static> Gestures<H> {
                 }
                 let p = e.position - origin;
                 let item = hit.as_ref().or(stored.as_ref()).and_then(|f| f(p, cx));
+                {
+                    let mut inner = this.inner.borrow_mut();
+                    if inner.threshold.is_none() {
+                        let slop = guiraffe_core::GuiraffeTheme::global(cx).drag_slop;
+                        if inner.machine.threshold() != slop {
+                            inner.machine = Gesture::new(slop);
+                        }
+                    }
+                }
                 let step = this.inner.borrow_mut().machine.press(
                     item,
                     e.button,

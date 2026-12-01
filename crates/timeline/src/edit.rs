@@ -43,13 +43,22 @@ pub enum Grab {
 pub const EDGE_GRAB: f64 = 6.0;
 
 /// Decide what a press at pixel `x` (time `t`) grabs on an item spanning pixels `[x0, x1]`
-/// that starts at time `start`. Edge zones never take more than a third of the item, so short
-/// items stay movable; disallowed edges fall through to a move.
-pub fn grab_at(x0: f64, x1: f64, x: f64, t: f64, start: f64, edges: ResizeEdges) -> Option<Grab> {
-    if !(x >= x0 - EDGE_GRAB.min((x1 - x0) / 3.0) && x <= x1 + EDGE_GRAB.min((x1 - x0) / 3.0)) {
+/// that starts at time `start`, with edge zones `edge` pixels wide ([`EDGE_GRAB`] by default).
+/// Edge zones never take more than a third of the item, so short items stay movable;
+/// disallowed edges fall through to a move.
+pub fn grab_at(
+    x0: f64,
+    x1: f64,
+    x: f64,
+    t: f64,
+    start: f64,
+    edges: ResizeEdges,
+    edge: f64,
+) -> Option<Grab> {
+    let zone = edge.min((x1 - x0) / 3.0);
+    if !(x >= x0 - zone && x <= x1 + zone) {
         return None;
     }
-    let zone = EDGE_GRAB.min((x1 - x0) / 3.0);
     if (x - x0).abs() <= zone && edges.allows(Edge::Start) {
         Some(Grab::Trim(Edge::Start))
     } else if (x - x1).abs() <= zone && edges.allows(Edge::End) {
@@ -167,7 +176,7 @@ mod tests {
 
     #[test]
     fn edges_follow_policy() {
-        let g = |x, e| grab_at(100.0, 200.0, x, 0.0, 0.0, e);
+        let g = |x, e| grab_at(100.0, 200.0, x, 0.0, 0.0, e, EDGE_GRAB);
         assert_eq!(g(101.0, ResizeEdges::Both), Some(Grab::Trim(Edge::Start)));
         assert_eq!(g(199.0, ResizeEdges::Both), Some(Grab::Trim(Edge::End)));
         assert_eq!(
@@ -198,7 +207,7 @@ mod tests {
     #[test]
     fn short_items_stay_movable() {
         assert!(matches!(
-            grab_at(100.0, 105.0, 102.5, 0.0, 0.0, ResizeEdges::Both),
+            grab_at(100.0, 105.0, 102.5, 0.0, 0.0, ResizeEdges::Both, EDGE_GRAB),
             Some(Grab::Move { .. })
         ));
     }

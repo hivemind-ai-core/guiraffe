@@ -42,8 +42,6 @@ use crate::{
 const MARKER_REACH: f64 = 5.0;
 /// Size of the fade and crossfade handle squares.
 const HANDLE: f32 = 8.0;
-/// Pixels a press must move before it is a drag rather than a click (a seek).
-const DRAG_THRESHOLD: f32 = 3.0;
 /// Pixels of vertical travel before a fade drag starts bending its shape.
 const BEND_DEADZONE: f64 = 3.0;
 /// Pixels of vertical drag that bend a fade's tension by 1.
@@ -219,7 +217,7 @@ impl WaveformView {
     pub fn new(peaks: Option<Arc<WaveformPeaks>>, cx: &mut App) -> Entity<Self> {
         cx.new(|cx| {
             let view = cx.weak_entity();
-            let gestures = Gestures::new(DRAG_THRESHOLD)
+            let gestures = Gestures::themed()
                 .only(MouseButton::Left)
                 .on_step(move |step, window, cx| {
                     let Some(v) = view.upgrade() else { return };

@@ -202,6 +202,63 @@ pub struct ClipPointer {
     pub axis: Axis,
 }
 
+/// What a press on a [`ClipZone`] does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZoneTarget {
+    /// The host handles it: the gesture's steps go to [`ClipZones::step`] (positions local to
+    /// the clip, as for a [`ClipContentHandler`]). The view starts no move, trim, selection
+    /// or marquee.
+    Host,
+    /// The view's own clip move.
+    Move,
+    /// The view's own trim of one edge.
+    Trim(crate::Edge),
+}
+
+/// A host-defined grab zone inside a clip: a repeat edge, a fade handle, a gain handle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClipZone {
+    /// The host's id for the zone's kind.
+    pub kind: u32,
+    /// The cursor over the zone.
+    pub cursor: gpui_kit::CursorStyle,
+    pub target: ZoneTarget,
+}
+
+/// One clip as [`ClipZones::zone_at`] sees it.
+pub struct ZoneQuery<'a> {
+    pub clip: ClipRef,
+    pub row: &'a TrackRow,
+    pub data: &'a Clip,
+    /// The clip's painted size (clip space runs from its top-left corner).
+    pub size: gpui_kit::Size<Pixels>,
+    pub selected: bool,
+}
+
+/// Host grab zones inside clips, set with [`TracksView::set_clip_zones`]. Zones take
+/// priority over the view's move and trim (and over a [`ClipContentHandler`]); a row's bottom
+/// resize edge keeps priority. Locked clips, a read-only view and rows at overview density
+/// have no zones.
+pub trait ClipZones: 'static {
+    /// The zone at `local` (clip space: from the clip's top-left corner), if any. Runs on
+    /// every hover move and press over a clip, so keep it cheap and allocation-free: compare
+    /// against rectangles derived from `clip.size` (a fade corner, a top-edge gain handle).
+    fn zone_at(&self, clip: &ZoneQuery<'_>, local: gpui_kit::Point<Pixels>) -> Option<ClipZone>;
+    /// A step of a gesture that pressed a [`ZoneTarget::Host`] zone: the `Press`, then every
+    /// later step (`Begin`, `Update`, `End`, `Click` or `Cancel`) wherever the pointer is.
+    /// Edit through your own store actions.
+    fn step(&self, _zone: &ClipZone, _at: &ClipPointer, _step: &GestureStep<()>, _window: &mut Window, _cx: &mut App) {}
+}
+
+/// A host zone's captured gesture: the zone, its clip and the clip's rectangle at the press.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct ZoneCapture {
+    zone: ClipZone,
+    clip: ClipRef,
+    row: usize,
+    bounds: Bounds<Pixels>,
+}
+
 /// A cross-track drop under the pointer, as the host's drop filter sees it (see
 /// [`TracksView::set_drop_filter`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -515,6 +572,12 @@ pub struct TracksView {
     /// Reused between paints, so the painter can run without borrowing the view.
     paint_jobs: Rc<Cell<Vec<PaintJob>>>,
     lane_painter: Option<Rc<dyn LanePainter>>,
+    zones: Option<Rc<dyn ClipZones>>,
+    zone_capture: Option<ZoneCapture>,
+    /// The host zone under the pointer.
+    hover_zone: Option<(ClipRef, ClipZone)>,
+    /// Trim zone width in pixels.
+    edge_grab: f64,
     lane_jobs: Rc<Cell<Vec<LaneJob>>>,
     content: Option<Rc<dyn ClipContentHandler>>,
     capture: Option<Capture>,
@@ -563,23 +626,30 @@ pub fn clip_element_id(track: usize, clip: u32) -> ElementId {
 }
 
 /// Decide what a press at time `t` (pixel `x`) on `track` grabs. Pure; tested.
-pub fn hit(track: &Track, axis: &Axis, x: f64, edges: ResizeEdges) -> Option<(u32, Grab)> {
-    let (index, grab) = hit_index(track, axis, x, edges)?;
+/// `edge` is the trim zone's width in pixels ([`EDGE_GRAB`] by default).
+pub fn hit(track: &Track, axis: &Axis, x: f64, edges: ResizeEdges, edge: f64) -> Option<(u32, Grab)> {
+    let (index, grab) = hit_index(track, axis, x, edges, edge)?;
     Some((track.clips()[index].id, grab))
 }
 
-fn hit_index(track: &Track, axis: &Axis, x: f64, edges: ResizeEdges) -> Option<(usize, Grab)> {
+fn hit_index(
+    track: &Track,
+    axis: &Axis,
+    x: f64,
+    edges: ResizeEdges,
+    edge: f64,
+) -> Option<(usize, Grab)> {
     let t = axis.t(x);
     // Clips are sorted and disjoint; only those near x can match.
     let clips = track.clips();
-    let first = clips.partition_point(|c| c.end() < axis.t((x - EDGE_GRAB).max(0.)));
-    let last = clips.partition_point(|c| c.start <= axis.t((x + EDGE_GRAB).min(axis.width)));
+    let first = clips.partition_point(|c| c.end() < axis.t((x - edge).max(0.)));
+    let last = clips.partition_point(|c| c.start <= axis.t((x + edge).min(axis.width)));
     clips
         .get(first..last)?
         .iter()
         .enumerate()
         .find_map(|(i, c)| {
-            crate::edit::grab_at(axis.x(c.start), axis.x(c.end()), x, t, c.start, edges)
+            crate::edit::grab_at(axis.x(c.start), axis.x(c.end()), x, t, c.start, edges, edge)
                 .map(|g| (first + i, g))
         })
 }
@@ -688,12 +758,16 @@ impl TracksView {
                 painter: None,
                 paint_jobs: Rc::default(),
                 lane_painter: None,
+                zones: None,
+                zone_capture: None,
+                hover_zone: None,
+                edge_grab: EDGE_GRAB,
                 lane_jobs: Rc::default(),
                 content: None,
                 capture: None,
                 gestures: {
                     let view = cx.weak_entity();
-                    Gestures::new(0.)
+                    Gestures::themed()
                         .only(MouseButton::Left)
                         .on_step(move |step, window, cx| Self::step(&view, step, window, cx))
                 },
@@ -883,6 +957,118 @@ impl TracksView {
         cx.notify();
     }
 
+    /// How far (px) a press moves before a move, trim, row resize or marquee starts: a
+    /// smaller wobble is a click (it selects; nothing is edited). `None` (the default) is the
+    /// theme's [`drag_slop`](guiraffe_core::GuiraffeTheme::drag_slop).
+    pub fn set_drag_slop(&mut self, slop: Option<f32>) {
+        self.gestures.set_threshold(slop);
+    }
+
+    /// The trim zone's width at each clip edge, in pixels ([`EDGE_GRAB`] by default; capped
+    /// at a third of the clip's width).
+    pub fn set_edge_grab(&mut self, px: f64, cx: &mut Context<Self>) {
+        let px = if px.is_finite() { px.max(0.) } else { EDGE_GRAB };
+        if self.edge_grab != px {
+            self.edge_grab = px;
+            cx.notify();
+        }
+    }
+
+    /// Host grab zones inside clips (see [`ClipZones`]). Replacing or removing them drops a
+    /// gesture a zone had captured.
+    pub fn set_clip_zones(&mut self, zones: Option<Rc<dyn ClipZones>>, cx: &mut Context<Self>) {
+        self.zones = zones;
+        self.zone_capture = None;
+        self.hover_zone = None;
+        cx.notify();
+    }
+
+    /// The host zone under the pointer, as of the last move.
+    pub fn hovered_zone(&self) -> Option<(ClipRef, ClipZone)> {
+        self.hover_zone
+    }
+
+    /// The host zone `position` (window space) is over: the zones, the zone and the pointer.
+    fn zone_under(
+        &self,
+        position: gpui_kit::Point<Pixels>,
+        cx: &App,
+    ) -> Option<(Rc<dyn ClipZones>, ClipZone, ClipPointer)> {
+        let zones = self.zones.as_ref()?;
+        if !self.editable {
+            return None;
+        }
+        let (x, y) = self.local(position);
+        if y < 0.0 {
+            return None;
+        }
+        let content = y + self.scroll_y;
+        if self.resizable
+            && self
+                .layout
+                .edge_at(f64::from(content), f64::from(RESIZE_GRAB))
+                .is_some()
+        {
+            return None;
+        }
+        let row = self.layout.index_at(f64::from(content))?;
+        let model = self.model(cx);
+        let r = model.row(row)?;
+        let axis = &self.surface.axis;
+        if overview(&r.track, axis) {
+            return None;
+        }
+        let top = self.layout.start(row) as f32;
+        let (clip, bounds) = clip_under(
+            r,
+            axis,
+            self.body.get().origin,
+            top - self.scroll_y,
+            x,
+            content - top,
+        )?;
+        if self.locked.contains(&clip) {
+            return None;
+        }
+        let data = r.track.clip(clip.clip)?;
+        let local = position - bounds.origin;
+        let zone = zones.zone_at(
+            &ZoneQuery {
+                clip,
+                row: r,
+                data,
+                size: bounds.size,
+                selected: model.is_selected(clip),
+            },
+            local,
+        )?;
+        Some((
+            zones.clone(),
+            zone,
+            ClipPointer {
+                clip,
+                row,
+                local,
+                bounds,
+                time: axis.t(x),
+                axis: *axis,
+            },
+        ))
+    }
+
+    /// The pointer for a zone's captured gesture.
+    fn zone_pointer(&self, capture: &ZoneCapture, position: gpui_kit::Point<Pixels>) -> ClipPointer {
+        let (x, _) = self.local(position);
+        ClipPointer {
+            clip: capture.clip,
+            row: capture.row,
+            local: position - capture.bounds.origin,
+            bounds: capture.bounds,
+            time: self.surface.axis.t(x),
+            axis: self.surface.axis,
+        }
+    }
+
     /// Paint behind each visible row's clips (see [`LanePainter`]).
     pub fn set_lane_painter(
         &mut self,
@@ -1007,7 +1193,9 @@ impl TracksView {
             x,
             content - top,
         )?;
-        if matches!(self.grab(row, x, cx), Some((_, Grab::Trim(_)))) {
+        if matches!(self.grab(row, x, cx), Some((_, Grab::Trim(_))))
+            || self.zone_under(position, cx).is_some()
+        {
             return None;
         }
         Some((
@@ -1596,7 +1784,7 @@ impl TracksView {
     /// Returns whether a clip was grabbed.
     pub fn press(&mut self, track: usize, x: f64, cx: &mut Context<Self>) -> bool {
         self.bypassing = false;
-        if let Some(select) = self.press_item(track, x, cx) {
+        if let Some(select) = self.press_item(track, x, None, cx) {
             if let TracksAction::Select(at) = select {
                 self.clicks.set_anchor_focus(at, at);
             }
@@ -1606,18 +1794,25 @@ impl TracksView {
     }
 
     /// Start a drag; returns the selection action to route, if the press hit a clip.
-    fn press_item(&mut self, track: usize, x: f64, cx: &App) -> Option<TracksAction> {
+    /// `forced`: the grab a zone chose instead of the view's own.
+    fn press_item(
+        &mut self,
+        track: usize,
+        x: f64,
+        forced: Option<(u32, Grab)>,
+        cx: &App,
+    ) -> Option<TracksAction> {
         let model = self.model(cx);
         let id = model.row(track)?.id;
         let hit = model.row(track).and_then(|row| {
-            hit_index(&row.track, &self.surface.axis, x, ResizeEdges::None)
+            hit_index(&row.track, &self.surface.axis, x, ResizeEdges::None, EDGE_GRAB)
                 .map(|(index, _)| row.track.clips()[index].id)
         });
         self.preview = None;
         self.refused = None;
         self.transfer.clear();
         self.deferred_select = None;
-        self.drag = self.grab(track, x, cx).map(|(clip, grab)| Drag::Clip {
+        self.drag = forced.or_else(|| self.grab(track, x, cx)).map(|(clip, grab)| Drag::Clip {
             clip: ClipRef::new(id, clip),
             grab,
         });
@@ -1672,7 +1867,7 @@ impl TracksView {
             return None;
         }
         let row = self.model(cx).row(track)?;
-        hit(&row.track, &self.surface.axis, x, self.resize)
+        hit(&row.track, &self.surface.axis, x, self.resize, self.edge_grab)
             .filter(|(clip, _)| !self.locked.contains(&ClipRef::new(row.id, *clip)))
     }
 
@@ -1711,6 +1906,21 @@ impl TracksView {
 
     /// Update the hover grab (cursor); re-renders only when it changes.
     fn hover_at(&mut self, y: f32, x: f64, cx: &mut Context<Self>) {
+        if self.zones.is_some() {
+            let position = self.body.get().origin + gpui_kit::point(px(x as f32), px(y));
+            let zone = self
+                .zone_under(position, cx)
+                .map(|(_, zone, at)| (at.clip, zone));
+            // Only a change of zone (its clip, kind or cursor) repaints; moves within one
+            // zone cost nothing.
+            if zone != self.hover_zone {
+                self.hover_zone = zone;
+                cx.notify();
+            }
+            if zone.is_some() {
+                return;
+            }
+        }
         let content = y + self.scroll_y;
         let resize = self.resizable
             && self.editable
@@ -2030,7 +2240,13 @@ impl TracksView {
                 gpui_kit::CursorStyle::OperationNotAllowed
             }
             Some(Drag::Clip { grab, .. }) => crate::edit::cursor_for(Some(grab)),
-            None => crate::edit::cursor_for(self.hover),
+            None if self.zone_capture.is_some() => self
+                .zone_capture
+                .map_or(gpui_kit::CursorStyle::Arrow, |c| c.zone.cursor),
+            None => match self.hover_zone {
+                Some((_, zone)) => zone.cursor,
+                None => crate::edit::cursor_for(self.hover),
+            },
         }
     }
 
@@ -2191,7 +2407,7 @@ fn menu_clip(row: &TrackRow, axis: &Axis, x: f64, row_y: f32) -> Option<ClipRef>
     if row_y < CLIP_INSET || row_y >= row.height - CLIP_INSET {
         return None;
     }
-    let (clip, _) = hit(&row.track, axis, x, ResizeEdges::None)?;
+    let (clip, _) = hit(&row.track, axis, x, ResizeEdges::None, EDGE_GRAB)?;
     Some(ClipRef::new(row.id, clip))
 }
 
@@ -2293,6 +2509,30 @@ impl TracksView {
     fn step(view: &WeakEntity<Self>, step: GestureStep<()>, window: &mut Window, cx: &mut App) {
         let Some(entity) = view.upgrade() else { return };
         let origin = entity.read(cx).gestures.bounds().origin;
+        // A host zone's gesture: every later step goes to the zones.
+        let captured = {
+            let this = entity.read(cx);
+            this.zone_capture.zip(this.zones.clone()).map(|(capture, zones)| {
+                let at = step
+                    .position()
+                    .map(|p| this.zone_pointer(&capture, origin + p));
+                (capture, zones, at)
+            })
+        };
+        if let Some((capture, zones, at)) = captured
+            && !matches!(step, GestureStep::Press(_))
+        {
+            if matches!(
+                step,
+                GestureStep::End(_) | GestureStep::Click(_) | GestureStep::Cancel(_)
+            ) {
+                entity.update(cx, |this, _| this.zone_capture = None);
+            }
+            if let Some(at) = at {
+                zones.step(&capture.zone, &at, &clip_step(&step, &at), window, cx);
+            }
+            return;
+        }
         match &step {
             GestureStep::Press(p) => Self::pointer_press(
                 view,
@@ -2366,6 +2606,37 @@ impl TracksView {
             });
             return;
         }
+        let zone = entity.read(cx).zone_under(position, cx);
+        if let Some((zones, zone, at)) = &zone
+            && zone.target == ZoneTarget::Host
+        {
+            entity.update(cx, |this, cx| {
+                this.cancel_drag();
+                this.zone_capture = Some(ZoneCapture {
+                    zone: *zone,
+                    clip: at.clip,
+                    row: at.row,
+                    bounds: at.bounds,
+                });
+                cx.notify();
+            });
+            zones.step(zone, at, &clip_step(step, at), window, cx);
+            return;
+        }
+        // A zone that picks the view's own move or trim.
+        let forced = zone.and_then(|(_, zone, at)| {
+            let grab = match zone.target {
+                ZoneTarget::Host => return None,
+                ZoneTarget::Move => {
+                    let start = entity.read(cx).model(cx).clip(at.clip)?.start;
+                    Grab::Move {
+                        grab_dt: at.time - start,
+                    }
+                }
+                ZoneTarget::Trim(edge) => Grab::Trim(edge),
+            };
+            Some((at.clip.clip, grab))
+        });
         let (select, focus) = entity.update(cx, |this, cx| {
             let (x, y) = this.local(position);
             if y < 0.0 {
@@ -2404,7 +2675,7 @@ impl TracksView {
                 }
                 (Some(row), Some(at)) => {
                     this.clicks.set_anchor_focus(Some(at), Some(at));
-                    this.press_item(row, x, cx)
+                    this.press_item(row, x, forced, cx)
                 }
                 (Some(row), None) if click_count == 2 && this.editable => {
                     if let Some(track) = this.model(cx).row(row).map(|r| r.id) {
@@ -3246,6 +3517,10 @@ mod tests {
     use super::*;
     use crate::clips::Edge;
 
+    fn hit_default(t: &Track, a: &Axis, x: f64, e: ResizeEdges) -> Option<(u32, Grab)> {
+        hit(t, a, x, e, EDGE_GRAB)
+    }
+
     fn track() -> Track {
         let mut t = Track::default();
         t.insert(1.0, 2.0);
@@ -3302,17 +3577,17 @@ mod tests {
         let (t, a) = (track(), axis());
         let first = t.clips()[0].id;
         assert_eq!(
-            hit(&t, &a, 102.0, ResizeEdges::Both),
+            hit_default(&t, &a, 102.0, ResizeEdges::Both),
             Some((first, Grab::Trim(Edge::Start)))
         );
         assert_eq!(
-            hit(&t, &a, 297.0, ResizeEdges::Both),
+            hit_default(&t, &a, 297.0, ResizeEdges::Both),
             Some((first, Grab::Trim(Edge::End)))
         );
         assert!(
-            matches!(hit(&t, &a, 200.0, ResizeEdges::Both), Some((id, Grab::Move { .. })) if id == first)
+            matches!(hit_default(&t, &a, 200.0, ResizeEdges::Both), Some((id, Grab::Move { .. })) if id == first)
         );
-        assert_eq!(hit(&t, &a, 400.0, ResizeEdges::Both), None);
+        assert_eq!(hit_default(&t, &a, 400.0, ResizeEdges::Both), None);
     }
 
     #[test]
@@ -3448,7 +3723,7 @@ mod tests {
         let id = t.insert(1.0, 0.05).unwrap_or_default();
         let a = axis(); // 100 px/s: clip is 5 px wide
         assert!(
-            matches!(hit(&t, &a, 102.5, ResizeEdges::Both), Some((i, Grab::Move { .. })) if i == id)
+            matches!(hit_default(&t, &a, 102.5, ResizeEdges::Both), Some((i, Grab::Move { .. })) if i == id)
         );
         let cx = gpui_kit::TestAppContext::single();
         let view = cx.update(|cx| {

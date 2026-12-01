@@ -378,6 +378,7 @@ impl GanttView {
             self.surface.axis.t(x),
             sc.early_start,
             self.resize,
+            crate::edit::EDGE_GRAB,
         )
         .map(|g| (task.id, g))
     }

@@ -44,6 +44,9 @@ pub struct GuiraffeTheme {
     /// 4.5:1). Beats [`selected`](Self::selected); a per-instance colour still beats it.
     /// `None` (the default) leaves the token as above.
     pub selected_exact: Option<Rgb>,
+    /// How far (px) a press moves before it becomes a drag: a smaller wobble stays a click.
+    /// Every themed gesture (`Gestures::themed`, the default) reads it at each press.
+    pub drag_slop: f32,
 }
 
 /// The fill of a selected or "on" element and the content on it, from
@@ -187,6 +190,7 @@ impl Default for GuiraffeTheme {
             surfaces_dark: SurfaceShades::DARK,
             selected: None,
             selected_exact: None,
+            drag_slop: 4.,
         }
     }
 }
@@ -491,6 +495,7 @@ static DEFAULT: GuiraffeTheme = GuiraffeTheme {
     surfaces_dark: SurfaceShades::DARK,
     selected: None,
     selected_exact: None,
+    drag_slop: 4.,
 };
 
 /// Install `theme` and push its primary color, radius and scheme into Controls' theme so

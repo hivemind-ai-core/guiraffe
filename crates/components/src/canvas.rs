@@ -58,7 +58,7 @@ use guiraffe_core::{
 
 use crate::Orientation;
 use crate::gesture::{
-    Click, DRAG_THRESHOLD, Drag, GestureHit, GestureStep, Gestures, Hover, HoverChange,
+    Click, Drag, GestureHit, GestureStep, Gestures, Hover, HoverChange,
 };
 use guiraffe_geometry::{WorldPoint, spatial::RectIndex};
 
@@ -419,7 +419,7 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
             let focus = cx.focus_handle().tab_stop(true);
             let (state, weak_core) = (cx.weak_entity(), Rc::downgrade(&core));
             // Keyboard-first: the press focuses the canvas (Escape, arrows).
-            let gestures = Gestures::new(DRAG_THRESHOLD)
+            let gestures = Gestures::themed()
                 .focus_on_press(focus.clone())
                 .on_step(move |step, _, cx| {
                     let Some(core) = weak_core.upgrade() else {
@@ -438,10 +438,10 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
         })
     }
 
-    /// The drag threshold in pixels (default [`DRAG_THRESHOLD`]); takes effect at the next
+    /// The drag threshold in pixels (default: the theme's drag slop); takes effect at the next
     /// press.
     pub fn set_threshold(&mut self, threshold: f32) {
-        self.gestures.set_threshold(threshold);
+        self.gestures.set_threshold(Some(threshold));
     }
 
     /// Emit [`CanvasEvent::HoverMove`] for moves within an item.

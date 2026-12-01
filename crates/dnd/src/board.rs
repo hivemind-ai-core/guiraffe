@@ -17,7 +17,7 @@ use gpui_kit::{
     px, size,
 };
 use guiraffe_components::gesture::{
-    Click, DRAG_THRESHOLD, Drag as GestureDrag, GestureExt, GestureStep, Gestures,
+    Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures,
 };
 use guiraffe_core::{
     ColorName, GuiraffeTheme, RING_OFFSET, RING_WIDTH, Size, StateColors, StateKind, Variant,
@@ -121,7 +121,7 @@ impl SortableBoard {
             drag,
             gestures: {
                 let board = cx.weak_entity();
-                Gestures::new(DRAG_THRESHOLD)
+                Gestures::themed()
                     .only(MouseButton::Left)
                     .on_step(move |step, window, cx| {
                         if let Some(board) = board.upgrade() {
