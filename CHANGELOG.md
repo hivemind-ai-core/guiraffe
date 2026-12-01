@@ -16,6 +16,15 @@
   box or state entity, passing input through unless `overlay_input(true)`. Render-count gates in
   `crates/layout/tests/compose.rs`, allocation gates in `bench/tests/compose.rs`. Design:
   `docs/design/blocks/compositing.md`.
+- CachedCanvas pans allocate nothing (#240): a pan by whole device pixels within the overscan
+  moves each visible bucket's kept primitives instead of painting its notes again
+  (`PaintStats::buckets_moved`). A pan frame allocates 14 at 7,000 and 10,000 items, as a steady
+  frame does (it was 1,358), and draws exactly what painting the panned view afresh draws
+  (`tests/cached_canvas_visual.rs`). gpui-fast: `Window::record_paint_in(record, region, f)`
+  records under a mask reaching past the element, replays clip to the current mask, and
+  `Window::replay_paint_at(&mut record, offset)` moves a record (quads and sprites copied, paths'
+  vertices moved in place in two kept copies used in turn); it refuses offsets that aren't whole
+  device pixels, and the canvas then paints afresh.
 - CachedCanvas allocation gates (`bench/tests/cached_canvas.rs`): a steady frame allocates 14 at
   10 and 10,000 items, one changed note 33 at both, a pan 1,358 at 7,000 and 10,000 (bounded by
   the visible notes). A pan moves kept path tessellations (`PaintStats::paths_translated`) instead

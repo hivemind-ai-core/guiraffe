@@ -89,6 +89,9 @@ pub struct PaintStats {
     pub buckets_painted: usize,
     /// Buckets copied from what they painted before.
     pub buckets_replayed: usize,
+    /// Buckets copied from what they painted before, moved by a pan (within the overscan,
+    /// by whole device pixels): no item is painted again and nothing is allocated.
+    pub buckets_moved: usize,
     /// Buckets outside the canvas, not painted.
     pub buckets_culled: usize,
     /// Items painted from their sketches (in painted buckets, and visible).
@@ -349,16 +352,25 @@ impl Inner {
                     continue;
                 }
                 let paint = records.entry(key).or_default();
-                if !dirty
-                    && paint.stamp.as_ref() == Some(&stamp)
-                    && window.replay_paint(&paint.record)
-                {
-                    stats.buckets_replayed += 1;
-                    continue;
+                if !dirty {
+                    if paint.stamp.as_ref() == Some(&stamp) && window.replay_paint(&paint.record) {
+                        stats.buckets_replayed += 1;
+                        continue;
+                    }
+                    if let Some(offset) = paint
+                        .stamp
+                        .as_ref()
+                        .and_then(|then| pan_offset(then, &stamp))
+                        && window.replay_paint_at(&mut paint.record, offset)
+                    {
+                        stats.buckets_moved += 1;
+                        continue;
+                    }
                 }
                 stats.buckets_painted += 1;
                 let same_stamp = paint.stamp.as_ref() == Some(&stamp);
-                window.record_paint(&mut paint.record, |window| {
+                let region = bounds.dilate(stamp.overscan);
+                window.record_paint_in(&mut paint.record, region, |window| {
                     for item_key in &bucket.keys {
                         let Some(item) = store.items.get(item_key) else {
                             continue;
@@ -393,6 +405,22 @@ impl Inner {
         }
         self.stats = stats;
     }
+}
+
+/// How far a bucket recorded under `then` moved under `now`, if `now` is a pan of it no
+/// farther than the overscan (what was recorded around the canvas still covers it).
+fn pan_offset(then: &FrameStamp, now: &FrameStamp) -> Option<Point<Pixels>> {
+    if then.font != now.font
+        || then.overscan != now.overscan
+        || then.bounds.size != now.bounds.size
+        || !now.transform.is_pan_of(&then.transform)
+    {
+        return None;
+    }
+    let (x, y) = now.transform.to_local(then.transform.origin);
+    let offset = point(px(x), px(y)) + (now.bounds.origin - then.bounds.origin);
+    let reach = f32::from(now.overscan);
+    (f32::from(offset.x).abs() <= reach && f32::from(offset.y).abs() <= reach).then_some(offset)
 }
 
 fn paint_sketch(
