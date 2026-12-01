@@ -2508,6 +2508,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only gesture state for Rust hosts.",
     ),
     (
+        "timeline::TracksView::set_snap_targets",
+        "Host snap targets come from the application's own document (edges, markers, playhead).",
+    ),
+    (
+        "timeline::TracksView::snap_targets",
+        "Read-only snap configuration for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::drag_snapped",
+        "Read-only gesture state for Rust hosts.",
+    ),
+    (
         "timeline::TracksView::drag_across",
         "A test and scripting driver for the pointer's clip drag; the rendered body drives it.",
     ),

@@ -31,7 +31,7 @@ use guiraffe_core::{
 };
 use guiraffe_geometry::extent::Extents;
 use guiraffe_geometry::select::{Ordering, SelectMode, SelectModifiers, SelectOp, Selection};
-use guiraffe_geometry::snap::{FixedMeter, MeterMap, Snap, SnapTargets};
+use guiraffe_geometry::snap::{FixedMeter, MeterMap, Snap, SnapSource, SnapTargets, Snapped};
 use guiraffe_state::{Selected, Store};
 
 pub use crate::tracks_model::{
@@ -446,6 +446,10 @@ pub struct TracksView {
     global_lock_style: crate::LockStyle,
     format: TimeFormat,
     snap: Snap,
+    /// The host's snap targets (clip edges, markers, the playhead), sorted.
+    snap_targets: SnapTargets,
+    /// How the active clip drag snapped on its last pointer move.
+    drag_snap: Option<Snapped>,
     /// The bars a musical grid follows (`None`: 4/4 at one unit per quarter).
     meter: Option<Rc<dyn MeterMap>>,
     drag: Option<Drag>,
@@ -618,6 +622,8 @@ impl TracksView {
                 global_lock_style: crate::LockStyle::None,
                 format,
                 snap: Snap::OFF,
+                snap_targets: SnapTargets::new(),
+                drag_snap: None,
                 meter: None,
                 drag: None,
                 marquee: None,
@@ -771,9 +777,7 @@ impl TracksView {
             TracksAction::MoveClip { clip, .. } | TracksAction::TrimClip { clip, .. } => {
                 !self.editable || locked(clip)
             }
-            TracksAction::TransferClips { clips, .. } => {
-                !self.editable || clips.iter().any(locked)
-            }
+            TracksAction::TransferClips { clips, .. } => !self.editable || clips.iter().any(locked),
             _ => false,
         };
         if blocked {
@@ -1074,7 +1078,12 @@ impl TracksView {
     }
 
     /// The ghost style of a drop: the host's, else the selection style.
-    fn ghost_style_for(&self, selection: SelectionStyle, drop: &ClipDrop, cx: &App) -> SelectionStyle {
+    fn ghost_style_for(
+        &self,
+        selection: SelectionStyle,
+        drop: &ClipDrop,
+        cx: &App,
+    ) -> SelectionStyle {
         self.ghost_style
             .as_ref()
             .and_then(|style| style(drop, cx))
@@ -1323,6 +1332,125 @@ impl TracksView {
         &self.snap
     }
 
+    /// The host's snap targets in seconds (clip edges, markers, the playhead), used by clip
+    /// move and trim drags when [`Snap::targets`] is on. Within [`Snap::radius_px`] at the
+    /// current zoom a target beats the grid; the bypass (Shift by default) turns all snapping
+    /// off. A moved group snaps as one: the smallest correction that puts any moving clip's
+    /// start or end on a target is applied to every clip, so offsets are kept. A clip never
+    /// snaps to its own original edges. Set them when they change, not per frame: they are
+    /// sorted once here and read without allocating on every pointer move.
+    pub fn set_snap_targets(&mut self, mut targets: SnapTargets) {
+        targets.sort();
+        self.snap_targets = targets;
+    }
+
+    pub fn snap_targets(&self) -> &SnapTargets {
+        &self.snap_targets
+    }
+
+    /// How the active clip move or trim snapped on its last pointer move: the target or grid
+    /// time that won (`to` says which), or `None` with no clip drag. The preview and the
+    /// drop use the same result, so a host indicator drawn from it matches the ghost.
+    pub fn drag_snapped(&self) -> Option<Snapped> {
+        self.drag_snap.filter(|_| self.drag.is_some())
+    }
+
+    /// The target-snap reach in seconds at the current zoom.
+    fn snap_reach(&self) -> f64 {
+        f64::from(self.snap.radius_px.max(0.0)) * self.surface.axis.scale
+    }
+
+    /// Snap a trim edge at `t`: a target within reach, else the grid (raw when bypassed).
+    fn snap_edge(&mut self, t: f64) -> f64 {
+        let (value, snapped) = if self.bypassing {
+            (
+                t,
+                Snapped {
+                    value: t,
+                    to: SnapSource::Bypassed,
+                },
+            )
+        } else {
+            match self
+                .snap_targets
+                .nearest(t)
+                .filter(|p| self.snap.targets && (p - t).abs() <= self.snap_reach())
+            {
+                Some(p) => (
+                    p,
+                    Snapped {
+                        value: p,
+                        to: SnapSource::Target,
+                    },
+                ),
+                None => self.grid_snapped(t),
+            }
+        };
+        self.drag_snap = Some(snapped);
+        value
+    }
+
+    fn grid_snapped(&self, t: f64) -> (f64, Snapped) {
+        let g = self.snapped(t);
+        let to = if g != t {
+            SnapSource::Grid
+        } else {
+            SnapSource::None
+        };
+        (g, Snapped { value: g, to })
+    }
+
+    /// Snap a clip move whose grabbed clip would start at `raw`: the smallest correction
+    /// that puts any carried clip's start or end on a host target within reach, else the
+    /// grabbed clip's start on the grid. Returns the grabbed clip's snapped start.
+    fn snap_move(&mut self, grabbed: ClipRef, raw: f64, cx: &App) -> f64 {
+        if self.bypassing {
+            self.drag_snap = Some(Snapped {
+                value: raw,
+                to: SnapSource::Bypassed,
+            });
+            return raw;
+        }
+        let model = self.model(cx);
+        let mut best: Option<(f64, f64)> = None;
+        if self.snap.targets
+            && !self.snap_targets.is_empty()
+            && let Some(origin) = model.clip(grabbed)
+        {
+            let (dt, reach) = (raw - origin.start, self.snap_reach());
+            let one = [grabbed];
+            let set = self.drag_set.as_deref().unwrap_or(&one);
+            for span in set.iter().filter_map(|at| model.clip(*at)) {
+                for edge in [span.start, span.end()] {
+                    let moved = edge + dt;
+                    let Some(p) = self.snap_targets.nearest(moved) else {
+                        continue;
+                    };
+                    let d = p - moved;
+                    // Never back onto its own original edge.
+                    if (p - edge).abs() > 1e-9
+                        && d.abs() <= reach
+                        && best.is_none_or(|(b, _)| d.abs() < b.abs())
+                    {
+                        best = Some((d, p));
+                    }
+                }
+            }
+        }
+        let (start, snapped) = match best {
+            Some((d, p)) => (
+                raw + d,
+                Snapped {
+                    value: p,
+                    to: SnapSource::Target,
+                },
+            ),
+            None => self.grid_snapped(raw),
+        };
+        self.drag_snap = Some(snapped);
+        start
+    }
+
     /// The meter map a musical grid ([`guiraffe_geometry::snap::Grid::Bar`], `Note`) follows.
     pub fn set_meter(&mut self, meter: Option<Rc<dyn MeterMap>>) {
         self.meter = meter;
@@ -1554,7 +1682,7 @@ impl TracksView {
                 let t = self.surface.axis.t(x);
                 match grab {
                     Grab::Move { grab_dt } => {
-                        let start = self.pointer_snapped(t - grab_dt);
+                        let start = self.snap_move(clip, t - grab_dt, cx);
                         match (across.filter(|_| self.cross_track), &self.drag_set) {
                             (Some((y, copy)), Some(set)) => {
                                 let model = self.model(cx);
@@ -1586,7 +1714,7 @@ impl TracksView {
                     Grab::Trim(edge) => TracksAction::TrimClip {
                         clip,
                         edge,
-                        time: self.pointer_snapped(t),
+                        time: self.snap_edge(t),
                     },
                 }
             }
@@ -1649,8 +1777,7 @@ impl TracksView {
             && !self.transfer.iter().any(|t| self.locked.contains(&t.from))
             && self.drop_filter.as_ref().is_none_or(|filter| {
                 self.transfer.iter().all(|t| {
-                    (t.track == t.from.track && !copy)
-                        || filter(&ClipDrop::of(t, copy), cx)
+                    (t.track == t.from.track && !copy) || filter(&ClipDrop::of(t, copy), cx)
                 })
             });
         if !allowed {
@@ -3154,7 +3281,9 @@ mod tests {
             assert_eq!(v.cursor(), gpui_kit::CursorStyle::OpenHand);
             // A copy is allowed: the preview follows the pointer to B live.
             assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, true)), cx));
-            let preview = v.transfer_preview().map(|p| (p.targets[0].track, p.targets[0].span.start, p.copy));
+            let preview = v
+                .transfer_preview()
+                .map(|p| (p.targets[0].track, p.targets[0].span.start, p.copy));
             assert_eq!(preview, Some((TrackId(1), 2.0, true)));
             // Back to the refused move, then release: nothing is committed.
             assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, false)), cx));

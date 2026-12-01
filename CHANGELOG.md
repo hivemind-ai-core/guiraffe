@@ -4,6 +4,15 @@
 
 ### Added
 
+- TracksView host snap targets: `TracksView::set_snap_targets(SnapTargets)` (clip edges,
+  markers, the playhead; sorted once, read without allocating per move) with `Snap::targets`
+  and `Snap::radius_px` as the reach. Within the reach a target beats the grid; the bypass
+  (Shift) turns all snapping off. A moved group snaps as one: the smallest correction that
+  puts any moving clip's start or end on a target moves every clip, keeping offsets; a clip
+  never snaps to its own original edges. Trims snap their edge the same way. The preview is
+  the drop (no jump on release), and `TracksView::drag_snapped() -> Option<Snapped>` reports
+  the time and source (`Target`, `Grid`, `Bypassed`) that won, for the host's indicator.
+  Gated with 300 targets and a 300-clip group (`bench/tests/allocator.rs`).
 - Virtualised containers and scrollers (#242, `docs/design/blocks/virtualisation.md`).
   `guiraffe_geometry::extent::{Extents, Scroll, ScrollPhysics, Kinetic}`: prefix-sum windowing
   along one axis (uniform O(1), sparse base + overrides, or dense), binary-search `index_at`,

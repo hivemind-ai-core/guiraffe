@@ -478,14 +478,24 @@ impl TracksModel {
             }
         }
         // By landing place, to find landing clips that overlap each other.
-        out.sort_unstable_by(|a, b| a.row.cmp(&b.row).then(a.span.start.total_cmp(&b.span.start)));
+        out.sort_unstable_by(|a, b| {
+            a.row
+                .cmp(&b.row)
+                .then(a.span.start.total_cmp(&b.span.start))
+        });
         let clash = out
             .windows(2)
             .any(|w| w[0].row == w[1].row && w[0].span.end() > w[1].span.start + 1e-12);
         (!clash).then_some(())
     }
 
-    fn transfer(&mut self, clips: &[ClipRef], rows: isize, dt: f64, copy: bool) -> Option<TracksChange> {
+    fn transfer(
+        &mut self,
+        clips: &[ClipRef],
+        rows: isize,
+        dt: f64,
+        copy: bool,
+    ) -> Option<TracksChange> {
         if let ([clip], 0, false) = (clips, rows, copy) {
             let start = self.clip(*clip)?.start + dt;
             return self.apply(TracksAction::MoveClip { clip: *clip, start });
@@ -502,10 +512,11 @@ impl TracksModel {
         let mut moved = Vec::with_capacity(plan.len());
         for t in &plan {
             let span = t.span;
-            let id = self
-                .row_mut(t.track)?
-                .track
-                .insert_span(span.start, span.len, span.source_offset)?;
+            let id = self.row_mut(t.track)?.track.insert_span(
+                span.start,
+                span.len,
+                span.source_offset,
+            )?;
             moved.push(ClipTransfer {
                 from: t.from,
                 to: ClipRef::new(t.track, id),
@@ -1376,8 +1387,16 @@ mod tests {
                 ..
             })
         ));
-        assert_eq!(m.apply(xfer(&[to], 1, 0.0, false)), None, "past the last row");
-        assert_eq!(m.apply(xfer(&[to], -3, 0.0, false)), None, "above the first row");
+        assert_eq!(
+            m.apply(xfer(&[to], 1, 0.0, false)),
+            None,
+            "past the last row"
+        );
+        assert_eq!(
+            m.apply(xfer(&[to], -3, 0.0, false)),
+            None,
+            "above the first row"
+        );
         assert_eq!(m.apply(xfer(&[ClipRef::new(30, 77)], -1, 9.0, false)), None);
         assert!(m.rows().iter().all(|r| r.track.is_valid()));
     }
@@ -1401,7 +1420,10 @@ mod tests {
         else {
             panic!("the transfer applies");
         };
-        let landed: Vec<_> = clips.iter().map(|c| (c.from, c.to.track, c.span.start)).collect();
+        let landed: Vec<_> = clips
+            .iter()
+            .map(|c| (c.from, c.to.track, c.span.start))
+            .collect();
         assert_eq!(
             landed,
             [
@@ -1410,7 +1432,14 @@ mod tests {
                 (ClipRef::new(2, 1), TrackId(4), 2.5),
             ]
         );
-        let starts = |i: usize| m.rows()[i].track.clips().iter().map(|c| c.start).collect::<Vec<_>>();
+        let starts = |i: usize| {
+            m.rows()[i]
+                .track
+                .clips()
+                .iter()
+                .map(|c| c.start)
+                .collect::<Vec<_>>()
+        };
         assert_eq!((starts(0), starts(1)), (vec![], vec![]), "all moved away");
         assert_eq!((starts(2), starts(3)), (vec![0.5, 4.5], vec![2.5, 10.0]));
         // The new clips are the selection, the first listed clip's copy the primary.
@@ -1433,14 +1462,22 @@ mod tests {
         // Duplicates, and landing clips that overlap each other, are refused too.
         assert_eq!(m.apply(xfer(&[set[0], set[0]], 2, 0.0, false)), None);
         assert_eq!(
-            m.apply(xfer(&[ClipRef::new(1, 1), ClipRef::new(1, 2)], 0, 0.0, true)),
+            m.apply(xfer(
+                &[ClipRef::new(1, 1), ClipRef::new(1, 2)],
+                0,
+                0.0,
+                true
+            )),
             None,
             "copies onto their own originals"
         );
         // A move may land where another moved clip leaves: A's clips shift by 4 s.
         let a = [ClipRef::new(1, 1), ClipRef::new(1, 2)];
         assert!(m.plan_transfer(&a, 0, 4.0, false, &mut plan));
-        assert_eq!(plan.iter().map(|t| t.span.start).collect::<Vec<_>>(), [4.0, 8.0]);
+        assert_eq!(
+            plan.iter().map(|t| t.span.start).collect::<Vec<_>>(),
+            [4.0, 8.0]
+        );
         assert!(m.apply(xfer(&a, 0, 4.0, false)).is_some());
     }
 
@@ -1449,7 +1486,9 @@ mod tests {
         let mut m = four();
         let set = [ClipRef::new(1, 1), ClipRef::new(2, 1)];
         let change = m.apply(xfer(&set, 1, 0.0, true));
-        assert!(matches!(change, Some(TracksChange::ClipsTransferred { copy: true, ref clips }) if clips.len() == 2));
+        assert!(
+            matches!(change, Some(TracksChange::ClipsTransferred { copy: true, ref clips }) if clips.len() == 2)
+        );
         assert!(set.iter().all(|at| m.clip(*at).is_some()));
         assert_eq!(m.rows()[1].track.clips().len(), 2, "B gained A's clip");
         assert_eq!(m.rows()[2].track.clips().len(), 1, "C gained B's clip");

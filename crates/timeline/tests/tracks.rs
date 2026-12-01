@@ -19,8 +19,8 @@ use guiraffe_timeline::{
     HeaderMode, TimeFormat, Track, TracksEvent, TracksView,
     tracks_model::{
         ClipEdit, ClipRef, Follow, SetFollow, SetPlayhead, SetSelection, SetSelectionMany,
-        SetTracks, SetView,
-        TrackId, TrackRow, TrackUpdate, TracksAction, TracksModel, ViewRange, tracks_store,
+        SetTracks, SetView, TrackId, TrackRow, TrackUpdate, TracksAction, TracksModel, ViewRange,
+        tracks_store,
     },
     tracks_view::RULER_H,
 };
@@ -1522,8 +1522,12 @@ fn a_multi_track_selection_drags_across_tracks_as_one_edit(cx: &mut TestAppConte
     m.vcx.run_until_parked();
     let preview = m.vcx.update(|_, cx| {
         let v = m.view.read(cx);
-        v.transfer_preview()
-            .map(|p| p.targets.iter().map(|t| (t.from, t.track, t.span.start)).collect::<Vec<_>>())
+        v.transfer_preview().map(|p| {
+            p.targets
+                .iter()
+                .map(|t| (t.from, t.track, t.span.start))
+                .collect::<Vec<_>>()
+        })
     });
     assert_eq!(
         preview,
@@ -1545,9 +1549,9 @@ fn a_multi_track_selection_drags_across_tracks_as_one_edit(cx: &mut TestAppConte
         .borrow()
         .iter()
         .filter_map(|e| match e {
-            TracksEvent::ClipsTransferred { clips, copy: false, .. } => {
-                Some(clips.iter().map(|c| (c.from, c.to)).collect::<Vec<_>>())
-            }
+            TracksEvent::ClipsTransferred {
+                clips, copy: false, ..
+            } => Some(clips.iter().map(|c| (c.from, c.to)).collect::<Vec<_>>()),
             _ => None,
         })
         .collect();
@@ -1572,7 +1576,8 @@ fn a_multi_track_selection_drags_across_tracks_as_one_edit(cx: &mut TestAppConte
 
     // A drop where one clip would collide commits nothing: 3.5 s earlier, both clips land
     // on the 1..3 s clips of rows 2 and 3.
-    m.vcx.update(|_, cx| store.dispatch_now(SetSelectionMany(set.into()), cx));
+    m.vcx
+        .update(|_, cx| store.dispatch_now(SetSelectionMany(set.into()), cx));
     m.log.actions.borrow_mut().clear();
     let (a, b) = (m.at(5.5, 20.0), m.at(2.0, 175.0));
     m.drag(a, b);
@@ -1586,12 +1591,120 @@ fn a_multi_track_selection_drags_across_tracks_as_one_edit(cx: &mut TestAppConte
     );
 
     // A click without a drag on a clip of the selection selects just that clip.
-    m.vcx.update(|_, cx| store.dispatch_now(SetSelectionMany(set.into()), cx));
+    m.vcx
+        .update(|_, cx| store.dispatch_now(SetSelectionMany(set.into()), cx));
     let p = m.at(5.5, 60.0);
     m.click(p);
     let model = m.model();
     assert_eq!(model.selection, Some(set[1]));
     assert_eq!(model.selected_clips().count(), 1);
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn host_snap_targets_beat_the_grid_and_snap_a_group_as_one(cx: &mut TestAppContext) {
+    use guiraffe_geometry::snap::{Snap, SnapSource, SnapTargets};
+    let mut m = mount(cx, 4, true);
+    // 0..10 s over 1000 px: an 8 px reach is 0.08 s.
+    show_ten_seconds(&mut m);
+    let targets = |points: &[f64]| {
+        let mut t = SnapTargets::new();
+        points.iter().for_each(|p| t.push(*p));
+        t
+    };
+    m.vcx.update(|_, cx| {
+        m.view.update(cx, |v, cx| {
+            v.set_cross_track_drag(true, cx);
+            v.set_snap(Snap {
+                targets: true,
+                radius_px: 8.0,
+                ..Snap::every(1.0)
+            });
+            v.set_snap_targets(targets(&[4.45, 7.43]));
+        })
+    });
+    let shift = gpui_kit::Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+    // Clip 1 of row 0 (1..3 s) grabbed at 2 s and carried to 3.4 s: raw start 2.4 s.
+    let move_to = |m: &mut Mounted<'_>, modifiers: gpui_kit::Modifiers| {
+        let (a, b) = (m.at(2.0, 20.0), m.at(3.4, 20.0));
+        m.vcx
+            .simulate_mouse_down(a, MouseButton::Left, Default::default());
+        m.vcx
+            .simulate_mouse_move(b, Some(MouseButton::Left), modifiers);
+        m.vcx.run_until_parked();
+        let (action, snapped) = m.vcx.update(|_, cx| {
+            let v = m.view.read(cx);
+            (v.drag_preview_action().cloned(), v.drag_snapped())
+        });
+        m.vcx.simulate_mouse_up(b, MouseButton::Left, modifiers);
+        m.vcx.run_until_parked();
+        (action, snapped)
+    };
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+
+    // One clip: its end (4.4 s) is 0.05 s from 4.45, inside the reach, so the target beats
+    // the nearer-in-pixels grid line at 2 s. The drop lands where the preview showed.
+    let (action, snapped) = move_to(&mut m, Default::default());
+    let Some(TracksAction::MoveClip { start, .. }) = action else {
+        panic!("a move preview: {action:?}");
+    };
+    assert!(close(start, 2.45), "{start}");
+    assert!(matches!(snapped, Some(s) if s.to == SnapSource::Target && close(s.value, 4.45)));
+    assert!(
+        close(starts(&mut m, 0)[0].1, 2.45),
+        "the drop equals the preview"
+    );
+    m.vcx
+        .update(|_, cx| m.store.dispatch(guiraffe_state::UndoEvent, cx));
+    m.vcx.run_until_parked();
+
+    // Shift bypasses every snap: the raw 2.4 s.
+    let (action, snapped) = move_to(&mut m, shift);
+    assert!(matches!(action, Some(TracksAction::MoveClip { start, .. }) if close(start, 2.4)));
+    assert_eq!(snapped.map(|s| s.to), Some(SnapSource::Bypassed));
+    m.vcx
+        .update(|_, cx| m.store.dispatch(guiraffe_state::UndoEvent, cx));
+    m.vcx.run_until_parked();
+
+    // Out of reach, the grid wins: 2 s.
+    m.vcx.update(|_, cx| {
+        m.view
+            .update(cx, |v, _| v.set_snap_targets(targets(&[4.6])))
+    });
+    let (action, snapped) = move_to(&mut m, Default::default());
+    assert!(matches!(action, Some(TracksAction::MoveClip { start, .. }) if close(start, 2.0)));
+    assert_eq!(snapped.map(|s| s.to), Some(SnapSource::Grid));
+    m.vcx
+        .update(|_, cx| m.store.dispatch(guiraffe_state::UndoEvent, cx));
+    m.vcx.run_until_parked();
+
+    // A group snaps as one: row 1's 5..6 s clip would end at 7.4 s, 0.03 s from 7.43, which
+    // beats row 0's 0.05 s; both clips shift by the same 1.43 s.
+    m.vcx.update(|_, cx| {
+        m.view
+            .update(cx, |v, _| v.set_snap_targets(targets(&[4.45, 7.43])));
+        m.store.dispatch_now(
+            SetSelectionMany([ClipRef::new(100, 1), ClipRef::new(101, 2)].into()),
+            cx,
+        );
+    });
+    let (action, snapped) = move_to(&mut m, Default::default());
+    let Some(TracksAction::TransferClips { rows: 0, dt, .. }) = action else {
+        panic!("a group preview: {action:?}");
+    };
+    assert!(close(dt, 1.43), "{dt}");
+    assert!(matches!(snapped, Some(s) if s.to == SnapSource::Target && close(s.value, 7.43)));
+    let (row0, row1) = (starts(&mut m, 0), starts(&mut m, 1));
+    assert!(
+        close(row0[0].1, 2.43) && close(row1[1].1, 6.43),
+        "{row0:?} {row1:?}"
+    );
 }
 
 #[cfg_attr(
