@@ -29,13 +29,14 @@ use guiraffe_core::{
     ring_visible,
     widget_value::Value,
 };
+use guiraffe_geometry::extent::Extents;
 use guiraffe_geometry::select::{Ordering, SelectMode, SelectModifiers, SelectOp, Selection};
 use guiraffe_geometry::snap::{FixedMeter, MeterMap, Snap, SnapTargets};
 use guiraffe_state::{Selected, Store};
 
 pub use crate::tracks_model::{
-    ClipEdit, ClipRef, DEFAULT_TRACK_HEIGHT, Follow, RowLayout, TrackId, TrackRow, TrackUpdate,
-    TracksAction, TracksChange, TracksModel, ViewRange, tracks_store,
+    ClipEdit, ClipRef, DEFAULT_TRACK_HEIGHT, Follow, TrackId, TrackRow, TrackUpdate, TracksAction,
+    TracksChange, TracksModel, ViewRange, tracks_store,
 };
 use crate::{
     axis::{Axis, TimeFormat, label},
@@ -401,15 +402,16 @@ impl Marquee {
         (self.end.0 - self.start.0).abs() >= 2. || (self.end.1 - self.start.1).abs() >= 2.
     }
 
-    fn hits(self, model: &TracksModel, axis: &Axis, layout: &RowLayout) -> Vec<ClipRef> {
+    fn hits(self, model: &TracksModel, axis: &Axis, layout: &Extents) -> Vec<ClipRef> {
         let left = self.start.0.min(self.end.0);
         let right = self.start.0.max(self.end.0);
         let top = self.start.1.min(self.end.1);
         let bottom = self.start.1.max(self.end.1);
         let mut hits = Vec::new();
-        for i in layout.rows_in(top, bottom) {
+        for i in layout.range_in(f64::from(top), f64::from(bottom) - f64::from(top), 0) {
             let Some(row) = model.row(i) else { continue };
-            if layout.top(i) + CLIP_INSET > bottom || layout.top(i) + row.height - CLIP_INSET < top
+            if layout.start(i) as f32 + CLIP_INSET > bottom
+                || layout.start(i) as f32 + row.height - CLIP_INSET < top
             {
                 continue;
             }
@@ -430,7 +432,7 @@ pub struct TracksView {
     ruler: Option<Entity<crate::TimeRuler>>,
     store: Store<TracksModel>,
     model: Selected<TracksModel>,
-    layout: RowLayout,
+    layout: Extents,
     length: f64,
     surface: crate::PlotSurface,
     lock_style: crate::LockStyle,
@@ -600,7 +602,7 @@ impl TracksView {
             let model = store.select(cx, |m: &TracksModel| m.clone());
             let state = model.get(cx).clone();
             let axis = state.axis(800.0, length);
-            let mut layout = RowLayout::default();
+            let mut layout = Extents::default();
             layout.rebuild(state.rows().iter().map(|r| r.height));
             Self {
                 ruler: None,
@@ -706,7 +708,7 @@ impl TracksView {
     }
 
     /// Row tops and heights as of the last render.
-    pub fn layout(&self) -> &RowLayout {
+    pub fn layout(&self) -> &Extents {
         &self.layout
     }
 
@@ -847,8 +849,9 @@ impl TracksView {
         }
         let body = self.body.get();
         Some(Bounds::new(
-            body.origin + gpui_kit::point(px(0.), px(self.layout.top(row) - self.scroll_y)),
-            gpui_kit::size(body.size.width, px(self.layout.height(row))),
+            body.origin
+                + gpui_kit::point(px(0.), px(self.layout.start(row) as f32 - self.scroll_y)),
+            gpui_kit::size(body.size.width, px(self.layout.size(row))),
         ))
     }
 
@@ -863,8 +866,8 @@ impl TracksView {
             body.origin,
             &self.surface.axis,
             c,
-            self.layout.top(row) - self.scroll_y,
-            self.layout.height(row),
+            self.layout.start(row) as f32 - self.scroll_y,
+            self.layout.size(row),
         ))
     }
 
@@ -876,14 +879,19 @@ impl TracksView {
         }
         let (x, y) = self.local(position);
         let content = y + self.scroll_y;
-        let row = self.layout.row_at(content)?;
+        let row = self.layout.index_at(f64::from(content))?;
         let r = self.model(cx).row(row)?;
         Some(TracksHit {
             row,
             track: r.id,
             time: self.surface.axis.t(x),
-            clip: menu_clip(r, &self.surface.axis, x, content - self.layout.top(row))
-                .map(|at| at.clip),
+            clip: menu_clip(
+                r,
+                &self.surface.axis,
+                x,
+                content - self.layout.start(row) as f32,
+            )
+            .map(|at| at.clip),
             grab: self.grab(row, x, cx),
         })
     }
@@ -902,17 +910,20 @@ impl TracksView {
         let content = y + self.scroll_y;
         if self.resizable
             && self.editable
-            && self.layout.bottom_edge_at(content, RESIZE_GRAB).is_some()
+            && self
+                .layout
+                .edge_at(f64::from(content), f64::from(RESIZE_GRAB))
+                .is_some()
         {
             return None;
         }
-        let row = self.layout.row_at(content)?;
+        let row = self.layout.index_at(f64::from(content))?;
         let r = self.model(cx).row(row)?;
         let axis = &self.surface.axis;
         if overview(&r.track, axis) {
             return None;
         }
-        let top = self.layout.top(row);
+        let top = self.layout.start(row) as f32;
         let (clip, bounds) = clip_under(
             r,
             axis,
@@ -1197,7 +1208,7 @@ impl TracksView {
     }
 
     fn clamp_scroll(&self, y: f32) -> f32 {
-        let max = (self.layout.total() - self.body_height()).max(0.0);
+        let max = ((self.layout.total() as f32) - self.body_height()).max(0.0);
         if y.is_finite() {
             y.clamp(0.0, max)
         } else {
@@ -1481,12 +1492,15 @@ impl TracksView {
         let content = y + self.scroll_y;
         let resize = self.resizable
             && self.editable
-            && self.layout.bottom_edge_at(content, RESIZE_GRAB).is_some();
+            && self
+                .layout
+                .edge_at(f64::from(content), f64::from(RESIZE_GRAB))
+                .is_some();
         let g = if resize {
             None
         } else {
             self.layout
-                .row_at(content)
+                .index_at(f64::from(content))
                 .and_then(|row| self.grab(row, x, cx))
                 .map(|(_, g)| g)
         };
@@ -1523,7 +1537,7 @@ impl TracksView {
                                 let model = self.model(cx);
                                 let track = self
                                     .layout
-                                    .row_at(y)
+                                    .index_at(f64::from(y))
                                     .and_then(|i| model.row(i))
                                     .map_or(clip.track, |r| r.id);
                                 if track != clip.track || copy {
@@ -1645,7 +1659,7 @@ impl TracksView {
         let d = e.delta.pixel_delta(px(16.0));
         let (dx, dy) = (f64::from(f32::from(d.x)), f64::from(f32::from(d.y)));
         let zoom = e.modifiers.control || e.modifiers.platform;
-        let overflow = rows && self.layout.total() > self.body_height();
+        let overflow = rows && (self.layout.total() as f32) > self.body_height();
         // A vertical wheel scrolls the rows when they overflow (shift: pan time instead).
         if !zoom && dx == 0.0 && overflow && !e.modifiers.shift {
             let y = self.clamp_scroll(self.scroll_y - dy as f32);
@@ -1706,8 +1720,8 @@ impl TracksView {
             origin,
             &self.surface.axis,
             &span,
-            self.layout.top(row) - scroll,
-            self.layout.height(row),
+            self.layout.start(row) as f32 - scroll,
+            self.layout.size(row),
         ))
     }
 
@@ -1934,13 +1948,13 @@ impl TracksView {
         }
         let this = entity.read(cx);
         let (x, y) = this.local(e.position);
-        let Some(index) = this.layout.row_at(y + this.scroll_y) else {
+        let Some(index) = this.layout.index_at(f64::from(y + this.scroll_y)) else {
             return;
         };
         let Some(row) = this.model(cx).row(index) else {
             return;
         };
-        let row_y = y + this.scroll_y - this.layout.top(index);
+        let row_y = y + this.scroll_y - this.layout.start(index) as f32;
         let Some(at) = menu_clip(row, &this.surface.axis, x, row_y) else {
             return;
         };
@@ -1988,7 +2002,7 @@ impl TracksView {
             body.origin,
             &self.surface.axis,
             clip,
-            self.layout.top(index) - self.scroll_y,
+            self.layout.start(index) as f32 - self.scroll_y,
             row.height,
         )
         .center();
@@ -2088,7 +2102,9 @@ impl TracksView {
             let content = y + this.scroll_y;
             this.marquee = None;
             if this.resizable
-                && let Some(track) = this.layout.bottom_edge_at(content, RESIZE_GRAB)
+                && let Some(track) = this
+                    .layout
+                    .edge_at(f64::from(content), f64::from(RESIZE_GRAB))
                 && this.press_resize(track, content, cx)
             {
                 cx.notify();
@@ -2098,10 +2114,15 @@ impl TracksView {
             let held = e.modifiers.to_modifiers();
             let mode = this.select_modifiers.click_mode(&held);
             let additive = this.select_modifiers.box_mode(&held) != SelectMode::Replace;
-            let row = this.layout.row_at(content);
+            let row = this.layout.index_at(f64::from(content));
             let hit = row.and_then(|i| {
                 let r = this.model(cx).row(i)?;
-                menu_clip(r, &this.surface.axis, x, content - this.layout.top(i))
+                menu_clip(
+                    r,
+                    &this.surface.axis,
+                    x,
+                    content - this.layout.start(i) as f32,
+                )
             });
             let previous = this.drag;
             this.cancel_drag();
@@ -2254,8 +2275,8 @@ impl TracksView {
                 .absolute()
                 .left_0()
                 .right_0()
-                .top(px(self.layout.top(i) - scroll))
-                .h(px(self.layout.height(i)))
+                .top(px(self.layout.start(i) as f32 - scroll))
+                .h(px(self.layout.size(i)))
                 .border_b_1()
                 .border_color(line)
         };
@@ -2270,7 +2291,7 @@ impl TracksView {
                     };
                     let info = HeaderRow {
                         index: i,
-                        height: self.layout.height(i),
+                        height: self.layout.size(i),
                         selected: model.selected_on(row.id).next().is_some(),
                         row,
                     };
@@ -2356,7 +2377,9 @@ impl Render for TracksView {
         self.scroll_y = self.clamp_scroll(self.scroll_y);
         let scroll = self.scroll_y;
         let body_h = self.body_height();
-        let rows = self.layout.rows_in(scroll, scroll + body_h.max(1.0));
+        let rows = self
+            .layout
+            .range_in(f64::from(scroll), f64::from(body_h.max(1.0)), 0);
 
         // The axis comes from the store's view range; a first fit or a width change is
         // written back once.
@@ -2534,8 +2557,8 @@ impl Render for TracksView {
                                             for row in rows.clone() {
                                                 let Some(r) = model.rows().get(row) else { continue };
                                                 let track = &r.track;
-                                                let top = layout.top(row) - scroll;
-                                                let height = layout.height(row);
+                                                let top = layout.start(row) as f32 - scroll;
+                                                let height = layout.size(row);
                                                 if !overview(track, &axis) {
                                                     if editable && canvas_clips(track, &axis) {
                                                         for clip in crate::visible(track.clips(), &axis, |c| c.start, |c| c.end()) {
@@ -2594,8 +2617,8 @@ impl Render for TracksView {
                             .children(rows.clone().flat_map(|i| {
                                 let r = &model.rows()[i];
                                 let tr = &r.track;
-                                let top = layout.top(i) - scroll;
-                                let height = layout.height(i);
+                                let top = layout.start(i) as f32 - scroll;
+                                let height = layout.size(i);
                                 let overview_row = !accessibility && overview(tr, &axis);
                                 let clips = if overview_row { selection_candidates(&model, r, &axis) } else {
                                     crate::visible(tr.clips(), &axis, |c| c.start, |c| c.end())
@@ -2660,8 +2683,8 @@ impl Render for TracksView {
                                                 if overview(&r.track, &axis) {
                                                     continue;
                                                 }
-                                                let top = view.layout.top(row) - scroll;
-                                                let height = view.layout.height(row);
+                                                let top = view.layout.start(row) as f32 - scroll;
+                                                let height = view.layout.size(row);
                                                 for clip in crate::visible(r.track.clips(), &axis, |c| c.start, |c| c.end()) {
                                                     let shown = view.shown(row, clip, model);
                                                     jobs.push(PaintJob {
@@ -2700,8 +2723,8 @@ impl Render for TracksView {
                                         let layout = &view.layout;
                                         for row in rows.clone() {
                                             let Some(r) = model.rows().get(row) else { continue };
-                                            let top = layout.top(row) - scroll;
-                                            let height = layout.height(row);
+                                            let top = layout.start(row) as f32 - scroll;
+                                            let height = layout.size(row);
                                             for clip in selection_candidates(model, r, &axis).iter().filter(|c| model.is_selected(ClipRef::new(r.id,c.id)))
                                             {
                                                 let shown = view.shown(row, clip, model);
@@ -2783,7 +2806,7 @@ impl TracksView {
                 .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| this.on_wheel(e, true, cx)))
                 .child(
                     RangeScrollbar::new("tracks-row-scrollbar", state, ScrollOrientation::Vertical)
-                        .content(0.0, f64::from(self.layout.total()))
+                        .content(0.0, self.layout.total())
                         .view(
                             f64::from(self.scroll_y),
                             f64::from(self.scroll_y + body_h.max(0.0)),

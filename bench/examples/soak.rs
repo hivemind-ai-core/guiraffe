@@ -1361,7 +1361,7 @@ mod mounted {
                         let view = view.read(cx);
                         let layout = view.layout();
                         let row = (i / 4) % layout.len().max(1);
-                        layout.top(row) + layout.height(row) * 0.5 - view.scroll_y()
+                        layout.start(row) as f32 + layout.size(row) * 0.5 - view.scroll_y()
                     });
                     hover(
                         &mut window,

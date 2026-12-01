@@ -12,7 +12,6 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    ops::Range,
     sync::Arc,
 };
 
@@ -122,81 +121,6 @@ impl ViewRange {
         axis.scale = self.scale.clamp(axis.min_scale, axis.max_scale);
         axis.start = self.start;
         axis
-    }
-}
-
-/// Row tops as a prefix sum of heights. Hit testing is a binary search.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct RowLayout {
-    /// `tops[i]` is row `i`'s top; the last entry is the total height.
-    tops: Vec<f32>,
-}
-
-impl RowLayout {
-    pub fn new(heights: impl IntoIterator<Item = f32>) -> Self {
-        let mut layout = Self::default();
-        layout.rebuild(heights);
-        layout
-    }
-
-    /// Recompute in place, reusing the allocation.
-    pub fn rebuild(&mut self, heights: impl IntoIterator<Item = f32>) {
-        self.tops.clear();
-        self.tops.push(0.0);
-        let mut y = 0.0;
-        for h in heights {
-            y += h;
-            self.tops.push(y);
-        }
-    }
-
-    pub fn len(&self) -> usize {
-        self.tops.len().saturating_sub(1)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
-    pub fn top(&self, row: usize) -> f32 {
-        self.tops.get(row).copied().unwrap_or_else(|| self.total())
-    }
-
-    pub fn height(&self, row: usize) -> f32 {
-        match (self.tops.get(row), self.tops.get(row + 1)) {
-            (Some(a), Some(b)) => b - a,
-            _ => 0.0,
-        }
-    }
-
-    pub fn total(&self) -> f32 {
-        self.tops.last().copied().unwrap_or_default()
-    }
-
-    /// The row containing content y `y`.
-    pub fn row_at(&self, y: f32) -> Option<usize> {
-        if !(y >= 0.0 && y < self.total()) {
-            return None;
-        }
-        Some(self.tops.partition_point(|&top| top <= y) - 1)
-    }
-
-    /// Rows overlapping content ys `top..bottom`.
-    pub fn rows_in(&self, top: f32, bottom: f32) -> Range<usize> {
-        let n = self.len();
-        let first = self
-            .tops
-            .partition_point(|&t| t <= top)
-            .saturating_sub(1)
-            .min(n);
-        let last = self.tops.partition_point(|&t| t < bottom).min(n);
-        first..last.max(first)
-    }
-
-    /// The row whose bottom edge is within `grab` pixels of content y `y`.
-    pub fn bottom_edge_at(&self, y: f32, grab: f32) -> Option<usize> {
-        let i = self.tops.partition_point(|&t| t < y - grab);
-        (i >= 1 && i < self.tops.len() && (self.tops[i] - y).abs() <= grab).then(|| i - 1)
     }
 }
 
@@ -1124,48 +1048,13 @@ mod tests {
     }
 
     #[test]
-    fn layout_is_a_prefix_sum_and_hit_tests_by_binary_search() {
-        let layout = RowLayout::new([40.0, 100.0, 25.0]);
-        assert_eq!(
-            (layout.top(1), layout.top(2), layout.total()),
-            (40.0, 140.0, 165.0)
-        );
-        assert_eq!(layout.height(1), 100.0);
-        assert_eq!(layout.row_at(0.0), Some(0));
-        assert_eq!(layout.row_at(39.9), Some(0));
-        assert_eq!(layout.row_at(40.0), Some(1));
-        assert_eq!(layout.row_at(164.0), Some(2));
-        assert_eq!(layout.row_at(165.0), None);
-        assert_eq!(layout.row_at(-1.0), None);
-        assert_eq!(layout.rows_in(50.0, 150.0), 1..3);
-        assert_eq!(layout.rows_in(0.0, 40.0), 0..1);
-        assert_eq!(layout.rows_in(200.0, 300.0), 3..3);
-        assert_eq!(layout.bottom_edge_at(141.0, 3.0), Some(1));
-        assert_eq!(layout.bottom_edge_at(100.0, 3.0), None);
-        assert_eq!(
-            layout.bottom_edge_at(-2.0, 3.0),
-            None,
-            "the top edge is not a row bottom"
-        );
-        let mut again = layout.clone();
-        let capacity = again.tops.capacity();
-        again.rebuild([10.0, 10.0, 10.0]);
-        assert_eq!(
-            again.tops.capacity(),
-            capacity,
-            "rebuild reuses the allocation"
-        );
-        assert_eq!(again.row_at(25.0), Some(2));
-    }
-
-    #[test]
     fn row_lookup_matches_a_linear_scan() {
         let heights: Vec<f32> = (0..50).map(|i| 20.0 + (i * 37 % 90) as f32).collect();
-        let layout = RowLayout::new(heights.iter().copied());
+        let layout = guiraffe_geometry::extent::Extents::new(heights.iter().copied());
         let mut y = 0.0;
         for (row, h) in heights.iter().enumerate() {
             for dy in [0.0, h / 2.0, h - 0.01] {
-                assert_eq!(layout.row_at(y + dy), Some(row));
+                assert_eq!(layout.index_at(f64::from(y + dy)), Some(row));
             }
             y += h;
         }

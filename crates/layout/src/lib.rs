@@ -76,6 +76,7 @@ mod stack;
 mod style;
 mod theme;
 mod tokens;
+mod virtualised;
 mod widget_specs;
 mod width;
 use guiraffe_core::widget_spec;
@@ -108,6 +109,7 @@ pub use flex::{Flex, FlexDirection};
 pub use grid::{Col, DEFAULT_COLUMNS, Grid, GridPlacement, Span};
 pub use group::Group;
 pub use guiraffe_core::Orientation;
+pub use guiraffe_geometry::extent::{Extents, Kinetic, Scroll, ScrollPhysics};
 pub use layers::{LayerRouting, LayerSlot, Layers, LayersEvent, LayersState, layer_view};
 pub use responsive::{Breakpoint, Responsive};
 pub use scroll_area::ScrollArea;
@@ -119,4 +121,8 @@ pub use splitter::{
 };
 pub use stack::Stack;
 pub use tokens::Size;
+pub use virtualised::{
+    Overview, ScrollChange, ScrollState, ScrollSync, Source as ScrollSource, VirtualGrid,
+    VirtualList, VirtualProbe, VirtualStats,
+};
 pub use width::{ContainerWidth, ContainerWidthState};

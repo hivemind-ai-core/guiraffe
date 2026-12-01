@@ -27,6 +27,18 @@
   (`DopeCurvesHit`) and `WaveformView` (`WaveHit`); each agrees with what its own press grabs.
   `CanvasState::set_arrow_target_index` serves Canvas arrow navigation (#250) from a
   `RectIndex` (`canvas::arrow_target` is the pure step).
+- Virtualised containers and scrollers (#242, `docs/design/blocks/virtualisation.md`).
+  `guiraffe_geometry::extent::{Extents, Scroll, ScrollPhysics, Kinetic}`: prefix-sum windowing
+  along one axis (uniform O(1), sparse base + overrides, or dense), binary-search `index_at`,
+  `range_in` and `edge_at`, f64 positions (exact past 10M rows); clamped `Scroll` with `reveal`
+  and `thumb`; decaying flings. `guiraffe_layout::{VirtualList, VirtualGrid, ScrollSync,
+  Overview}` (also re-exports the extent types, and `ScrollSource`, `ScrollChange`,
+  `VirtualProbe`): a 1-D list of variable-size items in either orientation, a 2-D grid with
+  frozen header rows/columns, scroll shared between panes (wheel, `fling`, `reveal`), and an
+  overview window (drag to pan, click to jump, `on_zoom` for edge drags). A scroll renders the
+  container alone (the host 0 times) and builds only items that came into view; gated at 100k
+  items (`crates/layout/tests/virtualised.rs`, `bench/tests/virtualised.rs`). Known gap: moved
+  built items still re-render (KNOWN_ISSUES.md).
 - Selection block (#246): `guiraffe_geometry::select::{Selection, SelectOp, SelectMode,
   Ordering, ListOrder, IndexOrder, NoOrder, SelectModifiers, RectQuery, BoxSelect}`. One
   GPUI-free model over the caller's stable ids: an O(1) `contains`, insertion order, an anchor
@@ -375,6 +387,11 @@
   `HitTest::hit(local, cx)` (`DopeSheet::body_origin()` gives the key area's offset). Linear
   "item under the pointer" and box-select scans become `IntervalIndex::at`/`topmost_at`/
   `edge_near` and `overlapping`.
+- **`tracks_model::RowLayout` is removed; `TracksView::layout()` returns
+  `guiraffe_geometry::extent::Extents` (#242).** Positions are `f64`. Migrate: `top(i)` ->
+  `start(i)` (f64), `height(i)` -> `size(i)`, `total()` -> `total()` (f64), `row_at(y)` ->
+  `index_at(f64::from(y))`, `rows_in(top, bottom)` -> `range_in(top, bottom - top, 0)`,
+  `bottom_edge_at(y, grab)` -> `edge_at(y, grab)`, `RowLayout::new` -> `Extents::new`.
 - **Selection and snapping use the shared blocks (#246, #247).** Migration:
   - `CurveSnap`, `CurveSnapGrid` and `SnapBypass` are gone. `CurveView::set_snap(Snap2, cx)`
     takes a time and a value `Snap`: `set_snap_grid(Some(t), Some(v), cx)` becomes
