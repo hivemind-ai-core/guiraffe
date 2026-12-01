@@ -1,7 +1,7 @@
 //! `guiraffe-goldens`: review changed snapshot goldens after a gate.
 //!
 //! Finds changed golden PNGs (git diff against a base ref, plus untracked files a
-//! `scripts/gate.sh --regen` wrote) for both backends and both themes, and shows before,
+//! `scripts/gate.sh --regen` wrote) for both themes, and shows before,
 //! after and a diff heat map with the changed-pixel count and the max channel delta, with
 //! zoom and pixel inspection. Accept or reject each golden with a reason, then export the
 //! verdicts as a commit-message summary.
@@ -61,7 +61,7 @@ pub fn open(
 }
 
 /// Synthetic goldens for the demo, the tool's own snapshots and tests: one modified pair
-/// per backend and theme, one added and one deleted.
+/// per theme, one added and one deleted.
 pub fn demo() -> (MemorySource, Vec<Golden>) {
     use diff::{Pixels, encode_png};
     use discover::{Change, classify};
@@ -82,33 +82,22 @@ pub fn demo() -> (MemorySource, Vec<Golden>) {
     let png = |p: &Pixels| encode_png(p).unwrap_or_default();
     let mut source = MemorySource::default();
     let mut goldens = Vec::new();
-    for backend in ["upstream", "gpui-fast"] {
-        for (theme, dark) in [("light", false), ("dark", true)] {
-            let path = format!("crates/demo/tests/snapshots/{backend}/button/{theme}.png");
-            if let Some(g) = classify(&path, Change::Modified) {
-                source.before.insert(g.path.clone(), png(&card(dark, 0)));
-                source.after.insert(
-                    g.path.clone(),
-                    png(&card(dark, if backend == "upstream" { 2 } else { 1 })),
-                );
-                goldens.push(g);
-            }
+    for (theme, dark) in [("light", false), ("dark", true)] {
+        let path = format!("crates/demo/tests/snapshots/button/{theme}.png");
+        if let Some(g) = classify(&path, Change::Modified) {
+            source.before.insert(g.path.clone(), png(&card(dark, 0)));
+            source.after.insert(g.path.clone(), png(&card(dark, 1)));
+            goldens.push(g);
         }
     }
-    if let Some(g) = classify(
-        "crates/demo/tests/snapshots/upstream/badge-light.png",
-        Change::Added,
-    ) {
+    if let Some(g) = classify("crates/demo/tests/snapshots/badge-light.png", Change::Added) {
         source.after.insert(g.path.clone(), png(&card(false, 4)));
         goldens.push(g);
     }
-    if let Some(g) = classify(
-        "crates/demo/tests/snapshots/upstream/old-dark.png",
-        Change::Deleted,
-    ) {
+    if let Some(g) = classify("crates/demo/tests/snapshots/old-dark.png", Change::Deleted) {
         source.before.insert(g.path.clone(), png(&card(true, 0)));
         goldens.push(g);
     }
-    goldens.sort_by(|a, b| (&a.name, a.backend, a.theme).cmp(&(&b.name, b.backend, b.theme)));
+    goldens.sort_by(|a, b| (&a.name, a.theme).cmp(&(&b.name, b.theme)));
     (source, goldens)
 }

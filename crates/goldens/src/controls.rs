@@ -102,7 +102,6 @@ pub fn list_json(state: &Review) -> serde_json::Value {
                     "key": key,
                     "path": &*g.path,
                     "name": &*g.name,
-                    "backend": g.backend.label(),
                     "theme": g.theme.label(),
                     "change": g.change.label(),
                     "verdict": row.verdict.as_ref().map(|v| match v.decision {

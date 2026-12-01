@@ -157,12 +157,7 @@ fn row_view(key: u32, row: &Row, selected: bool, cx: &App) -> AnyElement {
     };
     let g = &row.golden;
     let name = SharedString::from(g.name.to_string());
-    let detail = format!(
-        "{} · {} · {}",
-        g.backend.label(),
-        g.theme.label(),
-        g.change.label()
-    );
+    let detail = format!("{} · {}", g.theme.label(), g.change.label());
     // A row click is a bus action on the list control, so pointer and keyboard selection
     // take the same path.
     let select = move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {

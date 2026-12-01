@@ -133,7 +133,7 @@ fn pointer_and_mcp_produce_the_same_events_and_state(cx: &mut TestAppContext) {
         serde_json::json!({"control": paths::LIST}),
     );
     assert!(
-        listed.contains("button/dark") && listed.contains("gpui-fast"),
+        listed.contains("button/dark") && listed.contains("modified"),
         "{listed}"
     );
     apply(
@@ -278,7 +278,7 @@ fn the_golden_list_is_virtualised(cx: &mut TestAppContext) {
     let many: Vec<_> = (0..10_000)
         .filter_map(|i| {
             crate::discover::classify(
-                &format!("c/tests/snapshots/upstream/g{i:05}-light.png"),
+                &format!("c/tests/snapshots/g{i:05}-light.png"),
                 crate::discover::Change::Modified,
             )
         })
