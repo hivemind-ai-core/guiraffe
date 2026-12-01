@@ -174,7 +174,7 @@ impl Range2 {
     /// The track fraction under a pointer at `pos` (along the track's axis) on a track
     /// starting at `origin` and `length` long. A vertical track runs bottom (0) to top (1).
     pub fn track_fraction(vertical: bool, pos: f32, origin: f32, length: f32) -> f32 {
-        if !(length > 0.0) {
+        if length.is_nan() || length <= 0.0 {
             return 0.0;
         }
         let t = ((pos - origin) / length).clamp(0.0, 1.0);
