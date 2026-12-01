@@ -13,8 +13,9 @@ use gpui_kit::{
 };
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_core::GuiraffeTheme;
+use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_timeline::{
-    Axis, Layer, PlotSurface, ValueRange,
+    Layer, PlotSurface,
     plot::{Ink, PathPoints, PlotContext, Primitive, Stroke},
 };
 

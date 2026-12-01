@@ -8,8 +8,9 @@ use gpui_kit::{
     div, px,
 };
 use guiraffe_core::GuiraffeTheme;
+use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_timeline::{
-    Axis, Layer, PlotSurface, ValueRange,
+    Layer, PlotSurface,
     plot::{Baseline, CHUNK, Ink, PathPoints, PlotContext, Primitive, Stroke},
 };
 
