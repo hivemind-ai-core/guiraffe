@@ -7,7 +7,7 @@ scripts/gate.sh            # tests, doctests, clippy, formatting
 scripts/gate.sh --regen    # regenerate screenshot goldens first, then look at each changed image
 ```
 
-It needs about 50 GB of disk and takes 5 to 15 minutes on a 16-thread machine.
+It needs about 25 GB of disk (one target dir, `target/gate`).
 
 | Kind | What it protects |
 |---|---|
