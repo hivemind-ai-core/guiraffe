@@ -17,6 +17,15 @@
   With a filter or search set, Left and Right in a tree now fold and unfold the cursor's
   group (or move to its parent or first listed child): a folded group hides its matching
   rows and stays listed as their path, and unfolding lists them again.
+- Toast severity (#212): `Toast::severity` / `Toast.severity` takes the new shared
+  `guiraffe_core::Severity` (`Neutral`, the default, `Info`, `Success`, `Warning`, `Error`).
+  It sets the card's icon in the theme's semantic colour (info, success, warning, danger
+  tokens), the accessible role (`alert` for warnings and errors, `status` otherwise) and the
+  label read before the message ("Error: …"). Document toasts take `"severity"`.
+- Toasts no longer block the UI underneath (#236): only the card's own buttons (action,
+  close) take the pointer; clicks and wheel events elsewhere on a toast reach the UI below.
+  Hovering still pauses the countdown. The vendored `Notification` gains `occlude(bool)`.
+
 - One `SegmentedControl` for tab rows, segmented controls and single-select chips (#235),
   styled by `SegmentedStyle`: plain public fields (`look`, `indicator`, `role`, `activation`,
   `orientation`, `overflow`, `size`, `full_width`, `closable`, `focus`, `strip_width`,
@@ -168,6 +177,12 @@
   the wrapped element keeps its own id (it was re-ided to `(id, "content")`), so test lookups by
   that id resolve. No call changes; a handler inside such an area that stops propagation now
   stops the area scrolling for that event.
+- Desktop notification cards use the shared `guiraffe_core::Severity` (#212, #232):
+  `guiraffe_windows::notify::NotificationKind` is removed. Migrate
+  `WindowNotification::kind(NotificationKind::X)` to `.severity(Severity::X)` and the field
+  `kind` to `severity`; the variants are unchanged, and `WindowNotification` still defaults
+  to `Info`.
+
 - `Tabs`, `TabsControl` and the index-based `SegmentedControl` API are replaced by the one
   `SegmentedControl` (#235); there are no deprecated aliases. `ChipGroup` is multi-select
   only (`ChipGroup::new(labels, cx)`); single-select chips are the `CHIPS` preset. Every old

@@ -7,7 +7,8 @@ use gpui_kit::base::{Root, TestSupportExt};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render,
-    ScrollDelta, Styled, TestAppContext, Window, WindowHandle, WindowOptions, div, point, px,
+    ScrollDelta, StatefulInteractiveElement, Styled, TestAppContext, Window, WindowHandle,
+    WindowOptions, div, point, px,
 };
 use std::{
     cell::Cell,
@@ -1324,4 +1325,87 @@ fn toast_action_button_dispatches_a_bus_action_and_dismisses(cx: &mut TestAppCon
         (log[0].path.as_ref(), log[0].source),
         ("edit/undo", Source::Pointer)
     );
+}
+/// Full-window content that counts clicks and wheel events reaching it.
+struct Underneath {
+    clicks: Rc<Cell<usize>>,
+    scrolls: Rc<Cell<usize>>,
+}
+impl Render for Underneath {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let clicks = self.clicks.clone();
+        let scrolls = self.scrolls.clone();
+        div()
+            .id("underneath")
+            .size_full()
+            .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+            .on_scroll(move |_, _, _| scrolls.set(scrolls.get() + 1))
+            .test_support()
+    }
+}
+#[gpui_kit::test]
+fn toasts_pass_pointer_events_through_except_their_buttons(cx: &mut TestAppContext) {
+    cx.update(init);
+    let clicks = Rc::new(Cell::new(0));
+    let scrolls = Rc::new(Cell::new(0));
+    let handle = cx
+        .update(|cx| {
+            let (clicks, scrolls) = (clicks.clone(), scrolls.clone());
+            cx.open_window(WindowOptions::default(), move |window, cx| {
+                let view = cx.new(|_| Underneath { clicks, scrolls });
+                root(view, window, cx)
+            })
+        })
+        .expect("window");
+    cx.update_window(handle.into(), |_, window, cx| {
+        let toast = Toast::new(ToastId(1), "Saved")
+            .severity(guiraffe_core::Severity::Error)
+            .action(
+                "Undo",
+                "nowhere",
+                guiraffe_core::protocol::Action {
+                    name: guiraffe_core::protocol::names::ACTIVATE.into(),
+                    payload: guiraffe_core::widget_value::Value::Null,
+                },
+            );
+        OverlayHost::notify(window, cx, toast).expect("toast");
+        window.render_frame(cx);
+    })
+    .expect("show");
+    cx.run_until_parked();
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_millis(500));
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        // The card announces its severity.
+        let card = window.find(("guiraffe-toast", 1_u64));
+        assert_eq!(card.role(), Some(gpui_kit::Role::Alert));
+        assert_eq!(card.label(), Some("Error: Saved"));
+        // A click and a wheel on the card body reach the UI underneath.
+        window.click(("guiraffe-toast", 1_u64), cx);
+        window.scroll(
+            ("guiraffe-toast", 1_u64),
+            ScrollDelta::Pixels(point(px(0.), px(-20.))),
+            cx,
+        );
+        assert_eq!(clicks.get(), 1);
+        assert!(scrolls.get() >= 1);
+        // Hovering still pauses the countdown, without occluding.
+        window.hover(("guiraffe-toast", 1_u64), cx);
+        let host = OverlayHost::entity(window, cx).expect("host");
+        assert!(host.read(cx).toasts().visible()[0].paused);
+        // Over the card's own button the countdown stays paused, and the button keeps the click.
+        window.hover(("guiraffe-toast-action", 1_u64), cx);
+        assert!(host.read(cx).toasts().visible()[0].paused);
+        window.click(("guiraffe-toast-action", 1_u64), cx);
+        assert_eq!(clicks.get(), 1);
+    })
+    .expect("window");
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        let host = OverlayHost::entity(window, cx).expect("host");
+        assert!(host.read(cx).toasts().visible().is_empty());
+    })
+    .expect("window");
 }

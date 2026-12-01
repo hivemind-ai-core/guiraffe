@@ -23,7 +23,7 @@ use guiraffe_tray::{
 };
 use guiraffe_windows::{
     OpenMode, QuitPolicy, WindowConfig, WindowKey, WindowManager,
-    notify::{NotificationKind, NotificationWindows, WindowNotification},
+    notify::{NotificationWindows, WindowNotification},
 };
 
 struct Main {
@@ -58,7 +58,7 @@ fn window_notifications(cx: &mut App) {
     service.show(
         WindowNotification::new("Update ready")
             .body("Restart to finish installing.")
-            .kind(NotificationKind::Success)
+            .severity(guiraffe_core::Severity::Success)
             .action("later", "Later")
             .primary_action("restart", "Restart")
             .timeout(Some(Duration::from_secs(12))),
@@ -85,7 +85,7 @@ fn window_notifications(cx: &mut App) {
             .body("report-2026.pdf")
             .progress(step as f32 / 10.0);
             let card = if done {
-                card.kind(NotificationKind::Success)
+                card.severity(guiraffe_core::Severity::Success)
                     .primary_action("open", "Open")
             } else {
                 card.sticky()

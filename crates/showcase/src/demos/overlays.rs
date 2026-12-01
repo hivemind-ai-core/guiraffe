@@ -158,13 +158,16 @@ fn host_preview(
             let n = p.state.toasts.get() + 1;
             p.state.toasts.set(n);
             let _ = OverlayHost::toast_limit(window, cx, limit);
-            let mut toast = Toast::new(ToastId(n), format!("Draft #{n} saved"));
+            // Each press cycles the severity: neutral, info, success, warning, error.
+            let severity =
+                guiraffe_core::Severity::ALL[n as usize % guiraffe_core::Severity::ALL.len()];
+            let mut toast = Toast::new(ToastId(n), format!("Draft #{n} saved")).severity(severity);
             toast.position = position;
             toast.auto_close = auto_close;
             let _ = OverlayHost::notify(window, cx, toast);
             EventLog::log(
                 &p.state.log,
-                format!("notify ToastId({n}) at {position:?}"),
+                format!("notify ToastId({n}) {severity:?} at {position:?}"),
                 cx,
             );
         }));

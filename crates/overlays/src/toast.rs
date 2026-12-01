@@ -1,4 +1,5 @@
 //! Deterministic toast admission and timekeeping; queued toasts start their clock on promotion.
+use guiraffe_core::Severity;
 use std::{collections::VecDeque, time::Duration};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ToastId(pub u64);
@@ -27,6 +28,8 @@ pub struct Toast {
     pub id: ToastId,
     pub message: String,
     pub position: ToastPosition,
+    /// Sets the icon, the accent and the accessible role (`alert` for warnings and errors).
+    pub severity: Severity,
     pub auto_close: Option<Duration>,
     pub elapsed: Duration,
     pub paused: bool,
@@ -48,11 +51,16 @@ impl Toast {
             id,
             message: message.into(),
             position: Default::default(),
+            severity: Severity::Neutral,
             auto_close: Some(Duration::from_secs(5)),
             elapsed: Duration::ZERO,
             paused: false,
             action: None,
         }
+    }
+    pub fn severity(mut self, severity: Severity) -> Self {
+        self.severity = severity;
+        self
     }
     /// Add an action button, for example Undo on a "Deleted 3 rows" toast.
     pub fn action(

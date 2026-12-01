@@ -11,7 +11,7 @@ use gpui_kit::{
     div, px,
 };
 use guiraffe_core::{
-    Size,
+    Severity, Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
@@ -450,6 +450,13 @@ fn sync_tray(
         };
         let mut toast = Toast::new(native, field("message").as_str().unwrap_or_default());
         toast.position = position(field("position"));
+        toast.severity = match field("severity").as_str() {
+            Some("info") => Severity::Info,
+            Some("success") => Severity::Success,
+            Some("warning") => Severity::Warning,
+            Some("error") => Severity::Error,
+            _ => Severity::Neutral,
+        };
         if field("persistent").as_bool() == Some(true) {
             toast.auto_close = None;
         } else if let Some(duration) = field("durationMs").as_f64() {
