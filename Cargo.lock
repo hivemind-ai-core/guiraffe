@@ -3550,8 +3550,10 @@ dependencies = [
 name = "guiraffe-components"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "gpui-kit",
  "guiraffe-core",
+ "guiraffe-geometry",
  "guiraffe-layout",
  "guiraffe-motion",
  "guiraffe-state",

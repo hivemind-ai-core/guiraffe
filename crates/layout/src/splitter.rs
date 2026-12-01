@@ -13,6 +13,7 @@ use gpui_kit::{
 };
 
 use crate::gpui::IntoElement;
+use guiraffe_core::Orientation;
 
 /// The sizes of a splitter's panes, ready to be stored and restored.
 ///
@@ -394,16 +395,6 @@ fn load_sizes(key: &str, cx: &App) -> Option<SplitterSizes> {
     layout_store(cx)?.splitter_sizes(key)
 }
 
-/// Which way a [`Splitter`] divides its panes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum SplitterAxis {
-    /// The panes sit side by side.
-    #[default]
-    Horizontal,
-    /// The panes sit one above the other.
-    Vertical,
-}
-
 /// Panes with a divider the user can drag.
 ///
 /// The splitter is a control: the pane sizes live in a [`SplitterState`] the
@@ -426,7 +417,7 @@ pub enum SplitterAxis {
 pub struct Splitter {
     id: ElementId,
     state: Entity<SplitterState>,
-    axis: SplitterAxis,
+    orientation: Orientation,
     panes: Vec<AnyElement>,
     fixed_pane: Option<usize>,
     sizes: Vec<Option<Pixels>>,
@@ -448,7 +439,7 @@ impl Splitter {
         Self {
             id: ElementId::View(state.entity_id()),
             state: state.clone(),
-            axis: SplitterAxis::Horizontal,
+            orientation: Orientation::Horizontal,
             panes: Vec::new(),
             fixed_pane: None,
             sizes: Vec::new(),
@@ -463,8 +454,8 @@ impl Splitter {
     }
 
     /// Which way the panes are divided.
-    pub fn axis(mut self, axis: SplitterAxis) -> Self {
-        self.axis = axis;
+    pub fn orientation(mut self, orientation: Orientation) -> Self {
+        self.orientation = orientation;
         self
     }
 
@@ -539,13 +530,13 @@ impl Splitter {
     /// visible.
     ///
     /// ```
-    /// use guiraffe_layout::{Splitter, SplitterAxis};
+    /// use guiraffe_layout::{Splitter, Orientation};
     /// use gpui_kit::px;
     ///
     /// # fn build(state: &gpui_kit::Entity<guiraffe_layout::SplitterState>) {
     /// // The editor keeps 250px; the mixer below it gives way first.
     /// let splitter = Splitter::new(state)
-    ///     .axis(SplitterAxis::Vertical)
+    ///     .orientation(Orientation::Vertical)
     ///     .first("editor")
     ///     .second("mixer")
     ///     .pane_min_size(0, px(250.))
@@ -639,9 +630,9 @@ impl gpui_kit::Styled for Splitter {
 
 impl RenderOnce for Splitter {
     fn render(self, _: &mut Window, cx: &mut App) -> impl gpui_kit::IntoElement {
-        let mut group = match self.axis {
-            SplitterAxis::Horizontal => h_resizable(self.id.clone()),
-            SplitterAxis::Vertical => v_resizable(self.id.clone()),
+        let mut group = match self.orientation {
+            Orientation::Horizontal => h_resizable(self.id.clone()),
+            Orientation::Vertical => v_resizable(self.id.clone()),
         };
 
         let group_state = self.state.read(cx).group().clone();
@@ -738,7 +729,7 @@ impl RenderOnce for Splitter {
 #[cfg(test)]
 mod tests {
     use super::{
-        LayoutPersist, LayoutStore, MemoryPersist, Splitter, SplitterAxis, SplitterSizes,
+        LayoutPersist, LayoutStore, MemoryPersist, Orientation, Splitter, SplitterSizes,
         SplitterState, size_range,
     };
     use gpui_kit::{Pixels, px};
@@ -810,7 +801,7 @@ mod tests {
         let cx = gpui_kit::TestAppContext::single();
         let state = cx.update(SplitterState::new);
         let splitter = Splitter::new(&state);
-        assert_eq!(splitter.axis, SplitterAxis::Horizontal);
+        assert_eq!(splitter.orientation, Orientation::Horizontal);
         assert!(splitter.panes.is_empty());
         assert!(splitter.min_size > px(0.));
         assert_eq!(
@@ -821,12 +812,14 @@ mod tests {
     }
 
     #[test]
-    fn the_axis_can_be_changed() {
+    fn the_orientation_can_be_changed() {
         let cx = gpui_kit::TestAppContext::single();
         let state = cx.update(SplitterState::new);
         assert_eq!(
-            Splitter::new(&state).axis(SplitterAxis::Vertical).axis,
-            SplitterAxis::Vertical
+            Splitter::new(&state)
+                .orientation(Orientation::Vertical)
+                .orientation,
+            Orientation::Vertical
         );
     }
 

@@ -2227,7 +2227,7 @@ fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
     use guiraffe_commands::{CommandScope, Commands, Menu};
     use guiraffe_components::{ActionIcon, ProgressRail, ProgressRailStyle, RailItem, ThemeIcon};
     use guiraffe_core::{ColorName, Size, Variant};
-    use guiraffe_layout::{Splitter, SplitterAxis, SplitterState};
+    use guiraffe_layout::{Orientation, Splitter, SplitterState};
     use guiraffe_ui::ui;
 
     fn example(commands: &Commands, state: &Entity<SplitterState>) -> impl IntoElement {
@@ -2246,7 +2246,7 @@ fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
             }
         };
         let split = Splitter::new(state)
-            .axis(SplitterAxis::Vertical)
+            .orientation(Orientation::Vertical)
             .first_size(px(120.))
             .first(menu)
             .second(controls);

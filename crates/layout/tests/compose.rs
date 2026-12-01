@@ -7,9 +7,7 @@ use gpui_kit::{
     App, Bounds, Context, Entity, Hsla, MouseButton, Pixels, Render, TestAppContext,
     VisualTestContext, Window, div, fill, point, px, size, uniform_list,
 };
-use guiraffe_layout::{
-    Decorate, Fused, PaintView, Painter, ScrollArea, paint_view, region,
-};
+use guiraffe_layout::{Decorate, Fused, PaintView, Painter, ScrollArea, paint_view, region};
 use guiraffe_test::render::RenderCounter;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -35,9 +33,24 @@ fn leaf(cx: &mut App) -> (Entity<Leaf>, RenderCounter) {
     (cx.new(|_| Leaf { renders, tint: 0.5 }), counter)
 }
 
-/// Whether a painted quad is `w` by `h` (the test window's scale is 1).
-fn sized(q: &gpui_kit::Quad, w: f32, h: f32) -> bool {
-    q.bounds.size.width.0 == w && q.bounds.size.height.0 == h
+/// The painted quads' bounds, in logical pixels.
+fn quad_bounds(cx: &mut VisualTestContext) -> Vec<Bounds<f32>> {
+    cx.update(|window, _| {
+        let scale = window.scale_factor();
+        window
+            .painted_quads()
+            .iter()
+            .map(|q| {
+                Bounds::new(
+                    point(q.bounds.origin.x.0 / scale, q.bounds.origin.y.0 / scale),
+                    size(
+                        q.bounds.size.width.0 / scale,
+                        q.bounds.size.height.0 / scale,
+                    ),
+                )
+            })
+            .collect()
+    })
 }
 
 fn frame(cx: &mut VisualTestContext) {
@@ -70,7 +83,10 @@ fn assert_frame_is_full_redraw(cx: &mut VisualTestContext) {
         window.draw(cx).clear(cx);
         quads
     });
-    assert_eq!(spliced, full, "the spliced frame is what a full redraw draws");
+    assert_eq!(
+        spliced, full,
+        "the spliced frame is what a full redraw draws"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -96,14 +112,20 @@ impl Render for RegionHost {
             Place::Stack => div()
                 .flex()
                 .flex_col()
-                .children(self.regions.iter().map(|r| region(r).w(px(100.)).h(px(20.))))
+                .children(
+                    self.regions
+                        .iter()
+                        .map(|r| region(r).w(px(100.)).h(px(20.))),
+                )
                 .into_any_element(),
             Place::Scroll => div()
                 .size(px(200.))
                 .child(
-                    ScrollArea::new("scroll")
-                        .size_full()
-                        .children(self.regions.iter().map(|r| region(r).w(px(100.)).h(px(20.)))),
+                    ScrollArea::new("scroll").size_full().children(
+                        self.regions
+                            .iter()
+                            .map(|r| region(r).w(px(100.)).h(px(20.))),
+                    ),
                 )
                 .into_any_element(),
             Place::List => {
@@ -274,7 +296,7 @@ impl Render for Bank {
 struct Rows {
     renders: RenderCounter,
     fused: Fused,
-    order: Vec<usize>,
+    order: Vec<guiraffe_layout::FusedKey>,
     bank: Entity<Bank>,
 }
 
@@ -285,21 +307,24 @@ impl Render for Rows {
         div()
             .relative()
             .size(px(200.))
-            .child(div().flex().flex_col().children(self.order.iter().map(|&i| {
+            .child(
                 div()
-                    .h(px(20.))
                     .flex()
-                    .child(div().w(px(30.)))
-                    .child(self.fused.cell(i).w(px(8.)).h(px(16.)))
-            })))
+                    .flex_col()
+                    .children(self.order.iter().map(|&i| {
+                        div()
+                            .h(px(20.))
+                            .flex()
+                            .child(div().w(px(30.)))
+                            .child(self.fused.cell(i).w(px(8.)).h(px(16.)))
+                    })),
+            )
             .child(region(&self.bank).absolute().size_full())
     }
 }
 
 #[gpui_kit::test]
-fn a_fused_view_paints_every_item_at_its_cell_without_rendering_the_rows(
-    cx: &mut TestAppContext,
-) {
+fn a_fused_view_paints_every_item_at_its_cell_without_rendering_the_rows(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let fused = Fused::new(3);
     let bank_renders = RenderCounter::new();
@@ -332,13 +357,10 @@ fn a_fused_view_paints_every_item_at_its_cell_without_rendering_the_rows(
         Some(px(20.))
     );
     let quads = |cx: &mut VisualTestContext| {
-        cx.update(|window, _| {
-            window
-                .painted_quads()
-                .iter()
-                .filter(|q| sized(q, 8., 16.))
-                .count()
-        })
+        quad_bounds(cx)
+            .iter()
+            .filter(|b| b.size == size(8., 16.))
+            .count()
     };
     assert_eq!(quads(cx), 3, "one quad per item");
 
@@ -399,7 +421,9 @@ impl Render for Decorated {
                 .id("content")
                 .w(px(100.))
                 .h(px(40.))
-                .on_mouse_down(MouseButton::Left, move |_, _, _| clicks.set(clicks.get() + 1))
+                .on_mouse_down(MouseButton::Left, move |_, _, _| {
+                    clicks.set(clicks.get() + 1)
+                })
                 .with_underlay(div().size_full().bg(Hsla::blue()))
                 .with_overlay(
                     div()
@@ -417,9 +441,7 @@ impl Render for Decorated {
 }
 
 #[gpui_kit::test]
-fn an_overlay_fills_its_element_passes_input_through_and_redraws_alone(
-    cx: &mut TestAppContext,
-) {
+fn an_overlay_fills_its_element_passes_input_through_and_redraws_alone(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (overlay, overlay_renders) = cx.update(leaf);
     let clicks = Rc::new(Cell::new(0));
@@ -432,16 +454,15 @@ fn an_overlay_fills_its_element_passes_input_through_and_redraws_alone(
     });
     frame(cx);
     // The underlay fills the element's bounds.
-    let filled = cx.update(|window, _| {
-        window
-            .painted_quads()
-            .iter()
-            .any(|q| sized(q, 100., 40.) && q.bounds.origin.x.0 == 10. && q.bounds.origin.y.0 == 10.)
-    });
+    let filled = quad_bounds(cx).contains(&Bounds::new(point(10., 10.), size(100., 40.)));
     assert!(filled, "the underlay is drawn at the element's bounds");
 
     cx.simulate_click(point(px(50.), px(30.)), gpui_kit::Modifiers::none());
-    assert_eq!((clicks.get(), overlay_clicks.get()), (1, 0), "the overlay passes input");
+    assert_eq!(
+        (clicks.get(), overlay_clicks.get()),
+        (1, 0),
+        "the overlay passes input"
+    );
 
     // The overlay's region redraws alone.
     let before = overlay_renders.get();
@@ -459,5 +480,9 @@ fn an_overlay_fills_its_element_passes_input_through_and_redraws_alone(
     });
     frame(cx);
     cx.simulate_click(point(px(50.), px(30.)), gpui_kit::Modifiers::none());
-    assert_eq!((clicks.get(), overlay_clicks.get()), (1, 1), "the overlay takes input");
+    assert_eq!(
+        (clicks.get(), overlay_clicks.get()),
+        (1, 1),
+        "the overlay takes input"
+    );
 }

@@ -8,9 +8,8 @@
 //! Render-count gates are in `crates/layout/tests/compose.rs`.
 
 use gpui_kit::{
-    App, AppContext, Bounds, Context, Entity, HeadlessAppContext, Hsla, IntoElement,
-    ParentElement, Pixels, Render, Styled, Task, Window, WindowHandle, div, fill, px, size,
-    uniform_list,
+    App, AppContext, Bounds, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement,
+    Pixels, Render, Styled, Task, Window, WindowHandle, div, fill, px, size, uniform_list,
 };
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_layout::{Decorate, Fused, PaintView, Painter, paint_view, region};
@@ -79,7 +78,9 @@ impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let frame = div().w(px(200.)).h(px(100.));
         match self.shape {
-            Shape::Alone => frame.child(region(&self.target).size_full()).into_any_element(),
+            Shape::Alone => frame
+                .child(region(&self.target).size_full())
+                .into_any_element(),
             Shape::ListRow => {
                 let mut rows = self.others.clone();
                 rows.insert(1, self.target.clone());
@@ -139,6 +140,7 @@ fn region_notify(app: &mut HeadlessAppContext, shape: Shape) -> u64 {
 fn a_region_in_a_list_row_or_an_overlay_notifies_for_no_more_than_alone() {
     let mut app = app();
     let alone = region_notify(&mut app, Shape::Alone);
+    assert!(alone > 0, "a notify draws a frame");
     for shape in [Shape::ListRow, Shape::Overlay] {
         let placed = region_notify(&mut app, shape);
         let name = match shape {
@@ -223,12 +225,9 @@ impl Render for Strips {
         div()
             .relative()
             .size_full()
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .children((0..self.fused.len()).map(|i| self.fused.cell(i).w(px(4.)).h(px(20.)))),
-            )
+            .child(div().flex().flex_wrap().children(
+                (0..self.fused.len() as u64).map(|i| self.fused.cell(i).w(px(4.)).h(px(20.))),
+            ))
             .child(region(&self.bank).absolute().size_full())
     }
 }
@@ -258,5 +257,60 @@ fn a_fused_change_costs_the_same_for_4_items_as_for_64() {
     let mut app = app();
     let few = fused_change(&mut app, 4);
     let many = fused_change(&mut app, 64);
-    assert!(many <= few, "fused change: 64 items {many} allocations, 4 items {few}");
+    assert!(few > 0, "a change draws a frame");
+    assert!(
+        many <= few,
+        "fused change: 64 items {many} allocations, 4 items {few}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// A MeterBank resized in place: a steady-state fed frame costs what it did.
+
+struct MeterRoot {
+    bank: Entity<guiraffe_components::MeterBank>,
+}
+
+impl Render for MeterRoot {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().child(region(&self.bank).w(px(1600.)).h(px(120.)))
+    }
+}
+
+fn fed_frame(app: &mut HeadlessAppContext, bank: &Entity<guiraffe_components::MeterBank>) -> u64 {
+    let feeds = app.update(|cx| guiraffe_components::MeterBank::feeds(bank, cx));
+    median(app, |step, cx| {
+        let level = -30. + step as f32;
+        for feed in &feeds {
+            feed.set_stereo(
+                guiraffe_components::Level::new(level, level - 6.),
+                guiraffe_components::Level::new(level, level - 6.),
+            );
+            feed.publish(cx);
+        }
+    })
+}
+
+#[test]
+fn a_resized_meter_bank_costs_the_same_per_fed_frame() {
+    let mut app = app();
+    app.update(guiraffe_components::init);
+    let options = guiraffe_components::MeterOptions {
+        ticks: Vec::new(),
+        ..guiraffe_components::MeterOptions::stereo()
+    };
+    let bank = app.update(|cx| guiraffe_components::MeterBank::keyed(0..64, options, cx));
+    let b = bank.clone();
+    let _window = open(&mut app, move |_, cx| cx.new(|_| MeterRoot { bank: b }));
+    let before = fed_frame(&mut app, &bank);
+    // 64 -> 65 -> 64 other keys: the same size, survivors and new meters mixed.
+    app.update(|cx| bank.update(cx, |bank, cx| bank.set_cells(0..65, cx)));
+    app.run_until_parked();
+    app.update(|cx| bank.update(cx, |bank, cx| bank.set_cells(32..96, cx)));
+    app.run_until_parked();
+    let after = fed_frame(&mut app, &bank);
+    assert!(
+        after <= before,
+        "fed frame after resizing: {after} allocations, before: {before}"
+    );
 }

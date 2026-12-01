@@ -5,8 +5,8 @@ use std::rc::Rc;
 use gpui_kit::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, ExternalPaths, FocusHandle, Focusable,
     IntoElement, KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels,
-    Render, RenderOnce, Role, SharedString, Styled, Subscription, TestSupportExt, Window, actions,
-    canvas,
+    Point, Render, RenderOnce, Role, SharedString, Styled, Subscription, TestSupportExt, Window,
+    actions, canvas,
     component::input::{Input, InputEvent, InputState},
     div,
     prelude::*,
@@ -14,8 +14,8 @@ use gpui_kit::{
 };
 use guiraffe_components::{Pill, Text};
 use guiraffe_core::{
-    A11yDisabledExt, ColorName, GuiraffeTheme, Press, PressableExt, Size, StateKind, StyleContext,
-    Variant, focus_ring, keyed_focus, ring_visible,
+    A11yDisabledExt, ColorName, GuiraffeTheme, Orientation, Press, PressableExt, Size, StateKind,
+    StyleContext, Variant, focus_ring, keyed_focus, ring_visible,
 };
 
 use crate::logic::{
@@ -52,6 +52,7 @@ pub struct ChipGroup {
     color: Option<ColorName>,
     disabled: bool,
     focusable: Option<bool>,
+    orientation: Orientation,
 }
 
 impl EventEmitter<ChipEvent> for ChipGroup {}
@@ -78,7 +79,13 @@ impl ChipGroup {
             color: None,
             disabled: false,
             focusable: None,
+            orientation: Orientation::Horizontal,
         })
+    }
+    /// A horizontal group wraps its chips into rows; a vertical one stacks them in a column.
+    pub fn set_orientation(&mut self, orientation: Orientation, cx: &mut Context<Self>) {
+        self.orientation = orientation;
+        cx.notify();
     }
     pub fn set_disabled(&mut self, v: bool, cx: &mut Context<Self>) {
         self.disabled = v;
@@ -167,7 +174,13 @@ impl Render for ChipGroup {
             .id("chips")
             .role(Role::Group)
             .flex()
-            .flex_wrap()
+            .map(|d| {
+                if self.orientation.is_vertical() {
+                    d.flex_col().items_start()
+                } else {
+                    d.flex_wrap()
+                }
+            })
             .gap(px((size.spacing() / 2.0).round()))
             .children(chips)
     }
@@ -353,6 +366,7 @@ pub struct RangeSlider {
     disabled: bool,
     focusable: Option<bool>,
     label: SharedString,
+    orientation: Orientation,
 }
 
 impl EventEmitter<RangeEvent> for RangeSlider {}
@@ -364,6 +378,7 @@ impl Focusable for RangeSlider {
 }
 
 const RANGE_CONTEXT: &str = "GrRangeSlider";
+const RANGE_CONTEXT_V: &str = "GrRangeSliderV";
 
 pub fn init(cx: &mut App) {
     document::register(cx);
@@ -374,6 +389,12 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("shift-right", HighUp, Some(RANGE_CONTEXT)),
         KeyBinding::new("home", LowMin, Some(RANGE_CONTEXT)),
         KeyBinding::new("end", HighMax, Some(RANGE_CONTEXT)),
+        KeyBinding::new("down", LowDown, Some(RANGE_CONTEXT_V)),
+        KeyBinding::new("up", LowUp, Some(RANGE_CONTEXT_V)),
+        KeyBinding::new("shift-down", HighDown, Some(RANGE_CONTEXT_V)),
+        KeyBinding::new("shift-up", HighUp, Some(RANGE_CONTEXT_V)),
+        KeyBinding::new("home", LowMin, Some(RANGE_CONTEXT_V)),
+        KeyBinding::new("end", HighMax, Some(RANGE_CONTEXT_V)),
     ]);
 }
 
@@ -395,6 +416,7 @@ impl RangeSlider {
             disabled: false,
             focusable: None,
             label: "Range".into(),
+            orientation: Orientation::Horizontal,
         })
     }
     /// Disabled: no dragging or keys, disabled tokens, `not-allowed` cursor.
@@ -407,6 +429,12 @@ impl RangeSlider {
     }
     pub fn set_focusable(&mut self, v: Option<bool>, cx: &mut Context<Self>) {
         self.focusable = v;
+        cx.notify();
+    }
+    /// A vertical slider runs bottom (min) to top (max), fills its parent's height, and
+    /// takes Up/Down (Shift for the high thumb) instead of Left/Right.
+    pub fn set_orientation(&mut self, orientation: Orientation, cx: &mut Context<Self>) {
+        self.orientation = orientation;
         cx.notify();
     }
     /// Accessible name (default "Range").
@@ -424,14 +452,14 @@ impl RangeSlider {
             cx.notify();
         }
     }
-    fn value_at_x(&self, x: Pixels) -> f32 {
+    fn value_at(&self, p: Point<Pixels>) -> f32 {
         let b = self.track.get();
-        let w = f32::from(b.size.width);
-        if w <= 0.0 {
-            return self.range.low;
-        }
-        self.range
-            .value_at((f32::from(x) - f32::from(b.origin.x)) / w)
+        let t = if self.orientation.is_vertical() {
+            Range2::track_fraction(true, p.y.into(), b.origin.y.into(), b.size.height.into())
+        } else {
+            Range2::track_fraction(false, p.x.into(), b.origin.x.into(), b.size.width.into())
+        };
+        self.range.value_at(t)
     }
     fn step(&mut self, thumb: Thumb, dir: f32, cx: &mut Context<Self>) {
         if self.disabled {
@@ -470,12 +498,21 @@ impl Render for RangeSlider {
         let ring_on = !disabled && ring_visible(&self.focus, window);
         let tab = !disabled && guiraffe_core::tab_stop(self.focusable);
         let r = self.range;
+        let vertical = self.orientation.is_vertical();
         let thumb_el = |frac: f32| {
             div()
                 .absolute()
-                .top(px(-(thumb - 4.0) / 2.0))
-                .left(gpui_kit::relative(frac))
-                .ml(px(-thumb / 2.0))
+                .map(|d| {
+                    if vertical {
+                        d.left(px(-(thumb - 4.0) / 2.0))
+                            .bottom(gpui_kit::relative(frac))
+                            .mb(px(-thumb / 2.0))
+                    } else {
+                        d.top(px(-(thumb - 4.0) / 2.0))
+                            .left(gpui_kit::relative(frac))
+                            .ml(px(-thumb / 2.0))
+                    }
+                })
                 .size(px(thumb))
                 .rounded_full()
                 .bg(fill)
@@ -494,7 +531,16 @@ impl Render for RangeSlider {
             .aria_numeric_value_step(f64::from(r.step))
             .aria_value(self.aria_value.clone())
             .track_focus(&self.focus.clone().tab_stop(tab))
-            .key_context(RANGE_CONTEXT)
+            .aria_orientation(if vertical {
+                gpui_kit::Orientation::Vertical
+            } else {
+                gpui_kit::Orientation::Horizontal
+            })
+            .key_context(if vertical {
+                RANGE_CONTEXT_V
+            } else {
+                RANGE_CONTEXT
+            })
             .on_action(cx.listener(|this, _: &LowDown, _, cx| this.step(Thumb::Low, -1.0, cx)))
             .on_action(cx.listener(|this, _: &LowUp, _, cx| this.step(Thumb::Low, 1.0, cx)))
             .on_action(cx.listener(|this, _: &HighDown, _, cx| this.step(Thumb::High, -1.0, cx)))
@@ -509,8 +555,13 @@ impl Render for RangeSlider {
                     this.set(Thumb::High, this.range.max, cx)
                 }
             }))
-            .py(px(thumb / 2.0))
-            .w_full()
+            .map(|el| {
+                if vertical {
+                    el.px(px(thumb / 2.0)).h_full().flex()
+                } else {
+                    el.py(px(thumb / 2.0)).w_full()
+                }
+            })
             .rounded(px(4.))
             .map(|el| {
                 if disabled {
@@ -527,7 +578,7 @@ impl Render for RangeSlider {
                     if this.disabled {
                         return;
                     }
-                    let v = this.value_at_x(e.position.x);
+                    let v = this.value_at(e.position);
                     let thumb = this.range.nearest(v);
                     this.dragging = Some(thumb);
                     this.set(thumb, v, cx);
@@ -535,7 +586,7 @@ impl Render for RangeSlider {
             )
             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
                 if let (Some(thumb), Some(MouseButton::Left)) = (this.dragging, e.pressed_button) {
-                    let v = this.value_at_x(e.position.x);
+                    let v = this.value_at(e.position);
                     this.set(thumb, v, cx);
                 }
             }))
@@ -546,7 +597,7 @@ impl Render for RangeSlider {
             .child(
                 div()
                     .relative()
-                    .h(px(4.))
+                    .map(|d| if vertical { d.w(px(4.)) } else { d.h(px(4.)) })
                     .rounded_full()
                     .bg(if disabled { off.background } else { s.track }.to_hsla())
                     .child(
@@ -557,9 +608,17 @@ impl Render for RangeSlider {
                     .child(
                         div()
                             .absolute()
-                            .h_full()
-                            .left(gpui_kit::relative(lo))
-                            .w(gpui_kit::relative(hi - lo))
+                            .map(|d| {
+                                if vertical {
+                                    d.w_full()
+                                        .bottom(gpui_kit::relative(lo))
+                                        .h(gpui_kit::relative(hi - lo))
+                                } else {
+                                    d.h_full()
+                                        .left(gpui_kit::relative(lo))
+                                        .w(gpui_kit::relative(hi - lo))
+                                }
+                            })
                             .rounded_full()
                             .bg(fill),
                     )
