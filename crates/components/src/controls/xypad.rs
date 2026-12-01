@@ -191,6 +191,7 @@ pub struct XyPadBuilder {
     disabled: bool,
     path: Option<SharedString>,
     axis_paths: (Option<SharedString>, Option<SharedString>),
+    derived_axes: bool,
     name: Option<SharedString>,
     size: (f32, f32),
     grid: Option<XyGrid>,
@@ -210,6 +211,7 @@ impl Default for XyPadBuilder {
             disabled: false,
             path: None,
             axis_paths: (None, None),
+            derived_axes: true,
             name: None,
             size: (160.0, 160.0),
             grid: None,
@@ -260,7 +262,10 @@ impl XyPadBuilder {
         self
     }
     /// Register on the window's action bus under this inspect path. The axes register at
-    /// `<path>/x` and `<path>/y` unless [`XyPadBuilder::axis_paths`] names them.
+    /// `<path>/x` and `<path>/y` unless [`XyPadBuilder::axis_paths`] names them (or
+    /// [`XyPadBuilder::derived_axes`] turns them off). Every registration ends when the pad
+    /// is dropped, so a rebuilt pad registers the same paths again;
+    /// `ActionBus::release(&pad, cx)` ends them sooner.
     pub fn path(mut self, path: impl Into<SharedString>) -> Self {
         self.path = Some(path.into());
         self
@@ -273,6 +278,13 @@ impl XyPadBuilder {
         y: Option<impl Into<SharedString>>,
     ) -> Self {
         self.axis_paths = (x.map(Into::into), y.map(Into::into));
+        self
+    }
+    /// Whether a pad with a [`XyPadBuilder::path`] registers `<path>/x` and `<path>/y` axis
+    /// controls (the default). `false` registers the pad alone, for hosts that bind it as a
+    /// whole; paths named by [`XyPadBuilder::axis_paths`] still register.
+    pub fn derived_axes(mut self, derived: bool) -> Self {
+        self.derived_axes = derived;
         self
     }
     /// Element id. Without it, the path (if any) names the element; with both, this wins.
@@ -317,13 +329,14 @@ impl XyPadBuilder {
         self.build_with(None, cx)
     }
     fn build_with(self, mut window: Option<&mut Window>, cx: &mut App) -> Entity<XyPadControl> {
+        let derived = self.path.as_ref().filter(|_| self.derived_axes);
         let x_path = self.axis_paths.0.clone().or_else(|| {
-            self.path
+            derived
                 .as_ref()
                 .map(|p| SharedString::from(format!("{p}/x")))
         });
         let y_path = self.axis_paths.1.clone().or_else(|| {
-            self.path
+            derived
                 .as_ref()
                 .map(|p| SharedString::from(format!("{p}/y")))
         });
@@ -370,10 +383,16 @@ impl XyPadBuilder {
                 axis,
             });
             let id = match window.as_deref_mut() {
-                Some(window) => {
-                    ActionBus::register(&path, &control, "xy-axis", AXIS_CAPABILITIES, window, cx)
-                }
-                None => ActionBus::reserve(&path, &control, cx),
+                Some(window) => ActionBus::register_child(
+                    &path,
+                    &control,
+                    &pad,
+                    "xy-axis",
+                    AXIS_CAPABILITIES,
+                    window,
+                    cx,
+                ),
+                None => ActionBus::reserve_child(&path, &control, &pad, cx),
             };
             axes.push(AxisEntry {
                 axis,
