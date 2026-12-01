@@ -50,7 +50,7 @@ gpui-fast replayed the surrounding view whole. The element tracks its own origin
 ### guiraffe-components
 
 ```rust
-// No viewport type of its own: the canvas consumes `guiraffe_geometry::axis::ViewTransform`
+// No viewport type of its own: the canvas consumes `guiraffe_geometry::ViewTransform`
 // (viewport-axes.md). World coordinates are f64 (`WorldPoint`, `WorldRect`, geometry crate);
 // they become f32 pixels only at paint time, after subtracting the transform's origin.
 
