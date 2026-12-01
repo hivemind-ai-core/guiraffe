@@ -1,5 +1,14 @@
 # Virtualised containers and scrollers (#242)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+| Item | Status |
+|---|---|
+| `tracks_model::RowLayout` (replaced) | EXISTS |
+| `Extents`, `Scroll`, `ScrollSync`, `VirtualList`, `VirtualGrid`, `Overview` | PLANNED |
+
+`Extents` sizes are layout pixels (f32), not world coordinates; a virtual list lays out
+elements. World-coordinate content inside a lane uses `ViewTransform`.
+
 Status: **planned**. Part of [building blocks](../building-blocks.md).
 
 ## 1. Problem

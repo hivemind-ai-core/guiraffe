@@ -1,5 +1,12 @@
 # Snap policy with time-signature maps (#247)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+
+| Item | Status |
+|---|---|
+| `Snap`, `Snap2`, `Grid`, `Feel`, `MeterMap`, `FixedMeter`, `SnapTargets`, `Snapped` | PLANNED |
+| `axis::snap`, `CurveSnap`, `SnapBypass`, `WaveformSnap` (replaced) | EXISTS |
+
 Status: **planned**. Part of [building blocks](../building-blocks.md).
 
 ## 1. Problem
@@ -72,7 +79,7 @@ pub enum SnapSource { None, Grid, Target, Bypassed }
 impl Snap {
     /// Snap `t` (world units). `px_per_unit` turns `radius_px` into world units.
     pub fn snap(&self, t: f64, meter: &dyn MeterMap, targets: &SnapTargets,
-                px_per_unit: f64, mods: Mods) -> Snapped;
+                px_per_unit: f64, modifiers: &Modifiers) -> Snapped;
     /// The grid step at `t` (for drawing grid lines, new-note length, nudge size).
     pub fn step_at(&self, t: f64, meter: &dyn MeterMap) -> Option<f64>;
     /// Grid lines in `range` into `out`, with the level (bar, beat, sub) for styling.
@@ -87,8 +94,8 @@ Value snapping uses `Grid::Every(step)` on the value axis, in value units (not p
 coordinates), as `CurveSnapGrid` does today. Integer domains (pitch, key, velocity) use
 `Every(1.0)` with `Always`.
 
-`Modifier` is the shared GPUI-free modifier type from [selection](selection.md); the gesture
-block supplies the live `Mods` on every `Drag` update (`Drag::modifiers`, `blk-gesture`
+`Modifier`/`Modifiers` are the one GPUI-free modifiers type in `guiraffe_geometry` (see
+[selection](selection.md)); the gesture block supplies the live `Modifiers` on every `Drag` update (`Drag::modifiers`, `blk-gesture`
 branch), so pressing or releasing the bypass mid-drag re-snaps without moving the mouse
 (`GestureStep::Update` fires on modifier change).
 
@@ -106,8 +113,8 @@ other notes' starts from the [spatial index](spatial-index.md) near the pointer.
 
 ```rust
 let (t, pitch) = vp.to_world(drag.position.into());
-let s = self.snap.x.snap(t - grab_offset, &self.meter, &self.targets, vp.x.scale_px(), drag.modifiers.into());
-let p = self.snap.y.snap(pitch, &FixedMeter::NONE, &SnapTargets::EMPTY, vp.y.scale_px(), drag.modifiers.into());
+let s = self.snap.x.snap(t - grab_offset, &self.meter, &self.targets, vp.x.scale_px(), &drag.modifiers);
+let p = self.snap.y.snap(pitch, &FixedMeter::NONE, &SnapTargets::EMPTY, vp.y.scale_px(), &drag.modifiers);
 ```
 
 ## 4. Cost model

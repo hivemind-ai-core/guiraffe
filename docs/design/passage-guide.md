@@ -3,6 +3,10 @@
 Status: design, 2026-12-01. For Passage (`/home/dan/projects/daw`). Read
 [building blocks](building-blocks.md) first; each block has its own doc under `blocks/`.
 
+Status words follow the block docs: EXISTS (on main), IN PROGRESS (on a named branch),
+PLANNED. World coordinates in every block are f64 (ticks, keys, velocity, Hz), so keep
+Passage's models in f64 or integer world units, not pixels.
+
 Passage builds its own widgets. This guide says, for each surface, which blocks to use, what is
 **safe to build now** on APIs that exist today, and what should **wait** for a block so no code
 is thrown away. Rule of thumb: put model logic (zones, notes, bars, edits) in plain Rust with
@@ -21,6 +25,8 @@ These exist and won't change shape:
 - `ValueControl` with `ValueStyle` (including `ValueStyle::FADER`), `MeterBank`, `PlotSurface`
   with `Line`/`Rect`/`Text`/`Handle`, `Layers`, DopeSheet, DopeCurves, CurveView, TracksView,
   `BarCurveView`.
+- `Layers` (#225) for switching input between the roll and the curves overlay; for a
+  decoration on one element use `Decorate` once #241 lands (IN PROGRESS, `danielytics/blk-compose`).
 - `Axis`, `ValueAxis`, `LogAxis`, `TaperAxis`, `LogFrequency` *as types*: they move from
   `guiraffe_timeline` to `guiraffe_geometry::axis` (#245). Use them now; the migration is an
   import change.
@@ -32,14 +38,14 @@ These exist and won't change shape:
 
 | Don't write | Wait for | Instead, now |
 |---|---|---|
-| a new drag/click state machine | gestures #238 (in progress) | `Canvas` events, or the current `canvas::gesture::Gesture` (it becomes `gesture::Gesture`, same shape) |
+| a new drag/click state machine | gestures #238 (IN PROGRESS, `danielytics/blk-gesture`) | `Canvas` events, or the current `canvas::gesture::Gesture` (it becomes `gesture::Gesture`, same shape) |
 | a linear "item under the pointer" scan for >200 items | spatial index #239 | a pure `fn hit(model, x, y)` in the model, tested; swap its body later |
-| a selection set with anchor/toggle/range | selection #246 | keep using `piano_selection.rs` / `note_dope/select.rs` as is; don't add a third |
+| a selection set with anchor/toggle/range, or modifier enums | selection #246 (PLANNED), `geometry::Modifiers` | keep using `piano_selection.rs` / `note_dope/select.rs` as is; don't add a third |
 | new snap maths or a new grid enum | snap #247 | `snap_grid.rs` as is; implement `MeterMap` for `TimeMap` when #247 lands |
 | a new viewport struct | viewport #245 | `piano_viewport.rs` as is |
 | a new live feed type like `Readout<T>` | `LiveCell` #244 | `Readout<T>`, but notify with `cx.notify(id)` not `update` |
 | hand-built `PathBuilder` strokes and fills | plot paths #243 | keep the existing code; don't add new ones |
-| per-render quad vectors or a div per label | cached canvas #240 (in progress) | the existing code |
+| per-render quad vectors or a div per label | cached canvas #240 (IN PROGRESS, `danielytics/blk-canvas`) | the existing code |
 
 ## Piano roll (exists)
 
@@ -50,7 +56,7 @@ keys, grid and ruler; `Overview` for the minimap) + `LiveCell` (playhead) + `Lay
 dynamics overlay, already in use).
 
 ```text
-Layers
+Decorate / Layers (Layers = region views + Decorate + input routing)
 ├─ underlay: grid lines   (Snap::lines_into + ViewTransform, PaintView; repaints on zoom only)
 ├─ content:  notes         CachedCanvas(Sketch per NoteId) ← set_transform on ViewportEvent
 │            .gestures(&Gestures<RollHit>)  hit = IntervalIndex::edge_near / at

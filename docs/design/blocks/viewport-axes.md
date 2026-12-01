@@ -1,5 +1,13 @@
 # Viewport and axes (#245)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+
+| Item | Status |
+|---|---|
+| `Axis`, `TimeFormat`, `ValueAxis`, `LinearAxis`, `LogAxis`, `TaperAxis`, `AxisMap` | EXISTS in `guiraffe_timeline`; the move to `guiraffe_geometry::axis` is PLANNED |
+| `LogFrequency`, `frequency_ticks` | EXISTS in `timeline::spectrum`; move PLANNED |
+| `Viewport`, `ViewTransform`, `WorldPoint`, `WorldRect`, `PxRect`, `ViewportState`, `WheelZoom`, `*_into` tick functions | PLANNED |
+
 Status: **planned** (the axes exist inside `guiraffe-timeline`; this moves and documents them).
 Part of [building blocks](../building-blocks.md).
 
@@ -54,6 +62,11 @@ pub fn value_ticks_into(range: &AxisMap, min_px: f64, out: &mut Vec<f64>);
 pub struct LogFrequency { pub lo: f64, pub hi: f64, pub width: f64 }
 pub fn frequency_ticks(lo: f64, hi: f64, ticks: FrequencyTicks, out: &mut Vec<(f64, bool)>);
 pub fn hz_label(hz: f64, out: &mut String);       // "1.2k", no allocation
+
+/// World coordinates are f64 everywhere; pixels are f32 and appear only at paint time.
+pub struct WorldPoint { pub x: f64, pub y: f64 }
+pub struct WorldRect  { pub origin: WorldPoint, pub size: (f64, f64) }
+pub struct PxRect     { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
 
 /// Two axes and the 2-D operations. `x` is usually time, `y` pitch rows or value.
 /// `y` grows downward in pixels; `y_flipped` makes larger world values sit higher.
@@ -181,6 +194,5 @@ Move the types, fix imports (no re-exports). `major_ticks` returning `Vec` is re
 `major_ticks_into`. Surfaces that keep a private transform (TracksView, DopeSheet, CurveView,
 PlotSurface's `PlotContext { x: Axis, .. }`, `crates/timeline/src/plot.rs:151`) take a
 `ViewTransform` instead. The cached canvas drops its own `Viewport` type for `ViewTransform`
-(agreed with the coordinator, 2026-12-01); its `set_viewport` becomes `set_transform`. Its
-world coordinates are f32 today (`Bounds<f32>` sketches); with an f64 origin the canvas keeps
-f32 sketches *relative to a cell origin*, which its bucketing already gives it.
+(foreman decision 1, 2026-12-01); its `set_viewport` becomes `set_transform`. Its sketches
+take f64 world coordinates (decision 2) and convert to f32 pixels at paint time.

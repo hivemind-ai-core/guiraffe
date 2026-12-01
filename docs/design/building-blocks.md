@@ -84,9 +84,18 @@ Every block follows the [API conventions](../contributing/api-conventions.md), p
   third orientation.
 - **One transform.** Surfaces consume a `ViewTransform` produced by the one `Viewport`
   ([viewport and axes](blocks/viewport-axes.md)); none keeps its own.
-- **Modifiers are policy.** Which key toggles, extends or bypasses is a value
-  (`SelectModifiers`, `Snap::bypass`, both `geometry::Modifier`), read live from
-  `Drag::modifiers`, never hard-coded.
+- **Modifiers are policy.** One GPUI-free `guiraffe_geometry::Modifiers` (held keys) and
+  `Modifier` (one key choice), with `From<gpui::Modifiers>` at the element edge. Gestures report
+  it; which key toggles, extends or bypasses is a `Modifier` field (`SelectModifiers`,
+  `Snap::bypass`), read live from `Drag::modifiers`, never hard-coded.
+- **f64 world, f32 pixels.** World coordinates (time, ticks, pitch, key, value) are f64
+  everywhere (`WorldPoint`, `WorldRect`, like `Axis`); conversion to f32 pixels happens only
+  at paint time through the `ViewTransform`.
+- **Text is `SharedString`** in every paint API (`plot::Primitive::Text`, `Mark::Text`), so
+  painting never allocates text.
+- **Overlays.** `Decorate` (`with_overlay`/`with_underlay` on any element, input passes through
+  by default) is the overlay primitive. `Layers` is `region()` views plus `Decorate`, adding only
+  input routing between independent views (`set_active_layer`).
 - **Theme only.** No pixel or colour constants: grab radii are named constants in geometry
   (`GRAB_HANDLE`, `GRAB_EDGE`); strokes are `StrokeWidth` tokens; inks are `Ink`.
 
@@ -110,20 +119,23 @@ These are gates in `guiraffe-bench` (allocation and render counts), not goals.
 
 ## 5. Status
 
+Each block doc carries a per-item status table (EXISTS = on main, IN PROGRESS = on a named
+branch, PLANNED).
+
 | Block | Issue | Status | Doc |
 |---|---|---|---|
-| Gestures (`Gesture`, `Gestures`, `GestureExt`) | #238 | in progress (`blk-gesture`) | [gesture](blocks/gesture.md) |
+| Gestures (`Gesture`, `Gestures`, `GestureExt`) | #238 | `canvas::gesture::Gesture` EXISTS; the block IN PROGRESS (`danielytics/blk-gesture`) | [gesture](blocks/gesture.md) |
 | Hit testing, spatial index (`IntervalIndex`, `RectIndex`, `pick_nearest`, `HitTest`) | #239 | planned | [spatial-index](blocks/spatial-index.md) |
-| Cached canvas (`CachedCanvasState`, `Sketch`, `CachedPath`, `PaintRecord`) | #240 | in progress (`blk-canvas`) | [cached-canvas](blocks/cached-canvas.md) |
-| Compositing (`PaintView`, `region`, `Fused`, `Decorate`, `Layers`) | #241 | in progress (`blk-compose`); `Layers` exists (#225) | [compositing](blocks/compositing.md), [layers](layers.md) |
-| Virtualisation, scrollers (`Extents`, `ScrollSync`, `VirtualList`, `VirtualGrid`, `Overview`) | #242 | planned (`RowLayout` exists inside tracks) | [virtualisation](blocks/virtualisation.md) |
-| Plot paths (`Polyline`, `Polygon`, `Area`, `Bezier`) | #243 | planned (`PlotSurface` exists) | [plot-paths](blocks/plot-paths.md) |
-| Live value (`LiveCell`, `LiveSet`) | #244 | planned (five ad-hoc feeds exist) | [live-value](blocks/live-value.md) |
-| Viewport and axes (`Viewport`, `ViewTransform`, `Axis`, `ValueAxis`, `LogFrequency`) | #245 | planned (`Axis`, `ValueAxis` exist in timeline) | [viewport-axes](blocks/viewport-axes.md) |
-| Selection (`Selection`, `SelectOp`, `SelectModifiers`) | #246 | planned | [selection](blocks/selection.md) |
-| Snap (`Snap`, `Snap2`, `Grid`, `MeterMap`) | #247 | planned | [snap](blocks/snap.md) |
-| Orientation, `Strip` | #248 | in progress (`blk-orient`) | [orientation](blocks/orientation.md) |
-| App widgets out (Wavetable first) | #249 | waits for #240, #241 | |
+| Cached canvas (`CachedCanvasState`, `Sketch`, `CachedPath`, `PaintRecord`) | #240 | IN PROGRESS (`danielytics/blk-canvas`) | [cached-canvas](blocks/cached-canvas.md) |
+| Compositing (`PaintView`, `region`, `Fused`, `Decorate`, `Layers`) | #241 | IN PROGRESS (`danielytics/blk-compose`); `Layers` EXISTS (#225) | [compositing](blocks/compositing.md), [layers](layers.md) |
+| Virtualisation, scrollers (`Extents`, `ScrollSync`, `VirtualList`, `VirtualGrid`, `Overview`) | #242 | PLANNED (`RowLayout` EXISTS inside tracks) | [virtualisation](blocks/virtualisation.md) |
+| Plot paths (`Polyline`, `Polygon`, `Area`, `Bezier`) | #243 | PLANNED (`PlotSurface` EXISTS) | [plot-paths](blocks/plot-paths.md) |
+| Live value (`LiveCell`, `LiveSet`) | #244 | PLANNED (five ad-hoc feeds EXIST) | [live-value](blocks/live-value.md) |
+| Viewport and axes (`Viewport`, `ViewTransform`, `Axis`, `ValueAxis`, `LogFrequency`) | #245 | PLANNED (`Axis`, `ValueAxis` EXIST in timeline) | [viewport-axes](blocks/viewport-axes.md) |
+| Selection (`Selection`, `SelectOp`, `SelectModifiers`) | #246 | PLANNED | [selection](blocks/selection.md) |
+| Snap (`Snap`, `Snap2`, `Grid`, `MeterMap`) | #247 | PLANNED | [snap](blocks/snap.md) |
+| Orientation, `Strip` | #248 | IN PROGRESS (`danielytics/blk-orient`) | [orientation](blocks/orientation.md) |
+| App widgets out (Wavetable first) | #249 | IN PROGRESS (`danielytics/app-widgets-249`); waits for #240, #241 | |
 
 Existing base pieces that are already blocks and stay: `Canvas`/`CanvasState` with accessible
 `VirtualItem`s (`crates/components/src/canvas.rs:62`), `ValueControl` and `ValueStyle`,
@@ -131,26 +143,22 @@ Existing base pieces that are already blocks and stay: `Canvas`/`CanvasState` wi
 
 For Passage's widgets, see the [Passage guide](passage-guide.md).
 
-## 6. Open API conflicts
+## 6. Resolved decisions
 
-Found while writing the block docs, to settle before implementation:
+The foreman settled the conflicts between the block docs on 2026-12-01. Every doc follows them.
 
-1. **Viewport type.** The cached canvas draft defines `Viewport { origin: Point<f32>, scale:
-   Size<f32> }` and `set_viewport`. Decision (coordinator, 2026-12-01): one `Viewport`
-   model in geometry; the canvas takes a `ViewTransform` through `set_transform`. The canvas
-   doc and guide (`docs/guides/cached-canvas.md`) still show `set_viewport(Viewport::new(..))`.
-2. **f32 vs f64 world units.** `Axis` and timeline time are f64; cached-canvas sketches are
-   `Bounds<f32>`. `ViewTransform` carries an f64 origin; the canvas must make sketches relative
-   to a cell origin to keep precision for long sessions (ticks past 2^24).
-3. **Modifier types.** The gesture block reports `gpui::Modifiers`; selection and snap
-   policies use `geometry::Modifier`/`Mods` (GPUI-free). Needs `From<gpui::Modifiers> for Mods`
-   in components. `GestureModifier` (DopeSheet) and `SnapBypass` (CurveView) are both replaced.
-4. **Issue references.** The cached-canvas doc says "#238's spatial index"; the spatial index is
-   #239 (#238 is gestures).
-5. **Overlays in two places.** `Layers` (layout, #225) and the compositing draft's `Decorate`
-   (`with_underlay`/`with_overlay`) both host overlays. The compositing doc should say which a
-   component uses (proposal: `Decorate` for one element, `Layers` for whole-panel input routing).
-6. **`Text` in plots** takes `String` today; plot paths changes it to `SharedString` to match
-   `Mark::Text`.
-7. **Orientation.** #248 asks for radial where it makes sense; the orientation block keeps
-   `Orientation` two-valued and puts radial in `StripLayout::Ring`. Blocks here follow that.
+1. **One viewport.** `Viewport` lives in `guiraffe_geometry::axis`
+   ([viewport-axes](blocks/viewport-axes.md)). Blocks consume its `ViewTransform` through
+   `set_transform`. No block defines its own viewport (the cached canvas's draft `Viewport`
+   and `set_viewport` are gone).
+2. **f64 world coordinates everywhere**, as `Axis` is. Conversion to f32 pixels happens only at
+   paint time. Cached-canvas sketches take f64 world coordinates (`WorldPoint`, `WorldRect`).
+3. **One modifiers type.** GPUI-free `Modifiers` in the geometry crate, `From<gpui::Modifiers>`
+   at the edge. Gestures report it; selection and snap consume it. It replaces `GestureModifier`
+   and `SnapBypass`; a bypass is a field (`bypass: Modifier`).
+4. **Overlays.** `Decorate` is the primitive. `Layers` is `region()` views plus `Decorate`,
+   adding input routing (`set_active_layer`). `Layers` is re-implemented on `Decorate` once both
+   are on main.
+5. **Text is `SharedString`** everywhere (plot `Text` and `Mark::Text`), never `String`.
+6. **Orientation** is `Horizontal` or `Vertical`. Radial is `StripLayout::Ring`.
+7. **The spatial index is #239** (gestures are #238).

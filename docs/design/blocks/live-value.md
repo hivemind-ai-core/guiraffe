@@ -1,5 +1,12 @@
 # Live values: `LiveCell` (#244)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+| Item | Status |
+|---|---|
+| `SampleBuffer`, `MeterFeed`, `LiveFeed`, `XyLiveFeed`, `StepPlayheadFeed` (replaced) | EXISTS |
+| `LiveCell`, `LiveSet` | PLANNED |
+| `live_view` (readers are `PaintView`s) | PLANNED; `PaintView` IN PROGRESS (`danielytics/blk-compose`) |
+
 Status: **planned**. Part of [building blocks](../building-blocks.md).
 
 ## 1. Problem

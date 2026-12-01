@@ -1,5 +1,12 @@
 # Hit testing and the spatial index (#239)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+
+| Item | Status |
+|---|---|
+| `plot::pick_handle`, `HANDLE_GRAB`, private pickers in CurveView/DopeCurves/DopeSheet | EXISTS (to be replaced) |
+| `IntervalIndex`, `RectIndex`, `pick_nearest`, `GRAB_*`, `HitTest` on every specialised view | PLANNED |
+
 Status: **planned**. Part of [building blocks](../building-blocks.md).
 
 ## 1. Problem
@@ -60,17 +67,17 @@ pub enum Edge { Start, End }
 pub struct RectIndex<K: ItemKey> { .. }
 
 impl<K: ItemKey> RectIndex<K> {
-    pub fn new(cell: Size) -> Self;
-    pub fn set(&mut self, key: K, rect: Rect);        // insert or move; O(cells touched)
+    pub fn new(cell: (f64, f64)) -> Self;
+    pub fn set(&mut self, key: K, rect: WorldRect);        // insert or move; O(cells touched)
     pub fn remove(&mut self, key: K) -> bool;
-    pub fn rebuild(&mut self, items: impl IntoIterator<Item = (K, Rect)>);
+    pub fn rebuild(&mut self, items: impl IntoIterator<Item = (K, WorldRect)>);
     pub fn version(&self) -> u64;
     /// Items containing `p`, topmost (highest z, then last set) first.
-    pub fn at(&self, p: Point) -> impl Iterator<Item = K> + '_;
+    pub fn at(&self, p: WorldPoint) -> impl Iterator<Item = K> + '_;
     /// Items intersecting `r` (box select, culling).
-    pub fn intersecting(&self, r: Rect) -> impl Iterator<Item = K> + '_;
+    pub fn intersecting(&self, r: WorldRect) -> impl Iterator<Item = K> + '_;
     /// Items fully inside `r` (box select in "contain" mode).
-    pub fn contained(&self, r: Rect) -> impl Iterator<Item = K> + '_;
+    pub fn contained(&self, r: WorldRect) -> impl Iterator<Item = K> + '_;
     pub fn set_z(&mut self, key: K, z: i32);
 }
 
@@ -87,8 +94,9 @@ pub const GRAB_HANDLE: f32 = 7.0;   // replaces plot::HANDLE_GRAB and curve_view
 pub const GRAB_EDGE: f32 = 5.0;     // a resize edge
 ```
 
-`Point`, `Size` and `Rect` are `guiraffe_geometry`'s own `f32` types (the crate already has
-`Point`). Time-like 1-D spans are `f64`, matching `Axis`.
+World coordinates are f64 everywhere (`WorldPoint`, `WorldRect` from
+[viewport and axes](viewport-axes.md); spans are f64 like `Axis`). `pick_nearest` works in
+local *pixels* (geometry's f32 `Point`), because a grab radius is a pixel distance.
 
 ### The view-level contract
 
@@ -123,7 +131,7 @@ let index = self.notes_index.clone();      // Rc<RefCell<IntervalIndex<NoteId>>>
 let view = self.viewport.clone();           // Rc<Cell<Viewport>>, see viewport.md
 let gestures = Gestures::<RollHit>::new(DRAG_THRESHOLD).hit(move |p, _| {
     let v = view.get();
-    let (t, pitch) = v.to_world(p.into());
+    let (t, pitch) = v.to_world((p.x.into(), p.y.into()));
     let idx = index.borrow();
     let px_per_tick = v.x.scale_px();
     if let Some((id, edge)) = idx.edge_near(pitch as u32, t, GRAB_EDGE as f64 / px_per_tick) {
@@ -142,7 +150,7 @@ feeds `Selection::select_box`.
   sorted array"); `at` is a binary search plus a short backward walk bounded by the longest
   item. `set` on one item is O(log n) amortised (a lane's vector shifts; lanes are short). For
   a lane holding more than 4,096 items it switches to a chunked layout; this is internal.
-- `RectIndex`: uniform grid, `HashMap<(i32,i32), SmallVec<[K; 8]>>` plus `HashMap<K, Rect>`.
+- `RectIndex`: uniform grid, `HashMap<(i32,i32), SmallVec<[K; 8]>>` plus `HashMap<K, WorldRect>`.
   A query touches only cells under the rect. Choose `cell` so a cell holds tens of items.
 - Queries return borrowing iterators: **no allocation per query**. `hits_in` writes into a
   caller-owned `Vec` that is reused.

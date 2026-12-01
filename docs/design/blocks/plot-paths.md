@@ -1,5 +1,11 @@
 # Paths, fills and areas in PlotSurface (#243)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+| Item | Status |
+|---|---|
+| `PlotSurface`, `Primitive::{Line, Rect, Text, Handle}`, `Ink` | EXISTS (`Text` holds `String` today; becomes `SharedString`) |
+| `Polyline`, `Polygon`, `Area`, `Bezier`, `PathPoints`, `Stroke`, `Baseline`, layer paint cache | PLANNED (cache uses `PaintRecord`, IN PROGRESS on `danielytics/blk-canvas`) |
+
 Status: **planned**. Part of [building blocks](../building-blocks.md).
 
 ## 1. Problem

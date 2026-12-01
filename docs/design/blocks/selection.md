@@ -1,5 +1,13 @@
 # Selection (#246)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+
+| Item | Status |
+|---|---|
+| `Selection`, `SelectOp`, `SelectMode`, `Ordering`, `SelectModifiers` | PLANNED |
+| `geometry::{Modifiers, Modifier}` | PLANNED (shared with gestures and snap) |
+| per-widget selections it replaces (DataGrid, sortable, DopeSheet, TracksView) | EXISTS |
+
 Status: **planned**. Part of [building blocks](../building-blocks.md).
 
 ## 1. Problem
@@ -74,13 +82,14 @@ pub struct SelectModifiers {
     pub add: Modifier,        // box-add; default: Shift
 }
 impl SelectModifiers {
-    pub fn click_mode(&self, m: Mods) -> SelectMode;
-    pub fn box_mode(&self, m: Mods) -> SelectMode;
+    pub fn click_mode(&self, m: &Modifiers) -> SelectMode;
+    pub fn box_mode(&self, m: &Modifiers) -> SelectMode;
 }
 ```
 
-`Modifier` and `Mods` are geometry's GPUI-free mirrors of `gpui::Modifiers`
-(`From<gpui::Modifiers>` lives in components). `Modifier` is the same type the snap block uses
+`Modifiers` (the held keys) and `Modifier` (one key choice, `held(&Modifiers) -> bool`) are the
+one GPUI-free modifiers type in `guiraffe_geometry`, with `From<gpui::Modifiers>` at the element
+edge (in components). Gestures report it (`Drag::modifiers`). `Modifier` is the same type the snap block uses
 for its bypass ([snap](snap.md)), and it replaces `GestureModifier`
 (`crates/timeline/src/dope_sheet_input.rs:8`) and `SnapBypass` (`curve_view.rs:133`).
 
@@ -114,7 +123,7 @@ changed notes are re-sketched in the cached canvas with a selected style (only t
 GestureStep::Update(drag) if self.boxing => {
     self.hits.clear();
     self.index.overlapping(pitches, span).for_each(|k| self.hits.push(k));   // reused Vec
-    let mode = self.mods.box_mode(drag.modifiers.into());
+    let mode = self.mods.box_mode(&drag.modifiers);
     self.sel = self.sel_at_press.clone();
     if self.sel.apply(SelectOp::Box { hits: &self.hits, mode }, &self.order) { self.resketch_selected(cx) }
 }
