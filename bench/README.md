@@ -162,7 +162,7 @@ Run the sweep on a quiet host with both executables as arguments.
 
 ```sh
 CARGO_TARGET_DIR=target/sweep-up cargo build --locked --release -p guiraffe-bench --example soak
-CARGO_TARGET_DIR=target/sweep-fast cargo build --locked --release -p guiraffe-bench --example soak --features gpui-fast
+CARGO_TARGET_DIR=target/sweep-fast cargo build --locked --release -p guiraffe-bench --example soak
 python3 scripts/component-sweep.py target/sweep-{up,fast}/release/examples/soak
 ```
 
@@ -226,8 +226,7 @@ measure whole-window invalidation separately. For CPU sampling, omit
 `samply` workflow with `--filter warm_repaint::draw` in the summary.
 
 The mounted Linux allocator tests run with the bench suite and can be run
-directly with `cargo test -p guiraffe-bench --example soak`. Repeat with
-`--features gpui-fast` to exercise the second backend. Each fixture checks
+directly with `cargo test -p guiraffe-bench --example soak`. Each fixture checks
 eight consecutive draws after warm-up.
 
 `ribbon_open`, `ribbon_navigate` and `ribbon_filter` (Callgrind only) measure the command ribbon at

@@ -1,6 +1,6 @@
 //! Step 5: theming, dark mode and the inherited style context.
 //!
-//! `cargo run -p getting-started-examples --example 05_theme --features gpui-fast`
+//! `cargo run -p getting-started-examples --example 05_theme`
 
 use gpui_kit::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription,

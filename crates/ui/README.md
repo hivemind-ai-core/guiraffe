@@ -69,7 +69,7 @@ Typed slots support checked reads via `get(&SlotTable)` and typed writes via `se
 
 Literal size/color tokens compile into `Prop::Size` and `Prop::Color`; invalid tokens are diagnosed. Global style slots parse their tokens when values change, not during rendering. Item-relative size/color expressions are currently unsupported; use compiled literals or global style slots.
 
-Run `cargo run -p guiraffe-ui --example bindings` for all four native inputs, list splices, conditional visibility, and typed logic. Tests run on both backends; render-count assertions branch on `gpui_kit::GPUI_FAST`.
+Run `cargo run -p guiraffe-ui --example bindings` for all four native inputs, list splices, conditional visibility, and typed logic. 
 
 ## Crate-owned widgets
 

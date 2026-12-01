@@ -102,11 +102,8 @@ and clamp finite positive zooms. Selection stays outside document/history and do
 not invalidate minimap geometry. Parent and child coordinates are absolute world
 coordinates; parent moves translate descendants and preserve their offsets.
 
-Run both backends with `cargo test -p guiraffe-flow-core -p guiraffe-flow` and
-`cargo test -p guiraffe-flow-core -p guiraffe-flow --features gpui-kit/gpui-fast`.
-The local `gpui-fast` feature also forwards the backend feature. Render-isolation
-tests use `gpui_kit::GPUI_FAST` to distinguish the selected backend; upstream GPUI
-can redraw ancestors for a child change, whereas gpui-fast isolates these leaves.
+Run the tests with `cargo test -p guiraffe-flow-core -p guiraffe-flow`. Render-isolation
+tests check that a child change re-renders the leaf alone.
 
 ## Migration note (review 2)
 - `Flow` is now an alias of `FlowState` (the model). Camera changes live on a separate leaf entity, so

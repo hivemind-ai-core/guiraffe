@@ -1,5 +1,5 @@
 //! Finding changed goldens: parse `git diff --name-status` and untracked files, classify
-//! snapshot paths by backend and theme, and read both sides. The parsing is pure.
+//! snapshot paths by theme, and read both sides. The parsing is pure.
 use std::{path::PathBuf, process::Command, sync::Arc};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -15,24 +15,6 @@ impl Change {
             Change::Added => "added",
             Change::Modified => "modified",
             Change::Deleted => "deleted",
-        }
-    }
-}
-
-/// The two GPUI backends keep separate goldens (`snapshots/<backend>/...`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Backend {
-    Upstream,
-    Fast,
-    Other,
-}
-
-impl Backend {
-    pub fn label(self) -> &'static str {
-        match self {
-            Backend::Upstream => "upstream",
-            Backend::Fast => "gpui-fast",
-            Backend::Other => "other",
         }
     }
 }
@@ -59,9 +41,8 @@ impl Theme {
 pub struct Golden {
     /// Repository-relative path; the identity of the golden.
     pub path: Arc<str>,
-    /// The snapshot name within its backend directory, e.g. `inputs/inputs-dark`.
+    /// The snapshot name within its `snapshots` directory, e.g. `inputs/inputs-dark`.
     pub name: Arc<str>,
-    pub backend: Backend,
     pub theme: Theme,
     pub change: Change,
 }
@@ -73,12 +54,7 @@ pub fn classify(path: &str, change: Change) -> Option<Golden> {
     if stem.ends_with(".actual") || stem.ends_with(".diff") {
         return None;
     }
-    let (_, rest) = stem.split_once("/snapshots/")?;
-    let (backend, name) = match rest.split_once('/') {
-        Some(("upstream", name)) => (Backend::Upstream, name),
-        Some(("gpui-fast", name)) => (Backend::Fast, name),
-        _ => (Backend::Other, rest),
-    };
+    let (_, name) = stem.split_once("/snapshots/")?;
     let leaf = name.rsplit('/').next().unwrap_or(name);
     let theme = if leaf == "dark" || leaf.ends_with("-dark") || leaf.ends_with("_dark") {
         Theme::Dark
@@ -90,7 +66,6 @@ pub fn classify(path: &str, change: Change) -> Option<Golden> {
     Some(Golden {
         path: path.into(),
         name: name.into(),
-        backend,
         theme,
         change,
     })
@@ -130,7 +105,7 @@ pub fn parse_untracked(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Changed goldens from both listings, deduplicated and sorted by backend, theme, name.
+/// Changed goldens from both listings, deduplicated and sorted by name and theme.
 pub fn collect(name_status: &str, untracked: &str) -> Vec<Golden> {
     let mut out: Vec<Golden> = parse_name_status(name_status)
         .into_iter()
@@ -141,7 +116,7 @@ pub fn collect(name_status: &str, untracked: &str) -> Vec<Golden> {
         )
         .filter_map(|(change, path)| classify(&path, change))
         .collect();
-    out.sort_by(|a, b| (&a.name, a.backend, a.theme).cmp(&(&b.name, b.backend, b.theme)));
+    out.sort_by(|a, b| (&a.name, a.theme).cmp(&(&b.name, b.theme)));
     out.dedup_by(|a, b| a.path == b.path);
     out
 }
@@ -214,59 +189,41 @@ mod tests {
     use super::*;
 
     #[test]
-    fn classifies_backend_theme_and_skips_failure_artifacts() {
+    fn classifies_theme_and_skips_failure_artifacts() {
         let g = classify(
-            "crates/calendar/tests/snapshots/gpui-fast/day/dark.png",
+            "crates/calendar/tests/snapshots/day/dark.png",
             Change::Modified,
         )
         .unwrap();
-        assert_eq!(
-            (g.backend, g.theme, &*g.name),
-            (Backend::Fast, Theme::Dark, "day/dark")
-        );
+        assert_eq!((g.theme, &*g.name), (Theme::Dark, "day/dark"));
         let g = classify(
-            "crates/inputs/tests/snapshots/upstream/inputs-light.png",
+            "crates/inputs/tests/snapshots/inputs-light.png",
             Change::Added,
         )
         .unwrap();
-        assert_eq!((g.backend, g.theme), (Backend::Upstream, Theme::Light));
+        assert_eq!(g.theme, Theme::Light);
         let g = classify("bench/snapshots/frame.png", Change::Added).unwrap();
-        assert_eq!((g.backend, g.theme), (Backend::Other, Theme::Other));
-        assert!(
-            classify(
-                "crates/x/tests/snapshots/upstream/a.actual.png",
-                Change::Added
-            )
-            .is_none()
-        );
-        assert!(
-            classify(
-                "crates/x/tests/snapshots/upstream/a.diff.png",
-                Change::Added
-            )
-            .is_none()
-        );
+        assert_eq!(g.theme, Theme::Other);
+        assert!(classify("crates/x/tests/snapshots/a.actual.png", Change::Added).is_none());
+        assert!(classify("crates/x/tests/snapshots/a.diff.png", Change::Added).is_none());
         assert!(classify("docs/logo.png", Change::Added).is_none());
-        assert!(classify("crates/x/tests/snapshots/upstream/a.txt", Change::Added).is_none());
+        assert!(classify("crates/x/tests/snapshots/a.txt", Change::Added).is_none());
     }
 
     #[test]
     fn parses_git_listings_and_merges_untracked() {
-        let diff = "M\tc/tests/snapshots/upstream/b-dark.png\nD\tc/tests/snapshots/gpui-fast/b-dark.png\nR087\tc/tests/snapshots/upstream/old-light.png\tc/tests/snapshots/upstream/new-light.png\nM\tREADME.md\n";
-        let untracked = "?? c/tests/snapshots/gpui-fast/z-light.png\n?? c/tests/snapshots/upstream/z.actual.png\n M c/tests/snapshots/upstream/b-dark.png\n";
+        let diff = "M\tc/tests/snapshots/b-dark.png\nD\tc/tests/snapshots/a-dark.png\nR087\tc/tests/snapshots/old-light.png\tc/tests/snapshots/new-light.png\nM\tREADME.md\n";
+        let untracked = "?? c/tests/snapshots/z-light.png\n?? c/tests/snapshots/z.actual.png\n M c/tests/snapshots/b-dark.png\n";
         let found = collect(diff, untracked);
-        let rows: Vec<_> = found
-            .iter()
-            .map(|g| (&*g.name, g.backend, g.change))
-            .collect();
+        let rows: Vec<_> = found.iter().map(|g| (&*g.name, g.change)).collect();
         assert_eq!(
             rows,
             [
-                ("b-dark", Backend::Upstream, Change::Modified),
-                ("b-dark", Backend::Fast, Change::Deleted),
-                ("new-light", Backend::Upstream, Change::Added),
-                ("old-light", Backend::Upstream, Change::Deleted),
-                ("z-light", Backend::Fast, Change::Added),
+                ("a-dark", Change::Deleted),
+                ("b-dark", Change::Modified),
+                ("new-light", Change::Added),
+                ("old-light", Change::Deleted),
+                ("z-light", Change::Added),
             ]
         );
     }

@@ -53,7 +53,7 @@ For a tool with editable input, filtering and more than one page, run the team t
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
   --rev 716d957e4cdd3c950099800dcee5d4210508117e \
-  --debug --features gpui-fast team-tasks
+  --debug team-tasks
 team-tasks
 ```
 

@@ -211,9 +211,7 @@ fn the_bus_picks_and_a_position_repaints_the_frames_alone(cx: &mut TestAppContex
         vcx.update(|_, cx| view.read(cx).frame_renders()),
     );
     assert_eq!(after.1 - before.1, 3, "one repaint per new position");
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(after.0, before.0, "the host never renders");
-    }
+    assert_eq!(after.0, before.0, "the host never renders");
     // The table was decimated once, to the frame width, and never again.
     let (frames, width, rebuilds) = vcx
         .update(|_, cx| {

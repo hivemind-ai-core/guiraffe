@@ -3,12 +3,12 @@
 # Rust, environment and commands, all read from .github/workflows/ci.yml.
 # It must pass before any push to GitHub.
 #
-#   scripts/ci-local.sh                     check: every step of the checks and gpui-fast jobs;
+#   scripts/ci-local.sh                     check: every step of the checks job;
 #                                           non-zero if any fails
 #   scripts/ci-local.sh --all               every job of the workflow
 #   scripts/ci-local.sh --regen-lavapipe    rewrite the <name>.lavapipe.png overrides (then LOOK
 #                                           at each one next to its GPU golden), nothing else
-#   --job <name>                            one job only (repeatable): checks, gpui-fast, deny,
+#   --job <name>                            one job only (repeatable): checks, deny,
 #                                           instructions, size-and-leaks
 #   --base <commit>                         instructions: also compare with this commit, as CI
 #                                           does with the commit a push replaces
@@ -94,10 +94,10 @@ if [ "$all" = 1 ]; then
   [ ${#jobs[@]} -eq 0 ] && [ "$regen" = 0 ] && [ -z "$only" ] || die "--all goes alone"
   read -r -a jobs <<< "$(echo $all_jobs)"
 fi
-[ ${#jobs[@]} -gt 0 ] || jobs=(checks gpui-fast)
+[ ${#jobs[@]} -gt 0 ] || jobs=(checks)
 if [ "$regen" = 1 ] || [ -n "$only" ]; then
   for job in "${jobs[@]}"; do
-    case "$job" in checks | gpui-fast) ;; *) die "--regen-lavapipe and --only are for the checks and gpui-fast jobs" ;; esac
+    case "$job" in checks) ;; *) die "--regen-lavapipe and --only are for the checks job" ;; esac
   done
 fi
 if [ -n "$base" ]; then
@@ -163,14 +163,12 @@ for job in "${jobs[@]}"; do
     steps=$(printf '%s\n' 'git config --global --add safe.directory "$GITHUB_WORKSPACE"' 'cargo install cargo-deny --locked' 'cargo deny --log-level warn --all-features check')
   fi
   [ -n "$steps" ] || die "no job '$job' with run steps in $yml"
-  backend=upstream
-  case "$steps" in *gpui-fast*) backend=gpui-fast ;; esac
   if [ -n "$only" ]; then
     steps=$(printf '%s\n' "$steps" | grep -E '^git config|^cargo fetch|test\.sh .*--workspace' | sed "s|--workspace|--workspace $only|")
   elif [ "$regen" = 1 ]; then
     steps=$(printf '%s\n' "$steps" | grep -E '^git config|^cargo fetch|test\.sh')
     # Start from the GPU goldens, so only the overrides lavapipe still needs come back.
-    git ls-files -z -c -o -- "*/snapshots/$backend/*.lavapipe.png" | xargs -0 -r rm -f
+    git ls-files -z -c -o -- "*/snapshots/*.lavapipe.png" | xargs -0 -r rm -f
   fi
   tag=$(job_image "$job") || exit 2
   envs=(-e CI=true -e CARGO_BUILD_JOBS=4 -e CARGO_HOME=/cargo-home -e GITHUB_WORKSPACE="$ws"

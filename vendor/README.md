@@ -1,5 +1,11 @@
 # GPUI patches
 
+GUIraffe builds only on `gpui-fast` (the gpui-kit `gpui-fast` feature is on in the workspace
+dependency). The `gpui-pre` patch stays anyway: GPUI Kit 0.9.1 (`gpui-base`, `gpui-component`)
+depends on `gpui-pre` unconditionally as its `gpui` dependency, so it must still resolve and
+compile even though nothing renders through it. Its local changes below are no longer tested and
+can go when GPUI Kit is folded into GUIraffe.
+
 The root Cargo manifest patches the crates.io packages `gpui-pre 0.3.12`
 (Zed snapshot `d2a4fb6`) and `gpui-fast 0.1.15` (Longbridge). Each directory
 retains the published crate sources, manifests and Apache 2.0 license.
@@ -102,7 +108,7 @@ The standalone GPUI Kit 0.9.1 Fast text suite has five pre-existing
 Fast 0.1.15. They cover two long-press selection interactions, ordered-list
 markers, table row corner radius, and an unsuccessful range reveal. The
 standalone `gpui-component` text suite passes all 78 checks on both stock
-and patched Kit. The GUIraffe workspace gate passes on both backends.
+and patched Kit. The GUIraffe workspace gate passes.
 
 # Taffy 0.15.1 patches
 

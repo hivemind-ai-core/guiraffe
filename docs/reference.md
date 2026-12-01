@@ -84,12 +84,12 @@ These commands run from a checkout. To run the apps without one, see the
 
 | Example | Run |
 |---|---|
-| Showcase | `cargo run --release -p guiraffe-showcase --features gpui-fast` |
-| Gallery: components working together as an app | `cargo run --release -p guiraffe-gallery --features gpui-fast` |
-| Quickstart | `cargo run -p getting-started-examples --example 00_quickstart --features gpui-fast` |
-| Tutorial apps | `cargo run -p getting-started-examples --example 01_hello --features gpui-fast` (through `06_router_store`) |
-| Team tasks, written with `ui!` | `cargo run -p team-tasks --features gpui-fast` |
-| Notifications and tray | `cargo run -p desktop --features gpui-fast` |
+| Showcase | `cargo run --release -p guiraffe-showcase` |
+| Gallery: components working together as an app | `cargo run --release -p guiraffe-gallery` |
+| Quickstart | `cargo run -p getting-started-examples --example 00_quickstart` |
+| Tutorial apps | `cargo run -p getting-started-examples --example 01_hello` (through `06_router_store`) |
+| Team tasks, written with `ui!` | `cargo run -p team-tasks` |
+| Notifications and tray | `cargo run -p desktop` |
 
 Several crates also have focused examples in their `examples` directory.
 

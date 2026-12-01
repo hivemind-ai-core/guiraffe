@@ -121,11 +121,9 @@ fn isolated_rerender_keeps_the_provided_size(cx: &mut TestAppContext) {
         "the bar re-renders"
     );
     assert_eq!(width(vcx), icon_box(Size::Xs), "still the toolbar size");
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            host.read_with(vcx, |h, _| h.renders),
-            hosts,
-            "the host never re-renders for the bar"
-        );
-    }
+    assert_eq!(
+        host.read_with(vcx, |h, _| h.renders),
+        hosts,
+        "the host never re-renders for the bar"
+    );
 }

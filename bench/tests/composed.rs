@@ -479,12 +479,10 @@ fn fully_visible_row_edits_splice_the_page() {
     let mut app = app();
     let small = fully_visible_edit_allocations(&mut app, 100);
     let large = fully_visible_edit_allocations(&mut app, 400);
-    if gpui_kit::GPUI_FAST {
-        // The edited row is patched into last frame: an edit allocates for
-        // that row alone, whatever the number of rows.
-        assert!(large <= 300, "{large} allocations per edit at 400 rows");
-        assert_eq!(small, large, "edit allocations grow with rows");
-    }
+    // The edited row is patched into last frame: an edit allocates for
+    // that row alone, whatever the number of rows.
+    assert!(large <= 300, "{large} allocations per edit at 400 rows");
+    assert_eq!(small, large, "edit allocations grow with rows");
 }
 
 /// Median allocations of a row edit in a page showing all `n` rows, checking
@@ -534,16 +532,14 @@ fn fully_visible_edit_allocations(app: &mut HeadlessAppContext, n: usize) -> u64
         5,
         "a keyed edit runs one selector"
     );
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(probe.root.get(), root, "the page was not rendered again");
-        assert!(
-            window
-                .update(|window, _| window.frame_patch_stats())
-                .patched
-                >= 5,
-            "the edits were patched"
-        );
-    }
+    assert_eq!(probe.root.get(), root, "the page was not rendered again");
+    assert!(
+        window
+            .update(|window, _| window.frame_patch_stats())
+            .patched
+            >= 5,
+        "the edits were patched"
+    );
     close(window);
     percentile(&mut allocations, 50)
 }
@@ -604,13 +600,11 @@ fn patched_row_edits_match_a_full_redraw() {
         row_label(&mut window, &store, row, label);
         assert_eq!(probe.rows[row].get(), renders + 1, "row {row} drew once");
         let patched = window.update(|window, _| window.frame_fingerprint());
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(
-                stats(&mut window).patched,
-                before.patched + 1,
-                "{label} patched"
-            );
-        }
+        assert_eq!(
+            stats(&mut window).patched,
+            before.patched + 1,
+            "{label} patched"
+        );
         assert_eq!(
             patched,
             redrawn_in_full(&mut window),
@@ -622,18 +616,13 @@ fn patched_row_edits_match_a_full_redraw() {
     let before = stats(&mut window);
     let renders = probe.rows[EDITED].get();
     row_label(&mut window, &store, EDITED, "Row 000004444");
-    assert_eq!(
-        probe.rows[EDITED].get(),
-        renders + 2 - usize::from(!gpui_kit::GPUI_FAST)
-    );
+    assert_eq!(probe.rows[EDITED].get(), renders + 2);
     let drawn = window.update(|window, _| window.frame_fingerprint());
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            stats(&mut window).patched,
-            before.patched,
-            "a longer label is not patched"
-        );
-    }
+    assert_eq!(
+        stats(&mut window).patched,
+        before.patched,
+        "a longer label is not patched"
+    );
     assert_eq!(drawn, redrawn_in_full(&mut window));
     close(window);
 }
@@ -954,16 +943,7 @@ fn close(mut window: Mounted<'_>) {
 }
 
 fn counters(window: &mut Mounted<'_>, probe: &Probe) -> [u64; 4] {
-    let reused = window.update(|_window, _| {
-        #[cfg(feature = "gpui-fast")]
-        {
-            _window.layout_stats().views_reused
-        }
-        #[cfg(not(feature = "gpui-fast"))]
-        {
-            0
-        }
-    });
+    let reused = window.update(|window, _| window.layout_stats().views_reused);
     [
         probe.root.get() as u64,
         probe.rows.iter().map(|r| r.get() as u64).sum(),
@@ -984,9 +964,6 @@ fn print_sample(
     let [root, rows, selectors, reused] = std::array::from_fn(|i| {
         percentile(&mut activity.iter().map(|a| a[i]).collect::<Vec<_>>(), 50)
     });
-    let reused = cfg!(feature = "gpui-fast")
-        .then_some(reused)
-        .map_or_else(|| "-".to_owned(), |count| count.to_string());
     println!(
         "{variant},{n},{operation},{},{},{},{root},{rows},{selectors},{reused}",
         percentile(&mut time, 50),

@@ -67,6 +67,6 @@ avoids a cached-header repaint artifact observed with the shared helper's initia
 two-frame capture. Gallery snapshots also exercise the complete shell/window root;
 its existing helper currently omits its configured SVG assets.
 
-Run `cargo run -p guiraffe-chat --example agent_chat --features gpui-fast` for the
+Run `cargo run -p guiraffe-chat --example agent_chat` for the
 standalone simulated provider, or select **Agent chat** in the gallery. Neither
 example sends network requests.

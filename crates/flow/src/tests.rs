@@ -673,13 +673,11 @@ fn review2_portable_host_isolation(cx: &mut TestAppContext) {
         flow.read_with(cx, |flow, _| flow.viewport().pan),
         camera.pan + WorldPoint::new(50., 0.)
     );
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            (a.get(), b.get()),
-            before,
-            "pan changed unrelated host/sibling"
-        );
-    }
+    assert_eq!(
+        (a.get(), b.get()),
+        before,
+        "pan changed unrelated host/sibling"
+    );
 }
 
 #[gpui_kit::test]

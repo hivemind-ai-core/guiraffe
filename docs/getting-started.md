@@ -22,7 +22,7 @@ alongside this guide.
 - [4. A data table](#4-a-data-table)
 - [5. Theming and dark mode](#5-theming-and-dark-mode)
 - [6. Pages, a router and a store](#6-pages-a-router-and-a-store)
-- [The two GPUI backends](#the-two-gpui-backends)
+- [GPUI](#gpui)
 - [Debugging](#debugging)
 - [Where to go next](#where-to-go-next)
 
@@ -72,14 +72,13 @@ Install all of them, then run any by name:
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
   --rev 716d957e4cdd3c950099800dcee5d4210508117e \
-  --debug --features gpui-fast getting-started-examples --examples
+  --debug getting-started-examples --examples
 01_hello
 ```
 
 The examples are `01_hello`, `02_counter`, `03_form`, `04_datagrid`, `05_theme` and
 `06_router_store`, plus `00_quickstart`. The first build compiles GPUI and takes a while.
-`--features gpui-fast` selects the GPUI Fast backend. See
-[the two GPUI backends](#the-two-gpui-backends).
+See [GPUI](#gpui) for the GPUI they run on.
 
 ## Create your own app
 
@@ -116,7 +115,7 @@ guiraffe-inputs = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = 
 guiraffe-datagrid = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
 guiraffe-router = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
 guiraffe-state = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-devtools = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e", optional = true, features = ["devtools", "gpui-fast"] }
+guiraffe-devtools = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e", optional = true, features = ["devtools"] }
 
 [features]
 # Developer tools in example 6: `cargo run --features devtools`.
@@ -1090,33 +1089,11 @@ The router is itself built on a store: `router.store()` exposes it for intercept
 devtools. `router.add_guard(..)` can block navigation, for example to ask about unsaved
 changes. For multiple windows, see `guiraffe-windows` and the scaffold from `guiraffe new`.
 
-## The two GPUI backends
+## GPUI
 
-GUIraffe runs on two GPUI implementations, chosen with a cargo feature and no code changes:
-
-- **Upstream GPUI** (`gpui-pre`, Zed's GPUI) is the default for `gpui-kit`.
-- **GPUI Fast** (`gpui-kit/gpui-fast`) records what each view read and skips views whose
-  inputs didn't change. When a view calls `cx.notify()`, upstream GPUI also re-renders its
-  ancestors and their uncached children. GPUI Fast doesn't. Apps and the `guiraffe new`
-  template use GPUI Fast.
-
-The examples expose a `gpui-fast` feature that forwards to `gpui-kit/gpui-fast`. Leave it
-out to install one on upstream GPUI:
-
-```sh
-cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
-  --rev 716d957e4cdd3c950099800dcee5d4210508117e \
-  --debug --force getting-started-examples --example 04_datagrid
-04_datagrid
-```
-
-Library code should stay backend-neutral and be tested on both. To give your own app the
-same switch, leave `gpui-fast` out of `gpui-kit`'s features and add
-`[features] gpui-fast = ["gpui-kit/gpui-fast"]`, like this crate's
-[Cargo.toml](../examples/getting-started/Cargo.toml). The performance rules in
-[API conventions](contributing/api-conventions.md) §6 get the most out of both
-backends: small views for fast-changing state, notify only when output changes, and
-virtualise long lists.
+GUIraffe runs on its own GPUI, the vendored GPUI Fast (`gpui-kit/gpui-fast`): it records what each
+view read and skips views whose inputs didn't change, so `cx.notify()` re-renders that view alone.
+Every GUIraffe crate turns it on; there is no backend to choose.
 
 On Linux, GPUI uses Wayland when `WAYLAND_DISPLAY` is set and X11 otherwise. To try X11
 under a Wayland session, run with `env -u WAYLAND_DISPLAY`.
@@ -1130,7 +1107,7 @@ quickest way to see what a component can do and how its demo is written
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
   --rev 716d957e4cdd3c950099800dcee5d4210508117e \
-  --features gpui-fast guiraffe-showcase
+  guiraffe-showcase
 guiraffe-showcase
 guiraffe-showcase "Data grid"
 ```

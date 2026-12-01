@@ -1,4 +1,4 @@
-//! `cargo run -p guiraffe-commands --example commands --features gpui-fast`
+//! `cargo run -p guiraffe-commands --example commands`
 use gpui_kit::{
     App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, Styled, Window, WindowOptions, div, px,

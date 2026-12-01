@@ -1,6 +1,6 @@
 //! Step 1: open a window and draw themed text.
 //!
-//! `cargo run -p getting-started-examples --example 01_hello --features gpui-fast`
+//! `cargo run -p getting-started-examples --example 01_hello`
 
 use gpui_kit::{
     App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions,

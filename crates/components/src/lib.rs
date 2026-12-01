@@ -15,16 +15,15 @@
 use guiraffe_core::widget_spec;
 mod widget_specs;
 
-pub mod accordion;
 pub mod avatar_group;
 pub mod burger;
 pub mod canvas;
 pub mod color_swatch;
 pub mod controls;
 pub mod copy_button;
+pub mod disclosure;
 mod disclosure_data;
 mod disclosure_motion;
-pub mod expanding_list;
 pub mod focus;
 pub mod highlight;
 pub mod icons;
@@ -35,26 +34,25 @@ pub mod meter;
 pub mod misc;
 pub mod overflow;
 pub mod paper;
+pub mod progress_rail;
 pub mod ring;
 pub mod segmented;
 pub mod speed_dial;
 pub mod spoiler;
 pub mod step_grid;
 pub mod step_model;
-pub mod stepper;
 mod style;
-pub mod timeline;
 pub mod typography;
 
-pub use accordion::{
-    Accordion, AccordionChange, AccordionOptions, AccordionVariant, ChevronPosition, DisclosureItem,
-};
 pub use avatar_group::{AvatarGroup, Person};
 pub use burger::Burger;
 pub use canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem};
 pub use color_swatch::{ColorSwatch, SwatchSelected, check_color};
 pub use copy_button::CopyButton;
-pub use expanding_list::{ExpandingList, ExpandingListChange};
+pub use disclosure::{
+    BodyHeight, ChevronPosition, Disclosure, DisclosureChange, DisclosureItem, DisclosureStyle,
+    DisclosureVariant,
+};
 pub use focus::ScopedButton;
 pub use highlight::{Highlight, Mark, highlight_ranges};
 pub use icons::{ActionIcon, ThemeIcon, close_button};
@@ -70,6 +68,10 @@ pub use overflow::{
     OverflowRow, OverflowSplit, OverflowState, OverflowToolbar, ToolbarItem, overflow_split,
 };
 pub use paper::{Card, CardSection, Paper};
+pub use progress_rail::{
+    ActiveLook, ProgressRail, ProgressRailStyle, RailBullet, RailItem, RailState,
+    connector_complete, rail_state,
+};
 pub use ring::{RingProgress, arc_spans};
 pub use segmented::{
     SegmentId, SegmentTarget, SegmentedAction, SegmentedActivation, SegmentedChange,
@@ -82,8 +84,6 @@ pub use step_grid::{
     LevelStyle, RowId, StepCell, StepCellColors, StepGrid, StepGridEvent, StepGridOptions,
     StepPlayheadFeed, StepRow, StepRowHeader,
 };
-pub use stepper::{Step, StepState, Stepper, connector_complete, step_state};
-pub use timeline::{ItemState, Timeline, TimelineItem};
 pub use typography::{Text, Title};
 
 /// Initialize dependencies (theme, motion). Idempotent.
@@ -93,8 +93,7 @@ pub fn init(cx: &mut gpui_kit::App) {
     segmented::init(cx);
     segmented::document::register(cx);
     burger::document::register(cx);
-    accordion::document::register(cx);
-    expanding_list::document::register(cx);
+    disclosure::document::register(cx);
     copy_button::document::register(cx);
     spoiler::document::register(cx);
     speed_dial::document::register(cx);

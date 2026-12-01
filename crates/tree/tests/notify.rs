@@ -54,9 +54,5 @@ fn notifying_only_a_cached_child(cx: &mut TestAppContext) {
     window.update(|_, cx| cx.notify(child.entity_id()));
     window.run_until_parked();
     assert!(child_renders.get() > before.0);
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(host_renders.get(), before.1);
-    } else {
-        assert!(host_renders.get() > before.1);
-    }
+    assert_eq!(host_renders.get(), before.1);
 }

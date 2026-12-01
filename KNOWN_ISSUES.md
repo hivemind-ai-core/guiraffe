@@ -13,6 +13,11 @@
 gpui-fast 0.1.16 doesn't compile with gpui-kit 0.9.1, and a fresh dependency resolution picks it.
 The workspace pins 0.1.15. Apps copy the lockfile (`guiraffe new` does it), and `guiraffe doctor` checks the pin.
 
+Upstream GPUI (`vendor/gpui-pre`) is no longer used but still compiles in every build, because
+GPUI Kit 0.9.1 depends on it unconditionally (`vendor/README.md`). `guiraffe_flamegraph::init`
+and the chart's and flame graph's root-overlay paths (`window_overlay`, `TooltipLayer`) served
+only upstream and are now inert; they go when GPUI Kit is folded in.
+
 ## Dependency advisories
 
 `cargo deny` excepts two advisories that have no fixed release. Any other advisory fails CI.
@@ -44,8 +49,7 @@ that can be built on their own, at their place in the list's layout.
 
 A window that shows a flow canvas is not patched: gpui-fast draws it in full, and a full frame
 builds cached views again even when they were not notified. A flow `CableLayer` there draws its
-cables again on every frame, at a cost proportional to their number. On upstream the cached layer is
-reused and cables cost nothing on a frame that moves no anchor (#153).
+cables again on every frame, at a cost proportional to their number (#153).
 
 ## Command ribbon
 
@@ -67,48 +71,44 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
 
 | Issue | Measured | Budget |
 |---|---|---|
-| Flame graph at middle sizes | p99 14.6 ms at 65k frames, 39 at 131k, 96 at 262k upstream; about 18 at 262k on gpui-fast | 8 ms |
-| Tracks at middle sizes | p99 26 ms at 6.4k clips, 53 at 12.8k upstream; 17 and 32 on gpui-fast | 8 ms |
-| Dope sheet in the mixed soak | frames up to 10.5 ms on gpui-fast | 8 ms |
+| Flame graph at middle sizes | p99 about 18 ms at 262k frames | 8 ms |
+| Tracks at middle sizes | p99 17 ms at 6.4k clips, 32 at 12.8k | 8 ms |
+| Dope sheet in the mixed soak | frames up to 10.5 ms | 8 ms |
 | Calendar year view | p99 12-16 ms. Month and week can exceed 8 ms on a busy machine | 8 ms |
 | Mermaid mount at 64 nodes | 278-281 ms | 200 ms |
 | Sheet memory, 100k formulas (fixed in 0.3) | 119-123 MiB over an empty window | about 68 MiB |
 | CodeViewer loading 10M lines (fixed in 0.3 for streaming loads) | 379 MiB peak, 192 MiB afterwards | 302 MiB |
-| Chat, 100k messages | one 22 ms frame while warming up on gpui-fast | 16 ms |
-| Process memory over a 30-minute soak | +5.8 % upstream, +5.7 % gpui-fast | 2 % |
+| Chat, 100k messages | one 22 ms frame while warming up | 16 ms |
+| Process memory over a 30-minute soak | +5.7 % | 2 % |
 | Unchanged repaint allocations | DataUi 132, `ui!` 42, command menu 735, devtools 615, router, state and motion 6-18 | 0 |
 | Label edit among 3,000 live rows | 19-46 ms | work independent of row count |
 
-- **A view re-render costs about 61 allocations on gpui-fast, even for a view that only
+- **A view re-render costs about 61 allocations, even for a view that only
   paints.** A `MeterBank` repaints per frame through its bars view alone (the parent never
   renders and an idle frame allocates nothing), but each fed bank still costs that per-view
   overhead, because GPUI has no way to repaint a retained element without rendering its view
   again. Mixers should put their meters in one bank, so the cost is one view's per frame.
   The fix is a paint-only repaint (a retained element repainted without re-rendering its view):
   ROADMAP 0.5 item 5, sinks that skip the view tree, in our GPUI fork. `MeterBank` is its first client.
-  On upstream GPUI every frame redraws the window (about 3,000 allocations here, fed or idle).
   `MeterBank::cells` places a bank's meters in separate host containers at the same one-view
-  cost. Its limits on gpui-fast: when a host moves a cell (scroll, resize) while the bank is
+  cost. Its limits: when a host moves a cell (scroll, resize) while the bank is
   idle, the meter is drawn at its old place for one frame (a fed bank paints it in place the
   same frame), and the bank's view must come after the hosts and outside any clip of theirs.
-- **Mixed-soak RSS growth is predominantly retained allocator space in the upstream
-  reproduction.** At peak, the default run gained 4,604 KiB RSS, including 4,600 KiB in
+- **Mixed-soak RSS growth is predominantly retained allocator space** (measured on the former
+  upstream backend). At peak, the default run gained 4,604 KiB RSS, including 4,600 KiB in
   the process heap. Glibc reported 4,777 KiB more free space and 245 KiB less in-use
   space in its arenas. A single trimmed arena still grew, with both free and in-use
   space contributing. See the [30-minute measurements](docs/performance.md#mixed-soak-rss-attribution).
 - **Markdown replacement looks slow in the soak log (about 70 ms)** because the soak runs
   background parsing on the timed thread. With real threads one run peaked at 4.7 ms.
 - **GPUI frame buffers** grow to the largest frame a window draws (6-10 MB at 10,000 live elements,
-  64-99 MiB at 100,000). On gpui-fast they shrink back after 8 frames of much smaller use
-  (`docs/performance.md`, "Frame buffers after a large frame"). On upstream they keep their peak
-  until the window closes. Virtualized components stay far below this.
+  64-99 MiB at 100,000). They shrink back after 8 frames of much smaller use
+  (`docs/performance.md`, "Frame buffers after a large frame"). Virtualized components stay far below this.
 - **gpui-fast rebuilds its scene for rounded overflow clips** on every changed frame. Clip
   rectangularly inside rounded shapes where it matters.
 
 ## Store binding (provisional)
 
-- On upstream GPUI, a bound control's edit also re-renders its ancestors and their unbound
-  children. Only gpui-fast isolates the render. Store-side work is isolated on both.
 - A bound control's parent re-render always re-renders the bound control in the same frame,
   because its unbound props may have changed.
 - Stateful component ids must be unique per window: the bus rejects duplicates in debug builds.
@@ -119,8 +119,6 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
   `guiraffe_core::keys::{binding, bind_keys}`, which return errors.
 - **Native drag refreshes the whole window** on pointer movement. `SortableBoard` and `new_dock`
   use their own overlays. Prefer them to `new_native_dock`.
-- **On upstream GPUI a child's notify re-renders its ancestors**, so trees and property grids only
-  guarantee render isolation on gpui-fast.
 
 ## Components
 

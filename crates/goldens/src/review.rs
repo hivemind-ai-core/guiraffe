@@ -135,7 +135,7 @@ impl Review {
         let mut open = Vec::new();
         for (_, row) in self.goldens.iter() {
             let g = &row.golden;
-            let what = format!("{} ({}, {})", g.name, g.backend.label(), g.change.label());
+            let what = format!("{} ({})", g.name, g.change.label());
             match &row.verdict {
                 Some(v) => {
                     let line = if v.reason.is_empty() {
@@ -149,7 +149,7 @@ impl Review {
                         rejected.push(line)
                     }
                 }
-                None => open.push(format!("{} ({})", g.name, g.backend.label())),
+                None => open.push(g.name.to_string()),
             }
         }
         let mut out = format!(
@@ -355,13 +355,7 @@ mod tests {
     fn goldens() -> Vec<Golden> {
         ["a-dark", "a-light", "b-dark"]
             .iter()
-            .map(|n| {
-                classify(
-                    &format!("c/tests/snapshots/upstream/{n}.png"),
-                    Change::Modified,
-                )
-                .unwrap()
-            })
+            .map(|n| classify(&format!("c/tests/snapshots/{n}.png"), Change::Modified).unwrap())
             .collect()
     }
 
@@ -420,11 +414,11 @@ mod tests {
             "{summary}"
         );
         assert!(
-            summary.contains("- b-dark (upstream, modified): clipped"),
+            summary.contains("- b-dark (modified): clipped"),
             "{summary}"
         );
         assert!(
-            summary.contains("- a-dark (upstream, modified): font hinting"),
+            summary.contains("- a-dark (modified): font hinting"),
             "{summary}"
         );
     }

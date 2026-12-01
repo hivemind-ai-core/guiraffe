@@ -50,7 +50,7 @@ guiraffe-devtools = { path = "crates/devtools", version = "0.1.0" }
 guiraffe-dnd = { path = "crates/dnd", version = "0.1.0" }
 guiraffe-calendar = { path = "crates/calendar", version = "0.1.0" }
 chrono-tz = "0.10"
-gpui-kit = { version = "=0.9.1", features = ["component", "assets"] }
+gpui-kit = { version = "=0.9.1", features = ["component", "assets", "gpui-fast"] }
 # The same pin as gpui-kit: the test support of the framework (the element and
 # text registries the inspect API reads) lives here.
 gpui-base = { version = "=0.9.1", features = ["test-support"] }

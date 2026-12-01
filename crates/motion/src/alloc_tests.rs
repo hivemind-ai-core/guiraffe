@@ -17,16 +17,11 @@ use gpui_kit::{
 use crate::*;
 
 /// Documented bound: allocations an animating frame may make beyond an idle re-render.
-/// All of it is GPUI's frame scheduling, none is ours: each animating element's
-/// `request_animation_frame` boxes one callback (two elements here), and GPUI re-creates the
-/// next-frame callback list it takes every frame. The element state, the FLIP map, the key
-/// hash and the size tracks allocate nothing in steady state.
-const EXTRA_PER_FRAME: usize = 3;
-/// On gpui-fast an idle re-render reuses the retained layout and paint of unchanged subtrees;
-/// an animating frame changes geometry by definition, so the backend re-lays out and repaints
-/// the moving subtree (measured: +7 over idle). Our own state is still allocation-free, which
-/// `pure_steady_state_allocates_nothing` asserts directly on both backends.
-const EXTRA_PER_FRAME_RETAINED: usize = 8;
+/// An idle re-render reuses the retained layout and paint of unchanged subtrees; an animating
+/// frame changes geometry by definition, so GPUI re-lays out and repaints the moving subtree
+/// (measured: +7 over idle). Our own state is still allocation-free, which
+/// `pure_steady_state_allocates_nothing` asserts directly.
+const EXTRA_PER_FRAME: usize = 8;
 
 struct Counting;
 
@@ -150,11 +145,7 @@ fn steady_animation_allocates_no_more_than_an_idle_rerender(cx: &mut TestAppCont
         })
         .max()
         .unwrap_or(0);
-    let bound = if gpui_kit::GPUI_FAST {
-        EXTRA_PER_FRAME_RETAINED
-    } else {
-        EXTRA_PER_FRAME
-    };
+    let bound = EXTRA_PER_FRAME;
     assert!(
         animating <= idle + bound,
         "animating frame allocated {animating}, idle re-render {idle} (bound +{bound})"

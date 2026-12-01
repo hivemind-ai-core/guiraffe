@@ -35,14 +35,14 @@ fn kind(surface: &str) -> Option<&'static str> {
         "components::ThemeIcon" => "theme-icon",
         "components::fn close_button" => "close-button",
         "components::CopyButton" => "copy-button",
-        "components::Step" | "components::Stepper" => "stepper",
-        "components::Accordion" | "components::AccordionOptions" => "accordion",
+        "components::ProgressRail" | "components::ProgressRailStyle" => "stepper",
+        "components::RailItem" => "activity-timeline",
+        "components::Disclosure" | "components::DisclosureStyle" => "accordion",
         "components::AvatarGroup" => "avatar-group",
         "components::Burger" => "burger",
         "components::Card" => "card",
         "components::Blockquote" => "blockquote",
         "components::ColorSwatch" => "color-swatch",
-        "components::ExpandingList" => "expanding-list",
         "components::Highlight" => "highlight",
         "components::Indicator" => "indicator",
         "components::KbdGroup" => "kbd-group",
@@ -54,7 +54,6 @@ fn kind(surface: &str) -> Option<&'static str> {
         "components::SegmentedControl" => "segmented-control",
         "components::Text" => "text",
         "components::Title" => "title",
-        "components::Timeline" | "components::TimelineItem" => "activity-timeline",
         "inputs::ChipGroup" => "chip-group",
         "inputs::PasswordStrength" => "password-strength",
         "inputs::Dropzone" => "dropzone",
@@ -185,12 +184,20 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Golden-test hook (doc hidden).",
     ),
     (
-        "components::SegmentedControl::set_trailing",
-        "A Rust render closure after the items; documents compose siblings instead.",
+        "components::ProgressRail::on_item_click",
+        "Documents get it as the stepper kind's step-click event.",
     ),
     (
-        "components::fn arrow_step",
-        "Pure keyboard mapping helper used by the control and its tests.",
+        "components::ProgressRail::rail_style",
+        "Documents pick the preset by kind (stepper, activity-timeline).",
+    ),
+    (
+        "components::ProgressRail::update_style",
+        "Documents set the style fields as kind properties (focusable, bullet-size, line-width).",
+    ),
+    (
+        "components::SegmentedControl::set_trailing",
+        "A Rust render closure after the items; documents compose siblings instead.",
     ),
     (
         "commands::RibbonProps::field placement",
@@ -3181,8 +3188,7 @@ fn covered(surface: &str) -> bool {
             ("inputs::Dropzone", "Accepted") => "accept",
             ("inputs::Dropzone", "BrowseRequested") => "browse",
             ("flamegraph::FlameGraph", "FrameClicked") => "frame-click",
-            ("components::Accordion", "AccordionChange")
-            | ("components::ExpandingList", "ExpandingListChange") => "change",
+            ("components::Disclosure", "DisclosureChange") => "change",
             ("timeline::TracksView", "ClipChanged") => "clip-change",
             ("timeline::TracksView", "Seek") => "seek",
             ("timeline::GanttView", "Rescheduled") => "reschedule",
@@ -3301,18 +3307,11 @@ fn covered(surface: &str) -> bool {
         }
         return spec.props.iter().any(|prop| prop.name == name);
     }
-    if owner == "components::TimelineItem" && matches!(method, "description" | "color" | "bullet") {
+    if owner == "components::RailItem" && matches!(method, "description" | "color" | "bullet") {
         return spec
             .props
             .iter()
             .find(|prop| prop.name == "items")
-            .is_some_and(|prop| prop.schema()["items"]["properties"].get(method).is_some());
-    }
-    if owner == "components::Step" && matches!(method, "description" | "icon") {
-        return spec
-            .props
-            .iter()
-            .find(|prop| prop.name == "steps")
             .is_some_and(|prop| prop.schema()["items"]["properties"].get(method).is_some());
     }
     if owner == "layout::Col" && matches!(method, "span" | "offset") {
@@ -3427,9 +3426,12 @@ fn covered(surface: &str) -> bool {
                 ("layout::Splitter", "pane_min_size") => "pane-min-sizes".into(),
                 ("layout::Splitter", "pane_max_size") => "pane-max-sizes".into(),
                 ("components::Loader", "set_period") => "period-ms".into(),
-                ("components::Accordion", "open" | "set_controlled") => "value".into(),
-                ("components::Accordion", "set_options") => "variant".into(),
-                ("components::ExpandingList", "open" | "set_open") => "value".into(),
+                ("components::Disclosure", "open" | "set_open" | "set_controlled") => {
+                    "value".into()
+                }
+                ("components::Disclosure", "set_style" | "update_style" | "style") => {
+                    "variant".into()
+                }
                 ("components::Burger", "is_open" | "set_open" | "set_open_instant") => {
                     "value".into()
                 }

@@ -60,7 +60,7 @@ def report(label, operation, *args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("soak", type=Path, nargs="+", help="one executable per backend")
+    parser.add_argument("soak", type=Path, nargs="+", help="soak executables to sweep")
     args = parser.parse_args()
     passed = True
     for binary in args.soak:

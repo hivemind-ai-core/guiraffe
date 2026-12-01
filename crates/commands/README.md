@@ -41,7 +41,7 @@ The crate supplies an in-app menu and metadata access for future adapters. Platf
 
 ## Validation
 
-`cargo test -p guiraffe-commands` exercises pure parsing/resolution, GPUI interaction and render invalidation, and light/dark menu snapshots. Repeat with `--features gpui-kit/gpui-fast`. Clippy runs with `--all-targets -- -D warnings` on both backends. Snapshot fixtures use the real asset source and four forced frames before capture, with separate upstream and gpui-fast goldens.
+`cargo test -p guiraffe-commands` exercises pure parsing/resolution, GPUI interaction and render invalidation, and light/dark menu snapshots. Clippy runs with `--all-targets -- -D warnings`. Snapshot fixtures use the real asset source and four forced frames before capture.
 
 ## Command ribbon
 

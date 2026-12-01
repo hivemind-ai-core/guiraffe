@@ -29,9 +29,6 @@ gpui-kit = { workspace = true, features = ["test-support"] }
 guiraffe-test = { workspace = true, features = ["snapshot", "inspect"] }
 serde_json.workspace = true
 
-[features]
-gpui-fast = ["gpui-kit/gpui-fast"]
-
 [[bin]]
 name = "guiraffe-goldens"
 path = "src/main.rs"

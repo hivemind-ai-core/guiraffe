@@ -879,10 +879,8 @@ impl Render for FlowViewport {
             .retain(|id| self.interaction.editor.graph().nodes.contains_key(id));
         self.visible_counts = (self.visible.nodes.len(), self.visible.edges.len());
         self.counts.set(self.visible_counts);
-        let inline_nodes = gpui_kit::GPUI_FAST
-            && self.default_renderer
-            && display.has_deferred_edges()
-            && !window.is_a11y_active();
+        let inline_nodes =
+            self.default_renderer && display.has_deferred_edges() && !window.is_a11y_active();
         if inline_nodes {
             self.nodes.clear();
         } else {

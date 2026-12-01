@@ -687,15 +687,13 @@ fn paging_months_and_hovering_days_do_not_rerender_the_host(cx: &mut TestAppCont
     m.vcx
         .update(|w, cx| picker.update(cx, |p, cx| p.update_props(|p| p.color = None, w, cx)));
     frames(m.vcx, 3);
-    if gpui_kit::GPUI_FAST {
-        // gpui-fast re-renders the host once when the deferred popover view mounts.
-        assert!(opened - closed <= 1, "opening: {}", opened - closed);
-        assert_eq!(
-            m.renders.get(),
-            opened,
-            "the popover is its own view: paging and picker updates repaint only it"
-        );
-    }
+    // gpui-fast re-renders the host once when the deferred popover view mounts.
+    assert!(opened - closed <= 1, "opening: {}", opened - closed);
+    assert_eq!(
+        m.renders.get(),
+        opened,
+        "the popover is its own view: paging and picker updates repaint only it"
+    );
 }
 
 #[gpui_kit::test]

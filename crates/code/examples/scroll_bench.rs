@@ -1,5 +1,5 @@
 //! Deterministic headless draw smoke measurement (not a desktop input-latency benchmark).
-//! `cargo run -p guiraffe-code --example scroll_bench --features gpui-fast`
+//! `cargo run -p guiraffe-code --example scroll_bench`
 use gpui_kit::{AppContext, Context, HeadlessAppContext, IntoElement, Render, Window, px, size};
 use guiraffe_code::{CodeDocument, CodeHandle, CodeOptions, CodeViewer};
 use std::{sync::Arc, time::Instant};
@@ -59,12 +59,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "measurement actually drew virtualized frames"
     );
     println!(
-        "{{\"backend\":\"{}\",\"profile\":\"{}\",\"lines\":1000000,\"frames\":100,\"p50_ms\":{:.6},\"p95_ms\":{:.6},\"visible_rows\":{},\"shaped_lines\":{},\"cache_hits\":{}}}",
-        if gpui_kit::GPUI_FAST {
-            "gpui-fast"
-        } else {
-            "upstream"
-        },
+        "{{\"backend\":\"gpui-fast\",\"profile\":\"{}\",\"lines\":1000000,\"frames\":100,\"p50_ms\":{:.6},\"p95_ms\":{:.6},\"visible_rows\":{},\"shaped_lines\":{},\"cache_hits\":{}}}",
         if cfg!(debug_assertions) {
             "dev"
         } else {

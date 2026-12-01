@@ -1,6 +1,6 @@
 //! Step 6: a multi-page app with a typed router and an event-driven store.
 //!
-//! `cargo run -p getting-started-examples --example 06_router_store --features gpui-fast`
+//! `cargo run -p getting-started-examples --example 06_router_store`
 //! `cargo test -p getting-started-examples --example 06_router_store` runs the handler tests.
 
 use std::{sync::Arc, time::Duration};
