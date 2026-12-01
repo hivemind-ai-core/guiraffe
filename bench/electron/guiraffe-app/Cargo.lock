@@ -3247,6 +3247,7 @@ dependencies = [
  "gpui-kit",
  "guiraffe-geometry",
  "imbl",
+ "serde",
  "serde_json",
  "smallvec",
 ]
