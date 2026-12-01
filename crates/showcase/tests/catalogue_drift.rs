@@ -1988,6 +1988,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Native pointer gesture. Documents supply bar values and receive indexed changes.",
     ),
     (
+        "timeline::BarCurveView::focused_bar",
+        "Keyboard editing state for Rust hosts; documents receive indexed changes.",
+    ),
+    (
+        "timeline::BarCurveView::key",
+        "Native keyboard input (navigation and nudges); documents receive indexed changes.",
+    ),
+    (
+        "timeline::BarCurveView::set_focused_bar",
+        "Keyboard editing state for Rust hosts; documents receive indexed changes.",
+    ),
+    (
         "timeline::BarCurveView::release",
         "Finishes the active native input gesture.",
     ),

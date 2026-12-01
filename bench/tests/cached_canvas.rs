@@ -18,14 +18,15 @@ use guiraffe_components::cached_canvas::{
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 // Measured 2026-12-01 (debug, headless): steady 14 at 10 and 10,000 items; one change 33
-// at 10 and 10,000; pan 1358 at 7,000 and 10,000 (about 600 visible notes: one copy per
-// path, plus the labels' glyph runs). Ceilings sit a little above.
+// at 10 and 10,000; pan 14 at 7,000 and 10,000 (buckets moved, see PAN). Ceilings sit a little above.
 /// A frame where nothing in the canvas changed: GPUI's own frame, independent of the canvas.
 const STEADY: u64 = 20;
 /// One changed note's frame.
 const CHANGE: u64 = 45;
-/// A pan of about 600 visible notes.
-const PAN: u64 = 1500;
+/// A pan of about 600 visible notes, by whole device pixels within the overscan: the
+/// buckets are moved, not painted (2026-12-01: 14 at 7,000 and 10,000, as a steady frame;
+/// it was 1,358 when pans painted the visible notes again).
+const PAN: u64 = 20;
 /// Slack between a 10,000-item and a 10-item canvas for the same step.
 const SLACK: u64 = 8;
 

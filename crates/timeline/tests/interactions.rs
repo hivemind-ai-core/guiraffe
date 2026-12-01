@@ -965,3 +965,94 @@ fn curve_pointer_drag_snaps_while_dragging_and_shift_bypasses(cx: &mut TestAppCo
     vcx.simulate_mouse_up(mid, gpui_kit::MouseButton::Left, none);
     assert_eq!(key(vcx), preview, "the committed edit is the last preview");
 }
+
+// --- BarCurveView keyboard editing (#251) ------------------------------------------
+
+fn bars_with_events(
+    cx: &mut TestAppContext,
+    steps: Option<usize>,
+) -> (
+    Entity<BarCurveView>,
+    Rc<std::cell::RefCell<Vec<BarEvent>>>,
+    &mut VisualTestContext,
+) {
+    let events: Rc<std::cell::RefCell<Vec<BarEvent>>> = Rc::default();
+    let log = events.clone();
+    let (view, _, vcx) = mount(cx, move |cx| {
+        let mut model = BarCurve::new(512, 0., 1.);
+        model.set_steps(steps);
+        let view = BarCurveView::new(model, cx);
+        cx.subscribe(&view, move |_, e: &BarEvent, _| {
+            log.borrow_mut().push(e.clone())
+        })
+        .detach();
+        view
+    });
+    vcx.update(|w, cx| {
+        w.render_frame(cx);
+        view.read(cx).focus_handle(cx).focus(w, cx);
+    });
+    vcx.run_until_parked();
+    (view, events, vcx)
+}
+
+fn held_key(vcx: &mut VisualTestContext, key: &'static str) {
+    let keystroke = gpui_kit::Keystroke::parse(key).unwrap_or_else(|_| panic!("a key"));
+    vcx.update(move |w, cx| {
+        w.dispatch_event(
+            gpui_kit::PlatformInput::KeyDown(gpui_kit::KeyDownEvent {
+                keystroke,
+                is_held: true,
+                prefer_character_input: false,
+            }),
+            cx,
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn bar_keys_move_along_the_row_and_home_end_jump(cx: &mut TestAppContext) {
+    let (view, events, vcx) = bars_with_events(cx, None);
+    let focused = |vcx: &mut VisualTestContext| vcx.update(|_, cx| view.read(cx).focused_bar());
+    vcx.simulate_keystrokes("right");
+    assert_eq!(
+        focused(vcx),
+        Some(0),
+        "the first arrow lands on the first bar"
+    );
+    vcx.simulate_keystrokes("right right left");
+    assert_eq!(focused(vcx), Some(1));
+    vcx.simulate_keystrokes("end");
+    assert_eq!(focused(vcx), Some(511));
+    vcx.simulate_keystrokes("right");
+    assert_eq!(focused(vcx), Some(511), "stays at the end");
+    vcx.simulate_keystrokes("home");
+    assert_eq!(focused(vcx), Some(0));
+    assert!(events.borrow().is_empty(), "navigation changes nothing");
+}
+
+#[gpui_kit::test]
+fn bar_nudges_are_one_change_per_press_and_per_repeat(cx: &mut TestAppContext) {
+    let (view, events, vcx) = bars_with_events(cx, Some(8));
+    vcx.simulate_keystrokes("right right up");
+    for _ in 0..3 {
+        held_key(vcx, "up");
+    }
+    vcx.simulate_keystrokes("down");
+    let changes: Vec<_> = events.borrow().iter().map(|e| e.changed.clone()).collect();
+    assert_eq!(
+        changes,
+        vec![1..2; 5],
+        "one event (one undo step) per press and repeat"
+    );
+    let v = vcx.update(|_, cx| view.read(cx).model().values()[1]);
+    assert!(
+        (v - 3. / 8.).abs() < 1e-9,
+        "four steps up, one down, quantised: {v}"
+    );
+    // Read-only: keys still navigate but change nothing.
+    vcx.update(|_, cx| view.update(cx, |v, cx| v.set_editable(false, cx)));
+    vcx.simulate_keystrokes("up left");
+    assert_eq!(events.borrow().len(), 5);
+    assert_eq!(vcx.update(|_, cx| view.read(cx).focused_bar()), Some(0));
+}

@@ -1,9 +1,21 @@
 //! Native bar drawing surface; the pure model interpolates sparse pointer events.
+//!
+//! Keyboard (#251): the view is a tab stop with one focused bar. Left/Right move between bars,
+//! Home/End jump to the ends (the canvas `ItemNavigation::Along(Horizontal)` rule, by index),
+//! Up/Down nudge the focused bar by one step (`BarCurve::nudge_step`; Shift for fine). Each
+//! press and each OS repeat is one change: one [`BarEvent`] for that bar, one undo step for
+//! the host. A press focuses the bar under the pointer. The focused bar draws a ring and the
+//! view announces "Bar i of n: value".
 use crate::{Axis, BarCurve, PlotSurface, ValueRange};
 use gpui_kit::{
-    App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render, Role, Styled, TestSupportExt,
-    Window, canvas, div, prelude::*, px,
+    App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent,
+    MouseButton, ParentElement, Pixels, Render, Role, SharedString, Styled, TestSupportExt, Window,
+    canvas, div, prelude::*, px,
+};
+use guiraffe_components::{
+    Orientation,
+    canvas::{ItemNavigation, NavStep, nav_index},
+    gesture::{GestureExt, GestureStep, Gestures},
 };
 use guiraffe_core::{GuiraffeTheme, Variant};
 use std::{
@@ -69,6 +81,9 @@ pub struct BarCurveView {
     editable: bool,
     focus: FocusHandle,
     focusable: Option<bool>,
+    /// The bar keyboard edits act on.
+    focused: Option<usize>,
+    gestures: Gestures<()>,
 }
 impl EventEmitter<BarEvent> for BarCurveView {}
 impl Focusable for BarCurveView {
@@ -92,6 +107,17 @@ impl BarCurveView {
             editable: true,
             focus: cx.focus_handle(),
             focusable: None,
+            focused: None,
+            gestures: {
+                let view = cx.weak_entity();
+                Gestures::new(0.)
+                    .only(MouseButton::Left)
+                    .on_step(move |step, _, cx| {
+                        if let Some(v) = view.upgrade() {
+                            v.update(cx, |v: &mut Self, cx| v.step(step, cx));
+                        }
+                    })
+            },
         })
     }
     pub fn model(&self) -> &BarCurve {
@@ -108,6 +134,8 @@ impl BarCurveView {
     }
     pub fn set_model(&mut self, model: BarCurve, cx: &mut Context<Self>) {
         self.model = model;
+        let n = self.model.values().len();
+        self.focused = self.focused.filter(|_| n > 0).map(|i| i.min(n - 1));
         self.columns.borrow_mut().dirty = Some(0..self.model.values().len());
         self.drag = None;
         let (lo, hi) = self.model.range();
@@ -134,15 +162,71 @@ impl BarCurveView {
     pub fn release(&mut self) {
         self.drag = None;
     }
+    /// The bar keyboard edits act on.
+    pub fn focused_bar(&self) -> Option<usize> {
+        self.focused
+    }
+    /// Host write: focus bar `index` (clamped; `None` clears). No event.
+    pub fn set_focused_bar(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
+        let n = self.model.values().len();
+        let index = index.filter(|_| n > 0).map(|i| i.min(n - 1));
+        if index != self.focused {
+            self.focused = index;
+            cx.notify();
+        }
+    }
+    /// A key for the view: navigation or a nudge. Whether it was used.
+    pub fn key(&mut self, key: &str, shift: bool, cx: &mut Context<Self>) -> bool {
+        let n = self.model.values().len();
+        if let up @ ("up" | "down") = key {
+            let Some(i) = self.focused else {
+                return false;
+            };
+            if self.editable && self.model.nudge(i, up == "up", shift) {
+                self.columns.borrow_mut().invalidate(i..i + 1);
+                cx.emit(BarEvent { changed: i..i + 1 });
+                cx.notify();
+            }
+            return true;
+        }
+        let mode = ItemNavigation::Along(Orientation::Horizontal);
+        match nav_index(mode, key, shift, n, self.focused) {
+            NavStep::Focus(i) | NavStep::Arrow(_, i) => {
+                self.set_focused_bar(i, cx);
+                true
+            }
+            NavStep::Leave | NavStep::Ignore => false,
+        }
+    }
+    /// One step of the pointer gesture (press-to-draw; positions local to the body).
+    fn step(&mut self, step: GestureStep<()>, cx: &mut Context<Self>) {
+        match step {
+            GestureStep::Press(p) => {
+                let (x, v) = self.pointer(p.position);
+                self.set_focused_bar(Some(x.round() as usize), cx);
+                self.drag = None;
+                self.draw_to(x, v, cx);
+            }
+            GestureStep::Begin(d) | GestureStep::Update(d) => {
+                if self.drag.is_some() {
+                    let (x, v) = self.pointer(d.position);
+                    self.draw_to(x, v, cx);
+                }
+            }
+            GestureStep::End(_) | GestureStep::Click(_) | GestureStep::Cancel(_) => self.release(),
+            GestureStep::None => {}
+        }
+    }
+    /// A local point as (fractional bar, value).
     fn pointer(&self, p: gpui_kit::Point<Pixels>) -> (f64, f64) {
         let b = self.body.get();
         let w = f64::from(f32::from(b.size.width)).max(1.);
         let h = f64::from(f32::from(b.size.height)).max(1.);
         let (lo, hi) = self.model.range();
         (
-            (f64::from(f32::from(p.x - b.origin.x)) / w * self.model.values().len() as f64 - 0.5)
+            (f64::from(f32::from(p.x)) / w * self.model.values().len() as f64 - 0.5)
                 .clamp(0., self.model.values().len().saturating_sub(1) as f64),
-            hi - f64::from(f32::from(p.y - b.origin.y)) / h * (hi - lo),
+            hi - f64::from(f32::from(p.y)) / h * (hi - lo),
         )
     }
 }
@@ -167,11 +251,30 @@ impl Render for BarCurveView {
             .state(guiraffe_core::StateKind::FocusRing, Variant::Default, None)
             .border;
         let tab = guiraffe_core::tab_stop(self.focusable);
+        let focused = self.focused.filter(|_| self.focus.is_focused(window));
+        let announced = self.focused.and_then(|i| {
+            let v = self.model.values().get(i)?;
+            Some(SharedString::from(format!(
+                "Bar {} of {}: {v:.3}",
+                i + 1,
+                self.model.values().len()
+            )))
+        });
         let root = div()
             .id("bar-curve")
             .test_support()
             .role(Role::Group)
             .aria_label("Bar curve editor")
+            .when_some(announced, |el, text| el.aria_value(text))
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
+                let m = e.keystroke.modifiers;
+                if m.control || m.platform || m.alt {
+                    return;
+                }
+                if this.key(&e.keystroke.key, m.shift, cx) {
+                    cx.stop_propagation();
+                }
+            }))
             .track_focus(&self.focus.clone().tab_stop(tab))
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .debug_selector(|| "bar-curve".into())
@@ -184,24 +287,7 @@ impl Render for BarCurveView {
             } else {
                 gpui_kit::CursorStyle::OperationNotAllowed
             })
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, e: &MouseDownEvent, _, cx| {
-                    let (x, v) = this.pointer(e.position);
-                    this.drag = None;
-                    this.draw_to(x, v, cx);
-                }),
-            )
-            .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
-                if e.pressed_button == Some(MouseButton::Left) && this.drag.is_some() {
-                    let (x, v) = this.pointer(e.position);
-                    this.draw_to(x, v, cx);
-                }
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, _, _, _| this.release()),
-            )
+            .gestures(&self.gestures)
             .child(
                 canvas(
                     move |b, _, cx| crate::measure::record(&body, b, cx, owner),
@@ -268,6 +354,18 @@ impl Render for BarCurveView {
                             window.paint_layer(b, paint);
                         } else {
                             paint(window);
+                        }
+                        // The focused bar's ring (keyboard focus only).
+                        if let Some(i) = focused.filter(|i| *i < values.len()) {
+                            let bw = width / values.len().max(1) as f32;
+                            window.paint_quad(gpui_kit::outline(
+                                Bounds::new(
+                                    gpui_kit::point(b.origin.x + px(i as f32 * bw), b.origin.y),
+                                    gpui_kit::size(px(bw.max(1.)), b.size.height),
+                                ),
+                                ring.to_hsla(),
+                                gpui_kit::BorderStyle::Solid,
+                            ));
                         }
                     },
                 )

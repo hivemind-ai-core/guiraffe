@@ -5,8 +5,10 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 | Item | Status |
 |---|---|
 | `canvas::gesture::Gesture`, `DRAG_THRESHOLD`, `GestureStep` | EXISTS (as `canvas::gesture`, unused by widgets) |
-| `gesture::{Gesture, Gestures, GestureExt, Press, Click, Drag, Wheel, Hover}` | IN PROGRESS (`danielytics/blk-gesture`), still reporting `gpui::Modifiers` |
-| `Modifiers` fields as `guiraffe_geometry::Modifiers` | PLANNED (foreman decision 3, 2026-12-01) |
+| `gesture::{Gesture, Gestures, GestureExt, Press, Click, Drag, Wheel, Hover}` | IN PROGRESS (`danielytics/blk-gesture`) |
+| `Modifiers` fields as `guiraffe_geometry::Modifiers` | IN PROGRESS (`danielytics/blk-gesture`; the type itself is on main) |
+| Canvas keyboard editing of focused items: `on_item_key`, `ItemNavigation`, `set_arrow_target` (#250) | IN PROGRESS (`danielytics/blk-gesture`) |
+| `ItemNavigation::Along`, `nav_index`, BarCurveView keyboard editing (#251) | IN PROGRESS (`danielytics/blk-gesture`) |
 
 One pointer state machine for every custom-drawn surface: press, click versus drag by a
 threshold, click count (double-click), modifiers captured at the press and read live,
@@ -70,7 +72,8 @@ impl<H: Clone + 'static> Gestures<H> {
     pub fn new(threshold: f32) -> Self;    // Default: DRAG_THRESHOLD
     // Builder (at construction):
     pub fn only(self, button: MouseButton) -> Self;        // default: every button
-    pub fn focus_on_press(self, handle: FocusHandle) -> Self; // so Escape/modifiers reach it
+    pub fn focus_on_press(self, handle: FocusHandle) -> Self;
+    pub fn live_modifiers(self) -> Self;                   // modifier changes without a move
     pub fn hit(self, f: impl Fn(Point<Pixels>, &App) -> Option<H> + 'static) -> Self;
     pub fn on_step(self, f: impl Fn(GestureStep<H>, &mut Window, &mut App) + 'static) -> Self;
     pub fn on_wheel(self, f: impl Fn(&Wheel, &mut Window, &mut App) + 'static) -> Self;
@@ -93,16 +96,16 @@ pub trait GestureExt: InteractiveElement + ParentElement {
 }   // implemented for every such element (div(), div().id(..), ...)
 ```
 
-`.gestures(&g)` adds Escape (`on_key_down`) and live modifiers (`on_modifiers_changed`) to
-the element, and one absolute full-size child that measures the element, inserts a hitbox
+`.gestures(&g)` adds one absolute full-size child that measures the element, inserts a hitbox
 and registers the window listeners: presses on the element; once a button is down, moves and
 the release anywhere in the window (capture); a move with no button down cancels (the
 release happened outside the window); the wheel over the element. Every position the
 handler sees is local to the element.
 
-Escape and modifier changes travel the focus path, so they reach the element while it or a
-child has focus: use `focus_on_press` (or focus in the `Press` handler, as a control that
-must not focus when disabled does).
+Escape cancels while a button is down whatever has focus: one keystroke interceptor per
+`Gestures`, made at its first press. Modifier changes without a pointer move travel the focus
+path, so they are opt-in (`live_modifiers()`, which needs focus, e.g. `focus_on_press`), or
+the host forwards them with `modifiers_changed` (Canvas does); moves always carry modifiers.
 
 ## Composing with a Store and other blocks
 
@@ -156,8 +159,58 @@ A mixer fader is the same with `Gestures::new(0.)` (press-to-drag): act on `Pres
   entity update, no re-render; the machine never notifies. Only the host's handler decides
   whether to `cx.notify()`.
 - During a drag: one `Drag` clone per changed move (no heap: `H` is usually `Copy`).
-- Per paint of the host view: the element listeners (2 boxes) plus 3 window listeners
-  (4 with a wheel handler) and one canvas child. Nothing when the view does not repaint.
+- Per paint of the host view, idle: one child element and 2 window listeners (press,
+  release; +1 with a wheel handler). While a button is down: +1 move listener (+2 element
+  listeners with `live_modifiers`). A press notifies the painting view once so the move
+  listener installs. Nothing when the view does not repaint. Proven by the bench gates
+  (`bench/tests/knob.rs`, `value_frame.rs`).
+
+## Canvas: keyboard editing of focused items (#250, #251)
+
+The canvas is a tab stop. With a virtual item focused, the host hears each key first, every
+press and every OS repeat, and decides what one key is (for a value nudge: one change and one
+undo step per press and per repeat). Unhandled keys fall through to navigation and the
+defaults (Enter/Space activate, Escape cancels a drag).
+
+```rust
+pub enum ItemNavigation {           // components::canvas, re-exported at the crate root
+    Arrows,                          // default: arrows move focus in host order; Tab leaves
+    Tab,                             // Tab/Shift-Tab move between items, leave at the ends;
+                                     // arrows are the host's
+    Along(Orientation),              // arrows along the axis move focus; across: the host's
+}                                    // Home/End: first/last item in every mode
+pub struct ItemKeyEvent<'a> { pub key: &'a str, pub modifiers: Modifiers, pub is_repeat: bool }
+pub enum ItemKeyOutcome { Handled, Unhandled }
+pub enum Direction { Up, Down, Left, Right }
+
+impl CanvasState<H> {
+    pub fn set_item_navigation(&mut self, navigation: ItemNavigation);   // was (bool)
+    pub fn item_navigation(&self) -> ItemNavigation;
+    pub fn on_item_key(&mut self,
+        f: impl Fn(ItemKey, &ItemKeyEvent, &mut Window, &mut App) -> ItemKeyOutcome + 'static);
+    /// Arrows ask this instead of host order (a #239 spatial index: the nearest item in that
+    /// direction); None keeps focus.
+    pub fn set_arrow_target(&mut self,
+        f: impl Fn(Option<ItemKey>, Direction, &App) -> Option<ItemKey> + 'static);
+}
+pub fn nav_step(mode, key, shift, order, focused) -> NavStep;   // the pure rule, unit-tested
+pub fn nav_index(mode, key, shift, len, at: Option<usize>) -> NavStep<usize>; // by index, no list
+```
+
+BarCurveView (#251) applies `nav_index` with `Along(Horizontal)` to its bars directly, with no
+virtual item per bar, so 512 bars add nothing per frame: Up/Down nudge the focused bar one
+`BarCurve::nudge_step`, one `BarEvent` (one undo step) per press and per repeat.
+
+```rust
+```
+
+Leaving the canvas keeps its focused item, so tabbing back in restores it with its focus ring
+and its accessibility snapshot (`focused: true`). On first entry in `Tab` mode with no item
+focused, the first Tab focuses the first item. In `Tab` mode the canvas carries the
+`GrKeepsTab` key context (`components::canvas::KEEPS_TAB`), so the window root's Tab binding
+does not take the key; at the ends the canvas moves focus on itself (`focus_next`/`focus_prev`).
+Cost: nothing per frame; the key handler is the one closure the canvas already registers, and
+an item key event borrows the key name (no allocation).
 
 ## What stays the same
 

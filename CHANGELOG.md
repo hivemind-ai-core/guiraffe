@@ -28,6 +28,15 @@
   box or state entity, passing input through unless `overlay_input(true)`. Render-count gates in
   `crates/layout/tests/compose.rs`, allocation gates in `bench/tests/compose.rs`. Design:
   `docs/design/blocks/compositing.md`.
+- CachedCanvas pans allocate nothing (#240): a pan by whole device pixels within the overscan
+  moves each visible bucket's kept primitives instead of painting its notes again
+  (`PaintStats::buckets_moved`). A pan frame allocates 14 at 7,000 and 10,000 items, as a steady
+  frame does (it was 1,358), and draws exactly what painting the panned view afresh draws
+  (`tests/cached_canvas_visual.rs`). gpui-fast: `Window::record_paint_in(record, region, f)`
+  records under a mask reaching past the element, replays clip to the current mask, and
+  `Window::replay_paint_at(&mut record, offset)` moves a record (quads and sprites copied, paths'
+  vertices moved in place in two kept copies used in turn); it refuses offsets that aren't whole
+  device pixels, and the canvas then paints afresh.
 - CachedCanvas allocation gates (`bench/tests/cached_canvas.rs`): a steady frame allocates 14 at
   10 and 10,000 items, one changed note 33 at both, a pan 1,358 at 7,000 and 10,000 (bounded by
   the visible notes). A pan moves kept path tessellations (`PaintStats::paths_translated`) instead
@@ -42,6 +51,27 @@
   (#249).
 - `SampleBuffer::watch(&view, cx)`: repaint a custom view on every `publish` until it is
   released, for views drawing a buffer outside guiraffe-timeline (#249).
+- Gesture block (#238): `guiraffe_components::gesture`. The pure `Gesture<H>` machine (press,
+  click versus drag by a threshold, click count, modifiers captured and live, cancel) now
+  reports `GestureStep::Press(Press<H>)` first; `Press::is_double` and `Click::is_double`.
+  `Gestures<H>` attaches it to any element with `GestureExt::gestures(&g)`: pointer capture
+  outside the element, Escape, live modifier changes, a lost release (cancels) and the wheel
+  (`on_wheel`, `Wheel`), all in element-local coordinates. Builder: `only(button)`,
+  `focus_on_press`, `hit`, `on_step`; host `cancel()`. Canvas, XyPad, ValueControl,
+  TracksView, CurveView and WaveformView run on it. See docs/design/blocks/gesture.md.
+- Canvas keyboard editing (#250): the canvas is a tab stop; `CanvasState::on_item_key` hears
+  the focused item's keys (every press and repeat, with `guiraffe_geometry::Modifiers`) before
+  navigation and answers `ItemKeyOutcome::Handled` or `Unhandled`; `ItemNavigation::{Arrows,
+  Tab, Along(Orientation)}` picks how unhandled keys move focus; `set_arrow_target` lets a
+  spatial index pick arrow targets. Re-entering the canvas restores its focused item.
+- BarCurveView keyboard editing (#251): a focused bar (`focused_bar`, `set_focused_bar`; a press
+  focuses the bar under it); Left/Right/Home/End move along the row, Up/Down nudge the bar by
+  `BarCurve::nudge_step` (a quantisation step, or 1% of the range; Shift fine) with one
+  `BarEvent` per press and per repeat; read-only views navigate only. A focus ring marks the
+  bar and the view's accessible value reads "Bar i of n: value". The pointer runs on the
+  gesture block. `canvas::nav_index` is the index form of the canvas navigation rule.
+- `guiraffe_geometry::{Modifiers, Modifier}` (GPUI-free modifier keys and one-key settings)
+  and `guiraffe_core::ModifiersExt::to_modifiers()` for GPUI's modifiers.
 - `guiraffe_components::cached_canvas` (#240): a paint block for surfaces with thousands of items.
   `CachedCanvasState` keeps one `Sketch` (rects, polygons, polylines, `CachedPath` shapes and
   `SharedString` text, in f64 world units) per `u64` key, buckets items by layer and world cell,
@@ -262,6 +292,15 @@
   host view. `Window::parent_layout_key` returns the prepaint-scope key at the root of a tree, and
   `splice_layout` accepts a dirty view under a separate layout root that re-lays out unchanged. No
   API change; overlays such as a playhead over a cached piano roll now cost only their own paint.
+- **App-specific widgets moved out (#249).** `Wavetable` (from `guiraffe-timeline`),
+  `StepGrid` with its `step_grid`/`step_model` modules (from `guiraffe-components`) and
+  `cables` (`CableLayer`, `Cable`, `Cables`, `CableAnchorExt`, from `guiraffe-flow`) are no
+  longer part of GUIraffe. They live in the unpublished `crates/app-widgets` built only on the
+  public API, for Passage to vendor (see its README). Migration: copy
+  `crates/app-widgets/src` into Passage and change `guiraffe_components::step_grid::X`,
+  `guiraffe_components::{StepGrid, StepRow, …}`, `guiraffe_timeline::{Wavetable, …}` /
+  `guiraffe_timeline::wavetable::X` and `guiraffe_flow::cables::X` to the vendored module.
+  Their showcase entries are gone.
 - `Layers` (#241) is built on `Decorate`: the content is the box `Layers` is styled as, and the
   underlay and overlay are its decorations laid out at its bounds (before, a relative box held
   three absolute layer boxes). Behaviour and API are unchanged. `layer_view` now returns a
@@ -285,6 +324,23 @@
   `guiraffe_components::{StepGrid, StepRow, …}`, `guiraffe_timeline::{Wavetable, …}` /
   `guiraffe_timeline::wavetable::X` and `guiraffe_flow::cables::X` to the vendored module.
   Their showcase entries are gone.
+- Gesture types moved (#238): `components::canvas::gesture::*` and the `canvas::{Click,
+  DRAG_THRESHOLD, Drag, Gesture, GestureStep, Hover, HoverChange}` re-exports are now
+  `components::gesture::*` (also at the crate root, except `Hover`/`HoverChange`). `Drag`,
+  `Click` and `GestureStep` carry `guiraffe_geometry::Modifiers` instead of GPUI's (same field
+  names). `Gesture::press` returns `GestureStep::Press` instead of `None`: add an arm (or
+  `_ => {}`) to exhaustive matches.
+- `CanvasState::set_item_navigation(bool)` takes an `ItemNavigation` (#250):
+  `true` becomes `ItemNavigation::Arrows` (the default); for `false`, handle the keys in
+  `on_item_key`. The canvas is now a tab stop.
+- `controls::value_press` and `controls::is_fine` take `&guiraffe_core::Modifiers`: pass
+  `&e.modifiers.to_modifiers()` (`use guiraffe_core::ModifiersExt`).
+- `timeline::SnapBypass::held` takes `&guiraffe_core::Modifiers`: pass
+  `&e.modifiers.to_modifiers()`.
+- Escape now cancels an XyPad or value-control drag (the preview is dropped, nothing commits),
+  and a CurveView drag ends where it is. WaveformView decides seek versus selection by the
+  gesture block's 3 px threshold in any direction (was horizontal distance only), and a
+  TracksView drag whose release happens outside the window is cancelled instead of committed.
 - Bus registrations belong to their owning entity: registering a path another control
   holds takes it over (the newest control wins), and the old owner's release no longer
   removes the new occupant, so a card rebuilt with controls at the same paths just works.

@@ -51,6 +51,24 @@ impl BarCurve {
             v
         }
     }
+    /// One keyboard step: a quantisation step, or a hundredth of the range without steps
+    /// (`fine`: a tenth of that, which a quantised curve rounds up to one step).
+    pub fn nudge_step(&self, fine: bool) -> f64 {
+        let span = self.max - self.min;
+        match self.steps {
+            Some(n) => span / n as f64,
+            None if fine => span / 1000.,
+            None => span / 100.,
+        }
+    }
+    /// Move bar `index` one step up or down; whether it changed.
+    pub fn nudge(&mut self, index: usize, up: bool, fine: bool) -> bool {
+        let Some(&v) = self.values.get(index) else {
+            return false;
+        };
+        let step = self.nudge_step(fine);
+        self.set(index, if up { v + step } else { v - step })
+    }
     pub fn set(&mut self, index: usize, value: f64) -> bool {
         if !value.is_finite() || index >= self.values.len() {
             return false;

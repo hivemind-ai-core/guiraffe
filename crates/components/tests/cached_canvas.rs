@@ -243,3 +243,31 @@ fn panning_moves_paths_and_zooming_tessellates_only_visible_ones(cx: &mut TestAp
     );
     assert!(zoomed.paths_built < 10_000 / 4, "{zoomed:?}");
 }
+
+#[gpui_kit::test]
+fn a_pan_by_whole_pixels_moves_buckets_without_painting_items(cx: &mut TestAppContext) {
+    let (state, _, _, cx) = mount(cx, 10_000);
+    // 1 px across, 3 px down; back and forth, always within the overscan.
+    for (x, y) in [(0.02, 0.25), (0., 0.), (0.02, 0.25)] {
+        state.update(cx, |s, cx| s.set_transform(view(x, y, 50., 12.), cx));
+        cx.run_until_parked();
+        let s = stats(&state, cx);
+        assert!(s.buckets_moved + s.buckets_replayed > 10, "{s:?}");
+        assert_eq!(
+            s.buckets_moved > 0,
+            x != 0.,
+            "moved unless back where recorded: {s:?}"
+        );
+        assert_eq!(s.items_painted, 0, "{s:?}");
+        assert_eq!(s.buckets_painted, 0, "{s:?}");
+        assert_eq!(
+            s.lines_shaped + s.paths_built + s.paths_translated,
+            0,
+            "{s:?}"
+        );
+    }
+    // Past the overscan: painted afresh, then moved again from there.
+    state.update(cx, |s, cx| s.set_transform(view(10., 10., 50., 12.), cx));
+    cx.run_until_parked();
+    assert!(stats(&state, cx).buckets_painted > 0);
+}
