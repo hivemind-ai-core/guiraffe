@@ -3163,12 +3163,10 @@ const PROTOCOL_CONTROLS: &[&str] = &[
     "components::ButtonControl",
     "components::ToggleControl",
     "components::CycleControl",
-    "components::SliderControl",
     "components::TextInputControl",
     "components::SelectControl",
     "components::MenuControl",
-    "components::KnobControl",
-    "components::NumberFieldControl",
+    "components::ValueControl",
     "components::XyPadControl",
     "components::XyAxisControl",
 ];

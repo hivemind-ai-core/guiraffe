@@ -127,7 +127,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "Knob & NumberField",
             summary: "Parameter controls over a shared value mapping: log Hz, bipolar pan, modulation range, typed entry with units.",
-            covers: &["KnobControl", "NumberFieldControl"],
+            covers: &["ValueControl"],
             demo: knobs_demo,
         },
         Entry {
@@ -718,8 +718,8 @@ impl gpui_kit::Render for PanelDemo {
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
     use gpui_kit::component::IconName;
     use guiraffe_components::controls::{
-        ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, SliderControl,
-        ToggleControl, ToggleStyle,
+        ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
+        ToggleStyle, ValueControl, ValueStyle,
     };
     let button = |b: guiraffe_components::controls::ButtonBuilder,
                   window: &mut Window,
@@ -793,12 +793,13 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
         .into()
     })
     .collect();
-    let fader = SliderControl::new()
-        .range(0.0, 1.0)
-        .step(0.01)
+    let fader = ValueControl::new()
+        .style(ValueStyle {
+            length: Some(140.),
+            ..ValueStyle::FADER
+        })
+        .mapping(guiraffe_components::mapping::ValueMap::new(0.0, 1.0).step(0.01))
         .value(0.7)
-        .vertical()
-        .length(140.)
         .label("Volume")
         .build(window, cx)
         .into();
@@ -1282,7 +1283,7 @@ fn speed_dial(window: &mut Window, cx: &mut App) -> AnyView {
 }
 
 fn knobs_demo(window: &mut Window, cx: &mut App) -> AnyView {
-    use guiraffe_components::controls::{KnobControl, ModArc, NumberFieldControl, ParamEvent};
+    use guiraffe_components::controls::{ModArc, ValueControl, ValueEvent, ValueStyle};
     use guiraffe_components::mapping::{Curve, Unit, ValueMap};
     playground_with_update(
         "Live Knob & NumberField",
@@ -1292,22 +1293,26 @@ fn knobs_demo(window: &mut Window, cx: &mut App) -> AnyView {
                 .curve(Curve::Log)
                 .unit(Unit::Hertz)
                 .default_to(1_000.0);
-            let cutoff = KnobControl::new()
+            let knob = ValueStyle {
+                length: Some(48.),
+                ..ValueStyle::KNOB
+            };
+            let cutoff = ValueControl::new()
                 .mapping(hz)
                 .label("Cutoff")
-                .diameter(48.)
+                .style(knob)
                 .build(window, cx);
-            let pan = KnobControl::new()
+            let pan = ValueControl::new()
                 .mapping(ValueMap::new(-1.0, 1.0).bipolar(true).decimals(2))
                 .label("Pan")
-                .diameter(48.)
+                .style(knob)
                 .build(window, cx);
-            let depth = KnobControl::new()
+            let depth = ValueControl::new()
                 .mapping(ValueMap::new(0.0, 1.0).unit(Unit::Percent))
                 .value(0.5)
                 .modulation(Some((0.3, 0.8)))
                 .label("Depth")
-                .diameter(48.)
+                .style(knob)
                 .build(window, cx);
             // Per-route arcs in each source's colour: Alt/Ctrl-drag an arc for its depth,
             // right-click it for its menu; the dot is the live (modulated) value.
@@ -1318,11 +1323,11 @@ fn knobs_demo(window: &mut Window, cx: &mut App) -> AnyView {
                     .background
                     .to_hsla()
             };
-            let routed = KnobControl::new()
+            let routed = ValueControl::new()
                 .mapping(ValueMap::new(0.0, 1.0).unit(Unit::Percent))
                 .value(0.45)
                 .label("Routed")
-                .diameter(48.)
+                .style(knob)
                 .modulation_arcs(vec![
                     ModArc::new(0.45, 0.8, ink(guiraffe_core::ColorName::Orange))
                         .id("env-2")
@@ -1333,11 +1338,13 @@ fn knobs_demo(window: &mut Window, cx: &mut App) -> AnyView {
                 ])
                 .build(window, cx);
             routed.update(cx, |k, cx| k.set_live(Some(0.6), cx));
-            let field = NumberFieldControl::new()
+            let field = ValueControl::new()
+                .style(ValueStyle::NUMBER_FIELD)
                 .mapping(hz)
                 .label("Cutoff")
                 .build(window, cx);
-            let attack = NumberFieldControl::new()
+            let attack = ValueControl::new()
+                .style(ValueStyle::NUMBER_FIELD)
                 .mapping(
                     ValueMap::new(0.001, 10.0)
                         .curve(Curve::Log)
@@ -1348,10 +1355,10 @@ fn knobs_demo(window: &mut Window, cx: &mut App) -> AnyView {
                 .build(window, cx);
             let log = EventLog::new(cx);
             for knob in [&cutoff, &pan, &depth, &routed] {
-                EventLog::watch::<ParamEvent, _>(&log, knob, cx);
+                EventLog::watch::<ValueEvent, _>(&log, knob, cx);
             }
-            EventLog::watch::<ParamEvent, _>(&log, &field, cx);
-            EventLog::watch::<ParamEvent, _>(&log, &attack, cx);
+            EventLog::watch::<ValueEvent, _>(&log, &field, cx);
+            EventLog::watch::<ValueEvent, _>(&log, &attack, cx);
             ([cutoff, pan, depth, routed], [field, attack], log)
         },
         |(knobs, fields, _), v, cx| {

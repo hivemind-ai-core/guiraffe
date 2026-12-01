@@ -1,10 +1,12 @@
-# Parameters: knobs, number fields and value mapping
+# Parameters: value controls and value mapping
 
 > **Provisional (0.3.1).** Built for Passage's device cards. The names can still change
 > before 0.4.
 
-`KnobControl`, `NumberFieldControl` and `SliderControl` share one value mapping, so a
-cutoff reads, drags, steps and parses the same way in all three.
+One `ValueControl` draws a knob, a slider, a fader or a number field, chosen by its
+`ValueStyle`. Every look shares one value mapping, so a cutoff reads, drags, steps and parses
+the same way in all of them. (Before #231 these were `KnobControl`, `SliderControl` and
+`NumberFieldControl`; see the [migration guide](value-control-migration.md).)
 
 ## Value mapping
 
@@ -46,69 +48,82 @@ the unit doesn't know, is a `ParseError`.
 `ValueMapping` is the trait behind `ValueMap`. Implement it for a custom scale (a table of
 detents, a tempo-synced rate) and pass it with `.mapping(…)`.
 
-## KnobControl
+## ValueControl and its styles
 
 ```rust
-let knob = KnobControl::new()
+use guiraffe_components::controls::{ValueControl, ValueStyle};
+
+let knob = ValueControl::new()
     .mapping(cutoff)
     .label("Cutoff")            // read as "Cutoff: 1.25 kHz"
     .modulation(Some((400.0, 4_000.0)))
-    .diameter(48.)
+    .style(ValueStyle { length: Some(48.), ..ValueStyle::KNOB })
     .path("synth/filter/cutoff")
     .build(window, cx);
+let fader = ValueControl::new()
+    .mapping(ValueMap::new(-60.0, 6.0).unit(Unit::Decibels).default_to(0.0))
+    .style(ValueStyle { length: Some(140.), ..ValueStyle::FADER })
+    .build(window, cx);
+let field = ValueControl::new().mapping(cutoff).style(ValueStyle::NUMBER_FIELD).build(window, cx);
 ```
 
-- Drag vertically: 200 px covers the range. Shift drags at a tenth of that speed. A drag
-  previews locally and commits one `set_value` in a `dispatch_batch` on release, so it is
-  one undo step.
-- Scroll steps up and down. The arrow keys step (Shift for fine), and Home and End go to the
-  ends. A double-click resets to the default.
+`ValueStyle` is plain data with `const` presets; start from one and override any field.
+
+| Preset | `look` | `orientation` | `drag` | Shows |
+|---|---|---|---|---|
+| `KNOB` (the default) | `Knob` | – | `Relative` (200 px vertical) | dial and value |
+| `SLIDER` | `Slider` | `Horizontal` | `Absolute` (the press jumps) | track (`compact`) |
+| `FADER` | `Slider` | `Vertical` | `Relative` (the cap never jumps) | track (`compact`) |
+| `NUMBER_FIELD` | `Field` | – | `Relative` (up or right) | value, typed entry |
+
+Fields: `length` (a knob's diameter, default 40 px; a slider's length, default: fill the
+parent; a field's minimum width), `show_mod_arcs`, `compact` (hide the value text; a compact
+knob shows it in a tooltip and above the dial while dragging) and `size` (a field's `Xs`,
+`Sm`, `Md` control size). `set_style` changes it at run time.
+
+In every look:
+
+- A drag previews locally (`preview()`, `shown()`) and commits one `set_value` in a
+  `dispatch_batch` on release, so it is one undo step. Hosts that follow a drag live (a fader
+  driving audio) observe the control and read `shown()`.
+- Shift or Alt/Option drags at a tenth of the speed; changing the modifier mid-drag never
+  jumps. Control-click resets to `.reset_value(v)` (the mapping's default unless set), and
+  so does a double-click, except on a field, where a double-click opens typed entry.
+- The arrow keys step (Shift for fine), Home and End go to the ends, the wheel steps knobs
+  and sliders.
 - Bipolar mappings draw from the centre and detent there (a fine drag skips the detent).
-- `modulation` draws an outer arc over a range in value units. `set_modulation` updates it.
-- The element is a slider with a numeric value, min, max and the formatted text. Its bus
-  snapshot's label is `Cutoff: 1.25 kHz`.
-- `.compact(true)` shows the dial only, for dense rows such as per-track levels. The value
-  appears in the tooltip, and above the dial while dragging. The accessible value is unchanged.
+- `modulation` draws the range (an outer arc, a band beside the track, a field's underline);
+  per-route `ModArc`s are rings round a knob and lanes beside a track. Alt- or Control-drag
+  on one emits `ValueEvent::ModDepth` (then `ModDepthEnd`), a right-click `ModContext`.
+- `live_feed()` gives a `LiveFeed`: `set(value)` + `publish(cx)` repaints only the live
+  marker, never the control or its parents.
+- Knobs and sliders are `Slider`s to assistive technology, a field a `SpinButton`, with a
+  numeric value, min, max and the formatted text. The bus snapshot's label is
+  `Cutoff: 1.25 kHz`.
 
-## NumberFieldControl
-
-```rust
-let field = NumberFieldControl::new().mapping(cutoff).label("Cutoff").build(window, cx);
-```
-
-It shows the formatted value. Drag up or right to scrub (Shift for fine). The arrow keys
-step. Double-click or Enter opens typed entry, which parses through the mapping. Enter
-commits. Text that doesn't parse keeps entry open, with `error()` saying why.
-
-- `.default_value(v)` gives the field a reset: Alt- or Ctrl-click sets it back to `v`.
-  (Double-click is typed entry here, so a reset takes a modifier click.) The reset is a
-  `set_value` on the bus, so it is one undo step and interceptors see it like any other edit.
-- `.size(Size::Xs | Sm | Md)` follows the shared control scale: height, padding and text size.
-  `Sm` is the default, and `Xs` fits compact toolbars.
+A field shows the formatted value. Double-click or Enter opens typed entry, which parses
+through the mapping. Enter commits. Text that doesn't parse keeps entry open, with `error()`
+saying why.
 
 ## On the bus and in `ui!`
 
-Both controls take `set_value` (num), `increment` and `decrement`. Every parameter can be
-bound to shortcuts, Spotlight and the ribbon without a custom action. Events are
-`ParamEvent::Changed(value, Source)`. Host setters (`set_value`, `set_modulation`,
-`set_disabled`, `set_label`) need no window and never emit, so a host write never echoes.
+Every look takes `set_value` (num), `increment` and `decrement`, and registers as `knob`,
+`slider` or `number-field`. Every parameter can be bound to shortcuts, Spotlight and the
+ribbon without a custom action. Events are `ValueEvent::Changed(f64, Source)`. Host setters
+(`set_value`, `set_modulation`, `set_modulation_arcs`, `set_value_ink`, `set_live`,
+`set_disabled`, `set_label`, `set_style`) need no window and never emit, so a host write
+never echoes.
 
 ```rust
 ui! {
     store(synth) {
-        KnobControl { value <=> cutoff  .mapping(cutoff_map)  .label("Cutoff")  .path("synth/cutoff") }
-        NumberFieldControl { value <=> attack  .mapping(attack_map) }
+        ValueControl { value <=> cutoff  .mapping(cutoff_map)  .label("Cutoff")  .path("synth/cutoff") }
+        ValueControl { value <=> attack  .mapping(attack_map)  .style(ValueStyle::NUMBER_FIELD) }
     }
 }
 ```
 
 Bound values are `f64`. A binding update allocates nothing (gated in `guiraffe-bench`,
-`tests/knob.rs`), and an unbound knob re-renders for what a plain element of the same
-shape costs.
-
-## Sliders
-
-`SliderControl` takes the same mapping with `.mapping(…)`, and its kit slider then runs in
-normalised travel, so a log Hz slider drags and steps like a knob. `.range(min, max)` and
-`.step(s)` keep 0.2 behaviour: the kit state in value units, host writes clamped but not
-snapped.
+`tests/knob.rs`), an unbound knob re-renders for what a plain element of the same shape
+costs, and a fed, host-set or dragged control allocates no more per frame than the knob and
+kit slider it replaced (`tests/value_frame.rs`).

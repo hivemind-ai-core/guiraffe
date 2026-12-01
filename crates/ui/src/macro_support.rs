@@ -315,10 +315,9 @@ pub fn field<'a>(value: &'a Value, name: &'static str) -> Option<&'a Value> {
 // ---- Bound control entities (`guiraffe_components::controls`) ---------------------------
 
 use guiraffe_components::controls::{
-    ButtonBuilder, ButtonControl, ButtonEvent, KnobBuilder, KnobControl, NumberFieldBuilder,
-    NumberFieldControl, ParamEvent, SelectBuilder, SelectControl, SelectValue, SelectedValue,
-    SliderBuilder, SliderControl, SliderControlEvent, TextInputBuilder, TextInputControl,
-    TextInputEvent, ToggleBuilder, ToggleControl, ToggleEvent, ToggleStyle,
+    ButtonBuilder, ButtonControl, ButtonEvent, SelectBuilder, SelectControl, SelectValue,
+    SelectedValue, TextInputBuilder, TextInputControl, TextInputEvent, ToggleBuilder,
+    ToggleControl, ToggleEvent, ToggleStyle, ValueBuilder, ValueControl, ValueEvent,
 };
 use guiraffe_core::protocol::Source;
 
@@ -382,7 +381,6 @@ impl ControlEntity for ToggleControl {
         builder.build(window, cx)
     }
 }
-control_entity!(SliderControl, SliderBuilder);
 
 impl ControlEntity for TextInputControl {
     type Builder = TextInputBuilder;
@@ -437,13 +435,13 @@ macro_rules! param_entity {
 
         impl ControlBinding for $control {
             type Value = f64;
-            type Event = ParamEvent;
+            type Event = ValueEvent;
             fn initial(builder: $builder, value: &f64) -> $builder {
                 builder.value(*value)
             }
-            fn edited(event: &ParamEvent) -> Option<(f64, Source)> {
+            fn edited(event: &ValueEvent) -> Option<(f64, Source)> {
                 match event {
-                    ParamEvent::Changed(value, source) => Some((*value, *source)),
+                    ValueEvent::Changed(value, source) => Some((*value, *source)),
                     _ => None,
                 }
             }
@@ -453,8 +451,7 @@ macro_rules! param_entity {
         }
     };
 }
-param_entity!(KnobControl, KnobBuilder);
-param_entity!(NumberFieldControl, NumberFieldBuilder);
+param_entity!(ValueControl, ValueBuilder);
 
 impl ControlActivation for ButtonControl {
     type Activation = ButtonEvent;
@@ -483,21 +480,6 @@ macro_rules! toggle_binding {
     };
 }
 toggle_binding!(ToggleControl);
-
-impl ControlBinding for SliderControl {
-    type Value = f32;
-    type Event = SliderControlEvent;
-    fn initial(builder: SliderBuilder, value: &f32) -> SliderBuilder {
-        builder.value(*value)
-    }
-    fn edited(event: &SliderControlEvent) -> Option<(f32, Source)> {
-        let SliderControlEvent::Changed(value, source) = event;
-        Some((*value, *source))
-    }
-    fn host_set(&mut self, value: &f32, cx: &mut Context<Self>) {
-        self.set_value(*value, cx);
-    }
-}
 
 impl ControlBinding for TextInputControl {
     type Value = SharedString;

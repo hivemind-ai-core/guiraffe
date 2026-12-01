@@ -1,8 +1,9 @@
-//! Shared value gestures (#223): Alt/Option-drag is fine like Shift and starts from the
-//! current value, modifier changes mid-drag never jump, and Control-click restores the
-//! configured default once, on knobs and on horizontal and vertical sliders.
+//! Shared value gestures (#223) in every ValueControl look: Alt/Option-drag is fine like
+//! Shift and starts from the current value, modifier changes mid-drag never jump, and
+//! Control-click restores the reset value once, on knobs, sliders, faders and fields.
 use std::{cell::RefCell, rc::Rc};
 
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
     AnyView, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
@@ -42,11 +43,11 @@ const CTRL: Modifiers = Modifiers {
 // --- Knob ------------------------------------------------------------------------
 
 /// A knob over 0..=100, default 30, starting at 50. Its dial centre is at (20, 20).
-fn knob(cx: &mut TestAppContext, disabled: bool) -> (Entity<KnobControl>, &mut VisualTestContext) {
+fn knob(cx: &mut TestAppContext, disabled: bool) -> (Entity<ValueControl>, &mut VisualTestContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
-        let k = KnobControl::new()
+        let k = ValueControl::new()
             .mapping(ValueMap::new(0.0, 100.0).default_to(30.0))
             .value(50.0)
             .disabled(disabled)
@@ -61,12 +62,12 @@ fn knob(cx: &mut TestAppContext, disabled: bool) -> (Entity<KnobControl>, &mut V
 
 fn knob_events(
     vcx: &mut VisualTestContext,
-    k: &Entity<KnobControl>,
-) -> Rc<RefCell<Vec<ParamEvent>>> {
+    k: &Entity<ValueControl>,
+) -> Rc<RefCell<Vec<ValueEvent>>> {
     let seen = Rc::new(RefCell::new(Vec::new()));
     vcx.update(|_, cx| {
         let seen = seen.clone();
-        cx.subscribe(k, move |_, e: &ParamEvent, _| seen.borrow_mut().push(*e))
+        cx.subscribe(k, move |_, e: &ValueEvent, _| seen.borrow_mut().push(*e))
             .detach();
     });
     seen
@@ -75,7 +76,7 @@ fn knob_events(
 /// Drag the knob up by `dy` px with `mods` held and return the change.
 fn knob_drag(
     vcx: &mut VisualTestContext,
-    k: &Entity<KnobControl>,
+    k: &Entity<ValueControl>,
     dy: f32,
     mods: Modifiers,
 ) -> f64 {
@@ -138,7 +139,7 @@ fn knob_control_click_resets_once_without_dragging(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert_eq!(vcx.update(|_, cx| k.read(cx).value()), 30.0);
     assert!(
-        matches!(seen.borrow().as_slice(), [ParamEvent::Changed(v, _)] if *v == 30.0),
+        matches!(seen.borrow().as_slice(), [ValueEvent::Changed(v, _)] if *v == 30.0),
         "{:?}",
         seen.borrow()
     );
@@ -156,25 +157,31 @@ fn a_disabled_knob_ignores_the_gestures(cx: &mut TestAppContext) {
 
 // --- Sliders -----------------------------------------------------------------------
 
-/// A 0..=100 slider (step 1) at 50 whose default (30) is neither its value nor its min.
+/// A 0..=100 slider (step 1) at 50 whose reset value (30) is neither its value nor its
+/// min: the SLIDER preset (absolute) horizontally, the FADER preset (relative) vertically.
 fn slider(
     cx: &mut TestAppContext,
     vertical: bool,
     disabled: bool,
-) -> (Entity<SliderControl>, &mut VisualTestContext) {
+) -> (Entity<ValueControl>, &mut VisualTestContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
-        let mut b = SliderControl::new()
-            .range(0.0, 100.0)
+        let preset = if vertical {
+            ValueStyle::FADER
+        } else {
+            ValueStyle::SLIDER
+        };
+        let s = ValueControl::new()
+            .style(ValueStyle {
+                length: Some(216.),
+                ..preset
+            })
+            .mapping(ValueMap::new(0.0, 100.0).step(1.0))
             .value(50.0)
             .reset_value(30.0)
             .disabled(disabled)
-            .length(200.);
-        if vertical {
-            b = b.vertical();
-        }
-        let s = b.build(window, cx);
+            .build(window, cx);
         built = Some(s.clone());
         Host(vec![s.into()])
     });
@@ -185,37 +192,41 @@ fn slider(
 
 fn slider_events(
     vcx: &mut VisualTestContext,
-    s: &Entity<SliderControl>,
-) -> Rc<RefCell<Vec<SliderControlEvent>>> {
+    s: &Entity<ValueControl>,
+) -> Rc<RefCell<Vec<ValueEvent>>> {
     let seen = Rc::new(RefCell::new(Vec::new()));
     vcx.update(|_, cx| {
         let seen = seen.clone();
-        cx.subscribe(s, move |_, e: &SliderControlEvent, _| {
-            seen.borrow_mut().push(*e)
-        })
-        .detach();
+        cx.subscribe(s, move |_, e: &ValueEvent, _| seen.borrow_mut().push(*e))
+            .detach();
     });
     seen
 }
 
-/// The point on the track at `value`, and the track length.
+/// The point on the track at `value`, and the thumb's travel span in px.
 fn on_track(
     vcx: &mut VisualTestContext,
-    s: &Entity<SliderControl>,
+    s: &Entity<ValueControl>,
     vertical: bool,
     value: f32,
 ) -> (Point<Pixels>, f32) {
-    vcx.update(|_, cx| {
-        let b = s.read(cx).state().read(cx).bounds();
-        let t = value / 100.0;
-        if vertical {
-            let len = f32::from(b.size.height);
-            (point(b.center().x, b.bottom() - px(len * t)), len)
-        } else {
-            let len = f32::from(b.size.width);
-            (point(b.left() + px(len * t), b.center().y), len)
-        }
-    })
+    let b = vcx.update(|window, cx| {
+        window.render_frame(cx);
+        s.read(cx).painted_bounds().expect("painted")
+    });
+    let len = f32::from(if vertical {
+        b.size.height
+    } else {
+        b.size.width
+    });
+    let g = TrackGeometry::new(len, vertical);
+    let at = g.offset_of(f64::from(value) / 100.0);
+    let p = if vertical {
+        point(b.center().x, b.bottom() - px(at))
+    } else {
+        point(b.left() + px(at), b.center().y)
+    };
+    (p, g.usable())
 }
 
 /// `d` px towards larger values.
@@ -227,54 +238,61 @@ fn toward(vertical: bool, d: f32) -> Point<Pixels> {
     }
 }
 
-fn value(vcx: &mut VisualTestContext, s: &Entity<SliderControl>) -> f32 {
+/// The value shown now (a drag's preview, else the committed value).
+fn shown(vcx: &mut VisualTestContext, s: &Entity<ValueControl>) -> f64 {
+    vcx.run_until_parked();
+    vcx.update(|_, cx| s.read(cx).shown())
+}
+
+fn committed(vcx: &mut VisualTestContext, s: &Entity<ValueControl>) -> f64 {
     vcx.run_until_parked();
     vcx.update(|_, cx| s.read(cx).value())
 }
 
 fn slider_fine_drag(cx: &mut TestAppContext, vertical: bool) {
     let (s, vcx) = slider(cx, vertical, false);
+    let seen = slider_events(vcx, &s);
     let (thumb, len) = on_track(vcx, &s, vertical, 50.0);
-    assert!(len > 100.0, "track length {len}");
+    assert_eq!(len, 200.0, "the thumb travels the length less a thumb");
     let far = len / 2.0;
-    // A plain drag from the thumb: full speed.
+    // A plain drag from the thumb: full speed, previewed, committed once on release.
     vcx.simulate_mouse_down(thumb, MouseButton::Left, NONE);
-    // The kit's drag starts once the pointer passes its threshold.
-    vcx.simulate_mouse_move(thumb + toward(vertical, 10.0), MouseButton::Left, NONE);
     vcx.simulate_mouse_move(thumb + toward(vertical, far), MouseButton::Left, NONE);
+    assert_eq!(shown(vcx, &s), 100.0);
+    assert_eq!(committed(vcx, &s), 50.0, "a drag previews");
     vcx.simulate_mouse_up(thumb + toward(vertical, far), MouseButton::Left, NONE);
-    assert_eq!(value(vcx, &s), 100.0);
+    assert_eq!(committed(vcx, &s), 100.0);
+    assert_eq!(seen.borrow().len(), 1);
     vcx.update(|_, cx| s.update(cx, |s, cx| s.set_value(50.0, cx)));
     vcx.run_until_parked();
     // An Alt press away from the thumb does not jump, and the same distance moves a tenth.
     let (low, _) = on_track(vcx, &s, vertical, 10.0);
     vcx.simulate_mouse_down(low, MouseButton::Left, ALT);
-    assert_eq!(value(vcx, &s), 50.0, "no jump to the pointer");
+    assert_eq!(shown(vcx, &s), 50.0, "no jump to the pointer");
     vcx.simulate_mouse_move(low + toward(vertical, far), MouseButton::Left, ALT);
-    assert_eq!(value(vcx, &s), 55.0);
+    assert_eq!(shown(vcx, &s), 55.0);
     // Releasing Alt mid-drag keeps the value, then moves at full speed, still relative.
     vcx.simulate_mouse_move(low + toward(vertical, far), MouseButton::Left, NONE);
-    assert_eq!(value(vcx, &s), 55.0);
+    assert_eq!(shown(vcx, &s), 55.0);
     vcx.simulate_mouse_move(
         low + toward(vertical, far + len * 0.2),
         MouseButton::Left,
         NONE,
     );
-    assert_eq!(value(vcx, &s), 75.0);
+    assert_eq!(shown(vcx, &s), 75.0);
     vcx.simulate_mouse_up(low, MouseButton::Left, NONE);
-    vcx.run_until_parked();
+    assert_eq!(committed(vcx, &s), 75.0);
     // A plain drag that presses Alt midway slows down without a jump.
     let (thumb, _) = on_track(vcx, &s, vertical, 75.0);
     vcx.simulate_mouse_down(thumb, MouseButton::Left, NONE);
-    vcx.simulate_mouse_move(thumb - toward(vertical, 10.0), MouseButton::Left, NONE);
     vcx.simulate_mouse_move(thumb - toward(vertical, len * 0.2), MouseButton::Left, NONE);
-    assert_eq!(value(vcx, &s), 55.0);
+    assert_eq!(shown(vcx, &s), 55.0);
     vcx.simulate_mouse_move(thumb - toward(vertical, len * 0.2), MouseButton::Left, ALT);
-    assert_eq!(value(vcx, &s), 55.0);
+    assert_eq!(shown(vcx, &s), 55.0);
     vcx.simulate_mouse_move(thumb - toward(vertical, len * 0.4), MouseButton::Left, ALT);
-    assert_eq!(value(vcx, &s), 53.0);
+    assert_eq!(shown(vcx, &s), 53.0);
     vcx.simulate_mouse_up(thumb, MouseButton::Left, ALT);
-    assert_eq!(value(vcx, &s), 53.0);
+    assert_eq!(committed(vcx, &s), 53.0);
 }
 
 #[gpui_kit::test]
@@ -295,20 +313,21 @@ fn slider_reset(cx: &mut TestAppContext, vertical: bool) {
     vcx.simulate_mouse_move(p + toward(vertical, -len / 4.0), MouseButton::Left, CTRL);
     vcx.simulate_mouse_up(p, MouseButton::Left, CTRL);
     assert_eq!(
-        value(vcx, &s),
+        committed(vcx, &s),
         30.0,
-        "the default, not the pointer or the min"
+        "the reset value, not the pointer or the min"
     );
     assert!(
-        matches!(seen.borrow().as_slice(), [SliderControlEvent::Changed(v, _)] if *v == 30.0),
+        matches!(seen.borrow().as_slice(), [ValueEvent::Changed(v, _)] if *v == 30.0),
         "{:?}",
         seen.borrow()
     );
     assert_eq!(vcx.update(|_, cx| s.read(cx).reset_value()), 30.0);
-    // An ordinary click still jumps to the pointer.
+    // An ordinary click jumps to the pointer on an absolute slider, and never moves a
+    // relative fader.
     vcx.simulate_mouse_down(p, MouseButton::Left, NONE);
     vcx.simulate_mouse_up(p, MouseButton::Left, NONE);
-    assert_eq!(value(vcx, &s), 90.0);
+    assert_eq!(committed(vcx, &s), if vertical { 30.0 } else { 90.0 });
 }
 
 #[gpui_kit::test]
@@ -331,20 +350,22 @@ fn a_disabled_slider_ignores_the_gestures(cx: &mut TestAppContext) {
     vcx.simulate_mouse_down(p, MouseButton::Left, ALT);
     vcx.simulate_mouse_move(p + toward(false, len / 2.0), MouseButton::Left, ALT);
     vcx.simulate_mouse_up(p, MouseButton::Left, ALT);
-    assert_eq!(value(vcx, &s), 50.0);
+    assert_eq!(shown(vcx, &s), 50.0);
     assert!(seen.borrow().is_empty());
 }
 
 #[gpui_kit::test]
-fn a_mapped_slider_resets_to_its_mapping_default(cx: &mut TestAppContext) {
+fn a_mapped_fader_resets_to_its_mapping_default(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
-        let s = SliderControl::new()
+        let s = ValueControl::new()
+            .style(ValueStyle {
+                length: Some(200.),
+                ..ValueStyle::FADER
+            })
             .mapping(ValueMap::new(-60.0, 6.0).default_to(0.0))
             .value(-20.0)
-            .vertical()
-            .length(200.)
             .build(window, cx);
         built = Some(s.clone());
         Host(vec![s.into()])
@@ -354,28 +375,109 @@ fn a_mapped_slider_resets_to_its_mapping_default(cx: &mut TestAppContext) {
     let (p, _) = on_track(vcx, &s, true, 10.0);
     vcx.simulate_mouse_down(p, MouseButton::Left, CTRL);
     vcx.simulate_mouse_up(p, MouseButton::Left, CTRL);
-    assert_eq!(value(vcx, &s), 0.0);
+    assert_eq!(committed(vcx, &s), 0.0);
 }
 
 #[gpui_kit::test]
 fn slider_double_click_on_the_thumb_resets_with_one_change(cx: &mut TestAppContext) {
-    let (s, vcx) = slider(cx, true, false);
-    let seen = slider_events(vcx, &s);
-    let (thumb, _) = on_track(vcx, &s, true, 50.0);
-    for count in [1, 2] {
-        vcx.simulate_event(gpui_kit::MouseDownEvent {
-            position: thumb,
-            modifiers: NONE,
-            button: MouseButton::Left,
-            click_count: count,
-            first_mouse: false,
-        });
-        vcx.simulate_mouse_up(thumb, MouseButton::Left, NONE);
+    for vertical in [false, true] {
+        let (s, vcx) = slider(cx, vertical, false);
+        let seen = slider_events(vcx, &s);
+        let (thumb, _) = on_track(vcx, &s, vertical, 50.0);
+        for count in [1, 2] {
+            vcx.simulate_event(gpui_kit::MouseDownEvent {
+                position: thumb,
+                modifiers: NONE,
+                button: MouseButton::Left,
+                click_count: count,
+                first_mouse: false,
+            });
+            vcx.simulate_mouse_up(thumb, MouseButton::Left, NONE);
+        }
+        assert_eq!(committed(vcx, &s), 30.0);
+        assert!(
+            matches!(seen.borrow().as_slice(), [ValueEvent::Changed(v, _)] if *v == 30.0),
+            "{:?}",
+            seen.borrow()
+        );
     }
-    assert_eq!(value(vcx, &s), 30.0);
+}
+
+// --- Number field ----------------------------------------------------------------------
+
+#[gpui_kit::test]
+fn number_field_alt_drag_is_fine_and_control_click_resets(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let mut built = None;
+    let (_, vcx) = cx.add_window_view(|window, cx| {
+        let f = ValueControl::new()
+            .style(ValueStyle::NUMBER_FIELD)
+            .mapping(ValueMap::new(0.0, 100.0))
+            .value(50.0)
+            .reset_value(30.0)
+            .build(window, cx);
+        built = Some(f.clone());
+        Host(vec![f.into()])
+    });
+    let f = built.expect("built");
+    vcx.run_until_parked();
+    let at = point(px(20.), px(10.));
+    // 40 px right: a fifth of the range plain, a fiftieth fine (Alt as Shift).
+    for (mods, expected) in [(NONE, 70.0), (ALT, 52.0), (SHIFT, 52.0)] {
+        vcx.update(|_, cx| f.update(cx, |f, cx| f.set_value(50.0, cx)));
+        vcx.simulate_mouse_down(at, MouseButton::Left, mods);
+        vcx.simulate_mouse_move(at + point(px(40.), px(0.)), MouseButton::Left, mods);
+        vcx.simulate_mouse_up(at + point(px(40.), px(0.)), MouseButton::Left, mods);
+        let v = committed(vcx, &f);
+        assert!((v - expected).abs() < 1e-6, "{mods:?}: {v}");
+    }
+    vcx.simulate_mouse_down(at, MouseButton::Left, CTRL);
+    vcx.simulate_mouse_up(at, MouseButton::Left, CTRL);
+    assert_eq!(committed(vcx, &f), 30.0);
+}
+
+// --- Modulation in every look ------------------------------------------------------------
+
+#[gpui_kit::test]
+fn slider_mod_lanes_take_depth_drags(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let mut built = None;
+    let (_, vcx) = cx.add_window_view(|window, cx| {
+        let s = ValueControl::new()
+            .style(ValueStyle {
+                length: Some(216.),
+                ..ValueStyle::SLIDER
+            })
+            .mapping(ValueMap::new(0.0, 100.0))
+            .value(50.0)
+            .modulation_arcs(vec![ModArc::new(0.2, 0.8, gpui_kit::Hsla::default())])
+            .build(window, cx);
+        built = Some(s.clone());
+        Host(vec![s.into()])
+    });
+    let s = built.expect("built");
+    vcx.run_until_parked();
+    let seen = slider_events(vcx, &s);
+    let (p, _) = on_track(vcx, &s, false, 40.0);
+    let lane = p + point(px(0.), px(TrackGeometry::new(216.0, false).lane_offset(0)));
+    vcx.simulate_mouse_down(lane, MouseButton::Left, ALT);
+    vcx.simulate_mouse_move(lane - point(px(0.), px(20.)), MouseButton::Left, ALT);
+    vcx.simulate_mouse_up(lane - point(px(0.), px(20.)), MouseButton::Left, ALT);
+    vcx.run_until_parked();
     assert!(
-        matches!(seen.borrow().as_slice(), [SliderControlEvent::Changed(v, _)] if *v == 30.0),
+        matches!(
+            seen.borrow().as_slice(),
+            [
+                ValueEvent::ModDepth { arc: 0, delta_normal, .. },
+                ValueEvent::ModDepthEnd { arc: 0, .. },
+            ] if *delta_normal > 0.0
+        ),
         "{:?}",
         seen.borrow()
+    );
+    assert_eq!(
+        committed(vcx, &s),
+        50.0,
+        "an arc drag never moves the value"
     );
 }

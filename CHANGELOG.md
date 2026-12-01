@@ -212,6 +212,28 @@
   12 px), not anywhere on the bars. A bank of one costs fewer allocations per fed frame
   than `Meter` did (one view instead of a view nested in a view). See `docs/guides/meter-bank-migration.md`.
 
+- **One `ValueControl` replaces `KnobControl`, `NumberFieldControl` and `SliderControl`**
+  (#231), styled by `ValueStyle`: public fields `look` (`ValueLook::{Knob, Slider, Field}`),
+  `orientation`, `length`, `drag` (`ValueDrag::{Relative, Absolute}`), `show_mod_arcs`,
+  `compact`, `size`, and `const` presets `KNOB` (the default), `SLIDER`, `FADER` and
+  `NUMBER_FIELD`. One event, `ValueEvent` (`Changed(f64, Source)`, `ModDepth`, `ModDepthEnd`,
+  `ModContext`), one action type `ValueAction`, and modulation (range, per-route arcs, the
+  `LiveFeed` marker) in every look. The #223 gestures (Shift or Alt fine drag, Control-click
+  and double-click reset to `.reset_value(v)`) work in every look; a field's double-click
+  stays typed entry. The slider no longer wraps the kit `SliderState`: it paints its own track
+  and, like the knob, previews a drag and commits it once on release (`preview()`, `shown()`).
+  No aliases remain. Migration ([guide](docs/guides/value-control-migration.md)):
+  `KnobControl::new()` → `ValueControl::new()`; `.diameter(px)` / `.compact(b)` →
+  `.style(ValueStyle { length: Some(px), compact: b, ..ValueStyle::KNOB })`;
+  `NumberFieldControl::new()` → `ValueControl::new().style(ValueStyle::NUMBER_FIELD)`,
+  `.size(s)` → `ValueStyle { size: s, .. }`, `.default_value(v)` → `.reset_value(v)` (reset is
+  now Control-click; Alt-drag is fine); `SliderControl::new()` →
+  `ValueControl::new().style(ValueStyle::SLIDER)`, `.vertical()` → `ValueStyle::FADER`,
+  `.length(px)` → `ValueStyle { length: Some(px), .. }`, `.step(s)` →
+  `.mapping(ValueMap::new(min, max).step(s))`, `value_f64()` → `value()`, `state()` removed;
+  `ParamEvent` and `SliderControlEvent` → `ValueEvent` (the slider's value is `f64`, so
+  `ui!`-bound slider fields become `f64`); `ParamAction`/`SliderAction` → `ValueAction`;
+  `KnobLiveFeed` → `LiveFeed`. Bus kinds stay `knob`, `slider` and `number-field`.
 - **One backend: GUIraffe always uses its own GPUI (gpui-fast).** The `gpui-fast` feature is
   removed from every crate, and the workspace's `gpui-kit` dependency enables gpui-kit's
   `gpui-fast` feature itself. Upstream GPUI is no longer supported or tested: the gate and CI run

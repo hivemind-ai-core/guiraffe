@@ -249,10 +249,23 @@ fn vetoed_pointer_input_leaves_state_unchanged(cx: &mut TestAppContext) {
     assert!(!vcx.update(|_, cx| physical.read(cx).checked()));
 }
 
+/// One arrow-key press on a focused control, as a user sends it.
+fn key_step<T: gpui_kit::Focusable>(vcx: &mut VisualTestContext, entity: &Entity<T>, key: &str) {
+    vcx.update(|window, cx| {
+        let focus = gpui_kit::Focusable::focus_handle(entity.read(cx), cx);
+        window.focus(&focus, cx);
+    });
+    vcx.simulate_keystrokes(key);
+    vcx.run_until_parked();
+}
+
 #[gpui_kit::test]
 fn slider_keyboard_step_and_bus_increment_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = SliderControl::new().range(0.0, 10.0).step(1.0).value(4.0);
+        let b = ValueControl::new()
+            .style(ValueStyle::SLIDER)
+            .mapping(guiraffe_components::mapping::ValueMap::new(0.0, 10.0).step(1.0))
+            .value(4.0);
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -265,38 +278,33 @@ fn slider_keyboard_step_and_bus_increment_identically(cx: &mut TestAppContext) {
         record(vcx, &physical),
         record(vcx, &bus_side),
     ];
-    // The kit's arrow-key handler: one step towards the end.
     for entity in [&plain, &physical] {
-        let state = vcx.update(|_, cx| entity.read(cx).state().clone());
-        vcx.update(|window, cx| state.update(cx, |s, cx| s.step_thumb(false, 1.0, window, cx)));
-        vcx.run_until_parked();
+        key_step(vcx, entity, "right");
     }
     assert_eq!(
         bus(vcx, "test/bus", names::INCREMENT, Value::Null),
         Ok(Outcome(Value::Num(5.0)))
     );
     for ((log, entity), source) in logs.iter().zip([&plain, &physical, &bus_side]).zip([
-        Source::Pointer,
-        Source::Pointer,
+        Source::Keyboard,
+        Source::Keyboard,
         Source::Mcp,
     ]) {
-        assert_eq!(*log.borrow(), [SliderControlEvent::Changed(5.0, source)]);
-        let (value, kit) = vcx.update(|_, cx| {
-            let control = entity.read(cx);
-            (control.value(), control.state().read(cx).value())
-        });
-        assert_eq!(value, 5.0);
-        assert_eq!(kit, gpui_kit::component::slider::SliderValue::Single(5.0));
+        assert_eq!(*log.borrow(), [ValueEvent::Changed(5.0, source)]);
+        assert_eq!(vcx.update(|_, cx| entity.read(cx).value()), 5.0);
     }
-    assert_eq!(*hook.0.borrow(), [Source::Pointer, Source::Mcp]);
+    assert_eq!(*hook.0.borrow(), [Source::Keyboard, Source::Mcp]);
     assert_eq!(snapshot(vcx, "test/physical"), snapshot(vcx, "test/bus"));
     assert!(bus(vcx, "test/bus", names::SET_VALUE, Value::Str("x".into())).is_err());
 }
 
 #[gpui_kit::test]
-fn vetoed_slider_input_snaps_the_kit_state_back(cx: &mut TestAppContext) {
+fn vetoed_slider_input_changes_nothing(cx: &mut TestAppContext) {
     let ((_, physical, _), vcx) = mount(cx, |path, window, cx| {
-        let b = SliderControl::new().range(0.0, 10.0).value(4.0);
+        let b = ValueControl::new()
+            .style(ValueStyle::SLIDER)
+            .mapping(guiraffe_components::mapping::ValueMap::new(0.0, 10.0).step(1.0))
+            .value(4.0);
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -304,12 +312,11 @@ fn vetoed_slider_input_snaps_the_kit_state_back(cx: &mut TestAppContext) {
         .build(window, cx)
     });
     sources(vcx, Some(ActionError::ReadOnly));
-    let state = vcx.update(|_, cx| physical.read(cx).state().clone());
-    vcx.update(|window, cx| state.update(cx, |s, cx| s.step_thumb(false, 1.0, window, cx)));
-    vcx.run_until_parked();
-    let kit = vcx.update(|_, cx| state.read(cx).value());
-    assert_eq!(kit, gpui_kit::component::slider::SliderValue::Single(4.0));
+    let log = record(vcx, &physical);
+    key_step(vcx, &physical, "right");
     assert_eq!(vcx.update(|_, cx| physical.read(cx).value()), 4.0);
+    assert_eq!(vcx.update(|_, cx| physical.read(cx).shown()), 4.0);
+    assert!(log.borrow().is_empty());
 }
 
 #[gpui_kit::test]
@@ -518,7 +525,10 @@ fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
             ToggleControl::new(ToggleStyle::CHECKBOX)
                 .build(window, cx)
                 .into(),
-            SliderControl::new().build(window, cx).into(),
+            ValueControl::new()
+                .style(ValueStyle::SLIDER)
+                .build(window, cx)
+                .into(),
             TextInputControl::new().build(window, cx).into(),
             SelectControl::new().options(["a"]).build(window, cx).into(),
             guiraffe_components::SegmentedControl::new(["a"], cx).into(),
@@ -538,7 +548,8 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
-        let slider = SliderControl::new()
+        let slider = ValueControl::new()
+            .style(ValueStyle::SLIDER)
             .range(0.0, 10.0)
             .path("host/slider")
             .build(window, cx);
@@ -577,9 +588,9 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
-    let (kit_slider, kit_input, kit_select) = vcx.update(|_, cx| {
+    let (slider_value, kit_input, kit_select) = vcx.update(|_, cx| {
         (
-            slider.read(cx).state().read(cx).value(),
+            slider.read(cx).value(),
             input.read(cx).input().expect("kit input").read(cx).value(),
             select
                 .read(cx)
@@ -589,10 +600,7 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
                 .selected_index(cx),
         )
     });
-    assert_eq!(
-        kit_slider,
-        gpui_kit::component::slider::SliderValue::Single(7.0)
-    );
+    assert_eq!(slider_value, 7.0);
     assert_eq!(kit_input.as_ref(), "typed by host");
     assert_eq!(kit_select, Some(gpui_kit::component::IndexPath::new(1)));
     assert!(slider_log.borrow().is_empty());
@@ -601,7 +609,8 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
     let snap = snapshot(vcx, "host/slider");
     assert_eq!(
         snap.as_ref().and_then(|s| s.label.as_deref()),
-        Some("Volume")
+        Some("Volume: 7"),
+        "the accessible name with the formatted value"
     );
     assert_eq!(
         bus(vcx, "host/slider", names::INCREMENT, Value::Null),
@@ -902,12 +911,13 @@ fn toggle_chip_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn vertical_slider_steps_and_bus_like_horizontal(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = SliderControl::new()
-            .range(0.0, 10.0)
-            .step(1.0)
-            .value(4.0)
-            .vertical()
-            .length(120.);
+        let b = ValueControl::new()
+            .style(ValueStyle {
+                length: Some(120.),
+                ..ValueStyle::FADER
+            })
+            .mapping(guiraffe_components::mapping::ValueMap::new(0.0, 10.0).step(1.0))
+            .value(4.0);
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -921,9 +931,7 @@ fn vertical_slider_steps_and_bus_like_horizontal(cx: &mut TestAppContext) {
         record(vcx, &bus_side),
     ];
     for entity in [&plain, &physical] {
-        let state = vcx.update(|_, cx| entity.read(cx).state().clone());
-        vcx.update(|window, cx| state.update(cx, |s, cx| s.step_thumb(false, 1.0, window, cx)));
-        vcx.run_until_parked();
+        key_step(vcx, entity, "up");
     }
     assert_eq!(
         bus(vcx, "test/bus", names::SET_VALUE, Value::Num(5.0)),
@@ -931,20 +939,19 @@ fn vertical_slider_steps_and_bus_like_horizontal(cx: &mut TestAppContext) {
     );
     for (log, source) in logs
         .iter()
-        .zip([Source::Pointer, Source::Pointer, Source::Mcp])
+        .zip([Source::Keyboard, Source::Keyboard, Source::Mcp])
     {
-        assert_eq!(*log.borrow(), [SliderControlEvent::Changed(5.0, source)]);
+        assert_eq!(*log.borrow(), [ValueEvent::Changed(5.0, source)]);
     }
-    assert_eq!(*hook.0.borrow(), [Source::Pointer, Source::Mcp]);
+    assert_eq!(*hook.0.borrow(), [Source::Keyboard, Source::Mcp]);
     assert_eq!(snapshot(vcx, "test/physical"), snapshot(vcx, "test/bus"));
-    let id = vcx.update(|_, cx| physical.read(cx).element_id());
-    let track = vcx.update(|window, _| window.within(id).find("slider-bar-container").bounds());
+    let track = vcx.update(|window, cx| {
+        window.render_frame(cx);
+        physical.read(cx).painted_bounds().expect("painted")
+    });
     let (w, h) = (f32::from(track.size.width), f32::from(track.size.height));
     assert!(h > w, "a vertical track: {w}x{h}");
-    assert!(
-        (100.0..=120.0).contains(&h),
-        "the fader's length bounds the track: {h}"
-    );
+    assert_eq!(h, 120.0, "the fader's length is the track's");
 }
 
 #[gpui_kit::test]

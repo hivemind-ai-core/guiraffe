@@ -78,7 +78,7 @@ fn depth_drags_scale_and_go_fine() {
     assert!((mod_depth_delta(-20.0, true) + 0.01).abs() < 1e-9);
 }
 
-struct Host(Entity<KnobControl>);
+struct Host(Entity<ValueControl>);
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         // The dial's centre sits at (40, 40).
@@ -89,17 +89,20 @@ impl Render for Host {
 fn mount(
     cx: &mut TestAppContext,
 ) -> (
-    Entity<KnobControl>,
-    Rc<RefCell<Vec<ParamEvent>>>,
+    Entity<ValueControl>,
+    Rc<RefCell<Vec<ValueEvent>>>,
     &mut VisualTestContext,
 ) {
     cx.update(guiraffe_components::init);
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
-        let knob = KnobControl::new()
+        let knob = ValueControl::new()
             .mapping(ValueMap::new(0.0, 1.0))
             .value(0.5)
-            .compact(true)
+            .style(ValueStyle {
+                compact: true,
+                ..ValueStyle::KNOB
+            })
             .modulation_arcs(arcs())
             .build(window, cx);
         built = Some(knob.clone());
@@ -109,7 +112,7 @@ fn mount(
     let seen = Rc::new(RefCell::new(Vec::new()));
     vcx.update(|_, cx| {
         let seen = seen.clone();
-        cx.subscribe(&knob, move |_, e: &ParamEvent, _| {
+        cx.subscribe(&knob, move |_, e: &ValueEvent, _| {
             seen.borrow_mut().push(*e)
         })
         .detach();
@@ -145,8 +148,8 @@ fn alt_drag_on_an_arc_emits_depth_not_a_value_drag(cx: &mut TestAppContext) {
     let events = seen.borrow().clone();
     assert!(
         matches!(events.as_slice(), [
-            ParamEvent::ModDepth { arc: 1, delta_normal, .. },
-            ParamEvent::ModDepthEnd { arc: 1, .. },
+            ValueEvent::ModDepth { arc: 1, delta_normal, .. },
+            ValueEvent::ModDepthEnd { arc: 1, .. },
         ] if (delta_normal - 0.1).abs() < 1e-6),
         "{events:?}"
     );
@@ -168,7 +171,7 @@ fn alt_drag_on_an_arc_emits_depth_not_a_value_drag(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert!(matches!(
         seen.borrow().first(),
-        Some(ParamEvent::ModDepth { arc: 0, delta_normal, .. }) if *delta_normal < 0.0
+        Some(ValueEvent::ModDepth { arc: 0, delta_normal, .. }) if *delta_normal < 0.0
     ));
     vcx.simulate_mouse_down(p, MouseButton::Left, Modifiers::default());
     vcx.run_until_parked();
@@ -186,7 +189,7 @@ fn right_click_on_an_arc_emits_context(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert!(matches!(
         seen.borrow().as_slice(),
-        [ParamEvent::ModContext { arc: 0, .. }]
+        [ValueEvent::ModContext { arc: 0, .. }]
     ));
     // Off the arcs: nothing.
     vcx.simulate_mouse_down(on_ring(0, 0.9), MouseButton::Right, Modifiers::default());

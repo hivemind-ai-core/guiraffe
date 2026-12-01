@@ -10,8 +10,8 @@ use gpui_kit::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_components::controls::{
-    ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, SliderControl,
-    ToggleControl, ToggleStyle,
+    ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
+    ToggleStyle, ValueControl, ValueStyle,
 };
 use guiraffe_components::{Level, MeterBank, MeterOptions, ScaleSide};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
@@ -129,12 +129,13 @@ fn render(scheme: Scheme) -> image::RgbaImage {
                 .build(window, cx)
                 .into(),
         );
-        let fader = SliderControl::new()
-            .range(0.0, 1.0)
-            .step(0.01)
+        let fader = ValueControl::new()
+            .style(ValueStyle {
+                length: Some(140.),
+                ..ValueStyle::FADER
+            })
+            .mapping(guiraffe_components::mapping::ValueMap::new(0.0, 1.0).step(0.01))
             .value(0.7)
-            .vertical()
-            .length(140.)
             .label("Volume")
             .build(window, cx)
             .into();

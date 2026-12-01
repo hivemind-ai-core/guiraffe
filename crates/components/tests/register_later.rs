@@ -222,7 +222,11 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
             ),
             (
                 "c/slider",
-                SliderControl::new().path("c/slider").build_later(cx).into(),
+                ValueControl::new()
+                    .style(ValueStyle::SLIDER)
+                    .path("c/slider")
+                    .build_later(cx)
+                    .into(),
             ),
             (
                 "c/text",
@@ -255,11 +259,12 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
             ),
             (
                 "c/knob",
-                KnobControl::new().path("c/knob").build_later(cx).into(),
+                ValueControl::new().path("c/knob").build_later(cx).into(),
             ),
             (
                 "c/number",
-                NumberFieldControl::new()
+                ValueControl::new()
+                    .style(ValueStyle::NUMBER_FIELD)
                     .path("c/number")
                     .build_later(cx)
                     .into(),

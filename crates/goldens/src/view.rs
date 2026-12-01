@@ -29,8 +29,9 @@ use guiraffe_commands::{
     },
 };
 use guiraffe_components::controls::{
-    ButtonControl, SelectControl, SliderControl, TextInputControl,
+    ButtonControl, SelectControl, TextInputControl, ValueControl, ValueStyle,
 };
+use guiraffe_components::mapping::{Unit, ValueMap};
 use guiraffe_core::{
     GuiraffeTheme,
     protocol::{Action, names},
@@ -495,12 +496,17 @@ impl Render for ComparePanel {
                         }
                         div {
                             w: px(160.)
-                            SliderControl {
+                            ValueControl {
                                 value <=> zoom
                                 .path(paths::ZOOM)
                                 .label("Zoom")
-                                .range(crate::review::MIN_ZOOM, crate::review::MAX_ZOOM)
-                                .step(crate::review::ZOOM_STEP)
+                                .style(ValueStyle::SLIDER)
+                                .mapping(
+                                    ValueMap::new(crate::review::MIN_ZOOM, crate::review::MAX_ZOOM)
+                                        .step(crate::review::ZOOM_STEP)
+                                        .default_to(1.0)
+                                        .unit(Unit::Percent),
+                                )
                             }
                         }
                         {<= derived(zoom, |z| format!("{:.0}%", z * 100.))}
@@ -522,7 +528,7 @@ impl Render for ComparePanel {
                             g.get(s).and_then(|r| l.get(&r.golden.path)).cloned()
                         });
                         flex_1 flex flex_col;
-                        {compare_body(*mode, *zoom, *inspect, golden.as_ref(), loaded.as_ref(), &bounds, cx)}
+                        {compare_body(*mode, *zoom as f32, *inspect, golden.as_ref(), loaded.as_ref(), &bounds, cx)}
                     }
                 }
             }

@@ -1,4 +1,4 @@
-//! Value mapping shared by `SliderControl`, `KnobControl` and `NumberFieldControl`: a range, a
+//! Value mapping shared by every `ValueControl` look (knob, slider, fader, field): a range, a
 //! curve between the value and a control's travel, a step, a default, and the unit that
 //! formats a value for display and parses typed entry. Plain data, so a 1 kHz cutoff scrubs,
 //! steps, reads and parses the same way in every control.
