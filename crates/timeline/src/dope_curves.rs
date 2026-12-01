@@ -45,6 +45,7 @@ use guiraffe_core::{
         Source,
     },
 };
+use guiraffe_geometry::ViewTransform;
 use guiraffe_state::{Selected, Store};
 
 use crate::{
@@ -56,7 +57,7 @@ use crate::{
         HandleSide, KeyRef,
     },
     framing,
-    plot::{Ink, Primitive},
+    plot::{Ink, PathPoints, Primitive, Stroke},
     stroke,
     value_axis::{self, ValueAxis},
 };
@@ -980,14 +981,14 @@ impl Drive for DopeCurves {
 
 /// What one frame paints, computed in render from the document and the gesture.
 /// A sampled curve: its polyline, colour and whether it is the active channel.
-type CurveLine = (Vec<(f64, f64)>, gpui_kit::Hsla, bool);
-
 struct Scene {
-    curves: Vec<CurveLine>,
+    /// Channel curves as plot polylines, in pixels (painted under the keys).
+    curves: Vec<Primitive>,
     /// `(x, y, selected, marked for erasing, colour)`.
     keys: Vec<(f64, f64, bool, bool, gpui_kit::Hsla)>,
     overlay: Vec<Primitive>,
-    stroke: Vec<(f64, f64)>,
+    /// The draw or erase stroke being made, as a plot polyline in pixels (painted on top).
+    stroke: Vec<Primitive>,
     background: Rgb,
 }
 
@@ -1023,13 +1024,15 @@ impl DopeCurves {
             let scale = self.scale(c);
             let ink = Ink::Color(c.color).resolve(theme, background).to_hsla();
             if !c.curve.keys().is_empty() {
-                let line = (0..=samples)
-                    .map(|i| {
-                        let x = width * i as f64 / samples as f64;
-                        (x, graph.y(scale.unit(self.eval(c, graph.t(x)))))
-                    })
-                    .collect();
-                scene.curves.push((line, ink, Some(c.id) == active));
+                let points = PathPoints::sample(0.0..width, samples + 1, |x| {
+                    graph.y(scale.unit(self.eval(c, graph.t(x))))
+                });
+                let stroke = if Some(c.id) == active {
+                    Stroke::bold(Ink::Color(c.color))
+                } else {
+                    Stroke::trace(Ink::Color(c.color))
+                };
+                scene.curves.push(Primitive::Polyline { points, stroke });
             }
             let keys = c.curve.keys();
             let range = model::visible(keys, &graph.axis, KEY_GRAB);
@@ -1085,13 +1088,13 @@ impl DopeCurves {
                 }
             }
             Some(Edit::Draw { points, ramp, .. }) => {
-                scene.stroke = if *ramp {
+                scene.stroke = drawn(if *ramp {
                     stroke::ramp(points)
                 } else {
                     points.clone()
-                };
+                });
             }
-            Some(Edit::Erase { path, .. }) => scene.stroke = path.clone(),
+            Some(Edit::Erase { path, .. }) => scene.stroke = drawn(path.clone()),
             _ => {}
         }
         // Value labels in the active channel's values and unit.
@@ -1111,7 +1114,7 @@ impl DopeCurves {
                 scene.overlay.push(Primitive::Text {
                     x: 6.,
                     y,
-                    text: text.clone(),
+                    text: text.clone().into(),
                     ink: Ink::Dimmed,
                 });
             }
@@ -1135,19 +1138,16 @@ fn paint_scene(
     cx: &mut App,
 ) {
     let at = |x: f64, y: f64| point(b.origin.x + px(x as f32), b.origin.y + px(y as f32));
-    for (line, color, active) in &scene.curves {
-        let mut path = PathBuilder::stroke(px(if *active { 2. } else { 1.25 }));
-        for (i, (x, y)) in line.iter().enumerate() {
-            if i == 0 {
-                path.move_to(at(*x, *y));
-            } else {
-                path.line_to(at(*x, *y));
-            }
-        }
-        if let Ok(path) = path.build() {
-            window.paint_path(path, *color);
-        }
-    }
+    let pixels = ViewTransform::IDENTITY;
+    crate::plot::paint(
+        &scene.curves,
+        b,
+        pixels,
+        theme,
+        scene.background,
+        window,
+        cx,
+    );
     let text = theme.surfaces().text.to_hsla();
     let dimmed = theme.surfaces().dimmed.to_hsla();
     for (x, y, selected, marked, color) in &scene.keys {
@@ -1169,20 +1169,35 @@ fn paint_scene(
             window.paint_path(path, fill);
         }
     }
-    crate::plot::paint(&scene.overlay, b, theme, scene.background, window, cx);
-    if scene.stroke.len() > 1 {
-        let mut path = PathBuilder::stroke(px(1.5));
-        for (i, (x, y)) in scene.stroke.iter().enumerate() {
-            if i == 0 {
-                path.move_to(at(*x, *y));
-            } else {
-                path.line_to(at(*x, *y));
-            }
-        }
-        if let Ok(path) = path.build() {
-            window.paint_path(path, Ink::Accent.resolve(theme, scene.background).to_hsla());
-        }
+    crate::plot::paint(
+        &scene.overlay,
+        b,
+        pixels,
+        theme,
+        scene.background,
+        window,
+        cx,
+    );
+    crate::plot::paint(
+        &scene.stroke,
+        b,
+        pixels,
+        theme,
+        scene.background,
+        window,
+        cx,
+    );
+}
+
+/// A draw or erase stroke (pixels) as a polyline; nothing for fewer than two points.
+fn drawn(points: Vec<(f64, f64)>) -> Vec<Primitive> {
+    if points.len() < 2 {
+        return Vec::new();
     }
+    vec![Primitive::Polyline {
+        points: points.into(),
+        stroke: Stroke::trace(Ink::Accent),
+    }]
 }
 
 impl Render for DopeCurves {

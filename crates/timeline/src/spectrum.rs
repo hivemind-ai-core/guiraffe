@@ -535,7 +535,7 @@ impl Layer for SpectrumGrid {
                     out.push(Primitive::Text {
                         x: x + 3.,
                         y: h - LINE_H,
-                        text,
+                        text: text.into(),
                         ink: Ink::Dimmed,
                     });
                 }
@@ -564,7 +564,7 @@ impl Layer for SpectrumGrid {
                 out.push(Primitive::Text {
                     x: 3.,
                     y: y + 1.,
-                    text: decibels.format(f64::from(db)),
+                    text: decibels.format(f64::from(db)).into(),
                     ink: Ink::Dimmed,
                 });
             }

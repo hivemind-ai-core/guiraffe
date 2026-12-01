@@ -241,7 +241,7 @@ impl Layer for MappedValueLabels {
             o.push(Primitive::Text {
                 x: 6.,
                 y: yy,
-                text: text.clone(),
+                text: text.clone().into(),
                 ink: Ink::Dimmed,
             });
         }
