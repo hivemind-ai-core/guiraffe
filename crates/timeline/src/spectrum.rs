@@ -23,7 +23,7 @@
 use crate::{
     Axis,
     plot::{Ink, Layer, PlotContext, PlotSurface, Primitive},
-    signal::{Painter, SampleBuffer, line_runs},
+    signal::{SampleBuffer, line_runs},
 };
 use gpui_kit::{
     App, AppContext, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
@@ -32,7 +32,7 @@ use gpui_kit::{
 };
 use guiraffe_components::mapping::{Unit, ValueMap, ValueMapping as _};
 use guiraffe_core::{
-    GuiraffeTheme, Size, SurfaceKind,
+    FillPaint, GuiraffeTheme, Size, SurfaceKind,
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Source, names,
@@ -866,7 +866,7 @@ impl Render for SpectrumTrace {
             }
         };
         let state = self.state.clone();
-        Painter::new(
+        FillPaint::new(
             move |bounds: gpui_kit::Bounds<gpui_kit::Pixels>, window: &mut Window, _: &mut App| {
                 let Ok(mut state) = state.try_borrow_mut() else {
                     return;
@@ -923,10 +923,7 @@ impl Spectrum {
                 last: None,
                 colors: None,
             });
-            let id = trace.entity_id();
-            buffer.attach(id);
-            cx.on_release(move |this: &mut Self, _| this.buffer.detach(id))
-                .detach();
+            buffer.watch(&trace, cx);
             Self {
                 buffer: buffer.clone(),
                 shared,
@@ -969,7 +966,7 @@ impl Spectrum {
         if old == options {
             return;
         }
-        crate::signal::notify_view(cx, self.trace.entity_id());
+        gpui_kit::App::notify(cx, self.trace.entity_id());
         if (old.grid(), old.surface, old.background)
             != (options.grid(), options.surface, options.background)
         {
@@ -1006,7 +1003,7 @@ impl Spectrum {
             .try_borrow_mut()
             .is_ok_and(|mut state| state.reset_peaks());
         if reset {
-            crate::signal::notify_view(cx, self.trace.entity_id());
+            gpui_kit::App::notify(cx, self.trace.entity_id());
             cx.emit(SpectrumEvent::PeaksReset { source });
         }
         reset

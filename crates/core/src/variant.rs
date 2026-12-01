@@ -1,6 +1,10 @@
 //! Mantine variant color resolution (`theme.variantColorResolver`).
 
-use crate::{color::Rgb, palette::ColorName, theme::Scheme};
+use crate::{
+    color::Rgb,
+    palette::ColorName,
+    theme::{GuiraffeTheme, Scheme},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Variant {
@@ -82,6 +86,19 @@ impl ResolveCtx {
 /// Text needs 4.5:1 (WCAG 1.4.3). Tinted text targets a little more so hover/pressed tints
 /// (which sit between rest and the text) still clear the floor.
 pub const TEXT_TARGET: f32 = 5.0;
+
+/// Contrast a coloured stroke keeps against the body surface: WCAG 1.4.11 non-text contrast.
+pub const STROKE_CONTRAST: f32 = 3.0;
+
+/// `color` shaded for a stroke on `theme`'s body surface: a line, an edge, a cable or a port
+/// keeps [`STROKE_CONTRAST`] against the background in both schemes, so coloured strokes stay
+/// distinct from each other and from the canvas. Shade 6 in light mode and 4 in dark mode,
+/// walked toward contrast as [`readable_hue`] does.
+pub fn stroke_hue(theme: &GuiraffeTheme, color: ColorName) -> Rgb {
+    let dark = theme.scheme == Scheme::Dark;
+    let start = if dark { 4 } else { 6 };
+    readable_hue(color, start, theme.surfaces().body, STROKE_CONTRAST, dark)
+}
 
 /// The shade of `color` nearest `start` that reaches `floor` against `bg`, walking toward the
 /// dark end in light mode and the light end in dark mode (Refactoring UI: keep the hue, move

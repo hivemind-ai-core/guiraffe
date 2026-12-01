@@ -34,6 +34,14 @@
   of tessellating again; a zoom tessellates only visible paths. A changed item repaints alone:
   the rest of its bucket replays per-item records. gpui-fast: `Window::paint_path_at` paints a
   path moved by an offset with one vertex copy.
+- `guiraffe_core::FillPaint`: an element that fills its parent and paints with one inline
+  closure, allocating nothing per frame (unlike GPUI's `canvas`). Scope, Spectrum and the
+  wavetable view use it (#249).
+- `guiraffe_core::variant::{stroke_hue, STROKE_CONTRAST}`: a palette colour shaded for a
+  stroke on the theme's body surface (3:1 non-text contrast). Flow edges and ports use it
+  (#249).
+- `SampleBuffer::watch(&view, cx)`: repaint a custom view on every `publish` until it is
+  released, for views drawing a buffer outside guiraffe-timeline (#249).
 - `guiraffe_components::cached_canvas` (#240): a paint block for surfaces with thousands of items.
   `CachedCanvasState` keeps one `Sketch` (rects, polygons, polylines, `CachedPath` shapes and
   `SharedString` text, in f64 world units) per `u64` key, buckets items by layer and world cell,
@@ -56,7 +64,6 @@
   pure logic in `strip_step` and `ring_offsets`. `RangeSlider::set_orientation` (vertical:
   bottom to top, Up/Down keys) and `ChipGroup::set_orientation` (vertical: one column).
   One shared `guiraffe_core::Orientation` (default `Horizontal`) for every orientable control.
-
 - `guiraffe_layout::Layers` (#225): an underlay, the content and an overlay stacked in the same
   bounds, driven by a `LayersState`. `set_active_layer(slot, window, cx)` picks the layer that takes
   pointer and keyboard input; the others pass it through (they register no hitboxes, occlude
@@ -269,6 +276,15 @@
   ballistics, peak hold and clip latch) and `keys()`. The `reset_clip` bus action's payload and
   the snapshot's `selected` are keys. `Fused` cells are keyed the same way (`FusedKey`,
   `Fused::keyed`, `set_keys`, `index_of`, `key`); `Fused::set_len` is gone.
+- **App-specific widgets moved out (#249).** `Wavetable` (from `guiraffe-timeline`),
+  `StepGrid` with its `step_grid`/`step_model` modules (from `guiraffe-components`) and
+  `cables` (`CableLayer`, `Cable`, `Cables`, `CableAnchorExt`, from `guiraffe-flow`) are no
+  longer part of GUIraffe. They live in the unpublished `crates/app-widgets` built only on the
+  public API, for Passage to vendor (see its README). Migration: copy
+  `crates/app-widgets/src` into Passage and change `guiraffe_components::step_grid::X`,
+  `guiraffe_components::{StepGrid, StepRow, …}`, `guiraffe_timeline::{Wavetable, …}` /
+  `guiraffe_timeline::wavetable::X` and `guiraffe_flow::cables::X` to the vendored module.
+  Their showcase entries are gone.
 - Bus registrations belong to their owning entity: registering a path another control
   holds takes it over (the newest control wins), and the old owner's release no longer
   removes the new occupant, so a card rebuilt with controls at the same paths just works.
@@ -293,7 +309,6 @@
   - `guiraffe_components::Orientation` is now `guiraffe_core::Orientation` (re-exported, same
     variants); its `Default` is `Horizontal` (meters still default to vertical in
     `MeterOptions`).
-
 - One meter component (#234): `Meter` is removed, with no alias; a single meter is a
   `MeterBank` of one. `Meter::new(options, cx)` becomes `MeterBank::new(1, options, cx)`,
   `meter.read(cx).feed()` becomes `meter.read(cx).feed(0)` (an `Option`),

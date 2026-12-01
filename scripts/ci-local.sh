@@ -95,6 +95,18 @@ if [ "$all" = 1 ]; then
   read -r -a jobs <<< "$(echo $all_jobs)"
 fi
 [ ${#jobs[@]} -gt 0 ] || jobs=(checks)
+
+# One ci-local run at a time on this machine: each job keeps a 10-30 GiB Docker target volume,
+# and concurrent runs from several worktrees fill the disk and starve the build slots.
+# GUIRAFFE_CI_LOCK overrides the lock file; set it to an empty string to disable the lock.
+lock=${GUIRAFFE_CI_LOCK-${XDG_RUNTIME_DIR:-/tmp}/guiraffe-ci-local.lock}
+if [ -n "$lock" ]; then
+  exec {ci_lock}>>"$lock" || die "cannot open the lock $lock"
+  if ! flock -n "$ci_lock"; then
+    echo "ci-local: waiting for another ci-local run to finish ($lock)" >&2
+    flock "$ci_lock"
+  fi
+fi
 if [ "$regen" = 1 ] || [ -n "$only" ]; then
   for job in "${jobs[@]}"; do
     case "$job" in checks) ;; *) die "--regen-lavapipe and --only are for the checks job" ;; esac

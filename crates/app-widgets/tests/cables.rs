@@ -7,10 +7,10 @@ use gpui_kit::{
     Point as PixelPoint, Render, ScrollHandle, StatefulInteractiveElement, StyleRefinement, Styled,
     TestAppContext, VisualTestContext, Window, div, point, px, test::TestWindowExt,
 };
+use guiraffe_app_widgets::cables::{Cable, CableAnchorExt, CableEnd, CableLayer, Cables, SetCable};
 use guiraffe_components::controls::ValueControl;
 use guiraffe_flow::{
     FlowCanvas, FlowOptions, FlowState,
-    cables::{Cable, CableAnchorExt, CableEnd, CableLayer, Cables, SetCable},
     core::{Graph, Node, Point, Side, StrokeStyle, Viewport},
 };
 use guiraffe_state::Store;
