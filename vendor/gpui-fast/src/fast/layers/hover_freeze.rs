@@ -56,6 +56,9 @@ pub(crate) struct HoverFreeze {
     /// task waits for rather than starting a task and a timer of its own.
     /// Held here so it ends with the window.
     refresh: Option<Task<()>>,
+    /// When `refresh` draws the window again, on the executor's clock (the
+    /// one its timer runs on, which tests advance), moved by each wheel event.
+    refresh_at: Option<Instant>,
 }
 
 /// Where the fingers of a trackpad swipe are, as its wheel events tell.
@@ -206,6 +209,7 @@ impl Default for HoverFreeze {
             enabled: !cfg!(test),
             hovered: Vec::new(),
             refresh: None,
+            refresh_at: None,
         }
     }
 }
@@ -219,6 +223,7 @@ pub(crate) fn note_wheel(window: &mut Window, cx: &mut App, event: &ScrollEvent)
     }
     freeze.last_wheel = Some((Instant::now(), window.mouse_position));
     freeze.fingers = freeze.fingers.after(event.touch_phase, event.delta);
+    freeze.refresh_at = Some(cx.background_executor().now() + HOVER_FREEZE);
     if freeze.refresh.is_some() {
         return;
     }
@@ -229,12 +234,13 @@ pub(crate) fn note_wheel(window: &mut Window, cx: &mut App, event: &ScrollEvent)
                 .timer(wait + Duration::from_millis(10))
                 .await;
             let next = cx
-                .update(|window, _| {
+                .update(|window, cx| {
+                    let now = cx.background_executor().now();
                     let freeze = &mut window.fast_layers.hover_freeze;
                     // A later wheel event moved the deadline: wait for the rest.
                     let left = freeze
-                        .last_wheel
-                        .map(|(at, _)| HOVER_FREEZE.saturating_sub(at.elapsed()))
+                        .refresh_at
+                        .map(|at| at.saturating_duration_since(now))
                         .unwrap_or_default();
                     if !left.is_zero() && freeze.fingers != Fingers::Scrolling {
                         return Some(left);
@@ -243,6 +249,7 @@ pub(crate) fn note_wheel(window: &mut Window, cx: &mut App, event: &ScrollEvent)
                     // covers fingers still down, whose lift is a wheel event.
                     // Detached, not dropped: dropping it would cancel this
                     // task while it runs.
+                    freeze.refresh_at = None;
                     if let Some(this) = freeze.refresh.take() {
                         this.detach();
                     }
@@ -417,7 +424,8 @@ mod tests {
         cx.executor().advance_clock(HOVER_FREEZE * 3);
         cx.run_until_parked();
         assert!(!pending(cx), "and its one task ends with it");
-        assert!(!window.update(cx, |_, window, _| frozen(window)).unwrap());
+        // `frozen` reads the real clock, which the test does not advance.
+        assert!(!held_after_a_pause(cx, window), "a wheel holds hover no longer");
     }
 
     #[crate::test]
