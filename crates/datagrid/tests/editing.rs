@@ -326,8 +326,16 @@ fn set_clipboard(vcx: &mut VisualTestContext, text: &str) {
 fn select(grid: &GridHandle, vcx: &mut VisualTestContext, a: (usize, usize), b: (usize, usize)) {
     vcx.update(|w, cx| {
         grid.focus(w, cx);
-        grid.select(CellPos::new(a.0, a.1), false, false, cx);
-        grid.select(CellPos::new(b.0, b.1), true, false, cx);
+        grid.select(
+            CellPos::new(a.0, a.1),
+            guiraffe_geometry::select::SelectMode::Replace,
+            cx,
+        );
+        grid.select(
+            CellPos::new(b.0, b.1),
+            guiraffe_geometry::select::SelectMode::Range,
+            cx,
+        );
     });
 }
 

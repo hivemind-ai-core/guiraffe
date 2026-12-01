@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 gpui-kit.workspace = true
 guiraffe-core.workspace = true
+guiraffe-geometry.workspace = true
 guiraffe-code.workspace = true
 guiraffe-commands.workspace = true
 guiraffe-charts.workspace = true

@@ -5,6 +5,8 @@
 
 use std::ops::Range;
 
+use guiraffe_geometry::select::SelectMode;
+
 /// What clicks and keys select.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub enum SelectionMode {
@@ -205,36 +207,43 @@ impl Selection {
         self.anchor = None;
     }
 
-    /// Pointer press on `pos` with Shift / Ctrl(Cmd) state.
-    pub fn click(&mut self, pos: CellPos, shift: bool, ctrl: bool) {
+    /// Pointer press on `pos` in `mode` (from [`SelectModifiers::click_mode`]), with the
+    /// selection block's semantics over row order: Replace selects the row, Toggle flips
+    /// it, Add adds it, Range selects anchor..row, RangeAdd adds that range. Range mode
+    /// keeps its anchor for Range and RangeAdd.
+    ///
+    /// [`SelectModifiers::click_mode`]: guiraffe_geometry::select::SelectModifiers::click_mode
+    pub fn click(&mut self, pos: CellPos, mode: SelectMode) {
         match self.mode {
-            SelectionMode::None => {
+            SelectionMode::None | SelectionMode::Cell => {
                 self.cursor = Some(pos);
                 self.anchor = Some(pos);
             }
             SelectionMode::SingleRow => self.select_row(pos),
-            SelectionMode::MultiRow => {
-                if shift && let Some(a) = self.anchor {
-                    if !ctrl {
+            SelectionMode::MultiRow => match (mode, self.anchor) {
+                (SelectMode::Range | SelectMode::RangeAdd, Some(a)) => {
+                    if mode == SelectMode::Range {
                         self.rows.clear();
                     }
                     self.rows.insert(a.row.min(pos.row)..a.row.max(pos.row) + 1);
                     self.cursor = Some(pos);
-                } else if ctrl {
+                }
+                (SelectMode::Toggle, _) => {
                     self.rows.toggle(pos.row);
                     self.cursor = Some(pos);
                     self.anchor = Some(pos);
-                } else {
-                    self.select_row(pos);
                 }
-            }
-            SelectionMode::Cell => {
-                self.cursor = Some(pos);
-                self.anchor = Some(pos);
-            }
+                (SelectMode::Add | SelectMode::RangeAdd, _) => {
+                    self.rows.insert(pos.row..pos.row + 1);
+                    self.cursor = Some(pos);
+                    self.anchor = Some(pos);
+                }
+                _ => self.select_row(pos),
+            },
             SelectionMode::Range => {
                 self.cursor = Some(pos);
-                if !(shift && self.anchor.is_some()) {
+                let extend = matches!(mode, SelectMode::Range | SelectMode::RangeAdd);
+                if !(extend && self.anchor.is_some()) {
                     self.anchor = Some(pos);
                 }
             }
@@ -273,7 +282,7 @@ impl Selection {
                 self.rows.insert(a.row.min(to.row)..a.row.max(to.row) + 1);
             }
         } else {
-            self.click(to, false, false);
+            self.click(to, SelectMode::Replace);
         }
         Some(to)
     }
@@ -405,14 +414,16 @@ mod tests {
     #[test]
     fn multi_row_clicks() {
         let mut s = Selection::new(SelectionMode::MultiRow);
-        s.click(CellPos::new(3, 0), false, false);
-        s.click(CellPos::new(6, 1), true, false);
+        s.click(CellPos::new(3, 0), SelectMode::Replace);
+        s.click(CellPos::new(6, 1), SelectMode::Range);
         assert_eq!(s.rows.ranges(), &[3..7][..]);
-        s.click(CellPos::new(5, 0), false, true);
+        s.click(CellPos::new(5, 0), SelectMode::Toggle);
         assert_eq!(s.rows.ranges(), [3..5, 6..7]);
-        s.click(CellPos::new(9, 0), true, true);
+        s.click(CellPos::new(9, 0), SelectMode::RangeAdd);
         assert_eq!(s.rows.ranges(), &[3..10][..]);
-        s.click(CellPos::new(1, 0), false, false);
+        s.click(CellPos::new(12, 0), SelectMode::Add);
+        assert_eq!(s.rows.ranges(), [3..10, 12..13]);
+        s.click(CellPos::new(1, 0), SelectMode::Replace);
         assert_eq!(s.rows.ranges(), &[1..2][..]);
         assert!(s.is_row_selected(1) && !s.is_row_selected(2));
     }

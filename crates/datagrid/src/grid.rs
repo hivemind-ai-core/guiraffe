@@ -40,6 +40,7 @@ use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers}
 use guiraffe_core::{
     ColorName, Density, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
 };
+use guiraffe_geometry::select::{SelectMode, SelectModifiers};
 
 use crate::{
     columns::{Align, ColumnDef, ColumnLayout, Pin, reorder},
@@ -161,6 +162,9 @@ pub fn init(cx: &mut App) {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GridOptions {
     pub selection: SelectionMode,
+    /// Which modifiers make a click toggle a row, extend from the anchor, or add a range
+    /// (multi-row mode; range mode extends with `range`).
+    pub select_modifiers: SelectModifiers,
     pub zebra: bool,
     /// Row height / font scale; `None` reads `StyleContext::control_size`.
     pub size: Option<Size>,
@@ -181,6 +185,7 @@ impl Default for GridOptions {
     fn default() -> Self {
         Self {
             selection: SelectionMode::SingleRow,
+            select_modifiers: SelectModifiers::default(),
             zebra: true,
             size: None,
             density: None,
@@ -1020,10 +1025,9 @@ impl GridHandle {
         self.core.m.borrow().sel.clone()
     }
 
-    /// Click-equivalent selection of `pos` (view coordinates).
-    pub fn select(&self, pos: CellPos, shift: bool, ctrl: bool, cx: &mut App) {
-        self.core
-            .change_selection(cx, |s, _| s.click(pos, shift, ctrl));
+    /// Click-equivalent selection of `pos` (view coordinates) in `mode`.
+    pub fn select(&self, pos: CellPos, mode: SelectMode, cx: &mut App) {
+        self.core.change_selection(cx, |s, _| s.click(pos, mode));
     }
 
     pub fn clear_selection(&self, cx: &mut App) {
@@ -1922,7 +1926,7 @@ impl Core {
             adv.apply(from, m.count, m.cols())
         };
         let Some(to) = to else { return false };
-        self.change_selection(cx, |s, _| s.click(to, false, false));
+        self.change_selection(cx, |s, _| s.click(to, SelectMode::Replace));
         self.scroll_cell_into_view(to, cx);
         true
     }
@@ -1977,7 +1981,7 @@ impl Core {
             return false;
         }
         if self.m.borrow().sel.cursor.is_none() {
-            self.change_selection(cx, |s, _| s.click(CellPos::new(0, 0), false, false));
+            self.change_selection(cx, |s, _| s.click(CellPos::new(0, 0), SelectMode::Replace));
             return true;
         }
         self.advance(adv, cx)
@@ -2283,7 +2287,7 @@ impl Core {
             row.zip(col).map(|(r, c)| CellPos::new(r, c))
         };
         if let Some(pos) = pos {
-            self.change_selection(cx, |s, _| s.click(pos, true, false));
+            self.change_selection(cx, |s, _| s.click(pos, SelectMode::Range));
         }
     }
 
@@ -2506,8 +2510,8 @@ impl Core {
             }
             return;
         }
-        let ctrl = modifiers.control || modifiers.platform;
-        self.change_selection(cx, |s, _| s.click(pos, modifiers.shift, ctrl));
+        let mode = self.m.borrow().opts.select_modifiers.click_mode(modifiers);
+        self.change_selection(cx, |s, _| s.click(pos, mode));
     }
 
     /// The pointer moved to grid-local `(x, y)` with the left button held.

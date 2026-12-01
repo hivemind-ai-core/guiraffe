@@ -16,6 +16,8 @@ use guiraffe_core::{
     },
     widget_value::Value,
 };
+use guiraffe_geometry::Modifiers;
+use guiraffe_geometry::snap::{FixedMeter, MeterMap, Snap, SnapTargets};
 use guiraffe_state::{Selected, Store};
 use std::{collections::BTreeMap, ops::Range};
 
@@ -64,10 +66,19 @@ struct Edit {
     target: Target,
     start: f64,
     current: f64,
+    /// The modifiers held, as of the last pointer event (the snap bypass reads them).
+    held: Modifiers,
 }
 impl Edit {
-    fn action(&self, axis: Axis, model: &RulerModel) -> RulerAction {
-        let t = axis.t(self.current);
+    /// The action the gesture commits; `snap` snaps a time (with the held modifiers).
+    fn action(
+        &self,
+        axis: Axis,
+        model: &RulerModel,
+        snap: &dyn Fn(f64, &Modifiers) -> f64,
+    ) -> RulerAction {
+        let snap = |t| snap(t, &self.held);
+        let t = snap(axis.t(self.current));
         if (self.current - self.start).abs() < 3. {
             let seek = match self.target {
                 Target::Locator(id) => model.locators.get(&id).map(|l| l.time).unwrap_or(t),
@@ -77,11 +88,13 @@ impl Edit {
         }
         match &self.target {
             Target::Empty => RulerAction::SetRange {
-                range: axis.t(self.start)..t,
+                range: snap(axis.t(self.start))..t,
             },
             Target::Edge(other) => RulerAction::SetRange { range: *other..t },
             Target::Body(range) => {
-                let offset = (t - axis.t(self.start)).clamp(
+                // The range keeps its length; its start snaps.
+                let moved = range.start + axis.t(self.current) - axis.t(self.start);
+                let offset = (snap(moved) - range.start).clamp(
                     model.bounds.start - range.start,
                     model.bounds.end - range.end,
                 );
@@ -91,10 +104,9 @@ impl Edit {
             }
             Target::Locator(id) => RulerAction::MoveLocator {
                 id: *id,
-                time: model
-                    .locators
-                    .get(id)
-                    .map_or(t, |l| l.time + (self.current - self.start) * axis.scale),
+                time: model.locators.get(id).map_or(t, |l| {
+                    snap(l.time + (self.current - self.start) * axis.scale)
+                }),
             },
         }
     }
@@ -250,6 +262,8 @@ pub struct TimeRuler {
     /// The locator whose label is under the pointer.
     hover_label: Option<LocatorId>,
     loop_toggle: bool,
+    snap: Snap,
+    meter: Option<std::rc::Rc<dyn MeterMap>>,
 }
 impl EventEmitter<RulerEvent> for TimeRuler {}
 impl EventEmitter<LocatorEvent> for TimeRuler {}
@@ -293,7 +307,35 @@ impl TimeRuler {
             hover_line: None,
             hover_label: None,
             loop_toggle: false,
+            snap: Snap::OFF,
+            meter: None,
         })
+    }
+
+    /// How loop-range, locator and seek drags snap (off by default); `snap.bypass` frees a
+    /// drag while held.
+    pub fn set_snap(&mut self, snap: Snap) {
+        self.snap = snap;
+    }
+
+    pub fn snap(&self) -> &Snap {
+        &self.snap
+    }
+
+    /// The meter map a musical grid follows (`None`: 4/4 at one unit per quarter).
+    pub fn set_meter(&mut self, meter: Option<std::rc::Rc<dyn MeterMap>>) {
+        self.meter = meter;
+    }
+
+    /// `t` as a pointer drag with `held` modifiers would snap it.
+    pub fn snap_time(&self, t: f64, held: &Modifiers) -> f64 {
+        if !self.snap.is_on() {
+            return t;
+        }
+        let meter: &dyn MeterMap = self.meter.as_deref().unwrap_or(&FixedMeter::NONE);
+        self.snap
+            .snap(t, meter, &SnapTargets::EMPTY, 1.0 / self.axis.scale, held)
+            .value
     }
     /// The ruler's store, as passed to [`TimeRuler::new`].
     pub fn store(&self) -> &Store<RulerModel> {
@@ -406,7 +448,14 @@ impl TimeRuler {
         }
         Target::Empty
     }
-    fn begin(&mut self, target: Target, x: f64, window: &mut Window, cx: &mut Context<Self>) {
+    fn begin(
+        &mut self,
+        target: Target,
+        x: f64,
+        held: Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.focus.focus(window, cx);
         self.active = match target {
             Target::Locator(id) => Some(id),
@@ -416,6 +465,7 @@ impl TimeRuler {
             target,
             start: x,
             current: x,
+            held,
         });
         cx.notify();
     }
@@ -459,7 +509,7 @@ impl TimeRuler {
                     (MouseButton::Left, Target::Locator(id)) if p.click_count == 2 => {
                         v.locator_gesture(id, LocatorGesture::DoubleClick, at, cx)
                     }
-                    (MouseButton::Left, target) => v.begin(target, x, window, cx),
+                    (MouseButton::Left, target) => v.begin(target, x, p.modifiers, window, cx),
                     (MouseButton::Right, Target::Locator(id)) => {
                         v.locator_gesture(id, LocatorGesture::ContextMenu, at, cx);
                         cx.stop_propagation();
@@ -470,16 +520,26 @@ impl TimeRuler {
             GestureStep::Begin(d) | GestureStep::Update(d) => view.update(cx, |v, cx| {
                 if let Some(g) = &mut v.gesture {
                     g.current = f64::from(f32::from(d.position.x));
+                    g.held = d.modifiers;
                     cx.notify();
                 }
             }),
-            GestureStep::End(GestureDrag { position, .. })
-            | GestureStep::Click(Click { position, .. }) => {
+            GestureStep::End(GestureDrag {
+                position,
+                modifiers,
+                ..
+            })
+            | GestureStep::Click(Click {
+                position,
+                modifiers,
+                ..
+            }) => {
                 let action = view.update(cx, |v, cx| {
                     let mut g = v.gesture.take()?;
                     g.current = f64::from(f32::from(position.x));
+                    g.held = modifiers;
                     cx.notify();
-                    Some(g.action(v.axis, &v.store.state(cx)))
+                    Some(g.action(v.axis, &v.store.state(cx), &|t, held| v.snap_time(t, held)))
                 });
                 if let Some(a) = action {
                     Self::route(view, a, Source::Pointer, window, cx);
@@ -574,7 +634,10 @@ impl Render for TimeRuler {
             };
         }
         let axis = self.axis;
-        let preview = self.gesture.as_ref().map(|g| g.action(axis, m));
+        let preview = self
+            .gesture
+            .as_ref()
+            .map(|g| g.action(axis, m, &|t, held| self.snap_time(t, held)));
         let format = m.format;
         self.ticks.update(cx, |ticks, cx| {
             if ticks.axis != axis || ticks.format != format || ticks.theme != theme {

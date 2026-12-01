@@ -7,7 +7,8 @@ mod frame;
 mod input;
 #[path = "dope_sheet_orient.rs"]
 mod orient;
-pub use input::{DopeCommand, DopeKeyMap, DopeModifiers, GestureModifier, KeyChord, SelectMode};
+use guiraffe_geometry::select::SelectMode;
+pub use input::{DopeCommand, DopeKeyMap, DopeModifiers, KeyChord};
 #[path = "dope_sheet_strip.rs"]
 mod strip;
 use crate::plot::append_diamond;
@@ -1398,18 +1399,28 @@ impl DopeSheet {
         let anchor = self
             .select_anchor
             .filter(|(c, _)| *c < self.model.channels.len());
-        let extend = match (mode, anchor) {
-            (SelectMode::Extend, Some((c, bits))) => Some((c, f64::from_bits(bits))),
+        let ranged = matches!(mode, SelectMode::Range | SelectMode::RangeAdd);
+        let extend = match (ranged, anchor) {
+            (true, Some((c, bits))) => Some((c, f64::from_bits(bits))),
             _ => None,
         };
         if extend.is_none() {
             self.select_anchor = Some((channel, t.to_bits()));
         }
-        let add = mode == SelectMode::Toggle;
-        let changed =
-            add || extend.is_some() || !self.model.selected.contains(&(channel, t.to_bits()));
+        let selected = self.model.selected.contains(&(channel, t.to_bits()));
+        // Toggle flips the key; Add and RangeAdd keep the rest; Replace selects it alone.
+        let add = matches!(
+            mode,
+            SelectMode::Toggle | SelectMode::Add | SelectMode::RangeAdd
+        );
+        let changed = match mode {
+            SelectMode::Toggle => true,
+            SelectMode::Add | SelectMode::RangeAdd if extend.is_none() => !selected,
+            _ => extend.is_some() || !selected,
+        };
         if let Some(from) = extend {
-            self.model.extend_select(from, (channel, t));
+            self.model
+                .extend_select(from, (channel, t), mode == SelectMode::RangeAdd);
         } else if changed {
             if self.model.channels[channel].group {
                 self.model.select_summary(channel, t, add);
@@ -1783,11 +1794,13 @@ impl DopeSheet {
         let Some(sheet) = view.upgrade() else { return };
         let action = sheet.update(cx, |this, cx| {
             let m = this.modifiers;
-            let mode = m.select_mode(modifiers);
-            let add = mode != SelectMode::Replace;
-            let duplicate = m.duplicate_drag.held(modifiers);
-            let value = !duplicate && m.value_drag.held(modifiers);
-            let bend = !duplicate && !value && m.bend_drag.held(modifiers);
+            let mode = m.select.click_mode(modifiers);
+            // The model has no XOR box: a toggle box adds, like an add box.
+            let add = m.select.box_mode(modifiers) != SelectMode::Replace;
+            let on = |k: Option<guiraffe_geometry::Modifier>| k.is_some_and(|k| k.held(modifiers));
+            let duplicate = on(m.duplicate_drag);
+            let value = !duplicate && on(m.value_drag);
+            let bend = !duplicate && !value && on(m.bend_drag);
             let (x, y) = this.local(position);
             // A transform-box side scales the selection around the other side.
             if let Some((anchor, edge)) = this.transform_handle(x, y) {

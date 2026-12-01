@@ -16,6 +16,29 @@
   `DopeContentHandler` trait: first refusal on presses over the rows, then the whole captured
   gesture, like TracksView's `ClipContentHandler`. Apps draw their own items with
   `set_row_overlay` and handle them here.
+- Selection block (#246): `guiraffe_geometry::select::{Selection, SelectOp, SelectMode,
+  Ordering, ListOrder, IndexOrder, NoOrder, SelectModifiers, RectQuery, BoxSelect}`. One
+  GPUI-free model over the caller's stable ids: an O(1) `contains`, insertion order, an anchor
+  for Shift-range, a focus for the keyboard, `version()` for repaint gating, and the ops Click
+  (Replace, Toggle, Add, Range, RangeAdd over an `Ordering`), Box, All, None, Invert, Step and
+  Set. `BoxSelect` re-applies a rect query's hits to the press-time selection on every move;
+  `RectQuery` is any `Fn(WorldRect, &mut dyn FnMut(K))`, so the spatial index (#239) plugs in.
+  `SelectModifiers` maps held keys to a mode (toggle Cmd/Ctrl, range Shift, box-add Shift).
+  Gates (`crates/geometry/tests/alloc_gates.rs`): 120 box-select moves over 10k ids allocate
+  nothing; a 10k range op allocates nothing and stays in microseconds.
+- Snap block (#247): `guiraffe_geometry::snap::{Snap, Snap2, Grid, Feel, SnapMode, MeterMap,
+  BarSpan, FixedMeter, SnapTargets, Snapped, SnapSource, GridLevel}`. One snap policy per axis:
+  `Grid::Every(step)` (seconds, frames, value steps), `Grid::Bar` and `Grid::Note { division,
+  feel }` resolved against the app's `MeterMap` (so 7/8 after 4/4 snaps right), host targets
+  within a pixel radius, `Always` or `Magnetic`, and a bypass `Option<Modifier>` read live from
+  the held modifiers. `step_at` and `lines_into` give nudge sizes and leveled grid lines.
+  10k snaps with a 100-change meter map and 1k targets allocate nothing.
+- `Modifier::Command` (Control or Platform: the shortcut key on every OS).
+- `TimeRuler::set_snap`/`set_meter`/`snap_time`: loop-range, locator and seek drags snap.
+- `CurveView::set_meter`, `set_snap_targets`, `set_held_modifiers`; `TracksView::set_meter`,
+  `set_select_modifiers`; `WaveformView::set_snap_targets`; `SortableBoard::selected`,
+  `set_select_modifiers`, `select_click`; `GridOptions::select_modifiers`.
+
 - CachedCanvas flings stay flat (#240): the transform's origin is snapped to whole device
   pixels when painting (`snap_transform`, `CachedCanvasState::painted_transform` for hit tests),
   so every pan, fractional trackpad offsets included, moves kept paint and draws exactly what a
@@ -334,11 +357,44 @@
   `at.local`, or `at.bounds.origin + p.position` for a window point); move `mouse_move` bodies to
   the `Begin`/`Update` arms (a drag) or to `hover` (no button); move `mouse_up` bodies to the
   `End`/`Click` arms. An uncaptured release is no longer offered.
-- `dope_sheet::GestureModifier::held` and `DopeModifiers::select_mode` take
-  `guiraffe_geometry::Modifiers` (was GPUI's). Migration: pass `m.to_modifiers()`
-  (`guiraffe_core::ModifiersExt`) or build the geometry type.
 - SortableBoard and the managed dock start a pointer move after the gesture block's 4 px
   (Euclidean) instead of 5 px on either axis; split and dock-edge resizes start after 4 px too.
+- **Selection and snapping use the shared blocks (#246, #247).** Migration:
+  - `CurveSnap`, `CurveSnapGrid` and `SnapBypass` are gone. `CurveView::set_snap(Snap2, cx)`
+    takes a time and a value `Snap`: `set_snap_grid(Some(t), Some(v), cx)` becomes
+    `set_snap(Snap2 { x: Snap::every(t), y: Snap::every(v) }, cx)`; a missing step is
+    `Snap::OFF`. `CurveSnap::Custom` has no replacement: use a musical grid with
+    `set_meter`, or `set_snap_targets`. `set_snap_bypass(SnapBypass::X)` becomes the axis's
+    `bypass: Some(Modifier::X)` (`Never` is `None`); `set_bypassing(bool)` becomes
+    `set_held_modifiers(Modifiers)`.
+  - `TracksView::set_snap(Option<f64>)` becomes `set_snap(Snap)`: `Some(g)` is
+    `Snap::every(g)`, `None` is `Snap::OFF` (musical time still snaps to ticks). A meter-aware
+    grid: `Snap::grid(Grid::Note { division: 16, feel: Feel::Straight })` plus `set_meter`.
+    `set_snap_bypass`/`snap_bypass` are gone: set `Snap::bypass`.
+  - `WaveformSnap` is gone: `WaveformView::set_snap(Snap, cx)` (default `WAVEFORM_SNAP`:
+    magnetic, markers and host targets, 6 px). `enabled: false` is `Snap::OFF`; `grid:
+    Some(n)` is `grid: Some(Grid::Every(n))`; `targets` go to `set_snap_targets`;
+    `threshold_px` is `radius_px`; `markers: false` is `targets: false`. Shift now bypasses.
+    `snap_frame(frame, axis, &Snap, &SnapTargets, &held)` returns a `Snapped` (targets from
+    `WaveformMarkers::snap_targets_into`); `WaveformMarkers::snap_drag(id, snapped, frames)`
+    rounds and constrains it.
+  - `timeline::axis::snap` is gone: use `Snap { mode: SnapMode::Magnetic, .. }.snap(..)`.
+  - DopeSheet: `GestureModifier` and the sheet's `SelectMode` are gone. `DopeModifiers {
+    toggle_select, extend_select, .. }` becomes `DopeModifiers { select: SelectModifiers {
+    toggle, range, add }, .. }`; `duplicate_drag`, `value_drag` and `bend_drag` are
+    `Option<Modifier>` (`GestureModifier::Off` is `None`, `Command` is
+    `Some(Modifier::Command)`). `press_with` takes `guiraffe_geometry::select::SelectMode`
+    (`Extend` is `Range`). Toggle and range held together now add the range (`RangeAdd`)
+    instead of toggling.
+  - TracksView: a click with toggle and range held adds the range instead of toggling; the
+    modifiers come from `set_select_modifiers`.
+  - DataGrid: `DataGrid::select(pos, shift, ctrl, cx)` becomes `select(pos, SelectMode, cx)`
+    (`false, false` is `Replace`, `true, false` `Range`, `false, true` `Toggle`, `true,
+    true` `RangeAdd`); `selection::Selection::click` likewise.
+  - dnd: `sortable::Selection` (the drag payload) is `SortDrag`; `Sortable::selection` is
+    `Sortable::drag`. The board selects with Cmd/Ctrl (toggle) and Shift (range in board
+    order) instead of Shift-toggle.
+
 - gpui-fast (#244): a view placed as a `Decorate` overlay (laid out as the root of its own layout
   tree in its host's prepaint) is now rebuilt on its own when notified, instead of rendering the
   host view. `Window::parent_layout_key` returns the prepaint-scope key at the root of a tree, and

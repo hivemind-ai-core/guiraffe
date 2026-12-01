@@ -108,10 +108,11 @@ mod tests {
     }
 }
 
-// A scope disambiguates collections in the same window and stale indices are
-// rejected using the source collection's revision.
+/// The items a drag carries: their indices in one list. A scope disambiguates collections in
+/// the same window, and stale indices are rejected using the source collection's revision.
+/// Which items are selected is the caller's [`guiraffe_geometry::select::Selection`].
 #[derive(Clone)]
-pub struct Selection {
+pub struct SortDrag {
     pub scope: gpui_kit::EntityId,
     pub list: usize,
     pub revision: u64,
@@ -140,13 +141,15 @@ impl<T> Sortable<T> {
         &self.lists
     }
 
-    pub fn selection(
+    /// The drag payload for `indices` of `list` (deduplicated and sorted); `None` when one is
+    /// out of range.
+    pub fn drag(
         &self,
         scope: gpui_kit::EntityId,
         list: usize,
         indices: &[usize],
-    ) -> Option<Selection> {
-        Some(Selection {
+    ) -> Option<SortDrag> {
+        Some(SortDrag {
             scope,
             list,
             revision: self.revision,
@@ -157,7 +160,7 @@ impl<T> Sortable<T> {
     pub fn accepts(
         &self,
         scope: gpui_kit::EntityId,
-        drag: &Selection,
+        drag: &SortDrag,
         destination: usize,
         gap: usize,
     ) -> bool {
@@ -172,7 +175,7 @@ impl<T> Sortable<T> {
     pub fn drop(
         &mut self,
         scope: gpui_kit::EntityId,
-        drag: &Selection,
+        drag: &SortDrag,
         destination: usize,
         gap: usize,
     ) -> Option<SortEvent> {

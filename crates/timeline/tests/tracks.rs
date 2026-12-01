@@ -1726,8 +1726,11 @@ fn ctrl() -> gpui_kit::Modifiers {
 fn shift_during_a_clip_drag_bypasses_the_snap_grid_live(cx: &mut TestAppContext) {
     let mut m = mount(cx, 1, true);
     let view = m.view.clone();
-    m.vcx
-        .update(|_, cx| view.update(cx, |v, _| v.set_snap(Some(0.5))));
+    m.vcx.update(|_, cx| {
+        view.update(cx, |v, _| {
+            v.set_snap(guiraffe_geometry::snap::Snap::every(0.5))
+        })
+    });
     let shift = gpui_kit::Modifiers::shift();
     let start = |m: &mut Mounted<'_>| {
         let v = m.view.clone();
@@ -1771,8 +1774,11 @@ fn shift_during_a_clip_drag_bypasses_the_snap_grid_live(cx: &mut TestAppContext)
 fn shift_double_click_on_empty_space_reports_the_raw_time(cx: &mut TestAppContext) {
     let mut m = mount(cx, 1, true);
     let view = m.view.clone();
-    m.vcx
-        .update(|_, cx| view.update(cx, |v, _| v.set_snap(Some(0.5))));
+    m.vcx.update(|_, cx| {
+        view.update(cx, |v, _| {
+            v.set_snap(guiraffe_geometry::snap::Snap::every(0.5))
+        })
+    });
     let times = |m: &Mounted<'_>| -> Vec<f64> {
         m.events
             .borrow()
