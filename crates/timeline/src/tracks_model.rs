@@ -553,16 +553,13 @@ impl TracksModel {
                 if leaves(under) {
                     continue;
                 }
-                match overlaps.as_deref_mut() {
-                    None => return None,
-                    Some(o) => o.push(Overlap {
-                        clip: t.from,
-                        track: t.track,
-                        span: start..end,
-                        under,
-                        overlapped: c.start.max(start)..c.end().min(end),
-                    }),
-                }
+                overlaps.as_deref_mut()?.push(Overlap {
+                    clip: t.from,
+                    track: t.track,
+                    span: start..end,
+                    under,
+                    overlapped: c.start.max(start)..c.end().min(end),
+                });
             }
         }
         // By landing place, to find landing clips that overlap each other.
