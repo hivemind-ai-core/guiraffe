@@ -17,6 +17,12 @@
   navigation and answers `ItemKeyOutcome::Handled` or `Unhandled`; `ItemNavigation::{Arrows,
   Tab, Along(Orientation)}` picks how unhandled keys move focus; `set_arrow_target` lets a
   spatial index pick arrow targets. Re-entering the canvas restores its focused item.
+- BarCurveView keyboard editing (#251): a focused bar (`focused_bar`, `set_focused_bar`; a press
+  focuses the bar under it); Left/Right/Home/End move along the row, Up/Down nudge the bar by
+  `BarCurve::nudge_step` (a quantisation step, or 1% of the range; Shift fine) with one
+  `BarEvent` per press and per repeat; read-only views navigate only. A focus ring marks the
+  bar and the view's accessible value reads "Bar i of n: value". The pointer runs on the
+  gesture block. `canvas::nav_index` is the index form of the canvas navigation rule.
 - `guiraffe_geometry::{Modifiers, Modifier}` (GPUI-free modifier keys and one-key settings)
   and `guiraffe_core::ModifiersExt::to_modifiers()` for GPUI's modifiers.
 - `guiraffe_components::cached_canvas` (#240): a paint block for surfaces with thousands of items.

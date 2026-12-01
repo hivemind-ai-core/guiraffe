@@ -8,7 +8,7 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 | `gesture::{Gesture, Gestures, GestureExt, Press, Click, Drag, Wheel, Hover}` | IN PROGRESS (`danielytics/blk-gesture`) |
 | `Modifiers` fields as `guiraffe_geometry::Modifiers` | IN PROGRESS (`danielytics/blk-gesture`; the type itself is on main) |
 | Canvas keyboard editing of focused items: `on_item_key`, `ItemNavigation`, `set_arrow_target` (#250) | IN PROGRESS (`danielytics/blk-gesture`) |
-| `ItemNavigation::Along`, BarCurveView keyboard editing (#251) | PLANNED |
+| `ItemNavigation::Along`, `nav_index`, BarCurveView keyboard editing (#251) | IN PROGRESS (`danielytics/blk-gesture`) |
 
 One pointer state machine for every custom-drawn surface: press, click versus drag by a
 threshold, click count (double-click), modifiers captured at the press and read live,
@@ -194,6 +194,14 @@ impl CanvasState<H> {
         f: impl Fn(Option<ItemKey>, Direction, &App) -> Option<ItemKey> + 'static);
 }
 pub fn nav_step(mode, key, shift, order, focused) -> NavStep;   // the pure rule, unit-tested
+pub fn nav_index(mode, key, shift, len, at: Option<usize>) -> NavStep<usize>; // by index, no list
+```
+
+BarCurveView (#251) applies `nav_index` with `Along(Horizontal)` to its bars directly, with no
+virtual item per bar, so 512 bars add nothing per frame: Up/Down nudge the focused bar one
+`BarCurve::nudge_step`, one `BarEvent` (one undo step) per press and per repeat.
+
+```rust
 ```
 
 Leaving the canvas keeps its focused item, so tabbing back in restores it with its focus ring

@@ -204,20 +204,31 @@ pub enum ItemKeyOutcome {
 type ItemKeyFn = Rc<dyn Fn(ItemKey, &ItemKeyEvent, &mut Window, &mut App) -> ItemKeyOutcome>;
 type ArrowTargetFn = Rc<dyn Fn(Option<ItemKey>, Direction, &App) -> Option<ItemKey>>;
 
-/// What an unhandled key does under a navigation mode.
+/// What an unhandled key does under a navigation mode. `K` is an item key (or an index).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NavStep {
+pub enum NavStep<K = ItemKey> {
     /// Focus this item (`None`: no items).
-    Focus(Option<ItemKey>),
+    Focus(Option<K>),
     /// Ask the arrow target (when set) for the item in this direction; else `Focus`.
-    Arrow(Direction, Option<ItemKey>),
+    Arrow(Direction, Option<K>),
     /// Let the key go: Tab past an end leaves the canvas.
     Leave,
     /// Not a navigation key in this mode.
     Ignore,
 }
 
-/// The navigation step for `key` (Shift held: `shift`) from `focused` over `order`.
+impl<K> NavStep<K> {
+    fn map<J>(self, f: impl Fn(K) -> J) -> NavStep<J> {
+        match self {
+            Self::Focus(k) => NavStep::Focus(k.map(&f)),
+            Self::Arrow(d, k) => NavStep::Arrow(d, k.map(&f)),
+            Self::Leave => NavStep::Leave,
+            Self::Ignore => NavStep::Ignore,
+        }
+    }
+}
+
+/// The navigation step for `key` over `order` from `focused` (see [`nav_index`]).
 pub fn nav_step(
     mode: ItemNavigation,
     key: &str,
@@ -225,6 +236,21 @@ pub fn nav_step(
     order: &[ItemKey],
     focused: Option<ItemKey>,
 ) -> NavStep {
+    let at = focused.and_then(|k| order.iter().position(|o| *o == k));
+    nav_index(mode, key, shift, order.len(), at).map(|i| order[i])
+}
+
+/// The navigation step for `key` (Shift held: `shift`) over `len` items in order, from the
+/// item at index `at`. Pure and allocation-free, for any item list (a canvas's virtual
+/// items, a row of bars).
+pub fn nav_index(
+    mode: ItemNavigation,
+    key: &str,
+    shift: bool,
+    len: usize,
+    at: Option<usize>,
+) -> NavStep<usize> {
+    let last = len.checked_sub(1);
     let direction = match key {
         "up" => Some(Direction::Up),
         "down" => Some(Direction::Down),
@@ -233,21 +259,20 @@ pub fn nav_step(
         _ => None,
     };
     match (key, direction) {
-        ("home", _) => NavStep::Focus(order.first().copied()),
-        ("end", _) => NavStep::Focus(order.last().copied()),
+        ("home", _) => NavStep::Focus(last.map(|_| 0)),
+        ("end", _) => NavStep::Focus(last),
         ("tab", _) => {
             if mode != ItemNavigation::Tab {
                 return NavStep::Leave;
             }
-            let at = focused.and_then(|k| order.iter().position(|o| *o == k));
             let next = match (at, shift) {
-                (None, false) => order.first(),
-                (None, true) => order.last(),
-                (Some(i), false) => order.get(i + 1),
-                (Some(i), true) => i.checked_sub(1).and_then(|i| order.get(i)),
+                (None, false) => last.map(|_| 0),
+                (None, true) => last,
+                (Some(i), false) => (i + 1 < len).then_some(i + 1),
+                (Some(i), true) => i.checked_sub(1),
             };
             match next {
-                Some(k) => NavStep::Focus(Some(*k)),
+                Some(i) => NavStep::Focus(Some(i)),
                 None => NavStep::Leave,
             }
         }
@@ -266,7 +291,13 @@ pub fn nav_step(
             if !along {
                 return NavStep::Ignore;
             }
-            NavStep::Arrow(d, step_focus(order, focused, forward))
+            let next = match (at, forward) {
+                (None, true) => last.map(|_| 0),
+                (None, false) => last,
+                (Some(i), true) => Some((i + 1).min(last.unwrap_or(0))),
+                (Some(i), false) => Some(i.saturating_sub(1)),
+            };
+            NavStep::Arrow(d, next)
         }
         _ => NavStep::Ignore,
     }
