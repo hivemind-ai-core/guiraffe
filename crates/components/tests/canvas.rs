@@ -699,3 +699,33 @@ fn an_arrow_target_replaces_host_order(cx: &mut TestAppContext) {
     vcx.simulate_keystrokes("left");
     assert_eq!(focused_item(&row, vcx), Some(2), "no target keeps focus");
 }
+
+#[gpui_kit::test]
+fn a_spatial_index_serves_arrow_navigation(cx: &mut TestAppContext) {
+    use guiraffe_geometry::{WorldPoint, WorldRect, spatial::RectIndex};
+    // Items 0, 1, 2 on a row; host order would be 0, 1, 2, but the index puts 2 left of 0.
+    let (row, _, vcx) = mount_row(cx, ItemNavigation::Arrows, &[]);
+    let mut index = RectIndex::new((50.0, 50.0));
+    for (key, x) in [(0u64, 100.0), (1, 200.0), (2, 0.0)] {
+        index.set(key, WorldRect::new(WorldPoint::new(x, 0.0), (40.0, 20.0)));
+    }
+    let index = Rc::new(RefCell::new(index));
+    vcx.update(|_, cx| {
+        let state = row.read(cx).state.clone();
+        state.update(cx, |c, _| c.set_arrow_target_index(index.clone()));
+    });
+    vcx.simulate_keystrokes("right");
+    assert_eq!(
+        focused_item(&row, vcx),
+        Some(2),
+        "nothing focused: the leftmost"
+    );
+    vcx.simulate_keystrokes("right");
+    assert_eq!(focused_item(&row, vcx), Some(0));
+    vcx.simulate_keystrokes("right");
+    assert_eq!(focused_item(&row, vcx), Some(1));
+    vcx.simulate_keystrokes("right");
+    assert_eq!(focused_item(&row, vcx), Some(1), "nothing further right");
+    vcx.simulate_keystrokes("left left");
+    assert_eq!(focused_item(&row, vcx), Some(2));
+}

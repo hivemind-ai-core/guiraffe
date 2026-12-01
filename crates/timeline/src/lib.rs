@@ -31,7 +31,6 @@ fn document_time_format(
     }
 }
 
-pub mod axis;
 pub mod clips;
 pub mod curve_view;
 pub mod curves;
@@ -71,13 +70,14 @@ pub use thumbnails::{
     NoteThumbnail, ThumbNote, WaveformThumbnail, note_frame, note_rects, waveform_columns,
 };
 
-pub use axis::{Axis, TimeFormat};
+// The axis maths lives in `guiraffe_geometry::axis` (#245); imported here for the crate.
 pub use clips::{Clip, Edge, Track};
-pub use curve_view::{CurveEvent, CurveView, ValueRange};
+pub use curve_view::{CurveEvent, CurveHit, CurveView};
 pub use curves::{Curve, DEFAULT_TENSION, Interp, Key, ease};
 pub use dope_sheet::{Channel, DopeContentHandler, DopeEvent, DopeHit, DopeSheet};
 pub use gantt::{ScheduleError, Scheduled, Task, schedule};
 pub use gantt_view::{GanttEvent, GanttView};
+use guiraffe_geometry::axis::{self, Axis, TimeFormat, ValueRange};
 pub use tracks_view::{
     ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, DropFilter, ExternalDropAt,
     ExternalDropPreview, GhostStyle, HeaderMode, HeaderRow, SelectionStyle, TracksEvent, TracksHit,
@@ -164,9 +164,8 @@ pub use event_view::{EventOrientation, EventTimeline, EventTimelineEvent, EventT
 use guiraffe_core::widget_spec;
 pub mod dope_curves;
 pub mod stroke;
-pub mod value_axis;
 mod widget_specs;
-pub use dope_curves::{CurveTool, DopeCurves, DopeCurvesEvent};
+pub use dope_curves::{CurveTool, DopeCurves, DopeCurvesEvent, DopeCurvesHit};
 
 pub mod slice_list;
 pub mod waveform;
@@ -176,4 +175,4 @@ pub use waveform::{
     Fade, FadeCurve, FadeEdge, FadeHandle, FadeShape, Marker, MarkerId, MarkerKind, Peak,
     PeakLevel, WAVEFORM_SNAP, WaveformMarkers, WaveformPeaks,
 };
-pub use waveform_view::{WaveformEvent, WaveformView};
+pub use waveform_view::{WaveHit, WaveformEvent, WaveformView};

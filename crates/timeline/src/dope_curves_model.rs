@@ -7,8 +7,8 @@ use crate::{
     Axis, TimeFormat, ValueRange,
     channels::snap_time,
     dope_store::{DopeChannel, DopeKey, HandleSide, KeyMove, KeyRef, ValueBounds},
-    value_axis::ValueAxis,
 };
+use guiraffe_geometry::axis::ValueAxis;
 
 /// A channel's value mapping onto the graph's shared vertical unit: 0 at the channel's
 /// lowest value, 1 at its highest, through its [`ValueAxis`] (linear when `None`). Channels
@@ -160,21 +160,20 @@ pub fn pick<'a>(
     y: f64,
     radius: f64,
 ) -> Option<KeyRef> {
-    candidates
-        .into_iter()
-        .map(|(scale, channel, key)| {
-            let (kx, ky) = graph.point(scale, key.key.t, key.key.v);
+    let point = |(x, y): (f64, f64)| guiraffe_geometry::Point::new(x as f32, y as f32);
+    guiraffe_geometry::spatial::pick_nearest(
+        candidates.into_iter().map(|(scale, channel, key)| {
             (
                 KeyRef {
                     channel: channel.id,
                     key: key.id,
                 },
-                (kx - x).hypot(ky - y),
+                point(graph.point(scale, key.key.t, key.key.v)),
             )
-        })
-        .filter(|(_, d)| *d <= radius)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(k, _)| k)
+        }),
+        point((x, y)),
+        radius as f32,
+    )
 }
 
 /// Keys whose markers lie inside the pixel rectangle between two corners.
@@ -212,8 +211,8 @@ mod tests {
     use crate::{
         Interp,
         dope_store::{ChannelId, KeyId},
-        value_axis::LogAxis,
     };
+    use guiraffe_geometry::axis::LogAxis;
 
     fn channel() -> DopeChannel {
         DopeChannel::value(

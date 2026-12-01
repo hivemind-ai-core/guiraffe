@@ -12,13 +12,14 @@ use guiraffe_core::{
     protocol::{Action, ActionBus, ActionError, ControlId, Group, Interceptor, Source},
 };
 use guiraffe_state::Store;
+
+use guiraffe_geometry::axis::{LogAxis, TimeFormat, ValueAxis};
 use guiraffe_timeline::{
-    CurveTool, DopeCurves, DopeCurvesEvent, Interp, TimeFormat,
+    CurveTool, DopeCurves, DopeCurvesEvent, Interp,
     dope_sheet::{
         ChannelId, DopeChange, DopeChannel, DopeDoc, DopeKey, DopeSheet, HandleSide, KeyRef,
         ValueBounds, dope_store,
     },
-    value_axis::{LogAxis, ValueAxis},
 };
 
 /// Cutoff (10): 0..10, keys at 0 (Bezier), 1 and 2. Freq (20): 20 Hz .. 20 kHz, one key.
@@ -622,4 +623,38 @@ fn a_cached_graph_is_not_redrawn_when_a_sibling_changes(cx: &mut TestAppContext)
     });
     window.run_until_parked();
     assert_eq!(calls.get(), initial, "the graph was not sampled again");
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
+    use guiraffe_components::hit::HitTest;
+    use guiraffe_timeline::DopeCurvesHit;
+    let mut m = mount(cx);
+    let body = m.body();
+    let p = m.key(10, 2);
+    let curves = m.curves.clone();
+    let hit = m
+        .vcx
+        .update(|_, cx| curves.read(cx).hit(p - body.origin, cx));
+    assert_eq!(hit, Some(DopeCurvesHit::Key(KeyRef::new(10, 2))));
+    m.click(p, Modifiers::default());
+    let selected: Vec<KeyRef> = m.vcx.update(|_, cx| m.sheet.read(cx).selected_keys(cx));
+    assert_eq!(selected, [KeyRef::new(10, 2)]);
+    let far = point(px(1.), px(1.));
+    let hit = m.vcx.update(|_, cx| curves.read(cx).hit(far, cx));
+    assert_eq!(hit, Some(DopeCurvesHit::Empty));
+    let (a, b) = (m.key(10, 2), m.key(10, 3));
+    let rect = Bounds::from_corners(
+        a - point(px(5.), px(5.)) - body.origin,
+        b + point(px(5.), px(5.)) - body.origin,
+    );
+    let mut out = Vec::new();
+    m.vcx
+        .update(|_, cx| curves.read(cx).hits_in(rect, cx, &mut out));
+    assert!(out.contains(&DopeCurvesHit::Key(KeyRef::new(10, 2))));
+    assert!(out.contains(&DopeCurvesHit::Key(KeyRef::new(10, 3))));
 }

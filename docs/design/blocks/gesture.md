@@ -8,7 +8,7 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 | `Modifiers` fields as `guiraffe_geometry::Modifiers` | EXISTS |
 | Canvas keyboard editing of focused items: `on_item_key`, `ItemNavigation`, `set_arrow_target` (#250) | EXISTS |
 | `ItemNavigation::Along`, `nav_index`, BarCurveView keyboard editing (#251) | EXISTS |
-| `GestureStep::{offset, position, modifiers}`; every widget on the block; `ClipContentHandler` on steps; `DopeContentHandler`, `DopeSheet::hit_test` | IN PROGRESS (`danielytics/r2-gest`) |
+| `GestureStep::{offset, position, modifiers}`; every widget on the block; `ClipContentHandler` on steps; `DopeContentHandler`, `DopeHit` (from `HitTest::hit`, #239) | IN PROGRESS (`danielytics/r2-gest`) |
 
 One pointer state machine for every custom-drawn surface: press, click versus drag by a
 threshold, click count (double-click), modifiers captured at the press and read live,

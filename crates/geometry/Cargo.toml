@@ -1,6 +1,6 @@
 [package]
 name = "guiraffe-geometry"
-description = "GPUI-free geometry shared by GUIraffe crates: points and drag axis locks."
+description = "GPUI-free geometry shared by GUIraffe crates: points, drag axis locks, world coordinates, axes, the 2-D viewport and spatial indexes."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

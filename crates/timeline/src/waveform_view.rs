@@ -396,6 +396,21 @@ impl WaveformView {
         }
     }
 
+    /// The visible window as the shared [`guiraffe_geometry::ViewTransform`] (frames on x).
+    pub fn transform(&self) -> guiraffe_geometry::ViewTransform {
+        self.axis.transform()
+    }
+
+    /// Show the frames `t` shows on x (a `Viewport`'s transform), keeping this view's width.
+    pub fn set_transform(&mut self, t: guiraffe_geometry::ViewTransform, cx: &mut Context<Self>) {
+        let mut axis = self.axis;
+        axis.set_from_transform_x(&guiraffe_geometry::ViewTransform {
+            size: (self.axis.width as f32, 0.0),
+            ..t
+        });
+        self.set_axis(axis, cx);
+    }
+
     /// The visible window over asset frames.
     pub fn axis(&self) -> Axis {
         self.axis
@@ -1023,5 +1038,53 @@ impl Render for WaveformView {
                 )
                 .border,
         )
+    }
+}
+
+/// What a point on a [`WaveformView`] is over, in the order a press grabs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum WaveHit {
+    /// A fade handle (top corners of the region).
+    Fade(FadeEdge),
+    /// The loop crossfade handle.
+    Crossfade,
+    /// A marker (start, end, loop, slice or warp); slices are markers of kind `Slice`.
+    Marker(MarkerId),
+    /// The waveform at this frame (where a press starts a selection).
+    Sample(u64),
+}
+
+impl guiraffe_components::hit::HitTest for WaveformView {
+    type Target = WaveHit;
+
+    /// `local` is relative to the waveform body.
+    fn hit(&self, local: gpui_kit::Point<Pixels>, _: &App) -> Option<WaveHit> {
+        let (x, y) = (f64::from(f32::from(local.x)), f64::from(f32::from(local.y)));
+        if x < 0. || y < 0. || x > self.axis.width || y > self.height() {
+            return None;
+        }
+        if let Some(edge) = self.fade_at(x, y) {
+            return Some(WaveHit::Fade(edge));
+        }
+        if self.crossfade_at(x, y) {
+            return Some(WaveHit::Crossfade);
+        }
+        if let Some(id) = self.markers.hit(&self.axis, x, MARKER_REACH) {
+            return Some(WaveHit::Marker(id));
+        }
+        Some(WaveHit::Sample(self.frame_at(x)))
+    }
+
+    /// The markers within body-local `rect`'s x span, as [`WaveHit::Marker`].
+    fn hits_in(&self, rect: gpui_kit::Bounds<Pixels>, _: &App, out: &mut Vec<WaveHit>) {
+        let x0 = f64::from(f32::from(rect.origin.x));
+        let x1 = x0 + f64::from(f32::from(rect.size.width));
+        out.extend(
+            self.markers
+                .markers
+                .iter()
+                .filter(|m| (x0..=x1).contains(&self.axis.x(m.frame as f64)))
+                .map(|m| WaveHit::Marker(m.id)),
+        );
     }
 }

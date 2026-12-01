@@ -23,7 +23,9 @@ use guiraffe_flow::{
     Flow, FlowOptions,
     core::{Edge, Graph, Node, Point, Viewport},
 };
-use guiraffe_timeline::{Channel, DopeSheet, TimeFormat};
+
+use guiraffe_geometry::axis::TimeFormat;
+use guiraffe_timeline::{Channel, DopeSheet};
 use std::time::{Duration, Instant};
 
 fn open_soak_window<V: gpui_kit::Render>(
@@ -1185,7 +1187,8 @@ mod mounted {
     }
 
     pub fn gantt(graph: GanttGraph, run: impl FnOnce(Frame)) -> Result<()> {
-        use guiraffe_timeline::{GanttView, TimeFormat, gantt_view::RULER_H};
+        use guiraffe_geometry::axis::TimeFormat;
+        use guiraffe_timeline::{GanttView, gantt_view::RULER_H};
         let count = scaled(100_000) as u32;
         let tasks = gantt_tasks(count, graph);
         let (mut window, _view) = mount("gantt_soak", guiraffe_timeline::init, |_, cx| {
@@ -1218,7 +1221,8 @@ mod mounted {
 
     /// Tracks: 100 tracks of 1,000 clips (100,000 clips), fitted to the full length.
     pub fn tracks(run: impl FnOnce(Frame)) -> Result<()> {
-        use guiraffe_timeline::{TimeFormat, Track, TracksView, tracks_view::TRACK_H};
+        use guiraffe_geometry::axis::TimeFormat;
+        use guiraffe_timeline::{Track, TracksView, tracks_view::TRACK_H};
         let per_track = scaled(1_000);
         let tracks = (0..100)
             .map(|t| {
@@ -1315,8 +1319,9 @@ mod mounted {
     /// Tracks with a clip painter: 64 tracks of 200 clips (12,800), 16 rectangles painted
     /// inside each visible clip, mixed row heights. The 60 fps gate (16 ms p99).
     pub fn tracks_painter(run: impl FnOnce(Frame)) -> Result<()> {
+        use guiraffe_geometry::axis::TimeFormat;
         use guiraffe_timeline::{
-            TimeFormat, Track, TracksView,
+            Track, TracksView,
             tracks_model::{TrackRow, TracksModel, tracks_store},
         };
         let per_track = scaled(200);

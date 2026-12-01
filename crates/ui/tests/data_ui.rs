@@ -1066,7 +1066,9 @@ fn clip_timeline_document_validates_and_drives_tracks(cx: &mut TestAppContext) {
 #[test]
 fn ui_macro_can_embed_the_timeline_entity() {
     use gpui_kit::App;
-    use guiraffe_timeline::{TimeFormat, TracksView};
+
+    use guiraffe_geometry::axis::TimeFormat;
+    use guiraffe_timeline::TracksView;
     fn example(cx: &mut App) -> impl IntoElement {
         ui! { div { {TracksView::new(vec![], TimeFormat::Seconds, 10.0, cx)} } }
     }
@@ -1416,7 +1418,8 @@ fn gantt_document_drives_native_tasks_and_edit_options(cx: &mut TestAppContext) 
 
 #[test]
 fn ui_macro_accepts_a_native_gantt_view() {
-    use guiraffe_timeline::{GanttView, Task, TimeFormat};
+    use guiraffe_geometry::axis::TimeFormat;
+    use guiraffe_timeline::{GanttView, Task};
 
     fn example(cx: &mut gpui_kit::App) -> impl IntoElement {
         let tasks = vec![Task {
@@ -1670,7 +1673,8 @@ fn timeline_editors_accept_structured_channels_and_bar_values(cx: &mut TestAppCo
 
 #[test]
 fn ui_macro_accepts_dope_sheet_and_bar_curve_views() {
-    use guiraffe_timeline::{BarCurve, BarCurveView, Channel, DopeSheet, TimeFormat};
+    use guiraffe_geometry::axis::TimeFormat;
+    use guiraffe_timeline::{BarCurve, BarCurveView, Channel, DopeSheet};
 
     fn example(cx: &mut gpui_kit::App) -> impl IntoElement {
         let sheet = DopeSheet::new(
