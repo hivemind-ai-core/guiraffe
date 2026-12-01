@@ -303,6 +303,23 @@ impl SpotlightState {
         self.model.set_actions(actions);
         self.after_rows_changed(false, cx);
     }
+    /// Change one action's availability (`disabled` and the `tooltip` saying why) in an
+    /// open palette without rebuilding its list; see [`SpotlightModel::set_availability`].
+    /// Notifies only when something changed. Returns whether it did.
+    pub fn set_availability(
+        &mut self,
+        id: &str,
+        disabled: bool,
+        tooltip: Option<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.model.set_availability(id, disabled, tooltip) {
+            return false;
+        }
+        self.after_selection_changed(cx);
+        cx.notify();
+        true
+    }
     pub fn set_pinned(&mut self, ids: Vec<SharedString>, cx: &mut Context<Self>) {
         self.model.set_pinned(ids);
         self.after_rows_changed(false, cx);

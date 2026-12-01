@@ -1,11 +1,11 @@
 use crate::{
-    Commands,
+    CommandAvailability, Commands,
     service::{InvocationSource, InvokeBinding, MenuRow, ShowCommands},
 };
 use gpui_kit::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window,
     component::{
-        Disableable, Sizable,
+        Sizable,
         button::{Button, ButtonCustomVariant, ButtonVariants},
     },
     div,
@@ -169,14 +169,26 @@ impl RenderOnce for Menu {
                                 element_id,
                                 title,
                                 hint,
-                                enabled,
                             } => {
+                                // Availability is read here, at paint time, so a reason that
+                                // changes often never invalidates the cached rows.
+                                let shown = {
+                                    let state = service.entity().read(cx);
+                                    state
+                                        .catalog()
+                                        .lookup(id)
+                                        .map(|command| {
+                                            CommandAvailability::of(command, state.contexts())
+                                        })
+                                        .unwrap_or_default()
+                                };
+                                let enabled = shown.enabled();
                                 // Both clones are reference-count bumps: the row owns a shared
                                 // id, and its element id was formatted when the row was built.
                                 let id = id.clone();
                                 let commands = service.clone();
                                 let quiet = theme.variant(None, Variant::Subtle);
-                                Button::new(element_id.clone())
+                                let button = Button::new(element_id.clone())
                                     .w_full()
                                     .with_size(px(height))
                                     .rounded(px(theme.default_radius.radius()))
@@ -185,16 +197,17 @@ impl RenderOnce for Menu {
                                             .color(surfaces.surface.to_hsla())
                                             .hover(hover)
                                             .active(pressed)
-                                            .foreground(if *enabled {
+                                            .foreground(if enabled {
                                                 surfaces.text.to_hsla()
                                             } else {
                                                 disabled
                                             }),
                                     )
                                     .border_color(quiet.border.to_hsla())
-                                    .disabled(!*enabled)
-                                    .tab_stop(tab_stop && *enabled)
-                                    .accessibility_label(title.clone())
+                                    .tab_stop(tab_stop && enabled)
+                                    .accessibility_label(title.clone());
+                                shown
+                                    .button(button)
                                     .child(
                                         div()
                                             .w_full()

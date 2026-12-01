@@ -205,6 +205,31 @@ impl SpotlightModel {
         self.update_recent_rank();
         self.rebuild(keep.as_ref());
     }
+    /// Patch one action's availability in place: `disabled` and the `tooltip` that says
+    /// why. The search index, rows and layout are kept (a disabled row stays listed), so a
+    /// reason that changes several times a second costs a scan for the id, not a rebuild.
+    /// Only a change of `disabled` recomputes which rows navigation may select. Returns
+    /// whether anything changed.
+    pub fn set_availability(
+        &mut self,
+        id: &str,
+        disabled: bool,
+        tooltip: Option<SharedString>,
+    ) -> bool {
+        let Some(action) = self.actions.iter_mut().find(|a| a.id.as_ref() == id) else {
+            return false;
+        };
+        if action.disabled == disabled && action.tooltip == tooltip {
+            return false;
+        }
+        let toggled = action.disabled != disabled;
+        action.disabled = disabled;
+        action.tooltip = tooltip;
+        if toggled {
+            self.refresh_selectable();
+        }
+        true
+    }
     pub fn set_pinned(&mut self, ids: Vec<SharedString>) {
         if self.pinned != ids {
             self.pinned = ids;
@@ -375,6 +400,23 @@ impl SpotlightModel {
             self.ranked(limit);
         }
         self.layout();
+        self.select_kept(keep);
+    }
+
+    /// Recompute the selectable rows after a row's `disabled` changed, keeping the selected
+    /// action when it is still selectable.
+    fn refresh_selectable(&mut self) {
+        let keep = self
+            .selected
+            .and_then(|s| self.selectable.get(s))
+            .and_then(|&row| match self.rows.get(row as usize) {
+                Some(Row::Action(i)) => self.actions.get(*i as usize).map(|a| a.id.clone()),
+                _ => None,
+            });
+        self.select_kept(keep.as_ref());
+    }
+
+    fn select_kept(&mut self, keep: Option<&SharedString>) {
         self.selectable.clear();
         for (row, kind) in self.rows.iter().enumerate() {
             if let Row::Action(i) = kind
@@ -717,6 +759,31 @@ mod tests {
                 Row::Action(i) => m.action(*i).map_or(String::new(), |a| a.id.to_string()),
             })
             .collect()
+    }
+
+    #[test]
+    fn availability_patches_in_place_without_a_rebuild() {
+        let mut m = model(sample());
+        let rows = m.rows().to_vec();
+        let scored = m.scored;
+        assert!(m.set_availability("open", true, Some("Select a clip first".into())));
+        assert!(!m.set_availability("open", true, Some("Select a clip first".into())));
+        assert!(!m.set_availability("missing", true, None));
+        assert_eq!(m.rows(), rows.as_slice(), "a disabled row stays listed");
+        assert_eq!(m.scored, scored, "no re-scoring");
+        let open = m.actions().iter().find(|a| a.id.as_ref() == "open");
+        assert_eq!(
+            open.and_then(|a| a.tooltip.as_deref()),
+            Some("Select a clip first")
+        );
+        // Navigation skips it now, and selects it again once enabled.
+        m.set_query("open");
+        assert_eq!(m.selected_action(), None);
+        assert!(m.set_availability("open", false, None));
+        assert_eq!(m.selected_action().map(|a| a.id.as_ref()), Some("open"));
+        // A reason-only change keeps the selection.
+        assert!(m.set_availability("open", false, Some("tip".into())));
+        assert_eq!(m.selected_action().map(|a| a.id.as_ref()), Some("open"));
     }
 
     #[test]

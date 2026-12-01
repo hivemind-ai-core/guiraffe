@@ -75,7 +75,8 @@ pub struct Command<Run = ()> {
     pub keybinding: Option<Keybinding>,
     pub when: When,
     pub enabled: bool,
-    /// Shown by the ribbon and menus when the command is disabled.
+    /// Why the command is disabled: every command surface (palette, menus, ribbon) shows it
+    /// through [`crate::CommandAvailability`].
     pub disabled_reason: Option<String>,
     /// Required arguments, filled from context, a prompt or the caller, in order.
     pub params: Vec<Param>,
@@ -269,6 +270,22 @@ impl<Run> Registry<Run> {
             return Ok(false);
         }
         command.enabled = enabled;
+        Ok(true)
+    }
+    /// Set (or clear) why the command is disabled; see [`Command::disabled_reason`].
+    pub fn set_disabled_reason(
+        &mut self,
+        id: &CommandId,
+        reason: Option<String>,
+    ) -> Result<bool, Error> {
+        let command = self
+            .commands
+            .get_mut(id)
+            .ok_or_else(|| Error::NotFound(id.to_string()))?;
+        if command.disabled_reason == reason {
+            return Ok(false);
+        }
+        command.disabled_reason = reason;
         Ok(true)
     }
     pub fn set_keybinding(

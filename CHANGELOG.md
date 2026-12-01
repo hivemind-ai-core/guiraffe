@@ -26,6 +26,18 @@
 - gpui-fast: `Window::observe_frames(f) -> Subscription` (an allocation-free hook at the start of
   each delivered frame, returning `FrameDemand::{Continue, Idle}`), `Window::request_frames`,
   `Window::frames_requested`, `Window::run_frame_observers`.
+- **Disabled reasons on every command surface.** `CommandAvailability` (in
+  `guiraffe_commands`) is the one presentation of a command that cannot run: the palette, the
+  `Menu` and the ribbon all list it inert and dimmed, with the reason (the command's
+  `disabled_reason`, `"Disabled"` without one, or `"Not available here"`) as a hover tooltip and
+  the row's accessible description. The palette (`spotlight_actions`, `open_spotlight`) now
+  carries the reason; before it only had the enabled flag. `Commands::set_disabled_reason`
+  (and `Registry::set_disabled_reason`) changes it live: with `set_enabled` it emits
+  `RegistryEvent::AvailabilityChanged` without moving `RegistryState::revision`, so an open
+  palette patches that one row (`SpotlightState::set_availability` /
+  `SpotlightModel::set_availability`: no re-projection, no re-index, no rebuild) and menus read
+  availability at paint time from their cached rows. Nothing changes, nothing renders.
+
 - Compositing blocks in `guiraffe_layout` (#241), so custom controls never pay for each other's
   redraws. `region(&view)` places a view as a decoupled region (a `Styled` cached view sized by
   its host): notifying it renders it alone, in a stack, a scroll area or a `uniform_list` row.
@@ -302,6 +314,12 @@
   host view. `Window::parent_layout_key` returns the prepaint-scope key at the root of a tree, and
   `splice_layout` accepts a dirty view under a separate layout root that re-lays out unchanged. No
   API change; overlays such as a playhead over a cached piano roll now cost only their own paint.
+- **Availability changes no longer bump `RegistryState::revision`.** `Commands::set_enabled`
+  and the new `set_disabled_reason` emit `RegistryEvent::AvailabilityChanged(id)` and notify,
+  but listings keyed on `revision` stay valid. Migration: code that watched `revision` to
+  repaint a command's enabled state should subscribe to `RegistryEvent` (or just re-render on
+  the notification and read `CommandAvailability::of(command, contexts)`).
+
 - **App-specific widgets moved out (#249).** `Wavetable` (from `guiraffe-timeline`),
   `StepGrid` with its `step_grid`/`step_model` modules (from `guiraffe-components`) and
   `cables` (`CableLayer`, `Cable`, `Cables`, `CableAnchorExt`, from `guiraffe-flow`) are no

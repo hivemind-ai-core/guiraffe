@@ -32,6 +32,8 @@ mod widget_specs;
 pub mod context;
 pub mod control;
 pub use control::ControlAction;
+mod availability;
+pub use availability::CommandAvailability;
 mod error;
 pub mod keybinding;
 pub mod model;
@@ -48,8 +50,8 @@ mod menu;
 mod service;
 pub use menu::{CommandScope, Menu, MenuProps};
 pub use service::{
-    Commands, ConflictReport, Handler, InvocationSource, PALETTE_SHORTCUT, Payload, RegistryState,
-    execute, init, register, registry, unregister,
+    Commands, ConflictReport, Handler, InvocationSource, PALETTE_SHORTCUT, Payload, RegistryEvent,
+    RegistryState, execute, init, register, registry, unregister,
 };
 #[cfg(test)]
 mod gpui_tests;
