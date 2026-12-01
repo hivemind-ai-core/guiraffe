@@ -1,5 +1,13 @@
 # Block: gestures (#238)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+
+| Item | Status |
+|---|---|
+| `canvas::gesture::Gesture`, `DRAG_THRESHOLD`, `GestureStep` | EXISTS (as `canvas::gesture`, unused by widgets) |
+| `gesture::{Gesture, Gestures, GestureExt, Press, Click, Drag, Wheel, Hover}` | IN PROGRESS (`danielytics/blk-gesture`), still reporting `gpui::Modifiers` |
+| `Modifiers` fields as `guiraffe_geometry::Modifiers` | PLANNED (foreman decision 3, 2026-12-01) |
+
 One pointer state machine for every custom-drawn surface: press, click versus drag by a
 threshold, click count (double-click), modifiers captured at the press and read live,
 pointer capture outside the element, Escape and host cancel, a lost release, and the wheel.
@@ -10,7 +18,7 @@ It replaces the private `Drag`/`Gesture` copies in the widgets. Module:
 
 ### Pure: `Gesture<H>`
 
-Plain values in, steps out. No GPUI types beyond `Point`, `Modifiers` and `MouseButton`, so
+Plain values in, steps out. No GPUI types beyond `Point` and `MouseButton`; modifiers are `guiraffe_geometry::Modifiers` (GPUI-free, `From<gpui::Modifiers>` at the element edge), so
 an app can unit-test its interaction logic, or drive it from any input source.
 
 ```rust
@@ -78,7 +86,7 @@ impl<H: Clone + 'static> Gestures<H> {
     // Low level, for a custom Element that owns its hitbox (Canvas uses this):
     pub fn paint(&self, bounds, hitbox: &Hitbox, hit: Option<GestureHit<H>>, window: &mut Window);
 }
-pub struct Wheel { pub position: Point<Pixels>, pub delta: ScrollDelta, pub modifiers: Modifiers }
+pub struct Wheel { pub position: Point<Pixels>, pub delta: ScrollDelta, pub modifiers: Modifiers }  // geometry::Modifiers
 
 pub trait GestureExt: InteractiveElement + ParentElement {
     fn gestures<H: Clone + 'static>(self, g: &Gestures<H>) -> Self;
@@ -102,7 +110,7 @@ One drag is one undo step: `Begin` opens a group, `Update` writes, `End` closes,
 closes and undoes (or, the pattern the value controls use: preview locally on `Update` and
 dispatch one batch on `End`; `Cancel` drops the preview). The subject `H` is whatever the
 hit test (#239's spatial index, or the app's own) returns; snapping (#247) is applied by
-the handler to `drag.position` and can read `drag.modifiers` live for a bypass key.
+the handler to `drag.position` and can read `drag.modifiers` live: `snap.bypass.held(&drag.modifiers)`, where `bypass: Modifier` (one GPUI-free modifiers type, shared with selection and snap).
 
 ## Example: a piano roll
 
@@ -120,11 +128,11 @@ impl PianoRoll {
                 let Some(this) = weak.upgrade() else { return };
                 this.update(cx, |roll, cx| match step {
                     GestureStep::Begin(_) => roll.notes.begin_undo_group(cx),
-                    GestureStep::Update(d) => roll.move_note(d.item, d.delta(), d.modifiers.alt, cx),
+                    GestureStep::Update(d) => roll.move_note(d.item, d.delta(), d.modifiers, cx),
                     GestureStep::End(_) => roll.notes.end_undo_group(cx),
                     GestureStep::Cancel(_) => roll.revert(cx),
                     GestureStep::Click(c) if c.is_double() => roll.add_note(c.position, cx),
-                    GestureStep::Click(c) => roll.select(c.item, c.modifiers.shift, cx),
+                    GestureStep::Click(c) => roll.select(c.item, SelectModifiers::default().click_mode(c.modifiers), cx),
                     _ => {}
                 })
             });
