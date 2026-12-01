@@ -5,11 +5,11 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui_kit::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, PathBuilder, Pixels, Render, Role, Styled, TestSupportExt, Window, canvas, div,
-    point, prelude::*, px,
+    ModifiersChangedEvent, MouseButton, ParentElement, PathBuilder, Pixels, Render, Role, Styled,
+    TestSupportExt, Window, canvas, div, point, prelude::*, px,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
+use guiraffe_core::{ColorName, GuiraffeTheme, Modifiers, ModifiersExt, Variant};
 
 use crate::{axis::Axis, curves::Curve};
 
@@ -143,7 +143,7 @@ pub enum SnapBypass {
 
 impl SnapBypass {
     /// Whether `modifiers` hold this bypass.
-    pub fn held(self, modifiers: &gpui_kit::Modifiers) -> bool {
+    pub fn held(self, modifiers: &Modifiers) -> bool {
         match self {
             Self::Shift => modifiers.shift,
             Self::Alt => modifiers.alt,
@@ -257,6 +257,8 @@ pub struct CurveView {
     surface: crate::PlotSurface,
     selected: Option<(usize, usize)>,
     drag: Option<Drag>,
+    /// Press, capture, release and Escape (press-to-drag).
+    gestures: Gestures<()>,
     body: Rc<Cell<Bounds<Pixels>>>,
     pending_fit: Option<(f64, f64)>,
     tangent_mode: crate::TangentMode,
@@ -285,6 +287,16 @@ impl CurveView {
             crate::PlotSurface::timeline(Axis::new(t0, t1, 600.), crate::TimeFormat::Seconds);
         surface.range = Some(ValueRange::new(lo, hi, 300.));
         cx.new(|cx| Self {
+            gestures: {
+                let view = cx.weak_entity();
+                Gestures::new(0.)
+                    .only(MouseButton::Left)
+                    .on_step(move |step, _, cx| {
+                        if let Some(v) = view.upgrade() {
+                            v.update(cx, |v: &mut Self, cx| v.step(step, cx));
+                        }
+                    })
+            },
             curves: vec![CurveSeries::new("Curve", curve, ColorName::Blue)],
             active: 0,
             surface,
@@ -763,6 +775,35 @@ impl CurveView {
         self.drag = None;
         self.drag_at = None;
     }
+
+    /// One step of the pointer gesture (press-to-drag; positions local to the body). Edits
+    /// apply live, so a cancel (Escape, a lost release) ends the drag where it is.
+    fn step(&mut self, step: GestureStep<()>, cx: &mut Context<Self>) {
+        let at =
+            |p: gpui_kit::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
+        match step {
+            GestureStep::Press(p) => {
+                self.bypassing = self.snap_bypass.held(&p.modifiers);
+                let (x, y) = at(p.position);
+                self.press(x, y);
+                cx.emit(CurveEvent::SelectionChanged);
+                cx.notify();
+            }
+            GestureStep::Begin(d) | GestureStep::Update(d) => {
+                self.bypassing = self.snap_bypass.held(&d.modifiers);
+                let (x, y) = at(d.position);
+                self.drag_to(x, y, cx);
+            }
+            // Commit what the preview shows: the release position is not re-applied.
+            GestureStep::End(_) | GestureStep::Click(_) | GestureStep::Cancel(_) => {
+                if self.drag.is_some() {
+                    cx.emit(CurveEvent::Released);
+                }
+                self.release();
+            }
+            GestureStep::None => {}
+        }
+    }
     fn local(&self, p: gpui_kit::Point<Pixels>) -> (f64, f64) {
         let b = self.body.get();
         (
@@ -835,36 +876,10 @@ impl Render for CurveView {
             // Pointer events carry the modifiers; this catches a bypass pressed or released
             // without moving, which GPUI delivers only while the view is focused.
             .on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, _, cx| {
-                let held = this.snap_bypass.held(&e.modifiers);
+                let held = this.snap_bypass.held(&e.modifiers.to_modifiers());
                 this.set_bypassing(held, cx);
             }))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, e: &MouseDownEvent, _, cx| {
-                    this.bypassing = this.snap_bypass.held(&e.modifiers);
-                    let (x, y) = this.local(e.position);
-                    this.press(x, y);
-                    cx.emit(CurveEvent::SelectionChanged);
-                    cx.notify();
-                }),
-            )
-            .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
-                if e.pressed_button == Some(MouseButton::Left) {
-                    this.bypassing = this.snap_bypass.held(&e.modifiers);
-                    let (x, y) = this.local(e.position);
-                    this.drag_to(x, y, cx);
-                }
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                // Commit what the preview shows: the release position is not re-applied.
-                cx.listener(|this, _: &MouseUpEvent, _, cx| {
-                    if this.drag.is_some() {
-                        cx.emit(CurveEvent::Released);
-                    }
-                    this.release();
-                }),
-            )
+            .gestures(&self.gestures)
             .child(
                 canvas(
                     move |b, _, cx| crate::measure::record(&body, b, cx, owner),
@@ -1232,7 +1247,10 @@ mod tests {
             v.set_snap(CurveSnap::Off, cx);
             assert_eq!(v.snap_point(0.46, 0.33), (0.46, 0.33));
             v.set_snap_bypass(SnapBypass::Never);
-            assert!(!v.snap_bypass().held(&gpui_kit::Modifiers::shift()));
+            assert!(
+                !v.snap_bypass()
+                    .held(&gpui_kit::Modifiers::shift().to_modifiers())
+            );
         });
     }
     #[test]

@@ -8,7 +8,7 @@
 //! - **Hover**: [`CanvasEvent::Hover`] when the item under the pointer changes. A move
 //!   within the same item emits nothing and re-renders nothing (opt into
 //!   [`CanvasEvent::HoverMove`] with [`CanvasState::set_hover_moves`]).
-//! - **Gestures** ([`gesture`]): a press released within the threshold is a
+//! - **Gestures** ([`crate::gesture`], the shared [`Gestures`] block): a press released within the threshold is a
 //!   [`CanvasEvent::Click`]; past it, [`CanvasEvent::DragBegin`], `DragUpdate` (pointer
 //!   or modifier changes, with the modifiers held at the start and now), then `DragEnd`,
 //!   or `DragCancel` on Escape or [`CanvasState::cancel`]. The canvas has pointer capture
@@ -24,13 +24,18 @@
 //!   ([`CanvasState::on_item_action`]); removed items unregister. The canvas itself
 //!   registers at `<path>` (kind `canvas`): `focus` (a key), `next` and `previous`, and a
 //!   snapshot whose value is the item count; [`CanvasState::snapshot_page`] pages item
-//!   snapshots. Each item is an accessibility node with its role and label, and keyboard
-//!   focus moves between items with the arrow keys in host order (Home/End jump,
-//!   Enter/Space activate).
+//!   snapshots. Each item is an accessibility node with its role and label.
+//! - **Keyboard** (#250): the canvas is a tab stop. With an item focused, the host hears each
+//!   key first ([`CanvasState::on_item_key`], repeats included) and answers
+//!   [`ItemKeyOutcome::Handled`] (an edit: a nudge, Delete) or `Unhandled`. Unhandled keys
+//!   navigate by the [`ItemNavigation`] mode: `Arrows` (the default: arrows move focus in
+//!   host order, Tab leaves), `Tab` (Tab and Shift-Tab move between items and leave at the
+//!   ends; arrows are the host's), or `Along(orientation)` (arrows along the axis move focus,
+//!   arrows across it are the host's). Home/End jump in every mode, Enter/Space activate.
+//!   [`CanvasState::set_arrow_target`] replaces host order for arrows with the host's own
+//!   choice (a spatial index). Leaving and re-entering the canvas keeps the focused item.
 //!
 //! Keyboard-first: a press focuses the canvas, so Escape and the arrows reach it.
-
-pub mod gesture;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
@@ -38,12 +43,12 @@ use gpui_kit::{
     AnyElement, App, AppContext, BorderStyle, Bounds, ContentMask, Context, CursorStyle,
     DispatchPhase, Element, ElementId, Entity, EntityId, EventEmitter, FocusHandle, Focusable,
     GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement,
-    KeyDownEvent, LayoutId, ModifiersChangedEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Point, Refineable, Role, SharedString, Style, StyleRefinement, Styled,
-    TestSupportExt, WeakEntity, Window, div, outline, prelude::*,
+    KeyDownEvent, LayoutId, ModifiersChangedEvent, MouseMoveEvent, MouseUpEvent, ParentElement,
+    Pixels, Point, Refineable, Role, SharedString, Style, StyleRefinement, Styled, TestSupportExt,
+    WeakEntity, Window, div, outline, prelude::*,
 };
 use guiraffe_core::{
-    GuiraffeTheme, StateKind, Variant,
+    GuiraffeTheme, ModifiersExt, StateKind, Variant,
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Outcome, Source, names,
@@ -51,7 +56,10 @@ use guiraffe_core::{
     widget_value::Value,
 };
 
-pub use gesture::{Click, DRAG_THRESHOLD, Drag, Gesture, GestureStep, Hover, HoverChange};
+use crate::Orientation;
+use crate::gesture::{
+    Click, DRAG_THRESHOLD, Drag, GestureHit, GestureStep, Gestures, Hover, HoverChange,
+};
 
 /// A virtual item's stable key, chosen by the host. At most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1): the
 /// action bus carries it as an `f64` and rejects larger keys.
@@ -155,6 +163,146 @@ pub enum CanvasEvent<H> {
     },
 }
 
+/// How keys move focus between a canvas's virtual items (#250).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ItemNavigation {
+    /// Arrows move focus in host order; Tab leaves the canvas.
+    #[default]
+    Arrows,
+    /// Tab and Shift-Tab move between items and leave at the ends; arrows are the host's.
+    Tab,
+    /// Arrows along the axis move focus; arrows across it are the host's. Tab leaves.
+    Along(Orientation),
+}
+
+/// An arrow key's direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/// A key pressed while an item has focus.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ItemKeyEvent<'a> {
+    /// GPUI's key name (`"left"`, `"delete"`, `"a"`).
+    pub key: &'a str,
+    pub modifiers: crate::gesture::Modifiers,
+    /// An OS key repeat (the key is held).
+    pub is_repeat: bool,
+}
+
+/// Whether the host consumed an item key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemKeyOutcome {
+    Handled,
+    Unhandled,
+}
+
+type ItemKeyFn = Rc<dyn Fn(ItemKey, &ItemKeyEvent, &mut Window, &mut App) -> ItemKeyOutcome>;
+type ArrowTargetFn = Rc<dyn Fn(Option<ItemKey>, Direction, &App) -> Option<ItemKey>>;
+
+/// What an unhandled key does under a navigation mode. `K` is an item key (or an index).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NavStep<K = ItemKey> {
+    /// Focus this item (`None`: no items).
+    Focus(Option<K>),
+    /// Ask the arrow target (when set) for the item in this direction; else `Focus`.
+    Arrow(Direction, Option<K>),
+    /// Let the key go: Tab past an end leaves the canvas.
+    Leave,
+    /// Not a navigation key in this mode.
+    Ignore,
+}
+
+impl<K> NavStep<K> {
+    fn map<J>(self, f: impl Fn(K) -> J) -> NavStep<J> {
+        match self {
+            Self::Focus(k) => NavStep::Focus(k.map(&f)),
+            Self::Arrow(d, k) => NavStep::Arrow(d, k.map(&f)),
+            Self::Leave => NavStep::Leave,
+            Self::Ignore => NavStep::Ignore,
+        }
+    }
+}
+
+/// The navigation step for `key` over `order` from `focused` (see [`nav_index`]).
+pub fn nav_step(
+    mode: ItemNavigation,
+    key: &str,
+    shift: bool,
+    order: &[ItemKey],
+    focused: Option<ItemKey>,
+) -> NavStep {
+    let at = focused.and_then(|k| order.iter().position(|o| *o == k));
+    nav_index(mode, key, shift, order.len(), at).map(|i| order[i])
+}
+
+/// The navigation step for `key` (Shift held: `shift`) over `len` items in order, from the
+/// item at index `at`. Pure and allocation-free, for any item list (a canvas's virtual
+/// items, a row of bars).
+pub fn nav_index(
+    mode: ItemNavigation,
+    key: &str,
+    shift: bool,
+    len: usize,
+    at: Option<usize>,
+) -> NavStep<usize> {
+    let last = len.checked_sub(1);
+    let direction = match key {
+        "up" => Some(Direction::Up),
+        "down" => Some(Direction::Down),
+        "left" => Some(Direction::Left),
+        "right" => Some(Direction::Right),
+        _ => None,
+    };
+    match (key, direction) {
+        ("home", _) => NavStep::Focus(last.map(|_| 0)),
+        ("end", _) => NavStep::Focus(last),
+        ("tab", _) => {
+            if mode != ItemNavigation::Tab {
+                return NavStep::Leave;
+            }
+            let next = match (at, shift) {
+                (None, false) => last.map(|_| 0),
+                (None, true) => last,
+                (Some(i), false) => (i + 1 < len).then_some(i + 1),
+                (Some(i), true) => i.checked_sub(1),
+            };
+            match next {
+                Some(i) => NavStep::Focus(Some(i)),
+                None => NavStep::Leave,
+            }
+        }
+        (_, Some(d)) => {
+            let forward = matches!(d, Direction::Down | Direction::Right);
+            let along = match mode {
+                ItemNavigation::Arrows => true,
+                ItemNavigation::Tab => false,
+                ItemNavigation::Along(Orientation::Horizontal) => {
+                    matches!(d, Direction::Left | Direction::Right)
+                }
+                ItemNavigation::Along(Orientation::Vertical) => {
+                    matches!(d, Direction::Up | Direction::Down)
+                }
+            };
+            if !along {
+                return NavStep::Ignore;
+            }
+            let next = match (at, forward) {
+                (None, true) => last.map(|_| 0),
+                (None, false) => last,
+                (Some(i), true) => Some((i + 1).min(last.unwrap_or(0))),
+                (Some(i), false) => Some(i.saturating_sub(1)),
+            };
+            NavStep::Arrow(d, next)
+        }
+        _ => NavStep::Ignore,
+    }
+}
+
 /// Answers a bus action on a virtual item.
 pub type ItemHandler =
     Rc<dyn Fn(ItemKey, &Action, Source, &mut Window, &mut App) -> Result<Outcome, ActionError>>;
@@ -168,8 +316,9 @@ struct Entry<H: 'static> {
 /// Pointer and item state, shared with the element without an entity write, so a pointer
 /// move that changes nothing invalidates nothing.
 struct Core<H: 'static> {
-    gesture: Gesture<H>,
     hover: Hover<H>,
+    /// The cursor closure the last render passed, for cursor rechecks from a gesture step.
+    cursor_fn: Option<CursorFn<H>>,
     hover_moves: bool,
     bounds: Bounds<Pixels>,
     /// The cursor the last paint set, and the view that painted it.
@@ -183,12 +332,15 @@ struct Core<H: 'static> {
     path: Option<SharedString>,
     id: Option<(ControlId, gpui_kit::WindowId)>,
     handler: Option<ItemHandler>,
-    navigation: bool,
+    navigation: ItemNavigation,
+    item_key: Option<ItemKeyFn>,
+    arrow_target: Option<ArrowTargetFn>,
 }
 
 /// The canvas's state entity. See the [module docs](self).
 pub struct CanvasState<H: 'static> {
     core: Rc<RefCell<Core<H>>>,
+    gestures: Gestures<H>,
     focus: FocusHandle,
 }
 
@@ -213,10 +365,10 @@ pub fn step_focus(order: &[ItemKey], current: Option<ItemKey>, forward: bool) ->
 
 impl<H: Clone + PartialEq + 'static> CanvasState<H> {
     pub fn new(cx: &mut App) -> Entity<Self> {
-        cx.new(|cx| Self {
-            core: Rc::new(RefCell::new(Core {
-                gesture: Gesture::default(),
+        cx.new(|cx: &mut Context<Self>| {
+            let core = Rc::new(RefCell::new(Core {
                 hover: Hover::default(),
+                cursor_fn: None,
                 hover_moves: false,
                 bounds: Bounds::default(),
                 cursor: CursorStyle::Arrow,
@@ -228,19 +380,36 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
                 path: None,
                 id: None,
                 handler: None,
-                navigation: true,
-            })),
-            focus: cx.focus_handle(),
+                navigation: ItemNavigation::Arrows,
+                item_key: None,
+                arrow_target: None,
+            }));
+            let focus = cx.focus_handle().tab_stop(true);
+            let (state, weak_core) = (cx.weak_entity(), Rc::downgrade(&core));
+            // Keyboard-first: the press focuses the canvas (Escape, arrows).
+            let gestures = Gestures::new(DRAG_THRESHOLD)
+                .focus_on_press(focus.clone())
+                .on_step(move |step, _, cx| {
+                    let Some(core) = weak_core.upgrade() else {
+                        return;
+                    };
+                    let Some(state) = state.upgrade() else { return };
+                    let gestures = state.read(cx).gestures.clone();
+                    emit(&state, step_event(step), None, cx);
+                    recheck_cursor(&core, &gestures, cx);
+                });
+            Self {
+                core,
+                gestures,
+                focus,
+            }
         })
     }
 
     /// The drag threshold in pixels (default [`DRAG_THRESHOLD`]); takes effect at the next
     /// press.
     pub fn set_threshold(&mut self, threshold: f32) {
-        let mut core = self.core.borrow_mut();
-        if !core.gesture.is_active() {
-            core.gesture = Gesture::new(threshold);
-        }
+        self.gestures.set_threshold(threshold);
     }
 
     /// Emit [`CanvasEvent::HoverMove`] for moves within an item.
@@ -248,9 +417,32 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
         self.core.borrow_mut().hover_moves = enabled;
     }
 
-    /// Arrow-key focus traversal between virtual items (on by default).
-    pub fn set_item_navigation(&mut self, enabled: bool) {
-        self.core.borrow_mut().navigation = enabled;
+    /// How keys move focus between virtual items ([`ItemNavigation::Arrows`] by default).
+    pub fn set_item_navigation(&mut self, navigation: ItemNavigation) {
+        self.core.borrow_mut().navigation = navigation;
+    }
+
+    pub fn item_navigation(&self) -> ItemNavigation {
+        self.core.borrow().navigation
+    }
+
+    /// Hear keys for the focused item before navigation (every press and every repeat).
+    /// Answer [`ItemKeyOutcome::Handled`] to consume the key.
+    pub fn on_item_key(
+        &mut self,
+        f: impl Fn(ItemKey, &ItemKeyEvent, &mut Window, &mut App) -> ItemKeyOutcome + 'static,
+    ) {
+        self.core.borrow_mut().item_key = Some(Rc::new(f));
+    }
+
+    /// Pick the item an arrow moves focus to (from the focused item, if any), instead of
+    /// host order: a spatial index answers the nearest item in that direction. `None`
+    /// keeps focus where it is.
+    pub fn set_arrow_target(
+        &mut self,
+        f: impl Fn(Option<ItemKey>, Direction, &App) -> Option<ItemKey> + 'static,
+    ) {
+        self.core.borrow_mut().arrow_target = Some(Rc::new(f));
     }
 
     /// The hovered item.
@@ -260,7 +452,7 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
 
     /// The drag in progress.
     pub fn drag(&self) -> Option<Drag<H>> {
-        self.core.borrow().gesture.drag().cloned()
+        self.gestures.drag()
     }
 
     /// The cursor the last paint set (from [`Canvas::cursor`]).
@@ -275,8 +467,7 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
 
     /// Cancel a drag in progress (emits [`CanvasEvent::DragCancel`]).
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
-        let step = self.core.borrow_mut().gesture.cancel();
-        if let GestureStep::Cancel(drag) = step {
+        if let GestureStep::Cancel(drag) = self.gestures.cancel() {
             cx.emit(CanvasEvent::DragCancel(drag));
         }
     }
@@ -553,6 +744,22 @@ impl<H: Clone + PartialEq + 'static> Drive for CanvasItem<H> {
     }
 }
 
+/// The key context that keeps Tab and Shift-Tab from the window root's focus traversal (a
+/// canvas in [`ItemNavigation::Tab`] carries it; so do timeline views that keep Tab).
+pub const KEEPS_TAB: &str = "GrKeepsTab";
+
+/// Unbind the root's Tab and Shift-Tab inside [`KEEPS_TAB`].
+pub(crate) fn init(cx: &mut App) {
+    cx.bind_keys([
+        gpui_kit::KeyBinding::new("tab", gpui_kit::Unbind("root::Tab".into()), Some(KEEPS_TAB)),
+        gpui_kit::KeyBinding::new(
+            "shift-tab",
+            gpui_kit::Unbind("root::TabPrev".into()),
+            Some(KEEPS_TAB),
+        ),
+    ]);
+}
+
 /// Element id of item `key`'s accessibility node.
 pub fn canvas_item_id(key: ItemKey) -> ElementId {
     ElementId::NamedInteger("canvas-item".into(), key)
@@ -567,6 +774,7 @@ pub struct Canvas<H: 'static> {
     id: ElementId,
     state: Entity<CanvasState<H>>,
     core: Rc<RefCell<Core<H>>>,
+    gestures: Gestures<H>,
     focus: FocusHandle,
     hit: Option<HitTest<H>>,
     paint: Option<Painter>,
@@ -581,6 +789,7 @@ impl<H: Clone + PartialEq + 'static> Canvas<H> {
             id: id.into(),
             state: state.clone(),
             core: s.core.clone(),
+            gestures: s.gestures.clone(),
             focus: s.focus.clone(),
             hit: None,
             paint: None,
@@ -634,7 +843,7 @@ fn emit<H: Clone + PartialEq + 'static>(
 
 fn step_event<H>(step: GestureStep<H>) -> Option<CanvasEvent<H>> {
     match step {
-        GestureStep::None => None,
+        GestureStep::None | GestureStep::Press(_) => None,
         GestureStep::Begin(d) => Some(CanvasEvent::DragBegin(d)),
         GestureStep::Update(d) => Some(CanvasEvent::DragUpdate(d)),
         GestureStep::End(d) => Some(CanvasEvent::DragEnd(d)),
@@ -644,26 +853,34 @@ fn step_event<H>(step: GestureStep<H>) -> Option<CanvasEvent<H>> {
 }
 
 /// The cursor the core's state asks for.
-fn resolve<H: Clone + PartialEq>(core: &Core<H>, cursor: Option<&CursorFn<H>>) -> CursorStyle {
+fn resolve<H: Clone + PartialEq + 'static>(
+    core: &Core<H>,
+    gestures: &Gestures<H>,
+    cursor: Option<&CursorFn<H>>,
+) -> CursorStyle {
     let Some(f) = cursor else {
         return CursorStyle::Arrow;
     };
-    if core.gesture.is_active() {
-        f(core.gesture.subject(), core.gesture.is_dragging())
+    if gestures.is_active() {
+        f(gestures.subject().as_ref(), gestures.is_dragging())
     } else {
         f(core.hover.item(), false)
     }
 }
 
 /// Repaint the view that drew the canvas when its cursor must change.
-fn recheck_cursor<H: Clone + PartialEq>(
+fn recheck_cursor<H: Clone + PartialEq + 'static>(
     core: &RefCell<Core<H>>,
-    cursor: Option<&CursorFn<H>>,
+    gestures: &Gestures<H>,
     cx: &mut App,
 ) {
     let (want, have, view) = {
         let core = core.borrow();
-        (resolve(&core, cursor), core.cursor, core.view)
+        (
+            resolve(&core, gestures, core.cursor_fn.as_ref()),
+            core.cursor,
+            core.view,
+        )
     };
     if want != have
         && let Some(view) = view
@@ -702,32 +919,61 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
         let keys = {
             let state = state.clone();
             let core = core.clone();
+            let gestures = self.gestures.clone();
             move |e: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                 let key = e.keystroke.key.as_str();
                 if key == "escape" {
-                    let step = core.borrow_mut().gesture.cancel();
-                    if let Some(event) = step_event(step) {
+                    if gestures.is_dragging() {
+                        gestures.escape(window, cx);
                         cx.stop_propagation();
-                        emit(&state, Some(event), None, cx);
+                    } else {
+                        gestures.cancel();
                     }
                     return;
                 }
-                let (navigation, order_empty) = {
+                // The host hears the focused item's keys first.
+                let (focused, handler) = {
                     let c = core.borrow();
-                    (c.navigation, c.order.is_empty())
+                    (c.focused, c.item_key.clone())
                 };
-                if !navigation || order_empty {
-                    return;
-                }
-                let next = {
-                    let c = core.borrow();
-                    match key {
-                        "down" | "right" => Some(step_focus(&c.order, c.focused, true)),
-                        "up" | "left" => Some(step_focus(&c.order, c.focused, false)),
-                        "home" => Some(c.order.first().copied()),
-                        "end" => Some(c.order.last().copied()),
-                        _ => None,
+                if let (Some(item), Some(handler)) = (focused, handler) {
+                    let event = ItemKeyEvent {
+                        key,
+                        modifiers: e.keystroke.modifiers.to_modifiers(),
+                        is_repeat: e.is_held,
+                    };
+                    if handler(item, &event, window, cx) == ItemKeyOutcome::Handled {
+                        cx.stop_propagation();
+                        return;
                     }
+                }
+                let (step, target) = {
+                    let c = core.borrow();
+                    if c.order.is_empty() {
+                        return;
+                    }
+                    let shift = e.keystroke.modifiers.shift;
+                    let step = nav_step(c.navigation, key, shift, &c.order, c.focused);
+                    (step, c.arrow_target.clone())
+                };
+                let next = match step {
+                    NavStep::Focus(k) => Some(k),
+                    NavStep::Arrow(d, fallback) => match target {
+                        Some(f) => Some(f(focused, d, cx).or(focused)),
+                        None => Some(fallback),
+                    },
+                    NavStep::Leave => {
+                        if key == "tab" && core.borrow().navigation == ItemNavigation::Tab {
+                            cx.stop_propagation();
+                            if e.keystroke.modifiers.shift {
+                                window.focus_prev(cx);
+                            } else {
+                                window.focus_next(cx);
+                            }
+                        }
+                        return;
+                    }
+                    NavStep::Ignore => None,
                 };
                 match next {
                     Some(next) => {
@@ -746,11 +992,9 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
             }
         };
         let modifiers = {
-            let state = state.clone();
-            let core = core.clone();
-            move |e: &ModifiersChangedEvent, _: &mut Window, cx: &mut App| {
-                let step = core.borrow_mut().gesture.modifiers(e.modifiers);
-                emit(&state, step_event(step), None, cx);
+            let gestures = self.gestures.clone();
+            move |e: &ModifiersChangedEvent, window: &mut Window, cx: &mut App| {
+                gestures.modifiers_changed(e.modifiers.to_modifiers(), window, cx);
             }
         };
         // One accessibility node per item, at its bounds.
@@ -787,6 +1031,7 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
         let element = CanvasElement {
             state: self.state.clone(),
             core: self.core.clone(),
+            gestures: self.gestures.clone(),
             focus: self.focus.clone(),
             hit: self.hit,
             paint: self.paint,
@@ -796,7 +1041,11 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
         let mut root = div()
             .id(self.id)
             .track_focus(&self.focus)
-            .key_context("GrCanvas")
+            .key_context(if self.core.borrow().navigation == ItemNavigation::Tab {
+                "GrCanvas GrKeepsTab"
+            } else {
+                "GrCanvas"
+            })
             .on_key_down(keys)
             .on_modifiers_changed(modifiers)
             .relative()
@@ -812,6 +1061,7 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
 struct CanvasElement<H: 'static> {
     state: Entity<CanvasState<H>>,
     core: Rc<RefCell<Core<H>>>,
+    gestures: Gestures<H>,
     focus: FocusHandle,
     hit: Option<HitTest<H>>,
     paint: Option<Painter>,
@@ -964,9 +1214,10 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
         let style = {
             let mut core = self.core.borrow_mut();
             core.view = Some(window.current_view());
-            let style = resolve(&core, self.cursor.as_ref());
+            core.cursor_fn = self.cursor.clone();
+            let style = resolve(&core, &self.gestures, self.cursor.as_ref());
             core.cursor = style;
-            (style, core.gesture.is_active())
+            (style, self.gestures.is_active())
         };
         match style {
             (style, true) => window.set_window_cursor_style(style),
@@ -974,60 +1225,30 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
         }
 
         let origin = bounds.origin;
-        let (state, core, hit, cursor, focus) = (
+        let (state, core, hit, gestures) = (
             self.state.clone(),
             self.core.clone(),
             self.hit.clone(),
-            self.cursor.clone(),
-            self.focus.clone(),
+            self.gestures.clone(),
         );
         let hit_at =
             move |hit: &Option<HitTest<H>>, p: Point<Pixels>| hit.as_ref().and_then(|f| f(p));
+        // Bubble listeners run last-registered first: register the hover listeners before
+        // the gesture's, so they see the gesture's state after the press, move or release.
         {
-            let (core, hit, cursor, hitbox) =
-                (core.clone(), hit.clone(), cursor.clone(), hitbox.clone());
-            window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
-                if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
-                    return;
-                }
-                if core.borrow().gesture.is_active() {
-                    return;
-                }
-                let p = e.position - origin;
-                let item = hit_at(&hit, p);
-                core.borrow_mut()
-                    .gesture
-                    .press(item, e.button, p, e.modifiers, e.click_count);
-                // Keyboard-first: the press focuses the canvas (Escape, arrows).
-                focus.focus(window, cx);
-                recheck_cursor(&core, cursor.as_ref(), cx);
-            });
-        }
-        {
-            let (state, core, hit, cursor, hitbox) = (
+            let (state, core, hit, gestures, hitbox) = (
                 state.clone(),
                 core.clone(),
                 hit.clone(),
-                cursor.clone(),
+                gestures.clone(),
                 hitbox.clone(),
             );
             window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
-                if phase != DispatchPhase::Bubble {
+                if phase != DispatchPhase::Bubble || gestures.is_active() {
+                    // Captured moves drive the gesture, not the hover.
                     return;
                 }
                 let p = e.position - origin;
-                let active = core.borrow().gesture.is_active();
-                if active {
-                    // Captured: moves anywhere in the window drive the gesture.
-                    let step = core.borrow_mut().gesture.move_to(p, e.modifiers);
-                    let event = step_event(step);
-                    let changed = event.is_some();
-                    emit(&state, event, None, cx);
-                    if changed {
-                        recheck_cursor(&core, cursor.as_ref(), cx);
-                    }
-                    return;
-                }
                 let item = if hitbox.is_hovered(window) {
                     hit_at(&hit, p)
                 } else {
@@ -1043,25 +1264,36 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
                 let hovered = change.is_some();
                 emit(&state, change.map(CanvasEvent::Hover), moved, cx);
                 if hovered {
-                    recheck_cursor(&core, cursor.as_ref(), cx);
+                    recheck_cursor(&core, &gestures, cx);
                 }
             });
         }
+        // After a release, the item under the pointer is hovered again.
+        let (up_hitbox, up_gestures) = (hitbox.clone(), gestures.clone());
+        let hitbox_for_gesture = hitbox;
+        let hitbox = up_hitbox;
+        let gestures = up_gestures;
         window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble || !core.borrow().gesture.is_active() {
+            if phase != DispatchPhase::Bubble || gestures.is_active() {
                 return;
             }
             let p = e.position - origin;
-            let step = core.borrow_mut().gesture.release(e.button, p, e.modifiers);
             let item = if hitbox.is_hovered(window) {
                 hit_at(&hit, p)
             } else {
                 None
             };
             let change = core.borrow_mut().hover.update(item);
-            emit(&state, step_event(step), change.map(CanvasEvent::Hover), cx);
-            recheck_cursor(&core, cursor.as_ref(), cx);
+            emit(&state, change.map(CanvasEvent::Hover), None, cx);
+            recheck_cursor(&core, &gestures, cx);
         });
+        // Press, capture, release, Escape and modifiers: the shared gesture block.
+        let gesture_hit: Option<GestureHit<H>> = self.hit.clone().map(|f| {
+            let hit: GestureHit<H> = Rc::new(move |p: Point<Pixels>, _: &App| f(p));
+            hit
+        });
+        self.gestures
+            .paint(bounds, &hitbox_for_gesture, gesture_hit, window);
     }
 }
 
@@ -1083,6 +1315,54 @@ mod tests {
             "a stale key restarts"
         );
         assert_eq!(step_focus(&[], None, true), None);
+    }
+
+    #[test]
+    fn nav_steps_follow_the_mode() {
+        use super::Orientation::{Horizontal, Vertical};
+        let order = [7, 8, 9];
+        let tab = ItemNavigation::Tab;
+        assert_eq!(
+            nav_step(tab, "tab", false, &order, None),
+            NavStep::Focus(Some(7))
+        );
+        assert_eq!(
+            nav_step(tab, "tab", true, &order, None),
+            NavStep::Focus(Some(9))
+        );
+        assert_eq!(
+            nav_step(tab, "tab", false, &order, Some(8)),
+            NavStep::Focus(Some(9))
+        );
+        assert_eq!(nav_step(tab, "tab", false, &order, Some(9)), NavStep::Leave);
+        assert_eq!(nav_step(tab, "tab", true, &order, Some(7)), NavStep::Leave);
+        assert_eq!(
+            nav_step(tab, "left", false, &order, Some(8)),
+            NavStep::Ignore
+        );
+        let arrows = ItemNavigation::Arrows;
+        assert_eq!(
+            nav_step(arrows, "tab", false, &order, Some(8)),
+            NavStep::Leave
+        );
+        assert_eq!(
+            nav_step(arrows, "up", false, &order, Some(8)),
+            NavStep::Arrow(Direction::Up, Some(7))
+        );
+        let h = ItemNavigation::Along(Horizontal);
+        assert_eq!(
+            nav_step(h, "right", false, &order, Some(8)),
+            NavStep::Arrow(Direction::Right, Some(9))
+        );
+        assert_eq!(nav_step(h, "down", false, &order, Some(8)), NavStep::Ignore);
+        let v = ItemNavigation::Along(Vertical);
+        assert_eq!(nav_step(v, "left", false, &order, Some(8)), NavStep::Ignore);
+        assert_eq!(
+            nav_step(v, "home", false, &order, Some(8)),
+            NavStep::Focus(Some(7))
+        );
+        assert_eq!(nav_step(v, "end", false, &[], None), NavStep::Focus(None));
+        assert_eq!(nav_step(v, "x", false, &order, None), NavStep::Ignore);
     }
 
     #[test]

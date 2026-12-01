@@ -21,9 +21,10 @@ use std::{cell::RefCell, ops::Range, rc::Rc, sync::Arc};
 
 use gpui_kit::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, Hsla, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Render,
-    ScrollEvent, TestSupportExt, Window, canvas, div, fill, point, prelude::*, px, size,
+    MouseButton, PathBuilder, Pixels, Render, ScrollEvent, TestSupportExt, Window, canvas, div,
+    fill, point, prelude::*, px, size,
 };
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_core::{ColorName, GuiraffeTheme, protocol::Source};
 
 use crate::{
@@ -39,8 +40,10 @@ use crate::{
 const MARKER_REACH: f64 = 5.0;
 /// Size of the fade and crossfade handle squares.
 const HANDLE: f32 = 8.0;
-/// Pixels a press must move before it is a drag rather than a click.
-const CLICK_SLOP: f64 = 3.0;
+/// Pixels a press must move before it is a drag rather than a click (a seek).
+const DRAG_THRESHOLD: f32 = 3.0;
+/// Pixels of vertical travel before a fade drag starts bending its shape.
+const BEND_DEADZONE: f64 = 3.0;
 /// Pixels of vertical drag that bend a fade's tension by 1.
 const BEND_PX: f64 = 100.0;
 
@@ -186,6 +189,8 @@ pub struct WaveformView {
     rms: bool,
     active: Option<MarkerId>,
     drag: Option<Drag>,
+    /// Press, click versus drag, capture and Escape.
+    gestures: Gestures<()>,
     press: (f64, f64),
     body: crate::measure::BodyCell,
     columns: Rc<RefCell<Vec<Column>>>,
@@ -204,7 +209,25 @@ impl WaveformView {
     /// A view of `peaks` (`None` while the asset decodes: a centre line is drawn). It fits
     /// the whole asset on its first layout.
     pub fn new(peaks: Option<Arc<WaveformPeaks>>, cx: &mut App) -> Entity<Self> {
-        cx.new(|cx| Self {
+        cx.new(|cx| {
+            let view = cx.weak_entity();
+            let gestures = Gestures::new(DRAG_THRESHOLD)
+                .only(MouseButton::Left)
+                .on_step(move |step, window, cx| {
+                    let Some(v) = view.upgrade() else { return };
+                    v.update(cx, |v: &mut Self, cx| v.step(step, window, cx));
+                });
+            Self::with_gestures(peaks, gestures, cx)
+        })
+    }
+
+    fn with_gestures(
+        peaks: Option<Arc<WaveformPeaks>>,
+        gestures: Gestures<()>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self {
+            gestures,
             peaks,
             axis: Self::bounded(Axis::new(0.0, 1.0, 1.0)),
             fitted: false,
@@ -221,7 +244,35 @@ impl WaveformView {
             body: Default::default(),
             columns: Rc::new(RefCell::new(Vec::new())),
             focus: cx.focus_handle(),
-        })
+        }
+    }
+
+    /// One step of the pointer gesture (positions local to the view).
+    fn step(&mut self, step: GestureStep<()>, window: &mut Window, cx: &mut Context<Self>) {
+        let at =
+            |p: gpui_kit::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
+        match step {
+            GestureStep::Press(p) => {
+                let (x, y) = at(p.position);
+                self.press(x, y, window, cx);
+            }
+            GestureStep::Begin(d) | GestureStep::Update(d) => {
+                let (x, y) = at(d.position);
+                self.moved(x, y, false, false, cx);
+            }
+            GestureStep::End(d) => {
+                let (x, y) = at(d.position);
+                self.moved(x, y, true, false, cx);
+            }
+            GestureStep::Click(c) => {
+                let (x, y) = at(c.position);
+                self.moved(x, y, true, true, cx);
+            }
+            GestureStep::Cancel(_) => {
+                self.cancel_drag(cx);
+            }
+            GestureStep::None => {}
+        }
     }
 
     fn bounded(mut axis: Axis) -> Axis {
@@ -381,6 +432,7 @@ impl WaveformView {
     /// Abandon a drag in progress: the preview is dropped and
     /// [`WaveformEvent::DragCancelled`] emitted. Escape does the same.
     pub fn cancel_drag(&mut self, cx: &mut Context<Self>) -> bool {
+        self.gestures.cancel();
         if self.drag.take().is_none() {
             return false;
         }
@@ -488,7 +540,9 @@ impl WaveformView {
         }
     }
 
-    fn moved(&mut self, x: f64, y: f64, committed: bool, cx: &mut Context<Self>) {
+    /// The pointer moved during a press (`committed`: released there; `clicked`: without
+    /// passing the drag threshold).
+    fn moved(&mut self, x: f64, y: f64, committed: bool, clicked: bool, cx: &mut Context<Self>) {
         let Some(drag) = self.drag.clone() else {
             return;
         };
@@ -498,7 +552,7 @@ impl WaveformView {
                 self.drag = Some(Drag::Select { anchor, current: x });
                 if committed {
                     self.drag = None;
-                    if (x - anchor).abs() < CLICK_SLOP {
+                    if clicked {
                         let frame = self.frame_at(x);
                         Some(WaveformEvent::Seek {
                             frame,
@@ -544,7 +598,7 @@ impl WaveformView {
                 // Dragging up bends a fade-in toward a slow start (and a fade-out the same
                 // way, mirrored).
                 let bend = (start_y - y) / BEND_PX;
-                let shape = if (y - start_y).abs() >= CLICK_SLOP {
+                let shape = if (y - start_y).abs() >= BEND_DEADZONE {
                     original.shape.bend(bend)
                 } else {
                     original.shape
@@ -656,7 +710,7 @@ impl WaveformView {
                 }
             }
             Some(Drag::Crossfade { frames }) => markers.loop_crossfade = *frames,
-            Some(Drag::Select { anchor, current }) if (current - anchor).abs() >= CLICK_SLOP => {
+            Some(Drag::Select { anchor, current }) if current != anchor => {
                 let (a, b) = (self.frame_at(*anchor), self.frame_at(*current));
                 selection = Some(a.min(b)..a.max(b));
             }
@@ -879,16 +933,6 @@ impl Render for WaveformView {
         let columns = self.columns.clone();
         let body = self.body.clone();
         let owner = cx.entity_id();
-        let release = |view: gpui_kit::WeakEntity<Self>| {
-            move |e: &MouseUpEvent, _: &mut Window, cx: &mut App| {
-                if let Some(v) = view.upgrade() {
-                    v.update(cx, |v, cx| {
-                        let (x, y) = v.local(e.position);
-                        v.moved(x, y, true, cx);
-                    });
-                }
-            }
-        };
         let root = div()
             .id("waveform-view")
             .test_support()
@@ -912,27 +956,12 @@ impl Render for WaveformView {
                 .absolute()
                 .size_full(),
             )
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|v, e: &MouseDownEvent, window, cx| {
-                    let (x, y) = v.local(e.position);
-                    v.press(x, y, window, cx);
-                }),
-            )
-            .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
-                if v.drag.is_some() {
-                    let (x, y) = v.local(e.position);
-                    v.moved(x, y, false, cx);
-                }
-            }))
-            .on_mouse_up(MouseButton::Left, release(cx.weak_entity()))
-            .on_mouse_up_out(MouseButton::Left, release(cx.weak_entity()))
+            .gestures(&self.gestures)
             .on_scroll(cx.listener(|v, e: &ScrollEvent, _, cx| v.wheel(e, cx)))
             .on_key_down(cx.listener(|v, e: &gpui_kit::KeyDownEvent, _, cx| {
                 let m = e.keystroke.modifiers;
                 let step = (v.axis.scale.round() as i64).max(1) * if m.shift { 10 } else { 1 };
                 let handled = match e.keystroke.key.as_str() {
-                    "escape" => v.cancel_drag(cx),
                     "left" if !m.control && !m.platform => v.nudge(-step, cx),
                     "right" if !m.control && !m.platform => v.nudge(step, cx),
                     _ => false,

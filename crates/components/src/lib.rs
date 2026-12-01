@@ -26,6 +26,7 @@ pub mod disclosure;
 mod disclosure_data;
 mod disclosure_motion;
 pub mod focus;
+pub mod gesture;
 pub mod highlight;
 pub mod icons;
 pub mod kbd;
@@ -47,7 +48,10 @@ pub mod typography;
 pub use avatar_group::{AvatarGroup, Person};
 pub use burger::Burger;
 pub use cached_canvas::{CachedCanvas, CachedCanvasState, CachedPath};
-pub use canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem};
+pub use canvas::{
+    Canvas, CanvasEvent, CanvasState, Direction, ItemKeyEvent, ItemKeyOutcome, ItemNavigation,
+    VirtualItem,
+};
 pub use color_swatch::{ColorSwatch, SwatchSelected, check_color};
 pub use copy_button::CopyButton;
 pub use disclosure::{
@@ -55,6 +59,10 @@ pub use disclosure::{
     DisclosureVariant,
 };
 pub use focus::ScopedButton;
+pub use gesture::{
+    Click, DRAG_THRESHOLD, Drag, Gesture, GestureExt, GestureHit, GestureStep, Gestures, Press,
+    Wheel,
+};
 pub use highlight::{Highlight, Mark, highlight_ranges};
 pub use icons::{ActionIcon, ThemeIcon, close_button};
 pub use kbd::{KbdGroup, KbdSeparator};
@@ -89,6 +97,7 @@ pub fn init(cx: &mut gpui_kit::App) {
     guiraffe_core::init(cx);
     guiraffe_motion::init(cx);
     segmented::init(cx);
+    canvas::init(cx);
     segmented::document::register(cx);
     burger::document::register(cx);
     disclosure::document::register(cx);
