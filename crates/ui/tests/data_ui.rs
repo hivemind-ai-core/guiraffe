@@ -1882,8 +1882,7 @@ fn native_disclosure_documents_drive_open_values_and_body_options(cx: &mut TestA
 #[test]
 fn ui_macro_accepts_native_disclosure_controls() {
     use guiraffe_components::{
-        Accordion, AccordionOptions, AccordionVariant, ChevronPosition, DisclosureItem,
-        ExpandingList,
+        BodyHeight, ChevronPosition, Disclosure, DisclosureItem, DisclosureStyle, DisclosureVariant,
     };
 
     fn example(cx: &mut gpui_kit::App) -> impl IntoElement {
@@ -1892,18 +1891,27 @@ fn ui_macro_accepts_native_disclosure_controls() {
                 "Content".into_any_element()
             })]
         };
-        let accordion = Accordion::new(
+        let accordion = Disclosure::new(
             items(),
-            AccordionOptions {
-                variant: AccordionVariant::Separated,
+            DisclosureStyle {
+                variant: DisclosureVariant::Separated,
                 chevron: ChevronPosition::Start,
                 multiple: true,
                 focusable: Some(true),
+                ..DisclosureStyle::ACCORDION
             },
             vec![0],
             cx,
         );
-        let list = ExpandingList::new(items(), px(120.), cx);
+        let list = Disclosure::new(
+            items(),
+            DisclosureStyle {
+                body: BodyHeight::Reserved(120.),
+                ..DisclosureStyle::EXPANDING_LIST
+            },
+            Vec::new(),
+            cx,
+        );
         ui! { div { {accordion} {list} } }
     }
     let _ = example;

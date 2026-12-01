@@ -44,16 +44,22 @@ fn tap_enter(cx: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
-fn expanding_list_opens_and_returns_siblings_to_their_original_bounds(cx: &mut TestAppContext) {
+fn expanding_list_preset_opens_and_returns_siblings_to_their_original_bounds(
+    cx: &mut TestAppContext,
+) {
     cx.update(guiraffe_components::init);
     let (host, window) = cx.add_window_view(|_, cx| Host {
         renders: RenderCounter::new(),
-        control: ExpandingList::new(
+        control: Disclosure::new(
             ["First", "Second"]
                 .into_iter()
                 .map(|title| DisclosureItem::new(title, || "Details".into_any_element()))
                 .collect(),
-            px(64.),
+            DisclosureStyle {
+                body: BodyHeight::Reserved(64.),
+                ..DisclosureStyle::EXPANDING_LIST
+            },
+            Vec::new(),
             cx,
         ),
     });
@@ -64,8 +70,8 @@ fn expanding_list_opens_and_returns_siblings_to_their_original_bounds(cx: &mut T
     let events = Rc::new(RefCell::new(Vec::new()));
     let sink = events.clone();
     window.update(|_, cx| {
-        cx.subscribe(&control, move |_, event: &ExpandingListChange, _| {
-            sink.borrow_mut().push(*event);
+        cx.subscribe(&control, move |_, event: &DisclosureChange, _| {
+            sink.borrow_mut().push(event.clone());
         })
         .detach()
     });
@@ -102,7 +108,7 @@ fn expanding_list_opens_and_returns_siblings_to_their_original_bounds(cx: &mut T
     assert_eq!(window.debug_bounds("expanding-trigger-1"), Some(second));
     assert_eq!(
         *events.borrow(),
-        [ExpandingListChange(Some(0)), ExpandingListChange(None)]
+        [DisclosureChange(vec![0]), DisclosureChange(vec![])]
     );
 
     window.update(|_, cx| {
@@ -113,17 +119,19 @@ fn expanding_list_opens_and_returns_siblings_to_their_original_bounds(cx: &mut T
             },
             cx,
         );
-        control.update(cx, |control, cx| control.set_focusable(Some(true), cx));
+        control.update(cx, |control, cx| {
+            control.update_style(|style| style.focusable = Some(true), cx)
+        });
     });
     redraw(window);
     window.update(|window, cx| window.focus_next(cx));
     tap_enter(window);
     redraw(window);
-    assert_eq!(window.update(|_, cx| control.read(cx).open()), Some(0));
+    assert_eq!(window.update(|_, cx| control.read(cx).open().to_vec()), [0]);
     assert_eq!(window.debug_bounds("expanding-trigger-1"), Some(expanded));
     window.simulate_keystrokes("escape");
     redraw(window);
-    assert_eq!(window.update(|_, cx| control.read(cx).open()), None);
+    assert!(window.update(|_, cx| control.read(cx).open().is_empty()));
     assert_eq!(window.debug_bounds("expanding-trigger-1"), Some(second));
 }
 
@@ -185,11 +193,13 @@ fn dial_keeps_anchor_stable_and_closes_on_action_or_outside_press(cx: &mut TestA
 }
 
 #[gpui_kit::test]
-fn accordion_controlled_requests_leave_the_authoritative_value_in_place(cx: &mut TestAppContext) {
+fn accordion_preset_controlled_requests_leave_the_authoritative_value_in_place(
+    cx: &mut TestAppContext,
+) {
     cx.update(guiraffe_components::init);
     let (host, window) = cx.add_window_view(|_, cx| Host {
         renders: RenderCounter::new(),
-        control: Accordion::new(
+        control: Disclosure::new(
             vec![
                 DisclosureItem::new("One", || "Details".into_any_element()),
                 DisclosureItem {
@@ -197,9 +207,9 @@ fn accordion_controlled_requests_leave_the_authoritative_value_in_place(cx: &mut
                     ..DisclosureItem::new("Two", || "Details".into_any_element())
                 },
             ],
-            AccordionOptions {
+            DisclosureStyle {
                 focusable: Some(true),
-                ..AccordionOptions::default()
+                ..DisclosureStyle::ACCORDION
             },
             vec![0],
             cx,
@@ -210,7 +220,7 @@ fn accordion_controlled_requests_leave_the_authoritative_value_in_place(cx: &mut
     let sink = events.clone();
     window.update(|_, cx| {
         control.update(cx, |control, cx| control.set_controlled(Some(vec![0]), cx));
-        cx.subscribe(&control, move |_, event: &AccordionChange, _| {
+        cx.subscribe(&control, move |_, event: &DisclosureChange, _| {
             sink.borrow_mut().push(event.clone());
         })
         .detach();
@@ -224,7 +234,7 @@ fn accordion_controlled_requests_leave_the_authoritative_value_in_place(cx: &mut
     window.simulate_click(disabled, Modifiers::none());
     window.update(|window, cx| window.focus_next(cx));
     tap_enter(window);
-    assert_eq!(*events.borrow(), [AccordionChange(vec![])]);
+    assert_eq!(*events.borrow(), [DisclosureChange(vec![])]);
     assert_eq!(window.update(|_, cx| control.read(cx).open().to_vec()), [0]);
 }
 

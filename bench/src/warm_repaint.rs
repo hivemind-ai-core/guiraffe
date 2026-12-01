@@ -26,7 +26,7 @@ pub(crate) enum Family {
 /// One mounted fixture: the widgets it holds are built once and drawn again.
 struct Host {
     family: Family,
-    accordion: Entity<guiraffe_components::Accordion>,
+    accordion: Entity<guiraffe_components::Disclosure>,
     segmented: Entity<guiraffe_components::SegmentedControl>,
     copy: Entity<guiraffe_components::CopyButton>,
     chips: Entity<guiraffe_inputs::ChipGroup>,
@@ -119,11 +119,11 @@ impl Warm {
             guiraffe_components::init(cx);
             guiraffe_inputs::init(cx);
             guiraffe_overlays::init(cx);
-            let accordion = guiraffe_components::Accordion::new(
+            let accordion = guiraffe_components::Disclosure::new(
                 vec![guiraffe_components::DisclosureItem::new("Item", || {
                     guiraffe_components::Text::new("Body").into_any_element()
                 })],
-                guiraffe_components::AccordionOptions::default(),
+                guiraffe_components::DisclosureStyle::ACCORDION,
                 vec![0],
                 cx,
             );
