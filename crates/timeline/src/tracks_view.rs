@@ -31,12 +31,12 @@ use guiraffe_core::{
 };
 use guiraffe_geometry::extent::Extents;
 use guiraffe_geometry::select::{Ordering, SelectMode, SelectModifiers, SelectOp, Selection};
-use guiraffe_geometry::snap::{FixedMeter, MeterMap, Snap, SnapTargets};
+use guiraffe_geometry::snap::{FixedMeter, MeterMap, Snap, SnapSource, SnapTargets, Snapped};
 use guiraffe_state::{Selected, Store};
 
 pub use crate::tracks_model::{
-    ClipEdit, ClipRef, DEFAULT_TRACK_HEIGHT, Follow, TrackId, TrackRow, TrackUpdate, TracksAction,
-    TracksChange, TracksModel, ViewRange, tracks_store,
+    ClipEdit, ClipRef, ClipTransfer, DEFAULT_TRACK_HEIGHT, Follow, TrackId, TrackRow, TrackUpdate,
+    TracksAction, TracksChange, TracksModel, TransferTarget, ViewRange, tracks_store,
 };
 use crate::{
     axis::{Axis, TimeFormat, label},
@@ -83,11 +83,13 @@ pub enum TracksEvent {
         position: gpui_kit::Point<Pixels>,
         source: Source,
     },
-    /// A clip was dragged onto another track (or copied, with Alt or Ctrl held), see
-    /// [`TracksView::set_cross_track_drag`]. `to` is the new clip, now the selection.
-    ClipTransferred {
-        from: ClipRef,
-        to: ClipRef,
+    /// Clips were dragged onto other tracks or times as one edit (or copied, with Alt or
+    /// Ctrl held), see [`TracksView::set_cross_track_drag`]: each clip's original and new
+    /// key and span. One change, one undo step. A move along the clips' own rows (no copy)
+    /// keeps every id (`to == from`) and the selection; otherwise the clips get new ids and
+    /// the new clips become the selection.
+    ClipsTransferred {
+        clips: Arc<[ClipTransfer]>,
         copy: bool,
         source: Source,
     },
@@ -125,9 +127,8 @@ impl From<TracksChange> for TracksEvent {
                 clips,
                 source: Source::Host,
             },
-            TracksChange::ClipTransferred { from, to, copy, .. } => Self::ClipTransferred {
-                from,
-                to,
+            TracksChange::ClipsTransferred { clips, copy } => Self::ClipsTransferred {
+                clips,
                 copy,
                 source: Source::Host,
             },
@@ -187,6 +188,17 @@ pub struct ClipDrop {
     pub start: f64,
     /// Whether the drop copies (Alt or Ctrl held) rather than moves.
     pub copy: bool,
+}
+
+impl ClipDrop {
+    fn of(target: &TransferTarget, copy: bool) -> Self {
+        Self {
+            clip: target.from,
+            track: target.track,
+            start: target.span.start,
+            copy,
+        }
+    }
 }
 
 /// The host's verdict on a cross-track drop: `true` allows it. It runs on every pointer
@@ -436,6 +448,10 @@ pub struct TracksView {
     global_lock_style: crate::LockStyle,
     format: TimeFormat,
     snap: Snap,
+    /// The host's snap targets (clip edges, markers, the playhead), sorted.
+    snap_targets: SnapTargets,
+    /// How the active clip drag snapped on its last pointer move.
+    drag_snap: Option<Snapped>,
     /// The bars a musical grid follows (`None`: 4/4 at one unit per quarter).
     meter: Option<Rc<dyn MeterMap>>,
     drag: Option<Drag>,
@@ -459,6 +475,14 @@ pub struct TracksView {
     /// The cross-track drop under the pointer, when it would be refused (by the host's
     /// filter or because the clip does not fit there).
     refused: Option<ClipDrop>,
+    /// The clips a clip drag carries, the grabbed one first (the selection when the grabbed
+    /// clip is part of a multi-selection and cross-track drags are on).
+    drag_set: Option<Arc<[ClipRef]>>,
+    /// Where each clip of the previewed transfer lands; reused between pointer moves.
+    transfer: Vec<TransferTarget>,
+    /// A press on a clip of a multi-selection keeps the selection for a group drag; a click
+    /// without a drag then selects just this clip.
+    deferred_select: Option<ClipRef>,
     header: HeaderMode,
     painter: Option<Rc<dyn ClipPainter>>,
     /// Reused between paints, so the painter can run without borrowing the view.
@@ -613,6 +637,8 @@ impl TracksView {
                 global_lock_style: crate::LockStyle::None,
                 format,
                 snap: Snap::OFF,
+                snap_targets: SnapTargets::new(),
+                drag_snap: None,
                 meter: None,
                 drag: None,
                 marquee: None,
@@ -626,6 +652,9 @@ impl TracksView {
                 drop_filter: None,
                 ghost_style: None,
                 refused: None,
+                drag_set: None,
+                transfer: Vec::new(),
+                deferred_select: None,
                 header: HeaderMode::Default,
                 painter: None,
                 paint_jobs: Rc::default(),
@@ -756,12 +785,17 @@ impl TracksView {
         source: Source,
         cx: &mut Context<Self>,
     ) -> Result<Option<TracksChange>, ActionError> {
-        if let TracksAction::MoveClip { clip, .. }
-        | TracksAction::TrimClip { clip, .. }
-        | TracksAction::TransferClip { clip, .. } = action
-            && (!self.editable
-                || self.model(cx).row_by_id(clip.track).is_some() && self.locked.contains(&clip))
-        {
+        let locked = |clip: &ClipRef| {
+            self.model(cx).row_by_id(clip.track).is_some() && self.locked.contains(clip)
+        };
+        let blocked = match &action {
+            TracksAction::MoveClip { clip, .. } | TracksAction::TrimClip { clip, .. } => {
+                !self.editable || locked(clip)
+            }
+            TracksAction::TransferClips { clips, .. } => !self.editable || clips.iter().any(locked),
+            _ => false,
+        };
+        if blocked {
             return Err(ActionError::Disabled);
         }
         if matches!(action, TracksAction::ResizeTrack { .. }) && !self.editable {
@@ -777,7 +811,7 @@ impl TracksView {
             source: event_source,
             ..
         }
-        | TracksEvent::ClipTransferred {
+        | TracksEvent::ClipsTransferred {
             source: event_source,
             ..
         } = &mut event
@@ -785,11 +819,15 @@ impl TracksView {
             *event_source = source;
         }
         cx.emit(event);
-        // A transfer also moves the selection onto the new clip.
-        if let TracksChange::ClipTransferred { to, .. } = change {
-            let clips: Arc<[ClipRef]> = self.store.state(cx).selected_clips().collect();
+        // A transfer to new ids also moves the selection onto the new clips.
+        if let TracksChange::ClipsTransferred { clips, .. } = &change
+            && clips.iter().any(|c| c.from != c.to)
+        {
+            let model = self.store.state(cx);
+            let selected = model.selection;
+            let clips: Arc<[ClipRef]> = model.selected_clips().collect();
             cx.emit(TracksEvent::SelectionChanged {
-                selected: Some(to),
+                selected,
                 clips,
                 source,
             });
@@ -1022,10 +1060,13 @@ impl TracksView {
     }
 
     /// Let a clip drag change track: dropping it on another row moves it there, and holding
-    /// Alt or Ctrl during the drag copies it (onto its own track too). The drop commits one
-    /// [`TracksAction::TransferClip`] and emits [`TracksEvent::ClipTransferred`]; a drop
-    /// where the clip would overlap another commits nothing. Off by default. The host can
-    /// refuse tracks with [`TracksView::set_drop_filter`].
+    /// Alt or Ctrl during the drag copies it (onto its own track too). Dragging a clip of a
+    /// multi-selection carries the whole selection, keeping each clip's row offset and
+    /// timing (the grabbed clip snaps; the rest follow it). The drop commits one
+    /// [`TracksAction::TransferClips`] and emits [`TracksEvent::ClipsTransferred`], one undo
+    /// step; it is all or nothing: if any clip would leave the rows, overlap a clip, be
+    /// locked or be refused by [`TracksView::set_drop_filter`], nothing is committed. Off by
+    /// default.
     pub fn set_cross_track_drag(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.cross_track != on {
             self.cross_track = on;
@@ -1033,9 +1074,9 @@ impl TracksView {
         }
     }
 
-    /// Let the host refuse cross-track drops: `filter` sees each drop target while the drag
-    /// is over it (the clip, the track under the pointer, the start and whether it copies)
-    /// and returns whether it is allowed. A refused target shows a not-allowed cursor, no
+    /// Let the host refuse cross-track drops: `filter` sees each dragged clip's drop while
+    /// the drag is over it (the clip, its target track, its start and whether it copies)
+    /// and returns whether it is allowed; one refused clip refuses the whole drop. A refused target shows a not-allowed cursor, no
     /// preview, and a release there commits nothing. A drop where the clip would overlap
     /// another is refused the same way. Moves within the clip's own track are not filtered.
     /// The filter gates pointer drags only: actions sent through the bus or
@@ -1045,38 +1086,25 @@ impl TracksView {
         cx.notify();
     }
 
-    /// Style the cross-track drag ghost per drop, for example in the dragged clip's or the
-    /// target track's colour with [`SelectionStyle::colored`]. `style` sees the drop under
-    /// the pointer; `None` from it (or no style) draws the selection style.
+    /// Style the cross-track drag ghosts per clip, for example in the dragged clip's or the
+    /// target track's colour with [`SelectionStyle::colored`]. `style` sees each ghost's
+    /// drop; `None` from it (or no style) draws the selection style.
     pub fn set_ghost_style(&mut self, style: Option<GhostStyle>, cx: &mut Context<Self>) {
         self.ghost_style = style;
         cx.notify();
     }
 
     /// The ghost style of a drop: the host's, else the selection style.
-    fn ghost_style_for(&self, selection: SelectionStyle, cx: &App) -> SelectionStyle {
-        let (
-            Some(style),
-            Some(TracksAction::TransferClip {
-                clip,
-                track,
-                start,
-                copy,
-            }),
-        ) = (&self.ghost_style, &self.preview)
-        else {
-            return selection;
-        };
-        style(
-            &ClipDrop {
-                clip: *clip,
-                track: *track,
-                start: *start,
-                copy: *copy,
-            },
-            cx,
-        )
-        .unwrap_or(selection)
+    fn ghost_style_for(
+        &self,
+        selection: SelectionStyle,
+        drop: &ClipDrop,
+        cx: &App,
+    ) -> SelectionStyle {
+        self.ghost_style
+            .as_ref()
+            .and_then(|style| style(drop, cx))
+            .unwrap_or(selection)
     }
 
     /// The cross-track drop under the pointer, when the active drag would be refused there.
@@ -1321,6 +1349,139 @@ impl TracksView {
         &self.snap
     }
 
+    /// The host's snap targets in seconds (clip edges, markers, the playhead), used by clip
+    /// move and trim drags when [`Snap::targets`] is on. Within [`Snap::radius_px`] at the
+    /// current zoom a target beats the grid; the bypass (Shift by default) turns all snapping
+    /// off. A moved group snaps as one: the smallest correction that puts any moving clip's
+    /// start or end on a target is applied to every clip, so offsets are kept. A clip never
+    /// snaps to its own original edges. Set them when they change, not per frame: they are
+    /// sorted once here and read without allocating on every pointer move.
+    pub fn set_snap_targets(&mut self, mut targets: SnapTargets) {
+        targets.sort();
+        self.snap_targets = targets;
+    }
+
+    pub fn snap_targets(&self) -> &SnapTargets {
+        &self.snap_targets
+    }
+
+    /// How the active clip move or trim snapped on its last pointer move: the target or grid
+    /// time that won (`to` says which), or `None` with no clip drag. The preview and the
+    /// drop use the same result, so a host indicator drawn from it matches the ghost.
+    pub fn drag_snapped(&self) -> Option<Snapped> {
+        self.drag_snap.filter(|_| self.drag.is_some())
+    }
+
+    /// The target-snap reach in seconds at the current zoom.
+    fn snap_reach(&self) -> f64 {
+        f64::from(self.snap.radius_px.max(0.0)) * self.surface.axis.scale
+    }
+
+    /// Snap a trim edge at `t`: a target within reach, else the grid (raw when bypassed).
+    fn snap_edge(&mut self, t: f64) -> f64 {
+        let (value, snapped) = if self.bypassing {
+            (
+                t,
+                Snapped {
+                    value: t,
+                    to: SnapSource::Bypassed,
+                },
+            )
+        } else {
+            match self
+                .snap_targets
+                .nearest(t)
+                .filter(|p| self.snap.targets && (p - t).abs() <= self.snap_reach())
+            {
+                Some(p) => (
+                    p,
+                    Snapped {
+                        value: p,
+                        to: SnapSource::Target,
+                    },
+                ),
+                None => self.grid_snapped(t),
+            }
+        };
+        self.drag_snap = Some(snapped);
+        value
+    }
+
+    fn grid_snapped(&self, t: f64) -> (f64, Snapped) {
+        let g = self.snapped(t);
+        let to = if g != t {
+            SnapSource::Grid
+        } else {
+            SnapSource::None
+        };
+        (g, Snapped { value: g, to })
+    }
+
+    /// Snap a clip move whose grabbed clip would start at `raw`: the smallest correction
+    /// that puts any carried clip's start or end on a host target within reach, else the
+    /// grabbed clip's start on the grid. Returns the grabbed clip's snapped start.
+    fn snap_move(&mut self, grabbed: ClipRef, raw: f64, cx: &App) -> f64 {
+        // Clamp at the time floor first (the group's earliest clip stops there), snap, then
+        // clamp again so a snap never pulls the group back past it.
+        let one = [grabbed];
+        let model = self.model(cx);
+        let set = self.drag_set.as_deref().unwrap_or(&one);
+        let floor = model
+            .clip(grabbed)
+            .map_or(f64::NEG_INFINITY, |c| c.start + model.min_shift(set));
+        let raw = raw.max(floor);
+        let start = self.snap_move_unclamped(grabbed, raw, cx);
+        start.max(floor)
+    }
+
+    fn snap_move_unclamped(&mut self, grabbed: ClipRef, raw: f64, cx: &App) -> f64 {
+        if self.bypassing {
+            self.drag_snap = Some(Snapped {
+                value: raw,
+                to: SnapSource::Bypassed,
+            });
+            return raw;
+        }
+        let model = self.model(cx);
+        let mut best: Option<(f64, f64)> = None;
+        if self.snap.targets
+            && !self.snap_targets.is_empty()
+            && let Some(origin) = model.clip(grabbed)
+        {
+            let (dt, reach) = (raw - origin.start, self.snap_reach());
+            let one = [grabbed];
+            let set = self.drag_set.as_deref().unwrap_or(&one);
+            for span in set.iter().filter_map(|at| model.clip(*at)) {
+                for edge in [span.start, span.end()] {
+                    let moved = edge + dt;
+                    let Some(p) = self.snap_targets.nearest(moved) else {
+                        continue;
+                    };
+                    let d = p - moved;
+                    // Never back onto its own original edge.
+                    if (p - edge).abs() > 1e-9
+                        && d.abs() <= reach
+                        && best.is_none_or(|(b, _)| d.abs() < b.abs())
+                    {
+                        best = Some((d, p));
+                    }
+                }
+            }
+        }
+        let (start, snapped) = match best {
+            Some((d, p)) => (
+                raw + d,
+                Snapped {
+                    value: p,
+                    to: SnapSource::Target,
+                },
+            ),
+            None => self.grid_snapped(raw),
+        };
+        self.drag_snap = Some(snapped);
+        start
+    }
+
     /// The meter map a musical grid ([`guiraffe_geometry::snap::Grid::Bar`], `Note`) follows.
     pub fn set_meter(&mut self, meter: Option<Rc<dyn MeterMap>>) {
         self.meter = meter;
@@ -1414,13 +1575,37 @@ impl TracksView {
         });
         self.preview = None;
         self.refused = None;
+        self.transfer.clear();
+        self.deferred_select = None;
         self.drag = self.grab(track, x, cx).map(|(clip, grab)| Drag::Clip {
             clip: ClipRef::new(id, clip),
             grab,
         });
+        let multi = model.selected_clips().nth(1).is_some();
+        // A move grab on a clip of a multi-selection carries the selection across tracks.
+        let group = match self.drag {
+            Some(Drag::Clip {
+                clip,
+                grab: Grab::Move { .. },
+            }) if self.cross_track && multi && model.is_selected(clip) => Some(clip),
+            _ => None,
+        };
+        self.drag_set = match (self.drag, group) {
+            (_, Some(grabbed)) => Some(
+                std::iter::once(grabbed)
+                    .chain(model.selected_clips().filter(|at| *at != grabbed))
+                    .collect(),
+            ),
+            (Some(Drag::Clip { clip, .. }), None) => Some(Arc::from([clip])),
+            _ => None,
+        };
+        if group.is_some() {
+            self.deferred_select = group;
+            return None;
+        }
         let selection = model.selection;
         hit.map(|clip| ClipRef::new(id, clip))
-            .filter(|at| selection != Some(*at) || model.selected_clips().nth(1).is_some())
+            .filter(|at| selection != Some(*at) || multi)
             .map(|at| TracksAction::Select(Some(at)))
     }
 
@@ -1528,33 +1713,39 @@ impl TracksView {
                 let t = self.surface.axis.t(x);
                 match grab {
                     Grab::Move { grab_dt } => {
-                        let start = self.pointer_snapped(t - grab_dt);
-                        match across.filter(|_| self.cross_track) {
-                            Some((y, copy)) => {
+                        let start = self.snap_move(clip, t - grab_dt, cx);
+                        match (across.filter(|_| self.cross_track), &self.drag_set) {
+                            (Some((y, copy)), Some(set)) => {
                                 let model = self.model(cx);
-                                let track = self
+                                let source = model.index_of(clip.track);
+                                let target = self
                                     .layout
                                     .index_at(f64::from(y))
-                                    .and_then(|i| model.row(i))
-                                    .map_or(clip.track, |r| r.id);
-                                if track != clip.track || copy {
-                                    TracksAction::TransferClip {
-                                        clip,
-                                        track,
-                                        start,
+                                    .filter(|i| *i < model.rows().len())
+                                    .or(source);
+                                let rows = match (source, target) {
+                                    (Some(s), Some(t)) => t as isize - s as isize,
+                                    _ => 0,
+                                };
+                                let dt = model.clip(clip).map_or(0.0, |c| start - c.start);
+                                if rows != 0 || copy || set.len() > 1 {
+                                    TracksAction::TransferClips {
+                                        clips: Arc::clone(set),
+                                        rows,
+                                        dt,
                                         copy,
                                     }
                                 } else {
                                     TracksAction::MoveClip { clip, start }
                                 }
                             }
-                            None => TracksAction::MoveClip { clip, start },
+                            _ => TracksAction::MoveClip { clip, start },
                         }
                     }
                     Grab::Trim(edge) => TracksAction::TrimClip {
                         clip,
                         edge,
-                        time: self.pointer_snapped(t),
+                        time: self.snap_edge(t),
                     },
                 }
             }
@@ -1567,35 +1758,63 @@ impl TracksView {
                 height: crate::tracks_model::clamp_height(from_h + (y - from_y)),
             },
         };
-        let drop = match action {
-            TracksAction::TransferClip {
-                clip,
-                track,
-                start,
+        let (next, refused) = match &action {
+            TracksAction::TransferClips {
+                clips,
+                rows,
+                dt,
                 copy,
-            } => Some(ClipDrop {
-                clip,
-                track,
-                start,
-                copy,
-            }),
-            _ => None,
-        };
-        let allowed = match (drop, &self.drop_filter) {
-            (Some(drop), Some(filter)) => filter(&drop, cx),
-            _ => true,
-        };
-        let next = allowed
-            .then(|| {
+            } => self.preview_transfer(clips, *rows, *dt, *copy, cx),
+            _ => {
+                self.transfer.clear();
                 let mut probe = self.model(cx).clone();
-                probe.apply(action.clone()).map(|_| action)
-            })
-            .flatten();
-        let refused = drop.filter(|_| next.is_none());
+                (probe.apply(action.clone()).is_some(), None)
+            }
+        };
+        let next = next.then_some(action);
         let changed = next != self.preview || refused != self.refused;
         self.preview = next;
         self.refused = refused;
         changed
+    }
+
+    /// Plan a dragged transfer into the reused `transfer` buffer and run the host's drop
+    /// filter on every clip: whether it may drop, and the grabbed clip's drop when refused.
+    fn preview_transfer(
+        &mut self,
+        clips: &[ClipRef],
+        rows: isize,
+        dt: f64,
+        copy: bool,
+        cx: &App,
+    ) -> (bool, Option<ClipDrop>) {
+        let model = self.model(cx);
+        let Some(&grabbed) = clips.first() else {
+            return (false, None);
+        };
+        let grabbed_drop = model
+            .index_of(grabbed.track)
+            .and_then(|r| r.checked_add_signed(rows))
+            .and_then(|r| model.row(r))
+            .zip(model.clip(grabbed))
+            .map(|(row, c)| ClipDrop {
+                clip: grabbed,
+                track: row.id,
+                start: c.start + dt,
+                copy,
+            });
+        let planned = model.plan_transfer(clips, rows, dt, copy, &mut self.transfer);
+        let allowed = planned
+            && !self.transfer.iter().any(|t| self.locked.contains(&t.from))
+            && self.drop_filter.as_ref().is_none_or(|filter| {
+                self.transfer.iter().all(|t| {
+                    (t.track == t.from.track && !copy) || filter(&ClipDrop::of(t, copy), cx)
+                })
+            });
+        if !allowed {
+            self.transfer.clear();
+        }
+        (allowed, grabbed_drop.filter(|_| !allowed))
     }
 
     /// Continue the active clip drag to body-local pixel `x` (the change shows as a
@@ -1616,8 +1835,10 @@ impl TracksView {
     /// End the drag, taking the action to commit.
     fn take_commit(&mut self) -> Option<TracksAction> {
         self.drag = None;
+        self.drag_set = None;
         self.bypassing = false;
         self.refused = None;
+        self.transfer.clear();
         self.preview.take()
     }
 
@@ -1630,16 +1851,32 @@ impl TracksView {
     pub fn cancel_drag(&mut self) {
         self.marquee = None;
         self.drag = None;
+        self.drag_set = None;
         self.preview = None;
         self.refused = None;
+        self.transfer.clear();
+        self.deferred_select = None;
     }
 
     /// End the drag and commit its change (one action).
     pub fn release(&mut self, cx: &mut Context<Self>) {
-        if let Some(action) = self.take_commit() {
+        let deferred = self.deferred_select.take();
+        let action = self
+            .take_commit()
+            .or_else(|| deferred.map(|at| TracksAction::Select(Some(at))));
+        if let Some(action) = action {
             self.perform(action, cx).ok();
         }
         cx.notify();
+    }
+
+    /// Continue the active clip drag to body-local pixel `x` and content y `y` (rows
+    /// scrolled in), as a pointer move does: with cross-track drags on, the clips follow the
+    /// row under `y`, and `copy` copies them (Alt or Ctrl).
+    pub fn drag_across(&mut self, x: f64, y: f32, copy: bool, cx: &mut Context<Self>) {
+        if self.drag_preview_at(x, y, Some((y, copy)), cx) {
+            cx.notify();
+        }
     }
 
     fn local(&self, p: gpui_kit::Point<Pixels>) -> (f64, f32) {
@@ -1694,41 +1931,31 @@ impl TracksView {
         cx.notify();
     }
 
-    /// Where a cross-track drag would drop its clip: a rectangle in the target row (body
-    /// origin `origin`, scrolled by `scroll`).
+    /// The rectangle a transfer ghost paints in its target row (body origin `origin`,
+    /// scrolled by `scroll`).
     fn transfer_ghost(
         &self,
+        target: &TransferTarget,
         origin: gpui_kit::Point<Pixels>,
         scroll: f32,
-        model: &TracksModel,
-    ) -> Option<Bounds<Pixels>> {
-        let Some(TracksAction::TransferClip {
-            clip, track, start, ..
-        }) = self.preview
-        else {
-            return None;
-        };
-        let row = model.index_of(track)?;
-        let span = Clip {
-            start,
-            ..*model.clip(clip)?
-        };
-        Some(clip_rect(
+    ) -> Bounds<Pixels> {
+        clip_rect(
             origin,
             &self.surface.axis,
-            &span,
-            self.layout.start(row) as f32 - scroll,
-            self.layout.size(row),
-        ))
+            &target.span,
+            self.layout.start(target.row) as f32 - scroll,
+            self.layout.size(target.row),
+        )
     }
 
-    /// The drop target of an active cross-track drag: the target track, the start time and
-    /// whether it is a copy.
-    pub fn transfer_preview(&self) -> Option<(TrackId, f64, bool)> {
-        match self.preview {
-            Some(TracksAction::TransferClip {
-                track, start, copy, ..
-            }) => Some((track, start, copy)),
+    /// The transfer the active drag would drop (every clip's landing place, sorted by
+    /// target row then start), or `None` when no transfer is pending or it is refused.
+    pub fn transfer_preview(&self) -> Option<TransferPreview<'_>> {
+        match &self.preview {
+            Some(TracksAction::TransferClips { copy, .. }) => Some(TransferPreview {
+                targets: &self.transfer,
+                copy: *copy,
+            }),
             _ => None,
         }
     }
@@ -2262,7 +2489,13 @@ impl TracksView {
                 clips.extend(m.hits(model, &this.surface.axis, &this.layout));
                 return Some(TracksAction::SelectMany(clips.into()));
             }
-            let commit = this.take_commit();
+            let deferred = this.deferred_select.take();
+            let commit = this.take_commit().or_else(|| {
+                // A click (no drag) on a clip of a multi-selection selects just that clip.
+                deferred
+                    .filter(|_| matches!(step, GestureStep::Click(_)))
+                    .map(|at| TracksAction::Select(Some(at)))
+            });
             cx.notify();
             commit
         });
@@ -2762,16 +2995,25 @@ impl Render for TracksView {
                                                 ));
                                             }
                                         }
-                                        if let Some(ghost) = view.transfer_ghost(b.origin, scroll, model) {
-                                            let ghost_style = view.ghost_style_for(selection_style, cx);
-                                            window.paint_quad(gpui_kit::quad(
-                                                ghost,
-                                                px(4.),
-                                                ghost_style.fill,
-                                                ghost_style.width,
-                                                ghost_style.border,
-                                                gpui_kit::BorderStyle::Dashed,
-                                            ));
+                                        if let Some(preview) = view.transfer_preview() {
+                                            // Every ghost in this one paint, visible rows only.
+                                            let (top, bottom) = (b.origin.y, b.origin.y + b.size.height);
+                                            for target in preview.targets {
+                                                let ghost = view.transfer_ghost(target, b.origin, scroll);
+                                                if ghost.origin.y > bottom || ghost.origin.y + ghost.size.height < top {
+                                                    continue;
+                                                }
+                                                let drop = ClipDrop::of(target, preview.copy);
+                                                let ghost_style = view.ghost_style_for(selection_style, &drop, cx);
+                                                window.paint_quad(gpui_kit::quad(
+                                                    ghost,
+                                                    px(4.),
+                                                    ghost_style.fill,
+                                                    ghost_style.width,
+                                                    ghost_style.border,
+                                                    gpui_kit::BorderStyle::Dashed,
+                                                ));
+                                            }
                                         }
                                         if let Some(ghost) = view.external_ghost(b.origin, scroll) {
                                             window.paint_quad(gpui_kit::quad(
@@ -2901,7 +3143,7 @@ impl TracksView {
 
 #[path = "tracks_drop.rs"]
 mod drop;
-pub use drop::{ExternalDropAt, ExternalDropPreview, TrimPreview};
+pub use drop::{ExternalDropAt, ExternalDropPreview, TransferPreview, TrimPreview};
 
 /// A body-local gesture step re-based on the clip `at` points into (clip-local positions).
 fn clip_step(step: &GestureStep<()>, at: &ClipPointer) -> GestureStep<()> {
@@ -3070,7 +3312,10 @@ mod tests {
             assert_eq!(v.cursor(), gpui_kit::CursorStyle::OpenHand);
             // A copy is allowed: the preview follows the pointer to B live.
             assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, true)), cx));
-            assert_eq!(v.transfer_preview(), Some((TrackId(1), 2.0, true)));
+            let preview = v
+                .transfer_preview()
+                .map(|p| (p.targets[0].track, p.targets[0].span.start, p.copy));
+            assert_eq!(preview, Some((TrackId(1), 2.0, true)));
             // Back to the refused move, then release: nothing is committed.
             assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, false)), cx));
             v.release(cx);

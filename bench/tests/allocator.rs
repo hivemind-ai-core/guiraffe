@@ -1097,6 +1097,138 @@ fn tracks_painter_heights_and_selection_add_no_frame_allocations() -> anyhow::Re
     Ok(())
 }
 
+/// Allocations of a 300-clip cross-track drag snapping to 300 host targets: one pointer
+/// move's preview (group snap, plan, drop filter)
+/// and one repaint with every ghost, against a plain repaint of the same view.
+fn tracks_transfer_frame() -> anyhow::Result<(
+    guiraffe_bench::allocator::Counts,
+    i64,
+    guiraffe_bench::allocator::Counts,
+)> {
+    use gpui_kit::AppContext;
+    use guiraffe_timeline::{
+        Track, TracksView,
+        tracks_model::{ClipRef, SetSelectionMany, TrackRow, TracksModel, tracks_store},
+    };
+    let text = gpui_kit::platform::current_platform(true).text_system();
+    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+        text,
+        std::sync::Arc::new(gpui_kit::assets::Assets),
+        || Ok(None),
+    );
+    let mut handle = None;
+    let window = app.open_window(
+        gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(800.)),
+        |_, cx| {
+            guiraffe_timeline::init(cx);
+            // 20 rows of 15 clips at 0, 2, 4, ... s: the selection is all 300.
+            let rows = (0..20)
+                .map(|t| {
+                    let mut track = Track::default();
+                    for k in 0..15 {
+                        track.insert(k as f64 * 2., 1.);
+                    }
+                    TrackRow::new(t as u64, format!("Track {t}"), track).with_height(20.)
+                })
+                .collect();
+            let store = tracks_store(TracksModel::new(rows), 100, cx);
+            let all: std::sync::Arc<[ClipRef]> = (0..20u64)
+                .flat_map(|t| (1..=15).map(move |c| ClipRef::new(t, c)))
+                .collect();
+            store.dispatch_now(SetSelectionMany(all), cx);
+            let view = TracksView::with_store(store, TimeFormat::Seconds, 40., cx);
+            view.update(cx, |v, cx| {
+                v.set_cross_track_drag(true, cx);
+                v.set_drop_filter(Some(std::rc::Rc::new(|_, _| true)), cx);
+                // 300 host targets (markers, edges) that beat the grid within 8 px.
+                let mut targets = guiraffe_geometry::snap::SnapTargets::new();
+                (0..300).for_each(|k| targets.push(f64::from(k) * 0.1 + 0.03));
+                v.set_snap_targets(targets);
+                v.set_snap(guiraffe_geometry::snap::Snap {
+                    targets: true,
+                    radius_px: 8.0,
+                    ..guiraffe_geometry::snap::Snap::every(0.25)
+                });
+            });
+            handle = Some(view.clone());
+            cx.new(|_| TracksRoot(view))
+        },
+    )?;
+    let view = handle.ok_or_else(|| anyhow::anyhow!("no view"))?;
+    let frame = |app: &mut gpui_kit::HeadlessAppContext| {
+        app.update_window(window.into(), |_, w, cx| {
+            view.update(cx, |_, cx| cx.notify());
+            w.draw(cx).clear(cx)
+        })
+    };
+    for _ in 0..6 {
+        frame(&mut app)?;
+        app.run_until_parked();
+    }
+    let (result, plain) = count_allocations(|| frame(&mut app))?;
+    result?;
+    // Grab the first clip of row 0 and carry the selection along its row, so every clip
+    // stays in range: 0.5 s later on even moves, 0.25 s on odd ones.
+    let x = |v: &TracksView, t: f64| v.axis().x(t);
+    let step = |app: &mut gpui_kit::HeadlessAppContext, k: u32| {
+        app.update_window(window.into(), |_, _, cx| {
+            view.update(cx, |v, cx| {
+                let t = 0.5 + [0.5, 0.25][k as usize % 2];
+                let at = x(v, t);
+                v.drag_across(at, 10., k % 4 == 3, cx);
+            })
+        })
+    };
+    app.update_window(window.into(), |_, _, cx| {
+        view.update(cx, |v, cx| {
+            let at = x(v, 0.5);
+            v.press(0, at, cx)
+        })
+    })?;
+    for k in 0..8 {
+        step(&mut app, k)?;
+        frame(&mut app)?;
+    }
+    // The same window update with only a notify: what a step costs without the drag.
+    let (result, idle) = count_allocations(|| {
+        app.update_window(window.into(), |_, _, cx| {
+            view.update(cx, |_, cx| cx.notify())
+        })
+    })?;
+    result?;
+    let (result, preview) = count_allocations(|| step(&mut app, 0))?;
+    result?;
+    let targets = app.update_window(window.into(), |_, _, cx| {
+        view.read(cx)
+            .transfer_preview()
+            .map_or(0, |p| p.targets.len())
+    })?;
+    anyhow::ensure!(targets == 300, "the drag previews every clip: {targets}");
+    let (result, ghosts) = count_allocations(|| frame(&mut app))?;
+    result?;
+    Ok((
+        plain,
+        preview.allocations as i64 - idle.allocations as i64,
+        ghosts,
+    ))
+}
+
+#[test]
+fn a_300_clip_transfer_preview_with_300_snap_targets_allocates_nothing_extra() -> anyhow::Result<()>
+{
+    let (plain, preview, ghosts) = tracks_transfer_frame()?;
+    eprintln!("tracks transfer: plain {plain:?}, preview step {preview:?}, ghost frame {ghosts:?}");
+    assert_eq!(
+        preview, 0,
+        "a drag step (group snap, plan, filter) allocates nothing"
+    );
+    assert_eq!(
+        ghosts.allocations, plain.allocations,
+        "300 ghosts paint without allocating"
+    );
+    Ok(())
+}
+
 // DopeSheet 0.3.1: value and toggle segments
 
 struct DopeRoot(gpui_kit::Entity<guiraffe_timeline::DopeSheet>);
