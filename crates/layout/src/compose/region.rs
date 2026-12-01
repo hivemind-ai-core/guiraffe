@@ -14,6 +14,18 @@ use gpui_kit::{AnyElement, AnyView, Entity, IntoElement, Render, StyleRefinement
 pub struct Region {
     view: AnyView,
     style: StyleRefinement,
+    movable: bool,
+}
+
+impl Region {
+    /// Lets the region be drawn from last frame where it moved (a row of a
+    /// scrolled list), moved by whole device pixels, instead of rendering the
+    /// view again. For views whose input reads their hitboxes (the listeners
+    /// `div` installs); see `ViewElement::movable` for what cannot move.
+    pub fn movable(mut self) -> Self {
+        self.movable = true;
+        self
+    }
 }
 
 /// Places `view` as a decoupled region. Give it a size
@@ -23,6 +35,7 @@ pub fn region<V: Render>(view: &Entity<V>) -> Region {
     Region {
         view: AnyView::from(view.clone()),
         style: StyleRefinement::default(),
+        movable: false,
     }
 }
 
@@ -36,6 +49,11 @@ impl IntoElement for Region {
     type Element = AnyElement;
 
     fn into_element(self) -> AnyElement {
-        self.view.cached(self.style).into_any_element()
+        let element = self.view.cached(self.style);
+        if self.movable {
+            element.movable().into_any_element()
+        } else {
+            element.into_any_element()
+        }
     }
 }

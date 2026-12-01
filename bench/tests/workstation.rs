@@ -24,8 +24,6 @@ use guiraffe_layout::{
 };
 use guiraffe_test::render::RenderCounter;
 use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 #[global_allocator]
@@ -390,29 +388,34 @@ struct WriterReport {
     max_write: Duration,
 }
 
-/// Fires the triggers at 200 events per second (note-on, note-off, and a
-/// plain fire), from its own thread, until `stop`.
+/// Fires triggers from its own thread, as a MIDI or audio thread would: for each
+/// request `(frame, n)` it fires `n` triggers (note-on, note-off and a plain fire) chosen
+/// from `frame`, then acknowledges. The test sends one request between frames and waits for
+/// the acknowledgement, so which pulses land in which frame never depends on timing.
 fn writer(
     triggers: Vec<LivePulse>,
-    stop: Arc<AtomicBool>,
+    requests: std::sync::mpsc::Receiver<(usize, usize)>,
+    done: std::sync::mpsc::Sender<()>,
 ) -> std::thread::JoinHandle<WriterReport> {
     std::thread::spawn(move || {
         let mut report = WriterReport::default();
-        let mut i = 0usize;
-        while !stop.load(Ordering::Acquire) {
-            let pulse = &triggers[i % triggers.len()];
-            let ((), counts) = count_allocations(|| {
-                let start = Instant::now();
-                pulse.set_held(true);
-                pulse.set_held(false);
-                pulse.fire();
-                report.max_write = report.max_write.max(start.elapsed());
-            })
-            .expect("scope");
-            report.allocations += counts.allocations;
-            report.events += 1;
-            i += 1;
-            std::thread::sleep(Duration::from_millis(5));
+        for (frame, n) in requests {
+            for k in 0..n {
+                let pulse = &triggers[(frame * 3 + k) % triggers.len()];
+                let ((), counts) = count_allocations(|| {
+                    let start = Instant::now();
+                    pulse.set_held(true);
+                    pulse.set_held(false);
+                    pulse.fire();
+                    report.max_write = report.max_write.max(start.elapsed());
+                })
+                .expect("scope");
+                report.allocations += counts.allocations;
+                report.events += 1;
+            }
+            if done.send(()).is_err() {
+                break;
+            }
         }
         report
     })
@@ -428,12 +431,16 @@ fn a_playing_workstation_paints_only_what_moved() {
         frame(&mut app, &handle, &counts);
     }
 
-    let stop = Arc::new(AtomicBool::new(false));
-    let thread = writer(live.triggers.clone(), stop.clone());
+    // Frames and writes are driven explicitly, never by the wall clock: allocation counts
+    // must not depend on load or timing.
+    let (request, requests) = std::sync::mpsc::channel();
+    let (ack, acks) = std::sync::mpsc::channel();
+    let thread = writer(live.triggers.clone(), requests, ack);
     let mut frames = Vec::with_capacity(FRAMES);
-    let period = Duration::from_micros(16_667);
     for f in 0..FRAMES + WARMUP {
-        let started = Instant::now();
+        // The MIDI thread: 0 to 4 trigger events this frame (about 200 a second at 60 Hz).
+        request.send((f, f % 5)).expect("writer alive");
+        acks.recv().expect("writer acknowledged");
         // The engine: the transport moves, a few meters and sparklines change.
         live.playhead.set(f as f64 * 7.0);
         for k in 0..METERS_PER_FRAME {
@@ -448,11 +455,8 @@ fn a_playing_workstation_paints_only_what_moved() {
         if f >= WARMUP {
             frames.push(report);
         }
-        if let Some(rest) = period.checked_sub(started.elapsed()) {
-            std::thread::sleep(rest);
-        }
     }
-    stop.store(true, Ordering::Release);
+    drop(request);
     let writer = thread.join().expect("writer");
 
     for (i, f) in frames.iter().enumerate() {

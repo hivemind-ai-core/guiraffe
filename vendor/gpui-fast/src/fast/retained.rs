@@ -122,6 +122,12 @@ pub(crate) struct RetainedSubtree {
     /// How to build this subtree again on its own, where it was, when the
     /// subtree around it is drawn from last frame.
     pub(crate) rebuild: Option<Rc<Rebuild>>,
+    /// A movable cached view's copy of what it drew with its own clips only.
+    /// See [`crate::fast::moved`].
+    pub(crate) moved: Option<Rc<crate::fast::moved::MovedRecord>>,
+    /// Set when this frame drew the view from `moved`: how far it moved
+    /// since last frame, and how far it is from the copy (device pixels).
+    pub(crate) moved_by: Option<(crate::Point<Pixels>, crate::Point<crate::ScaledPixels>)>,
 }
 
 impl RetainedSubtree {
@@ -747,6 +753,41 @@ impl Window {
         root: LayoutId,
         cx: &mut App,
     ) -> (Option<Rc<RetainedLayout>>, RecordedDependencies) {
+        self.finish_retained_layout_like(recording, root, None, cx)
+    }
+
+    /// As [`Self::finish_retained_layout`], handing back `previous` instead
+    /// of a new record when the layout is the one it describes (a cached view
+    /// laid out again by its re-rendered parent, as it was), which allocates
+    /// nothing.
+    pub(crate) fn finish_retained_layout_like(
+        &mut self,
+        recording: RetainedLayoutRecording,
+        root: LayoutId,
+        previous: Option<Rc<RetainedLayout>>,
+        cx: &mut App,
+    ) -> (Option<Rc<RetainedLayout>>, RecordedDependencies) {
+        if let Some(previous) = previous {
+            let engine = self.layout_engine.as_ref().unwrap();
+            let same = previous.root == root
+                && previous.rem_size == recording.rem_size
+                && previous.inherited == recording.inherited
+                && previous.parent_layout_key == recording.parent_layout_key
+                && engine.transient_count() == recording.transient
+                && engine.claimed_keys_since(recording.keys) == &previous.keys[..]
+                && self.next_frame.accessed_element_states[recording.element_states..]
+                    == previous.element_states[..]
+                && previous.text_style == recording.text_style;
+            if same {
+                self.layout_engine
+                    .as_mut()
+                    .unwrap()
+                    .end_recording_claimed_keys();
+                let mut dependencies = cx.finish_recording_dependencies(recording.dependencies);
+                dependencies.render = recording.render;
+                return (Some(previous), dependencies);
+            }
+        }
         let keys = self.finish_recording_claimed_layout_keys(recording.keys);
         let mut dependencies = cx.finish_recording_dependencies(recording.dependencies);
         dependencies.render = recording.render;
@@ -855,6 +896,8 @@ impl Window {
                 layout_keys: record.layout_keys.clone(),
                 layout: record.layout.clone(),
                 rebuild: record.rebuild.clone(),
+                moved: record.moved.clone(),
+                moved_by: None,
             });
         }
         anchor
@@ -872,11 +915,16 @@ impl Window {
         let id = record.id.clone();
         let opacity_changed = record.context.opacity.to_bits() != self.element_opacity.to_bits();
 
+        let moved = record
+            .moved_by
+            .and_then(|by| record.moved.clone().map(|moved| (moved, by)));
         let start = self.paint_index();
-        self.reuse_paint(source.clone());
+        let is_moved = moved.is_some();
+        self.reuse_paint_from(source.clone(), moved);
         let end = self.paint_index();
-        let copied_whole = end == source.end.shifted(&source.start, &start);
-        debug_assert!(copied_whole, "a reused paint range changed length");
+        // Drawn from a moved copy, clipped anew: its scene may differ in length.
+        let copied_whole = !is_moved && end == source.end.shifted(&source.start, &start);
+        debug_assert!(copied_whole || is_moved, "a reused paint range changed length");
         if copied_whole {
             crate::fast::layers::reuse::follow_paint(self, &source, &start);
         }
@@ -952,6 +1000,8 @@ impl Window {
                 layout_keys: UNBUILT.with(|unbuilt| unbuilt.layout_keys.clone()),
                 layout: None,
                 rebuild: None,
+                moved: None,
+                moved_by: None,
             });
             retained.open.push(index);
             index
@@ -1547,7 +1597,11 @@ impl<V: View> ViewElement<V> {
                         root_style.refine(style);
                         let recording = window.begin_retained_layout(cx);
                         let layout_id = window.request_layout(root_style, None, cx);
-                        let retained = window.finish_retained_layout(recording, layout_id, cx);
+                        let previous = global_id
+                            .and_then(|id| window.rendered_frame.retained.find(id))
+                            .and_then(|i| window.rendered_frame.retained.records[i].layout.clone());
+                        let retained =
+                            window.finish_retained_layout_like(recording, layout_id, previous, cx);
                         (layout_id, ViewLayout::Cached { retained })
                     }
                     _ if window.retained_state.view_retention => {
@@ -1767,6 +1821,47 @@ impl<V: View> ViewElement<V> {
                         record.rebuild = rebuild.map(Rc::new);
                         return ViewPrepaint::Reused(index);
                     }
+                    if self.movable
+                        && !window.dirty_views.contains(&entity_id)
+                        && let Some(previous) = window.reusable_cached(global_id, cx)
+                        && let Some(index) = window.reuse_moved(previous, bounds, cx)
+                    {
+                        // Moved within the same parent: the copied way to
+                        // build it again on its own usually still holds.
+                        let parent_layout_key =
+                            layout.as_ref().and_then(|layout| layout.parent_layout_key);
+                        let inherited = crate::fast::splice::inherited_at(layout.as_deref());
+                        let kept = window.next_frame.retained.records[index]
+                            .rebuild
+                            .as_ref()
+                            .is_some_and(|rebuild| {
+                                rebuild.still_here(window, parent_layout_key, inherited)
+                            });
+                        if !kept {
+                            let rebuild = window.rebuild_here(
+                                &self.rebuild,
+                                self.cached_style.as_ref(),
+                                parent_layout_key,
+                                inherited,
+                            );
+                            window.next_frame.retained.records[index].rebuild =
+                                rebuild.map(Rc::new);
+                        }
+                        window.next_frame.retained.records[index].layout = layout;
+                        return ViewPrepaint::Reused(index);
+                    }
+                    // A movable view is built under an unbounded mask, its
+                    // hitboxes clipped to the real one after: it keeps its
+                    // own clips to be moved with. See `crate::fast::moved`.
+                    let movable = self.movable
+                        && !crate::fast::layers::paint::inside_layer(window)
+                        && !window.is_a11y_active();
+                    let outer_mask = window.content_mask();
+                    let hitboxes_start = window.next_frame.hitboxes.len();
+                    let deferred_start = window.next_frame.deferred_draws.len();
+                    if movable {
+                        window.content_mask_stack.push(crate::fast::moved::unbounded());
+                    }
                     let start = note_rendering(window, cx, entity_id);
                     let recording = window.begin_retained(global_id, cx);
                     let mut element =
@@ -1775,6 +1870,17 @@ impl<V: View> ViewElement<V> {
                     let render = recording.rendered(cx);
                     element.layout_as_root(bounds.size.into(), window, cx);
                     element.prepaint_at(bounds.origin, window, cx);
+                    let mut own_hitboxes = None;
+                    if movable {
+                        window.content_mask_stack.pop();
+                        let hitboxes = &mut window.next_frame.hitboxes[hitboxes_start..];
+                        own_hitboxes = Some(hitboxes.to_vec());
+                        for hitbox in hitboxes {
+                            hitbox.content_mask.bounds =
+                                hitbox.content_mask.bounds.intersect(&outer_mask.bounds);
+                        }
+                    }
+                    let deferred = window.next_frame.deferred_draws.len() != deferred_start;
                     // Kept so that the view can be built again on its own
                     // at the node it is laid out at, inside a view drawn
                     // around it from last frame.
@@ -1793,8 +1899,21 @@ impl<V: View> ViewElement<V> {
                         cx,
                     );
                     if let Some(index) = record {
-                        window.next_frame.retained.records[index].render_dependencies =
-                            Some(render);
+                        let scale_factor = window.scale_factor();
+                        let record = &mut window.next_frame.retained.records[index];
+                        record.render_dependencies = Some(render);
+                        if let Some(hitboxes) = own_hitboxes
+                            && record.nested == 0
+                            && !deferred
+                        {
+                            record.moved = Some(Rc::new(crate::fast::moved::MovedRecord {
+                                origin: bounds.origin,
+                                scale_factor,
+                                hitboxes,
+                                operations: Vec::new(),
+                                painted: false,
+                            }));
+                        }
                     }
                     ViewPrepaint::Built { element, record }
                 }
@@ -2037,7 +2156,11 @@ fn paint_entity_view(
         } => {
             let global_id = global_id.expect("a view always has an id");
             let recording = window.begin_retained_paint(Some(*record), global_id, cx);
-            element.paint(window, cx);
+            if window.next_frame.retained.records[*record].moved.is_some() {
+                window.paint_capturing(*record, |window| element.paint(window, cx));
+            } else {
+                element.paint(window, cx);
+            }
             window.finish_retained_paint(recording, cx);
         }
     });

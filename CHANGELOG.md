@@ -29,6 +29,16 @@
   - `DopeSheet::set_key_painter` (`DopeKeyPainter`, `DopeKeyPaint`): custom key shapes;
     `DopeSheet::set_row_painter` (`DopeRowPainter`, `DopeRowPaint`): paint-level per-row
     content behind keys.
+- Paths, fills and areas in `PlotSurface` (#243, `docs/design/blocks/plot-paths.md`).
+  `plot::Primitive::{Polyline, Polygon, Area, Bezier}` in world units mapped by the new
+  `PlotContext::transform()` (a `ViewTransform`), with `PathPoints` (shared `Rc` point lists,
+  pointer-first equality, `PathPoints::sample`), `Stroke` (`hairline`/`trace`/`bold`, theme
+  `StrokeWidth`s, optional `glow`), `Tint` (`Ink::alpha`) and `Baseline::{Value, Bottom, Top,
+  Trace}` (an area between two traces). `PlotSurface` now caches per layer: an unchanged
+  layer replays its paint record (no allocation), a pan moves kept paths without
+  tessellating them, and a changed polyline rebuilds only its changed 1,024-segment chunks.
+  `PlotSurface::paint` (draw a plot from your own canvas) and `PlotSurface::last_stats`
+  (`PlotPaintStats`). Gates: `bench/tests/plot_paths.rs`, `crates/timeline/tests/plot_paths.rs`.
 
 - TracksView host snap targets: `TracksView::set_snap_targets(SnapTargets)` (clip edges,
   markers, the playhead; sorted once, read without allocating per move) with `Snap::targets`
@@ -39,6 +49,14 @@
   the drop (no jump on release), and `TracksView::drag_snapped() -> Option<Snapped>` reports
   the time and source (`Target`, `Grid`, `Bypassed`) that won, for the host's indicator.
   Gated with 300 targets and a 300-clip group (`bench/tests/allocator.rs`).
+- gpui-fast: movable cached views (#242 follow-up). `ViewElement::movable()` (and
+  `guiraffe_layout::Region::movable()`) lets a cached view that only moved by whole device
+  pixels be drawn from a copy of what it drew, translated and clipped to its new mask, instead
+  of rendering it again. `VirtualList` and `VirtualGrid` place their items this way: a scroll
+  renders 0 rows, and a scroll frame at 100k items allocates 98 (was 237). Cached views laid out
+  again as they were now reuse last frame's layout record (no allocation), and a moved view
+  keeps its rebuild handle when it is still valid.
+
 - **Viewport and axis blocks (#245).** `guiraffe_geometry::axis` is the one home of the axis
   maths: `Axis` (now with `scale_px`, `fit_px`, `reveal`, `clamp_to`, `transform`,
   `set_from_transform_x`/`_y`), `ValueAxis`, `LinearAxis`, `LogAxis`, `TaperAxis`, `AxisMap`,
@@ -430,6 +448,15 @@
     `Gestures::default()` now follows the theme's `drag_slop`.
   - `GuiraffeTheme` has a new field, `drag_slop`: struct literals without `..` add it.
   - `TracksEvent` has a new variant, `OverlapEdit` (only under `OverlapPolicy::Allow`).
+- **Plot text is `SharedString`; `plot::paint` takes a transform (#243).** Migrate:
+  `Primitive::Text { text: format!(..) }` -> `text: format!(..).into()` (a `&'static str`
+  label: `.into()`, no allocation); `Markers(Rc<[(f64, String)]>)` -> `Rc<[(f64,
+  SharedString)]>`; `plot::paint(cmds, bounds, theme, bg, window, cx)` -> `plot::paint(cmds,
+  bounds, transform, theme, bg, window, cx)` with `ViewTransform::IDENTITY` for pixel-space
+  primitives or `PlotContext::transform()`. Exhaustive `match`es on `Primitive` need arms for
+  `Polyline`, `Polygon`, `Area` and `Bezier`. Hand-built `PathBuilder` curves, fills and glows
+  in a plot become those primitives (`Stroke::trace(ink).glow(ink.alpha(0.3))`). DopeCurves
+  now strokes its curves at the theme widths (trace 1.5 px, active 2.5 px; were 1.25/2).
 
 - **TracksView moves multi-clip selections across tracks as one edit (a same-row move keeps clip ids; every move clamps at time 0 or the minimum time, keeping offsets); `TransferClip` is now
   `TransferClips`.** Pressing a clip of a multi-selection (with `set_cross_track_drag` on)

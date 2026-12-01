@@ -70,6 +70,22 @@ impl Render for Lists {
     }
 }
 
+/// Asserts the frame drawn from moved copies equals a full redraw.
+fn assert_frame_is_full_redraw(cx: &mut VisualTestContext) {
+    let moved = cx.update(|window, _| format!("{:?}", window.painted_quads()));
+    let full = cx.update(|window, cx| {
+        window.set_view_retention(false);
+        window.refresh();
+        window.draw(cx).clear(cx);
+        let quads = format!("{:?}", window.painted_quads());
+        window.set_view_retention(true);
+        window.refresh();
+        window.draw(cx).clear(cx);
+        quads
+    });
+    assert_eq!(moved, full, "the moved frame is what a full redraw draws");
+}
+
 fn frame(cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
 }
@@ -126,16 +142,7 @@ fn a_scroll_renders_neither_the_host_nor_built_items(cx: &mut TestAppContext) {
         frame(cx);
     }
     assert_eq!(host.get(), host0, "a scroll re-rendered the host");
-    // gpui-fast reuses a cached view only at the bounds it was drawn at, so a
-    // moved item renders again (no new entity, no new build): the cost per
-    // frame is the visible items, never the item count. Zero needs
-    // translate-replay of retained views (KNOWN_ISSUES.md).
-    let per_frame = (item_renders() - items0) / 10;
-    let live = headers.get().items_live + lanes.get().items_live;
-    assert!(
-        per_frame <= live,
-        "{per_frame} item renders a frame for {live} live items"
-    );
+    assert_eq!(item_renders(), items0, "a scroll re-rendered built rows");
     assert_eq!(
         headers.get().items_built,
         built0,
@@ -167,6 +174,12 @@ fn a_scroll_renders_neither_the_host_nor_built_items(cx: &mut TestAppContext) {
     assert!((headers.get().items_built - built) as usize <= visible + 4);
     assert!(headers.get().items_live <= visible + 4);
     assert_eq!(host.get(), host0);
+
+    // A small scroll again: rows drawn from their copies draw what a full
+    // redraw draws.
+    cx.update(|_, cx| sync.scroll_by(0.0, -3.0, gpui_kit_source(), cx));
+    frame(cx);
+    assert_frame_is_full_redraw(cx);
 }
 
 fn gpui_kit_source() -> guiraffe_layout::ScrollSource {

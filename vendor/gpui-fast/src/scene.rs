@@ -56,6 +56,8 @@ pub struct Scene {
     pub(crate) fast_slots: crate::fast::scene::SceneSlots,
     pub(crate) fast_rounded_clip: crate::fast::rounded_clip::SceneClips,
     pub layers: crate::fast::layers::scene::SceneLayers,
+    /// What a movable cached view being painted draws. See [`crate::fast::moved`].
+    pub(crate) capture: Option<Box<crate::fast::moved::Capture>>,
 }
 
 #[expect(missing_docs)]
@@ -81,7 +83,11 @@ impl Scene {
         self.paint_operations.len()
     }
 
-    pub fn push_layer(&mut self, bounds: Bounds<ScaledPixels>) {
+    pub fn push_layer(&mut self, mut bounds: Bounds<ScaledPixels>) {
+        if let Some(capture) = &mut self.capture {
+            capture.operations.push(PaintOperation::StartLayer(bounds));
+            bounds = bounds.intersect(&capture.clip);
+        }
         let order = self.primitive_bounds.insert(bounds);
         self.layer_stack.push(order);
         self.paint_operations
@@ -89,12 +95,21 @@ impl Scene {
     }
 
     pub fn pop_layer(&mut self) {
+        if let Some(capture) = &mut self.capture {
+            capture.operations.push(PaintOperation::EndLayer);
+        }
         self.layer_stack.pop();
         self.paint_operations.push(PaintOperation::EndLayer);
     }
 
     pub fn insert_primitive(&mut self, primitive: impl Into<Primitive>) {
         let mut primitive = primitive.into();
+        if let Some(capture) = &mut self.capture {
+            capture
+                .operations
+                .push(PaintOperation::Primitive(primitive.clone()));
+            crate::fast::moved::clip(&mut primitive, &capture.clip);
+        }
         let clipped_bounds = primitive
             .bounds()
             .intersect(&primitive.content_mask().bounds);
@@ -148,6 +163,9 @@ impl Scene {
     }
 
     pub fn replay(&mut self, range: Range<usize>, prev_scene: &Scene) {
+        // Last frame's primitives are clipped to the masks they were drawn
+        // under: a movable view painting them cannot keep its own clips.
+        self.taint_capture();
         crate::fast::layers::paint::replay_layers(self, range.clone(), prev_scene);
         for operation in &prev_scene.paint_operations[range] {
             match operation {

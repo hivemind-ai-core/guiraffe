@@ -4616,6 +4616,20 @@ impl Window {
     }
 
     pub(crate) fn reuse_paint(&mut self, range: Range<PaintIndex>) {
+        self.reuse_paint_from(range, None);
+    }
+
+    /// Draws last frame's paint `range` again; with `moved`, the scene comes
+    /// from a movable view's moved copy and debug bounds are moved with it.
+    /// See [`crate::fast::moved`].
+    pub(crate) fn reuse_paint_from(
+        &mut self,
+        range: Range<PaintIndex>,
+        moved: Option<(
+            std::rc::Rc<crate::fast::moved::MovedRecord>,
+            (Point<Pixels>, Point<ScaledPixels>),
+        )>,
+    ) {
         crate::fast::retained::reuse_paint_records(self, &range);
         crate::fast::composition::reuse_starts(self, &range);
         // Cached elements still exist in the frame even when their paint methods don't run.
@@ -4623,8 +4637,11 @@ impl Window {
         for (selector, bounds) in &self.rendered_frame.debug_bounds_records
             [range.start.debug_bounds_index..range.end.debug_bounds_index]
         {
-            self.next_frame
-                .record_debug_bounds(selector.clone(), *bounds);
+            let mut bounds = *bounds;
+            if let Some((_, (by, _))) = &moved {
+                bounds.origin += *by;
+            }
+            self.next_frame.record_debug_bounds(selector.clone(), bounds);
         }
         self.next_frame.cursor_styles.extend(
             self.rendered_frame.cursor_styles
@@ -4657,6 +4674,10 @@ impl Window {
 
         self.text_system
             .reuse_layouts(range.start.line_layout_index..range.end.line_layout_index);
+        if let Some((moved, (_, from_copy))) = moved {
+            self.paint_moved(&moved, from_copy);
+            return;
+        }
         let scene = &mut self.next_frame.scene;
         let previous = &self.rendered_frame.scene;
         let operations = range.start.scene_index..range.end.scene_index;
