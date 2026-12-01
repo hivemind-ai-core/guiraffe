@@ -2,18 +2,18 @@
 //! optional peak-hold line, repainted per block without rebuilding its plot.
 //!
 //! The host does the FFT and writes one frame of linear magnitude bins (DC to Nyquist, so bin
-//! `k` sits at `k · nyquist / (bins − 1)`) into a mono [`SampleBuffer`] with
-//! [`SampleBuffer::replace`], then publishes. Only the trace view repaints; the grid and its
+//! `k` sits at `k · nyquist / (bins − 1)`) into a [`LiveRing`] with [`LiveRing::replace`],
+//! from any one producer thread; GUIraffe's live publisher repaints the trace once per frame
+//! in which it changed. Only the trace view repaints; the grid and its
 //! labels (a [`PlotSurface`] with a [`SpectrumGrid`] layer) are not rebuilt. Bins are folded into
 //! pixel columns by fractional-octave averaging ([`column_spans`], [`fold_columns`]), so the
 //! dense top octaves do not alias and the sparse bottom ones interpolate.
 //!
 //! ```ignore
-//! let bins = SampleBuffer::new(1, 1025);
+//! let bins = LiveRing::new(1025, cx);
 //! let spectrum = Spectrum::new(&bins, SpectrumOptions::default().sample_rate(48_000.0), cx);
-//! // every analysis frame:
+//! // every analysis frame, on the analyser thread:
 //! bins.replace(&magnitudes);
-//! bins.publish(cx);
 //! ```
 //!
 //! A click resets the held peaks, as does the `reset_peaks` bus action once the spectrum is
@@ -23,7 +23,7 @@
 use crate::{
     Axis,
     plot::{Ink, Layer, PlotContext, PlotSurface, Primitive},
-    signal::{SampleBuffer, line_runs},
+    signal::line_runs,
 };
 use gpui_kit::{
     App, AppContext, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
@@ -31,6 +31,7 @@ use gpui_kit::{
     point, prelude::FluentBuilder, px, size,
 };
 use guiraffe_components::mapping::{Unit, ValueMap, ValueMapping as _};
+use guiraffe_core::live::{LivePublisher, LiveRing};
 use guiraffe_core::{
     FillPaint, GuiraffeTheme, Size, SurfaceKind,
     protocol::{
@@ -584,7 +585,7 @@ struct SpanKey {
 }
 
 /// A spectrum's state and working storage, reused frame to frame: each bin's level, smoothed
-/// level and held peak, and the per-column fold. Allocates only when the buffer or the width
+/// level and held peak, and the per-column fold. Allocates only when the bin count or the width
 /// grows.
 #[derive(Debug, Default)]
 pub struct SpectrumState {
@@ -594,7 +595,7 @@ pub struct SpectrumState {
     peaks: Vec<f32>,
     held: Vec<f32>,
     bins: usize,
-    version: Option<u64>,
+    version: Option<(u64, usize)>,
     spans: Vec<BinSpan>,
     key: Option<SpanKey>,
     level_columns: Vec<f32>,
@@ -609,11 +610,30 @@ impl SpectrumState {
         Self::default()
     }
 
-    /// Take the buffer's bins when they changed, then move the smoothing and the peaks on by
+    /// Take the ring's bins when they changed, then move the smoothing and the peaks on by
     /// `dt` seconds. Returns whether anything is still moving (the caller keeps animating).
-    pub fn advance(&mut self, buffer: &SampleBuffer, options: &SpectrumOptions, dt: f32) -> bool {
+    pub fn advance(&mut self, bins: &LiveRing<f32>, options: &SpectrumOptions, dt: f32) -> bool {
+        let capacity = bins.capacity();
+        self.advance_with(
+            capacity,
+            (bins.written(), bins.len()),
+            |out| bins.latest_into(capacity, out),
+            options,
+            dt,
+        )
+    }
+
+    /// [`SpectrumState::advance`] over any source: `version` changes whenever the bins do,
+    /// and `read(out)` fills `out` with up to `capacity` bins, DC first.
+    pub fn advance_with(
+        &mut self,
+        capacity: usize,
+        version: (u64, usize),
+        read: impl FnOnce(&mut Vec<f32>),
+        options: &SpectrumOptions,
+        dt: f32,
+    ) -> bool {
         let floor = options.floor_db;
-        let capacity = buffer.capacity();
         if self.raw.len() != capacity {
             self.raw.resize(capacity, 0.0);
             for v in [&mut self.levels, &mut self.smoothed, &mut self.peaks] {
@@ -624,9 +644,11 @@ impl SpectrumState {
             self.held.resize(capacity, 0.0);
             self.version = None;
         }
-        if self.version != Some(buffer.version()) {
-            self.version = Some(buffer.version());
-            self.bins = buffer.copy_latest(0, &mut self.raw);
+        if self.version != Some(version) {
+            self.version = Some(version);
+            read(&mut self.raw);
+            self.bins = self.raw.len().min(capacity);
+            self.raw.resize(capacity, 0.0);
             for (i, (level, raw)) in self.levels.iter_mut().zip(&self.raw).enumerate() {
                 *level = if i < self.bins {
                     magnitude_db(*raw, floor)
@@ -741,18 +763,18 @@ impl SpectrumState {
 }
 
 /// The level line as a plain [`Layer`], for a host composing its own [`PlotSurface`]: reads the
-/// buffer at prepaint and draws the folded bins unsmoothed (smoothing and peak hold carry state
+/// bins at prepaint and draws the folded bins unsmoothed (smoothing and peak hold carry state
 /// across frames; [`Spectrum`] does both and repaints the trace alone).
 pub struct SpectrumLayer {
-    buffer: SampleBuffer,
+    bins: LiveRing<f32>,
     options: SpectrumOptions,
     state: RefCell<SpectrumState>,
 }
 
 impl SpectrumLayer {
-    pub fn new(buffer: &SampleBuffer, options: SpectrumOptions) -> Self {
+    pub fn new(bins: &LiveRing<f32>, options: SpectrumOptions) -> Self {
         Self {
-            buffer: buffer.clone(),
+            bins: bins.clone(),
             options: options
                 .sanitized()
                 .smoothing(Smoothing::NONE)
@@ -767,7 +789,7 @@ impl Layer for SpectrumLayer {
         let Ok(mut state) = self.state.try_borrow_mut() else {
             return;
         };
-        state.advance(&self.buffer, &self.options, 0.0);
+        state.advance(&self.bins, &self.options, 0.0);
         let height = p.height as f32;
         let (levels, _) = state.fold(&self.options, p.x.width.max(0.) as usize);
         let ink = self.options.ink;
@@ -811,7 +833,7 @@ struct TraceShared {
 
 /// The trace: the only part of a spectrum that renders per frame.
 struct SpectrumTrace {
-    buffer: SampleBuffer,
+    bins: LiveRing<f32>,
     shared: Rc<TraceShared>,
     state: Rc<RefCell<SpectrumState>>,
     last: Option<Instant>,
@@ -827,6 +849,7 @@ const MAX_STEP: f32 = 0.25;
 
 impl Render for SpectrumTrace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        LivePublisher::ensure_attached(window, cx);
         let shared = self.shared.clone();
         shared.renders.set(shared.renders.get() + 1);
         let options = shared.options.get();
@@ -847,7 +870,7 @@ impl Render for SpectrumTrace {
         let moving = self
             .state
             .try_borrow_mut()
-            .is_ok_and(|mut state| state.advance(&self.buffer, &options, dt));
+            .is_ok_and(|mut state| state.advance(&self.bins, &options, dt));
         if moving && !reduce {
             window.request_animation_frame();
         }
@@ -895,11 +918,11 @@ impl Render for SpectrumTrace {
     }
 }
 
-/// A spectrum analyser display fed through a shared [`SampleBuffer`] of magnitude bins.
-/// Renders once; its trace repaints per [`SampleBuffer::publish`] and while smoothing or peaks
-/// are still moving. Fills its parent.
+/// A spectrum analyser display over a [`LiveRing`] of magnitude bins. Renders once; its trace
+/// repaints alone, once per frame in which the bins changed and while smoothing or peaks are
+/// still moving. Fills its parent.
 pub struct Spectrum {
-    buffer: SampleBuffer,
+    bins: LiveRing<f32>,
     shared: Rc<TraceShared>,
     state: Rc<RefCell<SpectrumState>>,
     trace: Entity<SpectrumTrace>,
@@ -909,7 +932,9 @@ pub struct Spectrum {
 impl EventEmitter<SpectrumEvent> for Spectrum {}
 
 impl Spectrum {
-    pub fn new(buffer: &SampleBuffer, options: SpectrumOptions, cx: &mut App) -> Entity<Self> {
+    /// A spectrum over `bins` (one frame of magnitudes, DC to Nyquist, written with
+    /// [`LiveRing::replace`]; give it a capacity of the bin count).
+    pub fn new(bins: &LiveRing<f32>, options: SpectrumOptions, cx: &mut App) -> Entity<Self> {
         cx.new(|cx| {
             let shared = Rc::new(TraceShared {
                 options: Cell::new(options.sanitized()),
@@ -917,15 +942,19 @@ impl Spectrum {
             });
             let state = Rc::new(RefCell::new(SpectrumState::new()));
             let trace = cx.new(|_| SpectrumTrace {
-                buffer: buffer.clone(),
+                bins: bins.clone(),
                 shared: shared.clone(),
                 state: state.clone(),
                 last: None,
                 colors: None,
             });
-            buffer.watch(&trace, cx);
+            let trace_id = trace.entity_id();
+            bins.watch(trace_id, cx);
+            let ring = bins.clone();
+            gpui_kit::App::observe_release(cx, &trace, move |_, cx| ring.unwatch(trace_id, cx))
+                .detach();
             Self {
-                buffer: buffer.clone(),
+                bins: bins.clone(),
                 shared,
                 state,
                 trace,
@@ -934,8 +963,9 @@ impl Spectrum {
         })
     }
 
-    pub fn buffer(&self) -> &SampleBuffer {
-        &self.buffer
+    /// The bins' ring.
+    pub fn bins(&self) -> &LiveRing<f32> {
+        &self.bins
     }
 
     pub fn options(&self) -> SpectrumOptions {
@@ -948,7 +978,7 @@ impl Spectrum {
         Some(read(state.smoothed(), state.peaks()))
     }
 
-    /// The trace view's id: what [`SampleBuffer::publish`] notifies.
+    /// The trace view's id: the view the bins repaint.
     pub fn trace_id(&self) -> EntityId {
         self.trace.entity_id()
     }
@@ -1251,26 +1281,41 @@ mod tests {
 
     #[test]
     fn a_frame_lifts_its_bins_and_silence_decays_to_the_floor() {
-        let bins = SampleBuffer::new(1, 5);
-        let options = SpectrumOptions::default();
+        // A ring of 5 bins, written with `replace`: the bins and a version.
+        let mut version = 0u64;
+        let mut bins = (version, [0.0f32; 5]);
+        let mut replace = |bins: &mut (u64, [f32; 5]), frame: [f32; 5]| {
+            version += 1;
+            *bins = (version, frame);
+        };
+        let advance = |state: &mut SpectrumState, bins: &(u64, [f32; 5]), dt: f32| {
+            let frame = bins.1;
+            state.advance_with(
+                5,
+                (bins.0, 5),
+                |out| {
+                    out.clear();
+                    out.extend_from_slice(&frame)
+                },
+                &SpectrumOptions::default(),
+                dt,
+            )
+        };
         let mut state = SpectrumState::new();
-        bins.replace(&[1.0, 0.1, 0.0, 0.0, 0.0]);
-        state.advance(&bins, &options, 0.0);
+        replace(&mut bins, [1.0, 0.1, 0.0, 0.0, 0.0]);
+        advance(&mut state, &bins, 0.0);
         assert_eq!(state.bins(), 5);
         assert_eq!(state.smoothed()[0], 0.0, "instant attack");
         assert_eq!(state.smoothed()[1], -20.0);
         assert_eq!(state.smoothed()[2], -90.0);
-        bins.replace(&[0.0; 5]);
-        assert!(state.advance(&bins, &options, 0.1), "still falling");
+        replace(&mut bins, [0.0; 5]);
+        assert!(advance(&mut state, &bins, 0.1), "still falling");
         assert!(state.smoothed()[0] < 0.0 && state.smoothed()[0] > -90.0);
         assert_eq!(state.peaks()[0], 0.0, "held");
         for _ in 0..200 {
-            state.advance(&bins, &options, 0.05);
+            advance(&mut state, &bins, 0.05);
         }
-        assert!(
-            !state.advance(&bins, &options, 0.05),
-            "at rest on the floor"
-        );
+        assert!(!advance(&mut state, &bins, 0.05), "at rest on the floor");
         assert!(
             state
                 .smoothed()
@@ -1278,10 +1323,10 @@ mod tests {
                 .all(|db| (*db + 90.0).abs() <= SETTLED_DB)
         );
         // Peaks reset to the level.
-        bins.replace(&[1.0, 0.0, 0.0, 0.0, 0.0]);
-        state.advance(&bins, &options, 0.0);
-        bins.replace(&[0.0; 5]);
-        state.advance(&bins, &options, 0.0);
+        replace(&mut bins, [1.0, 0.0, 0.0, 0.0, 0.0]);
+        advance(&mut state, &bins, 0.0);
+        replace(&mut bins, [0.0; 5]);
+        advance(&mut state, &bins, 0.0);
         assert!(state.reset_peaks());
         assert_eq!(state.peaks()[0], -90.0);
         assert!(!state.reset_peaks());

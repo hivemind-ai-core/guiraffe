@@ -5,7 +5,8 @@ use gpui_kit::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, px,
 };
-use guiraffe_components::{Level, MeterBank, MeterKey, MeterOptions};
+use guiraffe_components::{Level, MeterBank, MeterKey, MeterLevels, MeterOptions};
+use guiraffe_core::live::LivePublisher;
 use guiraffe_layout::region;
 use guiraffe_test::render::RenderCounter;
 
@@ -68,13 +69,14 @@ fn resizing_a_bank_in_place_keeps_the_survivors_state_and_draws_the_bank_alone(
 
     // Track 1005 clips; track 1010 peaks at -6 dB.
     vcx.update(|_, cx| {
-        let bank = bank.read(cx);
-        let clip = bank.feed(1005).expect("1005");
-        clip.set_stereo(Level::new(3., 0.), Level::new(3., 0.));
-        let peak = bank.feed(1010).expect("1010");
-        peak.set_stereo(Level::new(-6., -12.), Level::new(-6., -12.));
-        clip.publish(cx);
-        peak.publish(cx);
+        let clip = bank.read(cx).level_cell(1005).expect("1005");
+        clip.store(MeterLevels::stereo(Level::new(3., 0.), Level::new(3., 0.)));
+        let peak = bank.read(cx).level_cell(1010).expect("1010");
+        peak.store(MeterLevels::stereo(
+            Level::new(-6., -12.),
+            Level::new(-6., -12.),
+        ));
+        LivePublisher::publish(cx);
     });
     vcx.run_until_parked();
     let survivors = [1005, 1010, 1031];
@@ -86,7 +88,7 @@ fn resizing_a_bank_in_place_keeps_the_survivors_state_and_draws_the_bank_alone(
     };
     let before = state(vcx);
     assert!(before[0].0, "1005 latched its clip");
-    let feed_1010 = vcx.update(|_, cx| bank.read(cx).feed(1010).expect("1010"));
+    let feed_1010 = vcx.update(|_, cx| bank.read(cx).level_cell(1010).expect("1010"));
 
     let host = renders.get();
     let siblings = sibling_renders.get();
@@ -110,14 +112,17 @@ fn resizing_a_bank_in_place_keeps_the_survivors_state_and_draws_the_bank_alone(
         assert_eq!(state(vcx), before, "survivors keep peak hold and clip");
     }
     assert!(
-        vcx.update(|_, cx| bank.read(cx).feed(1040)).is_none(),
+        vcx.update(|_, cx| bank.read(cx).level_cell(1040)).is_none(),
         "1040 is gone"
     );
 
     // A feed taken before the resizes still drives its meter.
     vcx.update(|_, cx| {
-        feed_1010.set_stereo(Level::new(-1., -3.), Level::new(-1., -3.));
-        feed_1010.publish(cx);
+        feed_1010.store(MeterLevels::stereo(
+            Level::new(-1., -3.),
+            Level::new(-1., -3.),
+        ));
+        LivePublisher::publish(cx);
     });
     vcx.run_until_parked();
     let after = vcx.update(|_, cx| bank.read(cx).channel_states(1010));

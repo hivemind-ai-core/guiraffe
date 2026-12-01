@@ -29,7 +29,8 @@
 //! arcs ([`ModArc`]) drawn as rings round a knob and lanes beside a slider's track (with
 //! [`ValueStyle::show_mod_arcs`]). Alt- or Control-drag on an arc emits
 //! [`ValueEvent::ModDepth`], a right-click [`ValueEvent::ModContext`]. A live
-//! (post-modulation) marker repaints alone through a [`LiveFeed`].
+//! (post-modulation) marker repaints alone, read from a [`LiveCell`] written from any thread
+//! ([`ValueControl::live_cell`]).
 
 use super::{Identified, Identity, action, build, enabled, mount, num_payload, route};
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
@@ -43,13 +44,15 @@ use gpui_kit::{
     Focusable, Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, Role, ScrollDelta,
     ScrollEvent, SharedString, StatefulInteractiveElement, Styled, Subscription, WeakEntity,
-    Window, canvas, div, px,
+    Window, div, px,
 };
+use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome, Source,
     names,
 };
 use guiraffe_core::widget_value::Value;
+use guiraffe_layout::{PaintView, Painter, paint_view};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -311,7 +314,7 @@ pub struct ValueControl {
     ink: Option<Hsla>,
     hovered: Option<usize>,
     mod_drag: Option<ModDrag>,
-    live: Option<LiveFeed>,
+    live: Option<LiveMarker>,
     /// Where the dial or track last painted, for an absolute press.
     bounds: BoundsCell,
     /// A field's typed entry; `None` until it first opens in a control built without a
@@ -322,76 +325,53 @@ pub struct ValueControl {
     _subscription: Option<Subscription>,
 }
 
-/// The host's handle for a control's live-value marker: set the effective value and
-/// publish, and only the marker repaints (no control or parent render). Get it with
-/// [`ValueControl::live_feed`].
-#[derive(Clone)]
-pub struct LiveFeed {
-    travel: Rc<Cell<Option<f64>>>,
-    map: Rc<dyn ValueMapping>,
-    view: gpui_kit::EntityId,
-    marker: Entity<LiveMarker>,
-}
-
-impl LiveFeed {
-    /// Set the live value in parameter units (`None` hides the marker).
-    pub fn set(&self, value: Option<f64>) {
-        self.travel.set(
-            value
-                .filter(|v| v.is_finite())
-                .map(|v| self.map.to_normal(v)),
-        );
-    }
-    /// The marker's travel now.
-    pub fn travel(&self) -> Option<f64> {
-        self.travel.get()
-    }
-    /// Repaint the marker, and only the marker.
-    pub fn publish(&self, cx: &mut App) {
-        cx.notify(self.view);
-    }
-}
-
-/// The live marker view: one dot on the dial's value arc or the slider's track.
+/// A control's live-value marker: the cell the engine writes and the render-only view that
+/// paints it.
 struct LiveMarker {
-    travel: Rc<Cell<Option<f64>>>,
+    cell: LiveCell<Option<f64>>,
+    view: Entity<PaintView<MarkerPainter>>,
+}
+
+/// Paints the live marker: one dot on the dial's value arc or the slider's track, at the
+/// cell's value through the control's mapping.
+struct MarkerPainter {
+    cell: LiveCell<Option<f64>>,
+    map: Rc<dyn ValueMapping>,
     look: ValueLook,
     vertical: bool,
     diameter: f32,
 }
 
-impl Render for LiveMarker {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let travel = self.travel.get();
+impl Painter for MarkerPainter {
+    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        LivePublisher::ensure_attached(window, cx);
+        let Some(t) = live_travel(&*self.map, self.cell.get()) else {
+            return;
+        };
         let s = surfaces(cx);
         let (dot, halo) = (hsla(s.text), hsla(s.body));
-        let (look, vertical, diameter) = (self.look, self.vertical, self.diameter);
-        let marker = canvas(
-            |_, _, _| (),
-            move |bounds, _, window, _| {
-                let Some(t) = travel else { return };
-                let (at, r) = match look {
-                    ValueLook::Knob => dial::live_dot(bounds, diameter, t),
-                    _ => {
-                        let length = f32::from(if vertical {
-                            bounds.size.height
-                        } else {
-                            bounds.size.width
-                        });
-                        (
-                            TrackGeometry::new(length, vertical).point_at(bounds, t),
-                            track::TRACK / 2.0,
-                        )
-                    }
-                };
-                track::paint_dot(at, r, dot, halo, window);
-            },
-        );
-        match look {
-            ValueLook::Knob => marker.size(px(diameter)),
-            _ => marker.size_full(),
-        }
+        let (at, r) = match self.look {
+            ValueLook::Knob => dial::live_dot(bounds, self.diameter, t),
+            _ => {
+                let length = f32::from(if self.vertical {
+                    bounds.size.height
+                } else {
+                    bounds.size.width
+                });
+                (
+                    TrackGeometry::new(length, self.vertical).point_at(bounds, t),
+                    track::TRACK / 2.0,
+                )
+            }
+        };
+        track::paint_dot(at, r, dot, halo, window);
     }
+}
+
+/// The marker's travel for a live value in parameter units: hidden for `None` or a
+/// non-finite value. Pure.
+fn live_travel(map: &dyn ValueMapping, value: Option<f64>) -> Option<f64> {
+    value.filter(|v| v.is_finite()).map(|v| map.to_normal(v))
 }
 
 impl Identified for ValueControl {
@@ -439,14 +419,18 @@ impl ValueControl {
                 self.editing = false;
             }
             // The marker's geometry follows the look.
-            if let Some(feed) = &self.live {
+            if let Some(live) = &self.live {
                 let (look, vertical, diameter) =
                     (style.look, style.is_vertical(), style.diameter());
-                feed.marker.update(cx, |m, cx| {
-                    m.look = look;
-                    m.vertical = vertical;
-                    m.diameter = diameter;
-                    cx.notify();
+                live.view.update(cx, |v, cx| {
+                    v.update(
+                        |m| {
+                            m.look = look;
+                            m.vertical = vertical;
+                            m.diameter = diameter;
+                        },
+                        cx,
+                    )
                 });
             }
             cx.notify();
@@ -515,40 +499,46 @@ impl ValueControl {
             cx.notify();
         }
     }
-    /// The live-value marker's feed, made on first use. Writes through it repaint only the
-    /// marker. Needs no window. A field has no marker; its feed is inert.
-    pub fn live_feed(&mut self, cx: &mut Context<Self>) -> LiveFeed {
-        if let Some(feed) = &self.live {
-            return feed.clone();
+    /// The live (post-modulation) value's cell, in parameter units (`None` hides the
+    /// marker), made on first use. Write it from any thread, the audio callback included;
+    /// the marker repaints alone, once per frame in which it changed (no control or parent
+    /// render). Needs no window. A field has no marker.
+    pub fn live_cell(&mut self, cx: &mut Context<Self>) -> LiveCell<Option<f64>> {
+        if let Some(live) = &self.live {
+            return live.cell.clone();
         }
-        let travel = Rc::new(Cell::new(None));
+        let cell = LiveCell::new(None, cx);
         let style = self.style;
-        let marker = cx.new(|_| LiveMarker {
-            travel: travel.clone(),
-            look: style.look,
-            vertical: style.is_vertical(),
-            diameter: style.diameter(),
+        let view = PaintView::new(
+            MarkerPainter {
+                cell: cell.clone(),
+                map: self.map.clone(),
+                look: style.look,
+                vertical: style.is_vertical(),
+                diameter: style.diameter(),
+            },
+            cx,
+        );
+        cell.watch(view.entity_id(), cx);
+        self.live = Some(LiveMarker {
+            cell: cell.clone(),
+            view,
         });
-        let feed = LiveFeed {
-            travel,
-            map: self.map.clone(),
-            view: marker.entity_id(),
-            marker,
-        };
-        self.live = Some(feed.clone());
         cx.notify();
-        feed
+        cell
+    }
+    /// The marker's travel now (`None`: hidden).
+    pub fn live_travel(&self) -> Option<f64> {
+        let live = self.live.as_ref()?;
+        live_travel(&*self.map, live.cell.get())
     }
     /// Host write: the live (post-modulation) value in parameter units, `None` to hide the
-    /// marker. Repaints only the marker; for per-frame telemetry keep the
-    /// [`ValueControl::live_feed`] and call `set` + `publish`. Needs no window.
+    /// marker. The same as writing [`ValueControl::live_cell`]. Needs no window.
     pub fn set_live(&mut self, value: Option<f64>, cx: &mut Context<Self>) {
         if self.live.is_none() && value.is_none() {
             return;
         }
-        let feed = self.live_feed(cx);
-        feed.set(value);
-        feed.publish(cx);
+        self.live_cell(cx).set(value);
     }
     pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
         if disabled != self.disabled {
@@ -973,7 +963,8 @@ impl Render for ValueControl {
             hovered: self.hovered,
             control: this.clone(),
         });
-        let live = self.live.as_ref().map(|l| l.marker.clone());
+        let live = self.live.as_ref().map(|l| l.view.clone());
+        let marker_diameter = self.style.diameter();
         let arc_tip = self
             .hovered
             .and_then(|i| self.arcs.as_ref()?.get(i)?.tooltip.clone());
@@ -1013,7 +1004,12 @@ impl Render for ValueControl {
         };
         let body = body
             .when_some(live, |el, live| {
-                el.child(div().absolute().top_0().left_0().size_full().child(live))
+                let marker = paint_view(&live);
+                let marker = match look {
+                    ValueLook::Knob => marker.size(px(marker_diameter)),
+                    _ => marker.size_full(),
+                };
+                el.child(div().absolute().top_0().left_0().size_full().child(marker))
             })
             .when_some(arc_tip, |el, tip| {
                 el.child(floating("knob-arc-tip", tip, cx))

@@ -70,6 +70,23 @@
   (idle poll, or `LiveWaker::wake` from non-real-time threads). `LivePublisher::publish(cx)` for
   tests and manual hosts. Readers in `guiraffe_layout`: `live_view(&cell, paint, cx)` and
   `pulse_view(&pulse, paint, cx)` (`PaintView`s). Gated by `bench/tests/workstation.rs`.
+- **`LevelBar`, the general progress or level bar (#253)**, `guiraffe_components::level_bar`.
+  `LevelBarOptions` (orientation, `min..max` range, `from_end` fill, colour stops `LevelZone`,
+  `color`, `value_alpha`, `secondary_inset`, `marker_px`, `latch_px`, `well`, `track_alpha`,
+  `ticks`, `thickness`, `length`, `fill`; `sized(el)` sizes an element as the bar) and
+  `LevelReading { value, secondary, marker, latched }` (a two-word `LiveValue`). Two forms:
+  `paint_level_bar(bounds, &options, &LevelColors, reading, window)` paints one bar (no
+  allocation; composites call it), and `LevelBar::new(&LiveCell<LevelReading>, options, cx)` is a
+  render-only `PaintView` painter that repaints alone when the cell is written from any thread.
+  `LevelScale` is the general tick-label column (`scale_marks`, `scale_label`, `ScaleMark`,
+  `ScaleSide`). A meter is now a composition of these bars (see Changed).
+- Live values: `LiveRing::{len, is_empty, clear, replace}` (a producer replaces a frame of bins
+  or a wavetable in place), `LiveCell::watchers` and `LiveRing::watchers` (diagnostics), and
+  `LivePublisher::{ensure_attached, is_attached}`. GUIraffe's live readers (`live_view`,
+  `pulse_view`, `LevelBar`, `MeterBank`, the value and XY live markers, the step grid's
+  playhead, `Scope`, `Spectrum`, `Wavetable`) attach the publisher to their window when they
+  first paint, so an app never calls `LivePublisher::attach` itself. When the attached window
+  closes, the publisher detaches and the next reader to paint attaches it to its own window.
 - gpui-fast: `Window::observe_frames(f) -> Subscription` (an allocation-free hook at the start of
   each delivered frame, returning `FrameDemand::{Continue, Idle}`), `Window::request_frames`,
   `Window::frames_requested`, `Window::run_frame_observers`.
@@ -355,6 +372,53 @@
   `takes_selected_color`); semantic variants keep their colour. Unset, nothing changes.
 
 ### Changed
+
+- **One live mechanism: the five feed types are rebuilt on `LiveCell`/`LiveRing` (#244, #253).**
+  `MeterFeed`, `LiveFeed`, `XyLiveFeed`, `StepPlayheadFeed` and `SampleBuffer` are removed. Every
+  live value is now a `guiraffe_core::live` source written from any thread (atomics only; the
+  audio callback may write it) and published by GUIraffe once per display frame, repainting only
+  the views that read it. Nobody calls `publish` any more; the publisher attaches itself (see
+  Added). Migration (Passage: `ui/level_meters.rs`, `ui/theme.rs`,
+  `ui/chain/wavetable_view.rs`, `ui/compose/drum_editor.rs`):
+  - Meters: `bank.feed(key)` -> `bank.level_cell(key)` (`LiveCell<MeterLevels>`);
+    `MeterBank::feeds(&view, cx)` -> `MeterBank::level_cells(&view, cx)`;
+    `feed.set_stereo(l, r); feed.publish(cx)` -> `cell.store(MeterLevels::stereo(l, r))`;
+    `feed.set(0, l)` -> `cell.store(MeterLevels::mono(l))`; `feed.set_gain_reduction(db)` ->
+    `cell.store(MeterLevels::gain_reduction(db))` (or set `gain_reduction` on the same
+    `MeterLevels`); `feed.set_lufs(v, cx)` -> `bank.lufs_cell(key)?.set(v)`. Write with `store`
+    (every write is fresh input to the ballistics, even an equal level; `set` skips equal
+    values, so a steady level written with `set` decays). `MeterFeed` -> `LiveCell<MeterLevels>`.
+  - Meters are a composition of general level bars: `MeterZone` -> `LevelZone` (field
+    `below_db` -> `below`); `MeterScale` -> `LevelScale` (and `MeterBank::scale` returns
+    `Entity<LevelScale>`; its debug selector is `level-scale`); `meter_well(theme, &options)` ->
+    `level_well(theme, &options.level_bar())`; `zone_color` and `METER_INK_CONTRAST` move to
+    `guiraffe_components::level_bar` (`zone_color`, `LEVEL_INK_CONTRAST`); `ScaleMark::db` ->
+    `ScaleMark::value`; `scale_marks` takes `&LevelBarOptions` (`&options.level_bar()`).
+    `MeterOptions::level_bar()` gives the bar options a meter channel is drawn with;
+    `MeterBank::level_bar()` returns them. Ballistics (`Ballistics`, `ChannelState`) and the
+    LUFS readout stay in the meter layer above the bar.
+  - Value controls: `control.live_feed(cx)` -> `control.live_cell(cx)`
+    (`LiveCell<Option<f64>>` in parameter units; `None` hides the marker);
+    `feed.set(v); feed.publish(cx)` -> `cell.set(v)`; `feed.travel()` ->
+    `control.live_travel()`. `set_live` is unchanged.
+  - XY pads: `pad.live_feed(cx)` -> `pad.live_cell(cx)` (`LiveCell<Option<[f64; 2]>>` in value
+    units); `feed.set(Some((x, y)))` -> `cell.set(Some([x, y]))`; `feed.travel()` /
+    `feed.trail()` / `feed.clear_trail()` -> `pad.live_travel(cx)` / `pad.live_trail(cx)` /
+    `pad.clear_live_trail(cx)` (the trail is the positions painted, one per frame).
+  - Step grid (`guiraffe_app_widgets`): `grid.playhead()` returns `LiveCell<Option<usize>>`;
+    `feed.set(c); feed.publish(cx)` -> `grid.read(cx).playhead().set(c)` (keep the cell).
+  - Signals: `SampleBuffer` -> one `LiveRing<f32>` per channel. `SampleBuffer::new(ch, cap)` ->
+    `LiveRing::new(cap, cx)` per channel; `push_interleaved(block)` -> `push_slice(lane)` on
+    each channel's ring (de-interleave); `replace(bins)` -> `ring.replace(&bins)`; `clear()` ->
+    `ring.clear()`; `len()` / `capacity()` / `version()` -> `len()` / `capacity()` /
+    `written()`; `copy_latest(ch, out)` -> `ring.latest_into(n, &mut vec)`; `watch(&view, cx)`
+    -> `ring.watch(view.entity_id(), cx)`; `publish(cx)` -> nothing. `Scope::new(&buffer, ..)` ->
+    `Scope::new(&[left, right], ..)` (`Scope::buffer` -> `Scope::channels`);
+    `Spectrum::new(&bins_ring, ..)` (`Spectrum::buffer` -> `Spectrum::bins`);
+    `Wavetable::new(&table_ring, ..)` (`Wavetable::buffer` -> `Wavetable::table`);
+    `ScopeLayer::new(&[ring], ..)`, `SpectrumLayer::new(&ring, ..)`; `ScopeColumns::update`,
+    `SpectrumState::advance` and `WavetableColumns::update` take rings (pure `update_with` /
+    `advance_with` take any source). `guiraffe_timeline::signal` is private now.
 
 - **`tracks_model::RowLayout` is removed; `TracksView::layout()` returns
   `guiraffe_geometry::extent::Extents` (#242).** Positions are `f64`. Migrate: `top(i)` ->

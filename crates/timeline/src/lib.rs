@@ -61,7 +61,7 @@ pub use scrollbar::{
     RangeScrollbar, ScrollGeometry, ScrollGrip, ScrollOrientation, ScrollPart, ScrollbarState,
     ScrollbarStyle,
 };
-pub mod signal;
+mod signal;
 pub mod spectrum;
 pub use ruler_view::{LocatorEvent, LocatorGesture, RulerEvent, TimeRuler};
 mod thumbnails;
@@ -86,7 +86,6 @@ pub use tracks_view::{
 
 pub use edit::ResizeEdges;
 pub use scope::{Scope, ScopeEvent, ScopeLayer, ScopeOptions, Trigger};
-pub use signal::SampleBuffer;
 pub use spectrum::{Spectrum, SpectrumEvent, SpectrumLayer, SpectrumOptions};
 
 /// Register the keyboard bindings of the editable views (see [`edit::init`]).

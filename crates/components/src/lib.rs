@@ -30,6 +30,7 @@ pub mod gesture;
 pub mod highlight;
 pub mod icons;
 pub mod kbd;
+pub mod level_bar;
 pub mod loader;
 pub mod mapping;
 pub mod meter;
@@ -66,11 +67,14 @@ pub use gesture::{
 pub use highlight::{Highlight, Mark, highlight_ranges};
 pub use icons::{ActionIcon, ThemeIcon, close_button};
 pub use kbd::{KbdGroup, KbdSeparator};
+pub use level_bar::{
+    LevelBar, LevelBarOptions, LevelColors, LevelReading, LevelScale, LevelZone, ScaleMark,
+    ScaleSide, paint_level_bar, scale_label, scale_marks,
+};
 pub use loader::{Loader, LoaderType};
 pub use meter::{
-    Ballistics, ChannelState, ClipReset, Level, MeterBank, MeterBankCell, MeterCells, MeterFeed,
-    MeterKey, MeterMode, MeterOptions, MeterScale, MeterZone, Orientation, ScaleMark, ScaleSide,
-    scale_label, scale_marks,
+    Ballistics, ChannelState, ClipReset, Level, MeterBank, MeterBankCell, MeterCells, MeterKey,
+    MeterLevels, MeterMode, MeterOptions, Orientation,
 };
 pub use misc::{Blockquote, Indicator, IndicatorPosition, Pill};
 pub use overflow::{OverflowRow, OverflowSplit, OverflowState, overflow_split};

@@ -26,7 +26,9 @@ use gpui_kit::{AnyWindowHandle, App, EntityId, FrameDemand, Global, Subscription
 use pulse::{PulseClock, PulseShared};
 use smallvec::SmallVec;
 use std::any::Any;
+use std::cell::RefCell;
 use std::marker::PhantomData;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
@@ -82,7 +84,8 @@ impl<T: LiveValue> LiveCell<T> {
                 "a LiveValue takes 1 to 8 words"
             );
         }
-        let registry = cx.default_global::<Registry>();
+        let shared = live_registry(cx);
+        let mut registry = shared.borrow_mut();
         let (id, mark) = registry.reserve();
         let inner = Arc::new(CellInner {
             slot: value::Slot::new(value),
@@ -130,12 +133,17 @@ impl<T: LiveValue> LiveCell<T> {
     /// Repaints `view` whenever the cell is published dirty. UI thread; call
     /// once per reader, never in render.
     pub fn watch(&self, view: EntityId, cx: &mut App) {
-        cx.default_global::<Registry>().watch(self.inner.id, view);
+        live_registry(cx).borrow_mut().watch(self.inner.id, view);
     }
 
     /// Stops repainting `view` for this cell.
     pub fn unwatch(&self, view: EntityId, cx: &mut App) {
-        cx.default_global::<Registry>().unwatch(self.inner.id, view);
+        live_registry(cx).borrow_mut().unwatch(self.inner.id, view);
+    }
+
+    /// How many views watch this cell (diagnostics and tests).
+    pub fn watchers(&self, cx: &mut App) -> usize {
+        live_registry(cx).borrow_mut().watchers(self.inner.id)
     }
 }
 
@@ -166,7 +174,8 @@ impl std::fmt::Debug for LivePulse {
 impl LivePulse {
     /// A pulse with no events. UI thread; allocates once.
     pub fn new(cx: &mut App) -> Self {
-        let registry = cx.default_global::<Registry>();
+        let shared = live_registry(cx);
+        let mut registry = shared.borrow_mut();
         let (id, mark) = registry.reserve();
         let inner = Arc::new(PulseInner {
             shared: PulseShared::default(),
@@ -209,12 +218,12 @@ impl LivePulse {
 
     /// Repaints `view` whenever the pulse's frame changes. UI thread.
     pub fn watch(&self, view: EntityId, cx: &mut App) {
-        cx.default_global::<Registry>().watch(self.inner.id, view);
+        live_registry(cx).borrow_mut().watch(self.inner.id, view);
     }
 
     /// Stops repainting `view` for this pulse.
     pub fn unwatch(&self, view: EntityId, cx: &mut App) {
-        cx.default_global::<Registry>().unwatch(self.inner.id, view);
+        live_registry(cx).borrow_mut().unwatch(self.inner.id, view);
     }
 }
 
@@ -253,7 +262,8 @@ impl<T: LiveValue> LiveRing<T> {
     /// A ring of `capacity` values (at least 1). UI thread; allocates once.
     pub fn new(capacity: usize, cx: &mut App) -> Self {
         const { assert!(T::WORDS == 1, "a LiveRing holds one-word values") }
-        let registry = cx.default_global::<Registry>();
+        let shared = live_registry(cx);
+        let mut registry = shared.borrow_mut();
         let (id, mark) = registry.reserve();
         let inner = Arc::new(RingInner {
             ring: ring::Ring::new(capacity),
@@ -284,6 +294,32 @@ impl<T: LiveValue> LiveRing<T> {
         self.inner.mark.mark();
     }
 
+    /// Values held: those pushed since the last [`clear`](Self::clear) or
+    /// [`replace`](Self::replace), at most the capacity. Any thread.
+    pub fn len(&self) -> usize {
+        self.inner.ring.len()
+    }
+
+    /// Whether the ring holds no values.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Drops every value held and marks the ring dirty. The producer thread;
+    /// real-time safe.
+    pub fn clear(&self) {
+        self.inner.ring.clear();
+        self.inner.mark.mark();
+    }
+
+    /// Replaces the contents with `values`, oldest first (a frame of spectrum
+    /// bins, a wavetable), and marks the ring dirty. The producer thread;
+    /// real-time safe. Values beyond the capacity keep the newest.
+    pub fn replace(&self, values: &[T]) {
+        self.inner.ring.replace(values);
+        self.inner.mark.mark();
+    }
+
     /// Values ever pushed: a version for "new data since the last paint".
     pub fn written(&self) -> u64 {
         self.inner.ring.written()
@@ -297,12 +333,17 @@ impl<T: LiveValue> LiveRing<T> {
 
     /// Repaints `view` whenever values are pushed. UI thread.
     pub fn watch(&self, view: EntityId, cx: &mut App) {
-        cx.default_global::<Registry>().watch(self.inner.id, view);
+        live_registry(cx).borrow_mut().watch(self.inner.id, view);
     }
 
     /// Stops repainting `view` for this ring.
     pub fn unwatch(&self, view: EntityId, cx: &mut App) {
-        cx.default_global::<Registry>().unwatch(self.inner.id, view);
+        live_registry(cx).borrow_mut().unwatch(self.inner.id, view);
+    }
+
+    /// How many views watch this ring (diagnostics and tests).
+    pub fn watchers(&self, cx: &mut App) -> usize {
+        live_registry(cx).borrow_mut().watchers(self.inner.id)
     }
 }
 
@@ -406,6 +447,9 @@ struct Registry {
     hot: bool,
     window: Option<AnyWindowHandle>,
     observer: Option<Subscription>,
+    /// Detaches when the attached window closes, so a reader in another
+    /// window attaches there.
+    closed: Option<Subscription>,
     task: Option<Task<()>>,
 }
 
@@ -429,12 +473,29 @@ impl Default for Registry {
             hot: false,
             window: None,
             observer: None,
+            closed: None,
             task: None,
         }
     }
 }
 
-impl Global for Registry {}
+/// The app's registry, shared through a global read immutably: a mutable global
+/// access queues a global-change effect, which publishing must not cost every frame.
+#[derive(Default)]
+struct LiveRegistry(Rc<RefCell<Registry>>);
+
+impl Global for LiveRegistry {}
+
+/// The app's registry, made on first use.
+fn live_registry(cx: &mut App) -> Rc<RefCell<Registry>> {
+    if let Some(r) = cx.try_global::<LiveRegistry>() {
+        return r.0.clone();
+    }
+    let r = LiveRegistry::default();
+    let shared = r.0.clone();
+    cx.set_global(r);
+    shared
+}
 
 impl Registry {
     /// A free id and its dirty bit.
@@ -487,6 +548,13 @@ impl Registry {
             && !entry.watchers.contains(&view)
         {
             entry.watchers.push(view);
+        }
+    }
+
+    fn watchers(&self, id: u32) -> usize {
+        match self.entries.get(id as usize) {
+            Some(Some(entry)) => entry.watchers.len(),
+            _ => 0,
         }
     }
 
@@ -548,7 +616,8 @@ impl Registry {
 /// advance it).
 fn clock(cx: &mut App) -> Duration {
     let at = cx.background_executor().now();
-    let registry = cx.default_global::<Registry>();
+    let shared = live_registry(cx);
+    let mut registry = shared.borrow_mut();
     let epoch = *registry.epoch.get_or_insert(at);
     at.saturating_duration_since(epoch)
 }
@@ -569,46 +638,86 @@ impl LivePublisher {
     /// moves the publisher there.
     pub fn attach(window: &mut Window, cx: &mut App) {
         let handle = window.window_handle();
-        let registry = cx.default_global::<Registry>();
+        let shared = live_registry(cx);
+        let mut registry = shared.borrow_mut();
         if registry.window == Some(handle) {
             return;
         }
         registry.window = Some(handle);
         registry.hot = true;
-        let observer = window.observe_frames(|_, cx| Self::frame(cx));
+        let spawned = registry.task.is_some();
         let signal = registry.signal.clone();
-        let task = cx.spawn(async move |cx| {
-            loop {
-                let (hot, poll) = cx.update(|cx| {
-                    let r = cx.default_global::<Registry>();
-                    (r.hot, r.idle_poll)
-                });
-                let timer = match (hot, poll) {
-                    (false, Some(period)) => Some(cx.background_executor().timer(period)),
-                    _ => None,
-                };
-                let mut timer = timer;
-                std::future::poll_fn(|task_cx| {
-                    if signal.poll(task_cx).is_ready() {
-                        return Poll::Ready(());
-                    }
-                    match timer.as_mut() {
-                        Some(t) => std::pin::Pin::new(t).poll(task_cx),
-                        None => Poll::Pending,
-                    }
-                })
-                .await;
-                cx.update(Self::wake_if_dirty);
+        drop(registry);
+        let observer = window.observe_frames(|_, cx| Self::frame(cx));
+        let window_id = handle.window_id();
+        let closed = cx.on_window_closed(move |cx, closed| {
+            let shared = live_registry(cx);
+            let mut registry = shared.borrow_mut();
+            if closed == window_id && registry.window.map(|w| w.window_id()) == Some(window_id) {
+                registry.window = None;
+                registry.hot = false;
+                registry.observer = None;
             }
         });
-        let registry = cx.default_global::<Registry>();
+        let task = (!spawned).then(|| {
+            cx.spawn(async move |cx| {
+                loop {
+                    let (hot, poll) = cx.update(|cx| {
+                        let shared = live_registry(cx);
+                        let r = shared.borrow_mut();
+                        (r.hot, r.idle_poll)
+                    });
+                    let mut timer = match (hot, poll) {
+                        (false, Some(period)) => Some(cx.background_executor().timer(period)),
+                        _ => None,
+                    };
+                    std::future::poll_fn(|task_cx| {
+                        if signal.poll(task_cx).is_ready() {
+                            return Poll::Ready(());
+                        }
+                        match timer.as_mut() {
+                            Some(t) => std::pin::Pin::new(t).poll(task_cx),
+                            None => Poll::Pending,
+                        }
+                    })
+                    .await;
+                    cx.update(Self::wake_if_dirty);
+                }
+            })
+        });
+        let shared = live_registry(cx);
+        let mut registry = shared.borrow_mut();
         registry.observer = Some(observer);
-        registry.task = Some(task);
+        registry.closed = Some(closed);
+        if let Some(task) = task {
+            registry.task = Some(task);
+        }
+    }
+
+    /// Attaches to `window` unless the publisher already publishes from a
+    /// window: what GUIraffe's live readers call when they paint, so an app
+    /// never attaches by hand. Cheap after the first call (one global lookup).
+    pub fn ensure_attached(window: &mut Window, cx: &mut App) {
+        // A read-only lookup: a mutable one would queue a global-change effect every paint.
+        if cx
+            .try_global::<LiveRegistry>()
+            .is_some_and(|r| r.0.borrow().window.is_some())
+        {
+            return;
+        }
+        Self::attach(window, cx);
+    }
+
+    /// Whether the publisher publishes from a window's frames.
+    pub fn is_attached(cx: &mut App) -> bool {
+        cx.try_global::<LiveRegistry>()
+            .is_some_and(|r| r.0.borrow().window.is_some())
     }
 
     /// Requests frames if a source is dirty while the publisher is idle.
     fn wake_if_dirty(cx: &mut App) {
-        let registry = cx.default_global::<Registry>();
+        let shared = live_registry(cx);
+        let mut registry = shared.borrow_mut();
         if registry.hot || !registry.any.load(Ordering::Acquire) {
             return;
         }
@@ -616,9 +725,11 @@ impl LivePublisher {
             return;
         };
         registry.hot = true;
+        drop(registry);
         let woke = window.update(cx, |_, window, _| window.request_frames());
         if woke.is_err() {
-            let registry = cx.default_global::<Registry>();
+            let shared = live_registry(cx);
+            let mut registry = shared.borrow_mut();
             registry.hot = false;
             registry.window = None;
             registry.observer = None;
@@ -630,7 +741,8 @@ impl LivePublisher {
     fn frame(cx: &mut App) -> FrameDemand {
         Self::publish(cx);
         let now = clock(cx);
-        let registry = cx.default_global::<Registry>();
+        let shared = live_registry(cx);
+        let mut registry = shared.borrow_mut();
         if !registry.pending.is_empty()
             || now.saturating_sub(registry.last_active) < registry.linger
         {
@@ -647,47 +759,50 @@ impl LivePublisher {
     /// tests and hosts that want manual control call it themselves.
     pub fn publish(cx: &mut App) -> usize {
         let now = clock(cx);
-        let registry = cx.default_global::<Registry>();
+        let shared = live_registry(cx);
+        let mut registry = shared.borrow_mut();
         if !registry.collect(now) {
             return 0;
         }
         registry.last_active = now;
         let views = std::mem::take(&mut registry.views);
+        drop(registry);
         for view in &views {
             cx.notify(*view);
         }
         let count = views.len();
-        cx.default_global::<Registry>().views = views;
+        live_registry(cx).borrow_mut().views = views;
         count
     }
 
     /// A handle a non-real-time thread uses to wake an idle publisher.
     pub fn waker(cx: &mut App) -> LiveWaker {
         LiveWaker {
-            signal: cx.default_global::<Registry>().signal.clone(),
+            signal: live_registry(cx).borrow_mut().signal.clone(),
         }
     }
 
     /// How long the publisher stays hot after the last change (default 1 s).
     pub fn set_linger(linger: Duration, cx: &mut App) {
-        cx.default_global::<Registry>().linger = linger;
+        live_registry(cx).borrow_mut().linger = linger;
     }
 
     /// The idle poll period (default 50 ms); `None` relies on frames drawn for
     /// other reasons and [`LiveWaker::wake`].
     pub fn set_idle_poll(period: Option<Duration>, cx: &mut App) {
-        let registry = cx.default_global::<Registry>();
+        let shared = live_registry(cx);
+        let mut registry = shared.borrow_mut();
         registry.idle_poll = period;
         registry.signal.wake();
     }
 
     /// Whether the publisher is running every frame.
     pub fn is_hot(cx: &mut App) -> bool {
-        cx.default_global::<Registry>().hot
+        live_registry(cx).borrow_mut().hot
     }
 
     /// Counters since the app started.
     pub fn stats(cx: &mut App) -> PublishStats {
-        cx.default_global::<Registry>().stats
+        live_registry(cx).borrow_mut().stats
     }
 }

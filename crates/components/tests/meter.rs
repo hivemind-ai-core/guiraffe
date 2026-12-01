@@ -7,17 +7,18 @@ use gpui_kit::{
     TestAppContext, Window, div, px, size,
 };
 use guiraffe_components::{
-    ClipReset, Level, MeterBank, MeterFeed, MeterOptions, ScaleSide, meter::RESET_CLIP,
+    ClipReset, Level, MeterBank, MeterLevels, MeterOptions, ScaleSide, meter::RESET_CLIP,
 };
+use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
     protocol::{ActionBus, Source},
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
-/// The feed of a bank of one.
-fn one(meter: &Entity<MeterBank>, cx: &gpui_kit::App) -> MeterFeed {
-    meter.read(cx).feed(0).expect("a bank of one")
+/// The level cell of a bank of one.
+fn one(meter: &Entity<MeterBank>, cx: &gpui_kit::App) -> LiveCell<MeterLevels> {
+    meter.read(cx).level_cell(0).expect("a bank of one")
 }
 
 struct Row(Vec<Entity<MeterBank>>);
@@ -57,12 +58,23 @@ fn wall(cx: &mut gpui_kit::App) -> Vec<Entity<MeterBank>> {
         .iter()
         .map(|m| one(m, cx))
         .collect();
-    feeds[0].set(0, Level::new(-18.0, -24.0));
-    feeds[1].set_stereo(Level::new(-8.0, -14.0), Level::new(-3.0, -10.0));
-    feeds[2].set_stereo(Level::new(1.0, -4.0), Level::new(-2.0, -6.0));
-    feeds[3].set_gain_reduction(6.0);
-    feeds[4].set_stereo(Level::new(-12.0, -20.0), Level::new(-5.0, -11.0));
-    feeds[4].set_lufs(Some(-14.23), cx);
+    feeds[0].store(MeterLevels::mono(Level::new(-18.0, -24.0)));
+    feeds[1].store(MeterLevels::stereo(
+        Level::new(-8.0, -14.0),
+        Level::new(-3.0, -10.0),
+    ));
+    feeds[2].store(MeterLevels::stereo(
+        Level::new(1.0, -4.0),
+        Level::new(-2.0, -6.0),
+    ));
+    feeds[3].store(MeterLevels::gain_reduction(6.0));
+    feeds[4].store(MeterLevels::stereo(
+        Level::new(-12.0, -20.0),
+        Level::new(-5.0, -11.0),
+    ));
+    if let Some(lufs) = horizontal.read(cx).lufs_cell(0) {
+        lufs.set(Some(-14.23));
+    }
     vec![mono, stereo, clipped, gr, horizontal]
 }
 
@@ -119,8 +131,11 @@ fn the_clip_latch_resets_by_click_and_by_bus_action(cx: &mut TestAppContext) {
     let feed = vcx.update(|_, cx| one(&meter, cx));
     let clip = |vcx: &mut gpui_kit::VisualTestContext| {
         vcx.update(|_, cx| {
-            feed.set_stereo(Level::new(0.5, -3.0), Level::new(-10.0, -12.0));
-            feed.publish(cx);
+            feed.store(MeterLevels::stereo(
+                Level::new(0.5, -3.0),
+                Level::new(-10.0, -12.0),
+            ));
+            LivePublisher::publish(cx);
         });
         vcx.run_until_parked();
         assert!(
@@ -171,11 +186,11 @@ fn decay_continues_after_the_host_stops_feeding(cx: &mut TestAppContext) {
     let meter = meters.and_then(|m| m.into_iter().next()).expect("meter");
     let feed = vcx.update(|_, cx| one(&meter, cx));
     vcx.update(|_, cx| {
-        feed.set(0, Level::new(-6.0, -12.0));
-        feed.publish(cx);
+        feed.store(MeterLevels::mono(Level::new(-6.0, -12.0)));
+        LivePublisher::publish(cx);
     });
     vcx.run_until_parked();
-    feed.set(0, Level::SILENT);
+    feed.store(MeterLevels::mono(Level::SILENT));
     let peak = |vcx: &mut gpui_kit::VisualTestContext| {
         vcx.update(|_, cx| meter.read(cx).channel_states(0).expect("meter 0")[0])
     };
@@ -245,11 +260,11 @@ fn a_filling_meter_follows_its_container_without_parent_renders(cx: &mut TestApp
         let feed = vcx.update(|_, cx| one(&meter, cx));
         for i in 0..3 {
             vcx.update(|_, cx| {
-                feed.set_stereo(
+                feed.store(MeterLevels::stereo(
                     Level::new(-20.0 + i as f32, -30.0),
                     Level::new(-18.0, -28.0),
-                );
-                feed.publish(cx);
+                ));
+                LivePublisher::publish(cx);
             });
             vcx.run_until_parked();
         }
@@ -306,12 +321,17 @@ fn lufs_readouts_and_the_scale_are_options_on_any_bank(cx: &mut TestAppContext) 
         assert!(plain.lufs_readout(0).is_none(), "no readout unless asked");
     });
     // Each meter's feed drives its own readout and its own bars.
-    let feeds = vcx.update(|_, cx| MeterBank::feeds(&three, cx));
+    let feeds = vcx.update(|_, cx| MeterBank::level_cells(&three, cx));
     assert_eq!(feeds.len(), 3);
     vcx.update(|_, cx| {
-        feeds[1].set_lufs(Some(-14.23), cx);
-        feeds[2].set_stereo(Level::new(1.0, -3.0), Level::new(-9.0, -12.0));
-        feeds[2].publish(cx);
+        if let Some(lufs) = three.read(cx).lufs_cell(1) {
+            lufs.set(Some(-14.23));
+        }
+        feeds[2].store(MeterLevels::stereo(
+            Level::new(1.0, -3.0),
+            Level::new(-9.0, -12.0),
+        ));
+        LivePublisher::publish(cx);
     });
     vcx.run_until_parked();
     vcx.update(|_, cx| {
@@ -319,7 +339,7 @@ fn lufs_readouts_and_the_scale_are_options_on_any_bank(cx: &mut TestAppContext) 
         assert!(!bank.clipped(0) && !bank.clipped(1) && bank.clipped(2));
     });
     let scale = vcx
-        .debug_bounds("meter-scale")
+        .debug_bounds("level-scale")
         .expect("the bank's scale is drawn");
     let bars = vcx
         .update(|_, cx| three.read(cx).bars_bounds())

@@ -34,7 +34,7 @@ There are no deprecated aliases: the old names are gone. The slider no longer wr
 | `ParamEvent` | `ValueEvent` (same variants) |
 | `SliderControlEvent::Changed(f32, Source)` | `ValueEvent::Changed(f64, Source)` |
 | `ParamAction`, `SliderAction` | `ValueAction` (`Set(f64)`) |
-| `KnobLiveFeed` | `LiveFeed` (sliders and faders have one too) |
+| `KnobLiveFeed` | `live_cell(cx)`, a `LiveCell<Option<f64>>` (sliders and faders have one too; #244) |
 | `ui!` binding of a slider (`f32`) | `f64`, like knobs and fields: make the store field `f64` |
 
 ### Knob
@@ -45,7 +45,7 @@ There are no deprecated aliases: the old names are gone. The slider no longer wr
 | `.diameter(px)` | `.style(ValueStyle { length: Some(px), ..ValueStyle::KNOB })` |
 | `.compact(b)` | `.style(ValueStyle { compact: b, ..ValueStyle::KNOB })` |
 | `k.is_compact()` | `k.style().compact` |
-| everything else (`modulation`, `modulation_arcs`, `value_ink`, `live_feed`, `set_live`, …) | unchanged |
+| everything else (`modulation`, `modulation_arcs`, `value_ink`, `set_live`, …) | unchanged (`live_feed` became `live_cell`, #244) |
 
 ### Number field
 

@@ -16,8 +16,8 @@ with the current (fractional) position highlighted. Click or drag picks a frame
 bus (`set_value`).
 
 Built from:
-- `guiraffe_timeline::signal::SampleBuffer`: the host-written table; `SampleBuffer::watch`
-  repaints only the frames view on `publish`.
+- `guiraffe_core::live::LiveRing`: the engine-written table (`replace` from any one producer
+  thread); the frames view watches it and repaints alone.
 - `guiraffe_timeline::scope::{min_max_columns, bridge_columns}`: per-column min/max reduction,
   cached per table version (a repaint with an unchanged table allocates nothing).
 - `guiraffe_timeline::plot::Ink`: themed trace colours.
@@ -31,7 +31,7 @@ table change and replayed when only the highlight moves.
 
 A fixed-cell matrix editor (step sequencer, pad grid): rows × columns painted in one pass,
 levels, accents, ghosts, probability, ratchets, polymeter rows, a fed playhead
-(`StepPlayheadFeed`) that repaints alone, drag-paint as one undo step. `step_model` is the
+(a `LiveCell<Option<usize>>`, `StepGrid::playhead`) that repaints alone, drag-paint as one undo step. `step_model` is the
 GPUI-free store model (`StepDoc`, `StepAction`, `step_store`).
 
 Built from:

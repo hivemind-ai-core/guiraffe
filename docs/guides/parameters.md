@@ -95,8 +95,9 @@ In every look:
 - `modulation` draws the range (an outer arc, a band beside the track, a field's underline);
   per-route `ModArc`s are rings round a knob and lanes beside a track. Alt- or Control-drag
   on one emits `ValueEvent::ModDepth` (then `ModDepthEnd`), a right-click `ModContext`.
-- `live_feed()` gives a `LiveFeed`: `set(value)` + `publish(cx)` repaints only the live
-  marker, never the control or its parents.
+- `live_cell(cx)` gives a `LiveCell<Option<f64>>` (parameter units): writing it from any
+  thread, the audio callback included, repaints only the live marker once per frame, never
+  the control or its parents.
 - Knobs and sliders are `Slider`s to assistive technology, a field a `SpinButton`, with a
   numeric value, min, max and the formatted text. The bus snapshot's label is
   `Cutoff: 1.25 kHz`.

@@ -1,20 +1,29 @@
-//! Meter: a level or gain-reduction meter fed with plain `f32` dB values every frame.
+//! Meter: level and gain-reduction meters, a composition of general level bars (#253).
 //!
-//! The host keeps a [`MeterFeed`], writes levels into it (no `cx`, no allocation) and calls
-//! [`MeterFeed::publish`], which notifies the bank's view alone. The bars read the shared
-//! cell while they render and paint in one canvas; the scale, the LUFS readout and the
-//! host's own views are not rendered again. Decay and peak hold are pure functions of time
-//! ([`ChannelState`]), so they look the same at any frame rate, and the bars keep animating
-//! a decay on their own after the host stops feeding.
+//! A meter channel is a [`LevelBar`](crate::LevelBar)-style bar: its peak, RMS, peak hold
+//! and clip latch are a [`LevelReading`] drawn with the bar's general options
+//! ([`MeterOptions::level_bar`]). What makes it a meter lives in this small layer above the
+//! bar's value API: ballistics (decay and peak hold, pure functions of time in
+//! [`ChannelState`], so they look the same at any frame rate) and the LUFS readout.
+//!
+//! A [`MeterBank`] is N meters painted by one view. Each meter's input is a
+//! [`LiveCell<MeterLevels>`](guiraffe_core::live::LiveCell) the engine writes from any
+//! thread, the audio callback included (atomic stores; no `cx`, no lock, no allocation).
+//! GUIraffe's live publisher repaints the bank's one view once per display frame in which a
+//! cell changed; the scale, the LUFS readouts and the host's views are not rendered again,
+//! and the bars keep animating a decay on their own after the engine stops writing.
 //!
 //! ```ignore
 //! // One meter is a bank of one.
 //! let meter = MeterBank::new(1, MeterOptions::stereo(), cx);
-//! let feed = meter.read(cx).feed(0)?;
-//! // every audio frame:
-//! feed.set_stereo(Level::new(peak_l, rms_l), Level::new(peak_r, rms_r));
-//! feed.publish(cx);
+//! let levels = meter.read(cx).level_cell(0)?;
+//! // every audio block, on any thread:
+//! levels.store(MeterLevels::stereo(Level::new(peak_l, rms_l), Level::new(peak_r, rms_r)));
 //! ```
+//!
+//! Write with [`LiveCell::store`](guiraffe_core::live::LiveCell::store): every write is
+//! fresh input to the ballistics, even a level equal to the last one. Without new writes
+//! the peak falls.
 //!
 //! The clip latch resets on a click in a meter's clip area (its top, or its right end when
 //! horizontal), or with the `reset_clip` bus action once the bank is registered
@@ -26,19 +35,21 @@ use guiraffe_layout::Fused;
 pub type MeterKey = guiraffe_layout::FusedKey;
 use std::{cell::Cell, rc::Rc};
 
+use crate::level_bar::{
+    LevelBarOptions, LevelColors, LevelReading, LevelScale, LevelZone, ScaleSide, paint_level_bar,
+};
 use gpui_kit::{
-    App, AppContext, Bounds, Context, Element, ElementId, Entity, EntityId, EventEmitter,
-    GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, Length, MouseButton,
-    ParentElement, Pixels, Render, SharedString, Style, Styled, WeakEntity, Window, div, point,
-    prelude::*, px, relative, size,
+    App, AppContext, Bounds, Context, Element, ElementId, Entity, EventEmitter, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, Length, MouseButton, ParentElement, Pixels, Render,
+    SharedString, Style, Styled, WeakEntity, Window, div, point, prelude::*, px, relative, size,
 };
 use guiraffe_core::{
-    ColorName, GuiraffeTheme, Rgb, Scheme,
+    ColorName, GuiraffeTheme, Rgb,
+    live::{LiveCell, LivePublisher, LiveValue},
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Source,
     },
-    readable_shade,
     widget_value::Value,
 };
 
@@ -184,49 +195,6 @@ pub enum MeterMode {
     GainReduction { range_db: f32 },
 }
 
-/// A colour band of the scale: levels below `below_db` use `color` (a theme color name).
-///
-/// By default the zone paints the shade of `color` nearest the theme's filled shade that
-/// clears 3:1 on the meter's well (WCAG 1.4.11). `shade_light`/`shade_dark` pick exact
-/// shades per scheme, and `rgb` an exact colour; both are used as given.
-///
-/// Yellow has no shade that clears 3:1 on a light well (its darkest is 2.3:1 on gray 3), so
-/// the default middle zone is orange; a yellow zone in the light scheme stays below 3:1.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct MeterZone {
-    pub below_db: f32,
-    pub color: ColorName,
-    pub shade_light: Option<u8>,
-    pub shade_dark: Option<u8>,
-    pub rgb: Option<Rgb>,
-}
-
-impl MeterZone {
-    pub const fn new(below_db: f32, color: ColorName) -> Self {
-        Self {
-            below_db,
-            color,
-            shade_light: None,
-            shade_dark: None,
-            rgb: None,
-        }
-    }
-    /// Exact shades of `color` per scheme.
-    pub const fn shades(mut self, light: u8, dark: u8) -> Self {
-        self.shade_light = Some(light);
-        self.shade_dark = Some(dark);
-        self
-    }
-    /// An exact colour in both schemes.
-    pub const fn rgb(mut self, rgb: Rgb) -> Self {
-        self.rgb = Some(rgb);
-        self
-    }
-}
-
-/// The minimum contrast of a meter's ink on its well (WCAG 1.4.11, non-text indicators).
-pub const METER_INK_CONTRAST: f32 = 3.0;
-
 /// Everything about a meter except its levels.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MeterOptions {
@@ -237,8 +205,8 @@ pub struct MeterOptions {
     /// The scale's bottom and top, in dBFS.
     pub floor_db: f32,
     pub ceiling_db: f32,
-    /// Bands from the bottom up; levels above the last band use `clip_color`.
-    pub zones: Vec<MeterZone>,
+    /// Bands from the bottom up, in dB; levels above the last band use `clip_color`.
+    pub zones: Vec<LevelZone>,
     pub clip_color: ColorName,
     /// The track behind the bars; `None` uses the theme's sunken surface.
     pub well: Option<Rgb>,
@@ -267,8 +235,8 @@ impl Default for MeterOptions {
             floor_db: -60.0,
             ceiling_db: 6.0,
             zones: vec![
-                MeterZone::new(-6.0, ColorName::Green),
-                MeterZone::new(0.0, ColorName::Orange),
+                LevelZone::new(-6.0, ColorName::Green),
+                LevelZone::new(0.0, ColorName::Orange),
             ],
             clip_color: ColorName::Red,
             well: None,
@@ -320,74 +288,106 @@ impl MeterOptions {
 
     /// `db` as a fraction of the scale, clamped to `0..=1`.
     pub fn unit(&self, db: f32) -> f32 {
-        if !db.is_finite() {
-            return if db > 0.0 { 1.0 } else { 0.0 };
-        }
-        ((db - self.floor_db) / (self.ceiling_db - self.floor_db)).clamp(0.0, 1.0)
+        self.level_bar().unit(db)
     }
 
     /// The zone color for a level.
     pub fn zone(&self, db: f32) -> ColorName {
-        self.zones
-            .iter()
-            .find(|z| db < z.below_db)
-            .map_or(self.clip_color, |z| z.color)
+        self.level_bar().zone(db)
+    }
+
+    /// The general [`LevelBarOptions`] one channel of a meter is drawn with: its range and
+    /// zones in dB, a translucent peak with the RMS solid inside it, a peak-hold marker and
+    /// the clip latch. Gain reduction fills from the far end over `0..=range_db`.
+    pub fn level_bar(&self) -> LevelBarOptions {
+        let base = LevelBarOptions {
+            orientation: self.orientation,
+            well: self.well,
+            track_alpha: 0.6,
+            ticks: self.ticks.clone(),
+            thickness: self.thickness,
+            length: self.length,
+            fill: self.fill,
+            ..LevelBarOptions::default()
+        };
+        match self.mode {
+            MeterMode::Level => LevelBarOptions {
+                min: self.floor_db,
+                max: self.ceiling_db,
+                zones: self.zones.clone(),
+                color: self.clip_color,
+                value_alpha: 0.45,
+                ..base
+            },
+            MeterMode::GainReduction { range_db } => LevelBarOptions {
+                min: 0.0,
+                max: range_db.max(0.1),
+                from_end: true,
+                color: ColorName::Orange,
+                ..base
+            },
+        }
     }
 }
 
-/// The shared cell a host writes and the bars read. Plain `Cell`s: no locking, no
-/// allocation per write.
-struct MeterCell {
-    levels: [Cell<Level>; 2],
-    /// Set by every write, cleared by the bars' render: a fed meter needs no animation
-    /// frame of its own.
-    written: Cell<bool>,
-    gain_reduction: Cell<f32>,
-    lufs: Cell<Option<f32>>,
+/// A meter's input for a frame: one or two channels' levels and the gain reduction. A
+/// [`LiveValue`] (three words): the engine writes it into the meter's
+/// [`LiveCell<MeterLevels>`] from any thread, the audio callback included.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MeterLevels {
+    /// Channel 0 (left or mono) and channel 1 (right).
+    pub channels: [Level; 2],
+    /// Gain reduction in dB (positive), for [`MeterMode::GainReduction`].
+    pub gain_reduction: f32,
 }
 
-/// The host's handle: write levels, then [`MeterFeed::publish`] once per frame.
-#[derive(Clone)]
-pub struct MeterFeed {
-    cell: Rc<MeterCell>,
-    bars: EntityId,
-    lufs: Option<EntityId>,
+impl Default for MeterLevels {
+    fn default() -> Self {
+        Self::SILENT
+    }
 }
 
-impl MeterFeed {
-    /// Channel `channel`'s level (0 or 1).
-    pub fn set(&self, channel: usize, level: Level) {
-        if let Some(c) = self.cell.levels.get(channel) {
-            c.set(level);
-            self.cell.written.set(true);
+impl MeterLevels {
+    pub const SILENT: MeterLevels = MeterLevels {
+        channels: [Level::SILENT; 2],
+        gain_reduction: 0.0,
+    };
+
+    pub fn mono(level: Level) -> Self {
+        Self {
+            channels: [level, Level::SILENT],
+            gain_reduction: 0.0,
         }
     }
 
-    pub fn set_stereo(&self, left: Level, right: Level) {
-        self.set(0, left);
-        self.set(1, right);
-    }
-
-    /// Gain reduction in dB (positive).
-    pub fn set_gain_reduction(&self, db: f32) {
-        self.cell.gain_reduction.set(db);
-        self.cell.written.set(true);
-    }
-
-    /// Integrated loudness for the readout, or `None` to clear it. The readout repaints only
-    /// when the value changes.
-    pub fn set_lufs(&self, lufs: Option<f32>, cx: &mut App) {
-        let rounded = lufs.map(|l| (l * 10.0).round() / 10.0);
-        if self.cell.lufs.replace(rounded) != rounded
-            && let Some(id) = self.lufs
-        {
-            cx.notify(id);
+    pub fn stereo(left: Level, right: Level) -> Self {
+        Self {
+            channels: [left, right],
+            gain_reduction: 0.0,
         }
     }
 
-    /// Ask the bars, and only the bars, to repaint with the levels written since.
-    pub fn publish(&self, cx: &mut App) {
-        cx.notify(self.bars);
+    /// Gain reduction alone, in dB.
+    pub fn gain_reduction(db: f32) -> Self {
+        Self {
+            gain_reduction: db,
+            ..Self::SILENT
+        }
+    }
+}
+
+impl LiveValue for MeterLevels {
+    const WORDS: usize = 3;
+    fn encode(self, out: &mut [u64]) {
+        let [l, r] = self.channels;
+        [l.peak, l.rms, r.peak, r.rms, self.gain_reduction].encode(out);
+    }
+    fn decode(words: &[u64]) -> Self {
+        let [lp, lr, rp, rr, gr] = <[f32; 5]>::decode(words);
+        Self {
+            channels: [Level::new(lp, lr), Level::new(rp, rr)],
+            gain_reduction: gr,
+        }
     }
 }
 
@@ -395,234 +395,156 @@ impl MeterFeed {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClipReset;
 
-#[derive(Clone, Copy)]
-struct Colors {
-    zones: [(f32, Hsla); 4],
-    clip: Hsla,
-    gr: Hsla,
-    track: Hsla,
-}
-
-/// What the bar canvas paints this frame (copied into the paint closure; no allocation).
+/// What the bank paints for one meter this frame (copied; no allocation).
 #[derive(Clone, Copy)]
 struct Frame {
     channels: usize,
-    peaks: [f32; 2],
-    holds: [f32; 2],
-    rms: [f32; 2],
-    clipped: bool,
-    gain_reduction: f32,
+    readings: [LevelReading; 2],
 }
 
-/// Take a meter's input at `now`: the frame to paint and whether a decay is still moving.
-/// Input is taken once: with nothing written since the last render, the peak falls and the
-/// RMS stays (a stale reading never latches the clip again).
+/// One meter of a bank: its cells and displayed state.
+struct MeterSlot {
+    levels: LiveCell<MeterLevels>,
+    /// The LUFS cell and its readout, with [`MeterOptions::lufs`].
+    lufs: Option<(LiveCell<Option<f32>>, Entity<LufsLabel>)>,
+    states: [ChannelState; 2],
+    /// The levels cell's version at the last render: a newer one is fresh input.
+    seen: u64,
+}
+
+impl MeterSlot {
+    /// A silent meter whose cells `bank` watches.
+    fn new(options: &MeterOptions, bank: gpui_kit::EntityId, cx: &mut App) -> Self {
+        let levels = LiveCell::new(MeterLevels::SILENT, cx);
+        levels.watch(bank, cx);
+        let lufs = options.lufs.then(|| {
+            let cell = LiveCell::new(None, cx);
+            let label = cx.new(|_| LufsLabel {
+                cell: cell.clone(),
+                shown: Some(f32::NAN),
+                text: SharedString::default(),
+            });
+            cell.watch(label.entity_id(), cx);
+            (cell, label)
+        });
+        Self {
+            seen: levels.version(),
+            levels,
+            lufs,
+            states: [ChannelState::default(); 2],
+        }
+    }
+
+    /// Stops repainting `bank` and the readout for this meter's cells.
+    fn release(&self, bank: gpui_kit::EntityId, cx: &mut App) {
+        self.levels.unwatch(bank, cx);
+        if let Some((cell, label)) = &self.lufs {
+            cell.unwatch(label.entity_id(), cx);
+        }
+    }
+
+    /// Take the meter's input at `now`: the frame to paint and whether a decay is still
+    /// moving. A write since the last render is fresh input; without one the peak falls and
+    /// the RMS stays (a stale reading never latches the clip again).
+    fn advance(&mut self, options: &MeterOptions, now: f64) -> (Frame, bool) {
+        let version = self.levels.version();
+        let fresh = version != self.seen;
+        self.seen = version;
+        let input = self.levels.get();
+        advance(input, fresh, &mut self.states, options, now)
+    }
+}
+
+/// [`MeterSlot::advance`]'s pure part.
 fn advance(
-    cell: &MeterCell,
-    options: &MeterOptions,
+    input: MeterLevels,
+    fresh: bool,
     states: &mut [ChannelState; 2],
+    options: &MeterOptions,
     now: f64,
 ) -> (Frame, bool) {
     let b = options.ballistics;
+    let channels = options.channels.clamp(1, 2);
     let mut frame = Frame {
-        channels: options.channels.clamp(1, 2),
-        peaks: [f32::NEG_INFINITY; 2],
-        holds: [f32::NEG_INFINITY; 2],
-        rms: [f32::NEG_INFINITY; 2],
-        clipped: false,
-        gain_reduction: cell.gain_reduction.get(),
+        channels,
+        readings: [LevelReading::default(); 2],
     };
     let mut animating = false;
-    let fresh = cell.written.replace(false);
-    for (i, slot) in states.iter_mut().enumerate().take(frame.channels) {
-        let input = if fresh {
-            cell.levels[i].get()
+    let mut clipped = false;
+    for (i, slot) in states.iter_mut().enumerate().take(channels) {
+        let level = if fresh {
+            input.channels[i]
         } else {
             Level::new(f32::NEG_INFINITY, f32::NAN)
         };
-        let state = slot.advance(input, now, &b);
+        let state = slot.advance(level, now, &b);
         *slot = state;
-        frame.peaks[i] = state.peak_at(now, &b);
-        frame.holds[i] = state.hold_at(now, &b);
-        frame.rms[i] = state.rms;
-        frame.clipped |= state.clipped;
+        frame.readings[i] = LevelReading::new(state.peak_at(now, &b))
+            .secondary(state.rms)
+            .marker(state.hold_at(now, &b));
+        clipped |= state.clipped;
         animating |= state.animating(now, options.floor_db, &b);
+    }
+    for reading in frame.readings.iter_mut().take(channels) {
+        *reading = match options.mode {
+            MeterMode::Level => reading.latched(clipped),
+            MeterMode::GainReduction { .. } => LevelReading::new(input.gain_reduction),
+        };
     }
     (frame, animating)
 }
 
-fn new_lufs<T>(cell: &Rc<MeterCell>, cx: &mut Context<T>) -> Entity<LufsLabel> {
-    cx.new(|_| LufsLabel {
-        cell: cell.clone(),
-        shown: Some(f32::NAN),
-        text: SharedString::default(),
-    })
-}
+/// The gap between the two lanes of a stereo meter, in pixels.
+const LANE_GAP: f32 = 2.0;
 
-fn new_cell() -> Rc<MeterCell> {
-    Rc::new(MeterCell {
-        levels: [Cell::new(Level::SILENT), Cell::new(Level::SILENT)],
-        written: Cell::new(false),
-        gain_reduction: Cell::new(0.0),
-        lufs: Cell::new(None),
-    })
-}
-
-/// The meter's well: `MeterOptions::well`, else the theme's sunken surface.
-pub fn meter_well(theme: &GuiraffeTheme, options: &MeterOptions) -> Rgb {
-    options.well.unwrap_or_else(|| theme.surfaces().sunken)
-}
-
-/// The colour a zone paints on `well` (see [`MeterZone`]).
-pub fn zone_color(theme: &GuiraffeTheme, zone: &MeterZone, well: Rgb) -> Rgb {
-    let shade = match theme.scheme {
-        Scheme::Light => zone.shade_light,
-        Scheme::Dark => zone.shade_dark,
-    };
-    match (zone.rgb, shade) {
-        (Some(rgb), _) => rgb,
-        (None, Some(shade)) => zone.color.shade(shade),
-        (None, None) => readable(theme, zone.color, well),
-    }
-}
-
-fn readable(theme: &GuiraffeTheme, color: ColorName, well: Rgb) -> Rgb {
-    let preferred = theme.resolve_ctx().filled_shade();
-    readable_shade(color, preferred, well, METER_INK_CONTRAST)
-}
-
-fn resolve_colors(theme: &GuiraffeTheme, options: &MeterOptions) -> Colors {
-    let well = meter_well(theme, options);
-    let clip = readable(theme, options.clip_color, well).to_hsla();
-    let mut zones = [(f32::INFINITY, clip); 4];
-    for (slot, z) in zones.iter_mut().zip(options.zones.iter().take(3)) {
-        *slot = (z.below_db, zone_color(theme, z, well).to_hsla());
-    }
-    Colors {
-        zones,
-        clip,
-        gr: readable(theme, ColorName::Orange, well).to_hsla(),
-        track: well.to_hsla(),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn paint(
+/// Paints one meter (its one or two lanes, each a level bar) into `bounds`.
+fn paint_meter(
     bounds: Bounds<Pixels>,
-    options: &MeterOptions,
-    frame: Frame,
-    zones: [(f32, Hsla); 4],
-    clip: Hsla,
-    gr: Hsla,
-    track: Hsla,
+    bar: &LevelBarOptions,
+    colors: &LevelColors,
+    frame: &Frame,
     window: &mut Window,
 ) {
-    let vertical = options.orientation == Orientation::Vertical;
-    let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-    let length = if vertical { h } else { w };
+    let vertical = bar.orientation == Orientation::Vertical;
     let lanes = frame.channels as f32;
-    let gap = 2.0;
-    let lane = (if vertical { w } else { h } - gap * (lanes - 1.0)).max(1.0) / lanes;
-    // A rectangle along the bar: from fraction `a` to `b` of the length, across lane `i`
-    // from fraction `c0` to `c1` of its thickness.
-    let rect = |i: usize, a: f32, b: f32, c0: f32, c1: f32, color: Hsla, window: &mut Window| {
-        if b <= a {
-            return;
-        }
-        let across = i as f32 * (lane + gap);
-        let (x, y, rw, rh) = if vertical {
-            (
-                across + lane * c0,
-                h - b * length,
-                lane * (c1 - c0),
-                (b - a) * length,
+    let across = f32::from(if vertical {
+        bounds.size.width
+    } else {
+        bounds.size.height
+    });
+    let lane = (across - LANE_GAP * (lanes - 1.0)).max(1.0) / lanes;
+    for (i, reading) in frame.readings.iter().enumerate().take(frame.channels) {
+        let offset = i as f32 * (lane + LANE_GAP);
+        let lane_bounds = if vertical {
+            Bounds::new(
+                bounds.origin + point(px(offset), px(0.)),
+                size(px(lane), bounds.size.height),
             )
         } else {
-            (
-                a * length,
-                across + lane * c0,
-                (b - a) * length,
-                lane * (c1 - c0),
+            Bounds::new(
+                bounds.origin + point(px(0.), px(offset)),
+                size(bounds.size.width, px(lane)),
             )
         };
-        window.paint_quad(gpui_kit::fill(
-            Bounds::new(
-                bounds.origin + point(px(x), px(y)),
-                size(px(rw.max(0.0)), px(rh.max(0.0))),
-            ),
-            color,
-        ));
-    };
-    for i in 0..frame.channels {
-        let mut faint = track;
-        faint.a *= 0.6;
-        rect(i, 0.0, 1.0, 0.0, 1.0, faint, window);
-        match options.mode {
-            MeterMode::Level => {
-                // Peak: translucent zone bands up to the falling peak; RMS: solid, narrower.
-                let mut from = 0.0;
-                for (below, color) in zones {
-                    let to = options.unit(below.min(options.ceiling_db));
-                    let mut tint = color;
-                    tint.a *= 0.45;
-                    rect(
-                        i,
-                        from,
-                        to.min(options.unit(frame.peaks[i])),
-                        0.0,
-                        1.0,
-                        tint,
-                        window,
-                    );
-                    rect(
-                        i,
-                        from,
-                        to.min(options.unit(frame.rms[i])),
-                        0.2,
-                        0.8,
-                        color,
-                        window,
-                    );
-                    from = to;
-                    if to >= 1.0 {
-                        break;
-                    }
-                }
-                let hold = options.unit(frame.holds[i]);
-                if hold > 0.0 {
-                    let color = zones
-                        .iter()
-                        .find(|(below, _)| frame.holds[i] < *below)
-                        .map_or(clip, |z| z.1);
-                    let tick = 2.0 / length.max(1.0);
-                    rect(i, (hold - tick).max(0.0), hold, 0.0, 1.0, color, window);
-                }
-            }
-            MeterMode::GainReduction { range_db } => {
-                let fill = (frame.gain_reduction / range_db.max(0.1)).clamp(0.0, 1.0);
-                // From the top (vertical) or the right (horizontal).
-                rect(i, 1.0 - fill, 1.0, 0.0, 1.0, gr, window);
-            }
-        }
-    }
-    if frame.clipped && options.mode == MeterMode::Level {
-        let latch = 4.0 / length.max(1.0);
-        for i in 0..frame.channels {
-            rect(i, 1.0 - latch, 1.0, 0.0, 1.0, clip, window);
-        }
+        paint_level_bar(lane_bounds, bar, colors, *reading, window);
     }
 }
 
-/// The LUFS readout: renders only when its value changes.
+/// The LUFS readout: renders when its cell changes; reshapes its text only when the value
+/// changes at 0.1 LU.
 pub(crate) struct LufsLabel {
-    cell: Rc<MeterCell>,
+    cell: LiveCell<Option<f32>>,
     shown: Option<f32>,
     text: SharedString,
 }
 
 impl Render for LufsLabel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let value = self.cell.lufs.get();
+        let value = self
+            .cell
+            .get()
+            .filter(|v| v.is_finite())
+            .map(|l| (l * 10.0).round() / 10.0);
         if value != self.shown {
             self.shown = value;
             self.text = match value {
@@ -649,140 +571,17 @@ pub fn reset_clip_action() -> Action {
 /// The bus action that resets a meter's clip latch.
 pub const RESET_CLIP: &str = "reset_clip";
 
-/// One label of a meter scale: where it sits along the bar and what it reads.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ScaleMark {
-    /// The tick's dB.
-    pub db: f32,
-    /// Its place along the bar, as [`MeterOptions::unit`] maps it (`0` the floor, `1` the
-    /// ceiling).
-    pub unit: f32,
-    pub label: SharedString,
-}
-
-/// The scale labels for `options.ticks`, with the same unit mapping as the bars. Pure; a
-/// meter or a [`MeterScale`] builds them once, not per frame. Non-finite ticks are skipped.
-pub fn scale_marks(options: &MeterOptions) -> Vec<ScaleMark> {
-    options
-        .ticks
-        .iter()
-        .filter(|t| t.is_finite())
-        .map(|&db| ScaleMark {
-            db,
-            unit: options.unit(db),
-            label: scale_label(db),
-        })
-        .collect()
-}
-
-/// A tick's label: whole dB, `0` without a sign.
-pub fn scale_label(db: f32) -> SharedString {
-    let rounded = db.round();
-    if rounded == 0.0 {
-        SharedString::new_static("0")
-    } else {
-        format!("{rounded:.0}").into()
-    }
-}
-
-/// The scale column beside a meter (or a bank): labels placed along the bar by fraction, so a
-/// filling meter's scale follows its size.
-fn scale_column(o: &MeterOptions, color: Hsla, marks: &[ScaleMark]) -> gpui_kit::Div {
-    let vertical = o.orientation == Orientation::Vertical;
-    div()
-        .relative()
-        .flex_none()
-        .when(vertical, |d| d.w(px(22.)))
-        .when(!vertical, |d| d.h(px(12.)))
-        .map(|d| along(d, o))
-        .text_size(px(9.))
-        .text_color(color)
-        .children(marks.iter().map(|m| {
-            div()
-                .absolute()
-                .when(vertical, |d| {
-                    d.left(px(3.)).top(relative(1.0 - m.unit)).mt(px(-6.))
-                })
-                .when(!vertical, |d| d.top_0().left(relative(m.unit)).ml(px(-6.)))
-                .child(m.label.clone())
-        }))
-}
-
-/// Which side of a [`MeterBank`] its shared scale sits on: left or right of a vertical bank,
-/// above or below a horizontal one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ScaleSide {
-    /// Left (vertical) or above (horizontal).
-    #[default]
-    Start,
-    /// Right (vertical) or below (horizontal).
-    End,
-}
-
-/// A dB scale column for meters drawn with one [`MeterOptions`]: the labels of
-/// `options.ticks`, placed with the meters' unit mapping along their length (fixed or
-/// filling). Its own view: it renders when created or when the theme changes, never when
-/// levels are published, so it costs nothing per frame. [`MeterBank::set_scale`] puts one
-/// beside a bank; [`MeterBank::scale`] hands it to a host that places cells itself.
-pub struct MeterScale {
-    options: Rc<MeterOptions>,
-    marks: Vec<ScaleMark>,
-    renders: usize,
-}
-
-impl MeterScale {
-    pub fn new(options: MeterOptions, cx: &mut App) -> Entity<Self> {
-        Self::shared(Rc::new(options), cx)
-    }
-
-    fn shared(options: Rc<MeterOptions>, cx: &mut App) -> Entity<Self> {
-        cx.new(|_| Self {
-            marks: scale_marks(&options),
-            options,
-            renders: 0,
-        })
-    }
-
-    /// The labels drawn, in tick order.
-    pub fn marks(&self) -> &[ScaleMark] {
-        &self.marks
-    }
-
-    /// How many times the scale has rendered (a gate: publishing levels must not render it).
-    #[doc(hidden)]
-    pub fn render_count(&self) -> usize {
-        self.renders
-    }
-}
-
-impl Render for MeterScale {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.renders += 1;
-        let dim = GuiraffeTheme::global(cx).surfaces().dimmed.to_hsla();
-        scale_column(&self.options, dim, &self.marks).debug_selector(|| "meter-scale".into())
-    }
-}
-
-/// Size a meter part along its bar: the fixed length, or the parent's when filling.
-fn along<T: Styled>(d: T, o: &MeterOptions) -> T {
-    match (o.fill, o.orientation == Orientation::Vertical) {
-        (false, true) => d.h(px(o.length)),
-        (false, false) => d.w(px(o.length)),
-        (true, true) => d.h_full(),
-        (true, false) => d.w_full(),
-    }
-}
-
 /// The gap between a bank's meters drawn side by side, in pixels.
 const BANK_GAP: f32 = 6.0;
 
-/// A bank's state: its options, cells, displayed states and placement.
+/// A bank's state: its options, meters and placement.
 struct BankShared {
     options: Rc<MeterOptions>,
-    /// The meters' keys, in order; `cells`, `states` and the bank's `lufs` follow it.
+    /// The options each channel's bar is drawn with.
+    bar: Rc<LevelBarOptions>,
+    /// The meters' keys, in order; `slots` follows it.
     keys: std::cell::RefCell<Vec<MeterKey>>,
-    cells: std::cell::RefCell<Vec<Rc<MeterCell>>>,
-    states: std::cell::RefCell<Vec<[ChannelState; 2]>>,
+    slots: std::cell::RefCell<Vec<MeterSlot>>,
     /// Set once the host takes the bank's cells ([`MeterBank::cells`]): the bars then paint
     /// each meter where its cell was drawn instead of side by side.
     placed: std::cell::RefCell<Option<Fused>>,
@@ -803,37 +602,35 @@ impl BankShared {
     /// One meter's thickness across: its lanes and the gap between them.
     fn width(&self) -> f32 {
         let lanes = self.options.channels.clamp(1, 2) as f32;
-        self.options.thickness * lanes + 2.0 * (lanes - 1.0)
+        self.options.thickness * lanes + LANE_GAP * (lanes - 1.0)
     }
 }
 
 /// Level or gain-reduction meters (each mono or a stereo pair) drawn with one
-/// [`MeterOptions`]: the one meter component. A single meter is a bank of one
+/// [`MeterOptions`]: N level bars in one keyed view. A single meter is a bank of one
 /// (`MeterBank::new(1, options, cx)`).
 ///
-/// Publishing any of its [`MeterFeed`]s repaints the bank's one view, so N meters cost one
-/// view's repaint whatever N is, and its host is not rendered. Meters sit side by
-/// side, or each in a container of the host's own through [`MeterBank::cells`]. Options add
-/// a shared dB scale ([`MeterOptions::scale`], or [`MeterBank::set_scale`]) and a LUFS
-/// readout under each meter ([`MeterOptions::lufs`]); both are views of their own that the
-/// bank places and never renders again.
+/// Each meter reads a [`LiveCell<MeterLevels>`] ([`MeterBank::level_cell`]) written from
+/// any thread. The bank's view watches every cell, so any number of writes in a frame
+/// repaint the bank's one view once, whatever N is, and its host is not rendered. Meters sit
+/// side by side, or each in a container of the host's own through [`MeterBank::cells`].
+/// Options add a shared dB scale ([`MeterOptions::scale`], or [`MeterBank::set_scale`]) and
+/// a LUFS readout under each meter ([`MeterOptions::lufs`], fed by
+/// [`MeterBank::lufs_cell`]); both are views of their own that the bank places and never
+/// renders again.
 pub struct MeterBank {
     shared: Rc<BankShared>,
     /// Reused every render: no allocation per frame.
     frames: Rc<std::cell::RefCell<Vec<Frame>>>,
-    /// Theme colors resolved for the current theme: zones, clip, gain reduction, track.
-    colors: Option<(GuiraffeTheme, Colors)>,
+    /// The bars' colours resolved for the current theme.
+    colors: Option<(GuiraffeTheme, LevelColors)>,
     /// Where the bars were last painted (side by side), for tests and hosts.
     bars_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
-    /// This view's id: what a feed notifies.
-    view_id: EntityId,
-    /// One readout per meter when `options.lufs`.
-    lufs: Vec<Entity<LufsLabel>>,
     id: Option<ControlId>,
     /// Repaints the bars when a placed cell moves or goes away.
     _watch: Option<gpui_kit::Task<()>>,
     /// The shared scale view, made on first use ([`MeterBank::scale`]).
-    scale: Option<Entity<MeterScale>>,
+    scale: Option<Entity<LevelScale>>,
     /// Where the bank draws its scale beside its meters, if at all.
     scale_side: Option<ScaleSide>,
 }
@@ -862,32 +659,24 @@ impl MeterBank {
         }
         let count = unique.len();
         cx.new(|cx| {
+            let bank = cx.entity_id();
             let scale_side = options.scale;
+            let slots = (0..count)
+                .map(|_| MeterSlot::new(&options, bank, cx))
+                .collect();
             let shared = Rc::new(BankShared {
+                bar: Rc::new(options.level_bar()),
                 options: Rc::new(options),
                 keys: std::cell::RefCell::new(unique),
-                cells: std::cell::RefCell::new((0..count).map(|_| new_cell()).collect()),
-                states: std::cell::RefCell::new(vec![[ChannelState::default(); 2]; count]),
+                slots: std::cell::RefCell::new(slots),
                 placed: std::cell::RefCell::new(None),
                 epoch,
             });
-            let lufs = if shared.options.lufs {
-                shared
-                    .cells
-                    .borrow()
-                    .iter()
-                    .map(|cell| new_lufs(cell, cx))
-                    .collect()
-            } else {
-                Vec::new()
-            };
             Self {
                 shared,
                 frames: Rc::new(std::cell::RefCell::new(Vec::with_capacity(count))),
                 colors: None,
                 bars_bounds: Rc::new(Cell::new(None)),
-                view_id: cx.entity_id(),
-                lufs,
                 id: None,
                 _watch: None,
                 scale: None,
@@ -900,6 +689,12 @@ impl MeterBank {
         &self.shared.options
     }
 
+    /// The general bar options each meter channel is drawn with
+    /// ([`MeterOptions::level_bar`]).
+    pub fn level_bar(&self) -> &LevelBarOptions {
+        &self.shared.bar
+    }
+
     /// The meters' keys, in order.
     pub fn keys(&self) -> Vec<MeterKey> {
         self.shared.keys.borrow().clone()
@@ -907,7 +702,7 @@ impl MeterBank {
 
     /// Resizes the bank in place: the meters are now `keys`, in that order (a repeated key
     /// counts once). New keys get fresh meters; missing ones go away; survivors keep their
-    /// feeds, readouts, ballistics, peak hold and clip latch whatever their position. Only
+    /// cells, readouts, ballistics, peak hold and clip latch whatever their position. Only
     /// this view is drawn again: a placed bank's hosts place the new cells themselves, and
     /// a bank in a [`region`](guiraffe_layout::region) lays out inside it.
     pub fn set_cells(&mut self, keys: impl IntoIterator<Item = MeterKey>, cx: &mut Context<Self>) {
@@ -922,41 +717,34 @@ impl MeterBank {
         if keys_out == old_keys {
             return;
         }
-        let old_cells = shared.cells.borrow().clone();
-        let old_states = shared.states.borrow().clone();
-        let old_lufs = std::mem::take(&mut self.lufs);
-        let mut cells = Vec::with_capacity(keys_out.len());
-        let mut states = Vec::with_capacity(keys_out.len());
-        let mut lufs = Vec::new();
+        let bank = cx.entity_id();
+        let mut old: Vec<Option<MeterSlot>> = std::mem::take(&mut *shared.slots.borrow_mut())
+            .into_iter()
+            .map(Some)
+            .collect();
+        let mut slots = Vec::with_capacity(keys_out.len());
         for key in &keys_out {
-            let old = old_keys.iter().position(|k| k == key);
-            let cell = old
-                .and_then(|i| old_cells.get(i).cloned())
-                .unwrap_or_else(new_cell);
-            states.push(
-                old.and_then(|i| old_states.get(i).copied())
-                    .unwrap_or_default(),
-            );
-            if shared.options.lufs {
-                let label = old.and_then(|i| old_lufs.get(i).cloned());
-                lufs.push(label.unwrap_or_else(|| new_lufs(&cell, cx)));
-            }
-            cells.push(cell);
+            let survivor = old_keys
+                .iter()
+                .position(|k| k == key)
+                .and_then(|i| old.get_mut(i)?.take());
+            slots.push(survivor.unwrap_or_else(|| MeterSlot::new(&shared.options, bank, cx)));
+        }
+        for gone in old.into_iter().flatten() {
+            gone.release(bank, cx);
         }
         if let Some(placed) = shared.placed.borrow().as_ref() {
             placed.set_keys(keys_out.iter().copied());
         }
         *shared.keys.borrow_mut() = keys_out;
-        *shared.cells.borrow_mut() = cells;
-        *shared.states.borrow_mut() = states;
-        self.lufs = lufs;
+        *shared.slots.borrow_mut() = slots;
         cx.notify();
     }
 
     /// Draw a shared dB scale (the labels of `options.ticks`) beside the bank's meters, on
     /// `side`, aligned with their length; `None` removes it. Starts as
-    /// [`MeterOptions::scale`]. The scale is a view of its own ([`MeterScale`]): it renders
-    /// once, and publishing levels repaints the meters alone. A bank whose cells are placed
+    /// [`MeterOptions::scale`]. The scale is a view of its own ([`LevelScale`]): it renders
+    /// once, and writing levels repaints the meters alone. A bank whose cells are placed
     /// ([`MeterBank::cells`]) draws nothing in its own place; its host puts
     /// [`MeterBank::scale`] where it wants it instead.
     pub fn set_scale(&mut self, side: Option<ScaleSide>, cx: &mut Context<Self>) {
@@ -973,15 +761,20 @@ impl MeterBank {
 
     /// The bank's shared scale view, for a host to place (beside a row of placed cells, say).
     /// One view per bank, built once with the bank's options; cheap to call again.
-    pub fn scale(view: &Entity<Self>, cx: &mut App) -> Entity<MeterScale> {
+    pub fn scale(view: &Entity<Self>, cx: &mut App) -> Entity<LevelScale> {
         view.update(cx, |bank, cx| bank.scale_view(cx))
     }
 
-    fn scale_view(&mut self, cx: &mut App) -> Entity<MeterScale> {
+    fn scale_view(&mut self, cx: &mut App) -> Entity<LevelScale> {
         match &self.scale {
             Some(scale) => scale.clone(),
             None => {
-                let scale = MeterScale::shared(self.shared.options.clone(), cx);
+                // The dB scale reads the level mapping, also beside gain-reduction bars.
+                let options = MeterOptions {
+                    mode: MeterMode::Level,
+                    ..(*self.shared.options).clone()
+                };
+                let scale = LevelScale::shared(Rc::new(options.level_bar()), cx);
                 self.scale = Some(scale.clone());
                 scale
             }
@@ -990,24 +783,26 @@ impl MeterBank {
 
     /// Meter `key`'s LUFS readout, for a host that places cells ([`MeterBank::cells`]) to
     /// put beside its cell; `None` without [`MeterOptions::lufs`]. It renders only when its
-    /// value changes ([`MeterFeed::set_lufs`]).
+    /// cell ([`MeterBank::lufs_cell`]) changes.
     pub fn lufs_readout(&self, key: MeterKey) -> Option<gpui_kit::AnyView> {
         let index = self.shared.index_of(key)?;
-        self.lufs.get(index).map(|l| l.clone().into())
+        let slots = self.shared.slots.borrow();
+        let (_, label) = slots.get(index)?.lufs.as_ref()?;
+        Some(label.clone().into())
     }
 
     /// The bank's cells, to place one by one in the host's own containers (a mixer strip, a
     /// track header row): [`MeterCells::cell`] is a plain element the host puts anywhere.
-    /// The bank still does all the per-frame work: publishing a feed repaints the bank's
-    /// one view, which paints every cell where it was last drawn, and the hosts holding the
+    /// The bank still does all the per-frame work: a level write repaints the bank's one
+    /// view, which paints every cell where it was last drawn, and the hosts holding the
     /// cells are not rendered again.
     ///
     /// Once the cells are taken the bank draws nothing in its own place (its host places the
-    /// scale and any [`MeterBank::lufs_readout`]): render the bank's view after the hosts (a later sibling, so its meters paint over
-    /// their backgrounds) and where no ancestor clips it; each cell is clipped as its host
-    /// clips it. When a host moves a cell (scrolls, resizes), an idle bank repaints it on the
-    /// next frame; a fed bank paints it in place on the same frame. A cell the host stops
-    /// drawing disappears.
+    /// scale and any [`MeterBank::lufs_readout`]): render the bank's view after the hosts (a
+    /// later sibling, so its meters paint over their backgrounds) and where no ancestor clips
+    /// it; each cell is clipped as its host clips it. When a host moves a cell (scrolls,
+    /// resizes), an idle bank repaints it on the next frame; a fed bank paints it in place
+    /// on the same frame. A cell the host stops drawing disappears.
     pub fn cells(view: &Entity<Self>, cx: &mut App) -> MeterCells {
         view.update(cx, |bank, cx| {
             let existing = bank.shared.placed.borrow().clone();
@@ -1045,23 +840,31 @@ impl MeterBank {
         self.bars_bounds.get()
     }
 
-    fn feed_at(&self, index: usize) -> Option<MeterFeed> {
-        Some(MeterFeed {
-            cell: self.shared.cells.borrow().get(index)?.clone(),
-            bars: self.view_id,
-            lufs: self.lufs.get(index).map(|l| l.entity_id()),
-        })
+    /// Meter `key`'s input: write [`MeterLevels`] into it from any thread
+    /// ([`LiveCell::store`] every block). It stays meter `key`'s across
+    /// [`MeterBank::set_cells`].
+    pub fn level_cell(&self, key: MeterKey) -> Option<LiveCell<MeterLevels>> {
+        let index = self.shared.index_of(key)?;
+        Some(self.shared.slots.borrow().get(index)?.levels.clone())
     }
 
-    /// Meter `key`'s feed. It stays meter `key`'s across [`MeterBank::set_cells`].
-    pub fn feed(&self, key: MeterKey) -> Option<MeterFeed> {
-        self.feed_at(self.shared.index_of(key)?)
-    }
-
-    /// Every meter's feed, in order.
-    pub fn feeds(view: &Entity<Self>, cx: &App) -> Vec<MeterFeed> {
+    /// Every meter's input, in order.
+    pub fn level_cells(view: &Entity<Self>, cx: &App) -> Vec<LiveCell<MeterLevels>> {
         let bank = view.read(cx);
-        (0..bank.len()).filter_map(|i| bank.feed_at(i)).collect()
+        bank.shared
+            .slots
+            .borrow()
+            .iter()
+            .map(|s| s.levels.clone())
+            .collect()
+    }
+
+    /// Meter `key`'s integrated loudness for its readout (`None` clears it); `None` without
+    /// [`MeterOptions::lufs`]. Write it from any thread; the readout repaints alone.
+    pub fn lufs_cell(&self, key: MeterKey) -> Option<LiveCell<Option<f32>>> {
+        let index = self.shared.index_of(key)?;
+        let slots = self.shared.slots.borrow();
+        Some(slots.get(index)?.lufs.as_ref()?.0.clone())
     }
 
     pub fn len(&self) -> usize {
@@ -1075,7 +878,7 @@ impl MeterBank {
     /// Meter `key`'s channels as displayed at the last repaint.
     pub fn channel_states(&self, key: MeterKey) -> Option<[ChannelState; 2]> {
         let index = self.shared.index_of(key)?;
-        self.shared.states.borrow().get(index).copied()
+        self.shared.slots.borrow().get(index).map(|s| s.states)
     }
 
     /// Whether meter `key`'s clip latch is set.
@@ -1094,7 +897,15 @@ impl MeterBank {
             },
             None => None,
         };
-        let reset = reset_latches(&mut self.shared.states.borrow_mut(), index);
+        let reset = {
+            let mut slots = self.shared.slots.borrow_mut();
+            let mut states: Vec<[ChannelState; 2]> = slots.iter().map(|s| s.states).collect();
+            let reset = reset_latches(&mut states, index);
+            for (slot, s) in slots.iter_mut().zip(states) {
+                slot.states = s;
+            }
+            reset
+        };
         if reset {
             cx.emit(ClipReset);
             cx.notify();
@@ -1191,6 +1002,7 @@ impl Render for MeterBank {
     /// Per frame: advances every meter and paints them as one element. The scale and LUFS
     /// readouts are views of their own, placed here and never rendered again.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        LivePublisher::ensure_attached(window, cx);
         let shared = self.shared.clone();
         let now = cx
             .background_executor()
@@ -1200,15 +1012,14 @@ impl Render for MeterBank {
         let mut animating = false;
         {
             let mut frames = self.frames.borrow_mut();
-            let mut states = shared.states.borrow_mut();
             frames.clear();
-            for (cell, states) in shared.cells.borrow().iter().zip(states.iter_mut()) {
-                let (frame, moving) = advance(cell, &shared.options, states, now);
+            for slot in shared.slots.borrow_mut().iter_mut() {
+                let (frame, moving) = slot.advance(&shared.options, now);
                 frames.push(frame);
                 animating |= moving;
             }
         }
-        // Keep the decay moving after the host stops publishing.
+        // Keep the decay moving after the engine stops writing.
         if animating && !cx.reduce_motion() {
             window.request_animation_frame();
         }
@@ -1216,16 +1027,17 @@ impl Render for MeterBank {
         let colors = match &self.colors {
             Some((seen, colors)) if seen == theme => *colors,
             _ => {
-                let colors = resolve_colors(theme, &shared.options);
+                let colors = LevelColors::resolve(theme, &shared.bar);
                 self.colors = Some((theme.clone(), colors));
                 colors
             }
         };
         let placed = shared.placed.borrow().clone();
         let side = self.scale_side.filter(|_| placed.is_none());
-        let readouts = !self.lufs.is_empty() && placed.is_none();
+        let readouts = shared.options.lufs && placed.is_none();
         let bank = BankElement {
             options: shared.options.clone(),
+            bar: shared.bar.clone(),
             frames: self.frames.clone(),
             colors,
             width: shared.width(),
@@ -1263,7 +1075,13 @@ impl Render for MeterBank {
                 .flex()
                 .gap(px(BANK_GAP))
                 .when(!vertical, |d| d.flex_col())
-                .children(self.lufs.iter().cloned())
+                .children(
+                    shared
+                        .slots
+                        .borrow()
+                        .iter()
+                        .filter_map(|s| s.lufs.as_ref().map(|(_, label)| label.clone())),
+                )
         });
         div()
             .flex()
@@ -1279,8 +1097,9 @@ impl Render for MeterBank {
 /// All of a bank's meters as one element.
 struct BankElement {
     options: Rc<MeterOptions>,
+    bar: Rc<LevelBarOptions>,
     frames: Rc<std::cell::RefCell<Vec<Frame>>>,
-    colors: Colors,
+    colors: LevelColors,
     width: f32,
     gap: f32,
     owner: WeakEntity<MeterBank>,
@@ -1383,20 +1202,10 @@ impl Element for BankElement {
         _: &mut App,
     ) {
         if let Some(placed) = &self.placed {
-            let c = self.colors;
             let frames = self.frames.borrow();
             placed.paint_each(window, |i, bounds, window| {
                 let Some(frame) = frames.get(i) else { return };
-                paint(
-                    bounds,
-                    &self.options,
-                    *frame,
-                    c.zones,
-                    c.clip,
-                    c.gr,
-                    c.track,
-                    window,
-                );
+                paint_meter(bounds, &self.bar, &self.colors, frame, window);
             });
             return;
         }
@@ -1415,15 +1224,11 @@ impl Element for BankElement {
             } else {
                 size(bounds.size.width, px(self.width))
             };
-            let c = self.colors;
-            paint(
+            paint_meter(
                 Bounds::new(origin, extent),
-                &self.options,
-                *frame,
-                c.zones,
-                c.clip,
-                c.gr,
-                c.track,
+                &self.bar,
+                &self.colors,
+                frame,
                 window,
             );
         }
@@ -1612,63 +1417,83 @@ fn cell_clip_hit(
 mod tests {
     #[test]
     fn default_zones_clear_3_to_1_on_their_well_in_both_schemes() {
-        for scheme in [Scheme::Light, Scheme::Dark] {
+        use crate::level_bar::{LEVEL_INK_CONTRAST, level_well, zone_color};
+        for scheme in [guiraffe_core::Scheme::Light, guiraffe_core::Scheme::Dark] {
             let theme = GuiraffeTheme {
                 scheme,
                 ..Default::default()
             };
             let options = MeterOptions::default();
-            let well = super::meter_well(&theme, &options);
+            let well = level_well(&theme, &options.level_bar());
             assert_eq!(
                 well,
                 theme.surfaces().sunken,
                 "the default well is the sunken surface"
             );
             for zone in &options.zones {
-                let ink = super::zone_color(&theme, zone, well);
+                let ink = zone_color(&theme, zone, well);
                 assert!(
-                    ink.contrast(well) >= super::METER_INK_CONTRAST,
+                    ink.contrast(well) >= LEVEL_INK_CONTRAST,
                     "{scheme:?} {:?}: {:.2}:1",
                     zone.color,
                     ink.contrast(well)
                 );
             }
-            let clip = super::zone_color(
+            let clip = zone_color(
                 &theme,
-                &MeterZone::new(f32::INFINITY, options.clip_color),
+                &LevelZone::new(f32::INFINITY, options.clip_color),
                 well,
             );
-            assert!(
-                clip.contrast(well) >= super::METER_INK_CONTRAST,
-                "{scheme:?} clip"
-            );
+            assert!(clip.contrast(well) >= LEVEL_INK_CONTRAST, "{scheme:?} clip");
         }
     }
 
     #[test]
-    fn explicit_zone_shades_and_colours_are_used_as_given() {
-        let theme = GuiraffeTheme::default();
-        let well = Rgb::WHITE;
-        let shaded = MeterZone::new(0.0, ColorName::Green).shades(8, 4);
+    fn a_meter_channel_is_a_level_bar_reading() {
+        let o = MeterOptions::stereo();
+        let mut states = [ChannelState::default(); 2];
+        let input = MeterLevels::stereo(Level::new(-6.0, -12.0), Level::new(1.0, -3.0));
+        let (frame, moving) = advance(input, true, &mut states, &o, 0.0);
+        assert!(moving);
+        assert_eq!(frame.channels, 2);
         assert_eq!(
-            super::zone_color(&theme, &shaded, well),
-            ColorName::Green.shade(8)
+            frame.readings[0],
+            LevelReading::new(-6.0)
+                .secondary(-12.0)
+                .marker(-6.0)
+                .latched(true),
+            "the clip latch lights both lanes"
         );
-        let dark = GuiraffeTheme {
-            scheme: Scheme::Dark,
-            ..Default::default()
-        };
-        assert_eq!(
-            super::zone_color(&dark, &shaded, well),
-            ColorName::Green.shade(4)
+        let bar = o.level_bar();
+        assert_eq!((bar.min, bar.max, bar.from_end), (-60.0, 6.0, false));
+        // No new write: the peak falls and the RMS stays.
+        let (frame, _) = advance(input, false, &mut states, &o, 0.5);
+        assert_eq!(frame.readings[0].value, -18.0);
+        assert_eq!(frame.readings[0].secondary, Some(-12.0));
+        // Gain reduction fills from the far end over its range.
+        let gr = MeterOptions::default().gain_reduction(12.0);
+        let (frame, _) = advance(
+            MeterLevels::gain_reduction(4.0),
+            true,
+            &mut states,
+            &gr,
+            1.0,
         );
-        let exact = MeterZone::new(0.0, ColorName::Green).rgb(Rgb::hex(0x123456));
-        assert_eq!(super::zone_color(&dark, &exact, well), Rgb::hex(0x123456));
-        let custom = MeterOptions {
-            well: Some(Rgb::BLACK),
-            ..Default::default()
+        assert_eq!(frame.channels, 1);
+        assert_eq!(frame.readings[0], LevelReading::new(4.0));
+        let bar = gr.level_bar();
+        assert_eq!((bar.min, bar.max, bar.from_end), (0.0, 12.0, true));
+    }
+
+    #[test]
+    fn meter_levels_round_trip_through_their_words() {
+        let levels = MeterLevels {
+            channels: [Level::new(-6.0, -12.0), Level::SILENT],
+            gain_reduction: 3.5,
         };
-        assert_eq!(super::meter_well(&theme, &custom), Rgb::BLACK);
+        let mut words = [0u64; 3];
+        levels.encode(&mut words);
+        assert_eq!(MeterLevels::decode(&words), levels);
     }
 
     use super::*;
@@ -1791,41 +1616,5 @@ mod tests {
         assert!((o.unit(-27.0) - 0.5).abs() < 1e-6);
         assert!((db(1.0)).abs() < 1e-6);
         assert!((db(0.5) + 6.0206).abs() < 1e-3);
-    }
-
-    #[test]
-    fn scale_marks_use_the_bars_unit_mapping() {
-        let o = MeterOptions {
-            ticks: vec![0.0, -6.0, -27.0, f32::NAN, -90.0],
-            ..MeterOptions::default()
-        };
-        let marks = scale_marks(&o);
-        let labels: Vec<&str> = marks.iter().map(|m| m.label.as_ref()).collect();
-        assert_eq!(
-            labels,
-            ["0", "-6", "-27", "-90"],
-            "non-finite ticks are skipped"
-        );
-        for m in &marks {
-            assert_eq!(m.unit, o.unit(m.db));
-        }
-        assert!((marks[2].unit - 0.5).abs() < 1e-6);
-        assert_eq!(marks[3].unit, 0.0, "below the floor clamps to it");
-        assert!(
-            scale_marks(&MeterOptions {
-                ticks: Vec::new(),
-                ..o
-            })
-            .is_empty()
-        );
-    }
-
-    #[test]
-    fn scale_labels_are_whole_db_without_a_signed_zero() {
-        assert_eq!(scale_label(0.0).as_ref(), "0");
-        assert_eq!(scale_label(-0.3).as_ref(), "0");
-        assert_eq!(scale_label(-12.0).as_ref(), "-12");
-        assert_eq!(scale_label(-5.6).as_ref(), "-6");
-        assert_eq!(scale_label(6.0).as_ref(), "6");
     }
 }

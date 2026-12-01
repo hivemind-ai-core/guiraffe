@@ -1,6 +1,7 @@
 //! XY pad: pointer, keyboard and bus agree; a drag is one batch; grid snap and Shift fine;
 //! double-click resets; each axis is its own bind target; host writes never emit; the live
 //! overlay repaints without a pad render.
+use guiraffe_core::live::LivePublisher;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::{
@@ -258,7 +259,7 @@ fn the_live_overlay_updates_without_a_pad_render(cx: &mut TestAppContext) {
         Host(pad)
     });
     let pad = built.expect("built");
-    let feed = vcx.update(|_, cx| pad.update(cx, |p, cx| p.live_feed(cx)));
+    let live = vcx.update(|_, cx| pad.update(cx, |p, cx| p.live_cell(cx)));
     vcx.run_until_parked();
     let notified = Rc::new(std::cell::Cell::new(0));
     vcx.update(|_, cx| {
@@ -266,15 +267,19 @@ fn the_live_overlay_updates_without_a_pad_render(cx: &mut TestAppContext) {
         cx.observe(&pad, move |_, _| n.set(n.get() + 1)).detach();
     });
     for v in [0.1, 0.4, 0.9] {
-        feed.set(Some((v, 1.0 - v)));
-        vcx.update(|_, cx| feed.publish(cx));
+        live.set(Some([v, 1.0 - v]));
+        let views = vcx.update(|_, cx| LivePublisher::publish(cx));
+        assert_eq!(views, 1, "only the overlay is notified");
         vcx.run_until_parked();
     }
     assert_eq!(notified.get(), 0, "the pad itself is never notified");
-    assert_eq!(feed.trail(), [(0.1, 0.9), (0.4, 0.6)]);
+    let trail = vcx.update(|_, cx| pad.read(cx).live_trail(cx));
+    assert_eq!(trail, [(0.1, 0.9), (0.4, 0.6)]);
     vcx.update(|_, cx| pad.update(cx, |p, cx| p.set_live(None, cx)));
-    assert_eq!(feed.travel(), None);
-    assert!(feed.trail().is_empty());
+    vcx.update(|_, cx| LivePublisher::publish(cx));
+    vcx.run_until_parked();
+    assert_eq!(vcx.update(|_, cx| pad.read(cx).live_travel(cx)), None);
+    assert!(vcx.update(|_, cx| pad.read(cx).live_trail(cx)).is_empty());
 }
 
 #[gpui_kit::test]

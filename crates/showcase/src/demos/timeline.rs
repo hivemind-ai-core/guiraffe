@@ -4,6 +4,7 @@ use gpui_kit::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     div, px,
 };
+use guiraffe_core::live::LiveRing;
 use guiraffe_timeline::*;
 
 use gpui_kit::component::button::Button;
@@ -82,7 +83,7 @@ pub fn entries() -> Vec<Entry> {
         Entry {
             krate: "timeline",
             name: "Scope",
-            summary: "A two-lane oscilloscope over a shared SampleBuffer, triggered on rising zero crossings. Click to freeze.",
+            summary: "A two-lane oscilloscope over live rings of samples, triggered on rising zero crossings. Click to freeze.",
             covers: &["Scope"],
             demo: scope,
         },
@@ -121,8 +122,8 @@ impl Noise {
 const RATE: f32 = 48_000.0;
 const TICK_MS: u64 = 33;
 
-/// A signal view fed from a timer: `fill` writes one block into `buffer`, then it publishes,
-/// so only the trace repaints.
+/// A signal view fed from a timer: `fill` writes one block into its live rings, and only the
+/// trace repaints (GUIraffe's live publisher notices the write; nobody publishes).
 struct SignalDemo<V: 'static> {
     view: Entity<V>,
     label: &'static str,
@@ -142,17 +143,15 @@ impl<V: Render> Render for SignalDemo<V> {
     }
 }
 
-/// Drive `fill` every tick and publish `buffer`, for as long as the demo is open.
+/// Drive `fill` every tick, for as long as the demo is open.
 fn drive<V: Render>(
     view: Entity<V>,
     label: &'static str,
     log: Entity<EventLog>,
-    buffer: SampleBuffer,
-    mut fill: impl FnMut(&SampleBuffer) + 'static,
+    mut fill: impl FnMut() + 'static,
     cx: &mut App,
 ) -> AnyView {
-    fill(&buffer);
-    buffer.publish(cx);
+    fill();
     cx.new(|cx: &mut Context<SignalDemo<V>>| {
         let executor = cx.background_executor().clone();
         let task = cx.spawn(async move |this, cx| {
@@ -160,8 +159,7 @@ fn drive<V: Render>(
                 executor
                     .timer(std::time::Duration::from_millis(TICK_MS))
                     .await;
-                fill(&buffer);
-                if this.update(cx, |_, cx| buffer.publish(cx)).is_err() {
+                if this.update(cx, |_, _| fill()).is_err() {
                     break;
                 }
             }
@@ -177,9 +175,9 @@ fn drive<V: Render>(
 }
 
 fn scope(window: &mut Window, cx: &mut App) -> AnyView {
-    let buffer = SampleBuffer::new(2, 2048);
+    let lanes = [LiveRing::new(2048, cx), LiveRing::new(2048, cx)];
     let view = Scope::new(
-        &buffer,
+        &lanes,
         ScopeOptions::default()
             .channels(2)
             .window(512)
@@ -189,24 +187,24 @@ fn scope(window: &mut Window, cx: &mut App) -> AnyView {
     Scope::register(&view, "showcase.scope", window, cx);
     let log = EventLog::new(cx);
     EventLog::watch::<ScopeEvent, _>(&log, &view, cx);
-    // One tick's frames, interleaved: a 440 Hz sine, and a 660 Hz sine with noise.
+    // One tick's samples per lane: a 440 Hz sine, and a 660 Hz sine with noise.
     let frames = (RATE * TICK_MS as f32 / 1000.0) as usize;
-    let mut block = vec![0.0; frames * 2];
+    let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
     let (mut phase, mut noise) = (0.0f32, Noise(0x9e37_79b9));
     let step = std::f32::consts::TAU / RATE;
-    let fill = move |buffer: &SampleBuffer| {
-        for [left, right] in block.as_chunks_mut::<2>().0 {
+    let fill = move || {
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
             phase = (phase + step) % (std::f32::consts::TAU * 100.0);
-            *left = 0.8 * (440.0 * phase).sin();
-            *right = 0.5 * (660.0 * phase).sin() + 0.2 * noise.next();
+            *l = 0.8 * (440.0 * phase).sin();
+            *r = 0.5 * (660.0 * phase).sin() + 0.2 * noise.next();
         }
-        buffer.push_interleaved(&block);
+        lanes[0].push_slice(&left);
+        lanes[1].push_slice(&right);
     };
     drive(
         view,
         "440 Hz sine and 660 Hz sine with noise, 512 samples wide",
         log,
-        buffer,
         fill,
         cx,
     )
@@ -214,8 +212,8 @@ fn scope(window: &mut Window, cx: &mut App) -> AnyView {
 
 fn spectrum(window: &mut Window, cx: &mut App) -> AnyView {
     const BINS: usize = 1025;
-    let buffer = SampleBuffer::new(1, BINS);
-    let view = Spectrum::new(&buffer, SpectrumOptions::default().sample_rate(RATE), cx);
+    let ring = LiveRing::new(BINS, cx);
+    let view = Spectrum::new(&ring, SpectrumOptions::default().sample_rate(RATE), cx);
     Spectrum::register(&view, "showcase.spectrum", window, cx);
     let log = EventLog::new(cx);
     EventLog::watch::<SpectrumEvent, _>(&log, &view, cx);
@@ -224,7 +222,7 @@ fn spectrum(window: &mut Window, cx: &mut App) -> AnyView {
     let hz_per_bin = RATE / 2.0 / (BINS - 1) as f32;
     let mut bins = vec![0.0; BINS];
     let (mut t, mut noise) = (0.0f32, Noise(0x2545_f491));
-    let fill = move |buffer: &SampleBuffer| {
+    let fill = move || {
         t += TICK_MS as f32 / 1000.0;
         let f0 = 220.0 * 2f32.powf((t * 0.25).sin());
         for (k, bin) in bins.iter_mut().enumerate() {
@@ -242,13 +240,12 @@ fn spectrum(window: &mut Window, cx: &mut App) -> AnyView {
                 }
             }
         }
-        buffer.replace(&bins);
+        ring.replace(&bins);
     };
     drive(
         view,
         "Harmonics of a sweeping 110-440 Hz tone over pink noise",
         log,
-        buffer,
         fill,
         cx,
     )

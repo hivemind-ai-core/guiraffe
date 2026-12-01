@@ -7,8 +7,9 @@ use gpui_kit::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, point, px, size,
 };
-use guiraffe_components::{Level, MeterBank, MeterCells, MeterOptions, ScaleSide};
+use guiraffe_components::{Level, MeterBank, MeterCells, MeterLevels, MeterOptions, ScaleSide};
 use guiraffe_core::GuiraffeTheme;
+use guiraffe_core::live::LivePublisher;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 fn options() -> MeterOptions {
@@ -86,10 +87,10 @@ fn levels(i: usize) -> (Level, Level) {
 }
 
 fn feed_all(bank: &Entity<MeterBank>, cx: &mut gpui_kit::App) {
-    for (i, feed) in MeterBank::feeds(bank, cx).iter().enumerate() {
+    for (i, feed) in MeterBank::level_cells(bank, cx).iter().enumerate() {
         let (l, r) = levels(i);
-        feed.set_stereo(l, r);
-        feed.publish(cx);
+        feed.store(MeterLevels::stereo(l, r));
+        LivePublisher::publish(cx);
     }
 }
 
@@ -171,10 +172,13 @@ fn a_click_in_a_cells_clip_area_resets_that_meter(cx: &mut TestAppContext) {
     let bank = built.expect("bank");
     vcx.run_until_parked();
     vcx.update(|_, cx| {
-        let feeds = MeterBank::feeds(&bank, cx);
+        let feeds = MeterBank::level_cells(&bank, cx);
         for i in [1, 3] {
-            feeds[i].set_stereo(Level::new(0.5, -3.0), Level::new(-10.0, -12.0));
-            feeds[i].publish(cx);
+            feeds[i].store(MeterLevels::stereo(
+                Level::new(0.5, -3.0),
+                Level::new(-10.0, -12.0),
+            ));
+            LivePublisher::publish(cx);
         }
     });
     vcx.run_until_parked();
@@ -319,7 +323,7 @@ fn reference_image() -> image::RgbaImage {
                         let meters: Vec<_> =
                             (0..2).map(|_| MeterBank::new(1, options(), cx)).collect();
                         fed.borrow_mut()
-                            .extend(meters.iter().filter_map(|m| m.read(cx).feed(0)));
+                            .extend(meters.iter().filter_map(|m| m.read(cx).level_cell(0)));
                         cx.new(|_| RefStrip { meters })
                     })
                     .collect();
@@ -328,8 +332,8 @@ fn reference_image() -> image::RgbaImage {
             |_, cx| {
                 for (i, feed) in feeds.borrow().iter().enumerate() {
                     let (l, r) = levels(i);
-                    feed.set_stereo(l, r);
-                    feed.publish(cx);
+                    feed.store(MeterLevels::stereo(l, r));
+                    LivePublisher::publish(cx);
                 }
             },
         )
@@ -398,7 +402,7 @@ fn a_banks_scale_sits_beside_it_aligned_and_never_renders_when_fed(cx: &mut Test
     let bank = built.expect("bank");
     vcx.run_until_parked();
     let scale = vcx.update(|_, cx| MeterBank::scale(&bank, cx));
-    let scale_bounds = vcx.debug_bounds("meter-scale").expect("the scale is drawn");
+    let scale_bounds = vcx.debug_bounds("level-scale").expect("the scale is drawn");
     // Left of the bank, the meters' length, starting where they start.
     assert_eq!(scale_bounds.origin, point(px(12.), px(12.)));
     assert_eq!(scale_bounds.size, size(px(22.), px(96.)));
@@ -426,11 +430,11 @@ fn a_banks_scale_sits_beside_it_aligned_and_never_renders_when_fed(cx: &mut Test
     // Moved to the right: the bank's four stereo meters (4 * 22 + 3 * 6), a 2 px gap.
     vcx.update(|_, cx| bank.update(cx, |b, cx| b.set_scale(Some(ScaleSide::End), cx)));
     vcx.run_until_parked();
-    let right = vcx.debug_bounds("meter-scale").expect("still drawn");
+    let right = vcx.debug_bounds("level-scale").expect("still drawn");
     assert_eq!(right.origin, point(px(12. + 106. + 2.), px(12.)));
     vcx.update(|_, cx| bank.update(cx, |b, cx| b.set_scale(None, cx)));
     vcx.run_until_parked();
-    assert!(vcx.debug_bounds("meter-scale").is_none(), "removed");
+    assert!(vcx.debug_bounds("level-scale").is_none(), "removed");
 }
 
 #[test]
