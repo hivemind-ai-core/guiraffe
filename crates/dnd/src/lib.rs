@@ -78,6 +78,21 @@ struct Preview {
 /// Keeps the app-wide Escape handler of [`cancel_drags_on_escape`] alive.
 struct EscapeCancelsDrags(#[allow(dead_code)] Subscription);
 
+/// Hover ends to run when Escape cancels a drag: one per drop target hovered by a gesture,
+/// pruned once that gesture is gone. The drag preview's release also ends a hover, but a
+/// retained frame can keep the preview alive until the next draw.
+#[derive(Default)]
+struct DragEndListeners(Vec<(Weak<()>, Rc<dyn Fn(&mut App)>)>);
+
+impl gpui_kit::Global for DragEndListeners {}
+
+/// Run `f` if Escape cancels the drag whose gesture is `gesture`.
+fn on_escape_cancel(gesture: Weak<()>, f: Rc<dyn Fn(&mut App)>, cx: &mut App) {
+    let listeners = cx.default_global::<DragEndListeners>();
+    listeners.0.retain(|(g, _)| g.strong_count() > 0);
+    listeners.0.push((gesture, f));
+}
+
 impl gpui_kit::Global for EscapeCancelsDrags {}
 
 /// Makes Escape cancel any GPUI drag in progress, in every window, whoever started it
@@ -89,6 +104,16 @@ pub fn cancel_drags_on_escape(cx: &mut App) {
     }
     let subscription = cx.intercept_keystrokes(|event, window, cx| {
         if event.keystroke.key == "escape" && cx.stop_active_drag(window) {
+            let ended = cx
+                .try_global::<DragEndListeners>()
+                .map(|l| l.0.iter().map(|(_, f)| f.clone()).collect::<Vec<_>>())
+                .unwrap_or_default();
+            if cx.has_global::<DragEndListeners>() {
+                cx.global_mut::<DragEndListeners>().0.clear();
+            }
+            for f in ended {
+                f(cx);
+            }
             cx.stop_propagation();
         }
     });
@@ -303,17 +328,25 @@ impl DropTarget {
                 && accept_move(&drag.payload, position, cx);
             let changed = moving.moved(drag, over);
             if over {
+                let mut escape = None;
                 let preview = drag.preview.borrow().as_ref().and_then(|p| p.upgrade());
                 if let Some(preview) = preview.filter(|_| moving.watch(drag)) {
                     let (state, hover) = (moving.clone(), hover.clone());
-                    cx.observe_release(&preview, move |_, cx| {
+                    let end: Rc<dyn Fn(&mut App)> = Rc::new(move |cx| {
                         if state.leave() {
                             hover(None, cx);
                         }
-                    })
-                    .detach();
+                    });
+                    let on_release = end.clone();
+                    cx.observe_release(&preview, move |_, cx| on_release(cx))
+                        .detach();
+                    escape = Some(end);
                 }
+                let gesture = drag.gesture.borrow().clone();
                 let payload = drag.payload.clone();
+                if let Some(end) = escape {
+                    on_escape_cancel(gesture, end, cx);
+                }
                 hover(Some((&payload, position)), cx);
             } else if changed {
                 hover(None, cx);
