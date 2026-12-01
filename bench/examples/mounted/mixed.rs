@@ -14,7 +14,9 @@ use guiraffe_overlays::{
     stack::Policy,
     toast::{Toast, ToastId},
 };
-use guiraffe_timeline::{Channel, DopeSheet, GanttView, TimeFormat};
+
+use guiraffe_geometry::axis::TimeFormat;
+use guiraffe_timeline::{Channel, DopeSheet, GanttView};
 use nix::time::{ClockId, clock_gettime};
 
 #[derive(Clone)]

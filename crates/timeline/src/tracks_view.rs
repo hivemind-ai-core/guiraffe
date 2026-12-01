@@ -533,6 +533,19 @@ fn route(
 }
 
 impl TracksView {
+    /// The view as the shared [`guiraffe_geometry::ViewTransform`] (time (x) only; rows scroll on their own).
+    pub fn transform(&self) -> guiraffe_geometry::ViewTransform {
+        self.surface.transform()
+    }
+
+    /// Show what `t` (a `Viewport`'s transform) shows: time (x) only; rows scroll on their own. The view keeps its own
+    /// pixel size. Nothing happens, and nothing repaints, when it is unchanged.
+    pub fn set_transform(&mut self, t: guiraffe_geometry::ViewTransform, cx: &mut Context<Self>) {
+        if self.surface.set_transform(&t) {
+            cx.notify();
+        }
+    }
+
     /// A view over a new store holding `tracks`, with 100 steps of undo.
     pub fn new(
         tracks: Vec<(String, Track)>,

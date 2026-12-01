@@ -4,9 +4,11 @@ use gpui_kit::{
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
+
+use guiraffe_geometry::axis::{Axis, TimeFormat};
 use guiraffe_timeline::{
     BarCurve, BarCurveView, Channel, Curve, CurveView, DopeSheet, GanttView, Interp, Key, Task,
-    TimeFormat, Track, TracksView,
+    Track, TracksView,
 };
 
 struct Scene {
@@ -56,7 +58,7 @@ impl Render for RulerScene {
 
 #[test]
 fn musical_editors_and_loop_rulers() {
-    use guiraffe_timeline::{Axis, TimeRuler, ruler_model::*};
+    use guiraffe_timeline::{TimeRuler, ruler_model::*};
     let cfg = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
         .update_from_env();
     for scheme in [Scheme::Light, Scheme::Dark] {

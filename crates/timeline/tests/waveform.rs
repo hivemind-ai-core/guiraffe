@@ -559,7 +559,10 @@ fn build(cx: &mut App) -> Vec<AnyView> {
     let zoomed = WaveformView::new(Some(mono), cx);
     zoomed.update(cx, |v, cx| {
         v.set_show_rms(false, cx);
-        v.set_axis(guiraffe_timeline::Axis::new(1_000.0, 3_000.0, 640.0), cx);
+        v.set_axis(
+            guiraffe_geometry::axis::Axis::new(1_000.0, 3_000.0, 640.0),
+            cx,
+        );
     });
     let list = SliceList::new(48_000.0, cx);
     list.update(cx, |l, cx| {
@@ -603,5 +606,35 @@ fn waveform_editor_light_and_dark() {
         };
         assert_snapshot(&format!("waveform-{theme}"), &img, &cfg)
             .unwrap_or_else(|e| panic!("{e:#}"));
+    }
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug selector bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
+    use guiraffe_components::hit::HitTest;
+    use guiraffe_timeline::WaveHit;
+    let mut h = mount(cx);
+    let body = h.body();
+    let view = h.view.clone();
+    let p = h.at(24_000.0, 40.0);
+    let hit = h.vcx.update(|_, cx| view.read(cx).hit(p - body.origin, cx));
+    assert_eq!(hit, Some(WaveHit::Marker(MarkerId(5))));
+    let fpp = h.frame_per_px();
+    // A drag from that point moves that slice (the host owns markers: the view emits).
+    h.take();
+    let to = p + point(px(20.0), px(0.0));
+    h.drag(p, to);
+    let moved = h.take().into_iter().any(|e| {
+        matches!(e, WaveformEvent::MarkerMoved { id, committed: true, .. } if id == MarkerId(5))
+    });
+    assert!(moved, "the press grabbed the marker the hit test named");
+    let p = h.at(9_000.0, 40.0);
+    match h.vcx.update(|_, cx| view.read(cx).hit(p - body.origin, cx)) {
+        Some(WaveHit::Sample(f)) => assert!((f as f64 - 9_000.0).abs() <= fpp),
+        other => panic!("expected a sample, got {other:?}"),
     }
 }

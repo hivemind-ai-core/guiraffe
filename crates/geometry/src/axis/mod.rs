@@ -1,6 +1,25 @@
-//! The shared time axis: a view window over time (seconds as `f64`), zoom about a point,
-//! pan, and "nice" ruler ticks. Every timeline editor (Gantt, tracks, dope sheet, curves)
-//! uses this one model, so they zoom, scroll and snap identically.
+//! Axes (#245): one linear [`Axis`] (a window over world units: seconds, ticks, beats, pitch
+//! rows), the value mappings ([`ValueAxis`], [`LinearAxis`], [`LogAxis`], [`TaperAxis`],
+//! [`LogFrequency`]) with [`AxisMap`] and [`ValueRange`], and the 2-D [`Viewport`] built from
+//! two axes. Every surface (TracksView, CurveView, PlotSurface, the cached canvas) consumes
+//! the [`ViewTransform`](crate::ViewTransform) a viewport derives, so they zoom, scroll and
+//! snap identically. See `docs/design/blocks/viewport-axes.md`.
+//!
+//! Everything here is `Copy` or borrowed and allocation-free, except the labels that return
+//! a `String`; tick functions write into caller buffers.
+
+mod frequency;
+mod value;
+mod viewport;
+
+pub use frequency::{FrequencyTicks, LogFrequency, frequency_ticks, hz_label};
+pub use value::{
+    AxisMap, LinearAxis, LogAxis, TaperAxis, ValueAxis, ValueRange, compact_label,
+    value_ticks_into, window,
+};
+pub use viewport::{Viewport, WheelZoom};
+
+use crate::ViewTransform;
 
 /// How ruler labels read.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -19,11 +38,13 @@ pub enum TimeFormat {
     },
 }
 
+/// One linear axis: a window over world units. Units are the caller's (seconds for a
+/// timeline, ticks, beats, pitch rows); pixel `0` is `start`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Axis {
-    /// Time at the left edge of the view.
+    /// World value at pixel 0 (the left or top edge of the view).
     pub start: f64,
-    /// Seconds per pixel.
+    /// World units per pixel.
     pub scale: f64,
     /// View width in pixels.
     pub width: f64,
@@ -66,6 +87,44 @@ impl Axis {
         self.start + x * self.scale
     }
 
+    /// Pixels per world unit (`1 / scale`).
+    pub fn scale_px(&self) -> f64 {
+        1.0 / self.scale.max(f64::MIN_POSITIVE)
+    }
+
+    /// This axis as a transform on x (y is the identity).
+    pub fn transform(&self) -> ViewTransform {
+        ViewTransform::new(
+            (self.start, 0.0),
+            (self.scale_px(), 1.0),
+            (self.width as f32, 0.0),
+        )
+    }
+
+    /// Take the window from a transform's x: start, scale and width. Limits are kept, and the
+    /// scale is clamped to them. Returns whether anything changed.
+    pub fn set_from_transform_x(&mut self, t: &ViewTransform) -> bool {
+        self.set_window(t.origin.0, t.scale.0, f64::from(t.size.0))
+    }
+
+    /// Take the window from a transform's y (its magnitude: a flipped axis reads the same).
+    pub fn set_from_transform_y(&mut self, t: &ViewTransform) -> bool {
+        self.set_window(t.origin.1, t.scale.1, f64::from(t.size.1))
+    }
+
+    fn set_window(&mut self, start: f64, px_per_unit: f64, width: f64) -> bool {
+        let before = *self;
+        if start.is_finite() {
+            self.start = start;
+        }
+        let px = px_per_unit.abs();
+        if px.is_finite() && px > 0.0 {
+            self.scale = (1.0 / px).clamp(self.min_scale, self.max_scale);
+        }
+        self.set_width(width);
+        *self != before
+    }
+
     /// Zoom by `factor` (> 1 zooms in) keeping the time under pixel `x` fixed.
     pub fn zoom_at(&mut self, x: f64, factor: f64) -> bool {
         if !factor.is_finite() || factor <= 0.0 || !x.is_finite() {
@@ -81,10 +140,56 @@ impl Axis {
         true
     }
 
+    /// Scroll by `dx` pixels (positive moves the view towards larger world values).
     pub fn pan_px(&mut self, dx: f64) {
         if dx.is_finite() {
             self.start += dx * self.scale;
         }
+    }
+
+    /// Show world `[a, b]` across the view with `margin_px` pixels each side (at least one
+    /// pixel of content remains). Clamped to the scale limits.
+    pub fn fit_px(&mut self, a: f64, b: f64, margin_px: f64) {
+        if !(a.is_finite() && b.is_finite()) || b < a {
+            return;
+        }
+        let margin = margin_px.clamp(0.0, ((self.width - 1.0) / 2.0).max(0.0));
+        let span = (b - a).max(f64::MIN_POSITIVE);
+        self.scale =
+            (span / (self.width - 2.0 * margin).max(1.0)).clamp(self.min_scale, self.max_scale);
+        self.start = (a + b) / 2.0 - self.width * self.scale / 2.0;
+    }
+
+    /// Pan the least that brings `[a, b]` into view with `margin_px` pixels to spare. A span
+    /// wider than the view aligns its start. Returns whether the view moved.
+    pub fn reveal(&mut self, a: f64, b: f64, margin_px: f64) -> bool {
+        if !(a.is_finite() && b.is_finite()) || b < a {
+            return false;
+        }
+        let pad = margin_px.max(0.0).min(self.width / 2.0) * self.scale;
+        let before = self.start;
+        if b - a + 2.0 * pad >= self.width * self.scale || a - pad < self.start {
+            self.start = a - pad;
+        } else if b + pad > self.end() {
+            self.start = b + pad - self.width * self.scale;
+        }
+        self.start != before
+    }
+
+    /// Keep the view inside world `[lo, hi]`: zooming out stops at the whole range, and the
+    /// start is pushed back inside. Returns whether anything changed.
+    pub fn clamp_to(&mut self, lo: f64, hi: f64) -> bool {
+        if !(lo.is_finite() && hi.is_finite()) || hi <= lo {
+            return false;
+        }
+        let before = (self.start, self.scale);
+        let widest = ((hi - lo) / self.width).max(self.min_scale);
+        if self.scale > widest {
+            self.scale = widest;
+        }
+        let span = self.width * self.scale;
+        self.start = self.start.min(hi - span).max(lo);
+        (self.start, self.scale) != before
     }
 
     pub fn set_width(&mut self, width: f64) {
@@ -171,17 +276,18 @@ impl Axis {
         }
     }
 
-    /// Major ticks for a ruler. Long day-format intervals use the first day
-    /// of a Gregorian month or year at midnight UTC.
-    pub fn major_ticks(&self, min_px: f64, format: TimeFormat) -> Vec<f64> {
+    /// Major ticks for a ruler, into `out` (cleared first; reuse it). Long day-format
+    /// intervals use the first day of a Gregorian month or year at midnight UTC.
+    pub fn major_ticks_into(&self, min_px: f64, format: TimeFormat, out: &mut Vec<f64>) {
         let step = self.tick_step(min_px, format);
         const DAY: f64 = 86_400.;
         if !matches!(format, TimeFormat::Days) || step < 30. * DAY {
-            return self.ticks(step);
+            return self.ticks_into(step, out);
         }
+        out.clear();
         let end = self.end();
         if !step.is_finite() || self.start.abs().max(end.abs()) >= 1e15 {
-            return Vec::new();
+            return;
         }
         let stride = if step < 365. * DAY {
             1
@@ -195,26 +301,29 @@ impl Axis {
         let first = index(self.start).div_euclid(stride) * stride;
         let last = index(end);
         if (last - first) / stride > 10_000 {
-            return Vec::new();
+            return;
         }
-        (first..=last)
-            .step_by(stride as usize)
-            .map(|month| days_from_month(month) as f64 * DAY)
-            .filter(|&tick| (self.start..=end).contains(&tick))
-            .collect()
+        out.extend(
+            (first..=last)
+                .step_by(stride as usize)
+                .map(|month| days_from_month(month) as f64 * DAY)
+                .filter(|&tick| (self.start..=end).contains(&tick)),
+        );
     }
 
-    /// Tick times within the view for `step` (aligned to multiples of the step).
-    pub fn ticks(&self, step: f64) -> Vec<f64> {
+    /// Tick positions within the view for `step` (aligned to multiples of the step), into
+    /// `out` (cleared first). More than 10,000 ticks, or a bad step, gives none.
+    pub fn ticks_into(&self, step: f64, out: &mut Vec<f64>) {
+        out.clear();
         if !(step.is_finite() && step > 0.0) {
-            return Vec::new();
+            return;
         }
         let (first, last) = ((self.start / step).ceil(), (self.end() / step).floor());
         if !(first.is_finite() && last.is_finite()) || last - first > 10_000.0 {
-            return Vec::new();
+            return;
         }
         let (first, last) = (first as i64, last as i64);
-        (first..=last).map(|i| i as f64 * step).collect()
+        out.extend((first..=last).map(|i| i as f64 * step));
     }
 }
 
@@ -313,16 +422,15 @@ mod tests {
         let end = 1_709_337_600.; // 2024-03-02
         let mut axis = Axis::new(start, end, 100.);
         axis.scale = (end - start) / 100.;
-        let ticks = axis.major_ticks(30., TimeFormat::Days);
+        let mut ticks = Vec::new();
+        axis.major_ticks_into(30., TimeFormat::Days, &mut ticks);
         assert_eq!(ticks, [1_704_067_200., 1_706_745_600., 1_709_251_200.]);
 
         let end = 1_768_000_000.;
         let mut axis = Axis::new(start, end, 100.);
         axis.scale = (end - start) / 100.;
-        assert_eq!(
-            axis.major_ticks(40., TimeFormat::Days),
-            [1_704_067_200., 1_735_689_600., 1_767_225_600.]
-        );
+        axis.major_ticks_into(40., TimeFormat::Days, &mut ticks);
+        assert_eq!(ticks, [1_704_067_200., 1_735_689_600., 1_767_225_600.]);
     }
 
     #[test]
@@ -357,7 +465,9 @@ mod tests {
         let a = Axis::new(0.0, 10.0, 1000.0); // 0.01 s/px
         let step = a.tick_step(80.0, TimeFormat::Seconds);
         assert_eq!(step, 1.0);
-        assert_eq!(a.ticks(step), (0..=10).map(f64::from).collect::<Vec<_>>());
+        let mut ticks = Vec::new();
+        a.ticks_into(step, &mut ticks);
+        assert_eq!(ticks, (0..=10).map(f64::from).collect::<Vec<_>>());
         let f = Axis::new(0.0, 10.0, 1000.0);
         let fs = f.tick_step(60.0, TimeFormat::Frames(24.0));
         assert!(
@@ -376,10 +486,10 @@ mod tests {
             600.0,
             "10-minute ticks over two hours"
         );
-        assert!(
-            a.ticks(f64::NAN).is_empty() && a.ticks(1e-9).is_empty(),
-            "pathological steps produce no ticks"
-        );
+        a.ticks_into(f64::NAN, &mut ticks);
+        assert!(ticks.is_empty(), "pathological steps produce no ticks");
+        a.ticks_into(1e-9, &mut ticks);
+        assert!(ticks.is_empty());
     }
 
     #[test]
@@ -411,21 +521,42 @@ mod tests {
                 for (span, step) in [(0.25, 0.25), (1., 1.), (3., f64::from(meter))] {
                     assert_eq!(Axis::new(0., span, 100.).tick_step(100., format), step);
                 }
-                let t = 3.0 + 1. / f64::from(ticks);
-                assert_eq!(
-                    crate::channels::snap_time(t + 0.1 / f64::from(ticks), format),
-                    t
-                );
             }
         }
     }
-    proptest::proptest! {
-        #[test]
-        fn musical_labels_sort_by_position(a in -1000.0..1000f64, delta in 0.0..200f64) {
-            let parse = |t| label(t,TimeFormat::Musical {ticks_per_beat:480,beats_per_bar:7})
-                .split(':').map(|n|n.parse::<i64>().expect("numeric musical coordinate")).collect::<Vec<_>>();
-            proptest::prop_assert!(parse(a)<=parse(a+delta));
-        }
+    #[test]
+    fn reveal_pans_the_least_and_clamp_keeps_the_view_inside() {
+        let mut a = Axis::new(0.0, 10.0, 100.0); // 0.1 units/px
+        assert!(!a.reveal(2.0, 3.0, 5.0), "already visible");
+        assert!(a.reveal(12.0, 13.0, 10.0));
+        assert!(
+            (a.end() - 14.0).abs() < 1e-9,
+            "end lands one margin past the span"
+        );
+        assert!(a.reveal(-5.0, -4.0, 0.0));
+        assert_eq!(a.start, -5.0);
+        let mut c = Axis::new(-5.0, 100.0, 100.0);
+        assert!(c.clamp_to(0.0, 50.0));
+        assert_eq!(
+            (c.start, c.end()),
+            (0.0, 50.0),
+            "zoom-out stops at the bounds"
+        );
+        let mut f = Axis::new(0.0, 1.0, 100.0);
+        f.fit_px(10.0, 20.0, 10.0);
+        assert!((f.x(10.0) - 10.0).abs() < 1e-9 && (f.x(20.0) - 90.0).abs() < 1e-9);
+        assert!((f.scale_px() - 8.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_transform_is_the_axis_on_x() {
+        let a = Axis::new(5.0, 15.0, 200.0);
+        let t = a.transform();
+        assert_eq!(t.to_local((10.0, 3.0)), (100.0, 3.0));
+        let mut b = Axis::new(0.0, 1.0, 1.0);
+        assert!(b.set_from_transform_x(&t));
+        assert!((b.start - 5.0).abs() < 1e-12 && (b.end() - 15.0).abs() < 1e-9);
+        assert!(!b.set_from_transform_x(&t), "no change the second time");
     }
 
     #[test]
@@ -446,7 +577,9 @@ mod review_regressions {
 
     #[test]
     fn tiny_step_on_huge_range_returns_empty() {
-        assert!(Axis::new(-1e10, 1e10, 1000.).ticks(1e-9).is_empty());
+        let mut ticks = vec![1.0];
+        Axis::new(-1e10, 1e10, 1000.).ticks_into(1e-9, &mut ticks);
+        assert!(ticks.is_empty());
     }
 
     #[test]

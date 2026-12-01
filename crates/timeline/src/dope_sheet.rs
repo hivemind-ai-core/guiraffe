@@ -8,6 +8,8 @@ mod input;
 #[path = "dope_sheet_orient.rs"]
 mod orient;
 pub use input::{DopeCommand, DopeKeyMap, DopeModifiers, GestureModifier, KeyChord, SelectMode};
+#[path = "dope_sheet_hit.rs"]
+mod hit;
 #[path = "dope_sheet_strip.rs"]
 mod strip;
 use crate::plot::append_diamond;
@@ -22,13 +24,16 @@ use gpui_kit::{
     TestSupportExt, Window, canvas, div, prelude::*, px,
 };
 use guiraffe_core::{A11yDisabledExt, ColorName, GuiraffeTheme, StateKind, Variant};
+use guiraffe_geometry::spatial::GRAB_HANDLE;
+pub use hit::DopeHit;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
 };
 pub const ROW_H: f32 = 28.;
 pub const NAME_W: f32 = 230.;
-pub const KEY_GRAB: f64 = 7.;
+/// The key grab radius ([`GRAB_HANDLE`]) in the f64 pixels this view computes in.
+const KEY_GRAB: f64 = GRAB_HANDLE as f64;
 pub const RULER_H: f32 = 28.;
 pub use crate::channels::{Channel, KeyShape, snap_time};
 use crate::dope_store::ApplyDopeAction;
@@ -538,6 +543,19 @@ fn derive_channel(c: &DopeChannel, parent: Option<usize>) -> Channel {
 }
 
 impl DopeSheet {
+    /// The view as the shared [`guiraffe_geometry::ViewTransform`] (time (x) only; rows scroll on their own).
+    pub fn transform(&self) -> guiraffe_geometry::ViewTransform {
+        self.surface.transform()
+    }
+
+    /// Show what `t` (a `Viewport`'s transform) shows: time (x) only; rows scroll on their own. The view keeps its own
+    /// pixel size. Nothing happens, and nothing repaints, when it is unchanged.
+    pub fn set_transform(&mut self, t: guiraffe_geometry::ViewTransform, cx: &mut Context<Self>) {
+        if self.surface.set_transform(&t) {
+            cx.notify();
+        }
+    }
+
     /// A sheet over a new store holding `channels` (ids follow their flattened order), with
     /// 100 steps of undo.
     pub fn new(

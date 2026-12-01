@@ -20,6 +20,7 @@ serde_json.workspace = true
 imbl = "7.0"
 
 [dev-dependencies]
+guiraffe-geometry.workspace = true
 guiraffe-calendar.workspace = true
 guiraffe-commands.workspace = true
 guiraffe-charts.workspace = true

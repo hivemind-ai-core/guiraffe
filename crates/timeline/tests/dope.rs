@@ -12,8 +12,10 @@ use guiraffe_core::{
 };
 use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
+
+use guiraffe_geometry::axis::{Axis, TimeFormat};
 use guiraffe_timeline::{
-    Axis, Interp, TimeFormat,
+    Interp,
     dope_sheet::{
         ChannelFlag, ChannelId, DopeAction, DopeChannel, DopeDoc, DopeEvent, DopeKey, DopeSheet,
         KeyId, KeyRef, NAME_W, ROW_H, RULER_H, ValueBounds, dope_store,
@@ -850,5 +852,62 @@ fn telemetry_repaint_reuses_native_sheet_and_preserves_pointer_edits(cx: &mut Te
     assert_eq!(
         m.doc().key(KeyRef::new(10, 1)).map(|k| k.key.interp),
         Some(Interp::Bezier)
+    );
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
+    use guiraffe_components::hit::HitTest;
+    use guiraffe_timeline::dope_sheet::DopeHit;
+    let mut m = mount(cx, true);
+    let body = m.body();
+    let sheet = m.sheet.clone();
+    let hit = |m: &mut Mounted, p: Point<Pixels>| {
+        m.vcx.update(|_, cx| {
+            let s = sheet.read(cx);
+            let origin = body.origin - s.body_origin();
+            s.hit(p - origin, cx)
+        })
+    };
+    // Key 3 (t = 2) on the value row: the hit names it, and a press there selects it.
+    let p = m.at(2.0, 0, 0.);
+    assert_eq!(hit(&mut m, p), Some(DopeHit::Key(KeyRef::new(10, 3))));
+    m.click(p, Modifiers::default(), 1);
+    let selected = m.vcx.update(|_, cx| m.sheet.read(cx).selected_keys(cx));
+    assert_eq!(selected, [KeyRef::new(10, 3)]);
+    // Between keys 1 and 2: the value segment starting at key 1.
+    let p = m.at(0.5, 0, 0.);
+    assert_eq!(hit(&mut m, p), Some(DopeHit::Segment(KeyRef::new(10, 1))));
+    // The header column names the row's channel; the ruler reads the time.
+    let p = m.at(0.5, 1, 0.) - point(px(NAME_W / 2.), px(0.));
+    let p = point(body.origin.x - px(NAME_W / 2.), p.y);
+    assert_eq!(hit(&mut m, p), Some(DopeHit::Row(ChannelId(20))));
+    let p = m.at(1.0, 0, 0.);
+    let p = point(p.x, body.origin.y - px(RULER_H / 2.));
+    match hit(&mut m, p) {
+        Some(DopeHit::Ruler { t }) => assert!((t - 1.0).abs() < 1e-6),
+        other => panic!("expected the ruler, got {other:?}"),
+    }
+    // Box query over the value row from 0.5 s to 2.5 s: keys 2 and 3.
+    let (a, b) = (
+        m.at(0.5, 0, -ROW_H / 2. + 1.),
+        m.at(2.5, 0, ROW_H / 2. - 1.),
+    );
+    let mut out = Vec::new();
+    m.vcx.update(|_, cx| {
+        let s = sheet.read(cx);
+        let origin = body.origin - s.body_origin();
+        s.hits_in(Bounds::from_corners(a - origin, b - origin), cx, &mut out);
+    });
+    assert_eq!(
+        out,
+        [
+            DopeHit::Key(KeyRef::new(10, 2)),
+            DopeHit::Key(KeyRef::new(10, 3))
+        ]
     );
 }

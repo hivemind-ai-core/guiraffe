@@ -9,8 +9,10 @@ use gpui_kit::{
 };
 use guiraffe_components::{SegmentedControl, SegmentedEvent};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size};
+
+use guiraffe_geometry::axis::TimeFormat;
 use guiraffe_timeline::{
-    NoteThumbnail, ThumbNote, TimeFormat, Track, TracksView, WaveformThumbnail,
+    NoteThumbnail, ThumbNote, Track, TracksView, WaveformThumbnail,
     tracks_model::{SetTracks, TrackUpdate},
 };
 use guiraffe_tree::{Children, NodeId, RowFilter, TreeData, TreeList, TreeSource};

@@ -13,6 +13,7 @@ instruction-counts = ["dep:iai-callgrind"]
 warm-repaint-probe = []
 
 [dependencies]
+guiraffe-geometry.workspace = true
 guiraffe-code.workspace = true
 guiraffe-commands.workspace = true
 guiraffe-calendar.workspace = true

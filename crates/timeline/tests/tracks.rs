@@ -13,9 +13,11 @@ use guiraffe_core::{
 };
 use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
+
+use guiraffe_geometry::axis::TimeFormat;
 use guiraffe_timeline::{
     ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, DropFilter, Edge,
-    HeaderMode, TimeFormat, Track, TracksEvent, TracksView,
+    HeaderMode, Track, TracksEvent, TracksView,
     tracks_model::{
         ClipEdit, ClipRef, Follow, SetFollow, SetPlayhead, SetSelection, SetTracks, SetView,
         TrackId, TrackRow, TrackUpdate, TracksAction, TracksModel, ViewRange, tracks_store,

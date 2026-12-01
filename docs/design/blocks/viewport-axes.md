@@ -4,11 +4,30 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 
 | Item | Status |
 |---|---|
-| `Axis`, `TimeFormat`, `ValueAxis`, `LinearAxis`, `LogAxis`, `TaperAxis`, `AxisMap` | EXISTS in `guiraffe_timeline`; the move to `guiraffe_geometry::axis` is PLANNED |
-| `LogFrequency`, `frequency_ticks` | EXISTS in `timeline::spectrum`; move PLANNED |
-| `Viewport`, `ViewTransform`, `WorldPoint`, `WorldRect`, `PxRect`, `ViewportState`, `WheelZoom`, `*_into` tick functions | PLANNED |
+| `Axis`, `TimeFormat`, `ValueAxis`, `LinearAxis`, `LogAxis`, `TaperAxis`, `AxisMap`, `ValueRange` | IN PROGRESS (`danielytics/r2-vp`): moved to `guiraffe_geometry::axis` |
+| `LogFrequency`, `FrequencyTicks`, `frequency_ticks`, `hz_label` | IN PROGRESS (`danielytics/r2-vp`): moved to `guiraffe_geometry::axis` |
+| `ViewTransform`, `WorldPoint`, `WorldRect`, `PxRect` | EXISTS (`guiraffe_geometry::world`) |
+| `Viewport`, `WheelZoom`, `*_into` tick functions, `ViewportState` | IN PROGRESS (`danielytics/r2-vp`) |
+| `set_transform`/`transform` on PlotSurface, TracksView, DopeSheet, DopeCurves, CurveView, WaveformView | IN PROGRESS (`danielytics/r2-vp`) |
+| `ViewportState` as a Control (`Drive` actions), `link_scroll` | PLANNED |
 
-Status: **planned** (the axes exist inside `guiraffe-timeline`; this moves and documents them).
+Status: **in progress** on `danielytics/r2-vp`.
+
+### Implementation notes (2026-12-01)
+
+Where the code differs from the sketch below:
+
+- `Axis` gains `fit_px` (margins in pixels; `fit` keeps its fraction), `set_from_transform_x`/`_y`
+  and `ticks_into`; `reveal` takes a pixel margin. `major_ticks` and `ticks` (returning `Vec`)
+  are gone.
+- `value_ticks_into` takes the `ValueRange` (the window), not an `AxisMap`: the ticks are even
+  in axis coordinates, so the mapping is not needed. `ValueRange` moved with the axes.
+- `LogFrequency` as a `ValueAxis` maps hertz to the *fraction* of its range (`lo` is 0, `hi`
+  is 1), so it works on either axis and inside an `AxisMap`; `x`/`hz` still give pixels.
+- `WheelZoom` is pure (`guiraffe_geometry::axis`), so the policy is unit-tested without GPUI;
+  `ViewportState::wheel(&Wheel, cx)` applies it from `Gestures::on_wheel`.
+- A view's `set_transform` takes the origin and scale; the view keeps its own measured pixel
+  size. `MappedValueLabels` (a plot layer) stays in `guiraffe_timeline::plot`.
 Part of [building blocks](../building-blocks.md).
 
 ## 1. Problem

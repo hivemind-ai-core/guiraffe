@@ -4,6 +4,30 @@
 
 ### Added
 
+- **Viewport and axis blocks (#245).** `guiraffe_geometry::axis` is the one home of the axis
+  maths: `Axis` (now with `scale_px`, `fit_px`, `reveal`, `clamp_to`, `transform`,
+  `set_from_transform_x`/`_y`), `ValueAxis`, `LinearAxis`, `LogAxis`, `TaperAxis`, `AxisMap`,
+  `ValueRange`, `LogFrequency` (now also a `ValueAxis`), `frequency_ticks` and `hz_label`. New
+  `Viewport` (two axes, `y_flipped`, `bounds`): anchored `zoom_at`, `zoom_to_box`, `pan_px`,
+  `fit`, `reveal`, `set_size`, `visible`, `clamp` and per-axis scale limits, deriving the
+  `ViewTransform` every surface consumes. `WheelZoom` is the wheel policy (wheel scrolls y,
+  Shift x, Ctrl/Cmd zooms x, Ctrl+Alt zooms y). `guiraffe_components::viewport::ViewportState`
+  owns a `Viewport` and emits `ViewportEvent::Changed` only on a real change; `wheel(&Wheel, cx)`
+  plugs into `Gestures::on_wheel`. `PlotSurface`, `TracksView`, `DopeSheet`, `DopeCurves`,
+  `CurveView` and `WaveformView` gain `transform()` and `set_transform(t, cx)`. Allocation gates
+  in `guiraffe-bench` (`tests/spatial.rs`): viewport changes allocate nothing.
+- **Hit testing and spatial indexes (#239).** `guiraffe_geometry::spatial`: `IntervalIndex`
+  (1-D items on lanes: `set`, `remove`, `rebuild`, `at`, `topmost_at`, `overlapping`,
+  `edge_near`), `RectIndex` (uniform grid: `set`, `remove`, `set_z`, `at`, `topmost`,
+  `intersecting`, `contained`, `nearest`, `nearest_toward`), `pick_nearest` and the standard
+  radii `GRAB_HANDLE` (7 px) and `GRAB_EDGE` (5 px). Queries borrow and allocate nothing; gates
+  over 100k items check microsecond queries, allocation-free queries and moves. New
+  `guiraffe_components::hit::HitTest` (`hit`, `hits_in`), implemented by `DopeSheet`
+  (`DopeHit`), `CurveView` (`CurveHit`, also `CurveView::hit_at`), `DopeCurves`
+  (`DopeCurvesHit`) and `WaveformView` (`WaveHit`); each agrees with what its own press grabs.
+  `CanvasState::set_arrow_target_index` serves Canvas arrow navigation (#250) from a
+  `RectIndex` (`canvas::arrow_target` is the pure step).
+
 - CachedCanvas flings stay flat (#240): the transform's origin is snapped to whole device
   pixels when painting (`snap_transform`, `CachedCanvasState::painted_transform` for hit tests),
   so every pan, fractional trackpad offsets included, moves kept paint and draws exactly what a
@@ -308,6 +332,27 @@
   `takes_selected_color`); semantic variants keep their colour. Unset, nothing changes.
 
 ### Changed
+
+- **Axes moved to `guiraffe_geometry::axis` (#245); `guiraffe_timeline` re-exports none of
+  them.** Migration: `guiraffe_timeline::{Axis, TimeFormat, ValueRange}`,
+  `guiraffe_timeline::axis::{label, snap, civil_from_days}`,
+  `guiraffe_timeline::value_axis::{ValueAxis, LinearAxis, LogAxis, TaperAxis, AxisMap,
+  compact_label, window}` and `guiraffe_timeline::spectrum::{LogFrequency, FrequencyTicks,
+  frequency_ticks}` are now imported from `guiraffe_geometry::axis` (add the
+  `guiraffe-geometry` dependency). `guiraffe_charts::TimeFormat` is gone too: import it from
+  `guiraffe_geometry::axis`. `value_axis::MappedValueLabels` is now
+  `guiraffe_timeline::plot::MappedValueLabels`. `Axis::major_ticks(min_px, format) -> Vec` is
+  now `major_ticks_into(min_px, format, &mut out)`, `Axis::ticks(step)` is
+  `ticks_into(step, &mut out)`, and `value_axis::ticks(&range, min_px)` is
+  `value_ticks_into(&range, min_px, &mut out)` (buffers are cleared first; reuse them).
+- **Hit testing (#239).** `plot::pick_handle` and `plot::HANDLE_GRAB` are removed: use
+  `guiraffe_geometry::spatial::pick_nearest(targets, at, GRAB_HANDLE)` (targets are
+  `(key, Point)`, f32 pixels; it returns your key, not an index). `curve_view::KEY_GRAB` and
+  `dope_sheet::KEY_GRAB` are removed: use `GRAB_HANDLE`. Code that rebuilt the dope sheet's hit
+  test from `NAME_W`, `RULER_H` and `ROW_H` should call `DopeSheet`'s
+  `HitTest::hit(local, cx)` (`DopeSheet::body_origin()` gives the key area's offset). Linear
+  "item under the pointer" and box-select scans become `IntervalIndex::at`/`topmost_at`/
+  `edge_near` and `overlapping`.
 
 - gpui-fast (#244): a view placed as a `Decorate` overlay (laid out as the root of its own layout
   tree in its host's prepaint) is now rebuilt on its own when notified, instead of rendering the

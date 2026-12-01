@@ -11,8 +11,9 @@ use guiraffe_core::{
 use super::{ChartEvent, ChartOptions, ChartView};
 use crate::{
     Arrangement, AxisSpec, Channels, ChartSource, ChartSpec, Color, Domain, Layer, Mark, Ohlc,
-    Orientation, Scale, TimeFormat, widget_specs,
+    Orientation, Scale, widget_specs,
 };
+use guiraffe_geometry::axis::TimeFormat;
 
 pub(super) fn register(cx: &mut App) {
     WidgetRegistry::install(

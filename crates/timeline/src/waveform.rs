@@ -7,7 +7,8 @@
 //! Positions are asset frames (`u64`). The view's [`Axis`] runs over frames too, as `f64`.
 //!
 //! ```
-//! use guiraffe_timeline::{Axis, waveform::{Column, WaveformPeaks}};
+//! use guiraffe_geometry::axis::Axis;
+//! use guiraffe_timeline::waveform::{Column, WaveformPeaks};
 //!
 //! // One channel, 8 frames, peaks every 2 frames, mip factor 2 (levels of 2 and 4 frames).
 //! let samples = [0.0, 0.5, -0.5, 1.0, 0.25, -1.0, 0.0, 0.1];

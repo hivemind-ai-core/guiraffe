@@ -20,6 +20,8 @@
 //! registered ([`Spectrum::register`]). Smoothing and peak hold are functions of time (the
 //! executor's clock), so they look the same at any frame rate; reduced motion turns them off.
 
+use guiraffe_geometry::axis::{FrequencyTicks, LogFrequency, frequency_ticks};
+
 use crate::{
     Axis,
     plot::{Ink, Layer, PlotContext, PlotSurface, Primitive},
@@ -63,48 +65,6 @@ pub fn magnitude_db(magnitude: f32, floor_db: f32) -> f32 {
 /// Hertz between neighbouring bins of `bins` bins from DC to Nyquist.
 pub fn hz_per_bin(bins: usize, sample_rate: f32) -> f64 {
     f64::from(sample_rate) / 2.0 / bins.saturating_sub(1).max(1) as f64
-}
-
-/// A logarithmic frequency axis from `lo` to `hi` hertz across `width` pixels.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct LogFrequency {
-    pub lo: f64,
-    pub hi: f64,
-    pub width: f64,
-}
-
-impl LogFrequency {
-    /// A bad range is clamped: `lo` to 20 Hz when it is not positive, `hi` above `lo`.
-    pub fn new(lo: f64, hi: f64, width: f64) -> Self {
-        let lo = if lo.is_finite() && lo > 0.0 { lo } else { 20.0 };
-        let hi = if hi.is_finite() && hi > lo {
-            hi
-        } else {
-            lo * 1000.0
-        };
-        Self {
-            lo,
-            hi,
-            width: if width.is_finite() {
-                width.max(0.0)
-            } else {
-                0.0
-            },
-        }
-    }
-
-    /// The `x` of `hz` (outside `0..=width` for frequencies outside the range).
-    pub fn x(&self, hz: f64) -> f64 {
-        (hz / self.lo).ln() / (self.hi / self.lo).ln() * self.width
-    }
-
-    /// The frequency at `x`.
-    pub fn hz(&self, x: f64) -> f64 {
-        if self.width <= 0.0 {
-            return self.lo;
-        }
-        self.lo * (self.hi / self.lo).powf(x / self.width)
-    }
 }
 
 /// The bins one pixel column reads: `first..=last`, or, when it is narrower than a bin
@@ -288,48 +248,6 @@ impl PeakHold {
             ((peak - self.fall.max(0.0) * falling).max(level), age)
         } else {
             (peak, age)
-        }
-    }
-}
-
-/// Which frequencies the grid marks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum FrequencyTicks {
-    /// 1 to 9 times each power of ten; the powers are major and labelled.
-    #[default]
-    Decades,
-    /// The nominal octave centres (31.5 Hz, 63 Hz, 125 Hz, ... 16 kHz), all labelled.
-    Octaves,
-}
-
-const OCTAVES: [f64; 14] = [
-    8.0, 16.0, 31.5, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0, 32000.0,
-    64000.0,
-];
-
-/// The grid frequencies from `lo` to `hi` as `(hz, major)`, into `out` (cleared first).
-pub fn frequency_ticks(lo: f64, hi: f64, ticks: FrequencyTicks, out: &mut Vec<(f64, bool)>) {
-    out.clear();
-    if !(lo > 0.0 && hi > lo && hi.is_finite()) {
-        return;
-    }
-    let inside = |f: f64| f >= lo * (1.0 - 1e-9) && f <= hi * (1.0 + 1e-9);
-    match ticks {
-        FrequencyTicks::Decades => {
-            let first = lo.log10().floor() as i32;
-            let last = (hi.log10().ceil() as i32).min(first + 12);
-            for e in first..=last {
-                let decade = 10f64.powi(e);
-                for m in 1..=9 {
-                    let f = f64::from(m) * decade;
-                    if inside(f) {
-                        out.push((f, m == 1));
-                    }
-                }
-            }
-        }
-        FrequencyTicks::Octaves => {
-            out.extend(OCTAVES.iter().filter(|f| inside(**f)).map(|f| (*f, true)));
         }
     }
 }
@@ -1100,18 +1018,6 @@ mod tests {
     }
 
     #[test]
-    fn the_log_axis_maps_decades_evenly_and_round_trips() {
-        let axis = LogFrequency::new(20.0, 20_000.0, 300.0);
-        assert!(close(axis.x(20.0), 0.0));
-        assert!(close(axis.x(200.0), 100.0));
-        assert!(close(axis.x(2_000.0), 200.0));
-        assert!(close(axis.x(20_000.0), 300.0));
-        assert!(close(axis.hz(150.0), (20.0f64 * 20_000.0).sqrt()));
-        let bad = LogFrequency::new(0.0, -1.0, 100.0);
-        assert_eq!((bad.lo, bad.hi), (20.0, 20_000.0));
-    }
-
-    #[test]
     fn bins_map_to_the_columns_that_cover_their_frequency() {
         // 1025 bins at 48 kHz: 23.4375 Hz per bin.
         assert!(close(hz_per_bin(1025, 48_000.0), 23.4375));
@@ -1233,18 +1139,7 @@ mod tests {
     }
 
     #[test]
-    fn ticks_mark_decades_and_octaves() {
-        let mut ticks = Vec::new();
-        frequency_ticks(20.0, 24_000.0, FrequencyTicks::Decades, &mut ticks);
-        let majors: Vec<f64> = ticks.iter().filter(|t| t.1).map(|t| t.0).collect();
-        assert_eq!(majors, [100.0, 1_000.0, 10_000.0]);
-        assert_eq!(ticks.first(), Some(&(20.0, false)));
-        assert_eq!(ticks.last(), Some(&(20_000.0, false)));
-        frequency_ticks(20.0, 24_000.0, FrequencyTicks::Octaves, &mut ticks);
-        assert_eq!(ticks.first(), Some(&(31.5, true)));
-        assert_eq!(ticks.last(), Some(&(16_000.0, true)));
-        frequency_ticks(0.0, 10.0, FrequencyTicks::Decades, &mut ticks);
-        assert!(ticks.is_empty());
+    fn db_steps_keep_lines_apart() {
         assert_eq!(db_step(90.0, 120.0, 24.0), 20.0);
         assert_eq!(db_step(90.0, 400.0, 24.0), 6.0);
     }

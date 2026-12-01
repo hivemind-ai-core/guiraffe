@@ -10,6 +10,8 @@ mod modifiers;
 
 pub use modifiers::{Modifier, Modifiers};
 
+pub mod axis;
+pub mod spatial;
 pub mod world;
 
 pub use world::{PxRect, ViewTransform, WorldPoint, WorldRect};

@@ -125,13 +125,13 @@ branch, PLANNED).
 | Block | Issue | Status | Doc |
 |---|---|---|---|
 | Gestures (`Gesture`, `Gestures`, `GestureExt`) | #238 | `canvas::gesture::Gesture` EXISTS; the block IN PROGRESS (`danielytics/blk-gesture`) | [gesture](blocks/gesture.md) |
-| Hit testing, spatial index (`IntervalIndex`, `RectIndex`, `pick_nearest`, `HitTest`) | #239 | planned | [spatial-index](blocks/spatial-index.md) |
+| Hit testing, spatial index (`IntervalIndex`, `RectIndex`, `pick_nearest`, `HitTest`) | #239 | IN PROGRESS (`danielytics/r2-vp`) | [spatial-index](blocks/spatial-index.md) |
 | Cached canvas (`CachedCanvasState`, `Sketch`, `CachedPath`, `PaintRecord`) | #240 | IN PROGRESS (`danielytics/blk-canvas`) | [cached-canvas](blocks/cached-canvas.md) |
 | Compositing (`PaintView`, `region`, `Fused`, `Decorate`, `Layers`) | #241 | IN PROGRESS (`danielytics/blk-compose`); `Layers` EXISTS (#225) | [compositing](blocks/compositing.md), [layers](layers.md) |
 | Virtualisation, scrollers (`Extents`, `ScrollSync`, `VirtualList`, `VirtualGrid`, `Overview`) | #242 | PLANNED (`RowLayout` EXISTS inside tracks) | [virtualisation](blocks/virtualisation.md) |
 | Plot paths (`Polyline`, `Polygon`, `Area`, `Bezier`) | #243 | PLANNED (`PlotSurface` EXISTS) | [plot-paths](blocks/plot-paths.md) |
 | Live value (`LiveCell`, `LivePulse`, `LiveRing`, `LivePublisher`) | #244 | IN PROGRESS (`danielytics/blk-live-244`; five ad-hoc feeds EXIST) | [live-value](blocks/live-value.md) |
-| Viewport and axes (`Viewport`, `ViewTransform`, `Axis`, `ValueAxis`, `LogFrequency`) | #245 | PLANNED (`Axis`, `ValueAxis` EXIST in timeline) | [viewport-axes](blocks/viewport-axes.md) |
+| Viewport and axes (`Viewport`, `ViewTransform`, `Axis`, `ValueAxis`, `LogFrequency`) | #245 | IN PROGRESS (`danielytics/r2-vp`; moved to `guiraffe_geometry::axis`) | [viewport-axes](blocks/viewport-axes.md) |
 | Selection (`Selection`, `SelectOp`, `SelectModifiers`) | #246 | PLANNED | [selection](blocks/selection.md) |
 | Snap (`Snap`, `Snap2`, `Grid`, `MeterMap`) | #247 | PLANNED | [snap](blocks/snap.md) |
 | Orientation, `Strip` | #248 | IN PROGRESS (`danielytics/blk-orient`) | [orientation](blocks/orientation.md) |

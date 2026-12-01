@@ -14,6 +14,7 @@ gpui-kit.workspace = true
 guiraffe-components.workspace = true
 guiraffe-core.workspace = true
 guiraffe-dnd.workspace = true
+guiraffe-geometry.workspace = true
 guiraffe-icons.workspace = true
 guiraffe-state.workspace = true
 

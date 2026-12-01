@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+guiraffe-geometry.workspace = true
 gpui-kit.workspace = true
 guiraffe-core.workspace = true
 guiraffe-code.workspace = true
