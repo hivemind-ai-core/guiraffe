@@ -504,6 +504,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
     ),
     (
+        "timeline::WaveformView::set_snap_targets",
+        "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
+    ),
+    (
         "timeline::Spectrum::buffer",
         "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
     ),
@@ -2300,12 +2304,52 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "The rendered view scrolls its own rows.",
     ),
     (
-        "timeline::TracksView::set_snap_bypass",
-        "Rust host choice of the snap bypass modifier.",
+        "timeline::TracksView::set_meter",
+        "Rust host meter map (an app's tempo/meter map) for a musical snap grid.",
     ),
     (
-        "timeline::TracksView::snap_bypass",
-        "Reads the Rust host snap bypass modifier.",
+        "timeline::TracksView::set_select_modifiers",
+        "Rust host choice of the selection modifiers.",
+    ),
+    (
+        "timeline::TracksView::select_modifiers",
+        "Reads the Rust host selection modifiers.",
+    ),
+    (
+        "datagrid::GridOptions::field select_modifiers",
+        "Rust host choice of the selection modifiers.",
+    ),
+    (
+        "dnd::SortableBoard::select_click",
+        "Rust hosts drive a modified card click like the pointer would.",
+    ),
+    (
+        "dnd::SortableBoard::selected",
+        "Reads the selected card ids.",
+    ),
+    (
+        "dnd::SortableBoard::set_select_modifiers",
+        "Rust host choice of the selection modifiers.",
+    ),
+    (
+        "timeline::TimeRuler::set_meter",
+        "Rust host meter map (an app's tempo/meter map) for a musical snap grid.",
+    ),
+    (
+        "timeline::TimeRuler::set_snap",
+        "Rust host snap policy for loop, locator and seek drags.",
+    ),
+    (
+        "timeline::TimeRuler::snap",
+        "Reads the Rust host snap policy.",
+    ),
+    (
+        "timeline::TimeRuler::snap_time",
+        "Rust hosts snap their own times like a drag would.",
+    ),
+    (
+        "timeline::TracksView::snap",
+        "Reads the Rust host snap policy.",
     ),
     (
         "timeline::TracksView::drag_preview_action",
@@ -2837,26 +2881,22 @@ const IMPERATIVE: &[(&str, &str)] = &[
     ),
     (
         "timeline::CurveView::set_snap",
-        "Rust host snap policy for breakpoint drags; a callback grid has no document form.",
+        "Rust host snap policy (a Snap2) for breakpoint drags.",
     ),
     (
-        "timeline::CurveView::set_snap_grid",
-        "Rust host snap grid for breakpoint drags; hosts with their own grid pass a callback.",
+        "timeline::CurveView::set_meter",
+        "Rust host meter map (an app's tempo/meter map) for a musical snap grid.",
+    ),
+    (
+        "timeline::CurveView::set_snap_targets",
+        "Rust host snap targets for breakpoint drags.",
     ),
     (
         "timeline::CurveView::snap",
         "Reads the Rust host snap policy.",
     ),
     (
-        "timeline::CurveView::set_snap_bypass",
-        "Rust host choice of the snap bypass modifier.",
-    ),
-    (
-        "timeline::CurveView::snap_bypass",
-        "Reads the Rust host snap bypass modifier.",
-    ),
-    (
-        "timeline::CurveView::set_bypassing",
+        "timeline::CurveView::set_held_modifiers",
         "Native modifier state for hosts that track modifiers themselves.",
     ),
     (

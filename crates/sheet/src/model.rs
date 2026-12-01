@@ -284,7 +284,12 @@ impl SheetModel {
 
     pub fn select(&mut self, pos: CellPos, extend: bool) {
         if self.contains(pos) {
-            self.selection.click(pos, extend, false);
+            let mode = if extend {
+                guiraffe_geometry::select::SelectMode::Range
+            } else {
+                guiraffe_geometry::select::SelectMode::Replace
+            };
+            self.selection.click(pos, mode);
         }
     }
 

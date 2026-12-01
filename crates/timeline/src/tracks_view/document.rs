@@ -272,7 +272,10 @@ impl RenderOnce for TrackDocument {
                 {
                     timeline.store().dispatch_now(SetPlayhead(playhead), cx);
                 }
-                timeline.set_snap(self.snap);
+                timeline.set_snap(self.snap.map_or(
+                    guiraffe_geometry::snap::Snap::OFF,
+                    guiraffe_geometry::snap::Snap::every,
+                ));
                 if timeline.resize != self.resize {
                     timeline.set_resize_edges(self.resize, cx);
                 }

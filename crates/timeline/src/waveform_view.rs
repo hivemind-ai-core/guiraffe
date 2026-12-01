@@ -26,13 +26,15 @@ use gpui_kit::{
 };
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_core::{ColorName, GuiraffeTheme, protocol::Source};
+use guiraffe_geometry::Modifiers;
+use guiraffe_geometry::snap::{Snap, SnapTargets};
 
 use crate::{
     Axis, SelectionStyle,
     plot::Ink,
     waveform::{
-        Column, Fade, FadeCurve, FadeEdge, FadeHandle, MarkerId, MarkerKind, WaveformMarkers,
-        WaveformPeaks, WaveformSnap, snap_frame,
+        Column, Fade, FadeCurve, FadeEdge, FadeHandle, MarkerId, MarkerKind, WAVEFORM_SNAP,
+        WaveformMarkers, WaveformPeaks, snap_frame,
     },
 };
 
@@ -184,7 +186,13 @@ pub struct WaveformView {
     fades: Option<FadeCurve>,
     selection: Option<Range<u64>>,
     playhead: Option<u64>,
-    snap: WaveformSnap,
+    snap: Snap,
+    /// The host's snap targets (transients, zero crossings, beats), in frames.
+    host_targets: SnapTargets,
+    /// The current drag's targets: the host's plus the markers it may snap to.
+    drag_targets: SnapTargets,
+    /// The modifiers held, as of the last pointer event (the snap bypass reads them).
+    held: Modifiers,
     gain: f32,
     rms: bool,
     active: Option<MarkerId>,
@@ -235,7 +243,10 @@ impl WaveformView {
             fades: None,
             selection: None,
             playhead: None,
-            snap: WaveformSnap::default(),
+            snap: WAVEFORM_SNAP,
+            host_targets: SnapTargets::new(),
+            drag_targets: SnapTargets::new(),
+            held: Modifiers::NONE,
             gain: 1.0,
             rms: true,
             active: None,
@@ -253,14 +264,17 @@ impl WaveformView {
             |p: gpui_kit::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
         match step {
             GestureStep::Press(p) => {
+                self.held = p.modifiers;
                 let (x, y) = at(p.position);
                 self.press(x, y, window, cx);
             }
             GestureStep::Begin(d) | GestureStep::Update(d) => {
+                self.held = d.modifiers;
                 let (x, y) = at(d.position);
                 self.moved(x, y, false, false, cx);
             }
             GestureStep::End(d) => {
+                self.held = d.modifiers;
                 let (x, y) = at(d.position);
                 self.moved(x, y, true, false, cx);
             }
@@ -352,16 +366,23 @@ impl WaveformView {
         self.selection.clone()
     }
 
-    /// How marker and fade drags snap.
-    pub fn set_snap(&mut self, snap: WaveformSnap, cx: &mut Context<Self>) {
+    /// How marker, fade and range drags snap, in frames ([`WAVEFORM_SNAP`] by default).
+    /// With `snap.targets`, drags snap to the host targets and the other markers.
+    pub fn set_snap(&mut self, snap: Snap, cx: &mut Context<Self>) {
         if self.snap != snap {
             self.snap = snap;
             cx.notify();
         }
     }
 
-    pub fn snap(&self) -> &WaveformSnap {
+    pub fn snap(&self) -> &Snap {
         &self.snap
+    }
+
+    /// The host's snap targets in frames (transients, zero crossings, beats).
+    pub fn set_snap_targets(&mut self, targets: SnapTargets) {
+        self.host_targets = targets;
+        self.host_targets.sort();
     }
 
     /// Set the visible window silently (no event). The width follows the layout.
@@ -499,6 +520,14 @@ impl WaveformView {
     fn press(&mut self, x: f64, y: f64, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window, cx);
         self.press = (x, y);
+        // The drag's targets, once per press: a marker never snaps to itself.
+        let skip = self.markers.hit(&self.axis, x, MARKER_REACH);
+        if self.snap.targets {
+            self.markers
+                .snap_targets_into(skip, &self.host_targets, &mut self.drag_targets);
+        } else {
+            self.drag_targets.clear();
+        }
         if let (Some(edge), Some(fades)) = (self.fade_at(x, y), self.fades) {
             let fade = fades.get(edge);
             self.drag = Some(Drag::Fade {
@@ -547,7 +576,14 @@ impl WaveformView {
     }
 
     fn snapped(&self, x: f64) -> u64 {
-        let (t, _) = snap_frame(self.axis.t(x), &self.axis, &self.snap, &self.markers, None);
+        let t = snap_frame(
+            self.axis.t(x),
+            &self.axis,
+            &self.snap,
+            &self.drag_targets,
+            &self.held,
+        )
+        .value;
         if t.is_finite() {
             t.round().clamp(0.0, self.frames() as f64) as u64
         } else {
@@ -587,9 +623,14 @@ impl WaveformView {
                 }
             }
             Drag::Marker { id, .. } => {
-                let (frame, _) =
-                    self.markers
-                        .snap_drag(id, self.axis.t(x), &self.axis, &self.snap, frames);
+                let snapped = snap_frame(
+                    self.axis.t(x),
+                    &self.axis,
+                    &self.snap,
+                    &self.drag_targets,
+                    &self.held,
+                );
+                let frame = self.markers.snap_drag(id, snapped, frames);
                 self.drag = (!committed).then_some(Drag::Marker { id, frame });
                 let kind = self.markers.get(id).map(|m| m.kind);
                 kind.map(|kind| WaveformEvent::MarkerMoved {

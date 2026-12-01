@@ -76,7 +76,11 @@ impl Data {
         };
         match self {
             Self::Grid(grid) => {
-                grid.select(CellPos { row, col: i % 6 }, false, false, cx);
+                grid.select(
+                    CellPos { row, col: i % 6 },
+                    guiraffe_geometry::select::SelectMode::Replace,
+                    cx,
+                );
                 grid.scroll_to_row(row, cx);
             }
             Self::Code(code) => {

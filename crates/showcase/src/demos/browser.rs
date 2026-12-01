@@ -204,7 +204,7 @@ fn browser(_: &mut Window, cx: &mut App) -> AnyView {
     let status = tree.read(cx).row_drag_status();
     let target = tracks.downgrade();
     tracks.update(cx, |view, cx| {
-        view.set_snap(Some(0.5));
+        view.set_snap(guiraffe_geometry::snap::Snap::every(0.5));
         view.set_external_drop::<Sample>(
             move |sample, at, _| {
                 if let Some(status) = &status {

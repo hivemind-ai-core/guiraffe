@@ -9,13 +9,14 @@ use gpui_kit::{
     TestSupportExt, Window, canvas, div, point, prelude::*, px,
 };
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
-use guiraffe_core::{ColorName, GuiraffeTheme, Modifiers, ModifiersExt, Variant};
+use guiraffe_core::{ColorName, GuiraffeTheme, ModifiersExt, Variant};
 
 use crate::{axis::Axis, curves::Curve};
 use guiraffe_components::hit::HitTest;
 use guiraffe_geometry::{
     Point as PxPoint,
     axis::ValueRange,
+    snap::{FixedMeter, MeterMap, Snap2, SnapTargets},
     spatial::{GRAB_EDGE, GRAB_HANDLE, pick_nearest},
 };
 
@@ -27,106 +28,6 @@ fn visible_key_indices(keys: &[crate::Key], axis: Axis) -> std::ops::Range<usize
 }
 
 /// Vertical value mapping: `hi` at y = 0, `lo` at y = height.
-/// A regular snap grid for breakpoint edits, in curve units: `time` in axis units and
-/// `value` in value units (not value-axis coordinates). A `None` step leaves that
-/// coordinate free. Steps that are not finite and positive count as `None`.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct CurveSnapGrid {
-    pub time: Option<f64>,
-    pub value: Option<f64>,
-}
-
-impl CurveSnapGrid {
-    pub fn new(time: Option<f64>, value: Option<f64>) -> Self {
-        Self { time, value }
-    }
-
-    /// `(t, v)` rounded to the nearest multiple of each step.
-    pub fn snap(&self, t: f64, v: f64) -> (f64, f64) {
-        (round_to(t, self.time), round_to(v, self.value))
-    }
-}
-
-fn round_to(x: f64, step: Option<f64>) -> f64 {
-    match step.filter(|s| s.is_finite() && *s > 0.0) {
-        Some(s) => {
-            let r = (x / s).round() * s;
-            if r.is_finite() { r } else { x }
-        }
-        None => x,
-    }
-}
-
-/// How [`CurveView`] snaps breakpoint moves and inserts while editing.
-#[derive(Clone, Default)]
-pub enum CurveSnap {
-    /// No snapping (the default).
-    #[default]
-    Off,
-    /// A regular grid.
-    Grid(CurveSnapGrid),
-    /// A host grid: maps the pointer's `(time, value)` to the snapped `(time, value)`.
-    /// Non-finite results are ignored (the point stays unsnapped).
-    Custom(Rc<dyn Fn(f64, f64) -> (f64, f64)>),
-}
-
-impl CurveSnap {
-    /// A host snap function.
-    pub fn custom(f: impl Fn(f64, f64) -> (f64, f64) + 'static) -> Self {
-        Self::Custom(Rc::new(f))
-    }
-
-    /// `(t, v)` snapped; unchanged when off or when a custom snap returns non-finite values.
-    pub fn apply(&self, t: f64, v: f64) -> (f64, f64) {
-        let out = match self {
-            Self::Off => (t, v),
-            Self::Grid(grid) => grid.snap(t, v),
-            Self::Custom(f) => f(t, v),
-        };
-        if out.0.is_finite() && out.1.is_finite() {
-            out
-        } else {
-            (t, v)
-        }
-    }
-}
-
-impl std::fmt::Debug for CurveSnap {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Off => f.write_str("Off"),
-            Self::Grid(g) => f.debug_tuple("Grid").field(g).finish(),
-            Self::Custom(_) => f.write_str("Custom(..)"),
-        }
-    }
-}
-
-/// The modifier held to bypass [`CurveSnap`] during a drag (Shift by default).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SnapBypass {
-    #[default]
-    Shift,
-    Alt,
-    Control,
-    /// Cmd on macOS, Super elsewhere.
-    Platform,
-    /// Snapping cannot be bypassed.
-    Never,
-}
-
-impl SnapBypass {
-    /// Whether `modifiers` hold this bypass.
-    pub fn held(self, modifiers: &Modifiers) -> bool {
-        match self {
-            Self::Shift => modifiers.shift,
-            Self::Alt => modifiers.alt,
-            Self::Control => modifiers.control,
-            Self::Platform => modifiers.platform,
-            Self::Never => false,
-        }
-    }
-}
-
 /// What a point on a [`CurveView`] is over (see [`CurveView::hit_at`]). Curves and keys are
 /// indices into [`CurveView::curves`] and each curve's keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -305,10 +206,13 @@ pub struct CurveView {
     /// `None` is linear; the surface's range is in this axis's coordinates.
     value_axis: Option<Rc<dyn guiraffe_geometry::axis::ValueAxis>>,
     tab_navigation: bool,
-    snap: CurveSnap,
-    snap_bypass: SnapBypass,
-    /// Whether the bypass modifier is held (updated from pointer and modifier events).
-    bypassing: bool,
+    snap: Snap2,
+    /// The bars a musical time grid follows (`None`: [`FixedMeter::NONE`]).
+    meter: Option<Rc<dyn MeterMap>>,
+    snap_targets: SnapTargets,
+    /// The modifiers held (updated from pointer and modifier events); the snap bypass reads
+    /// them.
+    held: guiraffe_geometry::Modifiers,
     /// The last drag pointer position, re-applied when the bypass modifier changes.
     drag_at: Option<(f64, f64)>,
 }
@@ -360,9 +264,10 @@ impl CurveView {
             focusable: None,
             value_axis: None,
             tab_navigation: true,
-            snap: CurveSnap::Off,
-            snap_bypass: SnapBypass::Shift,
-            bypassing: false,
+            snap: Snap2::default(),
+            meter: None,
+            snap_targets: SnapTargets::new(),
+            held: guiraffe_geometry::Modifiers::NONE,
             drag_at: None,
         })
     }
@@ -403,55 +308,58 @@ impl CurveView {
             cx.notify();
         }
     }
-    /// Host write: snap breakpoint moves (while dragging, so the preview shows the snapped
-    /// position) and [`Self::insert_at`] times. Tangent handles are not snapped. No event.
-    pub fn set_snap(&mut self, snap: CurveSnap, cx: &mut Context<Self>) {
+    /// Host write: how breakpoint moves (while dragging, so the preview shows the snapped
+    /// position) and [`Self::insert_at`] times snap: `x` is time, `y` value (in value
+    /// units, not value-axis coordinates). Each axis's bypass modifier frees it while held
+    /// (Shift by default). Tangent handles are not snapped. No event.
+    pub fn set_snap(&mut self, snap: Snap2, cx: &mut Context<Self>) {
         self.snap = snap;
         self.redrag(cx);
     }
 
-    /// Host write: a regular snap grid (`None` steps leave that coordinate free; both
-    /// `None` turns snapping off). No event.
-    pub fn set_snap_grid(&mut self, time: Option<f64>, value: Option<f64>, cx: &mut Context<Self>) {
-        let valid = |s: Option<f64>| s.filter(|s| s.is_finite() && *s > 0.0);
-        let grid = CurveSnapGrid::new(valid(time), valid(value));
-        let snap = if grid == CurveSnapGrid::default() {
-            CurveSnap::Off
-        } else {
-            CurveSnap::Grid(grid)
-        };
-        self.set_snap(snap, cx);
-    }
-
-    pub fn snap(&self) -> &CurveSnap {
+    pub fn snap(&self) -> &Snap2 {
         &self.snap
     }
 
-    /// Host write: the modifier that bypasses snapping while held (Shift by default).
-    pub fn set_snap_bypass(&mut self, bypass: SnapBypass) {
-        self.snap_bypass = bypass;
+    /// Host write: the meter map a musical time grid ([`guiraffe_geometry::snap::Grid::Bar`],
+    /// `Note`) follows. `None`: 4/4 at one unit per quarter. No event.
+    pub fn set_meter(&mut self, meter: Option<Rc<dyn MeterMap>>, cx: &mut Context<Self>) {
+        self.meter = meter;
+        self.redrag(cx);
     }
 
-    pub fn snap_bypass(&self) -> SnapBypass {
-        self.snap_bypass
+    /// Host write: the times `snap.x.targets` snaps to (other curves' keys, markers). No event.
+    pub fn set_snap_targets(&mut self, mut targets: SnapTargets, cx: &mut Context<Self>) {
+        targets.sort();
+        self.snap_targets = targets;
+        self.redrag(cx);
     }
 
-    /// Host write: whether the bypass modifier is held. Pointer and modifier events set
-    /// this; a drag in progress re-applies its last position so the preview follows.
-    pub fn set_bypassing(&mut self, held: bool, cx: &mut Context<Self>) {
-        if self.bypassing != held {
-            self.bypassing = held;
+    /// Host write: the modifiers held. Pointer and modifier events set this; a drag in
+    /// progress re-applies its last position so the preview follows a bypass key.
+    pub fn set_held_modifiers(
+        &mut self,
+        held: guiraffe_geometry::Modifiers,
+        cx: &mut Context<Self>,
+    ) {
+        if self.held != held {
+            self.held = held;
             self.redrag(cx);
         }
     }
 
     /// `(t, v)` as a breakpoint edit would place it now (snapped unless bypassed).
     pub fn snap_point(&self, t: f64, v: f64) -> (f64, f64) {
-        if self.bypassing {
-            (t, v)
-        } else {
-            self.snap.apply(t, v)
-        }
+        let meter: &dyn MeterMap = self.meter.as_deref().unwrap_or(&FixedMeter::NONE);
+        let range = self.range();
+        let px = (
+            1.0 / self.surface.axis.scale,
+            range.height / (range.hi - range.lo),
+        );
+        let (x, y) = self
+            .snap
+            .snap((t, v), meter, &self.snap_targets, px, &self.held);
+        (x.value, y.value)
     }
 
     fn redrag(&mut self, cx: &mut Context<Self>) {
@@ -884,14 +792,14 @@ impl CurveView {
             |p: gpui_kit::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
         match step {
             GestureStep::Press(p) => {
-                self.bypassing = self.snap_bypass.held(&p.modifiers);
+                self.held = p.modifiers;
                 let (x, y) = at(p.position);
                 self.press(x, y);
                 cx.emit(CurveEvent::SelectionChanged);
                 cx.notify();
             }
             GestureStep::Begin(d) | GestureStep::Update(d) => {
-                self.bypassing = self.snap_bypass.held(&d.modifiers);
+                self.held = d.modifiers;
                 let (x, y) = at(d.position);
                 self.drag_to(x, y, cx);
             }
@@ -977,8 +885,7 @@ impl Render for CurveView {
             // Pointer events carry the modifiers; this catches a bypass pressed or released
             // without moving, which GPUI delivers only while the view is focused.
             .on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, _, cx| {
-                let held = this.snap_bypass.held(&e.modifiers.to_modifiers());
-                this.set_bypassing(held, cx);
+                this.set_held_modifiers(e.modifiers.to_modifiers(), cx);
             }))
             .gestures(&self.gestures)
             .child(
@@ -1111,6 +1018,7 @@ impl Render for CurveView {
 mod tests {
     use super::*;
     use crate::curves::{Interp, Key};
+    use guiraffe_geometry::snap::Snap;
 
     fn curve() -> Curve {
         let mut c = Curve::default();
@@ -1266,36 +1174,6 @@ mod tests {
         });
     }
 
-    #[test]
-    fn snap_grid_rounds_each_step_and_ignores_bad_steps() {
-        let g = CurveSnapGrid::new(Some(0.25), Some(0.1));
-        let (t, v) = g.snap(1.13, 0.47);
-        assert!(
-            (t - 1.25).abs() < 1e-12 && (v - 0.5).abs() < 1e-12,
-            "{t} {v}"
-        );
-        assert_eq!(
-            CurveSnapGrid::new(Some(0.5), None).snap(0.8, 0.33),
-            (1.0, 0.33)
-        );
-        for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            assert_eq!(
-                CurveSnapGrid::new(Some(bad), Some(bad)).snap(0.3, 0.7),
-                (0.3, 0.7)
-            );
-        }
-        assert_eq!(CurveSnap::Off.apply(0.3, 0.7), (0.3, 0.7));
-        let nan = CurveSnap::custom(|_, _| (f64::NAN, 0.0));
-        assert_eq!(
-            nan.apply(0.3, 0.7),
-            (0.3, 0.7),
-            "non-finite snap is ignored"
-        );
-        assert_eq!(
-            CurveSnap::custom(|t, v| (t.floor(), -v)).apply(1.7, 0.5),
-            (1.0, -0.5)
-        );
-    }
     fn press_key_1(v: &mut CurveView) -> (Axis, guiraffe_geometry::axis::AxisMap) {
         let (a, m) = (*v.axis(), v.axis_map());
         assert!(v.press(a.x(1.0), m.y(1.0)));
@@ -1313,7 +1191,7 @@ mod tests {
             })
         });
         view.update(&mut cx.clone(), |v, cx| {
-            v.set_snap_grid(Some(0.25), Some(0.1), cx);
+            v.set_snap(grid(0.25, 0.1), cx);
             let (a, m) = press_key_1(v);
             v.drag_to(a.x(1.13), m.y(0.47), cx);
             // The preview (the curve while dragging) is already on the grid.
@@ -1345,31 +1223,47 @@ mod tests {
         let cx = gpui_kit::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(curve(), 0.0, 2.0, 0.0, 1.0, cx));
         view.update(&mut cx.clone(), |v, cx| {
-            v.set_snap_grid(Some(0.5), Some(0.5), cx);
+            v.set_snap(grid(0.5, 0.5), cx);
             let (a, m) = press_key_1(v);
             v.drag_to(a.x(1.2), m.y(0.4), cx);
             assert_eq!(v.curve().keys()[1].t, 1.0);
-            v.set_bypassing(true, cx); // Shift pressed without moving
+            v.set_held_modifiers(shift(), cx); // Shift pressed without moving
             let k = v.curve().keys()[1];
             assert!(
                 (k.t - 1.2).abs() < 1e-9 && (k.v - 0.4).abs() < 1e-9,
                 "{k:?}"
             );
-            v.set_bypassing(false, cx);
+            v.set_held_modifiers(Default::default(), cx);
             let k = v.curve().keys()[1];
             assert_eq!((k.t, k.v), (1.0, 0.5));
             v.release();
-            v.set_bypassing(true, cx); // after release: nothing moves
+            v.set_held_modifiers(shift(), cx); // after release: nothing moves
             assert_eq!(v.curve().keys()[1].t, 1.0);
         });
     }
+    fn grid(t: f64, v: f64) -> Snap2 {
+        Snap2 {
+            x: Snap::every(t),
+            y: Snap::every(v),
+        }
+    }
+    fn shift() -> guiraffe_geometry::Modifiers {
+        guiraffe_geometry::Modifiers {
+            shift: true,
+            ..Default::default()
+        }
+    }
     #[test]
-    fn custom_snap_applies_to_moves_and_insert_times_but_not_handles() {
+    fn snap_applies_to_moves_and_insert_times_per_axis() {
         let cx = gpui_kit::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(curve(), 0.0, 2.0, 0.0, 1.0, cx));
         view.update(&mut cx.clone(), |v, cx| {
+            // Time snaps to tenths; the value axis is free.
             v.set_snap(
-                CurveSnap::custom(|t, v| ((t * 10.0).round() / 10.0, v.min(0.8))),
+                Snap2 {
+                    x: Snap::every(0.1),
+                    y: Snap::OFF,
+                },
                 cx,
             );
             let (a, m) = press_key_1(v);
@@ -1377,7 +1271,7 @@ mod tests {
             v.release();
             let k = v.curve().keys()[1];
             assert!(
-                (k.t - 1.2).abs() < 1e-9 && (k.v - 0.8).abs() < 1e-9,
+                (k.t - 1.2).abs() < 1e-9 && (k.v - 0.95).abs() < 0.01,
                 "{k:?}"
             );
             let i = v.insert_at(0.46, cx).expect("inserted");
@@ -1387,13 +1281,39 @@ mod tests {
                 (k.v - v.curve().eval(0.5)).abs() < 1e-9,
                 "stays on the curve"
             );
-            v.set_snap(CurveSnap::Off, cx);
+            v.set_snap(Snap2::default(), cx);
             assert_eq!(v.snap_point(0.46, 0.33), (0.46, 0.33));
-            v.set_snap_bypass(SnapBypass::Never);
-            assert!(
-                !v.snap_bypass()
-                    .held(&gpui_kit::Modifiers::shift().to_modifiers())
+            // A bypass of None can't be bypassed.
+            let mut never = grid(0.5, 0.5);
+            never.x.bypass = None;
+            never.y.bypass = None;
+            v.set_snap(never, cx);
+            v.set_held_modifiers(shift(), cx);
+            assert_eq!(v.snap_point(0.46, 0.33), (0.5, 0.5));
+        });
+    }
+    #[test]
+    fn a_musical_time_grid_follows_the_host_meter() {
+        let cx = gpui_kit::TestAppContext::single();
+        let view = cx.update(|cx| CurveView::new(curve(), 0.0, 20.0, 0.0, 1.0, cx));
+        view.update(&mut cx.clone(), |v, cx| {
+            v.set_snap(
+                Snap2 {
+                    x: Snap::grid(guiraffe_geometry::snap::Grid::Bar),
+                    y: Snap::OFF,
+                },
+                cx,
             );
+            // 3/4 at one unit per quarter: bars every 3.
+            v.set_meter(
+                Some(Rc::new(FixedMeter {
+                    ticks_per_quarter: 1.0,
+                    quarters_per_bar: 3.0,
+                })),
+                cx,
+            );
+            assert_eq!(v.snap_point(4.0, 0.2).0, 3.0);
+            assert_eq!(v.snap_point(5.0, 0.2).0, 6.0);
         });
     }
     #[test]

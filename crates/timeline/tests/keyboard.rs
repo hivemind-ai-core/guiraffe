@@ -76,7 +76,9 @@ fn mount(cx: &mut TestAppContext) -> (Entity<Host>, &mut VisualTestContext) {
         a.insert(1.0, 2.0);
         a.insert(6.0, 1.0);
         let tracks = TracksView::new(vec![("A".into(), a)], TimeFormat::Seconds, 10.0, cx);
-        tracks.update(cx, |t, _| t.set_snap(Some(0.5)));
+        tracks.update(cx, |t, _| {
+            t.set_snap(guiraffe_geometry::snap::Snap::every(0.5))
+        });
         Host {
             input: cx.new(|cx| InputState::new(window, cx)),
             gantt,

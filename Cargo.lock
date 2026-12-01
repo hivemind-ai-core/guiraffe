@@ -3602,6 +3602,7 @@ version = "0.1.0"
 dependencies = [
  "gpui-kit",
  "guiraffe-core",
+ "guiraffe-geometry",
  "guiraffe-test",
  "lru",
  "proptest",
@@ -3628,6 +3629,7 @@ dependencies = [
  "gpui-kit",
  "guiraffe-components",
  "guiraffe-core",
+ "guiraffe-geometry",
  "guiraffe-layout",
  "guiraffe-windows",
  "serde_json",
@@ -3692,6 +3694,7 @@ dependencies = [
 name = "guiraffe-geometry"
 version = "0.1.0"
 dependencies = [
+ "guiraffe-test",
  "serde",
 ]
 
@@ -3834,6 +3837,7 @@ dependencies = [
  "gpui-kit",
  "guiraffe-core",
  "guiraffe-datagrid",
+ "guiraffe-geometry",
  "guiraffe-test",
  "imbl",
  "lru",

@@ -327,27 +327,6 @@ impl Axis {
     }
 }
 
-/// Snap `t` to the nearest of `targets` or grid multiples of `grid`, if within `threshold`
-/// (seconds). Returns the snapped time and whether it snapped.
-pub fn snap(t: f64, grid: Option<f64>, targets: &[f64], threshold: f64) -> (f64, bool) {
-    let mut best = (t, f64::INFINITY);
-    if let Some(g) = grid.filter(|g| g.is_finite() && *g > 0.0) {
-        let c = (t / g).round() * g;
-        best = (c, (c - t).abs());
-    }
-    for &c in targets {
-        let d = (c - t).abs();
-        if d < best.1 {
-            best = (c, d);
-        }
-    }
-    if best.1 <= threshold {
-        (best.0, true)
-    } else {
-        (t, false)
-    }
-}
-
 /// `1:02.500`-style label for seconds.
 pub fn label(t: f64, format: TimeFormat) -> String {
     match format {
@@ -490,18 +469,6 @@ mod tests {
         assert!(ticks.is_empty(), "pathological steps produce no ticks");
         a.ticks_into(1e-9, &mut ticks);
         assert!(ticks.is_empty());
-    }
-
-    #[test]
-    fn snapping_prefers_the_closest_target_within_threshold() {
-        assert_eq!(snap(1.04, Some(0.5), &[], 0.1), (1.0, true));
-        assert_eq!(
-            snap(1.04, Some(0.5), &[1.05], 0.1),
-            (1.05, true),
-            "explicit target closer than grid"
-        );
-        assert_eq!(snap(1.3, Some(0.5), &[], 0.1), (1.3, false));
-        assert_eq!(snap(2.0, None, &[], 1.0), (2.0, false));
     }
 
     #[test]

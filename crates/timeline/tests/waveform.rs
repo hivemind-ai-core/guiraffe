@@ -9,7 +9,7 @@ use guiraffe_core::{GuiraffeTheme, Scheme, apply, protocol::Source};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_timeline::{
     Fade, FadeCurve, FadeEdge, FadeShape, Marker, MarkerId, MarkerKind, SliceList, SliceListEvent,
-    WaveformEvent, WaveformMarkers, WaveformPeaks, WaveformSnap, WaveformView,
+    WAVEFORM_SNAP, WaveformEvent, WaveformMarkers, WaveformPeaks, WaveformView,
 };
 
 const FRAMES: usize = 48_000;
@@ -84,9 +84,9 @@ fn mount(cx: &mut TestAppContext) -> Harness<'_> {
             v.set_fades(Some(fades()), cx);
             // No grid; only the markers snap, so drags land where they are dropped.
             v.set_snap(
-                WaveformSnap {
-                    markers: false,
-                    ..Default::default()
+                guiraffe_geometry::snap::Snap {
+                    targets: false,
+                    ..WAVEFORM_SNAP
                 },
                 cx,
             );
@@ -197,11 +197,11 @@ fn marker_drags_snap_and_stay_in_the_region(cx: &mut TestAppContext) {
     h.vcx.update(|_, cx| {
         h.view.update(cx, |v, cx| {
             v.set_snap(
-                WaveformSnap {
-                    grid: Some(6_000.0),
-                    threshold_px: 30.0,
-                    markers: false,
-                    ..Default::default()
+                guiraffe_geometry::snap::Snap {
+                    grid: Some(guiraffe_geometry::snap::Grid::Every(6_000.0)),
+                    radius_px: 30.0,
+                    targets: false,
+                    ..WAVEFORM_SNAP
                 },
                 cx,
             )

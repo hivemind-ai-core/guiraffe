@@ -224,7 +224,11 @@ fn palette_is_shared_across_row_recycling_and_refreshes_on_theme_change(cx: &mut
         grid.focus(window, cx);
         for row in 500_000..500_100 {
             grid.scroll_to_row(row, cx);
-            grid.select(CellPos::new(row, 0), false, false, cx);
+            grid.select(
+                CellPos::new(row, 0),
+                guiraffe_geometry::select::SelectMode::Replace,
+                cx,
+            );
         }
     });
     vcx.run_until_parked();
@@ -263,7 +267,11 @@ fn long_multilingual_cells_have_bounded_labels_and_full_copy(cx: &mut TestAppCon
     let label = format!("{}…", &value[..end]);
     vcx.update(|window, cx| {
         assert!(window.try_find_by_label(&label).is_some());
-        grid.select(CellPos::new(0, 0), false, false, cx);
+        grid.select(
+            CellPos::new(0, 0),
+            guiraffe_geometry::select::SelectMode::Replace,
+            cx,
+        );
         assert!(grid.copy(cx).is_some());
     });
     vcx.run_until_parked();
@@ -629,7 +637,13 @@ fn render_isolation(cx: &mut TestAppContext) {
     };
     let host_before = host.get();
     let before = renders(vcx);
-    vcx.update(|_, cx| grid.select(CellPos::new(1, 0), false, false, cx));
+    vcx.update(|_, cx| {
+        grid.select(
+            CellPos::new(1, 0),
+            guiraffe_geometry::select::SelectMode::Replace,
+            cx,
+        )
+    });
     vcx.run_until_parked();
     let after = renders(vcx);
     let changed: Vec<usize> = (0..4).filter(|&i| after[i] != before[i]).collect();
@@ -724,7 +738,13 @@ fn accessibility_roles_and_indices(cx: &mut TestAppContext) {
         cols[3].pin = Pin::Left;
         GridHandle::new(million(), cols, cx)
     });
-    vcx.update(|_, cx| grid.select(CellPos::new(0, 0), false, false, cx));
+    vcx.update(|_, cx| {
+        grid.select(
+            CellPos::new(0, 0),
+            guiraffe_geometry::select::SelectMode::Replace,
+            cx,
+        )
+    });
     vcx.run_until_parked();
     vcx.update(|w, cx| {
         w.render_frame(cx);
@@ -783,7 +803,13 @@ fn multi_people(cx: &mut gpui_kit::App) -> GridHandle {
 fn selection_follows_source_rows_through_sort_and_filter(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, multi_people);
     // View row 0 is Carol (source 0).
-    vcx.update(|_, cx| grid.select(CellPos::new(0, 1), false, false, cx));
+    vcx.update(|_, cx| {
+        grid.select(
+            CellPos::new(0, 1),
+            guiraffe_geometry::select::SelectMode::Replace,
+            cx,
+        )
+    });
     events.borrow_mut().clear();
     vcx.update(|_, cx| {
         grid.set_sort(
@@ -1055,8 +1081,16 @@ fn copy_reports_truncation_and_runs_big_copies_off_thread(cx: &mut TestAppContex
     });
     // Small: inline.
     vcx.update(|_, cx| {
-        grid.select(CellPos::new(0, 0), false, false, cx);
-        grid.select(CellPos::new(1, 1), true, false, cx);
+        grid.select(
+            CellPos::new(0, 0),
+            guiraffe_geometry::select::SelectMode::Replace,
+            cx,
+        );
+        grid.select(
+            CellPos::new(1, 1),
+            guiraffe_geometry::select::SelectMode::Range,
+            cx,
+        );
         assert_eq!(grid.copy(cx).as_deref(), Some("0\t1\n100\t101"));
     });
     assert!(has(&events, |e| matches!(
@@ -1068,8 +1102,16 @@ fn copy_reports_truncation_and_runs_big_copies_off_thread(cx: &mut TestAppContex
     )));
     // 3M cells: background, truncated at MAX_COPY_CELLS.
     vcx.update(|_, cx| {
-        grid.select(CellPos::new(0, 0), false, false, cx);
-        grid.select(CellPos::new(999_999, 2), true, false, cx);
+        grid.select(
+            CellPos::new(0, 0),
+            guiraffe_geometry::select::SelectMode::Replace,
+            cx,
+        );
+        grid.select(
+            CellPos::new(999_999, 2),
+            guiraffe_geometry::select::SelectMode::Range,
+            cx,
+        );
         assert_eq!(grid.copy(cx), None, "large copy is deferred");
     });
     vcx.run_until_parked();

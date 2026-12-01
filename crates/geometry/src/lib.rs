@@ -11,6 +11,8 @@ mod modifiers;
 pub use modifiers::{Modifier, Modifiers};
 
 pub mod axis;
+pub mod select;
+pub mod snap;
 pub mod spatial;
 pub mod world;
 

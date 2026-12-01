@@ -920,7 +920,17 @@ fn box_anchor_stays_on_original_content_row_during_scroll(cx: &mut TestAppContex
 #[gpui_kit::test]
 fn curve_pointer_drag_snaps_while_dragging_and_shift_bypasses(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, curves);
-    vcx.update(|_, cx| view.update(cx, |v, cx| v.set_snap_grid(Some(0.25), Some(0.25), cx)));
+    vcx.update(|_, cx| {
+        view.update(cx, |v, cx| {
+            v.set_snap(
+                guiraffe_geometry::snap::Snap2 {
+                    x: guiraffe_geometry::snap::Snap::every(0.25),
+                    y: guiraffe_geometry::snap::Snap::every(0.25),
+                },
+                cx,
+            )
+        })
+    });
     let key = |vcx: &mut VisualTestContext| vcx.update(|_, cx| view.read(cx).curve().keys()[1]);
     let mid = curve_at(&view, vcx, 1.36, 0.42);
     let none = gpui_kit::Modifiers::default();
