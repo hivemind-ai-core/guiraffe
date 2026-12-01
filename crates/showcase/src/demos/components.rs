@@ -29,14 +29,14 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "Accordion",
             summary: "Disclosure panels with configurable surfaces and chevrons.",
-            covers: &["Accordion"],
+            covers: &["Disclosure"],
             demo: accordion,
         },
         Entry {
             krate: "components",
             name: "ExpandingList",
             summary: "Elevated cards open in place with spring motion.",
-            covers: &["ExpandingList"],
+            covers: &["Disclosure"],
             demo: expanding_list,
         },
         Entry {
@@ -1107,9 +1107,9 @@ fn accordion(window: &mut Window, cx: &mut App) -> AnyView {
         ],
         |_, cx| {
             let control =
-                Accordion::new(disclosure_items(), AccordionOptions::default(), vec![0], cx);
+                Disclosure::new(disclosure_items(), DisclosureStyle::ACCORDION, vec![0], cx);
             let log = EventLog::new(cx);
-            EventLog::watch::<AccordionChange, _>(&log, &control, cx);
+            EventLog::watch::<DisclosureChange, _>(&log, &control, cx);
             (control, log)
         },
         |(control, _), v, cx| {
@@ -1117,9 +1117,9 @@ fn accordion(window: &mut Window, cx: &mut App) -> AnyView {
                 .pick(
                     0,
                     &[
-                        AccordionVariant::Contained,
-                        AccordionVariant::Separated,
-                        AccordionVariant::Filled,
+                        DisclosureVariant::Contained,
+                        DisclosureVariant::Separated,
+                        DisclosureVariant::Filled,
                     ],
                 )
                 .unwrap_or_default();
@@ -1127,12 +1127,13 @@ fn accordion(window: &mut Window, cx: &mut App) -> AnyView {
                 .pick(1, &[ChevronPosition::End, ChevronPosition::Start])
                 .unwrap_or_default();
             control.update(cx, |control, cx| {
-                control.set_options(
-                    AccordionOptions {
+                control.set_style(
+                    DisclosureStyle {
                         variant,
                         chevron,
                         multiple: v.on(2),
                         focusable: Some(true),
+                        ..DisclosureStyle::ACCORDION
                     },
                     cx,
                 )
@@ -1154,13 +1155,23 @@ fn expanding_list(window: &mut Window, cx: &mut App) -> AnyView {
         "ExpandingList",
         &[Knob::toggle("Keyboard navigation")],
         |_, cx| {
-            let control = ExpandingList::new(disclosure_items(), px(72.), cx);
+            let control = Disclosure::new(
+                disclosure_items(),
+                DisclosureStyle {
+                    body: BodyHeight::Reserved(72.),
+                    ..DisclosureStyle::EXPANDING_LIST
+                },
+                Vec::new(),
+                cx,
+            );
             let log = EventLog::new(cx);
-            EventLog::watch::<ExpandingListChange, _>(&log, &control, cx);
+            EventLog::watch::<DisclosureChange, _>(&log, &control, cx);
             (control, log)
         },
         |(control, _), v, cx| {
-            control.update(cx, |control, cx| control.set_focusable(Some(v.on(0)), cx));
+            control.update(cx, |control, cx| {
+                control.update_style(|style| style.focusable = Some(v.on(0)), cx)
+            });
         },
         |(control, log), _, _, _| {
             column([

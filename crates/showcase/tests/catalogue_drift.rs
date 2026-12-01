@@ -36,13 +36,12 @@ fn kind(surface: &str) -> Option<&'static str> {
         "components::fn close_button" => "close-button",
         "components::CopyButton" => "copy-button",
         "components::Step" | "components::Stepper" => "stepper",
-        "components::Accordion" | "components::AccordionOptions" => "accordion",
+        "components::Disclosure" | "components::DisclosureStyle" => "accordion",
         "components::AvatarGroup" => "avatar-group",
         "components::Burger" => "burger",
         "components::Card" => "card",
         "components::Blockquote" => "blockquote",
         "components::ColorSwatch" => "color-swatch",
-        "components::ExpandingList" => "expanding-list",
         "components::Highlight" => "highlight",
         "components::Indicator" => "indicator",
         "components::KbdGroup" => "kbd-group",
@@ -3191,8 +3190,7 @@ fn covered(surface: &str) -> bool {
             ("inputs::Dropzone", "Accepted") => "accept",
             ("inputs::Dropzone", "BrowseRequested") => "browse",
             ("flamegraph::FlameGraph", "FrameClicked") => "frame-click",
-            ("components::Accordion", "AccordionChange")
-            | ("components::ExpandingList", "ExpandingListChange") => "change",
+            ("components::Disclosure", "DisclosureChange") => "change",
             ("timeline::TracksView", "ClipChanged") => "clip-change",
             ("timeline::TracksView", "Seek") => "seek",
             ("timeline::GanttView", "Rescheduled") => "reschedule",
@@ -3437,9 +3435,12 @@ fn covered(surface: &str) -> bool {
                 ("layout::Splitter", "pane_min_size") => "pane-min-sizes".into(),
                 ("layout::Splitter", "pane_max_size") => "pane-max-sizes".into(),
                 ("components::Loader", "set_period") => "period-ms".into(),
-                ("components::Accordion", "open" | "set_controlled") => "value".into(),
-                ("components::Accordion", "set_options") => "variant".into(),
-                ("components::ExpandingList", "open" | "set_open") => "value".into(),
+                ("components::Disclosure", "open" | "set_open" | "set_controlled") => {
+                    "value".into()
+                }
+                ("components::Disclosure", "set_style" | "update_style" | "style") => {
+                    "variant".into()
+                }
                 ("components::Burger", "is_open" | "set_open" | "set_open_instant") => {
                     "value".into()
                 }

@@ -15,16 +15,15 @@
 use guiraffe_core::widget_spec;
 mod widget_specs;
 
-pub mod accordion;
 pub mod avatar_group;
 pub mod burger;
 pub mod canvas;
 pub mod color_swatch;
 pub mod controls;
 pub mod copy_button;
+pub mod disclosure;
 mod disclosure_data;
 mod disclosure_motion;
-pub mod expanding_list;
 pub mod focus;
 pub mod highlight;
 pub mod icons;
@@ -46,15 +45,15 @@ mod style;
 pub mod timeline;
 pub mod typography;
 
-pub use accordion::{
-    Accordion, AccordionChange, AccordionOptions, AccordionVariant, ChevronPosition, DisclosureItem,
-};
 pub use avatar_group::{AvatarGroup, Person};
 pub use burger::Burger;
 pub use canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem};
 pub use color_swatch::{ColorSwatch, SwatchSelected, check_color};
 pub use copy_button::CopyButton;
-pub use expanding_list::{ExpandingList, ExpandingListChange};
+pub use disclosure::{
+    BodyHeight, ChevronPosition, Disclosure, DisclosureChange, DisclosureItem, DisclosureStyle,
+    DisclosureVariant,
+};
 pub use focus::ScopedButton;
 pub use highlight::{Highlight, Mark, highlight_ranges};
 pub use icons::{ActionIcon, ThemeIcon, close_button};
@@ -93,8 +92,7 @@ pub fn init(cx: &mut gpui_kit::App) {
     segmented::init(cx);
     segmented::document::register(cx);
     burger::document::register(cx);
-    accordion::document::register(cx);
-    expanding_list::document::register(cx);
+    disclosure::document::register(cx);
     copy_button::document::register(cx);
     spoiler::document::register(cx);
     speed_dial::document::register(cx);

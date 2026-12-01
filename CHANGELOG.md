@@ -30,6 +30,13 @@
   showcase has one SegmentedControl entry with a preset switcher. The `tabs` document kind
   and a `preset` property on `segmented-control` map documents to presets.
 
+- One `Disclosure` for accordions and expanding lists (#229), styled by `DisclosureStyle`:
+  plain public fields (`variant`: `Contained`, `Separated`, `Filled`, `Rising`; `chevron`,
+  `multiple`, `body`: `BodyHeight::Natural` or `Reserved(px)`, `heading_level`,
+  `escape_closes`, `focusable`) and `const` presets `ACCORDION` and `EXPANDING_LIST`. One
+  change event, `DisclosureChange(Vec<usize>)`, carries the open set. The `accordion` and
+  `expanding-list` document kinds map to the presets.
+
 - Splitter per-pane limits (#224): `pane_min_size(index, px)` and `pane_max_size(index, px)`
   replace the shared `min_size`/`max_size` for one pane (DataUi `pane-min-sizes`,
   `pane-max-sizes`). A drag stops at them, and when the container runs out of space the panes
@@ -168,6 +175,12 @@
   the wrapped element keeps its own id (it was re-ided to `(id, "content")`), so test lookups by
   that id resolve. No call changes; a handler inside such an area that stops propagation now
   stops the area scrolling for that event.
+- `Accordion` and `ExpandingList` are replaced by `Disclosure` (#229); there are no deprecated
+  aliases. `AccordionOptions` → `DisclosureStyle`, `AccordionVariant` → `DisclosureVariant`,
+  `AccordionChange` and `ExpandingListChange` → `DisclosureChange`, `set_options` →
+  `set_style`, `ExpandingList::set_focusable` → `update_style`. Every old call and its
+  replacement: [docs/guides/disclosure-migration.md](docs/guides/disclosure-migration.md).
+
 - `Tabs`, `TabsControl` and the index-based `SegmentedControl` API are replaced by the one
   `SegmentedControl` (#235); there are no deprecated aliases. `ChipGroup` is multi-select
   only (`ChipGroup::new(labels, cx)`); single-select chips are the `CHIPS` preset. Every old
