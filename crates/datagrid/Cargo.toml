@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 gpui-kit.workspace = true
 guiraffe-core.workspace = true
+guiraffe-geometry.workspace = true
 lru = { version = "0.18.5", default-features = false }
 
 [dev-dependencies]

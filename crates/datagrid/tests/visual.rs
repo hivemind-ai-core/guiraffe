@@ -99,8 +99,7 @@ fn cell_cursor_selected_and_editing() {
                             row: 1,
                             col: if editing { 0 } else { 1 },
                         },
-                        false,
-                        false,
+                        guiraffe_geometry::select::SelectMode::Replace,
                         cx,
                     );
                     if editing {
@@ -150,7 +149,11 @@ fn computed_grid_at_production_scale() -> Result<(), Box<dyn std::error::Error>>
                     .map(|col| ColumnDef::new(format!("c{col}"), format!("Col {col}"), col))
                     .collect();
                 let grid = GridHandle::new(source, columns, cx);
-                grid.select(CellPos::new(row, 0), false, false, cx);
+                grid.select(
+                    CellPos::new(row, 0),
+                    guiraffe_geometry::select::SelectMode::Replace,
+                    cx,
+                );
                 control = Some(grid.clone());
                 cx.new(|_| Scene {
                     grid,

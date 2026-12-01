@@ -316,6 +316,7 @@ impl GridDocument {
             rows: node.prop(0).clone(),
             columns: node.prop(1).clone(),
             options: GridOptions {
+                select_modifiers: Default::default(),
                 selection: match node.prop(2).as_str() {
                     Some("none") => SelectionMode::None,
                     Some("multi-row") => SelectionMode::MultiRow,

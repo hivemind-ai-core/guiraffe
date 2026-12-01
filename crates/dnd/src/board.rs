@@ -2,7 +2,7 @@ use crate::{
     KeyboardDrag, KeyboardEvent, announce,
     chrome::{DropOutline, Indicator, IndicatorStyle, Preview, radius, set_indicators, shadows},
     edge_scroll,
-    sortable::{Selection, SortEvent, Sortable},
+    sortable::{SortDrag, SortEvent, Sortable},
 };
 use gpui_kit::{
     App, AppContext, Bounds, Context, CursorStyle, DispatchPhase, Entity, EntityId, EventEmitter,
@@ -18,9 +18,10 @@ use gpui_kit::{
     px, size,
 };
 use guiraffe_core::{
-    ColorName, GuiraffeTheme, RING_OFFSET, RING_WIDTH, Size, StateColors, StateKind, Variant,
-    focus_ring, ring_visible,
+    ColorName, GuiraffeTheme, ModifiersExt, RING_OFFSET, RING_WIDTH, Size, StateColors, StateKind,
+    Variant, focus_ring, ring_visible,
 };
+use guiraffe_geometry::select::{Ordering, SelectMode, SelectModifiers, SelectOp, Selection};
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
@@ -28,6 +29,36 @@ use std::{
 };
 
 const CARD_HEIGHT: f32 = 40.;
+
+/// Card ids in board order: column by column, top to bottom.
+struct BoardOrder<'a>(&'a [Vec<Card>]);
+
+impl BoardOrder<'_> {
+    fn ids(&self) -> impl Iterator<Item = usize> + '_ {
+        self.0.iter().flatten().map(|card| card.id)
+    }
+}
+
+impl Ordering<usize> for BoardOrder<'_> {
+    fn between(&self, a: usize, b: usize, out: &mut dyn FnMut(usize)) {
+        let (Some(i), Some(j)) = (
+            self.ids().position(|id| id == a),
+            self.ids().position(|id| id == b),
+        ) else {
+            return;
+        };
+        let (lo, hi) = (i.min(j), i.max(j));
+        self.ids().skip(lo).take(hi - lo + 1).for_each(out);
+    }
+    fn step(&self, from: usize, delta: isize) -> Option<usize> {
+        let i = self.ids().position(|id| id == from)?;
+        let last = self.ids().count().saturating_sub(1);
+        self.ids().nth(i.saturating_add_signed(delta).min(last))
+    }
+    fn all(&self, out: &mut dyn FnMut(usize)) {
+        self.ids().for_each(out);
+    }
+}
 const CARD_GAP: f32 = 8.;
 /// Columns stretch to the tallest one and at least this tall, so there is always room
 /// to drop below the last card.
@@ -49,9 +80,11 @@ pub struct SortableBoard {
     cards_per_row: u16,
     cards: Sortable<Card>,
     focus: HashMap<usize, FocusHandle>,
-    selected: HashSet<usize>,
+    /// Selected card ids.
+    selected: Selection<usize>,
+    select_modifiers: SelectModifiers,
     keyboard: KeyboardDrag,
-    keyboard_source: Option<Selection>,
+    keyboard_source: Option<SortDrag>,
     status: SharedString,
 }
 
@@ -88,7 +121,8 @@ impl SortableBoard {
             cards_per_row: 1,
             cards: Sortable::new(cards),
             focus,
-            selected: HashSet::new(),
+            selected: Selection::new(),
+            select_modifiers: SelectModifiers::default(),
             keyboard: KeyboardDrag::new(),
             keyboard_source: None,
             status: IDLE_HINT.into(),
@@ -151,22 +185,45 @@ impl SortableBoard {
         self.cards.lists()
     }
 
-    fn pick(&self, scope: EntityId, list: usize, index: usize) -> Option<Selection> {
+    /// The selected card ids, in selection order.
+    pub fn selected(&self) -> &Selection<usize> {
+        &self.selected
+    }
+
+    /// Which modifiers toggle a card and select a range from the anchor card (in board
+    /// order: column by column). A plain press drags; a modified one only selects.
+    pub fn set_select_modifiers(&mut self, modifiers: SelectModifiers) {
+        self.select_modifiers = modifiers;
+    }
+
+    /// A click on card `id` with `held` modifiers: toggle or range per the select
+    /// modifiers. Returns whether the selection changed (a plain click changes nothing).
+    pub fn select_click(&mut self, id: usize, held: &guiraffe_geometry::Modifiers) -> bool {
+        let mode = self.select_modifiers.click_mode(held);
+        if mode == SelectMode::Replace {
+            return false;
+        }
+        let order = BoardOrder(self.cards.lists());
+        self.selected
+            .apply(SelectOp::Click { key: id, mode }, &order)
+    }
+
+    fn pick(&self, scope: EntityId, list: usize, index: usize) -> Option<SortDrag> {
         let cards = self.lists().get(list)?;
         let card = cards.get(index)?;
-        let indices = if self.selected.contains(&card.id) {
+        let indices = if self.selected.contains(card.id) {
             cards
                 .iter()
                 .enumerate()
-                .filter_map(|(i, card)| self.selected.contains(&card.id).then_some(i))
+                .filter_map(|(i, card)| self.selected.contains(card.id).then_some(i))
                 .collect()
         } else {
             vec![index]
         };
-        self.cards.selection(scope, list, &indices)
+        self.cards.drag(scope, list, &indices)
     }
 
-    fn commit(&mut self, drag: &Selection, list: usize, gap: usize, cx: &mut Context<Self>) {
+    fn commit(&mut self, drag: &SortDrag, list: usize, gap: usize, cx: &mut Context<Self>) {
         if let Some(event) = self.cards.drop(cx.entity_id(), drag, list, gap) {
             self.status = format!(
                 "Moved {} to {}, position {}",
@@ -347,7 +404,7 @@ struct Measured {
 type Targets = Rc<RefCell<Measured>>;
 
 struct PointerGesture {
-    selection: Selection,
+    selection: SortDrag,
     origin: Point<Pixels>,
     preview: Entity<Preview>,
     position: Option<Point<Pixels>>,
@@ -393,7 +450,7 @@ impl BoardDragOverlay {
     /// The column under the pointer and the insertion gap among its cards.
     fn target_at(
         &self,
-        selection: &Selection,
+        selection: &SortDrag,
         position: Point<Pixels>,
         cx: &App,
     ) -> Option<(usize, usize)> {
@@ -576,6 +633,7 @@ impl Render for SortableBoard {
             .state(StateKind::FocusRing, Variant::Default, None)
             .border;
         let pointer_drag = self.drag.read(cx).is_pointer_dragging();
+        let select_modifiers = self.select_modifiers;
         let lifted: HashSet<usize> = self
             .keyboard_source
             .as_ref()
@@ -609,7 +667,7 @@ impl Render for SortableBoard {
                     0 | 1 => label.clone(),
                     n => SharedString::from(format!("{label} +{}", n - 1)),
                 };
-                let selected = self.selected.contains(&id);
+                let selected = self.selected.contains(id);
                 let is_lifted = lifted.contains(&id);
                 let rest = if selected {
                     selected_colors
@@ -663,10 +721,8 @@ impl Render for SortableBoard {
                     .on_mouse_down(
                         gpui_kit::MouseButton::Left,
                         cx.listener(move |this, event: &gpui_kit::MouseDownEvent, _, cx| {
-                            if event.modifiers.shift {
-                                if !this.selected.remove(&id) {
-                                    this.selected.insert(id);
-                                }
+                            let held = event.modifiers.to_modifiers();
+                            if this.select_click(id, &held) {
                                 cx.notify();
                             }
                         }),
@@ -683,7 +739,10 @@ impl Render for SortableBoard {
                     row.cursor(gpui_kit::CursorStyle::OpenHand).on_mouse_down(
                         MouseButton::Left,
                         move |event, window, cx| {
-                            if event.modifiers.shift {
+                            // A selection click (toggle or range) doesn't start a drag.
+                            if select_modifiers.click_mode(&event.modifiers.to_modifiers())
+                                != SelectMode::Replace
+                            {
                                 return;
                             }
                             source_focus.focus(window, cx);

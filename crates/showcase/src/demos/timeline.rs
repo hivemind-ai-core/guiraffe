@@ -379,7 +379,11 @@ impl Editable for GanttView {
 impl Editable for TracksView {
     const GRID: [&'static str; 3] = ["Snap: 0.25s", "1s", "off"];
     fn set_grid(&mut self, choice: usize, cx: &mut Context<Self>) {
-        self.set_snap([Some(0.25), Some(1.0), None].get(choice).copied().flatten());
+        let grid = [Some(0.25), Some(1.0), None].get(choice).copied().flatten();
+        self.set_snap(grid.map_or(
+            guiraffe_geometry::snap::Snap::OFF,
+            guiraffe_geometry::snap::Snap::every,
+        ));
         cx.notify();
     }
     fn watch(log: &Entity<EventLog>, view: &Entity<Self>, cx: &mut App) {
@@ -1199,9 +1203,9 @@ fn waveform(_: &mut Window, cx: &mut App) -> AnyView {
         v.set_markers(markers.clone(), cx);
         v.set_fades(Some(fades), cx);
         v.set_snap(
-            WaveformSnap {
-                grid: Some(6_000.0),
-                ..Default::default()
+            guiraffe_geometry::snap::Snap {
+                grid: Some(guiraffe_geometry::snap::Grid::Every(6_000.0)),
+                ..guiraffe_timeline::WAVEFORM_SNAP
             },
             cx,
         );

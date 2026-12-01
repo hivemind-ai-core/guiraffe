@@ -15,7 +15,7 @@ use guiraffe_timeline::{
     Interp, TimeFormat,
     dope_sheet::{
         ChannelId, DopeChannel, DopeCommand, DopeDoc, DopeEvent, DopeHover, DopeKey, DopeKeyMap,
-        DopeModifiers, DopeSheet, GestureModifier, KeyRef, ROW_H, ValueBounds, dope_store,
+        DopeModifiers, DopeSheet, KeyRef, ROW_H, ValueBounds, dope_store,
     },
     dope_store::{SetDopeSelection, SetPlayhead},
 };
@@ -377,8 +377,8 @@ fn a_duplicate_modifier_drag_drops_copies_and_keeps_the_originals(cx: &mut TestA
     m.update(|s, cx| {
         s.set_modifiers(
             DopeModifiers {
-                duplicate_drag: GestureModifier::Alt,
-                value_drag: GestureModifier::Off,
+                duplicate_drag: Some(guiraffe_geometry::Modifier::Alt),
+                value_drag: None,
                 ..Default::default()
             },
             cx,
@@ -403,7 +403,7 @@ fn a_duplicate_modifier_drag_drops_copies_and_keeps_the_originals(cx: &mut TestA
     assert_eq!(
         m.vcx
             .update(|_, cx| m.sheet.read(cx).modifiers().value_drag),
-        GestureModifier::Off
+        None
     );
 }
 
