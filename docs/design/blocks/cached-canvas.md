@@ -1,5 +1,12 @@
 # Block: cached canvas (#240)
 
+Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
+
+| Item | Status |
+|---|---|
+| `gpui::PaintRecord`, `record_paint`, `replay_paint`, `Path::translated` | IN PROGRESS (`danielytics/blk-canvas`) |
+| `CachedCanvasState`, `CachedCanvas`, `Sketch`, `Mark`, `CachedPath`, `PaintStats` | IN PROGRESS (`danielytics/blk-canvas`) with f32 world and its own `Viewport`; the f64 world types and `set_transform(ViewTransform)` below are the agreed API (foreman, 2026-12-01) and replace them on that branch |
+
 Retained painting keyed by item, for surfaces with thousands of painted things (piano roll notes
 and labels, clip markers, automation points, meters in a mixer). A frame costs what changed, not
 what is shown. User guide: [docs/guides/cached-canvas.md](../../guides/cached-canvas.md).
@@ -43,23 +50,17 @@ gpui-fast replayed the surrounding view whole. The element tracks its own origin
 ### guiraffe-components
 
 ```rust
-pub struct Viewport { pub origin: Point<f32>, pub scale: Size<f32> } // local = (world - origin) * scale
-impl Viewport {
-    pub const IDENTITY: Viewport;
-    pub fn new(origin: Point<f32>, scale: Size<f32>) -> Self;
-    pub fn to_local(&self, world: Point<f32>) -> Point<Pixels>;
-    pub fn to_world(&self, local: Point<Pixels>) -> Point<f32>;
-    pub fn bounds_to_local(&self, world: Bounds<f32>) -> Bounds<Pixels>;
-    pub fn visible_world(&self, local: Size<Pixels>) -> Bounds<f32>;
-}
+// No viewport type of its own: the canvas consumes `guiraffe_geometry::axis::ViewTransform`
+// (viewport-axes.md). World coordinates are f64 (`WorldPoint`, `WorldRect`, geometry crate);
+// they become f32 pixels only at paint time, after subtracting the transform's origin.
 
 pub enum Mark {
-    Rect { bounds: Bounds<f32>, fill: Hsla, corner_radius: Pixels, border: Option<(Pixels, Hsla)> },
-    Polygon { points: Rc<[Point<f32>]>, fill: Hsla },
-    Polyline { points: Rc<[Point<f32>]>, width: Pixels, color: Hsla },
-    Shape { at: Point<f32>, shape: CachedPath, fill: Hsla },          // pixel shape at a world point
-    Text { at: Point<f32>, inset: Point<Pixels>, text: SharedString, font_size: Pixels,
-           color: Hsla, clip: Option<Bounds<f32>> },
+    Rect { bounds: WorldRect, fill: Hsla, corner_radius: Pixels, border: Option<(Pixels, Hsla)> },
+    Polygon { points: Rc<[WorldPoint]>, fill: Hsla },
+    Polyline { points: Rc<[WorldPoint]>, width: Pixels, color: Hsla },
+    Shape { at: WorldPoint, shape: CachedPath, fill: Hsla },          // pixel shape at a world point
+    Text { at: WorldPoint, inset: Point<Pixels>, text: SharedString, font_size: Pixels,
+           color: Hsla, clip: Option<WorldRect> },   // text is SharedString: painting never allocates it
 }
 
 pub struct Sketch { pub layer: i32, pub marks: Vec<Mark> }  // Clone, PartialEq
@@ -67,10 +68,10 @@ impl Sketch {
     pub fn new() -> Self;
     pub fn layer(self, layer: i32) -> Self;
     pub fn mark(self, mark: Mark) -> Self;
-    pub fn rect(self, bounds: Bounds<f32>, fill: impl Into<Hsla>) -> Self;
-    pub fn text(self, at: Point<f32>, text: impl Into<SharedString>, font_size: Pixels,
-                color: impl Into<Hsla>, clip: Option<Bounds<f32>>) -> Self;
-    pub fn world_bounds(&self) -> Option<Bounds<f32>>;
+    pub fn rect(self, bounds: WorldRect, fill: impl Into<Hsla>) -> Self;
+    pub fn text(self, at: WorldPoint, text: impl Into<SharedString>, font_size: Pixels,
+                color: impl Into<Hsla>, clip: Option<WorldRect>) -> Self;
+    pub fn world_bounds(&self) -> Option<WorldRect>;
 }
 
 pub struct CachedPath;   // Clone; PartialEq = same build
@@ -83,15 +84,15 @@ impl CachedPath {
 pub struct CachedCanvasState;   // an Entity; ItemKey = u64 (shared with canvas::ItemKey)
 impl CachedCanvasState {
     pub fn new(cx: &mut App) -> Entity<Self>;                       // cell 256 x 256 world units
-    pub fn with_cell(cell: Size<f32>, cx: &mut App) -> Entity<Self>;
+    pub fn with_cell(cell: (f64, f64), cx: &mut App) -> Entity<Self>;
     pub fn set_item(&mut self, key: ItemKey, sketch: Sketch, cx: &mut Context<Self>);
     pub fn set_items(&mut self, items: impl IntoIterator<Item = (ItemKey, Sketch)>, cx: &mut Context<Self>);
     pub fn remove_item(&mut self, key: ItemKey, cx: &mut Context<Self>);
     pub fn clear(&mut self, cx: &mut Context<Self>);
     pub fn item(&self, key: ItemKey) -> Option<Sketch>;
     pub fn len(&self) -> usize;  pub fn is_empty(&self) -> bool;
-    pub fn viewport(&self) -> Viewport;
-    pub fn set_viewport(&mut self, viewport: Viewport, cx: &mut Context<Self>);
+    pub fn transform(&self) -> ViewTransform;
+    pub fn set_transform(&mut self, transform: ViewTransform, cx: &mut Context<Self>); // a pure pan rebuilds nothing
     pub fn set_overscan(&mut self, overscan: Pixels, cx: &mut Context<Self>); // default 64 px
     pub fn last_stats(&self) -> PaintStats;
     /// Paint from any element's paint closure.
@@ -116,18 +117,18 @@ Pure model (`cached_canvas::model`): `ItemStore` (`new(cell)`, `set`, `remove`, 
   ignored, so re-sending everything after a bulk edit is correct, just O(n) to compare.
 - **With the interactive `Canvas`** (hover, drags, virtual accessible items): call
   `CachedCanvasState::paint(&state, bounds, window, cx)` in `Canvas::paint`. Hit testing maps the
-  pointer with `viewport().to_world`. With #238's spatial index (b2), hit test against the same
+  pointer with `transform().to_world`. With #239's spatial index, hit test against the same
   world bounds.
-- **With `Layers` / overlays (b4, #241)**: the playhead, hover and selection rubber band go in a
+- **With overlays (`Decorate`, #241)**: the playhead, hover and selection rubber band go in a
   separate layer or small view, so they never repaint the items.
-- **With viewport and axes (b8)**: that block owns the `Viewport` values and pushes them here.
+- **With viewport and axes (#245)**: the one `Viewport` owns zoom and pan; its `ViewTransform` is pushed here with `set_transform`.
 
 ## Example: a piano roll
 
 ```rust
 let notes = CachedCanvasState::with_cell(size(4.0, 12.0), cx);   // beats x rows
 notes.update(cx, |n, cx| {
-    n.set_viewport(Viewport::new(point(first_beat, top_row), size(px_per_beat, row_px)), cx);
+    n.set_transform(viewport.transform(), cx);   // from the one Viewport (#245)
     n.set_items(clip.notes().map(|note| (note.id, Sketch::new()
         .rect(note_bounds(note), colour(note))
         .text(note_bounds(note).origin, note.name(), px(9.), label_ink, Some(note_bounds(note))))), cx);
