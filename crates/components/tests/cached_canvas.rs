@@ -61,6 +61,9 @@ fn mount(
         // Cells of 8 beats by 8 rows: about 40 notes each.
         let s = CachedCanvasState::with_cell((8.0, 8.0), cx);
         s.update(cx, |s, cx| {
+            // In-view painting only: nothing is painted ahead, so every frame's stats
+            // describe the change it shows.
+            s.set_prewarm(0);
             s.set_transform(view(0., 0., 50., 12.), cx);
             s.set_items((0..count).map(|i| (i, note(i, 0.5))), cx);
         });
@@ -215,20 +218,21 @@ fn panning_moves_paths_and_zooming_tessellates_only_visible_ones(cx: &mut TestAp
     assert!(first.paths_built > 0);
     assert_eq!(first.paths_built, first.items_painted, "{first:?}");
 
-    // Pan, then pan back: the second pan shows only paths built before.
-    state.update(cx, |s, cx| s.set_transform(view(0.3, 0.4, 50., 12.), cx));
-    cx.run_until_parked();
-    let panned = stats(&state, cx);
-    assert!(panned.paths_translated > 0, "{panned:?}");
-    assert!(
-        panned.paths_built < panned.paths_translated / 4,
-        "only paths coming into view are built: {panned:?}"
-    );
-    state.update(cx, |s, cx| s.set_transform(view(0., 0., 50., 12.), cx));
-    cx.run_until_parked();
-    let back = stats(&state, cx);
-    assert_eq!(back.paths_built, 0, "a pan tessellates nothing: {back:?}");
-    assert_eq!(back.paths_translated, back.items_painted, "{back:?}");
+    // A fractional pan (snapped to device pixels) and back: buckets are moved, no path is
+    // tessellated or even moved one by one.
+    for (x, y) in [(0.3, 0.4), (0., 0.)] {
+        state.update(cx, |s, cx| s.set_transform(view(x, y, 50., 12.), cx));
+        cx.run_until_parked();
+        let panned = stats(&state, cx);
+        assert!(
+            panned.buckets_moved + panned.buckets_replayed > 0,
+            "{panned:?}"
+        );
+        assert_eq!(
+            panned.paths_built, 0,
+            "a pan tessellates nothing: {panned:?}"
+        );
+    }
 
     state.update(cx, |s, cx| s.set_transform(view(0., 0., 100., 24.), cx));
     cx.run_until_parked();

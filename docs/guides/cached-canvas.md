@@ -9,7 +9,7 @@ later frames, so a frame costs what changed, not what is shown.
 |---|---|
 | `set_item(key, sketch)` | repaints that item's bucket (its layer and world cell), copies the rest |
 | `set_item` with an equal sketch | nothing, not even a render |
-| `set_transform`, a pan by whole device pixels within the overscan | moves each visible bucket's kept paint: no note painted, nothing allocated |
+| `set_transform`, any pan (snapped to whole device pixels) | moves each visible bucket's kept paint: no note painted, nothing allocated; buckets entering the overscan band paint ahead, `set_prewarm` a frame |
 | `set_transform` (other scrolls, zoom) | paints the visible buckets from the kept sketches: no text shaping, no rebuild |
 | nothing (a sibling re-rendered) | copies every visible bucket |
 
@@ -83,8 +83,8 @@ Canvas::new("roll", &self.pointer, cx)
     .paint(move |bounds, window, cx| CachedCanvasState::paint(&notes, bounds, window, cx))
 ```
 
-Convert pointer positions with `state.read(cx).transform().to_world((x, y))`, the same transform
-the canvas paints with.
+Convert pointer positions with `state.read(cx).painted_transform().to_world((x, y))`, the
+transform the canvas painted with (the set transform with its origin snapped to device pixels).
 
 ## Marks
 

@@ -4,6 +4,16 @@
 
 ### Added
 
+- CachedCanvas flings stay flat (#240): the transform's origin is snapped to whole device
+  pixels when painting (`snap_transform`, `CachedCanvasState::painted_transform` for hit tests),
+  so every pan, fractional trackpad offsets included, moves kept paint and draws exactly what a
+  fresh paint at the snapped position draws. Buckets and items now record whole (unclipped), so a
+  moved bucket is complete at any distance; buckets entering the overscan band are painted ahead
+  at most `set_prewarm(n)` a frame (default `DEFAULT_PREWARM` = 2; buckets in view always paint),
+  and at rest the canvas keeps painting ahead until the band is ready. `DEFAULT_OVERSCAN` is now
+  256 px (was 64). A 2 s fling at 60 Hz over 10,000 notes allocates at most 307 a frame, median 14
+  (steady 14); with a curve per note, max 4,130, median 1,214 (first tessellations).
+  `PaintStats::buckets_deferred` counts buckets left for a later frame.
 - Compositing blocks in `guiraffe_layout` (#241), so custom controls never pay for each other's
   redraws. `region(&view)` places a view as a decoupled region (a `Styled` cached view sized by
   its host): notifying it renders it alone, in a stack, a scroll area or a `uniform_list` row.

@@ -59,20 +59,32 @@ fn note(i: u64, tint: f32) -> Sketch {
     let points: std::rc::Rc<[WorldPoint]> = (0..4)
         .map(|k| WorldPoint::new(x + f64::from(k) * 0.3, y + 0.2 + 0.2 * f64::from(k % 2)))
         .collect();
-    Sketch::new()
-        .rect(bounds, hsla(0.6, 0.5, tint, 1.0))
-        .text(
+    let marks = MARKS.with(|m| m.get());
+    let mut s = Sketch::new();
+    if marks.contains('r') {
+        s = s.rect(bounds, hsla(0.6, 0.5, tint, 1.0));
+    }
+    if marks.contains('t') {
+        s = s.text(
             bounds.origin,
             "C4",
             px(9.),
             hsla(0., 0., 1., 1.),
             Some(bounds),
-        )
-        .mark(Mark::Polyline {
+        );
+    }
+    if marks.contains('p') {
+        s = s.mark(Mark::Polyline {
             points,
             width: px(1.),
             color: hsla(0.1, 0.6, 0.5, 1.0),
-        })
+        });
+    }
+    s
+}
+
+thread_local! {
+    static MARKS: std::cell::Cell<&'static str> = const { std::cell::Cell::new("rtp") };
 }
 
 fn view(x: f64, y: f64, scale: f64) -> ViewTransform {
@@ -191,5 +203,85 @@ fn canvas_frames_cost_what_changed_not_what_is_held() {
     assert!(
         pan_10k <= pan_7k + SLACK,
         "pan 10k {pan_10k} vs 7k {pan_7k}"
+    );
+}
+
+/// A two-second fling at 60 Hz: fractional offsets, decelerating from 3,000 px/s across
+/// and 600 px/s down, over 10,000 notes, every frame counted. Returns (max, median).
+fn fling(count: u64, overscan: f32, prewarm: usize) -> (u64, u64, Vec<u64>) {
+    let mut app = app();
+    let (handle, canvas) = mount(&mut app, count);
+    app.update_window(handle.into(), |_, _, cx| {
+        canvas.update(cx, |c, cx| {
+            c.set_prewarm(prewarm);
+            c.set_overscan(px(overscan), cx)
+        })
+    })
+    .ok();
+    app.run_until_parked();
+    // At rest, the canvas asks for frames until the overscan is painted ahead; headless
+    // windows don't deliver frames, so notify it as they would.
+    for _ in 0..30 {
+        app.update(|cx| canvas.update(cx, |_, cx| cx.notify()));
+        app.run_until_parked();
+    }
+    let mut counts = Vec::new();
+    let (mut x, mut y) = (0.0_f64, 0.0_f64);
+    for frame in 0..120 {
+        let t = f64::from(frame) / 60.0;
+        let decay = (-1.5 * t).exp();
+        // px per frame, in world units: 50 px a beat, 12 px a row.
+        x += 3000.0 / 60.0 * decay / 50.0;
+        y += 600.0 / 60.0 * decay / 12.0;
+        let (_, c) = count_allocations(|| {
+            app.update_window(handle.into(), |_, _, cx| {
+                canvas.update(cx, |c, cx| c.set_transform(view(x, y, 1.), cx))
+            })
+            .ok();
+            app.run_until_parked();
+        })
+        .expect("scope");
+        counts.push(c.allocations);
+        if false {
+            let st = app.update(|cx| canvas.read(cx).last_stats());
+            eprintln!("{frame}: {} {:?}", c.allocations, st);
+        }
+    }
+    let max = counts.iter().copied().max().unwrap_or(0);
+    (max, median(counts.clone()), counts)
+}
+
+// Fling, measured 2026-12-01 (debug, headless, piano-roll notes: rect and label), max and
+// median allocations per frame over 120 frames, by overscan and prewarm buckets per frame
+// (before warming at rest; with it, the defaults give max 307, median 14):
+//   overscan  64: prewarm 1 1037/14, 2 892/14, 4 597/14
+//   overscan 128: prewarm 1 868/14,  2 576/14, 4 598/14
+//   overscan 256: prewarm 1 450/135, 2 308/14, 4 599/14
+//   overscan   0 (prewarm 4): 1258/14, buckets painted only once in view
+// Defaults: overscan 256, prewarm 2. Notes that also carry a curve each cost about 30
+// allocations more per note the first time (tessellation), see `a_fling_of_curved_notes`.
+
+/// Painting buckets ahead of a fling: what a frame may cost above a steady frame.
+const FLING_BUDGET: u64 = 350;
+/// The same, when every note also carries a curve to tessellate.
+const CURVED_FLING_BUDGET: u64 = 6000;
+
+#[test]
+fn a_fling_costs_a_bounded_flat_amount_per_frame() {
+    MARKS.with(|c| c.set("rt"));
+    let (max, median, counts) = fling(10_000, 256., 2);
+    eprintln!("fling 10k notes: max={max} median={median} frames={counts:?}");
+    assert!(max <= STEADY + FLING_BUDGET, "fling max {max}");
+    assert!(median <= STEADY, "fling median {median}");
+}
+
+#[test]
+fn a_fling_of_curved_notes() {
+    MARKS.with(|c| c.set("rtp"));
+    let (max, median, _) = fling(10_000, 256., 2);
+    eprintln!("fling 10k curved notes: max={max} median={median}");
+    assert!(
+        max <= STEADY + CURVED_FLING_BUDGET,
+        "curved fling max {max}"
     );
 }
