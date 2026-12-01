@@ -82,12 +82,15 @@ struct EscapeCancelsDrags(#[allow(dead_code)] Subscription);
 /// pruned once that gesture is gone. The drag preview's release also ends a hover, but a
 /// retained frame can keep the preview alive until the next draw.
 #[derive(Default)]
-struct DragEndListeners(Vec<(Weak<()>, Rc<dyn Fn(&mut App)>)>);
+struct DragEndListeners(Vec<(Weak<()>, DragEnd)>);
+
+/// Ends one drop target's hover.
+type DragEnd = Rc<dyn Fn(&mut App)>;
 
 impl gpui_kit::Global for DragEndListeners {}
 
 /// Run `f` if Escape cancels the drag whose gesture is `gesture`.
-fn on_escape_cancel(gesture: Weak<()>, f: Rc<dyn Fn(&mut App)>, cx: &mut App) {
+fn on_escape_cancel(gesture: Weak<()>, f: DragEnd, cx: &mut App) {
     let listeners = cx.default_global::<DragEndListeners>();
     listeners.0.retain(|(g, _)| g.strong_count() > 0);
     listeners.0.push((gesture, f));
@@ -332,7 +335,7 @@ impl DropTarget {
                 let preview = drag.preview.borrow().as_ref().and_then(|p| p.upgrade());
                 if let Some(preview) = preview.filter(|_| moving.watch(drag)) {
                     let (state, hover) = (moving.clone(), hover.clone());
-                    let end: Rc<dyn Fn(&mut App)> = Rc::new(move |cx| {
+                    let end: DragEnd = Rc::new(move |cx| {
                         if state.leave() {
                             hover(None, cx);
                         }
