@@ -51,8 +51,16 @@ fn note(i: u64) -> Sketch {
 /// 50 px a beat, 16 px a row; the pan is 12.5 px across and 4 px down: whole device pixels
 /// at the test window's scale of 2.
 fn view(panned: bool) -> ViewTransform {
-    let (x, y) = if panned { (0.25, 0.25) } else { (0., 0.) };
+    let (x, y) = if panned {
+        PAN.with(|p| p.get())
+    } else {
+        (0., 0.)
+    };
     ViewTransform::new((x, y), (50., 16.), (300., 200.))
+}
+
+thread_local! {
+    static PAN: std::cell::Cell<(f64, f64)> = const { std::cell::Cell::new((0.25, 0.25)) };
 }
 
 fn render(panned_at_start: bool, pan_later: bool) -> image::RgbaImage {
@@ -97,4 +105,19 @@ fn a_moved_pan_draws_what_painting_afresh_draws() {
         report.matches(Tolerance::EXACT),
         "a moved pan differs from a fresh paint: {report:?}"
     );
+}
+
+/// A trackpad pan of fractions of a pixel: snapped to device pixels, moved, and still the
+/// pixels a fresh paint at that (snapped) position draws.
+#[test]
+fn a_fractional_pan_draws_what_painting_afresh_draws() {
+    PAN.with(|p| p.set((0.2537, 0.3191)));
+    let fresh = render(true, false);
+    let moved = render(false, true);
+    let report = diff(
+        (fresh.as_raw(), fresh.width(), fresh.height()),
+        (moved.as_raw(), moved.width(), moved.height()),
+        Tolerance::EXACT,
+    );
+    assert!(report.matches(Tolerance::EXACT), "{report:?}");
 }

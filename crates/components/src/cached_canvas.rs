@@ -89,9 +89,12 @@ pub struct PaintStats {
     pub buckets_painted: usize,
     /// Buckets copied from what they painted before.
     pub buckets_replayed: usize,
-    /// Buckets copied from what they painted before, moved by a pan (within the overscan,
-    /// by whole device pixels): no item is painted again and nothing is allocated.
+    /// Buckets copied from what they painted before, moved by a pan: no item is painted
+    /// again and nothing is allocated.
     pub buckets_moved: usize,
+    /// Buckets near the canvas (in the overscan, not in view) left for a later frame: more
+    /// than [`CachedCanvasState::set_prewarm`] needed painting.
+    pub buckets_deferred: usize,
     /// Buckets outside the canvas, not painted.
     pub buckets_culled: usize,
     /// Items painted from their sketches (in painted buckets, and visible).
@@ -104,6 +107,11 @@ pub struct PaintStats {
     /// World-space paths moved without tessellating them again (on a pan).
     pub paths_translated: usize,
 }
+
+/// The default overscan: how far around the canvas buckets are painted ahead of a pan.
+pub const DEFAULT_OVERSCAN: Pixels = px(256.0);
+/// The default number of buckets painted ahead per frame.
+pub const DEFAULT_PREWARM: usize = 2;
 
 /// When a bucket's record was painted: it replays only under the same.
 #[derive(Clone, PartialEq)]
@@ -140,7 +148,11 @@ struct Inner {
     records: BTreeMap<BucketKey, BucketPaint>,
     /// What each painted item painted, under its bucket's stamp: a dirty bucket replays
     /// its unchanged items from here and paints only the changed ones.
-    item_records: HashMap<ItemKey, PaintRecord>,
+    item_records: HashMap<ItemKey, BucketPaint>,
+    /// Buckets near the canvas, not yet in it, painted ahead per frame at most.
+    prewarm: usize,
+    /// The transform last painted with, snapped to device pixels.
+    painted_transform: ViewTransform,
     /// Items changed since the last paint.
     changed: HashSet<ItemKey>,
     /// Per item, per mark: shaped text and tessellated paths.
@@ -168,9 +180,11 @@ impl CachedCanvasState {
             inner: Rc::new(RefCell::new(Inner {
                 store: ItemStore::new(cell),
                 transform: ViewTransform::IDENTITY,
-                overscan: px(64.0),
+                overscan: DEFAULT_OVERSCAN,
                 records: BTreeMap::new(),
                 item_records: HashMap::new(),
+                prewarm: DEFAULT_PREWARM,
+                painted_transform: ViewTransform::IDENTITY,
                 changed: HashSet::new(),
                 shaped: HashMap::new(),
                 stats: PaintStats::default(),
@@ -276,9 +290,10 @@ impl CachedCanvasState {
         self.changed(change, cx);
     }
 
-    /// How far outside the canvas, in pixels, items still paint (default 64). Text and
-    /// pixel shapes are culled by their anchor point, so this should cover the widest
-    /// label that may hang into view.
+    /// How far outside the canvas, in pixels, buckets are painted ahead of a pan (default
+    /// [`DEFAULT_OVERSCAN`]), at most [`Self::set_prewarm`] a frame. Text and pixel shapes
+    /// are culled by their anchor point, so it should also cover the widest label that may
+    /// hang into view.
     pub fn set_overscan(&mut self, overscan: Pixels, cx: &mut Context<Self>) {
         let change = {
             let mut inner = self.inner.borrow_mut();
@@ -291,6 +306,19 @@ impl CachedCanvasState {
             }
         };
         self.changed(change, cx);
+    }
+
+    /// How many buckets near the canvas, but not yet in it, are painted ahead each frame
+    /// (default [`DEFAULT_PREWARM`]). Buckets in view always paint; this bounds what a
+    /// fling costs a frame.
+    pub fn set_prewarm(&mut self, buckets: usize) {
+        self.inner.borrow_mut().prewarm = buckets;
+    }
+
+    /// The transform the last paint used: [`Self::transform`] with its origin snapped to
+    /// device pixels (less than a pixel away). Hit tests use it to agree with what is drawn.
+    pub fn painted_transform(&self) -> ViewTransform {
+        self.inner.borrow().painted_transform
     }
 
     /// What the last paint did.
@@ -308,18 +336,61 @@ impl CachedCanvasState {
             return;
         };
         inner.paint(bounds, window, cx);
+        // Buckets left near the canvas: keep painting them ahead, a budget a frame, until
+        // none is left, so a pan that starts from rest finds them ready.
+        if inner.stats.buckets_deferred > 0 && inner.prewarm > 0 {
+            // A write, not a bare notify: what painted from the state (not what rendered
+            // it) is invalidated by writes only.
+            let state = state.downgrade();
+            window.on_next_frame(move |_, cx| {
+                state.update(cx, |_, cx| cx.notify()).ok();
+            });
+        }
+    }
+}
+
+/// What a bucket or item records under: unbounded, so a record is whole wherever a pan
+/// later moves it; replays clip it to the canvas.
+fn unbounded() -> Bounds<Pixels> {
+    const FAR: f32 = 1_048_576.0;
+    Bounds::new(
+        point(px(-FAR), px(-FAR)),
+        size(px(2.0 * FAR), px(2.0 * FAR)),
+    )
+}
+
+/// `transform` with its origin moved by less than a device pixel, so that any two snapped
+/// transforms of one scale differ by whole device pixels: every pan moves kept paint.
+pub fn snap_transform(transform: ViewTransform, scale_factor: f32) -> ViewTransform {
+    let sf = f64::from(scale_factor.max(f32::EPSILON));
+    let snap = |origin: f64, scale: f64| {
+        let step = scale * sf;
+        if step.is_finite() && step.abs() > f64::EPSILON {
+            (origin * step).round() / step
+        } else {
+            origin
+        }
+    };
+    ViewTransform {
+        origin: (
+            snap(transform.origin.0, transform.scale.0),
+            snap(transform.origin.1, transform.scale.1),
+        ),
+        ..transform
     }
 }
 
 impl Inner {
     fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let stamp = FrameStamp {
-            transform: self.transform,
+            transform: snap_transform(self.transform, window.scale_factor()),
             bounds,
             overscan: self.overscan,
             font: window.text_style().font(),
         };
+        self.painted_transform = stamp.transform;
         let mut stats = PaintStats::default();
+        let mut budget = self.prewarm;
         let Inner {
             store,
             records,
@@ -331,6 +402,7 @@ impl Inner {
         let mask = ContentMask { bounds };
         let size = (f32::from(bounds.size.width), f32::from(bounds.size.height));
         let overscan = f32::from(stamp.overscan);
+        let region = unbounded();
         window.with_content_mask(Some(mask), |window| {
             // Walked by key rather than collected, so a frame allocates nothing here.
             let mut next = store.buckets.keys().next().copied();
@@ -352,42 +424,52 @@ impl Inner {
                     continue;
                 }
                 let paint = records.entry(key).or_default();
-                if !dirty {
-                    if paint.stamp.as_ref() == Some(&stamp) && window.replay_paint(&paint.record) {
+                if !dirty && let Some(then) = paint.stamp.as_ref() {
+                    if *then == stamp && window.replay_paint(&paint.record) {
                         stats.buckets_replayed += 1;
                         continue;
                     }
-                    if let Some(offset) = paint
-                        .stamp
-                        .as_ref()
-                        .and_then(|then| pan_offset(then, &stamp))
+                    if let Some(offset) = pan_offset(then, &stamp)
                         && window.replay_paint_at(&mut paint.record, offset)
                     {
                         stats.buckets_moved += 1;
                         continue;
                     }
                 }
+                // Not shown yet, only near (new, changed or never painted): painted ahead
+                // while this frame's budget lasts.
+                if !visible(&stamp.transform, size, 0.0, bucket.bounds) {
+                    if budget == 0 {
+                        stats.buckets_deferred += 1;
+                        continue;
+                    }
+                    budget -= 1;
+                }
                 stats.buckets_painted += 1;
-                let same_stamp = paint.stamp.as_ref() == Some(&stamp);
-                let region = bounds.dilate(stamp.overscan);
                 window.record_paint_in(&mut paint.record, region, |window| {
                     for item_key in &bucket.keys {
                         let Some(item) = store.items.get(item_key) else {
                             continue;
                         };
-                        if !visible(&stamp.transform, size, overscan, item.bounds) {
-                            continue;
-                        }
-                        let record = item_records.entry(*item_key).or_default();
-                        if same_stamp && !changed.contains(item_key) && window.replay_paint(record)
+                        let kept = item_records.entry(*item_key).or_default();
+                        if !changed.contains(item_key)
+                            && let Some(then) = kept.stamp.as_ref()
                         {
-                            continue;
+                            if *then == stamp && window.replay_paint(&kept.record) {
+                                continue;
+                            }
+                            if let Some(offset) = pan_offset(then, &stamp)
+                                && window.replay_paint_at(&mut kept.record, offset)
+                            {
+                                continue;
+                            }
                         }
                         stats.items_painted += 1;
                         let shaped = shaped.entry(*item_key).or_default();
-                        window.record_paint(record, |window| {
+                        window.record_paint_in(&mut kept.record, region, |window| {
                             paint_sketch(&item.sketch, shaped, &stamp, &mut stats, window, cx)
                         });
+                        kept.stamp = Some(stamp.clone());
                     }
                 });
                 paint.stamp = Some(stamp.clone());
@@ -407,20 +489,14 @@ impl Inner {
     }
 }
 
-/// How far a bucket recorded under `then` moved under `now`, if `now` is a pan of it no
-/// farther than the overscan (what was recorded around the canvas still covers it).
+/// How far something recorded under `then` moved under `now`, if `now` is a pan of it
+/// (the same scale and font). Records are whole, so any distance will do.
 fn pan_offset(then: &FrameStamp, now: &FrameStamp) -> Option<Point<Pixels>> {
-    if then.font != now.font
-        || then.overscan != now.overscan
-        || then.bounds.size != now.bounds.size
-        || !now.transform.is_pan_of(&then.transform)
-    {
+    if then.font != now.font || then.transform.scale != now.transform.scale {
         return None;
     }
     let (x, y) = now.transform.to_local(then.transform.origin);
-    let offset = point(px(x), px(y)) + (now.bounds.origin - then.bounds.origin);
-    let reach = f32::from(now.overscan);
-    (f32::from(offset.x).abs() <= reach && f32::from(offset.y).abs() <= reach).then_some(offset)
+    Some(point(px(x), px(y)) + (now.bounds.origin - then.bounds.origin))
 }
 
 fn paint_sketch(
