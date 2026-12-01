@@ -24,7 +24,7 @@ use guiraffe_state::{Event, Fx, HistoryLimits, Store};
 
 use crate::{
     axis::Axis,
-    clips::{Clip, Edge, Track},
+    clips::{Clip, Edge, MIN_LEN, Track},
 };
 
 /// Height of a track row unless set.
@@ -385,12 +385,12 @@ impl TracksModel {
                     .trimmed(clip.clip, edge, time)?;
                 self.set_clip(clip, next, ClipEdit::Trim(edge))
             }
-            TracksAction::TransferClip {
-                clip,
-                track,
-                start,
+            TracksAction::TransferClips {
+                clips,
+                rows,
+                dt,
                 copy,
-            } => self.transfer(clip, track, start, copy),
+            } => self.transfer(&clips, rows, dt, copy),
             TracksAction::Select(selection) => self.replace_selection(selection),
             TracksAction::SelectMany(clips) => self.replace_selection(clips.iter().copied()),
             TracksAction::Seek(time) => {
@@ -403,35 +403,121 @@ impl TracksModel {
         }
     }
 
-    fn transfer(
-        &mut self,
-        clip: ClipRef,
-        track: TrackId,
-        start: f64,
+    /// Plan moving (or with `copy`, copying) `clips` by `rows` display rows and `dt`
+    /// seconds, all or nothing: fills `out` with where each clip lands (sorted by target row,
+    /// then start) and returns whether the whole set may land. It may not when a clip or its
+    /// track is missing, a clip is listed twice, a target row is outside the rows, a clip
+    /// would overlap a clip it does not leave behind (a moved clip clears its old place, a
+    /// copied one does not), or two landing clips overlap. Reuses `out`'s storage, so a drag
+    /// preview that keeps its buffer allocates nothing per pointer move.
+    pub fn plan_transfer(
+        &self,
+        clips: &[ClipRef],
+        rows: isize,
+        dt: f64,
         copy: bool,
-    ) -> Option<TracksChange> {
-        if track == clip.track && !copy {
-            return self.apply(TracksAction::MoveClip { clip, start });
+        out: &mut Vec<TransferTarget>,
+    ) -> bool {
+        out.clear();
+        let planned = self.plan_into(clips, rows, dt, copy, out).is_some();
+        if !planned {
+            out.clear();
         }
-        let span = *self.clip(clip)?;
-        // A copy onto its own track must clear the original, so nothing is excepted.
-        if !self.row_by_id(track)?.track.fits(start, span.len, None) {
+        planned
+    }
+
+    fn plan_into(
+        &self,
+        clips: &[ClipRef],
+        rows: isize,
+        dt: f64,
+        copy: bool,
+        out: &mut Vec<TransferTarget>,
+    ) -> Option<()> {
+        if clips.is_empty() || !dt.is_finite() {
+            return None;
+        }
+        for &from in clips {
+            let source = self.index_of(from.track)?;
+            let row = source
+                .checked_add_signed(rows)
+                .filter(|r| *r < self.rows.len())?;
+            let span = *self.rows[source].track.clip(from.clip)?;
+            let span = Clip {
+                start: span.start + dt,
+                ..span
+            };
+            let end = span.end();
+            if !(span.start.is_finite() && end.is_finite() && span.len >= MIN_LEN) {
+                return None;
+            }
+            out.push(TransferTarget {
+                from,
+                track: self.rows[row].id,
+                row,
+                span,
+            });
+        }
+        // By source, to find duplicates and the clips a move leaves behind.
+        out.sort_unstable_by_key(|t| t.from);
+        if out.windows(2).any(|w| w[0].from == w[1].from) {
+            return None;
+        }
+        let leaves = |at: ClipRef| !copy && out.binary_search_by_key(&at, |t| t.from).is_ok();
+        for t in out.iter() {
+            let row = &self.rows[t.row];
+            let (start, end) = (t.span.start, t.span.end());
+            let existing = row.track.clips();
+            let first = existing.partition_point(|c| c.end() - 1e-12 <= start);
+            let blocked = existing[first..]
+                .iter()
+                .take_while(|c| end > c.start + 1e-12)
+                .any(|c| !leaves(ClipRef::new(row.id, c.id)));
+            if blocked {
+                return None;
+            }
+        }
+        // By landing place, to find landing clips that overlap each other.
+        out.sort_unstable_by(|a, b| a.row.cmp(&b.row).then(a.span.start.total_cmp(&b.span.start)));
+        let clash = out
+            .windows(2)
+            .any(|w| w[0].row == w[1].row && w[0].span.end() > w[1].span.start + 1e-12);
+        (!clash).then_some(())
+    }
+
+    fn transfer(&mut self, clips: &[ClipRef], rows: isize, dt: f64, copy: bool) -> Option<TracksChange> {
+        if let ([clip], 0, false) = (clips, rows, copy) {
+            let start = self.clip(*clip)?.start + dt;
+            return self.apply(TracksAction::MoveClip { clip: *clip, start });
+        }
+        let mut plan = Vec::with_capacity(clips.len());
+        if !self.plan_transfer(clips, rows, dt, copy, &mut plan) {
             return None;
         }
         if !copy {
-            self.row_mut(clip.track)?.track.remove(clip.clip)?;
+            for t in &plan {
+                self.row_mut(t.from.track)?.track.remove(t.from.clip)?;
+            }
         }
-        let id = self
-            .row_mut(track)?
-            .track
-            .insert_span(start, span.len, span.source_offset)?;
-        let to = ClipRef::new(track, id);
-        self.replace_selection([to]);
-        Some(TracksChange::ClipTransferred {
-            from: clip,
-            to,
+        let mut moved = Vec::with_capacity(plan.len());
+        for t in &plan {
+            let span = t.span;
+            let id = self
+                .row_mut(t.track)?
+                .track
+                .insert_span(span.start, span.len, span.source_offset)?;
+            moved.push(ClipTransfer {
+                from: t.from,
+                to: ClipRef::new(t.track, id),
+                span: Clip { id, ..span },
+            });
+        }
+        // The first listed clip (the grabbed one) lands as the primary selection.
+        let primary = moved.iter().find(|m| m.from == clips[0]).map(|m| m.to);
+        self.replace_selection(primary.into_iter().chain(moved.iter().map(|m| m.to)));
+        Some(TracksChange::ClipsTransferred {
+            clips: moved.into(),
             copy,
-            span: Clip { id, start, ..span },
         })
     }
 
@@ -568,14 +654,17 @@ pub enum TracksAction {
         edge: Edge,
         time: f64,
     },
-    /// Move a clip to another track at `start`, or copy it there (`copy`; the same track is
-    /// allowed). The clip keeps its length and source offset and gets a new id on the target
-    /// track; it must fit there without overlapping. The new clip becomes the selection. A
-    /// move onto the clip's own track is a [`TracksAction::MoveClip`].
-    TransferClip {
-        clip: ClipRef,
-        track: TrackId,
-        start: f64,
+    /// Move a set of clips `rows` display rows down (negative: up) and `dt` seconds later,
+    /// or copy them there (`copy`), as one edit: each clip keeps its length and source offset,
+    /// its row offset and its timing relative to the others, and gets a new id on its target
+    /// track. All or nothing (see [`TracksModel::plan_transfer`]): a set where any clip would
+    /// leave the rows or overlap a clip that stays is refused whole. The new clips become the
+    /// selection, the first listed clip's copy the primary. One clip moved by 0 rows without
+    /// `copy` is a [`TracksAction::MoveClip`] (clamped by its neighbours).
+    TransferClips {
+        clips: Arc<[ClipRef]>,
+        rows: isize,
+        dt: f64,
         copy: bool,
     },
     /// Select a clip, or clear the selection.
@@ -602,16 +691,38 @@ pub enum TracksChange {
         selection: Option<ClipRef>,
         clips: Arc<[ClipRef]>,
     },
-    /// A clip moved or was copied across tracks: `from` is the original, `to` the new clip.
-    ClipTransferred {
-        from: ClipRef,
-        to: ClipRef,
+    /// Clips moved or were copied (`copy`) as one [`TracksAction::TransferClips`] edit.
+    ClipsTransferred {
+        clips: Arc<[ClipTransfer]>,
         copy: bool,
-        span: Clip,
     },
     Seek {
         time: f64,
     },
+}
+
+/// Where one clip of a [`TracksAction::TransferClips`] would land, as
+/// [`TracksModel::plan_transfer`] plans it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TransferTarget {
+    /// The clip, on its own track.
+    pub from: ClipRef,
+    /// The target track and its display row.
+    pub track: TrackId,
+    pub row: usize,
+    /// The clip as it lands: its id, length and source offset, at the new start.
+    pub span: Clip,
+}
+
+/// One clip a [`TracksChange::ClipsTransferred`] moved or copied.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClipTransfer {
+    /// The original clip (gone after a move).
+    pub from: ClipRef,
+    /// The new clip.
+    pub to: ClipRef,
+    /// The new clip's span (`span.id == to.clip`).
+    pub span: Clip,
 }
 
 /// Erased action names (the payload is a record).
@@ -622,8 +733,8 @@ pub mod action_names {
     pub const MOVE_CLIP: &str = "move_clip";
     /// `{track, clip, edge: "start" | "end", time}`
     pub const TRIM_CLIP: &str = "trim_clip";
-    /// `{track, clip, toTrack, start, copy}` (`copy` optional, default false)
-    pub const TRANSFER_CLIP: &str = "transfer_clip";
+    /// `{clips: [{track, clip}], rows, dt, copy}` (`rows` and `dt` default 0, `copy` false)
+    pub const TRANSFER_CLIPS: &str = "transfer_clips";
     /// `{track, clip}`, or `null` to clear.
     pub const SELECT: &str = guiraffe_core::protocol::names::SELECT;
     /// `{time}` or a number.
@@ -714,24 +825,23 @@ impl TracksAction {
                     ]),
                 )
             }
-            Self::TransferClip {
-                clip,
-                track,
-                start,
+            Self::TransferClips {
+                clips,
+                rows,
+                dt,
                 copy,
-            } => {
-                let [t, c] = clip_fields(clip);
-                (
-                    TRANSFER_CLIP,
-                    record(&[
-                        t,
-                        c,
-                        ("toTrack", Value::Num(track.0 as f64)),
-                        ("start", Value::Num(start)),
-                        ("copy", Value::Bool(copy)),
-                    ]),
-                )
-            }
+            } => (
+                TRANSFER_CLIPS,
+                record(&[
+                    (
+                        "clips",
+                        Value::List(clips.iter().map(|at| record(&clip_fields(*at))).collect()),
+                    ),
+                    ("rows", Value::Num(rows as f64)),
+                    ("dt", Value::Num(dt)),
+                    ("copy", Value::Bool(copy)),
+                ]),
+            ),
             Self::SelectMany(clips) => (
                 SELECT,
                 Value::List(clips.iter().map(|at| record(&clip_fields(*at))).collect()),
@@ -768,10 +878,25 @@ impl TracksAction {
                 },
                 time: num(p, "time")?,
             },
-            TRANSFER_CLIP => Self::TransferClip {
-                clip: clip_ref(p)?,
-                track: track_field(p, "toTrack")?,
-                start: num(p, "start")?,
+            TRANSFER_CLIPS => Self::TransferClips {
+                clips: match p.field(&[SharedString::new_static("clips")]) {
+                    Value::List(items) => items.iter().map(clip_ref).collect::<Result<_, _>>()?,
+                    Value::Sequence(items) => {
+                        items.iter().map(clip_ref).collect::<Result<_, _>>()?
+                    }
+                    _ => return Err(ActionError::Invalid("clips")),
+                },
+                rows: match p.field(&[SharedString::new_static("rows")]) {
+                    Value::Null => 0,
+                    v => v
+                        .as_f64()
+                        .filter(|r| r.fract() == 0.0 && r.abs() <= f64::from(u32::MAX))
+                        .ok_or(ActionError::Invalid("rows"))? as isize,
+                },
+                dt: match p.field(&[SharedString::new_static("dt")]) {
+                    Value::Null => 0.0,
+                    _ => num(p, "dt")?,
+                },
                 copy: match p.field(&[SharedString::new_static("copy")]) {
                     Value::Null => false,
                     Value::Bool(b) => *b,
@@ -834,25 +959,30 @@ impl From<TracksChange> for Value {
                 }
                 record(&fields)
             }
-            TracksChange::ClipTransferred {
-                from,
-                to,
-                copy,
-                span,
-            } => {
-                let [t, c] = clip_fields(from);
-                record(&[
-                    ("kind", Value::Str("clipTransferred".into())),
-                    t,
-                    c,
-                    ("toTrack", Value::Num(to.track.0 as f64)),
-                    ("toClip", Value::Num(f64::from(to.clip))),
-                    ("copy", Value::Bool(copy)),
-                    ("start", Value::Num(span.start)),
-                    ("length", Value::Num(span.len)),
-                    ("sourceOffset", Value::Num(span.source_offset)),
-                ])
-            }
+            TracksChange::ClipsTransferred { clips, copy } => record(&[
+                ("kind", Value::Str("clipsTransferred".into())),
+                ("copy", Value::Bool(copy)),
+                (
+                    "clips",
+                    Value::List(
+                        clips
+                            .iter()
+                            .map(|m| {
+                                let [t, c] = clip_fields(m.from);
+                                record(&[
+                                    t,
+                                    c,
+                                    ("toTrack", Value::Num(m.to.track.0 as f64)),
+                                    ("toClip", Value::Num(f64::from(m.to.clip))),
+                                    ("start", Value::Num(m.span.start)),
+                                    ("length", Value::Num(m.span.len)),
+                                    ("sourceOffset", Value::Num(m.span.source_offset)),
+                                ])
+                            })
+                            .collect(),
+                    ),
+                ),
+            ]),
             TracksChange::Seek { time } => record(&[
                 ("kind", Value::Str("seek".into())),
                 ("time", Value::Num(time)),
@@ -898,7 +1028,7 @@ impl Event<TracksModel> for ApplyAction {
             TracksAction::ResizeTrack { .. }
                 | TracksAction::MoveClip { .. }
                 | TracksAction::TrimClip { .. }
-                | TracksAction::TransferClip { .. }
+                | TracksAction::TransferClips { .. }
         )
     }
 }
@@ -1184,6 +1314,15 @@ mod tests {
         assert_eq!(m.playhead, 0.0);
     }
 
+    fn xfer(clips: &[ClipRef], rows: isize, dt: f64, copy: bool) -> TracksAction {
+        TracksAction::TransferClips {
+            clips: clips.into(),
+            rows,
+            dt,
+            copy,
+        }
+    }
+
     #[test]
     fn transfers_move_or_copy_across_tracks_and_refuse_overlaps() {
         let mut m = model();
@@ -1194,87 +1333,126 @@ mod tests {
             edge: Edge::Start,
             time: 1.5,
         });
-        let change = m.apply(TracksAction::TransferClip {
-            clip: a1,
-            track: TrackId(30),
-            start: 4.0,
-            copy: false,
-        });
+        // Two rows down (A to C), 2.5 s later.
+        let change = m.apply(xfer(&[a1], 2, 2.5, false));
         let to = ClipRef::new(30, 1);
         assert_eq!(
             change,
-            Some(TracksChange::ClipTransferred {
-                from: a1,
-                to,
+            Some(TracksChange::ClipsTransferred {
+                clips: [ClipTransfer {
+                    from: a1,
+                    to,
+                    span: Clip {
+                        id: 1,
+                        start: 4.0,
+                        len: 1.5,
+                        source_offset: 0.5
+                    },
+                }]
+                .into(),
                 copy: false,
-                span: Clip {
-                    id: 1,
-                    start: 4.0,
-                    len: 1.5,
-                    source_offset: 0.5
-                },
             })
         );
         assert_eq!(m.clip(a1), None, "moved away");
         assert_eq!(m.selection, Some(to));
         // A copy back onto B overlapping B's clip at 0..1 is refused; at 1.0 it fits.
-        let refused = TracksAction::TransferClip {
-            clip: to,
-            track: TrackId(20),
-            start: 0.5,
-            copy: true,
-        };
-        assert_eq!(m.apply(refused), None);
-        let copied = m.apply(TracksAction::TransferClip {
-            clip: to,
-            track: TrackId(20),
-            start: 1.0,
-            copy: true,
-        });
+        assert_eq!(m.apply(xfer(&[to], -1, -3.5, true)), None);
+        let copied = m.apply(xfer(&[to], -1, -3.0, true));
         assert!(matches!(
-            copied,
-            Some(TracksChange::ClipTransferred {
-                copy: true,
-                to: ClipRef {
-                    track: TrackId(20),
-                    ..
-                },
-                ..
-            })
+            &copied,
+            Some(TracksChange::ClipsTransferred { copy: true, clips })
+                if clips[0].to.track == TrackId(20)
         ));
         assert!(m.clip(to).is_some(), "a copy keeps the original");
         // A copy onto its own track must clear the original.
-        let same = |start| TracksAction::TransferClip {
-            clip: to,
-            track: TrackId(30),
-            start,
-            copy: true,
-        };
-        assert_eq!(m.apply(same(5.0)), None);
-        assert!(m.apply(same(5.5)).is_some());
-        // A move onto its own track is a plain move; unknown tracks and clips are no-ops.
+        assert_eq!(m.apply(xfer(&[to], 0, 1.0, true)), None);
+        assert!(m.apply(xfer(&[to], 0, 1.5, true)).is_some());
+        // One clip moved along its own track is a plain move; rows outside the view and
+        // unknown clips are no-ops.
         assert!(matches!(
-            m.apply(TracksAction::TransferClip {
-                clip: to,
-                track: TrackId(30),
-                start: 3.0,
-                copy: false
-            }),
+            m.apply(xfer(&[to], 0, -1.0, false)),
             Some(TracksChange::ClipChanged {
                 edit: ClipEdit::Move,
                 ..
             })
         ));
-        for (clip, track) in [(to, TrackId(99)), (ClipRef::new(30, 77), TrackId(20))] {
-            let action = TracksAction::TransferClip {
-                clip,
-                track,
-                start: 20.0,
-                copy: false,
-            };
-            assert_eq!(m.apply(action), None);
-        }
+        assert_eq!(m.apply(xfer(&[to], 1, 0.0, false)), None, "past the last row");
+        assert_eq!(m.apply(xfer(&[to], -3, 0.0, false)), None, "above the first row");
+        assert_eq!(m.apply(xfer(&[ClipRef::new(30, 77)], -1, 9.0, false)), None);
         assert!(m.rows().iter().all(|r| r.track.is_valid()));
+    }
+
+    /// Four tracks: A has clips at 0..1 and 4..5, B at 2..3, C and D are empty.
+    fn four() -> TracksModel {
+        TracksModel::new(vec![
+            TrackRow::new(1, "A", track(&[(0.0, 1.0), (4.0, 1.0)])),
+            TrackRow::new(2, "B", track(&[(2.0, 1.0)])),
+            TrackRow::new(3, "C", track(&[])),
+            TrackRow::new(4, "D", track(&[(10.0, 1.0)])),
+        ])
+    }
+
+    #[test]
+    fn a_multi_track_selection_moves_down_two_rows_keeping_its_offsets() {
+        let mut m = four();
+        let set = [ClipRef::new(1, 2), ClipRef::new(1, 1), ClipRef::new(2, 1)];
+        let Some(TracksChange::ClipsTransferred { clips, copy: false }) =
+            m.apply(xfer(&set, 2, 0.5, false))
+        else {
+            panic!("the transfer applies");
+        };
+        let landed: Vec<_> = clips.iter().map(|c| (c.from, c.to.track, c.span.start)).collect();
+        assert_eq!(
+            landed,
+            [
+                (ClipRef::new(1, 1), TrackId(3), 0.5),
+                (ClipRef::new(1, 2), TrackId(3), 4.5),
+                (ClipRef::new(2, 1), TrackId(4), 2.5),
+            ]
+        );
+        let starts = |i: usize| m.rows()[i].track.clips().iter().map(|c| c.start).collect::<Vec<_>>();
+        assert_eq!((starts(0), starts(1)), (vec![], vec![]), "all moved away");
+        assert_eq!((starts(2), starts(3)), (vec![0.5, 4.5], vec![2.5, 10.0]));
+        // The new clips are the selection, the first listed clip's copy the primary.
+        let primary = clips.iter().find(|c| c.from == set[0]).map(|c| c.to);
+        assert_eq!(m.selection, primary);
+        assert_eq!(m.selected_clips().count(), 3);
+    }
+
+    #[test]
+    fn a_transfer_is_refused_whole_when_any_clip_collides() {
+        let mut m = four();
+        let before = m.clone();
+        // B's clip would land on D's clip at 10..11; A's clips would fit on C.
+        let set = [ClipRef::new(1, 1), ClipRef::new(2, 1)];
+        assert_eq!(m.apply(xfer(&set, 2, 8.0, false)), None);
+        assert_eq!(m, before, "nothing moved");
+        let mut plan = Vec::new();
+        assert!(!m.plan_transfer(&set, 2, 8.0, false, &mut plan));
+        assert!(plan.is_empty());
+        // Duplicates, and landing clips that overlap each other, are refused too.
+        assert_eq!(m.apply(xfer(&[set[0], set[0]], 2, 0.0, false)), None);
+        assert_eq!(
+            m.apply(xfer(&[ClipRef::new(1, 1), ClipRef::new(1, 2)], 0, 0.0, true)),
+            None,
+            "copies onto their own originals"
+        );
+        // A move may land where another moved clip leaves: A's clips shift by 4 s.
+        let a = [ClipRef::new(1, 1), ClipRef::new(1, 2)];
+        assert!(m.plan_transfer(&a, 0, 4.0, false, &mut plan));
+        assert_eq!(plan.iter().map(|t| t.span.start).collect::<Vec<_>>(), [4.0, 8.0]);
+        assert!(m.apply(xfer(&a, 0, 4.0, false)).is_some());
+    }
+
+    #[test]
+    fn a_copy_keeps_the_originals() {
+        let mut m = four();
+        let set = [ClipRef::new(1, 1), ClipRef::new(2, 1)];
+        let change = m.apply(xfer(&set, 1, 0.0, true));
+        assert!(matches!(change, Some(TracksChange::ClipsTransferred { copy: true, ref clips }) if clips.len() == 2));
+        assert!(set.iter().all(|at| m.clip(*at).is_some()));
+        assert_eq!(m.rows()[1].track.clips().len(), 2, "B gained A's clip");
+        assert_eq!(m.rows()[2].track.clips().len(), 1, "C gained B's clip");
     }
 
     #[test]
@@ -1299,16 +1477,16 @@ mod tests {
                 edge: Edge::Start,
                 time: 0.5,
             },
-            TracksAction::TransferClip {
-                clip: at,
-                track: TrackId(9),
-                start: 3.5,
+            TracksAction::TransferClips {
+                clips: [at, ClipRef::new(3, 1)].into(),
+                rows: -2,
+                dt: 3.5,
                 copy: true,
             },
-            TracksAction::TransferClip {
-                clip: at,
-                track: TrackId(9),
-                start: 0.0,
+            TracksAction::TransferClips {
+                clips: [at].into(),
+                rows: 0,
+                dt: 0.0,
                 copy: false,
             },
             TracksAction::Select(Some(at)),

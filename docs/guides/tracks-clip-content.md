@@ -83,11 +83,18 @@ The rules:
 
 `set_cross_track_drag(true, cx)` lets the user drag a clip onto another track. Holding Alt or
 Ctrl while dragging copies it instead. Press first, then hold the modifier: a Ctrl press toggles
-the selection. The drop is one `TracksAction::TransferClip` and emits
-`TracksEvent::ClipTransferred { from, to, copy, source }`. Here `to` is the new clip on the
-target track, which also becomes the selection. Apply the same move or copy to your own
-document and write the tracks back with `SetTracks` as usual. A drop that would overlap another
-clip does nothing.
+the selection. Pressing a clip that is part of a multi-selection keeps the selection and drags
+all of it: every clip keeps its row offset and its timing relative to the grabbed clip, which
+snaps. A dashed ghost per clip previews the drop (all painted in one pass;
+`transfer_preview()` lists them).
+
+The drop is one `TracksAction::TransferClips { clips, rows, dt, copy }` and emits one
+`TracksEvent::ClipsTransferred { clips, copy, source }`, where each `ClipTransfer` has the
+original `from`, the new clip `to` and its `span`. The new clips become the selection. Apply the
+same moves or copies to your own document as one undo group and write the tracks back with
+`SetTracks` as usual. The drop is all or nothing: if any clip would leave the rows, overlap a
+clip, is locked, or is refused by `set_drop_filter` (asked once per clip), nothing happens.
+`TracksModel::plan_transfer` runs the same check without changing anything.
 
 A double-click on empty track space emits `TracksEvent::EmptyDoubleClick { track, row, time,
 source }`. Add a clip at `time` there in your document. The view does not create clips itself.

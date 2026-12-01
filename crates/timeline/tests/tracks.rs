@@ -18,7 +18,8 @@ use guiraffe_timeline::{
     ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, DropFilter, Edge,
     HeaderMode, TimeFormat, Track, TracksEvent, TracksView,
     tracks_model::{
-        ClipEdit, ClipRef, Follow, SetFollow, SetPlayhead, SetSelection, SetTracks, SetView,
+        ClipEdit, ClipRef, Follow, SetFollow, SetPlayhead, SetSelection, SetSelectionMany,
+        SetTracks, SetView,
         TrackId, TrackRow, TrackUpdate, TracksAction, TracksModel, ViewRange, tracks_store,
     },
     tracks_view::RULER_H,
@@ -1291,7 +1292,7 @@ fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
         .simulate_mouse_move(b, Some(MouseButton::Left), Default::default());
     m.vcx.run_until_parked();
     assert_eq!(
-        m.vcx.update(|_, cx| m.view.read(cx).transfer_preview()),
+        m.vcx.update(|_, cx| single_transfer(m.view.read(cx))),
         Some((TrackId(102), 7.0, false)),
         "a preview until release"
     );
@@ -1315,12 +1316,11 @@ fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
     assert_eq!(m.model().selection, Some(to));
     let events = m.events.borrow().clone();
     assert!(
-        events.contains(&TracksEvent::ClipTransferred {
-            from: ClipRef::new(100, 1),
-            to,
-            copy: false,
-            source: Source::Pointer,
-        }),
+        events.iter().any(|e| matches!(
+            e,
+            TracksEvent::ClipsTransferred { clips, copy: false, source: Source::Pointer }
+                if clips.len() == 1 && clips[0].from == ClipRef::new(100, 1) && clips[0].to == to
+        )),
         "{events:?}"
     );
     assert!(matches!(
@@ -1336,7 +1336,7 @@ fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
         .collect();
     assert_eq!(
         names.last(),
-        Some(&(Source::Pointer, "transfer_clip".to_owned()))
+        Some(&(Source::Pointer, "transfer_clips".to_owned()))
     );
     assert_eq!(*m.log.groups.borrow(), groups + 1, "one batch on release");
     // One undo step puts it back.
@@ -1361,7 +1361,7 @@ fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
     assert_eq!(starts(&mut m, 3), [(1, 1.0), (2, 5.0), (3, 8.0)]);
     assert!(m.events.borrow().iter().any(|e| matches!(
         e,
-        TracksEvent::ClipTransferred { copy: true, from, .. } if *from == ClipRef::new(101, 2)
+        TracksEvent::ClipsTransferred { copy: true, clips, .. } if clips[0].from == ClipRef::new(101, 2)
     )));
 
     // A drop that would overlap commits nothing.
@@ -1375,8 +1375,17 @@ fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
             .actions
             .borrow()
             .iter()
-            .all(|(_, a)| a.name.as_ref() != "transfer_clip")
+            .all(|(_, a)| a.name.as_ref() != "transfer_clips")
     );
+}
+
+/// A one-clip transfer preview: its target track, start and copy flag.
+fn single_transfer(v: &TracksView) -> Option<(TrackId, f64, bool)> {
+    let preview = v.transfer_preview()?;
+    let [target] = preview.targets else {
+        return None;
+    };
+    Some((target.track, target.span.start, preview.copy))
 }
 
 fn show_ten_seconds(m: &mut Mounted<'_>) {
@@ -1418,7 +1427,7 @@ fn a_drop_filter_refuses_tracks_while_the_preview_follows_the_pointer(cx: &mut T
     let preview = |m: &mut Mounted<'_>| {
         m.vcx.update(|_, cx| {
             let v = m.view.read(cx);
-            (v.transfer_preview(), v.refused_drop())
+            (single_transfer(v), v.refused_drop())
         })
     };
     // Clip 1 of row 0 (1..3 s, grabbed at 2 s), carried down over rows 1, 2 and 3 at 8 s.
@@ -1458,7 +1467,7 @@ fn a_drop_filter_refuses_tracks_while_the_preview_follows_the_pointer(cx: &mut T
             .actions
             .borrow()
             .iter()
-            .all(|(_, a)| a.name.as_ref() != "transfer_clip"),
+            .all(|(_, a)| a.name.as_ref() != "transfer_clips"),
         "{:?}",
         m.log.actions.borrow()
     );
@@ -1480,8 +1489,109 @@ fn a_drop_filter_refuses_tracks_while_the_preview_follows_the_pointer(cx: &mut T
     assert_eq!(starts(&mut m, 3), [(1, 1.0), (2, 5.0), (3, 7.0)]);
     assert!(m.events.borrow().iter().any(|e| matches!(
         e,
-        TracksEvent::ClipTransferred { to, source: Source::Pointer, .. } if *to == ClipRef::new(103, 3)
+        TracksEvent::ClipsTransferred { clips, source: Source::Pointer, .. } if clips[0].to == ClipRef::new(103, 3)
     )));
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn a_multi_track_selection_drags_across_tracks_as_one_edit(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 4, true);
+    show_ten_seconds(&mut m);
+    let set = [ClipRef::new(100, 2), ClipRef::new(101, 2)];
+    let store = m.store.clone();
+    m.vcx.update(|_, cx| {
+        store.dispatch_now(SetSelectionMany(set.into()), cx);
+        m.view.update(cx, |v, cx| v.set_cross_track_drag(true, cx));
+    });
+    m.vcx.run_until_parked();
+    m.events.borrow_mut().clear();
+    m.log.actions.borrow_mut().clear();
+    let groups = *m.log.groups.borrow();
+    let before = m.model();
+
+    // Both 5..6 s clips, grabbed on row 0 at 5.5 s, dropped two rows down at 8.5 s.
+    let (a, b) = (m.at(5.5, 20.0), m.at(8.5, 175.0));
+    m.vcx
+        .simulate_mouse_down(a, MouseButton::Left, Default::default());
+    m.vcx
+        .simulate_mouse_move(b, Some(MouseButton::Left), Default::default());
+    m.vcx.run_until_parked();
+    let preview = m.vcx.update(|_, cx| {
+        let v = m.view.read(cx);
+        v.transfer_preview()
+            .map(|p| p.targets.iter().map(|t| (t.from, t.track, t.span.start)).collect::<Vec<_>>())
+    });
+    assert_eq!(
+        preview,
+        Some(vec![
+            (set[0], TrackId(102), 8.0),
+            (set[1], TrackId(103), 8.0)
+        ]),
+        "a ghost per clip; the press kept the selection"
+    );
+    m.vcx
+        .simulate_mouse_up(b, MouseButton::Left, Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(starts(&mut m, 0), [(1, 1.0)]);
+    assert_eq!(starts(&mut m, 1), [(1, 1.0)]);
+    assert_eq!(starts(&mut m, 2), [(1, 1.0), (2, 5.0), (3, 8.0)]);
+    assert_eq!(starts(&mut m, 3), [(1, 1.0), (2, 5.0), (3, 8.0)]);
+    let transfers: Vec<_> = m
+        .events
+        .borrow()
+        .iter()
+        .filter_map(|e| match e {
+            TracksEvent::ClipsTransferred { clips, copy: false, .. } => {
+                Some(clips.iter().map(|c| (c.from, c.to)).collect::<Vec<_>>())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        transfers,
+        [vec![
+            (set[0], ClipRef::new(102, 3)),
+            (set[1], ClipRef::new(103, 3))
+        ]],
+        "one event with every clip's source and target"
+    );
+    let model = m.model();
+    assert_eq!(model.selection, Some(ClipRef::new(102, 3)));
+    assert_eq!(model.selected_clips().count(), 2);
+    assert_eq!(*m.log.groups.borrow(), groups + 1, "one batch on release");
+
+    // One undo step puts every clip back.
+    m.vcx
+        .update(|_, cx| m.store.dispatch(guiraffe_state::UndoEvent, cx));
+    m.vcx.run_until_parked();
+    assert!(m.model().same_rows(&before) || m.model().rows() == before.rows());
+
+    // A drop where one clip would collide commits nothing: 3.5 s earlier, both clips land
+    // on the 1..3 s clips of rows 2 and 3.
+    m.vcx.update(|_, cx| store.dispatch_now(SetSelectionMany(set.into()), cx));
+    m.log.actions.borrow_mut().clear();
+    let (a, b) = (m.at(5.5, 20.0), m.at(2.0, 175.0));
+    m.drag(a, b);
+    assert_eq!(m.model().rows(), before.rows());
+    assert!(
+        m.log
+            .actions
+            .borrow()
+            .iter()
+            .all(|(_, a)| a.name.as_ref() != "transfer_clips")
+    );
+
+    // A click without a drag on a clip of the selection selects just that clip.
+    m.vcx.update(|_, cx| store.dispatch_now(SetSelectionMany(set.into()), cx));
+    let p = m.at(5.5, 60.0);
+    m.click(p);
+    let model = m.model();
+    assert_eq!(model.selection, Some(set[1]));
+    assert_eq!(model.selected_clips().count(), 1);
 }
 
 #[cfg_attr(

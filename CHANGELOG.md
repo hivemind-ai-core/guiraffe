@@ -356,6 +356,31 @@
 
 ### Changed
 
+- **TracksView moves multi-clip selections across tracks as one edit; `TransferClip` is now
+  `TransferClips`.** Pressing a clip of a multi-selection (with `set_cross_track_drag` on)
+  keeps the selection and drags all of it, each clip keeping its row offset and timing; one
+  dashed ghost per clip, painted in one pass. The drop is atomic (refused whole if any clip
+  leaves the rows, overlaps, is locked or is refused by the drop filter, which is asked per
+  clip), one action, one event and one undo step. New: `TracksModel::plan_transfer`,
+  `tracks_model::{TransferTarget, ClipTransfer}`, `TransferPreview`,
+  `TracksView::drag_across`. Migrate:
+  - `TracksAction::TransferClip { clip, track, start, copy }` ->
+    `TracksAction::TransferClips { clips: [clip].into(), rows, dt, copy }`, where `rows` is the
+    target row minus the clip's row (display positions) and `dt = start - clip.start`.
+  - Erased `transfer_clip` `{track, clip, toTrack, start, copy}` -> `transfer_clips`
+    `{clips: [{track, clip}], rows, dt, copy}` (`action_names::TRANSFER_CLIP` ->
+    `TRANSFER_CLIPS`).
+  - `TracksChange::ClipTransferred { from, to, copy, span }` ->
+    `TracksChange::ClipsTransferred { clips: Arc<[ClipTransfer]>, copy }` (each
+    `ClipTransfer { from, to, span }`); bus outcome kind `clipTransferred` ->
+    `clipsTransferred` with a `clips` list.
+  - `TracksEvent::ClipTransferred { from, to, copy, source }` ->
+    `TracksEvent::ClipsTransferred { clips, copy, source }`: apply every clip as one undo group.
+  - `transfer_preview() -> Option<(TrackId, f64, bool)>` ->
+    `Option<TransferPreview { targets: &[TransferTarget], copy }>`; for one clip read
+    `targets[0].track` and `targets[0].span.start`.
+  - `DropFilter` and `GhostStyle` keep their `ClipDrop` signature but now run once per dragged
+    clip; `refused_drop()` reports the grabbed clip's drop.
 - **`tracks_model::RowLayout` is removed; `TracksView::layout()` returns
   `guiraffe_geometry::extent::Extents` (#242).** Positions are `f64`. Migrate: `top(i)` ->
   `start(i)` (f64), `height(i)` -> `size(i)`, `total()` -> `total()` (f64), `row_at(y)` ->
