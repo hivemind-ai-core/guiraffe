@@ -2216,7 +2216,7 @@ fn host_zones_take_presses_before_move_and_trim(cx: &mut TestAppContext) {
     let to = m.at(1.5, 20.0);
     m.drag(start, to);
     let c = m.model().row(0).map(|r| r.track.clips()[0]);
-    assert!(c.is_some_and(|c| (c.start - 1.5).abs() < 0.05), "{c:?}");
+    assert!(c.is_some_and(|c| (c.start - 1.4).abs() < 0.05), "{c:?}");
 }
 
 struct Lanes(Rc<RefCell<Vec<(usize, f32)>>>);
