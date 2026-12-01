@@ -1052,6 +1052,38 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only menu state query for native callers.",
     ),
     (
+        "layout::PaintView",
+        "Rust-only compositing block (#241): it holds a Rust painter and is placed by a host view; no document kind.",
+    ),
+    (
+        "layout::PaintView::bounds",
+        "Rust-only compositing block (#241): it holds a Rust painter and is placed by a host view; no document kind.",
+    ),
+    (
+        "layout::PaintView::new",
+        "Rust-only compositing block (#241): it holds a Rust painter and is placed by a host view; no document kind.",
+    ),
+    (
+        "layout::PaintView::painter",
+        "Rust-only compositing block (#241): it holds a Rust painter and is placed by a host view; no document kind.",
+    ),
+    (
+        "layout::PaintView::update",
+        "Rust-only compositing block (#241): it holds a Rust painter and is placed by a host view; no document kind.",
+    ),
+    (
+        "components::MeterBank::keyed",
+        "Rust-only meter bank keys (#241): track ids address meters and resize the bank in place from Rust; documents use the bus reset_clip action.",
+    ),
+    (
+        "components::MeterBank::keys",
+        "Rust-only meter bank keys (#241): track ids address meters and resize the bank in place from Rust; documents use the bus reset_clip action.",
+    ),
+    (
+        "components::MeterBank::set_cells",
+        "Rust-only meter bank keys (#241): track ids address meters and resize the bank in place from Rust; documents use the bus reset_clip action.",
+    ),
+    (
         "components::CachedCanvas",
         "Rust-only paint block (#240): items are host-built Sketches keyed by id and painted from a retained cache; no document kind.",
     ),
@@ -1089,10 +1121,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
     ),
     (
         "layout::LayersState::event ActiveChanged",
-        "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
-    ),
-    (
-        "layout::fn layer_view",
         "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
     ),
     (

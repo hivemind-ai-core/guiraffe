@@ -3572,6 +3572,7 @@ dependencies = [
  "gpui-kit",
  "guiraffe-core",
  "guiraffe-geometry",
+ "guiraffe-layout",
  "guiraffe-motion",
  "guiraffe-state",
  "guiraffe-test",

@@ -12,6 +12,7 @@ workspace = true
 anyhow.workspace = true
 gpui-kit.workspace = true
 guiraffe-core.workspace = true
+guiraffe-layout.workspace = true
 guiraffe-geometry.workspace = true
 guiraffe-motion.workspace = true
 guiraffe-state.workspace = true

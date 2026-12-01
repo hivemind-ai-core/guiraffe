@@ -4,6 +4,18 @@
 
 ### Added
 
+- Compositing blocks in `guiraffe_layout` (#241), so custom controls never pay for each other's
+  redraws. `region(&view)` places a view as a decoupled region (a `Styled` cached view sized by
+  its host): notifying it renders it alone, in a stack, a scroll area or a `uniform_list` row.
+  `PaintView<P: Painter>` with `paint_view(&view)` is a render-only view: `PaintView::update`
+  repaints it with no render of anything else and no new layout (no node created, no style or
+  child write). `Fused` generalises `MeterBank`'s cell lease: hosts place `fused.cell(i)` (or
+  call `Fused::record` from their own element), one owner view paints every item at its cell
+  (`Fused::painter`, `Fused::watch`), and changing N items repaints one view. `Decorate` adds
+  `.with_overlay(..)` / `.with_underlay(..)` to any element: drawn at its bounds with no wrapper
+  box or state entity, passing input through unless `overlay_input(true)`. Render-count gates in
+  `crates/layout/tests/compose.rs`, allocation gates in `bench/tests/compose.rs`. Design:
+  `docs/design/blocks/compositing.md`.
 - CachedCanvas allocation gates (`bench/tests/cached_canvas.rs`): a steady frame allocates 14 at
   10 and 10,000 items, one changed note 33 at both, a pan 1,358 at 7,000 and 10,000 (bounded by
   the visible notes). A pan moves kept path tessellations (`PaintStats::paths_translated`) instead
@@ -242,6 +254,20 @@
   `guiraffe_components::{StepGrid, StepRow, …}`, `guiraffe_timeline::{Wavetable, …}` /
   `guiraffe_timeline::wavetable::X` and `guiraffe_flow::cables::X` to the vendored module.
   Their showcase entries are gone.
+- `Layers` (#241) is built on `Decorate`: the content is the box `Layers` is styled as, and the
+  underlay and overlay are its decorations laid out at its bounds (before, a relative box held
+  three absolute layer boxes). Behaviour and API are unchanged. `layer_view` now returns a
+  `Region` (it is `region(&v).absolute().inset_0().size_full()`), not an opaque
+  `impl IntoElement`. `MeterBank::cells` uses `Fused` inside.
+- `MeterBank` meters are addressed by key (#241), so a bank resizes in place. Migration:
+  `feed(i)`, `cell_bounds(i)`, `channel_states(i)`, `clipped(i)`, `lufs_readout(i)`,
+  `reset_clip(Some(i))` and `MeterCells::cell(i)` take a `MeterKey` (`u64`) instead of a
+  `usize` index; `MeterBank::new(n, ..)` keys its meters `0..n`, so existing calls only need
+  `as MeterKey` where they pass a `usize` variable. New: `MeterBank::keyed(keys, options, cx)`,
+  `set_cells(keys, cx)` (adds and removes meters by key; survivors keep feeds, readouts,
+  ballistics, peak hold and clip latch) and `keys()`. The `reset_clip` bus action's payload and
+  the snapshot's `selected` are keys. `Fused` cells are keyed the same way (`FusedKey`,
+  `Fused::keyed`, `set_keys`, `index_of`, `key`); `Fused::set_len` is gone.
 - Bus registrations belong to their owning entity: registering a path another control
   holds takes it over (the newest control wins), and the old owner's release no longer
   removes the new occupant, so a card rebuilt with controls at the same paths just works.

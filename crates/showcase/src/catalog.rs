@@ -79,6 +79,7 @@ pub const INTERNAL: &[(&str, &str, &str)] = &[
         "showcase entry pending (#240)",
     ),
     ("layout", "Layers", "showcase entry pending (#225)"),
+    ("layout", "PaintView", "showcase entry pending (#241)"),
     (
         "sheet",
         "SheetState",

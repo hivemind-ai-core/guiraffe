@@ -58,6 +58,7 @@ mod align;
 mod app_shell;
 mod aspect_ratio;
 mod center;
+mod compose;
 mod container;
 mod data_ui;
 mod divider;
@@ -97,6 +98,10 @@ pub use align::{Align, Justify};
 pub use app_shell::{AppShell, AppShellEvent, AppShellState};
 pub use aspect_ratio::AspectRatio;
 pub use center::Center;
+pub use compose::{
+    Decorate, Decorated, Fused, FusedCell, FusedKey, FusedPainter, FusedPlace, PaintView, Painter,
+    Region, paint_view, region,
+};
 pub use container::Container;
 pub use divider::{Divider, LabelPosition};
 pub use flex::{Flex, FlexDirection};

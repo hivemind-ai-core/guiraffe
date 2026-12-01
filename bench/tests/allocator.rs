@@ -1423,9 +1423,13 @@ impl gpui_kit::Render for CellHost {
             .flex()
             .gap(px(4.))
             .p(px(4.))
-            .children(self.indices.clone().map(|i| match &self.cells {
-                Some(cells) => cells.cell(i).into_any_element(),
-                None => gpui_kit::div().w(px(8.)).h(px(60.)).into_any_element(),
+            .children(self.indices.clone().map(|i| {
+                match &self.cells {
+                    Some(cells) => cells
+                        .cell(i as guiraffe_components::MeterKey)
+                        .into_any_element(),
+                    None => gpui_kit::div().w(px(8.)).h(px(60.)).into_any_element(),
+                }
             }))
     }
 }

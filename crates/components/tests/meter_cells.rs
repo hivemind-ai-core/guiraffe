@@ -22,7 +22,7 @@ fn options() -> MeterOptions {
 /// A host container (a mixer strip, a track header) holding some of the bank's cells.
 struct Strip {
     cells: MeterCells,
-    indices: Vec<usize>,
+    indices: Vec<guiraffe_components::MeterKey>,
     pad: f32,
     renders: Rc<Cell<usize>>,
 }
@@ -68,7 +68,7 @@ fn mixer(hosts: usize, per: usize, cx: &mut gpui_kit::App) -> (Mixer, Rc<Cell<us
             let (cells, renders) = (cells.clone(), renders.clone());
             cx.new(|_| Strip {
                 cells,
-                indices: (h * per..(h + 1) * per).collect(),
+                indices: ((h * per) as u64..((h + 1) * per) as u64).collect(),
                 pad: 6.,
                 renders,
             })

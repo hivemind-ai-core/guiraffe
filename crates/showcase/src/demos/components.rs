@@ -487,7 +487,7 @@ impl gpui_kit::Render for CellStrip {
             .border_1()
             .border_color(s.border.to_hsla())
             .child(div().text_size(px(11.)).child(self.name))
-            .child(self.cells.cell(self.cell))
+            .child(self.cells.cell(self.cell as guiraffe_components::MeterKey))
     }
 }
 

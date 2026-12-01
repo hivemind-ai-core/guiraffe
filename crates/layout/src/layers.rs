@@ -3,12 +3,12 @@
 //!
 //! See `docs/design/layers.md`.
 
+use crate::Decorated;
 use crate::gpui;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, AnyView, App, Bounds, Context, Element, ElementId, Entity, EventEmitter,
-    FocusHandle, GlobalElementId, InspectorElementId, LayoutId, Pixels, Render, StyleRefinement,
-    Window, div,
+    AnyElement, App, Bounds, Context, Element, ElementId, Entity, EventEmitter, FocusHandle,
+    GlobalElementId, InspectorElementId, LayoutId, Pixels, Render, StyleRefinement, Window, div,
 };
 
 /// One of the three layers of a [`Layers`], bottom to top.
@@ -182,10 +182,9 @@ impl LayersState {
 
 /// A cached view filling its layer: notifying it draws it again on its own,
 /// without the other layers or the view around the [`Layers`].
-pub fn layer_view<V: Render>(view: &Entity<V>) -> impl IntoElement + use<V> {
-    let mut style = StyleRefinement::default().size_full();
-    style = style.absolute().inset_0();
-    AnyView::from(view.clone()).cached(style)
+/// A [`region`](crate::region) placed absolute and filling its layer.
+pub fn layer_view<V: Render>(view: &Entity<V>) -> crate::Region {
+    crate::region(view).absolute().inset_0().size_full()
 }
 
 /// An underlay, the content and an overlay stacked in the same bounds,
@@ -263,28 +262,45 @@ impl Styled for Layers {
 }
 
 impl RenderOnce for Layers {
+    /// The content is the box `Layers` is styled as; the underlay and the
+    /// overlay are its [`Decorate`] decorations, laid out at its bounds.
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = self.state.read(cx);
         let routing = state.routing;
-        let mut root = div().relative();
-        *root.style() = self.style;
         let [underlay, content, overlay] = self.slots;
-        for (slot, element) in LayerSlot::ALL.into_iter().zip([underlay, content, overlay]) {
-            let Some(element) = element else { continue };
-            let mut layer = div()
-                .id(ElementId::Name(slot_name(slot).into()))
-                .absolute()
-                .inset_0()
-                .size_full();
+        let layer = |slot: LayerSlot, layer: gpui_kit::Stateful<gpui_kit::Div>| {
             if state.own_focus[slot.index()] {
-                layer = layer.track_focus(&state.focus[slot.index()]);
+                layer.track_focus(&state.focus[slot.index()])
+            } else {
+                layer
             }
-            root = root.child(InputScope {
-                inert: !routing.receives_input(slot),
-                child: layer.child(element).into_any_element(),
-            });
+        };
+        let mut root = div().id(ElementId::Name(slot_name(LayerSlot::Content).into()));
+        *root.style() = self.style;
+        let root = layer(LayerSlot::Content, root).children(content);
+        let mut layers = Decorated::new(InputScope {
+            inert: !routing.receives_input(LayerSlot::Content),
+            child: root.into_any_element(),
+        });
+        for (slot, element) in [
+            (LayerSlot::Underlay, underlay),
+            (LayerSlot::Overlay, overlay),
+        ] {
+            let Some(element) = element else { continue };
+            let decoration = layer(
+                slot,
+                div()
+                    .id(ElementId::Name(slot_name(slot).into()))
+                    .size_full(),
+            )
+            .child(element);
+            let input = routing.receives_input(slot);
+            layers = match slot {
+                LayerSlot::Underlay => layers.with_underlay(decoration).underlay_input(input),
+                _ => layers.with_overlay(decoration).overlay_input(input),
+            };
         }
-        root
+        layers
     }
 }
 
