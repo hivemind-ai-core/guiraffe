@@ -6,7 +6,7 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 |---|---|
 | `Layers`, `LayersState`, `LayerRouting`, `LayerSlot`, `layer_view` | EXISTS (#225) |
 | `region`, `PaintView`, `Painter`, `paint_view`, `Fused`, `Decorate`, `Decorated` | IN PROGRESS (`danielytics/blk-compose`) |
-| `Layers` built on `Decorate` | PLANNED (after both land) |
+| `Layers` built on `Decorate` | IN PROGRESS (`danielytics/blk-compose`) |
 
 Custom controls must not pay for each other's redraws. Four blocks in `guiraffe-layout`
 (`src/compose/`), all built on gpui-fast's cached views and splice (`fast/splice.rs`,
@@ -40,22 +40,39 @@ impl<P: Painter> PaintView<P> {
 }
 pub fn paint_view<P: Painter>(view: &Entity<PaintView<P>>) -> Region;
 
-// Fused views
+// Fused views: items addressed by a stable key (a track id); Fused::new(n) keys them 0..n
+pub type FusedKey = u64;
 #[derive(Clone)] pub struct Fused;                    // shared places of N items
 pub struct FusedPlace { pub bounds: Bounds<Pixels>, pub mask: Bounds<Pixels> }
 impl Fused {
-    pub fn new(count: usize) -> Self;
+    pub fn new(count: usize) -> Self;                 // keys 0..count
+    pub fn keyed(keys: impl IntoIterator<Item = FusedKey>) -> Self;
+    pub fn set_keys(&self, keys: impl IntoIterator<Item = FusedKey>); // resize/reorder in place
     pub fn len(&self) -> usize;  pub fn is_empty(&self) -> bool;
-    pub fn set_len(&self, count: usize);
-    pub fn place(&self, index: usize) -> Option<FusedPlace>;
-    pub fn cell(&self, index: usize) -> FusedCell;    // Styled placeholder for a host
-    pub fn cell_id(&self, index: usize) -> ElementId; // for a custom cell element
-    pub fn record(&self, index: usize, global_id: &GlobalElementId,
+    pub fn index_of(&self, key: FusedKey) -> Option<usize>;
+    pub fn key(&self, index: usize) -> Option<FusedKey>;
+    pub fn place(&self, key: FusedKey) -> Option<FusedPlace>;
+    pub fn cell(&self, key: FusedKey) -> FusedCell;   // Styled placeholder for a host
+    pub fn cell_id(&self, key: FusedKey) -> ElementId; // for a custom cell element
+    pub fn record(&self, key: FusedKey, global_id: &GlobalElementId,
                   bounds: Bounds<Pixels>, window: &mut Window); // from that element's prepaint
+    // `paint` gets each drawn item's position in key order (see `key`) and bounds.
     pub fn paint_each(&self, window: &mut Window, paint: impl FnMut(usize, Bounds<Pixels>, &mut Window));
     pub fn painter<F: FnMut(usize, Bounds<Pixels>, &mut Window, &mut App) + 'static>(&self, paint: F)
         -> FusedPainter<F>;                           // element for the owner's render
     pub fn watch<T: 'static>(&self, cx: &mut Context<T>) -> Task<()>; // notify owner on moves
+}
+
+// MeterBank (guiraffe-components), on Fused: every meter is addressed by key
+pub type MeterKey = FusedKey;
+impl MeterBank {
+    pub fn new(count: usize, options: MeterOptions, cx: &mut App) -> Entity<Self>; // keys 0..count
+    pub fn keyed(keys: impl IntoIterator<Item = MeterKey>, options: MeterOptions, cx: &mut App)
+        -> Entity<Self>;
+    pub fn set_cells(&mut self, keys: impl IntoIterator<Item = MeterKey>, cx: &mut Context<Self>);
+    pub fn keys(&self) -> Vec<MeterKey>;
+    // feed, cell_bounds, channel_states, clipped, lufs_readout, reset_clip(Option<MeterKey>),
+    // MeterCells::cell take a MeterKey; the bus action `reset_clip` takes a key.
 }
 
 // Overlays and underlays on any element
@@ -90,6 +107,13 @@ impl Decorated {
   the item at its new place, or not at all, next frame. Each item is clipped as its host clips
   the cell. The owner must paint after the hosts (a later sibling or an overlay) and where no
   ancestor clips it. `MeterBank::cells` is built on it.
+- **Keyed cells, resize in place**: items have stable keys. `set_keys` adds and removes items
+  and reorders them; survivors keep their cells and places whatever their position, and the
+  owner keeps its per-key state. `MeterBank::set_cells(keys)` does this for meters: survivors
+  keep feeds, readouts, ballistics, peak hold and clip latch; only the bank's view is drawn
+  again (gated: the view holding it renders 0 times, `views_built == 1`). Hosts of a placed
+  bank place cells for new keys themselves (adding a track renders the strip that holds it).
+  Rare (user edits): `set_cells` is O(n²) in the bank size for n ≈ 256, allocating new vectors.
 - **Decorated**: the child is laid out as it is. Each decoration is laid out on its own (as a
   root) at the child's bounds after the child, so a `size_full` decoration fills it, and it
   takes no room. Paint order underlay, child, overlay. A decoration passes input through by
@@ -110,7 +134,7 @@ impl Decorated {
   overlay primitive; use it for anything drawn over or under one element. `Layers` is
   `region()` views stacked with `Decorate`, adding only input routing between independent
   views (`set_active_layer`). `layer_view(&v)` is `region(&v).absolute().inset_0().size_full()`.
-  Once both are on main, `Layers` is re-implemented on `Decorate` (PLANNED).
+  `Layers` is implemented on `Decorate` (`danielytics/blk-compose`).
 
 ## Example: a mixer strip and a piano roll
 
@@ -144,6 +168,7 @@ CachedCanvas::new(&notes).size_full()
 | `PaintView::update` | the paint view (one leaf) | none: no node created, no style or child write | ≤ an isolated cached view |
 | change a fused view's items | the owner | none | ≤ an isolated cached view, independent of N |
 | a fused cell moves | host as usual; owner once next frame | as usual | — |
+| `MeterBank::set_cells` (resize) | the bank only (parent 0) | the bank's own content | vectors of the new size; steady-state frames unchanged |
 | draw a `Decorated` | — | child as usual + one root layout per decoration | ≤ the same in `Layers` |
 
 Render-count gates: `crates/layout/tests/compose.rs`.
@@ -151,5 +176,6 @@ Render-count gates: `crates/layout/tests/compose.rs`.
 ## Unchanged
 
 `Layers`, `LayersState`, `LayerRouting`, `LayerSlot` and `layer_view` keep their API
-(`layer_view` returns `Region` instead of an opaque `impl IntoElement`). `MeterBank`'s public API
+(`layer_view` returns `Region` instead of an opaque `impl IntoElement`); `Layers` is now built on
+`Decorate`. `MeterBank`'s public API
 is unchanged; its cells now use `Fused` inside.
