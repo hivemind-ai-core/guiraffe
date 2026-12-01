@@ -4,6 +4,16 @@
 
 ### Added
 
+- `guiraffe_layout::Layers` (#225): an underlay, the content and an overlay stacked in the same
+  bounds, driven by a `LayersState`. `set_active_layer(slot, window, cx)` picks the layer that takes
+  pointer and keyboard input; the others pass it through (they register no hitboxes, occlude
+  nothing and are no tab stops), and focus moves to the active layer's handle
+  (`set_layer_focus`). `set_receives_input` lets a passive layer take the pointer too.
+  `layer_view(&entity)` makes a layer a cached view, so notifying one layer re-renders it alone;
+  an overlay notify allocates what notifying the same cached view alone does (gated in
+  `bench/tests/layers.rs`). No clip is added. Pure routing is `LayerRouting`. Design:
+  `docs/design/layers.md`. GPUI gains `Window::with_input_inert` for it (vendor/README.md).
+
 - Timeline snap bypass and selection modifiers (#213, #215). `TracksView` clip moves, trims
   and empty double-clicks skip the snap grid while Shift is held, read live on each pointer
   move (`set_snap_bypass(SnapBypass)`, the `CurveView` setting; keyboard nudges always snap);

@@ -1256,6 +1256,38 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only menu state query for native callers.",
     ),
     (
+        "layout::Layers",
+        "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
+    ),
+    (
+        "layout::Layers::content",
+        "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
+    ),
+    (
+        "layout::Layers::new",
+        "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
+    ),
+    (
+        "layout::Layers::overlay",
+        "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
+    ),
+    (
+        "layout::Layers::slot",
+        "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
+    ),
+    (
+        "layout::Layers::underlay",
+        "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
+    ),
+    (
+        "layout::LayersState::event ActiveChanged",
+        "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
+    ),
+    (
+        "layout::fn layer_view",
+        "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
+    ),
+    (
         "layout::AppShellState::toggle_navbar",
         "Imperative toggle of local state. Documents drive navbar-collapsed.",
     ),

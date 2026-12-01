@@ -154,6 +154,8 @@ pub(crate) struct RetainedContext {
     pub(crate) content_mask: ContentMask<Pixels>,
     pub(crate) text_style: TextStyle,
     pub(crate) opacity: f32,
+    /// Whether it was drawn without input. See [`Window::with_input_inert`].
+    pub(crate) input_inert: bool,
 }
 
 /// What it takes to lay a view out as it was laid out last frame without
@@ -662,6 +664,7 @@ impl Window {
             && context.opacity == self.element_opacity
             && context.content_mask == self.content_mask()
             && context.text_style == self.text_style()
+            && context.input_inert == self.input_inert
             && context.composition_surface == crate::fast::composition::input_surface(self)
     }
 
@@ -1009,6 +1012,7 @@ impl Window {
             content_mask: self.content_mask(),
             text_style: self.text_style(),
             opacity: self.element_opacity,
+            input_inert: self.input_inert,
         };
         let end = self.prepaint_index();
         let retained = &mut self.next_frame.retained;
@@ -1248,6 +1252,7 @@ thread_local! {
             content_mask: ContentMask::default(),
             text_style: TextStyle::default(),
             opacity: 1.,
+            input_inert: false,
         }),
         hovers: Rc::new([]),
         layout_keys: Rc::new([]),

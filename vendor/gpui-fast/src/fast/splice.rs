@@ -79,6 +79,8 @@ pub(crate) struct Rebuild {
     text_style_stack: TextStyleStack,
     element_offset: Point<Pixels>,
     rem_size: Pixels,
+    /// Whether it was drawn without input. See [`Window::with_input_inert`].
+    input_inert: bool,
     /// The embedder's inherited state where it was laid out. See
     /// [`crate::inherited`].
     inherited: u64,
@@ -126,6 +128,7 @@ impl Window {
             text_style_stack: self.text_style_stack.clone(),
             element_offset: self.element_offset(),
             rem_size: self.rem_size(),
+            input_inert: self.input_inert,
             inherited,
             cached_style: cached_style.cloned(),
         })
@@ -271,6 +274,7 @@ pub(crate) struct Inherited {
     element_offset_stack: Vec<Point<Pixels>>,
     rem_size_override_stack: SmallVec<[Pixels; 8]>,
     element_opacity: f32,
+    input_inert: bool,
     /// The embedder's hook, if it was given the state the view inherited.
     embedder: Option<&'static dyn crate::inherited::InheritedState>,
 }
@@ -324,6 +328,7 @@ impl Window {
                 SmallVec::from_slice(&[rebuild.rem_size]),
             ),
             element_opacity: mem::replace(&mut self.element_opacity, opacity),
+            input_inert: mem::replace(&mut self.input_inert, rebuild.input_inert),
             embedder: crate::inherited::enter(rebuild.inherited),
         }
     }
@@ -343,6 +348,7 @@ impl Window {
         );
         self.rem_size_override_stack = inherited.rem_size_override_stack;
         self.element_opacity = inherited.element_opacity;
+        self.input_inert = inherited.input_inert;
         crate::inherited::leave(inherited.embedder);
     }
 

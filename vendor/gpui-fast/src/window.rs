@@ -826,6 +826,10 @@ impl HitboxId {
         window.mouse_hit_test.ids.contains(&self)
     }
 
+    /// The id of every hitbox inserted without input. See
+    /// [`Window::with_input_inert`].
+    pub(crate) const INERT: HitboxId = HitboxId(u64::MAX);
+
     fn next(self) -> HitboxId {
         HitboxId(self.0.wrapping_add(1))
     }
@@ -1277,6 +1281,9 @@ pub struct Window {
     pub(crate) rendered_entity_stack: Vec<EntityId>,
     pub(crate) element_offset_stack: Vec<Point<Pixels>>,
     pub(crate) element_opacity: f32,
+    /// Whether what is prepainted and painted now takes no input. See
+    /// [`Window::with_input_inert`].
+    pub(crate) input_inert: bool,
     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
     pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
     /// The [`TextInputConfiguration`] most recently forwarded to the platform
@@ -2416,6 +2423,7 @@ impl Window {
             element_offset_stack: Vec::new(),
             content_mask_stack: Vec::new(),
             element_opacity: 1.0,
+            input_inert: false,
             requested_autoscroll: None,
             last_text_input_configuration: None,
             focused_text_input: None,
@@ -5867,6 +5875,17 @@ impl Window {
         self.invalidator.debug_assert_prepaint();
 
         let content_mask = crate::fast::layers::input::hitbox_mask(self);
+        if self.input_inert {
+            // Never hit tested, so never hovered and never occluding. One
+            // id for all of them, which no hitbox inserted is given, so a
+            // view built again inert has the ids it had (see `fast::patch`).
+            return Hitbox {
+                id: HitboxId::INERT,
+                bounds,
+                content_mask,
+                behavior,
+            };
+        }
         let id = self.next_hitbox_id;
         self.next_hitbox_id = self.next_hitbox_id.next();
         let hitbox = Hitbox {
@@ -5878,6 +5897,30 @@ impl Window {
         self.next_frame.hitboxes.push(hitbox.clone());
         crate::fast::composition::record_input(self, id);
         hitbox
+    }
+
+    /// Prepaints or paints `f` without input, or with it when `inert` is
+    /// false and nothing around it is inert: the hitboxes it inserts are
+    /// never hit tested, so they are never hovered and occlude nothing, and
+    /// the focus handles it tracks are no tab stops. What it paints is drawn
+    /// as always. Wrap all three phases, layout too: a view built again on
+    /// its own is put back in the state it was laid out in. Added for GUIraffe's `Layers` (#225; see
+    /// vendor/README.md).
+    ///
+    /// A retained view drawn in one state is drawn again, not copied, in the
+    /// other.
+    pub fn with_input_inert<R>(&mut self, inert: bool, f: impl FnOnce(&mut Self) -> R) -> R {
+        let outer = self.input_inert;
+        self.input_inert = outer || inert;
+        let result = f(self);
+        self.input_inert = outer;
+        result
+    }
+
+    /// Whether what is prepainted and painted now takes no input. See
+    /// [`Window::with_input_inert`].
+    pub fn input_inert(&self) -> bool {
+        self.input_inert
     }
 
     /// Set a hitbox which will act as a control area of the platform window.
