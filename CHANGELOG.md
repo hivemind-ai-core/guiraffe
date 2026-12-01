@@ -14,6 +14,18 @@
   256 px (was 64). A 2 s fling at 60 Hz over 10,000 notes allocates at most 307 a frame, median 14
   (steady 14); with a curve per note, max 4,130, median 1,214 (first tessellations).
   `PaintStats::buckets_deferred` counts buckets left for a later frame.
+- Live values (#244), `guiraffe_core::live`: `LiveCell<T: LiveValue>` (a small `Copy` value),
+  `LivePulse` (discrete events that latch for at least one frame; `PulseFrame { lit, held, count }`,
+  optional `with_hold`) and `LiveRing<T>` (a single-producer stream). Writes come from any thread,
+  including a real-time audio callback: atomics only, no lock, allocation or syscall. Readers
+  `watch` a source; `LivePublisher::attach(window, cx)` publishes once per display frame, notifying
+  exactly the views that read a dirty source (no host pump, no root notify), and sleeps when idle
+  (idle poll, or `LiveWaker::wake` from non-real-time threads). `LivePublisher::publish(cx)` for
+  tests and manual hosts. Readers in `guiraffe_layout`: `live_view(&cell, paint, cx)` and
+  `pulse_view(&pulse, paint, cx)` (`PaintView`s). Gated by `bench/tests/workstation.rs`.
+- gpui-fast: `Window::observe_frames(f) -> Subscription` (an allocation-free hook at the start of
+  each delivered frame, returning `FrameDemand::{Continue, Idle}`), `Window::request_frames`,
+  `Window::frames_requested`, `Window::run_frame_observers`.
 - Compositing blocks in `guiraffe_layout` (#241), so custom controls never pay for each other's
   redraws. `region(&view)` places a view as a decoupled region (a `Styled` cached view sized by
   its host): notifying it renders it alone, in a stack, a scroll area or a `uniform_list` row.
@@ -285,6 +297,11 @@
 
 ### Changed
 
+- gpui-fast (#244): a view placed as a `Decorate` overlay (laid out as the root of its own layout
+  tree in its host's prepaint) is now rebuilt on its own when notified, instead of rendering the
+  host view. `Window::parent_layout_key` returns the prepaint-scope key at the root of a tree, and
+  `splice_layout` accepts a dirty view under a separate layout root that re-lays out unchanged. No
+  API change; overlays such as a playhead over a cached piano roll now cost only their own paint.
 - **App-specific widgets moved out (#249).** `Wavetable` (from `guiraffe-timeline`),
   `StepGrid` with its `step_grid`/`step_model` modules (from `guiraffe-components`) and
   `cables` (`CableLayer`, `Cable`, `Cables`, `CableAnchorExt`, from `guiraffe-flow`) are no
@@ -308,6 +325,15 @@
   ballistics, peak hold and clip latch) and `keys()`. The `reset_clip` bus action's payload and
   the snapshot's `selected` are keys. `Fused` cells are keyed the same way (`FusedKey`,
   `Fused::keyed`, `set_keys`, `index_of`, `key`); `Fused::set_len` is gone.
+- **App-specific widgets moved out (#249).** `Wavetable` (from `guiraffe-timeline`),
+  `StepGrid` with its `step_grid`/`step_model` modules (from `guiraffe-components`) and
+  `cables` (`CableLayer`, `Cable`, `Cables`, `CableAnchorExt`, from `guiraffe-flow`) are no
+  longer part of GUIraffe. They live in the unpublished `crates/app-widgets` built only on the
+  public API, for Passage to vendor (see its README). Migration: copy
+  `crates/app-widgets/src` into Passage and change `guiraffe_components::step_grid::X`,
+  `guiraffe_components::{StepGrid, StepRow, …}`, `guiraffe_timeline::{Wavetable, …}` /
+  `guiraffe_timeline::wavetable::X` and `guiraffe_flow::cables::X` to the vendored module.
+  Their showcase entries are gone.
 - Gesture types moved (#238): `components::canvas::gesture::*` and the `canvas::{Click,
   DRAG_THRESHOLD, Drag, Gesture, GestureStep, Hover, HoverChange}` re-exports are now
   `components::gesture::*` (also at the crate root, except `Hover`/`HoverChange`). `Drag`,

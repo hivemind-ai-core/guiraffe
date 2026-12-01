@@ -5,10 +5,11 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 | Item | Status |
 |---|---|
 | `SampleBuffer`, `MeterFeed`, `LiveFeed`, `XyLiveFeed`, `StepPlayheadFeed` (to be replaced) | EXISTS |
-| `LiveCell`, `LivePulse`, `LiveRing`, `LivePublisher`, `LiveWaker` (`guiraffe_core::live`) | IN PROGRESS (`danielytics/blk-live-244`) |
-| gpui-fast `Window::observe_frames` (allocation-free frame hook) | IN PROGRESS (`danielytics/blk-live-244`) |
-| `live_view`, `pulse_view` (readers are `PaintView`s) | IN PROGRESS; `PaintView`, `Fused`, `Decorate` IN PROGRESS (`danielytics/blk-compose`) |
-| Workstation stress gate (`bench/tests/workstation.rs`) | IN PROGRESS (`danielytics/blk-live-244`) |
+| `LiveCell`, `LiveValue`, `LivePulse`, `LiveRing`, `LivePublisher`, `LiveWaker` (`guiraffe_core::live`) | IN PROGRESS (`danielytics/blk-live-244`, built) |
+| gpui-fast `Window::observe_frames`; overlay splice fixes | IN PROGRESS (`danielytics/blk-live-244`, built) |
+| `live_view`, `pulse_view` (readers are `PaintView`s) | IN PROGRESS (`danielytics/blk-live-244`, built on `danielytics/blk-compose`) |
+| Workstation stress gate (`bench/tests/workstation.rs`) | IN PROGRESS (`danielytics/blk-live-244`, passing) |
+| The five feeds rebuilt on `LiveCell`/`LiveRing` (§7) | PLANNED |
 
 Part of [building blocks](../building-blocks.md). Readers are the [compositing](compositing.md)
 blocks.
@@ -81,9 +82,11 @@ Passage needs, during playback:
 | `LiveWaker::wake` | any **non-real-time** thread | may syscall (posts to the main thread) |
 | clone / drop of a handle | any | refcount only: a handle dropped on the audio thread never frees (the publisher's registry owns one reference and frees on the UI thread) |
 
-`T` for `LiveCell<T>` is `Copy + Send + 'static` (a scalar, a small struct such as
-`MeterLevels`, an `Option<f64>`). Values up to 8 bytes live in one `AtomicU64`. Larger values
-(up to 64 bytes, checked at compile time) use a per-cell **seqlock**: the writer bumps the
+`T` for `LiveCell<T>` is a `LiveValue`: `Copy + PartialEq + Send`, encoded as 1 to 8 `u64`
+words by a safe `encode`/`decode` pair (implemented for the scalars, `bool`, `Option`s of them,
+`[f32; N]` and `[f64; N]`; a small struct such as `MeterLevels` implements it by packing its
+fields; no `unsafe`, no padding bytes). One-word values live in one `AtomicU64`. Larger values
+(up to 8 words, checked at compile time) use a per-cell **seqlock**: the writer bumps the
 sequence to odd, copies the bytes as relaxed atomic words, bumps it to even; a reader retries
 on a torn read. Concurrent writers to one large cell serialise with a CAS on the sequence (a
 bounded spin, never a sleep); a single writer per cell, the normal case, never spins. Readers
@@ -100,7 +103,6 @@ The publisher is **hot** while cells are changing and **cold** when idle:
   wake-ups at all.
 - **Cold**: no frame demand; the window sleeps. A write from any thread is still recorded (the
   dirty bit); it is picked up by whichever comes first:
-  - the next frame the window draws for any other reason;
   - `LiveWaker::wake()`, called by a non-real-time writer (MIDI input thread, analyser, UI);
   - the idle poll, a UI-thread timer (default 50 ms; `set_idle_poll(None)` turns it off).
 
@@ -111,7 +113,7 @@ The publisher attaches to a window once (`LivePublisher::attach(window, cx)`; GU
 helpers do it for the main window). Without an attached window, or in tests, nothing publishes
 on its own: call `LivePublisher::publish(cx)`.
 
-**gpui-fast addition.** `Window::on_next_frame` boxes a closure and reallocates the callback
+**gpui-fast additions.** `Window::on_next_frame` boxes a closure and reallocates the callback
 list every frame. The publisher instead registers one persistent hook:
 
 ```rust
@@ -126,8 +128,27 @@ impl Window {
         -> Subscription;
     /// Re-arms frame delivery for the observers (after `Idle`).
     pub fn request_frames(&self);
+    pub fn frames_requested(&self) -> bool;
+    /// Runs the observers once, as a delivered frame does (tests and benches drive frames).
+    pub fn run_frame_observers(&mut self, cx: &mut App);
 }
 ```
+
+**gpui-fast fixes found by the gate.** A view placed as a `Decorate` overlay is laid out as the
+root of its own layout tree in its host's prepaint. gpui-fast could not rebuild such a view on
+its own, so notifying the playhead overlay rendered the root view every frame (1,148
+allocations and about 9.5 ms per frame in the debug bench). Two changes in `vendor/gpui-fast`:
+
+- `Window::parent_layout_key` (`fast/layout_key.rs`) returns, at the root of a tree, the
+  prepaint-scope key that `push_layout_key` derives the root's key from (it returned `None`), so
+  such a view records a `Rebuild` like any nested view;
+- `splice_layout` (`fast/splice.rs`) accepts a dirty nested view under a separate layout root
+  when it re-lays out unchanged (no node, style or measurement change) and falls back to
+  building the ancestor otherwise; it used to fall back always.
+
+After them the same frame renders only the overlay: 38 allocations, about 2.4 ms. Tests:
+`crates/layout/tests/live.rs` (the spliced frame equals a full redraw) and the workstation
+gate.
 
 ## 3. API
 
@@ -137,17 +158,23 @@ impl Window {
 /// A `Copy` value written from any thread and read at paint. Cloning shares it; handles are
 /// `Send + Sync`. Created on the UI thread (registers a dirty bit with the app's publisher).
 #[derive(Clone)]
-pub struct LiveCell<T: Copy + Send + 'static> { .. }
+pub struct LiveCell<T: LiveValue> { .. }
 
-impl<T: Copy + Send + 'static> LiveCell<T> {
+pub trait LiveValue: Copy + PartialEq + Send + 'static {
+    const WORDS: usize;                       // 1..=MAX_WORDS (8)
+    fn encode(self, out: &mut [u64]);
+    fn decode(words: &[u64]) -> Self;
+}
+
+impl<T: LiveValue> LiveCell<T> {
     pub fn new(value: T, cx: &mut App) -> Self;
     /// Store `value`; marks the cell dirty only if it differs. Any thread; RT-safe.
-    pub fn set(&self, value: T) where T: PartialEq;
+    pub fn set(&self, value: T);
     /// Store `value` and mark dirty unconditionally. Any thread; RT-safe.
     pub fn store(&self, value: T);
-    /// Read-modify-write (`f` may run more than once under contention). Marks dirty if the
-    /// result differs. Any thread; RT-safe.
-    pub fn update(&self, f: impl FnMut(T) -> T) where T: PartialEq;
+    /// `set(f(get()))`: marks dirty if the result differs. Any thread; RT-safe. Not atomic
+    /// across two writers of one cell (last writer wins).
+    pub fn update(&self, f: impl FnOnce(T) -> T);
     /// The latest value. Any thread; readers call it at paint.
     pub fn get(&self) -> T;
     /// Increments on every dirtying write.
@@ -193,9 +220,9 @@ pub struct PulseFrame {
 /// A stream (scope, sparkline history, waveform tail): a fixed-capacity ring written by one
 /// producer, read by the UI. Replaces `SampleBuffer`'s storage.
 #[derive(Clone)]
-pub struct LiveRing<T: Copy + Default + Send + 'static> { .. }
+pub struct LiveRing<T: LiveValue> { .. }        // one-word values (checked at compile time)
 
-impl<T: Copy + Default + Send + 'static> LiveRing<T> {
+impl<T: LiveValue> LiveRing<T> {
     pub fn new(capacity: usize, cx: &mut App) -> Self;      // allocates the slots, once
     pub fn capacity(&self) -> usize;
     /// Append one value; marks dirty. One producer thread; RT-safe; overwrites the oldest.
@@ -224,8 +251,10 @@ impl LivePublisher {
     pub fn set_linger(linger: Duration, cx: &mut App);
     /// Cold poll period (default 50 ms); `None`: only frames and `LiveWaker::wake`.
     pub fn set_idle_poll(period: Option<Duration>, cx: &mut App);
+    /// Whether it runs every frame (hot).
+    pub fn is_hot(cx: &mut App) -> bool;
     /// Counters for gates and devtools.
-    pub fn stats(cx: &App) -> PublishStats;
+    pub fn stats(cx: &mut App) -> PublishStats;
 }
 
 #[derive(Clone)]
@@ -233,7 +262,7 @@ pub struct LiveWaker { .. }                  // Send + Sync
 impl LiveWaker { pub fn wake(&self); }       // non-RT threads; coalesced: one post per frame
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PublishStats { pub frames: u64, pub dirty_frames: u64, pub cells_published: u64, pub views_notified: u64 }
+pub struct PublishStats { pub frames: u64, pub dirty_frames: u64, pub sources_published: u64, pub views_notified: u64 }
 ```
 
 Removed from the earlier draft: `LiveSet` (the publisher tracks dirtiness for every cell, so
@@ -247,7 +276,7 @@ values; streams are `LiveRing`).
 
 /// A `PaintView` that reads `cell` at paint and watches it.
 pub fn live_view<T, F>(cell: &LiveCell<T>, paint: F, cx: &mut App) -> Entity<PaintView<LivePainter<T, F>>>
-where T: Copy + Send + 'static, F: FnMut(T, Bounds<Pixels>, &mut Window, &mut App) + 'static;
+where T: LiveValue, F: FnMut(T, Bounds<Pixels>, &mut Window, &mut App) + 'static;
 
 /// A `PaintView` that reads `pulse.frame()` at paint (a trigger button's light, the MIDI dot).
 pub fn pulse_view<F>(pulse: &LivePulse, paint: F, cx: &mut App) -> Entity<PaintView<PulsePainter<F>>>
@@ -319,6 +348,15 @@ render 0 and paint 0; only the overlay and the owners of dirty cells paint; layo
 for unchanged sizes; allocations per frame are bounded and constant across frames. The writer
 thread asserts its writes allocate nothing (a thread-local allocation counter) and never block
 (time per write bounded). The test prints the numbers.
+
+Measured (debug build, 2026-12-01, 120 frames paced at 60 Hz): root and content 0 renders, 0
+paints in every frame; per frame the playhead paints once, exactly the 4 changed meters paint,
+the sparkline view paints once (64 items), 0 to 4 trigger views paint; views built = views
+painted; layout nodes created, styles written, child lists written: 0. Allocations per frame
+144 to 187, about 34 plus 10 per painted view, identical (within 3) across frames painting the
+same views. Writer thread: about 450 pulse writes (3 operations each), 0 allocations, longest
+write 30 to 70 us (scheduler noise; no write waits). Frame time median about 8 to 10 ms in the
+debug build (dominated by copying the 20,000-quad scene, not by any render or paint).
 
 ## 6. Passage migration
 

@@ -1124,6 +1124,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
     ),
     (
+        "layout::fn live_view",
+        "Rust-only live-value reader (#244): a PaintView over a LiveCell written from any thread, including the audio thread; live values are not document state and have no document kind.",
+    ),
+    (
+        "layout::fn pulse_view",
+        "Rust-only live-value reader (#244): a PaintView over a LivePulse written from any thread; live values are not document state and have no document kind.",
+    ),
+    (
         "layout::AppShellState::toggle_navbar",
         "Imperative toggle of local state. Documents drive navbar-collapsed.",
     ),

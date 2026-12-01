@@ -82,10 +82,23 @@ fn mix(state: u64, value: u64) -> u64 {
 
 impl Window {
     /// The key of the element enclosing the one currently requesting layout,
-    /// which the latter's key is derived from; `None` at the root of a tree.
+    /// which the latter's key is derived from; `None` outside any element.
+    ///
+    /// At the root of a tree it is the key [`push_layout_key`] derived the
+    /// root's from: its prepaint scope. With it a view laid out as the root of
+    /// a tree of its own — an overlay laid out at an element's bounds — can be
+    /// built again on its own like any nested view (modified for GUIraffe).
+    /// List rows are excluded: a list rebuilds its rows itself, and a row
+    /// with its own rebuild handle would take the splice path and allocate
+    /// on its first edit.
     pub(crate) fn parent_layout_key(&self) -> Option<u64> {
         let stack = &self.fast_layout.key_stack;
-        stack.len().checked_sub(2).map(|parent| stack[parent].key)
+        match stack.len() {
+            0 => None,
+            1 if crate::fast::layout::is_laying_out_list_row(self) => None,
+            1 => Some(mix(self.fast_layout.prepaint_scope, LAYOUT_PREPAINT_SALT)),
+            n => Some(stack[n - 2].key),
+        }
     }
 
     /// Runs `f` as though the element whose key is `parent` were requesting
