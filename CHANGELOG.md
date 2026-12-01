@@ -4,6 +4,14 @@
 
 ### Added
 
+- `guiraffe_core::FillPaint`: an element that fills its parent and paints with one inline
+  closure, allocating nothing per frame (unlike GPUI's `canvas`). Scope, Spectrum and the
+  wavetable view use it (#249).
+- `guiraffe_core::variant::{stroke_hue, STROKE_CONTRAST}`: a palette colour shaded for a
+  stroke on the theme's body surface (3:1 non-text contrast). Flow edges and ports use it
+  (#249).
+- `SampleBuffer::watch(&view, cx)`: repaint a custom view on every `publish` until it is
+  released, for views drawing a buffer outside guiraffe-timeline (#249).
 - `guiraffe_layout::Layers` (#225): an underlay, the content and an overlay stacked in the same
   bounds, driven by a `LayersState`. `set_active_layer(slot, window, cx)` picks the layer that takes
   pointer and keyboard input; the others pass it through (they register no hitboxes, occlude
@@ -197,6 +205,15 @@
 
 ### Changed
 
+- **App-specific widgets moved out (#249).** `Wavetable` (from `guiraffe-timeline`),
+  `StepGrid` with its `step_grid`/`step_model` modules (from `guiraffe-components`) and
+  `cables` (`CableLayer`, `Cable`, `Cables`, `CableAnchorExt`, from `guiraffe-flow`) are no
+  longer part of GUIraffe. They live in the unpublished `crates/app-widgets` built only on the
+  public API, for Passage to vendor (see its README). Migration: copy
+  `crates/app-widgets/src` into Passage and change `guiraffe_components::step_grid::X`,
+  `guiraffe_components::{StepGrid, StepRow, …}`, `guiraffe_timeline::{Wavetable, …}` /
+  `guiraffe_timeline::wavetable::X` and `guiraffe_flow::cables::X` to the vendored module.
+  Their showcase entries are gone.
 - One meter component (#234): `Meter` is removed, with no alias; a single meter is a
   `MeterBank` of one. `Meter::new(options, cx)` becomes `MeterBank::new(1, options, cx)`,
   `meter.read(cx).feed()` becomes `meter.read(cx).feed(0)` (an `Option`),

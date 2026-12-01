@@ -4,7 +4,6 @@
 //! ui! { FlowCanvas(&state) }
 //! ```
 mod bus;
-pub mod cables;
 mod gesture;
 mod ink;
 mod interaction;

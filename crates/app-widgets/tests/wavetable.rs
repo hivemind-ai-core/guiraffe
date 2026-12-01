@@ -6,15 +6,16 @@ use gpui_kit::{
     AnyView, AppContext, Context, IntoElement, Modifiers, MouseButton, ParentElement, Render,
     Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
+use guiraffe_app_widgets::wavetable::{
+    Wavetable, WavetableEvent, WavetableLayout, WavetableOptions,
+};
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
     protocol::{Action, ActionBus, Observe, Source, names},
     widget_value::Value,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
-use guiraffe_timeline::{
-    SampleBuffer, Wavetable, WavetableEvent, WavetableLayout, WavetableOptions,
-};
+use guiraffe_timeline::SampleBuffer;
 
 struct Host {
     panels: Vec<AnyView>,

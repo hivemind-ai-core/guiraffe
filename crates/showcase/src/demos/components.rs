@@ -90,13 +90,6 @@ pub fn entries() -> Vec<Entry> {
         },
         Entry {
             krate: "components",
-            name: "StepGrid",
-            summary: "Step sequencer cells: levels, accents, probability, ratchets, polymeter rows.",
-            covers: &["StepGrid"],
-            demo: step_grid,
-        },
-        Entry {
-            krate: "components",
             name: "Meter",
             summary: "Peak, RMS, hold and clip latch; gain reduction; stereo; LUFS; MeterBank with a shared dB scale and its placed cells for mixers.",
             covers: &["MeterBank", "MeterScale"],
@@ -462,83 +455,6 @@ fn indicator(window: &mut Window, cx: &mut App) -> AnyView {
         window,
         cx,
     )
-}
-
-/// A drum pattern: click to toggle, drag to paint, Alt-drag for level, arrows and Space.
-struct StepDemo(Entity<StepGrid>);
-
-impl gpui_kit::Render for StepDemo {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
-        column([example(
-            "Click toggles, drag paints, Alt-drag sets the level, Shift-click cycles accent and ghost, Ctrl-drag nudges; Hat repeats every 6 steps, Clap is muted, the dashed Snare cells are a draft",
-            self.0.clone(),
-        )])
-    }
-}
-
-fn step_grid(_: &mut Window, cx: &mut App) -> AnyView {
-    use guiraffe_components::step_grid::{RulerLabel, SetGhosts, StepDoc, step_store};
-    let mut clap = StepRow::new(4, "Clap (muted)", 16)
-        .with_color(ColorName::Grape)
-        .with_cell(14, StepCell::on().with_ratchet(4));
-    clap.muted = true;
-    let rows = vec![
-        StepRow::new(1, "Kick", 16)
-            .with_color(ColorName::Red)
-            .with_cell(0, StepCell::on())
-            .with_cell(4, StepCell::on().with_level(0.7))
-            .with_cell(8, StepCell::on().flagged())
-            .with_cell(12, StepCell::on().with_ratchet(2)),
-        StepRow::new(2, "Snare", 16)
-            .with_color(ColorName::Blue)
-            .with_cell(4, StepCell::on().with_flam())
-            .with_cell(7, StepCell::on().ghost_note().with_level(0.6))
-            .with_cell(12, StepCell::on().with_offset(0.25))
-            .with_cell(15, StepCell::on().with_probability(0.4)),
-        StepRow::new(3, "Hat", 6)
-            .with_color(ColorName::Yellow)
-            .with_cell(0, StepCell::on().with_level(0.5))
-            .with_cell(2, StepCell::on())
-            .with_cell(4, StepCell::on().with_level(0.3)),
-        clap,
-    ];
-    let store = step_store(StepDoc::new(16, 4, rows), 100, cx);
-    // A proposed Snare pattern, drawn dashed until applied (`apply_ghosts` on the bus).
-    store.dispatch(
-        SetGhosts {
-            row: guiraffe_components::RowId(2),
-            cells: Some(
-                (0..16)
-                    .map(|c| {
-                        if c % 8 == 6 {
-                            StepCell::on()
-                        } else {
-                            StepCell::default()
-                        }
-                    })
-                    .collect(),
-            ),
-        },
-        cx,
-    );
-    let options = StepGridOptions {
-        group_gap: 6.,
-        // Bold bar numbers, step-in-bar numbers between.
-        ruler_label: Some(std::rc::Rc::new(|c| {
-            Some(RulerLabel {
-                text: if c % 4 == 0 { c / 4 + 1 } else { c % 4 + 1 }
-                    .to_string()
-                    .into(),
-                strong: c % 4 == 0,
-            })
-        })),
-        // Mouse-first: a click edits without taking focus; Tab reaches the keyboard cursor.
-        focus: guiraffe_core::FocusPolicy::MOUSE_FIRST,
-        ..StepGridOptions::default()
-    };
-    let grid = StepGrid::new(store, options, cx);
-    grid.read(cx).playhead().set(Some(6));
-    cx.new(|_| StepDemo(grid)).into()
 }
 
 /// Meters with fixed levels (a host feeds them every frame; see `MeterFeed`).

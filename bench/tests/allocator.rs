@@ -1543,7 +1543,7 @@ fn meter_bank_cells_in_many_hosts_cost_one_view_and_never_render_the_hosts() -> 
 // StepGrid (0.3.1 #6): one-pass cells, a fed playhead and toggles without a parent render
 
 struct StepHost {
-    grid: gpui_kit::Entity<guiraffe_components::StepGrid>,
+    grid: gpui_kit::Entity<guiraffe_app_widgets::StepGrid>,
     renders: std::rc::Rc<std::cell::Cell<usize>>,
 }
 impl gpui_kit::Render for StepHost {
@@ -1562,7 +1562,7 @@ impl gpui_kit::Render for StepHost {
 /// warm-up, and the parent's renders across them.
 fn step_frames(rows: usize, columns: usize) -> anyhow::Result<(u64, u64, u64, usize)> {
     use gpui_kit::AppContext;
-    use guiraffe_components::step_grid::{
+    use guiraffe_app_widgets::step_grid::{
         RowId, StepAction, StepCell, StepDoc, StepGrid, StepGridOptions, StepRow, step_store,
     };
     let text = gpui_kit::platform::current_platform(true).text_system();
@@ -1924,10 +1924,10 @@ fn scope_and_spectrum_reductions_allocate_nothing_per_frame() -> anyhow::Result<
 
 #[test]
 fn a_wavetable_repaint_with_an_unchanged_table_allocates_nothing() -> anyhow::Result<()> {
-    use guiraffe_timeline::{
-        SampleBuffer, WavetableLayout, WavetableOptions,
-        wavetable::{WavetableColumns, WavetableGeometry, blend},
+    use guiraffe_app_widgets::wavetable::{
+        WavetableColumns, WavetableGeometry, WavetableLayout, WavetableOptions, blend,
     };
+    use guiraffe_timeline::SampleBuffer;
     let (frames, len) = (256, 2048);
     let table = SampleBuffer::new(1, frames * len);
     let samples: Vec<f32> = (0..frames * len)
@@ -2027,10 +2027,9 @@ fn signal_frames(
     signal: Signal,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
     use gpui_kit::AppContext;
+    use guiraffe_app_widgets::wavetable::{Wavetable, WavetableOptions};
     use guiraffe_components::{Level, MeterBank, MeterOptions};
-    use guiraffe_timeline::{
-        SampleBuffer, Scope, ScopeOptions, Spectrum, SpectrumOptions, Wavetable, WavetableOptions,
-    };
+    use guiraffe_timeline::{SampleBuffer, Scope, ScopeOptions, Spectrum, SpectrumOptions};
     let text = gpui_kit::platform::current_platform(true).text_system();
     let mut app = gpui_kit::HeadlessAppContext::with_platform(
         text,

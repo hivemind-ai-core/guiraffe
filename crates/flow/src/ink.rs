@@ -5,20 +5,14 @@
 //! keeps 3:1 against the canvas (WCAG 1.4.11 non-text contrast), so typed ports and edges stay
 //! distinct from one another and from the background in both schemes.
 
-use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, Scheme, variant::readable_hue};
+use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, variant::stroke_hue};
 use guiraffe_flow_core::Hue;
 
 /// The palette colours, indexed as [`ColorName::ALL`], resolved for `theme`.
 pub(crate) type Palette = [Rgb; ColorName::ALL.len()];
 
-/// Contrast a coloured stroke keeps against the canvas.
-const NON_TEXT: f32 = 3.0;
-
 pub(crate) fn palette(theme: &GuiraffeTheme) -> Palette {
-    let surfaces = theme.surfaces();
-    let dark = theme.scheme == Scheme::Dark;
-    let start = if dark { 4 } else { 6 };
-    ColorName::ALL.map(|color| readable_hue(color, start, surfaces.body, NON_TEXT, dark))
+    ColorName::ALL.map(|color| stroke_hue(theme, color))
 }
 
 /// The palette slot of a hue: `Hue` and `ColorName` list the palette in the same order.
@@ -58,7 +52,7 @@ mod tests {
 
     #[test]
     fn every_colour_reads_against_the_canvas_in_both_schemes() {
-        for scheme in [Scheme::Light, Scheme::Dark] {
+        for scheme in [guiraffe_core::Scheme::Light, guiraffe_core::Scheme::Dark] {
             let theme = GuiraffeTheme {
                 scheme,
                 ..Default::default()
@@ -66,7 +60,7 @@ mod tests {
             let body = theme.surfaces().body;
             for (color, ink) in ColorName::ALL.iter().zip(palette(&theme)) {
                 assert!(
-                    ink.contrast(body) >= NON_TEXT - 0.01,
+                    ink.contrast(body) >= guiraffe_core::variant::STROKE_CONTRAST - 0.01,
                     "{color:?} in {scheme:?}"
                 );
             }

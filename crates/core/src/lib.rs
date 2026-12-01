@@ -13,6 +13,7 @@
 pub mod color;
 pub mod context;
 pub mod control;
+pub mod fill_paint;
 pub mod focus_policy;
 pub mod menu_section;
 pub mod palette;
@@ -33,6 +34,7 @@ pub use control::{
     A11yDisabled, A11yDisabledExt, Press, PressColors, PressableExt, RING_OFFSET, RING_WIDTH,
     focus_ring, keyed_focus, release_focus_within, ring_visible,
 };
+pub use fill_paint::FillPaint;
 pub use focus_policy::{
     FocusIndicator, FocusOpt, FocusPolicy, ResolvedFocus, app_focus_policy, set_app_focus_policy,
 };

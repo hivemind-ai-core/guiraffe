@@ -21,11 +21,6 @@
 //! own position; the host owns the table, the position and undo. Once registered
 //! ([`Wavetable::register`]) the `set_value` bus action picks a position too.
 
-use crate::{
-    plot::Ink,
-    scope::{bridge_columns, min_max_columns},
-    signal::{Painter, SampleBuffer},
-};
 use gpui_kit::{
     App, AppContext, Bounds, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
     IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render,
@@ -33,12 +28,17 @@ use gpui_kit::{
     size,
 };
 use guiraffe_core::{
-    GuiraffeTheme, Size, SurfaceKind,
+    FillPaint, GuiraffeTheme, Size, SurfaceKind,
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Source, names,
     },
     widget_value::Value,
+};
+use guiraffe_timeline::{
+    plot::Ink,
+    scope::{bridge_columns, min_max_columns},
+    signal::SampleBuffer,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -574,7 +574,7 @@ impl Render for WavetableFrames {
         };
         let buffer = self.buffer.clone();
         let columns = self.columns.clone();
-        Painter::new(
+        FillPaint::new(
             move |bounds: Bounds<Pixels>, window: &mut Window, _: &mut App| {
                 let Ok(mut columns) = columns.try_borrow_mut() else {
                     return;
@@ -714,10 +714,7 @@ impl Wavetable {
                 columns: columns.clone(),
                 inks: None,
             });
-            let id = frames_view.entity_id();
-            buffer.attach(id);
-            cx.on_release(move |this: &mut Self, _| this.buffer.detach(id))
-                .detach();
+            buffer.watch(&frames_view, cx);
             Self {
                 buffer: buffer.clone(),
                 shared,
@@ -782,7 +779,7 @@ impl Wavetable {
             0.0
         };
         if self.shared.position.replace(position) != position {
-            crate::signal::notify_view(cx, self.frames_id());
+            gpui_kit::App::notify(cx, self.frames_id());
         }
     }
 
@@ -791,7 +788,7 @@ impl Wavetable {
         let options = options.sanitized();
         let old = self.shared.options.replace(options);
         if old != options {
-            crate::signal::notify_view(cx, self.frames_id());
+            gpui_kit::App::notify(cx, self.frames_id());
             if (old.surface, old.background, old.layout)
                 != (options.surface, options.background, options.layout)
             {
@@ -809,7 +806,7 @@ impl Wavetable {
         let g = self.geometry();
         let scroll = g.scrolled(g.scroll + dx).scroll;
         if self.shared.scroll.replace(scroll) != scroll {
-            crate::signal::notify_view(cx, self.frames_id());
+            gpui_kit::App::notify(cx, self.frames_id());
         }
     }
 
@@ -817,7 +814,7 @@ impl Wavetable {
     pub fn scroll_to(&mut self, frame: usize, cx: &mut Context<Self>) {
         let scroll = self.geometry().scroll_to(frame);
         if self.shared.scroll.replace(scroll) != scroll {
-            crate::signal::notify_view(cx, self.frames_id());
+            gpui_kit::App::notify(cx, self.frames_id());
         }
     }
 
