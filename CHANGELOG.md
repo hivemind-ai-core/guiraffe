@@ -12,6 +12,29 @@
   again as they were now reuse last frame's layout record (no allocation), and a moved view
   keeps its rebuild handle when it is still valid.
 
+- **Viewport and axis blocks (#245).** `guiraffe_geometry::axis` is the one home of the axis
+  maths: `Axis` (now with `scale_px`, `fit_px`, `reveal`, `clamp_to`, `transform`,
+  `set_from_transform_x`/`_y`), `ValueAxis`, `LinearAxis`, `LogAxis`, `TaperAxis`, `AxisMap`,
+  `ValueRange`, `LogFrequency` (now also a `ValueAxis`), `frequency_ticks` and `hz_label`. New
+  `Viewport` (two axes, `y_flipped`, `bounds`): anchored `zoom_at`, `zoom_to_box`, `pan_px`,
+  `fit`, `reveal`, `set_size`, `visible`, `clamp` and per-axis scale limits, deriving the
+  `ViewTransform` every surface consumes. `WheelZoom` is the wheel policy (wheel scrolls y,
+  Shift x, Ctrl/Cmd zooms x, Ctrl+Alt zooms y). `guiraffe_components::viewport::ViewportState`
+  owns a `Viewport` and emits `ViewportEvent::Changed` only on a real change; `wheel(&Wheel, cx)`
+  plugs into `Gestures::on_wheel`. `PlotSurface`, `TracksView`, `DopeSheet`, `DopeCurves`,
+  `CurveView` and `WaveformView` gain `transform()` and `set_transform(t, cx)`. Allocation gates
+  in `guiraffe-bench` (`tests/spatial.rs`): viewport changes allocate nothing.
+- **Hit testing and spatial indexes (#239).** `guiraffe_geometry::spatial`: `IntervalIndex`
+  (1-D items on lanes: `set`, `remove`, `rebuild`, `at`, `topmost_at`, `overlapping`,
+  `edge_near`), `RectIndex` (uniform grid: `set`, `remove`, `set_z`, `at`, `topmost`,
+  `intersecting`, `contained`, `nearest`, `nearest_toward`), `pick_nearest` and the standard
+  radii `GRAB_HANDLE` (7 px) and `GRAB_EDGE` (5 px). Queries borrow and allocate nothing; gates
+  over 100k items check microsecond queries, allocation-free queries and moves. New
+  `guiraffe_components::hit::HitTest` (`hit`, `hits_in`), implemented by `DopeSheet`
+  (`DopeHit { target: DopeTarget, row, channel, time }`), `CurveView` (`CurveHit`), `DopeCurves`
+  (`DopeCurvesHit`) and `WaveformView` (`WaveHit`); each agrees with what its own press grabs.
+  `CanvasState::set_arrow_target_index` serves Canvas arrow navigation (#250) from a
+  `RectIndex` (`canvas::arrow_target` is the pure step).
 - Virtualised containers and scrollers (#242, `docs/design/blocks/virtualisation.md`).
   `guiraffe_geometry::extent::{Extents, Scroll, ScrollPhysics, Kinetic}`: prefix-sum windowing
   along one axis (uniform O(1), sparse base + overrides, or dense), binary-search `index_at`,
@@ -24,6 +47,19 @@
   container alone (the host 0 times) and builds only items that came into view; gated at 100k
   items (`crates/layout/tests/virtualised.rs`, `bench/tests/virtualised.rs`). Known gap: moved
   built items still re-render (KNOWN_ISSUES.md).
+- Gesture block, rest of the widgets (#238): DopeSheet (body and ruler scrub), DopeCurves,
+  TimeRuler, GanttView, Flow (canvas and minimap), DataGrid, Sheet, SortableBoard and the
+  managed dock (tab moves, split and dock-edge resizes) now run on `Gestures`; their private
+  pointer capture and threshold code is gone. Escape now cancels a drag on every one of them
+  (wherever focus is), and a release outside the window cancels instead of leaving a drag stuck.
+  `GestureStep::offset` re-bases a step's positions into another frame; `GestureStep::position`
+  and `GestureStep::modifiers` read them off any step.
+- DopeSheet extension hooks: `DopeSheet::set_content_handler` with the
+  `DopeContentHandler` trait: first refusal on presses over the rows, then the whole captured
+  gesture, like TracksView's `ClipContentHandler`. Apps draw their own items with
+  `set_row_overlay` and handle them here. The handler receives the sheet's one hit answer,
+  `DopeHit { target, row, channel, time }`, the same value `HitTest::hit` returns (#239);
+  each view has exactly one public hit API (`HitTest`).
 - Selection block (#246): `guiraffe_geometry::select::{Selection, SelectOp, SelectMode,
   Ordering, ListOrder, IndexOrder, NoOrder, SelectModifiers, RectQuery, BoxSelect}`. One
   GPUI-free model over the caller's stable ids: an O(1) `contains`, insertion order, an anchor
@@ -352,11 +388,46 @@
 
 ### Changed
 
+- **Axes moved to `guiraffe_geometry::axis` (#245); `guiraffe_timeline` re-exports none of
+  them.** Migration: `guiraffe_timeline::{Axis, TimeFormat, ValueRange}`,
+  `guiraffe_timeline::axis::{label, snap, civil_from_days}`,
+  `guiraffe_timeline::value_axis::{ValueAxis, LinearAxis, LogAxis, TaperAxis, AxisMap,
+  compact_label, window}` and `guiraffe_timeline::spectrum::{LogFrequency, FrequencyTicks,
+  frequency_ticks}` are now imported from `guiraffe_geometry::axis` (add the
+  `guiraffe-geometry` dependency). `guiraffe_charts::TimeFormat` is gone too: import it from
+  `guiraffe_geometry::axis`. `value_axis::MappedValueLabels` is now
+  `guiraffe_timeline::plot::MappedValueLabels`. `Axis::major_ticks(min_px, format) -> Vec` is
+  now `major_ticks_into(min_px, format, &mut out)`, `Axis::ticks(step)` is
+  `ticks_into(step, &mut out)`, and `value_axis::ticks(&range, min_px)` is
+  `value_ticks_into(&range, min_px, &mut out)` (buffers are cleared first; reuse them).
+- **Hit testing (#239).** `plot::pick_handle` and `plot::HANDLE_GRAB` are removed: use
+  `guiraffe_geometry::spatial::pick_nearest(targets, at, GRAB_HANDLE)` (targets are
+  `(key, Point)`, f32 pixels; it returns your key, not an index). `curve_view::KEY_GRAB` and
+  `dope_sheet::KEY_GRAB` are removed: use `GRAB_HANDLE`. Code that rebuilt the dope sheet's hit
+  test from `NAME_W`, `RULER_H` and `ROW_H` should call `DopeSheet`'s
+  `HitTest::hit(local, cx)` (`DopeSheet::body_origin()` gives the key area's offset). Linear
+  "item under the pointer" and box-select scans become `IntervalIndex::at`/`topmost_at`/
+  `edge_near` and `overlapping`.
 - **`tracks_model::RowLayout` is removed; `TracksView::layout()` returns
   `guiraffe_geometry::extent::Extents` (#242).** Positions are `f64`. Migrate: `top(i)` ->
   `start(i)` (f64), `height(i)` -> `size(i)`, `total()` -> `total()` (f64), `row_at(y)` ->
   `index_at(f64::from(y))`, `rows_in(top, bottom)` -> `range_in(top, bottom - top, 0)`,
   `bottom_edge_at(y, grab)` -> `edge_at(y, grab)`, `RowLayout::new` -> `Extents::new`.
+- **`ClipContentHandler` takes gesture steps (#238).** TracksView no longer turns its
+  gesture back into GPUI mouse events. The trait is now
+  `fn step(&self, at: &ClipPointer, step: &GestureStep<()>, window, cx) -> bool` (offered each
+  left or right `Press` over a clip; after a consumed left press it gets every later step,
+  `Begin`/`Update`/`End`/`Click`, and now `Cancel` on Escape or a lost release) plus
+  `fn hover(&self, at: &ClipPointer, modifiers: Modifiers, window, cx) -> bool` (moves with no
+  button down; default `false`). Positions in the step are clip-local, the same as
+  `ClipPointer::local`; modifiers are `guiraffe_geometry::Modifiers`. Migration: rename
+  `mouse_down` to `step` and match `GestureStep::Press(p)` (`p.button`, `p.click_count`,
+  `p.position`, which is clip-local where `event.position` was in window space: compare with
+  `at.local`, or `at.bounds.origin + p.position` for a window point); move `mouse_move` bodies to
+  the `Begin`/`Update` arms (a drag) or to `hover` (no button); move `mouse_up` bodies to the
+  `End`/`Click` arms. An uncaptured release is no longer offered.
+- SortableBoard and the managed dock start a pointer move after the gesture block's 4 px
+  (Euclidean) instead of 5 px on either axis; split and dock-edge resizes start after 4 px too.
 - **Selection and snapping use the shared blocks (#246, #247).** Migration:
   - `CurveSnap`, `CurveSnapGrid` and `SnapBypass` are gone. `CurveView::set_snap(Snap2, cx)`
     takes a time and a value `Snap`: `set_snap_grid(Some(t), Some(v), cx)` becomes

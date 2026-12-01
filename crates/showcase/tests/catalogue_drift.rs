@@ -1808,6 +1808,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Finishes the active native input gesture.",
     ),
     (
+        "timeline::DopeSheet::set_content_handler",
+        "Native extension hook: a Rust trait object hears pointer gestures over the rows first.",
+    ),
+    (
         "timeline::CurveView::set_curve",
         "Host write for an embedding view; documents bind the curves prop.",
     ),
@@ -2238,6 +2242,54 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::GanttView::add_layer",
         "A native plot-layer trait implementation is application-owned Rust code.",
+    ),
+    (
+        "components::ViewportState::event Changed",
+        "View state (#245): viewport changes for Rust surfaces; not document state.",
+    ),
+    (
+        "timeline::DopeSheet::body_origin",
+        "Hit-test geometry for Rust callers (#239).",
+    ),
+    (
+        "timeline::CurveView::set_transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::CurveView::transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::DopeCurves::set_transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::DopeCurves::transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::DopeSheet::set_transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::DopeSheet::transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::TracksView::set_transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::TracksView::transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::WaveformView::set_transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::WaveformView::transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
     ),
     (
         "timeline::TracksView::axis",

@@ -27,11 +27,11 @@ These exist and won't change shape:
   `BarCurveView`.
 - `Layers` (#225) for switching input between the roll and the curves overlay; for a
   decoration on one element use `Decorate` once #241 lands (IN PROGRESS, `danielytics/blk-compose`).
-- `Axis`, `ValueAxis`, `LogAxis`, `TaperAxis`, `LogFrequency` *as types*: they move from
-  `guiraffe_timeline` to `guiraffe_geometry::axis` (#245). Use them now; the migration is an
-  import change.
+- `Axis`, `ValueAxis`, `LogAxis`, `TaperAxis`, `LogFrequency`, `ValueRange`, `Viewport`,
+  `WheelZoom` from `guiraffe_geometry::axis` (#245), and `IntervalIndex`, `RectIndex`,
+  `pick_nearest`, `GRAB_HANDLE` from `guiraffe_geometry::spatial` (#239).
 - The #237 quick wins: DopeCurves instead of `note_dope/curves.rs`; `Ink::Recess` in
-  `note_dope/orient.rs`; `LogFrequency` and `pick_handle` in `ui/shaping/plane.rs`;
+  `note_dope/orient.rs`; `LogFrequency` and `pick_nearest` in `ui/shaping/plane.rs`;
   `RowLayout` in `ui/tracks.rs`; `ValueStyle::FADER` for the mixer faders.
 
 ## Wait for, everywhere
@@ -135,7 +135,7 @@ Don't build a custom fader or meter.
 gestures + `Snap2` (value steps) + `LiveCell` for analyser traces and modulated positions in a
 render-only layer. CurveView covers breakpoint envelopes directly.
 
-**Now:** use `LogFrequency`, `frequency_ticks` and `pick_handle` instead of
+**Now:** use `LogFrequency`, `frequency_ticks` and `pick_nearest` instead of
 `ui/shaping/plane.rs` (`freq_to_x`, `x_to_freq`, `nearest`, `freq_grid`). Keep each editor's
 response maths pure. **Wait:** for #243 before replacing `ui/shaping/mod.rs:180` (manual
 `PathBuilder` grid, stroke, glow, fill) with `Primitive::Area`/`Polyline`. Don't add new manual

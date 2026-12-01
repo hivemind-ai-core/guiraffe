@@ -4,10 +4,34 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 
 | Item | Status |
 |---|---|
-| `plot::pick_handle`, `HANDLE_GRAB`, private pickers in CurveView/DopeCurves/DopeSheet | EXISTS (to be replaced) |
-| `IntervalIndex`, `RectIndex`, `pick_nearest`, `GRAB_*`, `HitTest` on every specialised view | PLANNED |
+| `IntervalIndex`, `RectIndex`, `pick_nearest`, `GRAB_*` | IN PROGRESS (`danielytics/r2-vp`) |
+| `HitTest` on DopeSheet, CurveView, DopeCurves, WaveformView | IN PROGRESS (`danielytics/r2-vp`) |
+| `plot::pick_handle`, `HANDLE_GRAB`, `curve_view::KEY_GRAB`, `dope_sheet::KEY_GRAB` | removed on `danielytics/r2-vp` |
+| `HitTest` on MeterBank cells | PLANNED |
 
-Status: **planned**. Part of [building blocks](../building-blocks.md).
+Status: **in progress** on `danielytics/r2-vp`. Part of [building blocks](../building-blocks.md).
+
+### Implementation notes (2026-12-01)
+
+Where the code differs from the sketch below:
+
+- `IntervalIndex::at` yields latest-*starting* first (sorting by set order would allocate);
+  `topmost_at` returns the most recently set item. `get` and `overlapping_spans` were added.
+  Lanes are sorted chunks of up to 512 items, each with its largest end, from the start.
+- `RectIndex::at` is unordered; `topmost(p)` applies z then set order. `nearest(p, max)` and
+  `nearest_toward(from, dir, skip)` (arrow-key navigation) search rings of cells outward.
+  Rects touching more than 64 cells go on an oversize list every query checks. Cells keep a
+  copy of each entry, and the maps use a cheap hasher: SipHash dominated query time.
+- One public hit API per view. DopeSheet answers `DopeHit { target, row, channel, time }`
+  (the same value its `DopeContentHandler` receives; there is no separate `hit_test`), with
+  `DopeTarget::{Key(KeyRef), Segment(KeyRef), TransformHandle { anchor,
+  edge }, Row(ChannelId), Lane(ChannelId), Ruler { t }, Empty}` (local to the whole sheet;
+  `DopeSheet::body_origin()` gives the key area's offset); `CurveHit::{Key, Handle, Segment,
+  Empty}` with curve and key indices (body-local; what a press grabs); `DopeCurvesHit::{Handle(KeyRef, HandleSide), Key(KeyRef), Empty}`;
+  `WaveHit::{Fade(FadeEdge), Crossfade, Marker(MarkerId), Sample(u64)}` (slices are markers).
+- Canvas (#250): `CanvasState::set_arrow_target_index(Rc<RefCell<RectIndex<ItemKey>>>)` serves
+  arrow navigation from the index (`canvas::arrow_target` is the pure function).
+- `dope_curves_model::pick` stays (public, now on `pick_nearest`).
 
 ## 1. Problem
 
@@ -115,7 +139,7 @@ pub trait HitTest {
 }
 ```
 
-Implemented by `DopeSheetState` (`DopeHit::{Key{channel,key}, Row(channel), Ruler, Empty}`),
+Implemented by `DopeSheet` (`DopeHit` with `DopeTarget::{Key, Segment, TransformHandle, Row, Lane, Ruler, Empty}`),
 `CurveViewState` (`CurveHit::{Key(i), Handle(i, Side), Segment(i), Empty}`), `DopeCurves`,
 `WaveformView` (`WaveHit::{Marker(i), Slice(i), Sample(f64)}`) and MeterBank cells
 (`MeterHit::Cell(i)`). The same `hit` closure is what the gesture block's `Gestures::hit` takes

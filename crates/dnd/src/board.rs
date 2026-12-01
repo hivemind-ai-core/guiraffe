@@ -5,10 +5,9 @@ use crate::{
     sortable::{SortDrag, SortEvent, Sortable},
 };
 use gpui_kit::{
-    App, AppContext, Bounds, Context, CursorStyle, DispatchPhase, Entity, EntityId, EventEmitter,
-    FocusHandle, FontWeight, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent,
-    MouseUpEvent, ParentElement, Pixels, Point, Render, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, WeakEntity, Window,
+    App, AppContext, Bounds, Context, CursorStyle, Entity, EntityId, EventEmitter, FocusHandle,
+    FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, Render,
+    Role, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window,
     assets::IconName,
     base::{ElementExt, TestSupportExt, spring},
     canvas,
@@ -17,9 +16,12 @@ use gpui_kit::{
     prelude::FluentBuilder,
     px, size,
 };
+use guiraffe_components::gesture::{
+    Click, DRAG_THRESHOLD, Drag as GestureDrag, GestureExt, GestureStep, Gestures,
+};
 use guiraffe_core::{
-    ColorName, GuiraffeTheme, ModifiersExt, RING_OFFSET, RING_WIDTH, Size, StateColors, StateKind,
-    Variant, focus_ring, ring_visible,
+    ColorName, GuiraffeTheme, RING_OFFSET, RING_WIDTH, Size, StateColors, StateKind, Variant,
+    focus_ring, ring_visible,
 };
 use guiraffe_geometry::select::{Ordering, SelectMode, SelectModifiers, SelectOp, Selection};
 use std::{
@@ -75,6 +77,8 @@ pub struct SortableBoard {
     headings: Vec<SharedString>,
     scroll: Vec<ScrollHandle>,
     drag: Entity<BoardDragOverlay>,
+    /// The left-button pointer gesture over the cards.
+    gestures: Gestures<()>,
     external_drag_overlay: Cell<bool>,
     targets: Targets,
     cards_per_row: u16,
@@ -106,7 +110,6 @@ impl SortableBoard {
         let drag = cx.new(|_| BoardDragOverlay {
             board,
             gesture: None,
-            cancel: None,
             targets: targets.clone(),
             origin,
             outline,
@@ -116,6 +119,16 @@ impl SortableBoard {
             headings,
             scroll,
             drag,
+            gestures: {
+                let board = cx.weak_entity();
+                Gestures::new(DRAG_THRESHOLD)
+                    .only(MouseButton::Left)
+                    .on_step(move |step, window, cx| {
+                        if let Some(board) = board.upgrade() {
+                            SortableBoard::pointer_step(&board, step, window, cx);
+                        }
+                    })
+            },
             external_drag_overlay: Cell::new(false),
             targets,
             cards_per_row: 1,
@@ -127,6 +140,81 @@ impl SortableBoard {
             keyboard_source: None,
             status: IDLE_HINT.into(),
         }
+    }
+
+    /// The card whose painted (and scrolled-into-view) box holds window point `position`.
+    fn card_at(&self, position: Point<Pixels>) -> Option<(usize, usize)> {
+        let measured = self.targets.borrow();
+        measured.cards.iter().find_map(|(&(list, index), bounds)| {
+            let visible = self
+                .scroll
+                .get(list)
+                .is_none_or(|scroll| scroll.bounds().contains(&position));
+            (visible && bounds.contains(&position)).then_some((list, index))
+        })
+    }
+
+    /// One step of the pointer gesture (positions local to the board). The overlay reads
+    /// the board, so only the press runs inside a board update.
+    fn pointer_step(
+        board: &Entity<Self>,
+        step: GestureStep<()>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let (origin, drag) = {
+            let b = board.read(cx);
+            (b.gestures.bounds().origin, b.drag.clone())
+        };
+        match step {
+            GestureStep::Press(p) => {
+                let start = board.update(cx, |this, cx| {
+                    this.press(origin + p.position, &p.modifiers, window, cx)
+                });
+                if let Some((selection, label, position)) = start {
+                    drag.update(cx, |drag, cx| drag.start(selection, label, position, cx));
+                }
+            }
+            GestureStep::Begin(d) | GestureStep::Update(d) => {
+                drag.update(cx, |drag, cx| drag.moved(origin + d.position, window, cx))
+            }
+            GestureStep::End(GestureDrag { position, .. })
+            | GestureStep::Click(Click { position, .. }) => {
+                drag.update(cx, |drag, cx| drag.released(origin + position, cx))
+            }
+            GestureStep::Cancel(_) => drag.update(cx, |drag, cx| drag.cancel(cx)),
+            GestureStep::None => {}
+        }
+    }
+
+    /// A left press at window point `position`: a selection click (toggle or range), else
+    /// focus the card and return the drag to start.
+    fn press(
+        &mut self,
+        position: Point<Pixels>,
+        held: &guiraffe_geometry::Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<(SortDrag, SharedString, Point<Pixels>)> {
+        let (list, index) = self.card_at(position)?;
+        let id = self.lists().get(list)?.get(index)?.id;
+        // A selection click (toggle or range) doesn't start a drag.
+        if self.select_modifiers.click_mode(held) != SelectMode::Replace {
+            if self.select_click(id, held) {
+                cx.notify();
+            }
+            return None;
+        }
+        if let Some(focus) = self.focus.get(&id) {
+            focus.focus(window, cx);
+        }
+        let selection = self.pick(cx.entity_id(), list, index)?;
+        let label = self.lists()[list][index].label.clone();
+        let label = match selection.indices.len() {
+            0 | 1 => label,
+            n => SharedString::from(format!("{label} +{}", n - 1)),
+        };
+        Some((selection, label, position))
     }
 
     /// Whether a pointer or keyboard move is in progress.
@@ -405,7 +493,6 @@ type Targets = Rc<RefCell<Measured>>;
 
 struct PointerGesture {
     selection: SortDrag,
-    origin: Point<Pixels>,
     preview: Entity<Preview>,
     position: Option<Point<Pixels>>,
     target: Option<(usize, usize)>,
@@ -415,7 +502,6 @@ struct PointerGesture {
 pub struct BoardDragOverlay {
     board: WeakEntity<SortableBoard>,
     gesture: Option<PointerGesture>,
-    cancel: Option<Subscription>,
     targets: Targets,
     origin: Rc<Cell<Point<Pixels>>>,
     outline: Entity<DropOutline>,
@@ -473,36 +559,57 @@ impl BoardDragOverlay {
             .then_some((list, gap))
     }
 
-    fn moved(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+    /// A press on a card: the drag starts once the gesture passes its threshold.
+    fn start(
+        &mut self,
+        selection: SortDrag,
+        label: SharedString,
+        position: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let preview = cx.new(|_| Preview {
+            label,
+            position,
+            origin: self.origin.clone(),
+        });
+        self.gesture = Some(PointerGesture {
+            selection,
+            preview,
+            position: None,
+            target: None,
+        });
+    }
+
+    /// Escape or a lost release: drop the drag, move nothing.
+    fn cancel(&mut self, cx: &mut Context<Self>) {
+        let Some(drag) = self.gesture.take() else {
+            return;
+        };
+        self.outline(None, cx);
+        cx.notify();
+        if drag.position.is_some() {
+            self.notify_board(cx);
+        }
+    }
+
+    /// The pointer moved to window point `position` during a drag.
+    fn moved(&mut self, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(mut drag) = self.gesture.take() else {
             return;
         };
-        if event.pressed_button != Some(MouseButton::Left) {
-            self.cancel = None;
-            self.outline(None, cx);
+        let started = drag.position.replace(position).is_none();
+        drag.target = self.target_at(&drag.selection, position, cx);
+        self.outline(drag.target, cx);
+        drag.preview.update(cx, |preview, cx| {
+            preview.position = position;
             cx.notify();
-            if drag.position.is_some() {
-                self.notify_board(cx);
-            }
-            return;
+        });
+        if started {
+            cx.notify();
+            self.notify_board(cx);
         }
-        let delta = event.position - drag.origin;
-        if drag.position.is_some() || delta.x.abs().max(delta.y.abs()) >= px(5.) {
-            let started = drag.position.replace(event.position).is_none();
-            drag.target = self.target_at(&drag.selection, event.position, cx);
-            self.outline(drag.target, cx);
-            drag.preview.update(cx, |preview, cx| {
-                preview.position = event.position;
-                cx.notify();
-            });
-            if started {
-                cx.notify();
-                self.notify_board(cx);
-            }
-        }
-        let active = drag.position.is_some();
         self.gesture = Some(drag);
-        if active && !self.scroll_pending {
+        if !self.scroll_pending {
             self.scroll(window, cx);
         }
     }
@@ -551,21 +658,18 @@ impl BoardDragOverlay {
         }
     }
 
-    fn released(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>) {
-        if event.button != MouseButton::Left {
-            return;
-        }
+    /// The button came up at window point `position`: drop on the target, if dragging.
+    fn released(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(drag) = self.gesture.take() else {
             return;
         };
-        self.cancel = None;
         self.outline(None, cx);
         cx.notify();
         if drag.position.is_some() {
             self.notify_board(cx);
         }
         if drag.position.is_some()
-            && let Some((list, gap)) = self.target_at(&drag.selection, event.position, cx)
+            && let Some((list, gap)) = self.target_at(&drag.selection, position, cx)
             && let Some(board) = self.board.upgrade()
         {
             board.update(cx, |board, cx| board.commit(&drag.selection, list, gap, cx));
@@ -574,9 +678,7 @@ impl BoardDragOverlay {
 }
 
 impl Render for BoardDragOverlay {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let movement = cx.weak_entity();
-        let release = movement.clone();
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let origin = self.origin.clone();
         let grabbing = self.is_pointer_dragging();
         div()
@@ -591,17 +693,6 @@ impl Render for BoardDragOverlay {
                         if grabbing {
                             window.set_window_cursor_style(CursorStyle::ClosedHand);
                         }
-                        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-                            if phase == DispatchPhase::Capture {
-                                let _ =
-                                    movement.update(cx, |drag, cx| drag.moved(event, window, cx));
-                            }
-                        });
-                        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-                            if phase == DispatchPhase::Capture {
-                                let _ = release.update(cx, |drag, cx| drag.released(event, cx));
-                            }
-                        });
                     },
                 )
                 .absolute()
@@ -622,7 +713,6 @@ impl Render for SortableBoard {
         let theme = GuiraffeTheme::global(cx).clone();
         let motion = cx.theme().motion_tokens().spring_move.with_epsilon(0.5);
         let scope = cx.entity_id();
-        let drag = self.drag.clone();
         let targets = self.targets.clone();
         *targets.borrow_mut() = Measured::default();
         let surfaces = theme.surfaces();
@@ -633,7 +723,6 @@ impl Render for SortableBoard {
             .state(StateKind::FocusRing, Variant::Default, None)
             .border;
         let pointer_drag = self.drag.read(cx).is_pointer_dragging();
-        let select_modifiers = self.select_modifiers;
         let lifted: HashSet<usize> = self
             .keyboard_source
             .as_ref()
@@ -658,15 +747,9 @@ impl Render for SortableBoard {
                 };
             let rows = cards.iter().enumerate().filter_map(|(index, card)| {
                 let focus = self.focus.get(&card.id)?;
-                let selection = self.pick(scope, list, index)?;
-                let source = drag.clone();
-                let source_focus = focus.clone();
+                self.pick(scope, list, index)?;
                 let id = card.id;
                 let label = card.label.clone();
-                let preview_label = match selection.indices.len() {
-                    0 | 1 => label.clone(),
-                    n => SharedString::from(format!("{label} +{}", n - 1)),
-                };
                 let selected = self.selected.contains(id);
                 let is_lifted = lifted.contains(&id);
                 let rest = if selected {
@@ -718,15 +801,6 @@ impl Render for SortableBoard {
                         )
                     })
                     .child(div().min_w_0().truncate().child(label.clone()))
-                    .on_mouse_down(
-                        gpui_kit::MouseButton::Left,
-                        cx.listener(move |this, event: &gpui_kit::MouseDownEvent, _, cx| {
-                            let held = event.modifiers.to_modifiers();
-                            if this.select_click(id, &held) {
-                                cx.notify();
-                            }
-                        }),
-                    )
                     .on_key_down(cx.listener(
                         move |this, event: &gpui_kit::KeyDownEvent, _, cx| {
                             if this.key(&event.keystroke.key, list, index, cx) {
@@ -735,60 +809,7 @@ impl Render for SortableBoard {
                         },
                     ));
                 let row = focus_ring(row, ring_visible(focus, window), corner, ring);
-                let row = measure_card(
-                    row.cursor(gpui_kit::CursorStyle::OpenHand).on_mouse_down(
-                        MouseButton::Left,
-                        move |event, window, cx| {
-                            // A selection click (toggle or range) doesn't start a drag.
-                            if select_modifiers.click_mode(&event.modifiers.to_modifiers())
-                                != SelectMode::Replace
-                            {
-                                return;
-                            }
-                            source_focus.focus(window, cx);
-                            let overlay = source.downgrade();
-                            let window_id = window.window_handle().window_id();
-                            let cancel = cx.intercept_keystrokes(move |event, window, cx| {
-                                if window.window_handle().window_id() == window_id
-                                    && event.keystroke.key == "escape"
-                                    && overlay
-                                        .update(cx, |overlay, cx| {
-                                            overlay.cancel = None;
-                                            let gesture = overlay.gesture.take();
-                                            let cleared = gesture.is_some();
-                                            if cleared {
-                                                overlay.outline(None, cx);
-                                                cx.notify();
-                                            }
-                                            if gesture.is_some_and(|drag| drag.position.is_some()) {
-                                                overlay.notify_board(cx);
-                                            }
-                                            cleared
-                                        })
-                                        .unwrap_or(false)
-                                {
-                                    cx.stop_propagation();
-                                }
-                            });
-                            source.update(cx, |drag, cx| {
-                                let preview = cx.new(|_| Preview {
-                                    label: preview_label.clone(),
-                                    position: event.position,
-                                    origin: drag.origin.clone(),
-                                });
-                                drag.cancel = Some(cancel);
-                                drag.gesture = Some(PointerGesture {
-                                    selection: selection.clone(),
-                                    origin: event.position,
-                                    preview,
-                                    position: None,
-                                    target: None,
-                                });
-                            });
-                        },
-                    ),
-                    index,
-                );
+                let row = measure_card(row.cursor(gpui_kit::CursorStyle::OpenHand), index);
                 let y =
                     px((index / usize::from(self.cards_per_row)) as f32 * (CARD_HEIGHT + CARD_GAP));
                 let position = spring((("card", id), "sortable-position"), y, motion, window, cx);
@@ -891,6 +912,7 @@ impl Render for SortableBoard {
                     .child(self.status.clone()),
                 self.status.clone(),
             ))
+            .gestures(&self.gestures)
             .children((!self.external_drag_overlay.get()).then(|| self.drag.clone()))
     }
 }

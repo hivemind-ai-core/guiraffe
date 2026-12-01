@@ -2,7 +2,6 @@
 //! which key runs which command. Pure data, so hosts can rebind or switch off single keys.
 
 use gpui_kit::{Modifiers, SharedString};
-use guiraffe_core::ModifiersExt;
 use guiraffe_geometry::{Modifier, select::SelectModifiers};
 
 /// Which modifier changes the selection and which starts which pointer gesture on a key
@@ -32,11 +31,6 @@ impl Default for DopeModifiers {
             bend_drag: Some(Modifier::Command),
         }
     }
-}
-
-/// Whether `modifier` is set and held.
-pub(crate) fn held(modifier: Option<Modifier>, modifiers: &Modifiers) -> bool {
-    modifier.is_some_and(|m| m.held(&modifiers.to_modifiers()))
 }
 
 /// A built-in keyboard command.
@@ -217,6 +211,12 @@ impl DopeKeyMap {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use guiraffe_core::ModifiersExt;
+
+    /// Whether `modifier` is set and held.
+    fn held(modifier: Option<Modifier>, modifiers: &Modifiers) -> bool {
+        modifier.is_some_and(|m| m.held(&modifiers.to_modifiers()))
+    }
 
     fn mods(shift: bool, alt: bool, control: bool, platform: bool) -> Modifiers {
         Modifiers {

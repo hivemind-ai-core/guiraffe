@@ -1,4 +1,4 @@
-use guiraffe_timeline::{Axis, TimeFormat, axis};
+use guiraffe_geometry::axis::{self, Axis, TimeFormat};
 use std::sync::Arc;
 
 /// A nonempty, finite interval with a representable span.
@@ -231,7 +231,9 @@ impl Scale {
         } else if let Self::Time(format) = self {
             let mut axis = Axis::new(domain.min, domain.max, target as f64);
             axis.scale = domain.span() / target as f64;
-            axis.major_ticks(1., *format)
+            let mut ticks = Vec::new();
+            axis.major_ticks_into(1., *format, &mut ticks);
+            ticks
         } else {
             multiples(domain.min, domain.max, self.step(domain, target))
         };

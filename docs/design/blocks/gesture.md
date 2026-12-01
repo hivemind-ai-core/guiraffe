@@ -4,11 +4,11 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 
 | Item | Status |
 |---|---|
-| `canvas::gesture::Gesture`, `DRAG_THRESHOLD`, `GestureStep` | EXISTS (as `canvas::gesture`, unused by widgets) |
-| `gesture::{Gesture, Gestures, GestureExt, Press, Click, Drag, Wheel, Hover}` | IN PROGRESS (`danielytics/blk-gesture`) |
-| `Modifiers` fields as `guiraffe_geometry::Modifiers` | IN PROGRESS (`danielytics/blk-gesture`; the type itself is on main) |
-| Canvas keyboard editing of focused items: `on_item_key`, `ItemNavigation`, `set_arrow_target` (#250) | IN PROGRESS (`danielytics/blk-gesture`) |
-| `ItemNavigation::Along`, `nav_index`, BarCurveView keyboard editing (#251) | IN PROGRESS (`danielytics/blk-gesture`) |
+| `gesture::{Gesture, Gestures, GestureExt, Press, Click, Drag, Wheel, Hover}` | EXISTS |
+| `Modifiers` fields as `guiraffe_geometry::Modifiers` | EXISTS |
+| Canvas keyboard editing of focused items: `on_item_key`, `ItemNavigation`, `set_arrow_target` (#250) | EXISTS |
+| `ItemNavigation::Along`, `nav_index`, BarCurveView keyboard editing (#251) | EXISTS |
+| `GestureStep::{offset, position, modifiers}`; every widget on the block; `ClipContentHandler` on steps; `DopeContentHandler`, `DopeHit` (from `HitTest::hit`, #239) | IN PROGRESS (`danielytics/r2-gest`) |
 
 One pointer state machine for every custom-drawn surface: press, click versus drag by a
 threshold, click count (double-click), modifiers captured at the press and read live,
@@ -41,6 +41,12 @@ impl<H: Clone> Gesture<H> {
     pub fn release(&mut self, button: MouseButton, position: Point<Pixels>,
                    modifiers: Modifiers) -> GestureStep<H>;
     pub fn cancel(&mut self) -> GestureStep<H>;
+}
+
+impl<H> GestureStep<H> {
+    pub fn offset(self, by: Point<Pixels>) -> Self;   // re-base every position (an item's frame)
+    pub fn position(&self) -> Option<Point<Pixels>>;  // None for GestureStep::None
+    pub fn modifiers(&self) -> Option<Modifiers>;
 }
 
 pub enum GestureStep<H> {
@@ -211,6 +217,40 @@ focused, the first Tab focuses the first item. In `Tab` mode the canvas carries 
 does not take the key; at the ends the canvas moves focus on itself (`focus_next`/`focus_prev`).
 Cost: nothing per frame; the key handler is the one closure the canvas already registers, and
 an item key event borrows the key name (no allocation).
+
+## Widgets on the block
+
+Every custom-drawn widget runs its pointer input through `Gestures`; none keeps its own
+threshold, capture listeners or Escape interceptor. What a press grabs (a key, a clip edge, a
+column) stays domain state in the widget (`Edit`/`Grabbed` enums), driven by the steps.
+
+| Widget | Gestures | Notes |
+|---|---|---|
+| Canvas, value controls, XyPad, CurveView, BarCurveView, WaveformView | one | (already) |
+| TracksView | one, left, threshold 0 | right press and hover stay element listeners; both reach `ClipContentHandler` |
+| DopeSheet | body (left + right) and ruler scrub (left) | `DopeContentHandler` hears presses first |
+| DopeCurves, GanttView, Flow canvas, DataGrid, Sheet | one, left, threshold 0 | hover moves stay element listeners, skipped while the gesture is active |
+| Flow minimap | its own | occludes the canvas's |
+| TimeRuler | one, every button | right press on a locator opens its menu; a hovered label wins over the line hit |
+| SortableBoard | one on the board, left, `DRAG_THRESHOLD` | the press resolves the card from measured bounds |
+| Managed dock | one on the overlay, left, `DRAG_THRESHOLD` | the press resolves a split handle, a dock edge or a draggable tab from measured bounds |
+
+### Item hooks for app content (extendable bases)
+
+An item's handler hears steps in the item's own frame (`GestureStep::offset`):
+
+```rust
+pub trait ClipContentHandler: 'static {              // TracksView
+    fn step(&self, at: &ClipPointer, step: &GestureStep<()>, window, cx) -> bool;  // clip-local
+    fn hover(&self, at: &ClipPointer, modifiers: Modifiers, window, cx) -> bool { false }
+}
+pub trait DopeContentHandler: 'static {              // DopeSheet
+    fn step(&self, at: &DopeHit, step: &GestureStep<()>, window, cx) -> bool;      // body-local
+}
+```
+
+A press is offered first (left or right); a consumed left press captures the rest of its
+gesture, `Cancel` included.
 
 ## What stays the same
 

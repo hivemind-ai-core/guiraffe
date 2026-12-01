@@ -3485,6 +3485,7 @@ version = "0.1.0"
 dependencies = [
  "gpui-kit",
  "guiraffe-core",
+ "guiraffe-geometry",
  "guiraffe-timeline",
  "proptest",
 ]
@@ -3600,6 +3601,7 @@ name = "guiraffe-datagrid"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "guiraffe-components",
  "guiraffe-core",
  "guiraffe-geometry",
  "guiraffe-test",
@@ -3835,6 +3837,7 @@ version = "0.1.0"
 dependencies = [
  "arc-swap",
  "gpui-kit",
+ "guiraffe-components",
  "guiraffe-core",
  "guiraffe-datagrid",
  "guiraffe-geometry",
@@ -3972,6 +3975,7 @@ dependencies = [
  "guiraffe-dnd",
  "guiraffe-flamegraph",
  "guiraffe-flow",
+ "guiraffe-geometry",
  "guiraffe-inputs",
  "guiraffe-layout",
  "guiraffe-macros",

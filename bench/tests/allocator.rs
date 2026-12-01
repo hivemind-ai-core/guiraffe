@@ -1,11 +1,13 @@
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_geometry::axis::TimeFormat;
 
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 #[test]
 fn ruler_dynamic_paint_commands_do_not_allocate() -> anyhow::Result<()> {
-    use guiraffe_timeline::{Axis, Layer, plot::PlotContext, ruler_view::RulerOverlay};
+    use guiraffe_geometry::axis::Axis;
+    use guiraffe_timeline::{Layer, plot::PlotContext, ruler_view::RulerOverlay};
     let p = PlotContext {
         x: Axis::new(0., 1000., 800.),
         y: None,
@@ -32,10 +34,7 @@ fn ruler_dynamic_paint_commands_do_not_allocate() -> anyhow::Result<()> {
 
 #[test]
 fn ruler_edits_reuse_locator_storage() -> anyhow::Result<()> {
-    use guiraffe_timeline::{
-        TimeFormat,
-        ruler_model::{LocatorId, RulerAction, RulerModel},
-    };
+    use guiraffe_timeline::ruler_model::{LocatorId, RulerAction, RulerModel};
     let mut model = RulerModel::new(0.0..1000., TimeFormat::Seconds);
     let id = LocatorId(7);
     model.apply(RulerAction::AddLocator {
@@ -1028,7 +1027,7 @@ impl gpui_kit::Render for TracksRoot {
 fn tracks_repaint(painter: bool, mixed: bool) -> anyhow::Result<guiraffe_bench::allocator::Counts> {
     use gpui_kit::AppContext;
     use guiraffe_timeline::{
-        TimeFormat, Track, TracksView,
+        Track, TracksView,
         tracks_model::{ClipRef, SetSelection, TrackRow, TracksModel, tracks_store},
     };
     let text = gpui_kit::platform::current_platform(true).text_system();
@@ -1116,7 +1115,7 @@ impl gpui_kit::Render for DopeRoot {
 fn dope_repaint(segments: bool) -> anyhow::Result<guiraffe_bench::allocator::Counts> {
     use gpui_kit::AppContext;
     use guiraffe_timeline::{
-        Interp, TimeFormat,
+        Interp,
         dope_store::{DopeChannel, DopeDoc, DopeKey, KeyId, ValueBounds, dope_store},
     };
     let text = gpui_kit::platform::current_platform(true).text_system();

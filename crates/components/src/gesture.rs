@@ -101,6 +101,54 @@ pub enum GestureStep<H> {
     Click(Click<H>),
 }
 
+impl<H> GestureStep<H> {
+    /// The same step with every position moved by `by` (`start` too): re-base element-local
+    /// positions into another frame, such as one item's own (`by` = element origin minus
+    /// item origin).
+    pub fn offset(self, by: Point<Pixels>) -> Self {
+        let drag = |mut d: Drag<H>| {
+            d.start += by;
+            d.position += by;
+            d
+        };
+        match self {
+            Self::None => Self::None,
+            Self::Press(mut p) => {
+                p.position += by;
+                Self::Press(p)
+            }
+            Self::Begin(d) => Self::Begin(drag(d)),
+            Self::Update(d) => Self::Update(drag(d)),
+            Self::End(d) => Self::End(drag(d)),
+            Self::Cancel(d) => Self::Cancel(drag(d)),
+            Self::Click(mut c) => {
+                c.position += by;
+                Self::Click(c)
+            }
+        }
+    }
+
+    /// Where the pointer is in this step (`None` for [`GestureStep::None`]).
+    pub fn position(&self) -> Option<Point<Pixels>> {
+        match self {
+            Self::None => None,
+            Self::Press(p) => Some(p.position),
+            Self::Begin(d) | Self::Update(d) | Self::End(d) | Self::Cancel(d) => Some(d.position),
+            Self::Click(c) => Some(c.position),
+        }
+    }
+
+    /// The modifiers held at this step (`None` for [`GestureStep::None`]).
+    pub fn modifiers(&self) -> Option<Modifiers> {
+        match self {
+            Self::None => None,
+            Self::Press(p) => Some(p.modifiers),
+            Self::Begin(d) | Self::Update(d) | Self::End(d) | Self::Cancel(d) => Some(d.modifiers),
+            Self::Click(c) => Some(c.modifiers),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 enum Phase<H> {
     Idle,
@@ -343,6 +391,35 @@ pub fn local(position: Point<Pixels>, origin: Point<Pixels>) -> Point<Pixels> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn offset_moves_every_position_of_a_step() {
+        use gpui_kit::{point, px};
+        let by = point(px(-10.), px(5.));
+        let mut g = Gesture::<u8>::new(0.);
+        let p = g.press(
+            Some(1),
+            MouseButton::Left,
+            point(px(20.), px(20.)),
+            Modifiers::NONE,
+            1,
+        );
+        assert_eq!(
+            p.clone().offset(by).position(),
+            Some(point(px(10.), px(25.)))
+        );
+        let GestureStep::Begin(d) = g
+            .move_to(point(px(30.), px(20.)), Modifiers::NONE)
+            .offset(by)
+        else {
+            panic!("a drag begins at threshold 0")
+        };
+        assert_eq!(
+            (d.start, d.position),
+            (point(px(10.), px(25.)), point(px(20.), px(25.)))
+        );
+        assert_eq!(GestureStep::<u8>::None.offset(by), GestureStep::None);
+    }
+
     use super::*;
     use gpui_kit::px;
 

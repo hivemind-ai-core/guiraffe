@@ -11,7 +11,9 @@ use gpui_kit::{
 use guiraffe_core::focus_scope;
 #[cfg(debug_assertions)]
 use guiraffe_test::layout::{assert_same_bounds, capture};
-use guiraffe_timeline::{GanttView, Task, TimeFormat, Track, TracksView, tracks_view};
+
+use guiraffe_geometry::axis::TimeFormat;
+use guiraffe_timeline::{GanttView, Task, Track, TracksView, tracks_view};
 
 struct Host {
     input: Entity<InputState>,
