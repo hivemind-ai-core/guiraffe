@@ -308,6 +308,8 @@ pub struct DopeSheet {
     header_slot: Option<DopeRowSlot>,
     header_extra_width: Pixels,
     row_overlay: Option<(DopeRowSlot, Entity<SheetContent>)>,
+    key_painter: Option<Rc<dyn DopeKeyPainter>>,
+    row_painter: Option<Rc<dyn DopeRowPainter>>,
     right_click_cycles_interp: bool,
     header_offset: f64,
     first_header_row: usize,
@@ -392,6 +394,57 @@ pub enum DopeHover {
 pub trait DopeContentHandler: 'static {
     fn step(&self, at: &DopeHit, step: &GestureStep<()>, window: &mut Window, cx: &mut App)
     -> bool;
+}
+
+/// One key as the sheet would draw it, for a [`DopeKeyPainter`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DopeKeyPaint {
+    pub channel: ChannelId,
+    pub time: f64,
+    /// The key's centre (window coordinates).
+    pub center: gpui_kit::Point<Pixels>,
+    /// The default shape's radius (larger when selected or on a summary row).
+    pub radius: Pixels,
+    /// The shape the sheet would draw (from the interpolation or the channel's decor).
+    pub shape: KeyShape,
+    /// Where a hold bar to the next key ends (window x), if the key holds.
+    pub hold_end: Option<Pixels>,
+    /// The ink the sheet would use (selected, muted or normal).
+    pub ink: gpui_kit::Hsla,
+    pub selected: bool,
+    pub muted: bool,
+    pub locked: bool,
+    /// A summary row's key (a group's or the sheet's).
+    pub summary: bool,
+}
+
+/// Paints keys in the app's own shapes, set with [`DopeSheet::set_key_painter`]. It is
+/// offered each visible key at paint; return `false` to let the sheet draw its default
+/// shape. With a painter set, the sheet's batched and strip fast paths stay off (each key
+/// goes through the painter). It only paints and never updates entities. Hit testing stays
+/// the sheet's (keys grab within the standard radius); a different hit shape belongs in a
+/// [`DopeContentHandler`].
+pub trait DopeKeyPainter: 'static {
+    fn paint(&self, key: &DopeKeyPaint, window: &mut Window, cx: &App) -> bool;
+}
+
+/// One visible row's key area, for a [`DopeRowPainter`].
+pub struct DopeRowPaint<'a> {
+    pub channel: ChannelId,
+    /// A summary row (a group's keys).
+    pub summary: bool,
+    /// The row's key area (window coordinates).
+    pub bounds: Bounds<Pixels>,
+    /// Maps time to x, as for the keys.
+    pub axis: &'a Axis,
+}
+
+/// Paints per-row content behind the keys (over the grid, under the value segments): a
+/// waveform, an audio-event strip, a state band. Set with [`DopeSheet::set_row_painter`].
+/// Paint-level and cheap, where [`DopeSheet::set_row_overlay`] mounts an element (an
+/// independently updating view) per row. It only paints and never updates entities.
+pub trait DopeRowPainter: 'static {
+    fn paint(&self, row: &DopeRowPaint<'_>, window: &mut Window, cx: &App);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -637,6 +690,8 @@ impl DopeSheet {
                 header_slot: None,
                 header_extra_width: px(0.),
                 row_overlay: None,
+                key_painter: None,
+                row_painter: None,
                 right_click_cycles_interp: true,
                 header_offset: 0.,
                 first_header_row: 0,
@@ -927,6 +982,26 @@ impl DopeSheet {
             });
         }
         true
+    }
+
+    /// Paint keys with `painter` (see [`DopeKeyPainter`]); `None` restores the sheet's shapes.
+    pub fn set_key_painter(
+        &mut self,
+        painter: Option<Rc<dyn DopeKeyPainter>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.key_painter = painter;
+        cx.notify();
+    }
+
+    /// Paint behind each visible row's keys (see [`DopeRowPainter`]).
+    pub fn set_row_painter(
+        &mut self,
+        painter: Option<Rc<dyn DopeRowPainter>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.row_painter = painter;
+        cx.notify();
     }
 
     /// Overlay each visible value area with host content. A full-size canvas can
@@ -2741,6 +2816,8 @@ fn key_indices(
 
 #[derive(Clone, Copy)]
 struct KeyMark {
+    channel: usize,
+    time: f64,
     x: f64,
     y: f64,
     selected: bool,
@@ -2851,6 +2928,8 @@ impl<'a> KeyRow<'a> {
                     .key_display(self.channel, self.summary, self.first + index)
             };
             KeyMark {
+                channel: self.channel,
+                time,
                 x: self.axis.x(time),
                 y: self.y,
                 selected,
@@ -3293,6 +3372,9 @@ impl DopeSheet {
                                 f64::from(ROW_H),
                                 self.offset,
                             ))
+                            .when(self.row_painter.is_some(), |el| {
+                                el.child(row_canvas(owner.clone()))
+                            })
                             .child(segment_canvas(
                                 owner.clone(),
                                 SegmentInks {
@@ -3634,6 +3716,53 @@ fn segment_canvas(
     .size_full()
 }
 
+/// The [`DopeRowPainter`]'s pass: each visible row's key area.
+fn row_canvas(owner: gpui_kit::WeakEntity<DopeSheet>) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |b, _, window, cx| {
+            let Some(owner) = owner.upgrade() else {
+                return;
+            };
+            let sheet = owner.read(cx);
+            let Some(painter) = sheet.row_painter.clone() else {
+                return;
+            };
+            let channels = sheet.doc(cx).channels();
+            let height = f64::from(f32::from(b.size.height)).max(1.);
+            let axis = sheet.surface.axis;
+            window.paint_layer(b, |window| {
+                for row in viewport_rows(
+                    &sheet.model,
+                    &sheet.derived.tops,
+                    axis,
+                    height,
+                    sheet.offset,
+                ) {
+                    let Some(c) = channels.get(row.channel) else {
+                        continue;
+                    };
+                    painter.paint(
+                        &DopeRowPaint {
+                            channel: c.id,
+                            summary: row.summary,
+                            bounds: Bounds::new(
+                                gpui_kit::point(b.origin.x, b.origin.y + px(row.y as f32)),
+                                gpui_kit::size(b.size.width, px(ROW_H)),
+                            ),
+                            axis: &axis,
+                        },
+                        window,
+                        cx,
+                    );
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_full()
+}
+
 fn key_canvas(
     key_owner: gpui_kit::WeakEntity<DopeSheet>,
     key_selected: gpui_kit::Hsla,
@@ -3686,7 +3815,10 @@ fn key_canvas(
             );
             // Sparse scenes keep their original rasterization. Count
             // only up to the crossover before traversing for paint.
-            let batch_diamonds = rows.clone().flat_map(KeyRow::marks).nth(32).is_some();
+            let painter = sheet.key_painter.clone();
+            let channels = sheet.doc(cx).channels();
+            let batch_diamonds =
+                painter.is_none() && rows.clone().flat_map(KeyRow::marks).nth(32).is_some();
             let at = |x: f64, y: f64| {
                 gpui_kit::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32))
             };
@@ -3695,6 +3827,8 @@ fn key_canvas(
                               diamonds: &mut Option<(gpui_kit::Hsla, gpui_kit::Path<Pixels>)>,
                               window: &mut Window| {
                 let KeyMark {
+                    channel,
+                    time,
                     x,
                     y,
                     selected,
@@ -3703,7 +3837,6 @@ fn key_canvas(
                     muted,
                     summary,
                     locked,
-                    ..
                 } = mark;
                 let ink = if selected {
                     key_selected
@@ -3714,6 +3847,28 @@ fn key_canvas(
                 };
                 let cy = y + f64::from(ROW_H) / 2.;
                 let radius = if selected || summary { 6. } else { 4. };
+                if let Some(painter) = &painter
+                    && let Some(c) = channels.get(channel)
+                    && painter.paint(
+                        &DopeKeyPaint {
+                            channel: c.id,
+                            time,
+                            center: at(x, cy),
+                            radius: px(radius as f32),
+                            shape,
+                            hold_end: hold.map(|h| b.origin.x + px(h as f32)),
+                            ink,
+                            selected,
+                            muted,
+                            locked,
+                            summary,
+                        },
+                        window,
+                        cx,
+                    )
+                {
+                    return;
+                }
                 if batch_diamonds
                     && shape == KeyShape::Diamond
                     && hold.is_none()
@@ -3790,7 +3945,8 @@ fn key_canvas(
             let mut previous = None;
             let mut can_replace = true;
             for row in rows {
-                if row.compact
+                if painter.is_none()
+                    && row.compact
                     && row.times.len() >= 64
                     && !(row.locked && lock_style == LockStyle::Hatched)
                 {

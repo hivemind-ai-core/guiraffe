@@ -3924,6 +3924,7 @@ dependencies = [
  "guiraffe-dnd",
  "guiraffe-geometry",
  "guiraffe-icons",
+ "guiraffe-layout",
  "guiraffe-state",
  "guiraffe-test",
  "image",

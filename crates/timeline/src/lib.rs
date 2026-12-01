@@ -52,6 +52,7 @@ pub(crate) fn visible<'a, T>(
     let hi = items.partition_point(|i| start(i) <= axis.end());
     items.get(lo..hi.max(lo)).unwrap_or(&[])
 }
+pub mod ruler_layers;
 pub mod ruler_model;
 pub mod ruler_view;
 pub mod scope;
@@ -62,7 +63,8 @@ pub use scrollbar::{
 };
 pub mod signal;
 pub mod spectrum;
-pub use ruler_view::{LocatorEvent, LocatorGesture, RulerEvent, TimeRuler};
+pub use ruler_layers::{LocatorLayer, RulerLane, RulerStyle};
+pub use ruler_view::{LocatorEvent, LocatorGesture, RulerEvent, TimeRuler, TimeSelectionEvent};
 mod thumbnails;
 pub mod tracks_model;
 pub mod tracks_view;
@@ -74,14 +76,17 @@ pub use thumbnails::{
 pub use clips::{Clip, Edge, Track};
 pub use curve_view::{CurveEvent, CurveHit, CurveView};
 pub use curves::{Curve, DEFAULT_TENSION, Interp, Key, ease};
-pub use dope_sheet::{Channel, DopeContentHandler, DopeEvent, DopeHit, DopeSheet};
+pub use dope_sheet::{
+    Channel, DopeContentHandler, DopeEvent, DopeHit, DopeKeyPaint, DopeKeyPainter, DopeRowPaint,
+    DopeRowPainter, DopeSheet,
+};
 pub use gantt::{ScheduleError, Scheduled, Task, schedule};
 pub use gantt_view::{GanttEvent, GanttView};
 use guiraffe_geometry::axis::{self, Axis, TimeFormat, ValueRange};
 pub use tracks_view::{
     ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, DropFilter, ExternalDropAt,
-    ExternalDropPreview, GhostStyle, HeaderMode, HeaderRow, SelectionStyle, TracksEvent, TracksHit,
-    TracksView, TransferPreview, TrimPreview,
+    ExternalDropPreview, GhostStyle, HeaderMode, HeaderRow, LanePaint, LanePainter, SelectionStyle,
+    TracksEvent, TracksHit, TracksView, TransferPreview, TrimPreview,
 };
 
 pub use edit::ResizeEdges;

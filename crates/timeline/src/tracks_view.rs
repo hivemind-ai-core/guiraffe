@@ -158,6 +158,32 @@ pub trait ClipPainter: 'static {
     fn paint(&self, clip: &ClipPaint<'_>, window: &mut Window, cx: &mut App);
 }
 
+/// What a [`LanePainter`] paints: one visible row's lane, behind its clips.
+pub struct LanePaint<'a> {
+    /// The row's display position.
+    pub track: usize,
+    pub row: &'a TrackRow,
+    /// The lane's on-screen rectangle: the row across the visible body.
+    pub bounds: Bounds<Pixels>,
+    /// Maps time to x, so content lines up with the clips and the ruler.
+    pub axis: &'a Axis,
+}
+
+/// Paints per-row background content behind the clips (over the grid): automation lanes,
+/// a waveform underlay, a muted-region tint. Set with [`TracksView::set_lane_painter`]. It
+/// runs once per visible row at paint; it only paints and never updates entities. A view
+/// without one pays nothing.
+pub trait LanePainter: 'static {
+    fn paint(&self, lane: &LanePaint<'_>, window: &mut Window, cx: &mut App);
+}
+
+/// A lane paint job, gathered so the painter can take `&mut App`.
+struct LaneJob {
+    row: usize,
+    track: Arc<TrackRow>,
+    bounds: Bounds<Pixels>,
+}
+
 /// Where a pointer event landed in one clip, for a [`ClipContentHandler`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ClipPointer {
@@ -438,7 +464,8 @@ impl Marquee {
 }
 
 pub struct TracksView {
-    ruler: Option<Entity<crate::TimeRuler>>,
+    /// The ruler rows above the body, top to bottom (empty: the built-in seek strip).
+    rulers: Vec<Entity<crate::TimeRuler>>,
     store: Store<TracksModel>,
     model: Selected<TracksModel>,
     layout: Extents,
@@ -487,6 +514,8 @@ pub struct TracksView {
     painter: Option<Rc<dyn ClipPainter>>,
     /// Reused between paints, so the painter can run without borrowing the view.
     paint_jobs: Rc<Cell<Vec<PaintJob>>>,
+    lane_painter: Option<Rc<dyn LanePainter>>,
+    lane_jobs: Rc<Cell<Vec<LaneJob>>>,
     content: Option<Rc<dyn ClipContentHandler>>,
     capture: Option<Capture>,
     /// The left button's press, capture and release (press-to-drag), shared by the clip,
@@ -626,7 +655,7 @@ impl TracksView {
             let mut layout = Extents::default();
             layout.rebuild(state.rows().iter().map(|r| r.height));
             Self {
-                ruler: None,
+                rulers: Vec::new(),
                 surface: crate::PlotSurface::timeline(axis, format),
                 pending_fit: state.view.is_none().then_some((0.0, length)),
                 store,
@@ -658,6 +687,8 @@ impl TracksView {
                 header: HeaderMode::Default,
                 painter: None,
                 paint_jobs: Rc::default(),
+                lane_painter: None,
+                lane_jobs: Rc::default(),
                 content: None,
                 capture: None,
                 gestures: {
@@ -692,13 +723,12 @@ impl TracksView {
         id
     }
 
-    /// Replace the built-in seek strip with a loop and locator ruler on the tracks axis.
-    pub fn set_time_ruler(
-        &mut self,
-        ruler: Option<Entity<crate::TimeRuler>>,
-        cx: &mut Context<Self>,
-    ) {
-        self.ruler = ruler;
+    /// Replace the built-in seek strip with a stack of ruler rows on the tracks axis, top to
+    /// bottom (empty: the seek strip again). Each row shows its own layers
+    /// ([`crate::RulerStyle`]): for example sections, loop and time selection, then bars with
+    /// the playhead. The header is as tall as the rows' styles together.
+    pub fn set_time_rulers(&mut self, rows: Vec<Entity<crate::TimeRuler>>, cx: &mut Context<Self>) {
+        self.rulers = rows;
         cx.notify();
     }
 
@@ -850,6 +880,16 @@ impl TracksView {
         cx: &mut Context<Self>,
     ) {
         self.painter = painter;
+        cx.notify();
+    }
+
+    /// Paint behind each visible row's clips (see [`LanePainter`]).
+    pub fn set_lane_painter(
+        &mut self,
+        painter: Option<Rc<dyn LanePainter>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.lane_painter = painter;
         cx.notify();
     }
 
@@ -2655,9 +2695,18 @@ impl Render for TracksView {
             }
         }
         self.surface.axis = axis;
-        if let Some(ruler) = &self.ruler {
-            ruler.update(cx, |r, cx| r.set_axis(axis, cx));
+        let mut ruler_h = 0.;
+        for ruler in &self.rulers {
+            ruler.update(cx, |r, cx| {
+                r.set_axis(axis, cx);
+                ruler_h += r.style().height;
+            });
         }
+        let ruler_h = if self.rulers.is_empty() {
+            RULER_H
+        } else {
+            ruler_h
+        };
         let line = s.border.to_hsla();
         let (time_bar, row_bar) = self.scrollbars(axis, body_h, t, cx);
         let header = self.header_column(&model, rows.clone(), line, window, cx);
@@ -2712,7 +2761,7 @@ impl Render for TracksView {
             .text_size(px(12.))
             .child(
                 div()
-                    .h(px(RULER_H))
+                    .h(px(ruler_h))
                     .flex()
                     .border_b_1()
                     .border_color(line)
@@ -2726,7 +2775,7 @@ impl Render for TracksView {
                         )
                     })
                     .child(
-                        if let Some(ruler) = &this.ruler { div().relative().flex_1().overflow_hidden().child(ruler.clone()).into_any_element() } else { div()
+                        if !this.rulers.is_empty() { div().relative().flex_1().flex().flex_col().overflow_hidden().children(this.rulers.iter().cloned()).into_any_element() } else { div()
                             .id("tracks-ruler")
                             .relative()
                             .flex_1()
@@ -2790,6 +2839,45 @@ impl Render for TracksView {
                                 .size_full(),
                             )
                             .child(this.surface.element(t.clone(), false, 32., 0.))
+                            .when(this.lane_painter.is_some() && !accessibility, |el| el.child(canvas(|_, _, _| (), {
+                                let view = view.clone();
+                                let rows = rows.clone();
+                                move |b, _, window, cx| {
+                                    let Some(entity) = view.upgrade() else { return };
+                                    let (painter, cell, mut jobs) = {
+                                        let view = entity.read(cx);
+                                        let mut jobs = view.lane_jobs.take();
+                                        jobs.clear();
+                                        let model = view.model(cx);
+                                        for row in rows.clone() {
+                                            let Some(r) = model.rows().get(row) else { continue };
+                                            let top = view.layout.start(row) as f32 - scroll;
+                                            jobs.push(LaneJob {
+                                                row,
+                                                track: r.clone(),
+                                                bounds: Bounds::new(
+                                                    b.origin + gpui_kit::point(px(0.), px(top)),
+                                                    gpui_kit::size(b.size.width, px(view.layout.size(row))),
+                                                ),
+                                            });
+                                        }
+                                        (view.lane_painter.clone(), view.lane_jobs.clone(), jobs)
+                                    };
+                                    if let Some(painter) = &painter {
+                                        window.paint_layer(b, |window| {
+                                            for job in &jobs {
+                                                painter.paint(
+                                                    &LanePaint { track: job.row, row: &job.track, bounds: job.bounds, axis: &axis },
+                                                    window,
+                                                    cx,
+                                                );
+                                            }
+                                        });
+                                    }
+                                    jobs.clear();
+                                    cell.set(jobs);
+                                }
+                            }).absolute().size_full()))
                             .child(canvas(
                                 |_, _, _| (),
                                 {
