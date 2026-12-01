@@ -44,6 +44,9 @@ pub enum Modifier {
     Alt,
     Platform,
     Function,
+    /// Control or Platform: the shortcut key on every OS (Cmd on macOS, Ctrl elsewhere),
+    /// without per-OS settings.
+    Command,
 }
 
 impl Modifier {
@@ -55,6 +58,7 @@ impl Modifier {
             Self::Alt => held.alt,
             Self::Platform => held.platform,
             Self::Function => held.function,
+            Self::Command => held.control || held.platform,
         }
     }
 }
@@ -71,6 +75,16 @@ mod tests {
         };
         assert!(Modifier::Alt.held(&held));
         assert!(!Modifier::Shift.held(&held));
+        assert!(!Modifier::Command.held(&held));
+        let ctrl = Modifiers {
+            control: true,
+            ..Modifiers::NONE
+        };
+        let cmd = Modifiers {
+            platform: true,
+            ..Modifiers::NONE
+        };
+        assert!(Modifier::Command.held(&ctrl) && Modifier::Command.held(&cmd));
         assert!(held.any());
         assert!(!Modifiers::default().any());
         assert_eq!(Modifiers::default(), Modifiers::NONE);

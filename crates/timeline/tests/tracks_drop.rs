@@ -66,7 +66,7 @@ fn mount(cx: &mut TestAppContext) -> (Entity<TracksView>, Dropped, &mut VisualTe
         let view = TracksView::with_store(store, TimeFormat::Seconds, 10.0, cx);
         let log = dropped.clone();
         view.update(cx, |v, cx| {
-            v.set_snap(Some(0.5));
+            v.set_snap(guiraffe_geometry::snap::Snap::every(0.5));
             // The bus track takes no samples.
             v.set_external_drop::<Sample>(
                 |sample, at, _| (at.track != TrackId(101)).then_some(sample.0),
