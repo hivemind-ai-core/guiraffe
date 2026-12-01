@@ -297,13 +297,18 @@ impl Painter for PlayheadPainter {
         if !(0.0..=self.axis.width).contains(&x) {
             return;
         }
-        window.paint_quad(gpui_kit::fill(
-            gpui_kit::Bounds::new(
-                gpui_kit::point(b.origin.x + px(x as f32), b.origin.y),
-                gpui_kit::size(px(1.), b.size.height),
-            ),
-            self.color,
-        ));
+        // In a layer over the whole row: the line takes the layer's draw order wherever it
+        // lies, so a move is patched into last frame without redrawing around it (a bare
+        // quad meeting different tick lines each frame would not be).
+        window.paint_layer(b, |window| {
+            window.paint_quad(gpui_kit::fill(
+                gpui_kit::Bounds::new(
+                    gpui_kit::point(b.origin.x + px(x as f32), b.origin.y),
+                    gpui_kit::size(px(1.), b.size.height),
+                ),
+                self.color,
+            ))
+        });
     }
 }
 
@@ -441,6 +446,12 @@ impl TimeRuler {
     /// The layers this row shows, and with them its gestures (see [`RulerStyle`]).
     pub fn set_style(&mut self, style: RulerStyle, cx: &mut Context<Self>) {
         if self.style != style {
+            let view = self.playhead_view.entity_id();
+            match (self.style.playhead, style.playhead) {
+                (true, false) => self.playhead.unwatch(view, cx),
+                (false, true) => self.playhead.watch(view, cx),
+                _ => {}
+            }
             self.style = style;
             self.gesture = None;
             if style.locators == LocatorLayer::Hidden {
@@ -466,8 +477,11 @@ impl TimeRuler {
     /// one transport position.
     pub fn set_playhead_cell(&mut self, cell: LiveCell<f64>, cx: &mut Context<Self>) {
         let view = self.playhead_view.entity_id();
-        self.playhead.unwatch(view, cx);
-        cell.watch(view, cx);
+        if self.style.playhead {
+            // Only a row that shows the playhead repaints for it.
+            self.playhead.unwatch(view, cx);
+            cell.watch(view, cx);
+        }
         self.playhead = cell.clone();
         self.playhead_view
             .update(cx, |v, cx| v.update(|p| p.cell = cell, cx));
