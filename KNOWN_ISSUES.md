@@ -67,6 +67,12 @@ Implemented in `guiraffe-commands::ribbon` (ROADMAP 0.3 #13). Not yet done:
 
 ## Performance
 
+- Virtualised containers (#242): a scroll renders the `VirtualList`/`VirtualGrid` view alone and
+  never its host, and builds only newly revealed items, but every built item that moved renders
+  again: gpui-fast reuses a cached view only at the exact window bounds it was drawn at
+  (`retained_context_matches`). The cost per scroll frame is the visible items, independent of the
+  item count. Zero needs gpui-fast to replay a retained view translated to a new origin.
+
 The budgets and test conditions are in [performance](docs/performance.md). Open in 0.2:
 
 | Issue | Measured | Budget |

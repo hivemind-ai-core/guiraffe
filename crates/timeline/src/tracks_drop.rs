@@ -174,8 +174,8 @@ impl TracksView {
             origin,
             &self.surface.axis,
             &span,
-            self.layout.top(at.row) - scroll,
-            self.layout.height(at.row),
+            self.layout.start(at.row) as f32 - scroll,
+            self.layout.size(at.row),
         ))
     }
 }

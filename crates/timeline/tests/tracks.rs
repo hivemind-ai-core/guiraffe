@@ -189,7 +189,7 @@ fn mixed_heights_lay_out_hit_test_and_scroll(cx: &mut TestAppContext) {
     // Content tops: 0, 40, 160, 190, 270, 310, 430, 460 (total 540; the body is ~236 tall).
     let tops = m.vcx.update(|_, cx| {
         let l = m.view.read(cx).layout().clone();
-        (0..8).map(|i| l.top(i)).collect::<Vec<_>>()
+        (0..8).map(|i| l.start(i)).collect::<Vec<_>>()
     });
     assert_eq!(tops, [0.0, 40.0, 160.0, 190.0, 270.0, 310.0, 430.0, 460.0]);
     // Row 1 is 120 px tall: its lower part still hits row 1.
@@ -221,7 +221,7 @@ fn mixed_heights_lay_out_hit_test_and_scroll(cx: &mut TestAppContext) {
     m.wheel(-10_000.0);
     let (scroll, total) = m.vcx.update(|_, cx| {
         let v = m.view.read(cx);
-        (v.scroll_y(), v.layout().total())
+        (v.scroll_y(), v.layout().total() as f32)
     });
     let height = f32::from(m.body().size.height);
     assert_eq!(scroll, total - height);
@@ -540,7 +540,7 @@ fn the_painter_runs_for_visible_clips_only(cx: &mut TestAppContext) {
     let visible = m.vcx.update(|_, cx| {
         let v = m.view.read(cx);
         let h = 236.0;
-        v.layout().rows_in(v.scroll_y(), v.scroll_y() + h)
+        v.layout().range_in(f64::from(v.scroll_y()), h, 0)
     });
     let marked: std::collections::BTreeSet<_> = calls
         .borrow()
@@ -697,7 +697,7 @@ fn track_inserts_removes_and_moves_keep_state_with_the_key(cx: &mut TestAppConte
             assert_eq!(got, heights);
             let layout: Vec<f32> = m.vcx.update(|_, cx| {
                 let l = m.view.read(cx).layout().clone();
-                (0..l.len()).map(|i| l.height(i)).collect()
+                (0..l.len()).map(|i| l.size(i)).collect()
             });
             assert_eq!(layout, heights, "the rendered rows follow the keys");
             assert_eq!(model.selected_index().map(|s| s.0), selected_row);

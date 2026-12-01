@@ -10,6 +10,7 @@ mod modifiers;
 
 pub use modifiers::{Modifier, Modifiers};
 
+pub mod extent;
 pub mod select;
 pub mod snap;
 pub mod world;

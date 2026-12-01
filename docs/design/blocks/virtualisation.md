@@ -3,13 +3,16 @@
 Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLANNED** = not started.
 | Item | Status |
 |---|---|
-| `tracks_model::RowLayout` (replaced) | EXISTS |
-| `Extents`, `Scroll`, `ScrollSync`, `VirtualList`, `VirtualGrid`, `Overview` | PLANNED |
+| `tracks_model::RowLayout` | removed on `danielytics/r2-virt` |
+| `Extents`, `Scroll`, `ScrollPhysics`, `Kinetic`, `ScrollSync`, `VirtualList`, `VirtualGrid`, `Overview` | IN PROGRESS (`danielytics/r2-virt`) |
+| TracksView rows, tree row geometry on `Extents` | IN PROGRESS (`danielytics/r2-virt`) |
 
-`Extents` sizes are layout pixels (f32), not world coordinates; a virtual list lays out
-elements. World-coordinate content inside a lane uses `ViewTransform`.
+`Extents` sizes are layout pixels (f32) and positions (starts, offsets, totals) are f64: the
+tree shows 10M rows (360M px), past f32's exact range. Not world coordinates; a virtual list lays
+out elements. World-coordinate content inside a lane uses `ViewTransform`.
 
-Status: **planned**. Part of [building blocks](../building-blocks.md).
+Status: **in progress** (`danielytics/r2-virt`). Implementation notes that changed the spec
+are marked **(changed)** below. Part of [building blocks](../building-blocks.md).
 
 ## 1. Problem
 
@@ -25,6 +28,12 @@ Status: **planned**. Part of [building blocks](../building-blocks.md).
 A pure layer (`guiraffe-geometry::extent`) and a GPUI layer (`guiraffe-layout::virtual`).
 
 ### Pure: extents
+
+**(changed)** Positions are `f64`; `Extents::sparse(count, base, overrides)` (the tree's
+representation) replaces the planned Fenwick tree: `set` is O(overrides) on sparse extents and
+O(n - i) on dense ones. `range_in` with a zero span is a point query. `Scroll` gains `clamp`,
+`resize`, `offset_for_thumb`, `offset_centred_on`; `ScrollPhysics` and `Kinetic` (pure fling
+decay) live here too.
 
 ```rust
 // guiraffe_geometry::extent
@@ -65,6 +74,16 @@ impl Scroll {
 ```
 
 ### GPUI: containers
+
+**(changed)** The module is `guiraffe_layout` (`virtual` is a reserved word; the items are
+re-exported at the crate root). `Source` is exported as `ScrollSource`.
+`ScrollSync::subscribe` takes `Fn(&ScrollChange, &mut App)` (no window); `scroll_by`/`scroll_to`
+take f64 and return whether anything moved; `fling(vx, vy)`, `stop`, `axis`, `scroll_axis_by`,
+`scroll_axis_to` and `resize_axis` were added. `VirtualList`/`VirtualGrid` gain `revision(u64)`
+(rebuild every built item), `probe(&VirtualProbe)` (render and build counts for gates) and
+`overscan`; `VirtualGrid` gains `key`. `Overview::zoom(&Entity<ViewportState>)` became
+`on_zoom(Fn(Range<f64>, ..))`: edge drags report the visible content span asked for and the
+caller zooms (there is no `ViewportState` block yet).
 
 ```rust
 // guiraffe_layout::virtual
@@ -122,8 +141,13 @@ impl Overview {
 `ScrollSync` is an entity-backed handle. Scrolling is a **position change, not a re-render**:
 items are positioned with a transform applied at paint time; the container re-renders only
 when the visible *range* changes (an item enters), and then builds only the entering items.
-This relies on the compositing block's render-only regions (#241, [compositing](compositing.md));
-until that lands the container re-renders on range change only.
+**(changed, as built)** The container is a `region` view (not observed by its host): it
+subscribes to `ScrollSync` and re-renders itself when an axis it reads moves; the host renders
+0 times. Each item is a cached view built only when it comes into view (the built range is kept
+while the visible items stay inside it, so scrolling within the overscan builds nothing). Built
+items that move still render again, because gpui-fast reuses a cached view only at the window
+bounds it was drawn at; the per-frame cost is the visible items, never the item count. Zero
+item renders needs gpui-fast to replay a retained view translated (KNOWN_ISSUES.md).
 
 The overview scroller is a block, not Passage's piano minimap: the minimap's look and
 note miniature stay in Passage, painted into `Overview::content`.
@@ -149,8 +173,9 @@ for the master strip.
 
 ## 4. Cost model
 
-- Scrolling within the built range: zero renders, zero allocations (gate: 100k rows, 600
-  scroll frames).
+- Scrolling within the built range: the host renders 0 times and no item is built; a frame
+  allocates the same for 1k items as for 100k (`bench/tests/virtualised.rs`). Built items that
+  moved re-render (see above).
 - Revealing items: builds only the entering items; leaving items are dropped. Gate: scrolling
   one screen of a 100k-row list builds at most `visible + 2 * overscan` items.
 - `Extents::range_in` and `index_at` are binary searches.
@@ -171,5 +196,8 @@ for the master strip.
 1. `Extents` and `Scroll` in geometry; `RowLayout` becomes a re-export removed in the same
    release (no shims: TracksView and Passage switch together).
 2. `ScrollSync`, `VirtualList`, `VirtualGrid`, `Overview` in layout, with render-count gates.
-3. TracksView and DataGrid move their windowing onto `Extents`.
+3. TracksView (rows) and the tree (row geometry, `Extents::sparse`) move onto `Extents`.
+   **(changed)** DataGrid keeps its own windowing for now: its rows are uniform f64 math
+   (`window.rs`) and its columns are banded (pinned left/right, centre), which `Extents` does
+   not model; moving them is a follow-up.
 4. Passage: tracks headers/lanes on `VirtualList` + `ScrollSync`; minimap on `Overview`.

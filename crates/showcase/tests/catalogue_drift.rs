@@ -1056,6 +1056,94 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only menu state query for native callers.",
     ),
     (
+        "layout::ScrollState::event ScrollChange",
+        "Rust-only virtualisation block (#242): a Rust event a ScrollSync entity emits to subscribed panes; no document kind.",
+    ),
+    (
+        "layout::Overview",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::Overview::content",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::Overview::new",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::Overview::on_zoom",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::Overview::orientation",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualGrid",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualGrid::cell",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualGrid::frozen",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualGrid::key",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualGrid::new",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualGrid::overscan",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualGrid::probe",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualGrid::revision",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualList",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualList::item",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualList::key",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualList::new",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualList::orientation",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualList::overscan",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualList::probe",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
+        "layout::VirtualList::revision",
+        "Rust-only virtualisation block (#242): it takes Rust item builders and a shared ScrollSync entity; no document kind.",
+    ),
+    (
         "layout::PaintView",
         "Rust-only compositing block (#241): it holds a Rust painter and is placed by a host view; no document kind.",
     ),
