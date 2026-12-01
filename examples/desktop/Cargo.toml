@@ -17,5 +17,3 @@ guiraffe-overlays = { workspace = true, features = ["desktop"] }
 guiraffe-windows.workspace = true
 guiraffe-tray = { workspace = true, features = ["native"] }
 
-[features]
-gpui-fast = ["gpui-kit/gpui-fast"]

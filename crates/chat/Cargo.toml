@@ -23,9 +23,6 @@ proptest = "1"
 gpui-kit = { workspace = true, features = ["test-support", "syntect"] }
 guiraffe-test = { workspace = true, features = ["snapshot", "render"] }
 
-[features]
-gpui-fast = ["gpui-kit/gpui-fast"]
-
 [[bench]]
 name = "handoff"
 harness = false

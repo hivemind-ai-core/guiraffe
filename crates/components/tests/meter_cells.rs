@@ -125,9 +125,7 @@ fn cells_follow_their_hosts_and_the_hosts_never_render(cx: &mut TestAppContext) 
         vcx.update(|_, cx| feed_all(&bank, cx));
         vcx.run_until_parked();
     }
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(renders.get(), before, "fed meters never render their hosts");
-    }
+    assert_eq!(renders.get(), before, "fed meters never render their hosts");
 
     // A host moves its cells: the bank follows.
     vcx.update(|_, cx| {
@@ -419,13 +417,11 @@ fn a_banks_scale_sits_beside_it_aligned_and_never_renders_when_fed(cx: &mut Test
         vcx.update(|_, cx| feed_all(&bank, cx));
         vcx.run_until_parked();
     }
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            vcx.update(|_, cx| scale.read(cx).render_count()),
-            before,
-            "publishing levels never renders the scale"
-        );
-    }
+    assert_eq!(
+        vcx.update(|_, cx| scale.read(cx).render_count()),
+        before,
+        "publishing levels never renders the scale"
+    );
     // Moved to the right: the bank's four stereo meters (4 * 22 + 3 * 6), a 2 px gap.
     vcx.update(|_, cx| bank.update(cx, |b, cx| b.set_scale(Some(ScaleSide::End), cx)));
     vcx.run_until_parked();

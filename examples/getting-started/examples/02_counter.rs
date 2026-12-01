@@ -1,6 +1,6 @@
 //! Step 2: state, events and the `ui!` macro.
 //!
-//! `cargo run -p getting-started-examples --example 02_counter --features gpui-fast`
+//! `cargo run -p getting-started-examples --example 02_counter`
 
 use gpui_kit::{
     App, AppContext, Context, IntoElement, Render, SharedString, Window, WindowOptions,

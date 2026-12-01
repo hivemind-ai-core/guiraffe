@@ -30,4 +30,3 @@ gpui-kit = { workspace = true, features = ["test-support"] }
 default = []
 # The platform tray backends (SNI on Linux/BSD, tray-icon on macOS/Windows).
 native = ["dep:ksni", "dep:tray-icon"]
-gpui-fast = ["gpui-kit/gpui-fast"]

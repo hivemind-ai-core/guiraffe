@@ -1,4 +1,4 @@
-//! `cargo run -p guiraffe-chat --example agent_chat --features gpui-fast`
+//! `cargo run -p guiraffe-chat --example agent_chat`
 use gpui_kit::{
     AppContext, Context, Entity, IntoElement, Render, Subscription, Window, WindowOptions,
 };

@@ -1,20 +1,17 @@
 #!/usr/bin/env bash
 # Profile just the first timeline tab activation in the mounted production replay.
 set -euo pipefail
-if (( $# != 2 )); then
-    echo "usage: $0 UPSTREAM_SOAK FAST_SOAK" >&2
+if (( $# != 1 )); then
+    echo "usage: $0 SOAK" >&2
     exit 2
 fi
 root=$(git rev-parse --show-toplevel)
 mkdir -p "$root/target"
 scratch=$(mktemp -d "$root/target/cold-timeline.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
-budgets=(17000000 24000000)
-binaries=("$@")
+budget=24000000
+binary=$1
 failed=0
-for index in 0 1; do
-    binary=${binaries[index]}
-    budget=${budgets[index]}
     rm -f -- "$scratch/counts"
     env -u SOAK_ITEMS -u SOAK_LIMIT_PROBE -u SOAK_FRAME_CPU \
         SOAK_FRAMES=33 SOAK_SCALE=1 SOAK_FIXED_STREAM_TICKS=1 \
@@ -29,6 +26,5 @@ for index in 0 1; do
         exit 1
     fi
     echo "$binary: cold timeline instructions=$instructions budget=$budget"
-    if (( instructions > budget )); then failed=1; fi
-done
+if (( instructions > budget )); then failed=1; fi
 exit "$failed"

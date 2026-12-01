@@ -186,19 +186,9 @@ fn native_hover_tooltip_selection_and_render_counts(cx: &mut TestAppContext) {
 fn native_hover_across_points_keeps_host_cached(cx: &mut TestAppContext) {
     let (chart, window) = mount(cx);
     // Draw the root overlay registration and deliver the initial pointer event.
-    if !gpui_kit::GPUI_FAST {
-        window.update(|window, cx| window.draw(cx).clear(cx));
-    }
-    if !gpui_kit::GPUI_FAST {
-        window.simulate_mouse_move(point(px(1.), px(390.)), None, Default::default());
-        window.run_until_parked();
-    }
     let mid = mouse_at(window, 0.5, 0.5);
     let left = mouse_at(window, 0.01, 0.99);
     let right = mouse_at(window, 0.99, 0.01);
-    if !gpui_kit::GPUI_FAST {
-        window.update(|window, cx| window.draw(cx).clear(cx));
-    }
     let before = chart.host_renders.get();
     for (point, key) in [
         (mid, 1),

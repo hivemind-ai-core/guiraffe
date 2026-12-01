@@ -289,7 +289,6 @@ fn still_frame(cx: &mut TestAppContext, cables: usize) -> u64 {
     first
 }
 
-/// On upstream a frame that moves nothing reuses the cached layer: cables cost nothing.
 /// gpui-fast draws a window holding a flow canvas in full rather than patching it, and a
 /// full frame builds cached views again, so there the layer draws again at a cost
 /// proportional to the cables (#153).
@@ -297,16 +296,9 @@ fn still_frame(cx: &mut TestAppContext, cables: usize) -> u64 {
 fn a_frame_that_moves_nothing_costs_the_same_for_any_number_of_cables(cx: &mut TestAppContext) {
     let one = still_frame(cx, 1);
     let many = still_frame(cx, 40);
-    if gpui_kit::GPUI_FAST {
-        let per_cable = (many.saturating_sub(one)) / 39;
-        assert!(
-            per_cable <= 40,
-            "a cable costs {per_cable} allocations on a full frame ({one} with one, {many} with forty)"
-        );
-    } else {
-        assert_eq!(
-            one, many,
-            "cables cost {one} with one, {many} with forty on a still frame"
-        );
-    }
+    let per_cable = (many.saturating_sub(one)) / 39;
+    assert!(
+        per_cable <= 40,
+        "a cable costs {per_cable} allocations on a full frame ({one} with one, {many} with forty)"
+    );
 }

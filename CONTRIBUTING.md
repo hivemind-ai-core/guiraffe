@@ -9,7 +9,7 @@
 
 ## A change is ready when
 
-- `scripts/gate.sh` passes. It tests both backends.
+- `scripts/gate.sh` passes.
 - Behavior has a test. Performance work has a test that machine load can't distort, such as an
   allocation, instruction or scaling count.
 - Every changed screenshot has been looked at.

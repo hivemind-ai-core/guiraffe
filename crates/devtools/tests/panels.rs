@@ -120,7 +120,7 @@ fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppCon
     );
     let before = renders.get();
     let host_before = host_renders.get();
-    // The open panel does not poll every frame (upstream would redraw the whole window)...
+    // The open panel does not poll every frame...
     let callbacks = vcx.update(|window, cx| window.simulate_next_frame(cx));
     assert_eq!(callbacks, 0, "no per-frame animation request while open");
     // ...it samples on a timer instead.
@@ -128,14 +128,12 @@ fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppCon
         vcx.executor().advance_clock(SAMPLE_INTERVAL);
         vcx.run_until_parked();
     }
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(renders.get(), before, "profiling does not render app");
-        assert_eq!(
-            host_renders.get(),
-            host_before,
-            "profiling does not render ancestor"
-        );
-    }
+    assert_eq!(renders.get(), before, "profiling does not render app");
+    assert_eq!(
+        host_renders.get(),
+        host_before,
+        "profiling does not render ancestor"
+    );
     let samples = vcx.update(|_, cx| tools.frame_samples(cx));
     assert!(!samples.is_empty(), "real GPUI draw events reach profiler");
     assert!(
@@ -156,9 +154,7 @@ fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppCon
         vcx.update(|_, cx| tools.frame_samples(cx).len()) > samples.len(),
         "collection resumes after trace buffer reset"
     );
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(renders.get(), before, "pause/resume does not render app");
-    }
+    assert_eq!(renders.get(), before, "pause/resume does not render app");
     // Native GPUI input updates the typed root even for a background click. Measure that
     // baseline separately; the zero-render assertion above covers tools-driven polling.
     let input_before = renders.get();
@@ -170,13 +166,11 @@ fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppCon
     let background_input_renders = renders.get() - input_before;
     let input_before = renders.get();
     click(vcx, "devtools-pause");
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            renders.get() - input_before,
-            background_input_renders,
-            "controls add no renders beyond native pointer input"
-        );
-    }
+    assert_eq!(
+        renders.get() - input_before,
+        background_input_renders,
+        "controls add no renders beyond native pointer input"
+    );
     let app = inspected_app.as_ref().unwrap_or_else(|| panic!("app"));
     let tracked_before = tools.views()[0].renders;
     vcx.update(|_, cx| cx.notify(app.entity_id()));

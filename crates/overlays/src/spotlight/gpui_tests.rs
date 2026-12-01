@@ -397,14 +397,10 @@ fn searching_rerenders_only_the_palette(cx: &mut TestAppContext) {
             .expect("draw");
     }
     let after = content.read_with(cx, |c, _| c.renders.get());
-    // Upstream GPUI re-renders the uncached children of a notified view's ancestors
-    // (API conventions §6), so only gpui-fast can promise an untouched page.
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            after, renders,
-            "the page behind the palette never re-renders"
-        );
-    }
+    assert_eq!(
+        after, renders,
+        "the page behind the palette never re-renders"
+    );
 }
 
 #[gpui_kit::test]

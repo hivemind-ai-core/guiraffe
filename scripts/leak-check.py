@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -I
 """Broad, short leak check over the release soak example (Linux, needs Valgrind).
 
-    scripts/leak-check.py --soak target/gate-up/release/examples/soak --out target/leak/up
+    scripts/leak-check.py --soak target/gate/release/examples/soak --out target/leak
 
 Two questions, two tools:
 

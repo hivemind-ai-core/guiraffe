@@ -270,10 +270,8 @@ fn edit_costs(app: &mut HeadlessAppContext, n: u64) -> (u64, u64, usize, FirstEd
     }
     let rows = row_renders() - rows;
     // Same-length labels: the derived width was recomputed on every edit and never changed,
-    // so it never rendered (upstream renders it with its page; the update is gated on both).
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(DERIVED_RENDERS.with(Cell::get), derived_renders);
-    }
+    // so it never rendered.
+    assert_eq!(DERIVED_RENDERS.with(Cell::get), derived_renders);
     // A steady edit as one scope (update plus frame), and the first edit of a row nobody has
     // edited yet, once the window's frame buffers are warm: the binding layer adds nothing to
     // a site's first edit.
@@ -321,26 +319,22 @@ fn steady_state_binding_updates_allocate_nothing_and_stay_flat() {
     let mut frames = Vec::new();
     for n in [1_000, 3_000, 10_000] {
         let (update, frame, rows, first) = edit_costs(&mut app, n);
-        if gpui_kit::GPUI_FAST {
-            // The first edit after mount renders one row and not the page.
-            assert_eq!(first.page_renders, 0, "first edit at {n} rows: {first:?}");
-            assert_eq!(first.row_renders, 1, "first edit at {n} rows: {first:?}");
-            // A row's first edit costs a steady edit; the binding layer adds nothing.
-            assert_eq!(first.fresh_rows, 1, "first edit at {n} rows: {first:?}");
-            assert!(
-                first.allocations <= first.steady + 8,
-                "first edit at {n} rows: {first:?}"
-            );
-        }
+        // The first edit after mount renders one row and not the page.
+        assert_eq!(first.page_renders, 0, "first edit at {n} rows: {first:?}");
+        assert_eq!(first.row_renders, 1, "first edit at {n} rows: {first:?}");
+        // A row's first edit costs a steady edit; the binding layer adds nothing.
+        assert_eq!(first.fresh_rows, 1, "first edit at {n} rows: {first:?}");
+        assert!(
+            first.allocations <= first.steady + 8,
+            "first edit at {n} rows: {first:?}"
+        );
         // The first edit's Store-side work is as small as any edit's.
         assert!(first.update <= 8, "first edit at {n} rows: {first:?}");
         assert_eq!(
             update, 0,
             "binding update at {n} rows allocated {update} times"
         );
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(rows, 7, "one row render per edit at {n} rows");
-        }
+        assert_eq!(rows, 7, "one row render per edit at {n} rows");
         frames.push(frame);
     }
     let (min, max) = (frames.iter().min(), frames.iter().max());
@@ -470,9 +464,6 @@ fn bound_label_sweep() {
     let rows = RefCell::new(Vec::new());
     for mounted in [false, true] {
         for n in [1_000u64, 3_000, 10_000] {
-            if mounted && n == 10_000 && !gpui_kit::GPUI_FAST {
-                continue;
-            }
             let (store, mut window) = mount(&mut app, n, mounted);
             let mut times = Vec::new();
             let mut allocs = Vec::new();

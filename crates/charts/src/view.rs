@@ -7,7 +7,7 @@ use gpui_kit::{
     HitboxBehavior, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseExitEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, Role, ScrollEvent,
     StatefulInteractiveElement, StyleRefinement, Styled, WeakEntity, Window,
-    base::{Disableable, Root, RootPlugin, TestSupportExt},
+    base::{Disableable, TestSupportExt},
     canvas,
     component::{Sizable, button::Button},
     div, px,
@@ -195,35 +195,12 @@ impl PlotState {
 
 /// Install chart hover support before creating GPUI Kit window roots.
 ///
-/// Upstream GPUI paints hover in a root layer so a cached embedding view
-/// can stay cached. The fast backend retains the chart-local overlay.
+/// gpui-fast retains the chart-local overlay, so hover repaints on its own.
 pub fn init(cx: &mut App) {
     if !cx.has_global::<gpui_kit::component::Theme>() {
         guiraffe_core::init(cx);
     }
     document::register(cx);
-    if !gpui_kit::GPUI_FAST {
-        Root::register_plugin(cx, |_, _| ChartOverlayLayer::default());
-    }
-}
-
-#[derive(Default)]
-struct ChartOverlayLayer {
-    overlays: Vec<WeakEntity<Overlay>>,
-}
-
-impl RootPlugin for ChartOverlayLayer {}
-
-impl Render for ChartOverlayLayer {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        self.overlays.retain(|overlay| overlay.upgrade().is_some());
-        div().absolute().size_full().children(
-            self.overlays
-                .iter()
-                .filter_map(WeakEntity::upgrade)
-                .map(|overlay| overlay.cached(StyleRefinement::default().absolute().size_full())),
-        )
-    }
 }
 
 /// Owns persistent chart settings and a child entity for transient pointer state.
@@ -236,7 +213,6 @@ pub struct ChartView {
     table: Option<usize>,
     preparing: Option<SceneRequest>,
     window_overlay: bool,
-    overlay_mount_checked: bool,
 }
 
 impl EventEmitter<ChartEvent> for ChartView {}
@@ -269,7 +245,6 @@ impl ChartView {
                 table: None,
                 preparing: None,
                 window_overlay: false,
-                overlay_mount_checked: false,
             }
         })
     }
@@ -494,32 +469,7 @@ fn table_row(values: [String; 4], row: usize) -> impl IntoElement {
 }
 
 impl Render for ChartView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if !gpui_kit::GPUI_FAST && !self.overlay_mount_checked {
-            self.overlay_mount_checked = true;
-            if let Some(root) = window.root::<Root>().flatten() {
-                let chart = cx.weak_entity();
-                cx.defer(move |cx| {
-                    let Some(layer) = root.read(cx).plugin::<ChartOverlayLayer>() else {
-                        return;
-                    };
-                    let Ok(overlay) = chart.update(cx, |chart, cx| {
-                        chart.window_overlay = true;
-                        chart
-                            .overlay
-                            .update(cx, |overlay, _| overlay.in_window_layer = true);
-                        cx.notify();
-                        chart.overlay.downgrade()
-                    }) else {
-                        return;
-                    };
-                    layer.update(cx, |layer, cx| {
-                        layer.overlays.push(overlay);
-                        cx.notify();
-                    });
-                });
-            }
-        }
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = GuiraffeTheme::global(cx).clone();
         let surfaces = theme.surfaces();
         let palette = paint::categorical_palette(&theme);

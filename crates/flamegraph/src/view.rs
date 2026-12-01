@@ -729,12 +729,8 @@ impl Render for FlameGraph {
     }
 }
 
-/// Install a root overlay so hover can repaint independently on upstream GPUI.
-pub fn init(cx: &mut App) {
-    if !gpui_kit::GPUI_FAST {
-        Root::register_plugin(cx, |_, _| TooltipLayer::default());
-    }
-}
+/// Kept for callers; gpui-fast repaints the chart-local tooltip on its own, so there is nothing to install.
+pub fn init(_cx: &mut App) {}
 
 #[derive(Default)]
 struct TooltipLayer(Vec<WeakEntity<Tooltip>>);

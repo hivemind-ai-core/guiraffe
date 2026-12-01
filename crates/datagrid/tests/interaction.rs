@@ -1,6 +1,6 @@
 #![allow(clippy::single_range_in_vec_init, clippy::let_and_return)]
 //! GPUI interaction tests: scrolling, selection, keyboard, resize, sort, edit, focus policy,
-//! accessibility and render isolation. Run on both backends (`--features gpui-fast`).
+//! accessibility and render isolation.
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
@@ -633,16 +633,12 @@ fn render_isolation(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     let after = renders(vcx);
     let changed: Vec<usize> = (0..4).filter(|&i| after[i] != before[i]).collect();
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(changed, [1], "selecting row 1 re-rendered rows {changed:?}");
-        assert_eq!(host.get(), host_before, "selection re-rendered the host");
-    } else {
-        assert!(changed.contains(&1));
-    }
+    assert_eq!(changed, [1], "selecting row 1 re-rendered rows {changed:?}");
+    assert_eq!(host.get(), host_before, "selection re-rendered the host");
 
     // An edited cell (data change signalled by row range) re-renders only that row.
     // (Committing through the editor also moves keyboard focus, and a focus change makes
-    // GPUI refresh the whole window on both backends.)
+    // GPUI refresh the whole window.)
     let before = renders(vcx);
     let host_before = host.get();
     let grid_before = grid.stats().grid_renders;
@@ -652,17 +648,13 @@ fn render_isolation(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     let after = renders(vcx);
     let changed: Vec<usize> = (0..4).filter(|&i| after[i] != before[i]).collect();
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(changed, [3], "edit re-rendered rows {changed:?}");
-        assert_eq!(host.get(), host_before, "edit re-rendered the host");
-        assert_eq!(
-            grid.stats().grid_renders,
-            grid_before,
-            "edit re-rendered the grid shell"
-        );
-    } else {
-        assert!(changed.contains(&3));
-    }
+    assert_eq!(changed, [3], "edit re-rendered rows {changed:?}");
+    assert_eq!(host.get(), host_before, "edit re-rendered the host");
+    assert_eq!(
+        grid.stats().grid_renders,
+        grid_before,
+        "edit re-rendered the grid shell"
+    );
     vcx.update(|w, _| assert!(w.try_find_by_label("Erin").is_some()));
 }
 
@@ -682,9 +674,7 @@ fn scrolling_is_o_viewport_and_never_renders_the_host(cx: &mut TestAppContext) {
         // by the 1M rows.
         assert!(after.row_renders - before.row_renders <= pool);
         assert!(after.visible_cells <= 10);
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(host.get(), host_before, "scrolling re-rendered the host");
-        }
+        assert_eq!(host.get(), host_before, "scrolling re-rendered the host");
     }
     // No-op scroll does nothing.
     let before = grid.stats();

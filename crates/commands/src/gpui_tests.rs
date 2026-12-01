@@ -461,13 +461,11 @@ fn noop_registry_writes_do_not_invalidate_consumers_on_unrelated_frames(cx: &mut
     });
     vcx.update(|window, cx| window.simulate_next_frame(cx));
     vcx.run_until_parked();
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            renders.get(),
-            before,
-            "no write leaked to registry consumers"
-        );
-    }
+    assert_eq!(
+        renders.get(),
+        before,
+        "no write leaked to registry consumers"
+    );
     vcx.update(|_, cx| {
         assert!(
             commands

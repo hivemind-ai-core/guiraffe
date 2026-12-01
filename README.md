@@ -4,9 +4,9 @@ Rich, fast desktop applications in Rust: the components and conveniences you wou
 React, without shipping a browser.
 
 <p>
-<img src="crates/showcase/tests/snapshots/upstream/recipe-dashboard/dark.png" width="32%" alt="Dashboard built with GUIraffe">
-<img src="crates/showcase/tests/snapshots/upstream/node-graph/dark.png" width="32%" alt="Node graph editor">
-<img src="crates/showcase/tests/snapshots/upstream/flame-graph/dark.png" width="32%" alt="Flame graph">
+<img src="crates/showcase/tests/snapshots/recipe-dashboard/dark.png" width="32%" alt="Dashboard built with GUIraffe">
+<img src="crates/showcase/tests/snapshots/node-graph/dark.png" width="32%" alt="Node graph editor">
+<img src="crates/showcase/tests/snapshots/flame-graph/dark.png" width="32%" alt="Flame graph">
 </p>
 
 > **Status: pre-1.0.** Developed and tested on Linux. macOS and Windows are untested, the crates
@@ -64,7 +64,7 @@ Try the examples:
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
   --rev 716d957e4cdd3c950099800dcee5d4210508117e \
-  --debug --features gpui-fast getting-started-examples --examples
+  --debug getting-started-examples --examples
 00_quickstart
 ```
 
@@ -73,12 +73,12 @@ See every component, or the components working together as an app:
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
   --rev 716d957e4cdd3c950099800dcee5d4210508117e \
-  --features gpui-fast guiraffe-showcase
+  guiraffe-showcase
 guiraffe-showcase
 
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
   --rev 716d957e4cdd3c950099800dcee5d4210508117e \
-  --features gpui-fast guiraffe-gallery
+  guiraffe-gallery
 guiraffe-gallery
 ```
 

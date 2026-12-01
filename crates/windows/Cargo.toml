@@ -21,5 +21,3 @@ tempfile = "3"
 gpui-kit = { workspace = true, features = ["test-support"] }
 guiraffe-test = { workspace = true, features = ["snapshot"] }
 
-[features]
-gpui-fast = ["gpui-kit/gpui-fast", "guiraffe-motion/gpui-fast"]

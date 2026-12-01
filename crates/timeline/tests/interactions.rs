@@ -577,9 +577,7 @@ fn editing_apis_invalidate_only_the_editor(cx: &mut TestAppContext) {
             vcx.update(|_, cx| view.read(cx).channels()[1].keys()[0]),
             0.7
         );
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(renders.get(), before, "dope API keeps shell");
-        }
+        assert_eq!(renders.get(), before, "dope API keeps shell");
     }
     {
         let (view, renders, vcx) = mount(cx, curves);
@@ -592,9 +590,7 @@ fn editing_apis_invalidate_only_the_editor(cx: &mut TestAppContext) {
         });
         vcx.run_until_parked();
         assert_eq!(vcx.update(|_, cx| view.read(cx).curve().keys().len()), 3);
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(renders.get(), before, "curve API keeps shell");
-        }
+        assert_eq!(renders.get(), before, "curve API keeps shell");
     }
     {
         let (view, renders, vcx) = mount(cx, |cx| BarCurveView::new(BarCurve::new(32, 0., 1.), cx));
@@ -603,9 +599,7 @@ fn editing_apis_invalidate_only_the_editor(cx: &mut TestAppContext) {
         vcx.update(|_, cx| view.update(cx, |v, cx| v.draw_to(4., 0.8, cx)));
         vcx.run_until_parked();
         assert_eq!(vcx.update(|_, cx| view.read(cx).model().values()[4]), 0.8);
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(renders.get(), before, "bar API keeps shell");
-        }
+        assert_eq!(renders.get(), before, "bar API keeps shell");
     }
 }
 

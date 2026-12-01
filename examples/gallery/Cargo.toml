@@ -29,9 +29,5 @@ gpui-kit = { workspace = true, features = ["test-support"] }
 guiraffe-test = { workspace = true, features = ["snapshot", "render"] }
 
 [features]
-# Run with `cargo run -p guiraffe-gallery --features gpui-fast` (recommended backend for apps,
-# docs/architecture.md). Not a default: inside the library workspace a default backend feature would be
-# unified into every crate's build and silently disable upstream-backend testing.
-gpui-fast = ["gpui-kit/gpui-fast", "guiraffe-devtools?/gpui-fast"]
 # Developer overlay and its profiler dependencies are absent from normal builds.
 devtools = ["dep:guiraffe-devtools"]

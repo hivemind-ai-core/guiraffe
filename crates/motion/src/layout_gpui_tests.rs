@@ -1,4 +1,4 @@
-//! GPUI tests for layout animation, on both backends.
+//! GPUI tests for layout animation.
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 

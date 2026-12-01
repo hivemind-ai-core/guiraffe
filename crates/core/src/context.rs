@@ -9,8 +9,7 @@
 //! around it, so no provider is on the stack then. The context is therefore also handed to the
 //! backend as one word ([`gpui_kit::InheritedState`]): it captures the word where each view is
 //! laid out, pushes it back while the view is built again there, and lays a retained view out
-//! afresh when the context around it changed. Upstream GPUI renders a view inside its
-//! ancestors, so it never needs the word.
+//! afresh when the context around it changed.
 
 use std::cell::{Cell, RefCell};
 

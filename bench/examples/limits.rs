@@ -216,11 +216,7 @@ fn main() -> Result<()> {
             || "unknown".into(),
             |result| String::from_utf8_lossy(&result.stdout).trim().to_owned(),
         );
-    let backend = if cfg!(feature = "gpui-fast") {
-        "gpui-fast"
-    } else {
-        "upstream"
-    };
+    let backend = "gpui-fast";
     let directory = args
         .output
         .parent()

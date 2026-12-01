@@ -2737,14 +2737,11 @@ mod tests {
             Some(49)
         );
         assert!(events.borrow().contains(&TreeEvent::Selected(1)));
-        // Upstream GPUI marks the ancestor path dirty for descendant updates.
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(
-                renders.get(),
-                initial,
-                "expand and navigation invalidated host"
-            );
-        }
+        assert_eq!(
+            renders.get(),
+            initial,
+            "expand and navigation invalidated host"
+        );
         let before = view.read_with(window, |view, _| view.scroll);
         let position = point(px(15.), px(120.));
         window.simulate_mouse_move(position, None, Modifiers::default());
@@ -2759,9 +2756,7 @@ mod tests {
         });
         window.run_until_parked();
         assert!(view.read_with(window, |view, _| view.scroll) < before);
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(renders.get(), initial, "scroll invalidated host");
-        }
+        assert_eq!(renders.get(), initial, "scroll invalidated host");
         window.simulate_keystrokes("home down enter");
         window.run_until_parked();
         let input = view

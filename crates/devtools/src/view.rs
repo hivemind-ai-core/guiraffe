@@ -17,8 +17,8 @@ use std::{
 };
 
 /// How often an open, unpaused panel refreshes itself (profiler numbers, highlight fades).
-/// The panel never polls every frame: on upstream GPUI any refresh redraws the whole
-/// window, so per-frame polling would itself become the dominant measured work.
+/// The panel never polls every frame: per-frame polling would itself become the dominant
+/// measured work.
 pub const SAMPLE_INTERVAL: Duration = Duration::from_millis(250);
 
 /// Events shown per history page.
@@ -571,11 +571,7 @@ impl Render for DevtoolsPanel {
                 ms(frame.map(|f| f.paint))
             ))
             .child("Draw work (CPU), includes tools; excludes vsync / GPU presentation")
-            .child(if gpui_kit::GPUI_FAST {
-                "Sampled every 250 ms and on events"
-            } else {
-                "Upstream GPUI: each refresh redraws the window; samples include tools refreshes"
-            });
+            .child("Sampled every 250 ms and on events");
         for (label, count) in ["≤4", "≤8", "≤16", "≤33", "≤50", ">50"]
             .into_iter()
             .zip(self.frames.histogram())

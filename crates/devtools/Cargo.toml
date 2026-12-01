@@ -11,7 +11,6 @@ workspace = true
 [features]
 default = []
 devtools = ["dep:gpui-kit", "gpui-kit/profiler", "dep:guiraffe-core", "dep:guiraffe-state", "dep:guiraffe-motion", "dep:serde_json"]
-gpui-fast = ["gpui-kit?/gpui-fast"]
 
 [dependencies]
 gpui-kit = { workspace = true, optional = true }

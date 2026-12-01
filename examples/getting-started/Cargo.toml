@@ -22,7 +22,6 @@ guiraffe-state.workspace = true
 guiraffe-ui.workspace = true
 
 [features]
-gpui-fast = ["gpui-kit/gpui-fast", "guiraffe-devtools?/gpui-fast"]
 # Developer tools in example 6: `--features devtools`.
 devtools = ["dep:guiraffe-devtools"]
 

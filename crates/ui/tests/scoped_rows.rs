@@ -241,15 +241,13 @@ fn a_layout_neutral_event_does_not_write_the_host(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert_eq!(h.slot_value("enabled"), Some(Value::Bool(true)));
     let after = vcx.update(|_, cx| ui.read(cx).host_renders());
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(after, before, "real host render count");
-    }
+    assert_eq!(after, before, "real host render count");
     vcx.update(|_, cx| h.dispatch_input_for_test(event, slot, Payload::Bool(true), cx));
     vcx.run_until_parked();
     assert_eq!(
         vcx.update(|_, cx| ui.read(cx).host_renders()),
         after,
-        "no-op event leaves host retained on both backends"
+        "no-op event leaves host retained"
     );
 }
 

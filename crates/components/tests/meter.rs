@@ -212,7 +212,7 @@ fn a_filling_meter_follows_its_container_without_parent_renders(cx: &mut TestApp
     vcx.run_until_parked();
     assert_eq!(bars(vcx), 210., "the bar fills the resized container");
     // Filling adds no parent renders: feeding costs the parent what a fixed meter's does
-    // (none on gpui-fast; upstream re-renders ancestors of any notified view).
+    // (none).
     let parent_renders = |vcx: &mut gpui_kit::VisualTestContext, host: &Entity<Resizable>| {
         let renders = vcx.update(|_, cx| host.read(cx).renders.clone());
         let before = *renders.borrow();

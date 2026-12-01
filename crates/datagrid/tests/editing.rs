@@ -1,7 +1,7 @@
 #![allow(clippy::single_range_in_vec_init)]
 //! Record editing driven by real keystrokes and pointer events: type-to-edit, commit-and-move,
 //! Esc, range extension (keys and drag autoscroll), paste tiling with rejections, cut, delete
-//! and undo/redo. Run on both backends (`--features gpui-fast`).
+//! and undo/redo.
 
 use std::{
     cell::RefCell,

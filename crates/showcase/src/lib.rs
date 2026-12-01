@@ -1,7 +1,6 @@
 //! GUIraffe showcase: every component, live, searchable, in light and dark.
 //!
-//! Run with `cargo run -p guiraffe-showcase` (add `--features gpui-fast` for the recommended
-//! backend). `tests/coverage.rs` keeps the catalog complete.
+//! Run with `cargo run -p guiraffe-showcase`. `tests/coverage.rs` keeps the catalog complete.
 
 pub mod catalog;
 pub mod demos;

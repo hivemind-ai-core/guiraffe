@@ -128,16 +128,11 @@ fn indicator_animation_does_not_rerender_the_host(cx: &mut TestAppContext) {
     let before = renders.get();
     vcx.update(|_, cx| control.update(cx, |c, cx| c.select(2, cx)));
     frames(vcx, 30);
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            renders.get(),
-            before,
-            "spring animation re-renders only the control"
-        );
-    } else {
-        // Upstream GPUI re-renders ancestors on child notify; recorded, not hidden.
-        assert!(renders.get() >= before);
-    }
+    assert_eq!(
+        renders.get(),
+        before,
+        "spring animation re-renders only the control"
+    );
 }
 
 #[gpui_kit::test]
@@ -294,14 +289,10 @@ fn loader_animation_does_not_rerender_its_host(cx: &mut TestAppContext) {
     let before = vcx.update(|_, cx| scene.read(cx).renders.get());
     frames(vcx, 6);
     let after = vcx.update(|_, cx| scene.read(cx).renders.get());
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            after, before,
-            "only the loader re-renders while it animates"
-        );
-    } else {
-        assert!(after >= before, "upstream re-renders ancestors (recorded)");
-    }
+    assert_eq!(
+        after, before,
+        "only the loader re-renders while it animates"
+    );
 }
 
 #[gpui_kit::test]
@@ -538,14 +529,10 @@ fn burger_click_toggles_and_animates(cx: &mut TestAppContext) {
     let before = vcx.update(|_, cx| scene.read(cx).renders.get());
     frames(vcx, 8);
     let after = vcx.update(|_, cx| scene.read(cx).renders.get());
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            after, before,
-            "the scene never re-renders for the animation"
-        );
-    } else {
-        assert!(after >= before, "upstream re-renders ancestors (recorded)");
-    }
+    assert_eq!(
+        after, before,
+        "the scene never re-renders for the animation"
+    );
 }
 
 #[gpui_kit::test]
@@ -689,9 +676,5 @@ fn copy_button_disabled_copies_nothing_and_rerenders_only_itself(cx: &mut TestAp
     vcx.update(|_, cx| copy.update(cx, |b, cx| b.set_disabled(false, cx)));
     vcx.run_until_parked();
     let after = vcx.update(|_, cx| scene.read(cx).renders.get());
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(after, before, "only the button re-renders");
-    } else {
-        assert!(after >= before, "upstream re-renders ancestors (recorded)");
-    }
+    assert_eq!(after, before, "only the button re-renders");
 }

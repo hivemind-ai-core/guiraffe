@@ -104,9 +104,7 @@ fn a_publish_repaints_the_trace_alone(cx: &mut TestAppContext) {
         vcx.update(|_, cx| scope.read(cx).trace_renders()),
     );
     assert_eq!(after.1 - before.1, 4, "the trace repaints once per publish");
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(after.0, before.0, "the host never renders");
-    }
+    assert_eq!(after.0, before.0, "the host never renders");
     // The columns follow the buffer: a 0.8 sine fills ±0.8.
     let (lo, hi) = vcx
         .update(|_, cx| {
@@ -369,9 +367,7 @@ fn smoothing_keeps_falling_after_the_host_stops_publishing(cx: &mut TestAppConte
         later < loud - 10.0 && later > -90.0,
         "released on its own frames: {loud} -> {later}"
     );
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(*renders.borrow(), host_before, "the host never renders");
-    }
+    assert_eq!(*renders.borrow(), host_before, "the host never renders");
 }
 
 fn snapshot(name: &str, build: impl Fn(&mut gpui_kit::App) -> Vec<AnyView> + Copy + 'static) {
