@@ -1,6 +1,6 @@
 //! Step 4: a virtualised data grid with sorting and filtering.
 //!
-//! `cargo run -p getting-started-examples --example 04_datagrid --features gpui-fast`
+//! `cargo run -p getting-started-examples --example 04_datagrid`
 
 use std::{fmt::Write as _, sync::Arc};
 

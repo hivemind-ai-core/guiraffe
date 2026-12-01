@@ -175,11 +175,7 @@ fn mounted_frame_allocations_do_not_grow_with_source_size() -> anyhow::Result<()
     use guiraffe_bench::suites::{
         code_frame_10m, code_frame_100k, datagrid_frame_10k, datagrid_frame_10m,
     };
-    let (grid_allocations, grid_bytes) = if gpui_kit::GPUI_FAST {
-        (1_900, 420 * 1024)
-    } else {
-        (1_050, 440 * 1024)
-    };
+    let (grid_allocations, grid_bytes) = (1_900, 420 * 1024);
     for (name, small, large, allocation_budget, byte_budget) in [
         (
             "datagrid",
@@ -599,11 +595,7 @@ fn warmed_chart_replays_cached_ink(cx: &mut gpui_kit::TestAppContext) {
         eprintln!("cached chart frame: {counts:?}");
         // GPUI duplicates the vertex buffers during cached scene replay.
         // Bound the full draw until the backend shares those buffers.
-        let (allocations, bytes) = if gpui_kit::GPUI_FAST {
-            (80, 24 * 1024)
-        } else {
-            (100, 96 * 1024)
-        };
+        let (allocations, bytes) = (80, 24 * 1024);
         assert!(counts.allocations <= allocations, "{counts:?}");
         assert!(counts.bytes <= bytes, "{counts:?}");
         assert_eq!(chart.read(cx).canvas_paint_count(), paints);
@@ -1332,30 +1324,25 @@ fn meters_fed_every_frame_never_render_their_parent_and_cost_a_fixed_amount_each
     let (small, small_parent) = meter_frames(16, false)?;
     let (large, large_parent) = meter_frames(32, false)?;
     eprintln!("meters: 16 {small:?}, 32 {large:?}");
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            (small_parent, large_parent),
-            (0, 0),
-            "the meters' parent never renders"
-        );
-        assert_eq!(
-            (small[0].allocations, large[0].allocations),
-            (0, 0),
-            "an idle frame allocates nothing"
-        );
-        assert!(
-            close(small[1].allocations, small[2].allocations),
-            "stable frame to frame"
-        );
-        assert!(close(large[1].allocations, large[2].allocations));
-        // The per-view re-render cost of gpui-fast (KNOWN_ISSUES): the same for every meter.
-        // Each extra meter adds the same per-view cost (about 60 today).
-        let per_meter = (large[1].allocations - small[1].allocations) / 16;
-        assert!(per_meter <= 64, "{per_meter} allocations per fed meter");
-    } else {
-        // Upstream redraws the window every frame (KNOWN_ISSUES); fed frames stay stable.
-        assert!(close(large[1].allocations, large[2].allocations));
-    }
+    assert_eq!(
+        (small_parent, large_parent),
+        (0, 0),
+        "the meters' parent never renders"
+    );
+    assert_eq!(
+        (small[0].allocations, large[0].allocations),
+        (0, 0),
+        "an idle frame allocates nothing"
+    );
+    assert!(
+        close(small[1].allocations, small[2].allocations),
+        "stable frame to frame"
+    );
+    assert!(close(large[1].allocations, large[2].allocations));
+    // The per-view re-render cost of gpui-fast (KNOWN_ISSUES): the same for every meter.
+    // Each extra meter adds the same per-view cost (about 60 today).
+    let per_meter = (large[1].allocations - small[1].allocations) / 16;
+    assert!(per_meter <= 64, "{per_meter} allocations per fed meter");
     Ok(())
 }
 
@@ -1364,28 +1351,24 @@ fn a_meter_bank_costs_one_view_whatever_its_size() -> anyhow::Result<()> {
     let (small, small_parent) = meter_frames(16, true)?;
     let (large, large_parent) = meter_frames(128, true)?;
     eprintln!("meter bank: 16 {small:?}, 128 {large:?}");
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            (small_parent, large_parent),
-            (0, 0),
-            "the bank's parent never renders"
-        );
-        assert_eq!(
-            (small[0].allocations, large[0].allocations),
-            (0, 0),
-            "an idle frame allocates nothing"
-        );
-        assert!(
-            close(large[1].allocations, large[2].allocations),
-            "stable frame to frame"
-        );
-        assert!(
-            close(large[1].allocations, small[1].allocations),
-            "independent of the meter count"
-        );
-    } else {
-        assert!(close(large[1].allocations, large[2].allocations));
-    }
+    assert_eq!(
+        (small_parent, large_parent),
+        (0, 0),
+        "the bank's parent never renders"
+    );
+    assert_eq!(
+        (small[0].allocations, large[0].allocations),
+        (0, 0),
+        "an idle frame allocates nothing"
+    );
+    assert!(
+        close(large[1].allocations, large[2].allocations),
+        "stable frame to frame"
+    );
+    assert!(
+        close(large[1].allocations, small[1].allocations),
+        "independent of the meter count"
+    );
     Ok(())
 }
 
@@ -1397,11 +1380,9 @@ fn a_meter_banks_scale_never_renders_and_costs_a_fixed_amount() -> anyhow::Resul
         let (scaled, parent) = meter_frames_with(n, true, true)?;
         eprintln!("meter bank {n}: plain {plain:?}, with scale {scaled:?}");
         assert!(close(scaled[1].allocations, scaled[2].allocations));
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(parent, 0, "the bank's parent never renders");
-            assert_eq!(scaled[0].allocations, 0, "an idle frame allocates nothing");
-            extra.push(scaled[1].allocations.saturating_sub(plain[1].allocations));
-        }
+        assert_eq!(parent, 0, "the bank's parent never renders");
+        assert_eq!(scaled[0].allocations, 0, "an idle frame allocates nothing");
+        extra.push(scaled[1].allocations.saturating_sub(plain[1].allocations));
     }
     if let [small, large] = extra[..] {
         // The scale view is replayed, not rendered (meter_cells checks its render count);
@@ -1539,20 +1520,16 @@ fn meter_bank_cells_in_many_hosts_cost_one_view_and_never_render_the_hosts() -> 
         eprintln!(
             "meter bank cells: {n} in {hosts} hosts {cells:?}, side by side {side_by_side:?}"
         );
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(renders, 0, "neither the hosts nor their parent render");
-            assert_eq!(cells[0].allocations, 0, "an idle frame allocates nothing");
-            assert!(
-                close(cells[1].allocations, cells[2].allocations),
-                "stable frame to frame"
-            );
-            assert!(
-                close(cells[1].allocations, side_by_side[1].allocations),
-                "placed cells cost what a side-by-side bank does: one view's repaint"
-            );
-        } else {
-            assert!(close(cells[1].allocations, cells[2].allocations));
-        }
+        assert_eq!(renders, 0, "neither the hosts nor their parent render");
+        assert_eq!(cells[0].allocations, 0, "an idle frame allocates nothing");
+        assert!(
+            close(cells[1].allocations, cells[2].allocations),
+            "stable frame to frame"
+        );
+        assert!(
+            close(cells[1].allocations, side_by_side[1].allocations),
+            "placed cells cost what a side-by-side bank does: one view's repaint"
+        );
     }
     Ok(())
 }
@@ -1675,31 +1652,29 @@ fn step_grid_playhead_and_toggles_cost_a_fixed_amount_without_a_parent_render() 
     eprintln!(
         "step grid: 4x16 idle {small_idle} playhead {small_head} toggle {small_edit}; 64x64 idle {large_idle} playhead {large_head} toggle {large_edit}"
     );
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            (small_parent, large_parent),
-            (0, 0),
-            "the grid's parent never renders"
-        );
-        // A frame-level jitter of a few; the playhead's own work is the same at any size.
-        assert!(
-            small_head.abs_diff(large_head) <= 4,
-            "the playhead costs the same at any grid size"
-        );
-        assert!(large_head <= 96, "{large_head}");
-        // 4,096 cells against 64: one-pass paint allocates per frame, not per cell. GPUI's own
-        // buffers grow a little with the scene (about 70 here), far below one per added cell.
-        assert_eq!(
-            (small_idle, large_idle),
-            (0, 0),
-            "an unchanged repaint allocates nothing"
-        );
-        let added_cells = 64 * 64 - 4 * 16;
-        assert!(
-            large_edit.saturating_sub(small_edit) * 16 < added_cells,
-            "a toggle costs {small_edit} at 64 cells and {large_edit} at 4,096"
-        );
-    }
+    assert_eq!(
+        (small_parent, large_parent),
+        (0, 0),
+        "the grid's parent never renders"
+    );
+    // A frame-level jitter of a few; the playhead's own work is the same at any size.
+    assert!(
+        small_head.abs_diff(large_head) <= 4,
+        "the playhead costs the same at any grid size"
+    );
+    assert!(large_head <= 96, "{large_head}");
+    // 4,096 cells against 64: one-pass paint allocates per frame, not per cell. GPUI's own
+    // buffers grow a little with the scene (about 70 here), far below one per added cell.
+    assert_eq!(
+        (small_idle, large_idle),
+        (0, 0),
+        "an unchanged repaint allocates nothing"
+    );
+    let added_cells = 64 * 64 - 4 * 16;
+    assert!(
+        large_edit.saturating_sub(small_edit) * 16 < added_cells,
+        "a toggle costs {small_edit} at 64 cells and {large_edit} at 4,096"
+    );
     Ok(())
 }
 
@@ -1758,12 +1733,10 @@ fn tabs_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
     let (r, counts) = count_allocations(|| frame(&mut app))?;
     r?;
     eprintln!("tabs unchanged repaint {counts:?}");
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            counts.allocations, 0,
-            "an unchanged repaint allocates nothing"
-        );
-    }
+    assert_eq!(
+        counts.allocations, 0,
+        "an unchanged repaint allocates nothing"
+    );
     Ok(())
 }
 
@@ -1818,12 +1791,10 @@ fn menu_sections_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
     let (r, counts) = count_allocations(|| frame(&mut app))?;
     r?;
     eprintln!("menu sections unchanged repaint {counts:?}");
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            counts.allocations, 0,
-            "an unchanged repaint allocates nothing"
-        );
-    }
+    assert_eq!(
+        counts.allocations, 0,
+        "an unchanged repaint allocates nothing"
+    );
     Ok(())
 }
 
@@ -2157,42 +2128,35 @@ fn a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs() -> anyhow::Result<()> 
     eprintln!(
         "signal frames: meter {meter:?}, scope 512 {small:?}, scope 4096 {large:?}, spectrum 2049 {spectrum:?}, wavetable 256x2048 {table:?}"
     );
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            (small_parent, large_parent, spectrum_parent, table_parent),
-            (0, 0, 0, 0),
-            "the parent never renders"
-        );
-        assert_eq!(
-            (small[0].allocations, large[0].allocations),
-            (0, 0),
-            "an idle scope frame allocates nothing"
-        );
-        assert!(close(large[1].allocations, large[2].allocations));
+    assert_eq!(
+        (small_parent, large_parent, spectrum_parent, table_parent),
+        (0, 0, 0, 0),
+        "the parent never renders"
+    );
+    assert_eq!(
+        (small[0].allocations, large[0].allocations),
+        (0, 0),
+        "an idle scope frame allocates nothing"
+    );
+    assert!(close(large[1].allocations, large[2].allocations));
+    assert!(
+        close(small[1].allocations, large[1].allocations),
+        "the window size costs no allocation"
+    );
+    // The per-view re-render cost of gpui-fast (KNOWN_ISSUES), and nothing per sample or
+    // per bin: within a fed meter's frame.
+    // A wavetable repaint walks cached columns: nothing per wavetable frame or sample.
+    for (name, fed) in [
+        ("scope", large[1]),
+        ("spectrum", spectrum[1]),
+        ("wavetable", table[1]),
+    ] {
         assert!(
-            close(small[1].allocations, large[1].allocations),
-            "the window size costs no allocation"
+            fed.allocations <= meter[1].allocations + 2,
+            "{name}: {} allocations, a meter {}",
+            fed.allocations,
+            meter[1].allocations
         );
-        // The per-view re-render cost of gpui-fast (KNOWN_ISSUES), and nothing per sample or
-        // per bin: within a fed meter's frame.
-        // A wavetable repaint walks cached columns: nothing per wavetable frame or sample.
-        for (name, fed) in [
-            ("scope", large[1]),
-            ("spectrum", spectrum[1]),
-            ("wavetable", table[1]),
-        ] {
-            assert!(
-                fed.allocations <= meter[1].allocations + 2,
-                "{name}: {} allocations, a meter {}",
-                fed.allocations,
-                meter[1].allocations
-            );
-        }
-    } else {
-        // Upstream redraws the window every frame (KNOWN_ISSUES); fed frames stay stable.
-        assert!(close(large[1].allocations, large[2].allocations));
-        assert!(close(spectrum[1].allocations, spectrum[2].allocations));
-        assert!(close(table[1].allocations, table[2].allocations));
     }
     Ok(())
 }

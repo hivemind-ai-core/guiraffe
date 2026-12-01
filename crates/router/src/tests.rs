@@ -226,9 +226,7 @@ fn navigation_history_and_selection(cx: &mut TestAppContext) {
         )
     });
     vcx.run_until_parked();
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(renders.get(), notified);
-    }
+    assert_eq!(renders.get(), notified);
     assert_eq!(
         vcx.update(|_, cx| router.navigate(
             AppRoute::Project {

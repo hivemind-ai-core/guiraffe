@@ -73,15 +73,11 @@ fn peak_storage_is_given_back(cx: &mut gpui_kit::TestAppContext, peaks: &[usize]
 
 #[gpui_kit::test]
 fn frame_storage_shrinks_back_after_10k_rows(cx: &mut gpui_kit::TestAppContext) {
-    if gpui_kit::GPUI_FAST {
-        peak_storage_is_given_back(cx, &[10_000]);
-    }
+    peak_storage_is_given_back(cx, &[10_000]);
 }
 
 #[gpui_kit::test]
 #[ignore = "100k keyed rows, run with --ignored --nocapture"]
 fn frame_storage_shrinks_back_after_100k_rows(cx: &mut gpui_kit::TestAppContext) {
-    if gpui_kit::GPUI_FAST {
-        peak_storage_is_given_back(cx, &[10_000, 100_000]);
-    }
+    peak_storage_is_given_back(cx, &[10_000, 100_000]);
 }

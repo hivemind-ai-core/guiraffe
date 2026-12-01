@@ -416,16 +416,6 @@ fn traversing_history_evicts_distant_text_and_restores_rows(cx: &mut TestAppCont
     });
 }
 
-// gpui-fast exposes its scroll-layer test switch; upstream has no scroll layers.
-// An inherent method wins over this fallback on the fast backend.
-#[allow(
-    dead_code,
-    reason = "fallback is unused when the fast backend provides an inherent method"
-)]
-trait ScrollLayersFallback {
-    fn set_scroll_layers(&mut self, _enabled: bool) {}
-}
-impl ScrollLayersFallback for Window {}
 #[gpui_kit::test]
 fn streaming_retains_parent_and_previous_messages_without_composited_layers(
     cx: &mut TestAppContext,
@@ -487,17 +477,15 @@ fn stream_render_counts(cx: &mut TestAppContext, composited_layers: bool) {
         cx.run_until_parked();
     }
     assert!(active.get() > before.2, "active row must render");
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(parent.get(), before.0, "chat parent retained");
-        assert_eq!(composer.get(), before.3, "composer retained");
-        if !composited_layers {
-            assert_eq!(previous.get(), before.1, "earlier message retained");
-        } else {
-            assert!(
-                previous.get() - before.1 <= 12,
-                "bounded visible-row repaint"
-            );
-        }
+    assert_eq!(parent.get(), before.0, "chat parent retained");
+    assert_eq!(composer.get(), before.3, "composer retained");
+    if !composited_layers {
+        assert_eq!(previous.get(), before.1, "earlier message retained");
+    } else {
+        assert!(
+            previous.get() - before.1 <= 12,
+            "bounded visible-row repaint"
+        );
     }
     cx.update(|cx| {
         assert_eq!(

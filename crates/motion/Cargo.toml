@@ -16,6 +16,3 @@ guiraffe-core.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
 guiraffe-test = { workspace = true }
 
-[features]
-# Run the suite on the gpui-fast backend (retained rendering).
-gpui-fast = ["gpui-kit/gpui-fast"]

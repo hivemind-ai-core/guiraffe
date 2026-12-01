@@ -9,7 +9,6 @@ workspace = true
 
 [features]
 default = []
-gpui-fast = ["gpui-kit/gpui-fast"]
 instruction-counts = ["dep:iai-callgrind"]
 warm-repaint-probe = []
 

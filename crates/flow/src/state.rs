@@ -676,13 +676,11 @@ mod tests {
             WorldPoint::new(50., 0.)
         );
         assert!(leaf.read_with(cx, |l, _| l.renders) > leaf_before);
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(
-                (parent_count.get(), sibling_count.get()),
-                before,
-                "camera did not write model/host"
-            );
-        }
+        assert_eq!(
+            (parent_count.get(), sibling_count.get()),
+            before,
+            "camera did not write model/host"
+        );
         assert_eq!(state.read_with(cx, |s, _| s.editor.graph().nodes.len()), 1);
     }
     #[gpui_kit::test]

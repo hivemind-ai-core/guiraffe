@@ -18,5 +18,3 @@ guiraffe-ui.workspace = true
 anyhow.workspace = true
 guiraffe-test = { workspace = true, features = ["snapshot"] }
 
-[features]
-gpui-fast = ["gpui-kit/gpui-fast"]

@@ -4,9 +4,6 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
-[features]
-gpui-fast = ["gpui-kit/gpui-fast", "guiraffe-datagrid/gpui-fast"]
-
 [dependencies]
 arc-swap = "1"
 gpui-kit.workspace = true

@@ -91,9 +91,7 @@ fn expanding_list_opens_and_returns_siblings_to_their_original_bounds(cx: &mut T
         .debug_bounds("expanding-trigger-1")
         .expect("settled sibling");
     assert!(expanded.origin.y > in_flight.origin.y);
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(counter.get(), renders);
-    }
+    assert_eq!(counter.get(), renders);
     let first = window
         .debug_bounds("expanding-trigger-0")
         .expect("open trigger");
@@ -163,9 +161,7 @@ fn dial_keeps_anchor_stable_and_closes_on_action_or_outside_press(cx: &mut TestA
     let renders = counter.get();
     frames(window, 45);
     assert_eq!(window.debug_bounds("speed-dial-primary"), Some(primary));
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(counter.get(), renders);
-    }
+    assert_eq!(counter.get(), renders);
     let action = window.debug_bounds("speed-dial-action-0").expect("action");
     window.simulate_click(action.center(), Modifiers::none());
     frames(window, 45);

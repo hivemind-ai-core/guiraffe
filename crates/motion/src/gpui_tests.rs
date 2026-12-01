@@ -130,26 +130,17 @@ fn animation_reaches_target_and_only_the_leaf_rerenders(cx: &mut TestAppContext)
         f.leaf_renders.get() > leaf_after_start + 3,
         "animated over several frames"
     );
-    if gpui_kit::GPUI_FAST {
-        // Retained rendering: only the animating leaf is rebuilt.
-        assert_eq!(
-            f.page_renders.get(),
-            page0,
-            "parent not re-rendered by the animation"
-        );
-        assert_eq!(
-            f.sibling_renders.get(),
-            sib0,
-            "sibling not re-rendered by the animation"
-        );
-    } else {
-        // Upstream GPUI re-renders ancestors (and their uncached children) when a child is
-        // notified. Recorded here so a behaviour change upstream is noticed.
-        assert!(
-            f.page_renders.get() > page0,
-            "upstream re-renders ancestors on child notify"
-        );
-    }
+    // Retained rendering: only the animating leaf is rebuilt.
+    assert_eq!(
+        f.page_renders.get(),
+        page0,
+        "parent not re-rendered by the animation"
+    );
+    assert_eq!(
+        f.sibling_renders.get(),
+        sib0,
+        "sibling not re-rendered by the animation"
+    );
     // At rest: no more frames are requested.
     let settled = f.leaf_renders.get();
     assert_eq!(frame(vcx, 500), 0, "no frame requested at rest");

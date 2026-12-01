@@ -311,13 +311,11 @@ mod isolated_render {
             "every render of the leaf sees both providers: {:?}",
             s.leaf_log.borrow()
         );
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(
-                *s.root_renders.borrow(),
-                roots,
-                "the root never re-renders for the leaf"
-            );
-        }
+        assert_eq!(
+            *s.root_renders.borrow(),
+            roots,
+            "the root never re-renders for the leaf"
+        );
         assert_eq!(StyleContext::current(), StyleContext::default());
     }
 
@@ -339,9 +337,7 @@ mod isolated_render {
             s.middle_log.borrow()
         );
         assert_eq!(last(&s.leaf_log), Some(provided(SurfaceKind::Sunken)));
-        if gpui_kit::GPUI_FAST {
-            assert_eq!(*s.root_renders.borrow(), roots, "isolation holds");
-        }
+        assert_eq!(*s.root_renders.borrow(), roots, "isolation holds");
     }
 
     #[gpui_kit::test]

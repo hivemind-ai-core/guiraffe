@@ -83,13 +83,11 @@ fn hover_and_trace_changes_do_not_rerender_text(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     let after = code.stats();
     assert!(after.overlay_renders > before.overlay_renders);
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            after.text_renders, before.text_renders,
-            "overlay-only update reshaped code"
-        );
-        assert_eq!(root.get(), before_root, "host was invalidated");
-    }
+    assert_eq!(
+        after.text_renders, before.text_renders,
+        "overlay-only update reshaped code"
+    );
+    assert_eq!(root.get(), before_root, "host was invalidated");
     let before = code.stats();
     vcx.update(|_, cx| code.set_hover(Some(Position::new(1, 5)), cx));
     vcx.run_until_parked();
@@ -235,9 +233,7 @@ fn annotation_updates_preserve_source_and_plain_hover_does_not_shape(cx: &mut Te
     });
     vcx.run_until_parked();
     assert!(Arc::ptr_eq(&doc, &code.document()));
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(before.text_renders, code.stats().text_renders);
-    }
+    assert_eq!(before.text_renders, code.stats().text_renders);
 }
 
 #[gpui_kit::test]
@@ -390,10 +386,8 @@ fn cross_view_traces_follow_scroll_and_keep_both_text_layers_retained(cx: &mut T
     });
     vcx.run_until_parked();
     assert!(traces.render_count() > before.2);
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(left.stats().text_renders, before.0.text_renders);
-        assert_eq!(right.stats().text_renders, before.1.text_renders);
-    }
+    assert_eq!(left.stats().text_renders, before.0.text_renders);
+    assert_eq!(right.stats().text_renders, before.1.text_renders);
     let start = left
         .anchor_in_window(Position::new(5, 4))
         .unwrap_or_else(|| panic!("visible anchor"));

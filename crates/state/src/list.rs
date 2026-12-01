@@ -405,7 +405,7 @@ where
     }
 
     /// Give rows a definite height so each row is a cached view: an edit then repaints one
-    /// row on both backends instead of every visible row on upstream GPUI.
+    /// row instead of every visible row.
     pub fn row_height(mut self, height: impl Into<Pixels>) -> Self {
         self.row_height = Some(height.into());
         self

@@ -1,6 +1,6 @@
 //! Step 3: a sign-up form with validation and error states.
 //!
-//! `cargo run -p getting-started-examples --example 03_form --features gpui-fast`
+//! `cargo run -p getting-started-examples --example 03_form`
 //! `cargo test -p getting-started-examples --example 03_form` runs the validation tests.
 
 use gpui_kit::{

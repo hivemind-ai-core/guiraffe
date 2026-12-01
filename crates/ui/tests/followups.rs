@@ -155,10 +155,8 @@ fn splice_retains_keyed_entities_and_unrelated_renders(cx: &mut TestAppContext) 
     assert_eq!(before_b.0, after_b.0);
     assert_eq!(before_c.0, after_c.0);
     assert!(after_b.1 > before_b.1);
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(before_a, after_a, "unchanged first row");
-        assert_eq!(before_c, after_c, "unchanged last row");
-    }
+    assert_eq!(before_a, after_a, "unchanged first row");
+    assert_eq!(before_c, after_c, "unchanged last row");
     let no_op_host = vcx.update(|_, cx| ui.read(cx).host_renders());
     vcx.update(|_, cx| {
         h.patch(
@@ -179,13 +177,11 @@ fn splice_retains_keyed_entities_and_unrelated_renders(cx: &mut TestAppContext) 
         no_op_host,
         "no-op host count on either backend"
     );
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            vcx.update(|_, cx| ui.read(cx).host_renders()),
-            root,
-            "host stayed retained"
-        );
-    }
+    assert_eq!(
+        vcx.update(|_, cx| ui.read(cx).host_renders()),
+        root,
+        "host stayed retained"
+    );
 }
 #[gpui_kit::test]
 fn when_switches_visibility(cx: &mut TestAppContext) {
@@ -432,10 +428,8 @@ fn structural_splices_preserve_identity_and_unmoved_row_views(cx: &mut TestAppCo
     assert!(h.item_metrics(0, "d").is_some());
     assert_eq!(h.item_metrics(0, "a").expect("a").0, a.0);
     assert_eq!(h.item_metrics(0, "c").expect("c").0, c.0);
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(h.item_metrics(0, "a"), Some(a));
-        assert!(h.item_metrics(0, "c").expect("moved row").1 >= c.1);
-    }
+    assert_eq!(h.item_metrics(0, "a"), Some(a));
+    assert!(h.item_metrics(0, "c").expect("moved row").1 >= c.1);
     vcx.update(|_, cx| {
         h.patch(
             |names, out| {

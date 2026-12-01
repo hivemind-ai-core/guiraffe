@@ -137,19 +137,13 @@ fn two_way_binding_round_trips_and_isolates_renders(cx: &mut TestAppContext) {
     // A gesture writes the store through the generated Set event.
     change(vcx, "gain", 42);
     vcx.update(|_, cx| assert_eq!(store.state(cx).gain, 42));
-    // Upstream GPUI re-renders the ancestors of a notified view (architecture.md), so render
-    // isolation is a gpui-fast property; the Store's work is isolated on both.
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(renders("gain"), gain + 1, "the bound control re-rendered");
-        assert_eq!(
-            renders("pan"),
-            pan,
-            "a control bound to another field did not"
-        );
-        assert_eq!(page_renders.get(), page, "the parent did not re-render");
-    } else {
-        assert!(renders("gain") > gain);
-    }
+    assert_eq!(renders("gain"), gain + 1, "the bound control re-rendered");
+    assert_eq!(
+        renders("pan"),
+        pan,
+        "a control bound to another field did not"
+    );
+    assert_eq!(page_renders.get(), page, "the parent did not re-render");
 
     // Validation applies to bound edits.
     change(vcx, "gain", 500);
@@ -159,10 +153,8 @@ fn two_way_binding_round_trips_and_isolates_renders(cx: &mut TestAppContext) {
     vcx.update(|_, cx| store.set(Mixer::pan, 7, cx));
     vcx.run_until_parked();
     vcx.update(|_, cx| assert_eq!(store.state(cx).gain, 100, "no echo"));
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(renders("pan"), pan + 1);
-        assert_eq!(page_renders.get(), page);
-    }
+    assert_eq!(renders("pan"), pan + 1);
+    assert_eq!(page_renders.get(), page);
 
     // A parent re-render passes new unbound props to the bound control.
     LABELS.with(|l| l.borrow_mut().clear());
@@ -422,10 +414,8 @@ fn bound_lists_virtualize_and_edit_one_row(cx: &mut TestAppContext) {
             Some(&Step { velocity: 77_777 })
         );
     });
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(row_renders(), before + 1);
-        assert_eq!(renders.get(), page, "the page never re-renders");
-    }
+    assert_eq!(row_renders(), before + 1);
+    assert_eq!(renders.get(), page, "the page never re-renders");
     assert!(
         ROW_RENDERS.with(|r| r.borrow().contains_key(&77_777)),
         "the edit drew"
@@ -684,26 +674,20 @@ fn derived_values_notify_only_when_the_result_changes(cx: &mut TestAppContext) {
     PARITY.with(|p| p.borrow_mut().clear());
     vcx.update(|_, cx| store.set(Inbox::count, 2, cx));
     vcx.run_until_parked();
-    if gpui_kit::GPUI_FAST {
-        assert!(
-            PARITY.with(|p| p.borrow().is_empty()),
-            "0 -> 2 is still even"
-        );
-    }
+    assert!(
+        PARITY.with(|p| p.borrow().is_empty()),
+        "0 -> 2 is still even"
+    );
     vcx.update(|_, cx| {
         store.set(Inbox::count, 3, cx);
         store.set(Inbox::count, 5, cx);
     });
     vcx.run_until_parked();
-    // Upstream renders bound children with their notified ancestors: render counts are a
-    // gpui-fast property; the values hold on both.
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(
-            PARITY.with(|p| p.borrow().clone()),
-            ["odd"],
-            "coalesced to one render"
-        );
-    }
+    assert_eq!(
+        PARITY.with(|p| p.borrow().clone()),
+        ["odd"],
+        "coalesced to one render"
+    );
     assert_eq!(
         PARITY.with(|p| p.borrow().last().cloned()),
         Some("odd".into())
@@ -734,8 +718,7 @@ fn derived_over_several_lenses_recomputes_on_any_input_only(cx: &mut TestAppCont
     // An unrelated field: no render.
     vcx.update(|_, cx| store.set(Inbox::note, "hi".into(), cx));
     vcx.run_until_parked();
-    let fast = gpui_kit::GPUI_FAST;
-    assert!(!fast || SUMS.with(|p| p.borrow().is_empty()));
+    assert!(SUMS.with(|p| p.borrow().is_empty()));
     // Either input: one render; both in one tick: still one.
     vcx.update(|_, cx| store.set(Inbox::count, 2, cx));
     vcx.run_until_parked();
@@ -744,16 +727,12 @@ fn derived_over_several_lenses_recomputes_on_any_input_only(cx: &mut TestAppCont
         store.set(Inbox::selected, 4, cx);
     });
     vcx.run_until_parked();
-    if fast {
-        assert_eq!(SUMS.with(|p| p.borrow().clone()), [2, 7]);
-    }
+    assert_eq!(SUMS.with(|p| p.borrow().clone()), [2, 7]);
     assert_eq!(SUMS.with(|p| p.borrow().last().copied()), Some(7));
     // Both inputs change in one flush and the result stays put: no render. (Two separate
     // flushes would notify for the intermediate result, and render once with the last.)
     vcx.update(|_, cx| store.dispatch_now(Shift, cx));
     vcx.run_until_parked();
-    if fast {
-        assert_eq!(SUMS.with(|p| p.borrow().clone()), [2, 7]);
-    }
+    assert_eq!(SUMS.with(|p| p.borrow().clone()), [2, 7]);
     assert_eq!(SUMS.with(|p| p.borrow().last().copied()), Some(7));
 }

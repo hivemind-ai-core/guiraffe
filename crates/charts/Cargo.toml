@@ -17,5 +17,3 @@ guiraffe-timeline.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
 proptest = "1"
 
-[features]
-gpui-fast = ["gpui-kit/gpui-fast"]

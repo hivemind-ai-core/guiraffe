@@ -162,9 +162,7 @@ fn cached_boundary_and_view_notifications(cx: &mut TestAppContext) {
     window.update(|_, cx| cx.notify(leaf.entity_id()));
     window.run_until_parked();
     assert!(leaf_count.get() > before.1);
-    if gpui_kit::GPUI_FAST {
-        assert_eq!(host_count.get(), before.0);
-    }
+    assert_eq!(host_count.get(), before.0);
     assert_eq!(cache_count.get(), initial.1);
 }
 

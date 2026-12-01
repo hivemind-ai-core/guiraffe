@@ -45,5 +45,3 @@ toml = "0.8"
 gpui-kit = { workspace = true, features = ["test-support"] }
 
 
-[features]
-gpui-fast = ["gpui-kit/gpui-fast"]

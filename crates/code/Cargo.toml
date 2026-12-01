@@ -16,5 +16,3 @@ markdown = "=1.0.0"
 proptest = "1"
 gpui-kit = { workspace = true, features = ["test-support"] }
 guiraffe-test = { workspace = true, features = ["snapshot"] }
-[features]
-gpui-fast = ["gpui-kit/gpui-fast"]

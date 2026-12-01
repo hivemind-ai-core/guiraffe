@@ -24,5 +24,3 @@ gpui-kit = { workspace = true, features = ["test-support"] }
 guiraffe-test = { workspace = true, features = ["snapshot", "render", "layout"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 
-[features]
-gpui-fast = ["gpui-kit/gpui-fast", "guiraffe-components/gpui-fast", "guiraffe-state/gpui-fast"]

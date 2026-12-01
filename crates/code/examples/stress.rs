@@ -1,4 +1,4 @@
-//! `cargo run -p guiraffe-code --example stress --features gpui-fast -- --million`
+//! `cargo run -p guiraffe-code --example stress -- --million`
 //! Scroll either panel, click fold markers/minimap, select and copy, or hover `value`.
 use gpui_kit::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
