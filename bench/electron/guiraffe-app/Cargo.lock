@@ -3233,8 +3233,11 @@ dependencies = [
 name = "guiraffe-components"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "gpui-kit",
  "guiraffe-core",
+ "guiraffe-geometry",
+ "guiraffe-layout",
  "guiraffe-motion",
  "guiraffe-state",
 ]
@@ -3270,6 +3273,17 @@ name = "guiraffe-icons"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+]
+
+[[package]]
+name = "guiraffe-layout"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "guiraffe-core",
+ "guiraffe-motion",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
