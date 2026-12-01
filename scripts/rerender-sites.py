@@ -43,7 +43,7 @@ CATEGORIES = [
 
 def build():
     result = subprocess.run(
-        ["cargo", "test", "--release", "-p", "guiraffe-bench", "--features", "gpui-fast",
+        ["cargo", "test", "--release", "-p", "guiraffe-bench",
          "--test", "rerender_sites", "--no-run", "--message-format=json-render-diagnostics"],
         check=True, stdout=subprocess.PIPE, text=True,
     )
