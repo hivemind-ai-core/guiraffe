@@ -1,0 +1,142 @@
+# Block: compositing (#241)
+
+Custom controls must not pay for each other's redraws. Four blocks in `guiraffe-layout`
+(`src/compose/`), all built on gpui-fast's cached views and splice (`fast/splice.rs`,
+`fast/patch.rs`, `fast/retained.rs`); none needs a GPUI change.
+
+| You have | Use | A change costs |
+|---|---|---|
+| a view that changes on its own (a clip, a track header, a curve editor) | `region(&view)` | rendering that view; host and siblings copied |
+| something that changes often at a fixed size (playhead, meter, readout, scrolling waveform) | `PaintView` + `paint_view` | one paint call; no render of anything else, no new layout node |
+| many small items in many hosts (meters in mixer strips, LEDs in track rows, clip badges) | `Fused` | one view painting N items; hosts not rendered |
+| a decoration on any element (selection wash, drop target, grid under a roll, focus ring) | `.with_overlay(..)` / `.with_underlay(..)` | no wrapper box, no state entity; drawn at the element's bounds |
+| several full-size layers with a switch for which takes input | `Layers` (#225, unchanged) | as `region` per layer |
+
+## API
+
+```rust
+// Decoupled regions
+pub struct Region;                                    // Styled; IntoElement
+pub fn region<V: Render>(view: &Entity<V>) -> Region; // a cached view sized by its host
+
+// Render-only views
+pub trait Painter: 'static {
+    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App);
+}
+pub struct PaintView<P: Painter>;                     // an entity
+impl<P: Painter> PaintView<P> {
+    pub fn new(painter: P, cx: &mut App) -> Entity<Self>;
+    pub fn painter(&self) -> Ref<'_, P>;
+    pub fn update<R>(&mut self, f: impl FnOnce(&mut P) -> R, cx: &mut Context<Self>) -> R; // repaints
+    pub fn bounds(&self) -> Option<Bounds<Pixels>>;   // last painted, window coordinates
+}
+pub fn paint_view<P: Painter>(view: &Entity<PaintView<P>>) -> Region;
+
+// Fused views
+#[derive(Clone)] pub struct Fused;                    // shared places of N items
+pub struct FusedPlace { pub bounds: Bounds<Pixels>, pub mask: Bounds<Pixels> }
+impl Fused {
+    pub fn new(count: usize) -> Self;
+    pub fn len(&self) -> usize;  pub fn is_empty(&self) -> bool;
+    pub fn set_len(&self, count: usize);
+    pub fn place(&self, index: usize) -> Option<FusedPlace>;
+    pub fn cell(&self, index: usize) -> FusedCell;    // Styled placeholder for a host
+    pub fn cell_id(&self, index: usize) -> ElementId; // for a custom cell element
+    pub fn record(&self, index: usize, global_id: &GlobalElementId,
+                  bounds: Bounds<Pixels>, window: &mut Window); // from that element's prepaint
+    pub fn paint_each(&self, window: &mut Window, paint: impl FnMut(usize, Bounds<Pixels>, &mut Window));
+    pub fn painter<F: FnMut(usize, Bounds<Pixels>, &mut Window, &mut App) + 'static>(&self, paint: F)
+        -> FusedPainter<F>;                           // element for the owner's render
+    pub fn watch<T: 'static>(&self, cx: &mut Context<T>) -> Task<()>; // notify owner on moves
+}
+
+// Overlays and underlays on any element
+pub trait Decorate: IntoElement {                     // implemented for every IntoElement
+    fn with_underlay(self, underlay: impl IntoElement) -> Decorated;
+    fn with_overlay(self, overlay: impl IntoElement) -> Decorated;
+}
+pub struct Decorated;                                 // IntoElement
+impl Decorated {
+    pub fn new(child: impl IntoElement) -> Self;
+    pub fn with_underlay(self, e: impl IntoElement) -> Self;
+    pub fn with_overlay(self, e: impl IntoElement) -> Self;
+    pub fn underlay_input(self, input: bool) -> Self; // default false: passes input through
+    pub fn overlay_input(self, input: bool) -> Self;
+}
+```
+
+### Semantics
+
+- **Region**: notifying the view renders it alone, wherever it sits: a stack, a `Layers` slot, a
+  `ScrollArea`, a `uniform_list` row. The host decides its size (`region(&v).w(..).h(..)`, or
+  `.size_full()`); the view's content is laid out inside and never asks the host to lay out
+  again. Without a size it takes no room.
+- **PaintView**: renders one leaf that fills its region and calls the painter. `update` changes
+  the painter and repaints; the leaf's node is reused, so nothing is laid out again (gated:
+  `nodes_created`, `style_writes` and `children_writes` all 0). Painters with input read
+  `bounds()` in the host's handlers, or wrap the region in an element that listens.
+- **Fused**: a host places `fused.cell(i)` (styled like any element; it paints nothing and takes
+  no input) or its own element that calls `record` in prepaint with id `cell_id(i)`. The owning
+  view renders `fused.painter(..)` and keeps `fused.watch(cx)`. Changing items repaints the owner
+  only. A cell that moves (scroll, resize, reorder) or disappears wakes the owner, which paints
+  the item at its new place, or not at all, next frame. Each item is clipped as its host clips
+  the cell. The owner must paint after the hosts (a later sibling or an overlay) and where no
+  ancestor clips it. `MeterBank::cells` is built on it.
+- **Decorated**: the child is laid out as it is. Each decoration is laid out on its own (as a
+  root) at the child's bounds after the child, so a `size_full` decoration fills it, and it
+  takes no room. Paint order underlay, child, overlay. A decoration passes input through by
+  default (see `Window::with_input_inert`, #225): no hitbox, never hovered, occludes nothing.
+  `overlay_input(true)` puts the overlay over the child for input as well. Make a decoration a
+  `region` or `paint_view` to redraw it without the child.
+
+## Composing with stores and other blocks
+
+- **Store**: a store observer updates the leaf view that shows the field (`PaintView::update`,
+  or a region's view notifying itself), not the panel. The panel renders once.
+- **Cached canvas (#240)**: a `CachedCanvas` is a fine region content or underlay; put the
+  playhead and rubber band in a `PaintView` overlay so moving them never touches its buckets.
+- **Gestures (#238)**: attach gestures to the decorated child or to an `overlay_input(true)`
+  overlay; a `PaintView`'s painter gets `bounds()` for hit tests.
+- **Layers (#225)**: unchanged. `layer_view(&v)` is now `region(&v).absolute().inset_0().size_full()`.
+
+## Example: a mixer strip and a piano roll
+
+```rust
+// Owner: one fused view paints every strip's meter.
+let fused = Fused::new(tracks.len());
+let meters = cx.new(|cx| Meters { watch: fused.watch(cx), fused: fused.clone(), levels });
+impl Render for Meters {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let levels = self.levels.clone();
+        self.fused.painter(move |i, bounds, window, _| paint_meter(levels[i], bounds, window))
+    }
+}
+
+// Mixer: strips are plain elements; each holds a cell. Feeding levels never renders this.
+div().relative().flex()
+    .children(tracks.iter().enumerate().map(|(i, t)| strip(t).child(fused.cell(i).w(px(8.)).h_full())))
+    .child(region(&meters).absolute().size_full())   // after the strips
+
+// Piano roll: notes in a cached canvas; grid underneath, playhead on top.
+CachedCanvas::new(&notes).size_full()
+    .with_underlay(region(&grid).size_full())
+    .with_overlay(paint_view(&playhead).size_full())  // PaintView<Playhead>; moves cost a paint
+```
+
+## Cost model (gated)
+
+| Event | Renders | Layout | Allocations (bench/tests/compose.rs) |
+|---|---|---|---|
+| notify a region | that view | its own content only | ≤ an isolated cached view |
+| `PaintView::update` | the paint view (one leaf) | none: no node created, no style or child write | ≤ an isolated cached view |
+| change a fused view's items | the owner | none | ≤ an isolated cached view, independent of N |
+| a fused cell moves | host as usual; owner once next frame | as usual | — |
+| draw a `Decorated` | — | child as usual + one root layout per decoration | ≤ the same in `Layers` |
+
+Render-count gates: `crates/layout/tests/compose.rs`.
+
+## Unchanged
+
+`Layers`, `LayersState`, `LayerRouting`, `LayerSlot` and `layer_view` keep their API
+(`layer_view` returns `Region` instead of an opaque `impl IntoElement`). `MeterBank`'s public API
+is unchanged; its cells now use `Fused` inside.
