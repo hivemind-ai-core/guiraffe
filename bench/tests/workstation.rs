@@ -185,7 +185,7 @@ impl Render for Root {
                     .flex()
                     .flex_wrap()
                     .w(px(1024.))
-                    .children((0..SPARKS).map(|i| self.fused.cell(i).w(px(16.)).h(px(10.))))
+                    .children((0..SPARKS).map(|i| self.fused.cell(i as u64).w(px(16.)).h(px(10.))))
                     .child(paint_view(&self.sparks).absolute().size_full()),
             )
             .child(
