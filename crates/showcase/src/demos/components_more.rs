@@ -1,4 +1,4 @@
-//! guiraffe-components, second batch: progress (Timeline, Stepper, Loader), disclosure
+//! guiraffe-components, second batch: progress (ProgressRail as Timeline and Stepper, Loader), disclosure
 //! (Spoiler, Burger), actions (CopyButton), display (KbdGroup, ColorSwatch, AvatarGroup).
 
 use std::{cell::Cell, rc::Rc};
@@ -18,14 +18,14 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "Timeline",
             summary: "Vertical history with reached and upcoming items, titles and descriptions.",
-            covers: &["Timeline", "TimelineItem"],
+            covers: &["ProgressRail"],
             demo: timeline,
         },
         Entry {
             krate: "components",
             name: "Stepper",
             summary: "Completed, active and upcoming steps on a rail; steps are clickable.",
-            covers: &["Stepper", "Step"],
+            covers: &["ProgressRail"],
             demo: stepper,
         },
         Entry {
@@ -93,13 +93,16 @@ fn timeline(window: &mut Window, cx: &mut App) -> AnyView {
             column([example(
                 "Per-item colour",
                 div().w(px(360.)).child(
-                    Timeline::new([
-                        TimelineItem::new("Build passed").description("All 412 tests green"),
-                        TimelineItem::new("Review requested")
-                            .description("Waiting on two approvals")
-                            .color(ColorName::Orange),
-                        TimelineItem::new("Release"),
-                    ])
+                    ProgressRail::new(
+                        ProgressRailStyle::TIMELINE,
+                        [
+                            RailItem::new("Build passed").description("All 412 tests green"),
+                            RailItem::new("Review requested")
+                                .description("Waiting on two approvals")
+                                .color(ColorName::Orange),
+                            RailItem::new("Release"),
+                        ],
+                    )
                     .active(1)
                     .color(ColorName::Teal)
                     .size(Size::Sm),
@@ -112,12 +115,15 @@ fn timeline(window: &mut Window, cx: &mut App) -> AnyView {
 }
 
 fn timeline_live(v: &KnobValues, _: &mut Window, _: &mut App) -> AnyElement {
-    let mut t = Timeline::new([
-        TimelineItem::new("New branch").description("feat/fjord-tours created from main"),
-        TimelineItem::new("Commits").description("12 commits pushed by Ada"),
-        TimelineItem::new("Pull request").description("#482 opened for review"),
-        TimelineItem::new("Merged").description("Squashed into main"),
-    ])
+    let mut t = ProgressRail::new(
+        ProgressRailStyle::TIMELINE,
+        [
+            RailItem::new("New branch").description("feat/fjord-tours created from main"),
+            RailItem::new("Commits").description("12 commits pushed by Ada"),
+            RailItem::new("Pull request").description("#482 opened for review"),
+            RailItem::new("Merged").description("Squashed into main"),
+        ],
+    )
     .active(v.index(0))
     .size(v.size(1));
     if let Some(c) = v.color(2) {
@@ -134,15 +140,18 @@ fn stepper(window: &mut Window, cx: &mut App) -> AnyView {
         |(active, log), v, _, cx| {
             let preview = cx.entity();
             let (a, l) = (active.clone(), log.clone());
-            let mut s = Stepper::new([
-                Step::new("Account").description("Name and email"),
-                Step::new("Verify").description("Confirm your email"),
-                Step::new("Workspace").description("Invite your team"),
-                Step::new("Done"),
-            ])
+            let mut s = ProgressRail::new(
+                ProgressRailStyle::STEPPER,
+                [
+                    RailItem::new("Account").description("Name and email"),
+                    RailItem::new("Verify").description("Confirm your email"),
+                    RailItem::new("Workspace").description("Invite your team"),
+                    RailItem::new("Done"),
+                ],
+            )
             .active(active.get())
             .size(v.size(0))
-            .on_step_click(move |i, _, _, cx| {
+            .on_item_click(move |i, _, _, cx| {
                 a.set(i);
                 EventLog::log(&l, format!("on_step_click({i})"), cx);
                 preview.update(cx, |_, cx| cx.notify());

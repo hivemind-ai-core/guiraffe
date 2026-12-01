@@ -8,8 +8,8 @@ use gpui_kit::{
     Window, div, px,
 };
 use guiraffe_components::{
-    AvatarGroup, ColorSwatch, KbdGroup, KbdSeparator, Person, Step, StepState, Stepper,
-    SwatchSelected, Timeline, TimelineItem, step_state,
+    AvatarGroup, ColorSwatch, KbdGroup, KbdSeparator, Person, ProgressRail, ProgressRailStyle,
+    RailItem, RailState, SwatchSelected, rail_state,
 };
 use guiraffe_core::{ColorName, Size};
 
@@ -19,11 +19,14 @@ impl Render for TimelineScene {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().w(px(320.)).p(px(16.)).child(
             div().debug_selector(|| "timeline".into()).child(
-                Timeline::new([
-                    TimelineItem::new("Created").description("2 hours ago"),
-                    TimelineItem::new("Deployed").color(ColorName::Teal),
-                    TimelineItem::new("Verified"),
-                ])
+                ProgressRail::new(
+                    ProgressRailStyle::TIMELINE,
+                    [
+                        RailItem::new("Created").description("2 hours ago"),
+                        RailItem::new("Deployed").color(ColorName::Teal),
+                        RailItem::new("Verified"),
+                    ],
+                )
                 .active(1),
             ),
         )
@@ -248,13 +251,16 @@ impl Render for StepperScene {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let clicked = self.clicked.clone();
         div().w(px(420.)).child(
-            Stepper::new([
-                Step::new("Account").description("Your details"),
-                Step::new("Verify").description("Confirm email"),
-                Step::new("Done"),
-            ])
+            ProgressRail::new(
+                ProgressRailStyle::STEPPER,
+                [
+                    RailItem::new("Account").description("Your details"),
+                    RailItem::new("Verify").description("Confirm email"),
+                    RailItem::new("Done"),
+                ],
+            )
             .active(1)
-            .on_step_click(move |i, _, _, _| clicked.set(Some(i))),
+            .on_item_click(move |i, _, _, _| clicked.set(Some(i))),
         )
     }
 }
@@ -266,19 +272,19 @@ fn stepper_draws_three_distinct_states_and_reports_clicks(cx: &mut TestAppContex
     let c = clicked.clone();
     let (_view, vcx) = cx.add_window_view(move |_, _| StepperScene { clicked: c });
     vcx.run_until_parked();
-    let first = vcx.debug_bounds("gr-step-bubble:0").expect("first bubble");
-    let second = vcx.debug_bounds("gr-step-bubble:1").expect("active bubble");
-    let third = vcx.debug_bounds("gr-step-bubble:2").expect("last bubble");
+    let first = vcx.debug_bounds("gr-rail-bullet:0").expect("first bubble");
+    let second = vcx.debug_bounds("gr-rail-bullet:1").expect("active bubble");
+    let third = vcx.debug_bounds("gr-rail-bullet:2").expect("last bubble");
     assert!(first.origin.x < second.origin.x && second.origin.x < third.origin.x);
     assert_eq!(
         f32::from(first.size.width),
         f32::from(third.size.width),
         "bubbles share a size"
     );
-    assert_eq!(step_state(0, 1), StepState::Completed);
+    assert_eq!(rail_state(0, 1), RailState::Completed);
     // Clicking the third step reports its index; the component stays stateless.
     let target = vcx
-        .debug_bounds("gr-step:2")
+        .debug_bounds("gr-rail-item:2")
         .expect("the third step column");
     vcx.simulate_mouse_move(target.center(), None, Modifiers::default());
     vcx.simulate_click(target.center(), Modifiers::default());
@@ -290,16 +296,16 @@ fn stepper_with_no_steps_is_safe(cx: &mut TestAppContext) {
     struct Empty;
     impl Render for Empty {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div()
-                .w(px(200.))
-                .child(Stepper::new(Vec::<Step>::new()).active(3))
+            div().w(px(200.)).child(
+                ProgressRail::new(ProgressRailStyle::STEPPER, Vec::<RailItem>::new()).active(3),
+            )
         }
     }
     cx.update(guiraffe_components::init);
     let (_view, vcx) = cx.add_window_view(|_, _| Empty);
     vcx.run_until_parked();
     assert!(
-        vcx.debug_bounds("gr-step-bubble:0").is_none(),
+        vcx.debug_bounds("gr-rail-bullet:0").is_none(),
         "nothing to draw"
     );
 }
