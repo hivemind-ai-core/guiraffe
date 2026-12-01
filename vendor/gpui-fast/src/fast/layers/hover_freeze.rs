@@ -36,7 +36,7 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use crate::{
     App, Hitbox, HoverListenerMode, MouseDownEvent, Pixels, Point, ScrollDelta, ScrollEvent,
-    TouchPhase, Window,
+    Task, TouchPhase, Window,
 };
 
 /// How long after the last wheel event hover stays held still.
@@ -51,6 +51,11 @@ pub(crate) struct HoverFreeze {
     enabled: bool,
     /// The hover listeners that last heard `true`.
     hovered: Vec<HoveredListener>,
+    /// The one task that draws the window again when the freeze ends. Wheel
+    /// events arrive at the display rate; each one moves the deadline this
+    /// task waits for rather than starting a task and a timer of its own.
+    /// Held here so it ends with the window.
+    refresh: Option<Task<()>>,
 }
 
 /// Where the fingers of a trackpad swipe are, as its wheel events tell.
@@ -200,6 +205,7 @@ impl Default for HoverFreeze {
             fingers: Fingers::default(),
             enabled: !cfg!(test),
             hovered: Vec::new(),
+            refresh: None,
         }
     }
 }
@@ -213,19 +219,47 @@ pub(crate) fn note_wheel(window: &mut Window, cx: &mut App, event: &ScrollEvent)
     }
     freeze.last_wheel = Some((Instant::now(), window.mouse_position));
     freeze.fingers = freeze.fingers.after(event.touch_phase, event.delta);
-    window
-        .spawn(cx, async move |cx| {
+    if freeze.refresh.is_some() {
+        return;
+    }
+    let task = window.spawn(cx, async move |cx| {
+        let mut wait = HOVER_FREEZE;
+        loop {
             cx.background_executor()
-                .timer(HOVER_FREEZE + Duration::from_millis(10))
+                .timer(wait + Duration::from_millis(10))
                 .await;
-            cx.update(|window, _| {
-                if !frozen(window) {
-                    window.refresh();
-                }
-            })
-            .ok();
-        })
-        .detach();
+            let next = cx
+                .update(|window, _| {
+                    let freeze = &mut window.fast_layers.hover_freeze;
+                    // A later wheel event moved the deadline: wait for the rest.
+                    let left = freeze
+                        .last_wheel
+                        .map(|(at, _)| HOVER_FREEZE.saturating_sub(at.elapsed()))
+                        .unwrap_or_default();
+                    if !left.is_zero() && freeze.fingers != Fingers::Scrolling {
+                        return Some(left);
+                    }
+                    // Done: the next wheel event starts a new wait, which also
+                    // covers fingers still down, whose lift is a wheel event.
+                    // Detached, not dropped: dropping it would cancel this
+                    // task while it runs.
+                    if let Some(this) = freeze.refresh.take() {
+                        this.detach();
+                    }
+                    if !frozen(window) {
+                        window.refresh();
+                    }
+                    None
+                })
+                .ok()
+                .flatten();
+            match next {
+                Some(left) => wait = left,
+                None => break,
+            }
+        }
+    });
+    window.fast_layers.hover_freeze.refresh = Some(task);
 }
 
 /// Whether hover is held still: a wheel event came less than
@@ -364,6 +398,26 @@ mod tests {
         // A wheel sends no phase.
         wheel(cx, window, TouchPhase::Moved, -40.);
         assert!(!held_after_a_pause(cx, window), "wheel");
+    }
+
+    #[crate::test]
+    fn a_burst_of_wheel_events_keeps_one_refresh_task(cx: &mut TestAppContext) {
+        let window = open(cx);
+        let pending = |cx: &mut TestAppContext| {
+            window
+                .update(cx, |_, window, _| {
+                    window.fast_layers.hover_freeze.refresh.is_some()
+                })
+                .unwrap()
+        };
+        for _ in 0..50 {
+            wheel(cx, window, TouchPhase::Moved, -10.);
+        }
+        assert!(pending(cx), "the burst waits for the freeze to end");
+        cx.executor().advance_clock(HOVER_FREEZE * 3);
+        cx.run_until_parked();
+        assert!(!pending(cx), "and its one task ends with it");
+        assert!(!window.update(cx, |_, window, _| frozen(window)).unwrap());
     }
 
     #[crate::test]

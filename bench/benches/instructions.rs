@@ -62,8 +62,20 @@ macro_rules! register_instructions {
 }
 guiraffe_bench::with_suites!(register_instructions);
 
+// Warmed as the allocation gate warms it (bench/tests/allocator.rs): one dispatch and one batch
+// first, so the measured call is a steady-state dispatch. Cold, it also paid one-time costs of
+// gpui-fast's dependency tracking (the first stamp into the entity and global change maps
+// allocates and rehashes them) and of creating the `OpenBatch` global: 848 of the 3,162 Ir
+// measured for one dispatch and 2,227 of the 10,666 for a batch. Even counts of toggles
+// leave the target as it was, and the last draw leaves the window as setup does.
 fn registered_controls() -> guiraffe_bench::protocol::Fixture {
-    guiraffe_bench::protocol::Fixture::new(true).expect("mount protocol fixture")
+    let mut fixture = guiraffe_bench::protocol::Fixture::new(true).expect("mount protocol fixture");
+    for _ in 0..2 {
+        fixture.dispatch_once().expect("warm protocol dispatch");
+    }
+    fixture.dispatch_batch_once().expect("warm protocol batch");
+    fixture.draw().expect("draw warmed protocol fixture");
+    fixture
 }
 
 // One registered toggle dispatched through the window bus, excluding path lookup.
