@@ -402,7 +402,7 @@ fn divider(window: &mut Window, cx: &mut App) -> AnyView {
                     .child(tile("B", cx))
                     .child(
                         Divider::new()
-                            .orientation(DividerOrientation::Vertical)
+                            .orientation(Orientation::Vertical)
                             .thickness(2.),
                     )
                     .child(tile("C", cx))
@@ -525,7 +525,7 @@ impl Render for SplitterDemo {
                 "Vertical axis, three panes (pane_size)",
                 div().h(px(220.)).child(
                     Splitter::new(&self.three)
-                        .axis(SplitterAxis::Vertical)
+                        .orientation(Orientation::Vertical)
                         .min_size(px(40.))
                         .pane_size(0, px(60.))
                         .pane_size(2, px(60.))
@@ -536,7 +536,7 @@ impl Render for SplitterDemo {
                 "Per-pane limits: editor min 120px, fixed mixer gives way after it",
                 div().h(px(220.)).child(
                     Splitter::new(&self.limited)
-                        .axis(SplitterAxis::Vertical)
+                        .orientation(Orientation::Vertical)
                         .pane_min_size(0, px(120.))
                         .pane_max_size(0, px(180.))
                         .pane_min_size(1, px(40.))

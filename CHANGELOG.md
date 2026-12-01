@@ -19,6 +19,28 @@
   spatial index pick arrow targets. Re-entering the canvas restores its focused item.
 - `guiraffe_geometry::{Modifiers, Modifier}` (GPUI-free modifier keys and one-key settings)
   and `guiraffe_core::ModifiersExt::to_modifiers()` for GPUI's modifiers.
+- `guiraffe_components::cached_canvas` (#240): a paint block for surfaces with thousands of items.
+  `CachedCanvasState` keeps one `Sketch` (rects, polygons, polylines, `CachedPath` shapes and
+  `SharedString` text, in f64 world units) per `u64` key, buckets items by layer and world cell,
+  and keeps each bucket's paint as a `gpui::PaintRecord`. One changed item repaints its bucket
+  and copies the rest; equal sketches notify nothing; `set_transform(ViewTransform)` scrolls and
+  zooms without rebuilding items or reshaping text. Render it with `CachedCanvas::new(&state)` or
+  call `CachedCanvasState::paint` from any paint closure (the interactive `Canvas`).
+  `last_stats()` reports buckets painted, replayed and culled. Guide: docs/guides/cached-canvas.md.
+- gpui-fast: `PaintRecord`, `Window::record_paint` and `Window::replay_paint` keep what a paint
+  closure painted and paint it again in later frames (refused under another scale factor, content
+  mask or opacity); `Path::<Pixels>::translated` moves a built path without tessellating it again.
+- `guiraffe_geometry::{WorldPoint, WorldRect, PxRect, ViewTransform}`: the world coordinates and
+  view transform every surface consumes (docs/design/blocks/viewport-axes.md).
+- Orientation-generic base controls (#248). `Strip` (`guiraffe_components::strip`): a row,
+  column or ring of arbitrary controls (`StripItem`s), with spacing, cross-axis `StripAlign`,
+  optional overflow into a "…" menu (`.overflow(true)`, rows and columns, the `OverflowRow`
+  machinery) and keyboard stepping that follows the layout: Left/Right in a row, Up/Down in a
+  column, either pair around a `Ring` (wrapping on a full ring), Home/End to the ends, for
+  items given a `StripItem::focus` handle. `StripLayout::{Line(Orientation), Ring(Ring)}`;
+  pure logic in `strip_step` and `ring_offsets`. `RangeSlider::set_orientation` (vertical:
+  bottom to top, Up/Down keys) and `ChipGroup::set_orientation` (vertical: one column).
+  One shared `guiraffe_core::Orientation` (default `Horizontal`) for every orientable control.
 
 - `guiraffe_layout::Layers` (#225): an underlay, the content and an overlay stacked in the same
   bounds, driven by a `LayersState`. `set_active_layer(slot, window, cx)` picks the layer that takes
@@ -230,6 +252,30 @@
   and a CurveView drag ends where it is. WaveformView decides seek versus selection by the
   gesture block's 3 px threshold in any direction (was horizontal distance only), and a
   TracksView drag whose release happens outside the window is cancelled instead of committed.
+- Bus registrations belong to their owning entity: registering a path another control
+  holds takes it over (the newest control wins), and the old owner's release no longer
+  removes the new occupant, so a card rebuilt with controls at the same paths just works.
+  Debug builds still reject a duplicate, now when the displaced owner is still alive after
+  the window's next frame (or, without a window, at the end of the update) instead of at
+  once. `ActionBus::release(&entity, cx)` ends every registration and reservation an
+  entity holds, in every window, including derived ones; `ActionBus::register_child` and
+  `reserve_child` register a control that lives as long as a parent; `XyPadControl`'s
+  axes use them. `XyPadBuilder::derived_axes(false)` registers the pad without its
+  `<path>/x` and `<path>/y` axis controls. Migration (Passage): delete the code that frees
+  bus paths before a rebuild (`LiveBridges` and its `Release` in
+  `ui/controls/knob.rs`, the `unregister` before `make` in `bridged`, `LivePads` and
+  `free` in `ui/controls/xy_pad.rs`), and give the pad its bus path back (add
+  `.derived_axes(false)` to bind it as a whole).
+- Orientation (#248), migration:
+  - `OverflowToolbar` and `ToolbarItem` are gone: use `Strip::new(id).overflow(true)` with
+    `StripItem` (same `label`/`icon`/`disabled`/`control`/`on_activate`; add `.focus(handle)` for
+    arrow keys). A strip without `.overflow(true)` lays out every item.
+  - `guiraffe_layout::DividerOrientation` and `SplitterAxis` are replaced by
+    `guiraffe_layout::Orientation` (= `guiraffe_core::Orientation`, same variant names), and
+    `Splitter::axis(..)` is `Splitter::orientation(..)`.
+  - `guiraffe_components::Orientation` is now `guiraffe_core::Orientation` (re-exported, same
+    variants); its `Default` is `Horizontal` (meters still default to vertical in
+    `MeterOptions`).
 
 - One meter component (#234): `Meter` is removed, with no alias; a single meter is a
   `MeterBank` of one. `Meter::new(options, cx)` becomes `MeterBank::new(1, options, cx)`,

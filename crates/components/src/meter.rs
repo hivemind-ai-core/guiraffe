@@ -168,13 +168,8 @@ impl ChannelState {
     }
 }
 
-/// Bar direction.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Orientation {
-    #[default]
-    Vertical,
-    Horizontal,
-}
+/// Bar direction (meters default to [`Orientation::Vertical`]).
+pub use guiraffe_core::Orientation;
 
 /// What the bars show.
 #[derive(Debug, Clone, Copy, PartialEq)]

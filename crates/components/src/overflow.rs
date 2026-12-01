@@ -18,28 +18,24 @@
 //!
 //! [`Tabs`](crate::tabs::Tabs), [`SegmentedControl`](crate::SegmentedControl) in
 //! [`SegmentedOverflow::Menu`](crate::segmented::SegmentedOverflow::Menu) mode and
-//! [`OverflowToolbar`] use it.
+//! [`Strip`](crate::Strip) with overflow on use it.
 
 use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::{
     AnyElement, App, Axis, Bounds, ContentMask, Context, Element, ElementId, GlobalElementId,
     InspectorElementId, InteractiveElement, IntoElement, LayoutId, ParentElement, Pixels, Point,
-    Refineable, RenderOnce, SharedString, Style, StyleRefinement, Styled, Window,
+    Refineable, SharedString, Style, StyleRefinement, Styled, Window,
     component::{
         IconName, Selectable, Sizable, Size as KitSize,
         button::{Button, ButtonVariants},
-        menu::{DropdownMenu, PopupMenu, PopupMenuItem},
+        menu::{DropdownMenu, PopupMenu},
     },
     div,
     prelude::FluentBuilder as _,
     px,
 };
-use guiraffe_core::{
-    Size,
-    protocol::{Action, ActionBus, ControlId, Source, names},
-    widget_value::Value,
-};
+use guiraffe_core::Size;
 
 /// How many items can be pinned into the row at once.
 pub const MAX_PINS: usize = 2;
@@ -592,195 +588,6 @@ pub fn more_button(
             window.prevent_default()
         })
         .dropdown_menu_with_anchor(gpui_kit::Anchor::TopRight, menu)
-}
-
-/// One toolbar entry: the element shown in the row, and how the menu shows and activates it
-/// when it is hidden.
-pub struct ToolbarItem {
-    label: SharedString,
-    icon: Option<IconName>,
-    disabled: bool,
-    element: AnyElement,
-    activate: ToolbarActivate,
-}
-
-/// A menu activation callback, given the input source.
-type Activate = Rc<dyn Fn(Source, &mut Window, &mut App)>;
-
-enum ToolbarActivate {
-    None,
-    /// A control on the bus: the menu dispatches `activate` to it.
-    Control(ControlId),
-    Callback(Activate),
-}
-
-impl ToolbarItem {
-    /// `element` is shown in the row; `label` names it in the menu.
-    pub fn new(label: impl Into<SharedString>, element: impl IntoElement) -> Self {
-        Self {
-            label: label.into(),
-            icon: None,
-            disabled: false,
-            element: element.into_any_element(),
-            activate: ToolbarActivate::None,
-        }
-    }
-
-    pub fn icon(mut self, icon: IconName) -> Self {
-        self.icon = Some(icon);
-        self
-    }
-
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
-    /// The menu activates the bus control `id` (an `activate` action, `Source::Pointer`),
-    /// exactly as a script or shortcut would.
-    pub fn control(mut self, id: ControlId) -> Self {
-        self.activate = ToolbarActivate::Control(id);
-        self
-    }
-
-    /// The menu calls `f` with the activation's source.
-    pub fn on_activate(mut self, f: impl Fn(Source, &mut Window, &mut App) + 'static) -> Self {
-        self.activate = ToolbarActivate::Callback(Rc::new(f));
-        self
-    }
-}
-
-#[derive(Clone)]
-struct MenuEntry {
-    label: SharedString,
-    icon: Option<IconName>,
-    disabled: bool,
-    activate: Option<Activate>,
-}
-
-/// A toolbar row with overflow: buttons that don't fit move into a trailing "…" menu.
-/// Its split lives in the window's element state under `id`, so it needs no owner.
-#[derive(IntoElement)]
-pub struct OverflowToolbar {
-    id: ElementId,
-    size: Size,
-    gap: Option<f32>,
-    items: Vec<ToolbarItem>,
-    style: StyleRefinement,
-}
-
-impl OverflowToolbar {
-    pub fn new(id: impl Into<ElementId>) -> Self {
-        Self {
-            id: id.into(),
-            size: Size::Sm,
-            gap: None,
-            items: Vec::new(),
-            style: StyleRefinement::default(),
-        }
-    }
-
-    /// The "…" button's size (the items size themselves).
-    pub fn size(mut self, size: Size) -> Self {
-        self.size = size;
-        self
-    }
-
-    /// The gap between items; the size's small gap by default.
-    pub fn spacing(mut self, gap: f32) -> Self {
-        self.gap = Some(gap);
-        self
-    }
-
-    pub fn item(mut self, item: ToolbarItem) -> Self {
-        self.items.push(item);
-        self
-    }
-
-    pub fn items(mut self, items: impl IntoIterator<Item = ToolbarItem>) -> Self {
-        self.items.extend(items);
-        self
-    }
-}
-
-impl Styled for OverflowToolbar {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
-
-impl RenderOnce for OverflowToolbar {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let state = window
-            .use_keyed_state(self.id.clone(), cx, |_, _| OverflowState::new())
-            .read(cx)
-            .clone();
-        let gap = self
-            .gap
-            .unwrap_or_else(|| crate::style::metrics::gap(self.size));
-        let mut elements = Vec::with_capacity(self.items.len());
-        let mut entries = Vec::with_capacity(self.items.len());
-        for item in self.items {
-            let activate = match item.activate {
-                ToolbarActivate::None => None,
-                ToolbarActivate::Callback(f) => Some(f),
-                ToolbarActivate::Control(id) => {
-                    let f: Activate = Rc::new(move |source, window, cx| {
-                        let action = Action {
-                            name: names::ACTIVATE.into(),
-                            payload: Value::Null,
-                        };
-                        ActionBus::dispatch(id, &action, source, window, cx).ok();
-                    });
-                    Some(f)
-                }
-            };
-            entries.push(MenuEntry {
-                label: item.label,
-                icon: item.icon,
-                disabled: item.disabled,
-                activate,
-            });
-            elements.push(item.element);
-        }
-        let entries: Rc<[MenuEntry]> = entries.into();
-        let menu_state = state.clone();
-        let base = match &self.id {
-            ElementId::Name(name) => name.clone(),
-            other => SharedString::from(format!("{other:?}")),
-        };
-        let more = more_button(
-            more_button_id(base),
-            "More tools",
-            self.size,
-            true,
-            None,
-            move |mut menu, _, _| {
-                for i in menu_state.split().hidden() {
-                    let Some(entry) = entries.get(i) else {
-                        continue;
-                    };
-                    let mut item = PopupMenuItem::new(entry.label.clone()).disabled(entry.disabled);
-                    if let Some(icon) = entry.icon.clone() {
-                        item = item.icon(icon);
-                    }
-                    if let Some(f) = entry.activate.clone() {
-                        item = item.on_click(move |_, window, cx| f(Source::Pointer, window, cx));
-                    }
-                    menu = menu.item(item);
-                }
-                menu
-            },
-        );
-        let mut row = OverflowRow::new(&state)
-            .spacing(gap)
-            .items(elements)
-            .more(more)
-            .items_center()
-            .min_w_0();
-        row.style.refine(&self.style);
-        div().id(self.id).flex().min_w_0().child(row.flex_1())
-    }
 }
 
 #[cfg(test)]

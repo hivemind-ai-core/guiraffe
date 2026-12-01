@@ -1,0 +1,529 @@
+//! CachedCanvas: a paint block for custom surfaces with thousands of items (a piano
+//! roll's notes and labels, a clip's markers, a timeline's events).
+//!
+//! The host keeps one [`Sketch`] per item, by key, in a [`CachedCanvasState`]: rectangles,
+//! paths and text placed in world units. The canvas groups items into buckets (by
+//! [layer](Sketch::layer), then by world cell) and keeps what each bucket painted as a
+//! [`PaintRecord`]. A frame paints again only the buckets whose items changed; the rest
+//! are copied into the scene as they were, with no per-item work. Changing one note
+//! among 10,000 costs about what it costs among 10.
+//!
+//! World coordinates are f64 ([`WorldPoint`], [`WorldRect`]); a [`ViewTransform`] from the
+//! one viewport (#245) maps them to pixels. Scrolling and zooming are a
+//! [`CachedCanvasState::set_transform`]: the items are not rebuilt. The visible buckets
+//! paint again from the sketches they keep: text is not shaped again, pixel
+//! [`CachedPath`]s are not tessellated again, and a scroll reuses the triangles of
+//! world-space paths. Buckets outside the canvas (plus [overscan](CachedCanvasState::set_overscan))
+//! are skipped.
+//!
+//! Compose it: render [`CachedCanvas::new`] for a plain surface, or call
+//! [`CachedCanvasState::paint`] from any paint closure (the interactive
+//! [`Canvas`](crate::Canvas), a `gpui::canvas`) to put the cached items under hit
+//! testing and gestures of your own. A playhead or a hover belongs in its own small
+//! view or element on top, so it never repaints the items. See
+//! `docs/blocks/cached-canvas.md`.
+
+pub mod model;
+
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, HashMap},
+    fmt,
+    ops::Bound,
+    rc::Rc,
+};
+
+use gpui_kit::{
+    App, AppContext, BorderStyle, Bounds, ContentMask, Context, Entity, Font, Hsla, IntoElement,
+    PaintRecord, ParentElement, Path, PathBuilder, Pixels, Point, RenderOnce, ShapedLine,
+    StyleRefinement, Styled, TextAlign, TextRun, Window, canvas, div, point, px, quad, size,
+};
+
+use crate::canvas::ItemKey;
+pub use guiraffe_geometry::{ViewTransform, WorldPoint, WorldRect};
+pub use model::{BucketKey, Change, DEFAULT_CELL, ItemStore, Mark, Sketch, visible};
+
+/// A shape tessellated once, in pixels relative to its own origin, and painted anywhere
+/// without tessellating it again (a marker, a handle, an arrowhead).
+///
+/// [`PathBuilder::build`] already keeps the triangles of shapes it built recently; a
+/// `CachedPath` holds them for as long as you hold it, and skips the lookup.
+#[derive(Clone)]
+pub struct CachedPath(Rc<Path<Pixels>>);
+
+impl CachedPath {
+    /// Builds `builder`'s path, placed relative to the origin you will paint it at.
+    pub fn new(builder: PathBuilder) -> anyhow::Result<Self> {
+        builder.build().map(|path| CachedPath(Rc::new(path)))
+    }
+
+    /// The shape's bounds, relative to its origin.
+    pub fn bounds(&self) -> Bounds<Pixels> {
+        self.0.bounds
+    }
+
+    /// Paints the shape with its origin at `origin` (window pixels).
+    pub fn paint_at(&self, origin: Point<Pixels>, color: impl Into<Hsla>, window: &mut Window) {
+        window.paint_path(self.0.translated(origin), color.into());
+    }
+}
+
+impl PartialEq for CachedPath {
+    /// The same built shape: equal only to its clones.
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl fmt::Debug for CachedPath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("CachedPath").field(&self.0.bounds).finish()
+    }
+}
+
+/// What the last paint of a [`CachedCanvasState`] did, for tests, benchmarks and
+/// overlays.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PaintStats {
+    /// Buckets painted from their sketches.
+    pub buckets_painted: usize,
+    /// Buckets copied from what they painted before.
+    pub buckets_replayed: usize,
+    /// Buckets outside the canvas, not painted.
+    pub buckets_culled: usize,
+    /// Items painted from their sketches (in painted buckets, and visible).
+    pub items_painted: usize,
+    /// Text lines shaped.
+    pub lines_shaped: usize,
+    /// World-space paths built (polygons and polylines).
+    pub paths_built: usize,
+}
+
+/// When a bucket's record was painted: it replays only under the same.
+#[derive(Clone, PartialEq)]
+struct FrameStamp {
+    transform: ViewTransform,
+    bounds: Bounds<Pixels>,
+    overscan: Pixels,
+    font: Font,
+}
+
+#[derive(Default)]
+struct BucketPaint {
+    record: PaintRecord,
+    stamp: Option<FrameStamp>,
+}
+
+/// One text mark's shaped line, and the font it was shaped in.
+struct Shaped {
+    font: Font,
+    line: ShapedLine,
+}
+
+struct Inner {
+    store: ItemStore,
+    transform: ViewTransform,
+    overscan: Pixels,
+    records: BTreeMap<BucketKey, BucketPaint>,
+    /// Per item, per mark: the shaped text of its text marks.
+    shaped: HashMap<ItemKey, Vec<Option<Shaped>>>,
+    stats: PaintStats,
+}
+
+/// The items of a [`CachedCanvas`], by key, and what they painted. See the
+/// [module docs](self).
+pub struct CachedCanvasState {
+    inner: Rc<RefCell<Inner>>,
+}
+
+impl CachedCanvasState {
+    /// A canvas grouping items into the [`DEFAULT_CELL`].
+    pub fn new(cx: &mut App) -> Entity<Self> {
+        Self::with_cell(DEFAULT_CELL, cx)
+    }
+
+    /// A canvas grouping items into world cells of `cell`. Pick a cell that holds tens
+    /// to a few hundred items: a change paints its whole bucket again, and every bucket
+    /// is one more record to copy.
+    pub fn with_cell(cell: (f64, f64), cx: &mut App) -> Entity<Self> {
+        cx.new(|_| CachedCanvasState {
+            inner: Rc::new(RefCell::new(Inner {
+                store: ItemStore::new(cell),
+                transform: ViewTransform::IDENTITY,
+                overscan: px(64.0),
+                records: BTreeMap::new(),
+                shaped: HashMap::new(),
+                stats: PaintStats::default(),
+            })),
+        })
+    }
+
+    fn changed(&self, change: Change, cx: &mut Context<Self>) {
+        if change == Change::Changed {
+            cx.notify();
+        }
+    }
+
+    /// Adds or replaces the item at `key`. An equal sketch changes nothing and
+    /// repaints nothing.
+    pub fn set_item(&mut self, key: ItemKey, sketch: Sketch, cx: &mut Context<Self>) {
+        let change = {
+            let mut inner = self.inner.borrow_mut();
+            let change = inner.store.set(key, sketch);
+            if change == Change::Changed {
+                inner.shaped.remove(&key);
+            }
+            change
+        };
+        self.changed(change, cx);
+    }
+
+    /// Adds or replaces many items, notifying once.
+    pub fn set_items(
+        &mut self,
+        items: impl IntoIterator<Item = (ItemKey, Sketch)>,
+        cx: &mut Context<Self>,
+    ) {
+        let mut any = Change::Same;
+        {
+            let mut inner = self.inner.borrow_mut();
+            for (key, sketch) in items {
+                if inner.store.set(key, sketch) == Change::Changed {
+                    inner.shaped.remove(&key);
+                    any = Change::Changed;
+                }
+            }
+        }
+        self.changed(any, cx);
+    }
+
+    /// Removes the item at `key`.
+    pub fn remove_item(&mut self, key: ItemKey, cx: &mut Context<Self>) {
+        let change = {
+            let mut inner = self.inner.borrow_mut();
+            inner.shaped.remove(&key);
+            inner.store.remove(key)
+        };
+        self.changed(change, cx);
+    }
+
+    /// Removes every item.
+    pub fn clear(&mut self, cx: &mut Context<Self>) {
+        let change = {
+            let mut inner = self.inner.borrow_mut();
+            inner.shaped.clear();
+            inner.records.clear();
+            inner.store.clear()
+        };
+        self.changed(change, cx);
+    }
+
+    /// A clone of the item at `key`.
+    pub fn item(&self, key: ItemKey) -> Option<Sketch> {
+        self.inner.borrow().store.get(key).cloned()
+    }
+
+    /// How many items the canvas holds.
+    pub fn len(&self) -> usize {
+        self.inner.borrow().store.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.inner.borrow().store.is_empty()
+    }
+
+    pub fn transform(&self) -> ViewTransform {
+        self.inner.borrow().transform
+    }
+
+    /// Scrolls or zooms, with the transform of the one viewport (#245). An equal transform
+    /// does nothing. No item is rebuilt; see the [module docs](self).
+    pub fn set_transform(&mut self, transform: ViewTransform, cx: &mut Context<Self>) {
+        let change = {
+            let mut inner = self.inner.borrow_mut();
+            if inner.transform == transform {
+                Change::Same
+            } else {
+                inner.transform = transform;
+                Change::Changed
+            }
+        };
+        self.changed(change, cx);
+    }
+
+    /// How far outside the canvas, in pixels, items still paint (default 64). Text and
+    /// pixel shapes are culled by their anchor point, so this should cover the widest
+    /// label that may hang into view.
+    pub fn set_overscan(&mut self, overscan: Pixels, cx: &mut Context<Self>) {
+        let change = {
+            let mut inner = self.inner.borrow_mut();
+            let overscan = overscan.max(Pixels::ZERO);
+            if inner.overscan == overscan {
+                Change::Same
+            } else {
+                inner.overscan = overscan;
+                Change::Changed
+            }
+        };
+        self.changed(change, cx);
+    }
+
+    /// What the last paint did.
+    pub fn last_stats(&self) -> PaintStats {
+        self.inner.borrow().stats
+    }
+
+    /// Paints `state`'s items into `bounds` (window pixels): the changed and newly
+    /// visible buckets from their sketches, the rest from what they painted before.
+    /// Call it during paint, from any element's paint closure.
+    pub fn paint(state: &Entity<Self>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        let inner = state.read(cx).inner.clone();
+        let Ok(mut inner) = inner.try_borrow_mut() else {
+            debug_assert!(false, "a CachedCanvasState painted inside its own paint");
+            return;
+        };
+        inner.paint(bounds, window, cx);
+    }
+}
+
+impl Inner {
+    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        let stamp = FrameStamp {
+            transform: self.transform,
+            bounds,
+            overscan: self.overscan,
+            font: window.text_style().font(),
+        };
+        let mut stats = PaintStats::default();
+        let Inner {
+            store,
+            records,
+            shaped,
+            ..
+        } = self;
+        let mask = ContentMask { bounds };
+        let size = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+        let overscan = f32::from(stamp.overscan);
+        window.with_content_mask(Some(mask), |window| {
+            // Walked by key rather than collected, so a frame allocates nothing here.
+            let mut next = store.buckets.keys().next().copied();
+            while let Some(key) = next {
+                next = store
+                    .buckets
+                    .range((Bound::Excluded(key), Bound::Unbounded))
+                    .next()
+                    .map(|(key, _)| *key);
+                let dirty = store.buckets.get(&key).is_some_and(|b| b.dirty);
+                if dirty {
+                    store.refresh_bounds(&key);
+                }
+                let Some(bucket) = store.buckets.get(&key) else {
+                    continue;
+                };
+                if !visible(&stamp.transform, size, overscan, bucket.bounds) {
+                    stats.buckets_culled += 1;
+                    continue;
+                }
+                let paint = records.entry(key).or_default();
+                if !dirty
+                    && paint.stamp.as_ref() == Some(&stamp)
+                    && window.replay_paint(&paint.record)
+                {
+                    stats.buckets_replayed += 1;
+                    continue;
+                }
+                stats.buckets_painted += 1;
+                window.record_paint(&mut paint.record, |window| {
+                    for item_key in &bucket.keys {
+                        let Some(item) = store.items.get(item_key) else {
+                            continue;
+                        };
+                        if !visible(&stamp.transform, size, overscan, item.bounds) {
+                            continue;
+                        }
+                        stats.items_painted += 1;
+                        let shaped = shaped.entry(*item_key).or_default();
+                        paint_sketch(&item.sketch, shaped, &stamp, &mut stats, window, cx);
+                    }
+                });
+                paint.stamp = Some(stamp.clone());
+                if let Some(bucket) = store.buckets.get_mut(&key) {
+                    bucket.dirty = false;
+                }
+            }
+        });
+        if records.len() > store.buckets.len() {
+            records.retain(|key, _| store.buckets.contains_key(key));
+        }
+        self.stats = stats;
+    }
+}
+
+fn paint_sketch(
+    sketch: &Sketch,
+    shaped: &mut Vec<Option<Shaped>>,
+    stamp: &FrameStamp,
+    stats: &mut PaintStats,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let origin = stamp.bounds.origin;
+    let transform = &stamp.transform;
+    let at = |p: WorldPoint| {
+        let (x, y) = transform.to_local((p.x, p.y));
+        origin + point(px(x), px(y))
+    };
+    let rect = |r: WorldRect| {
+        let l = transform.rect_to_local(r);
+        Bounds::new(origin + point(px(l.x), px(l.y)), size(px(l.w), px(l.h)))
+    };
+    if shaped.len() < sketch.marks.len() {
+        shaped.resize_with(sketch.marks.len(), || None);
+    }
+    for (index, mark) in sketch.marks.iter().enumerate() {
+        match mark {
+            Mark::Rect {
+                bounds,
+                fill,
+                corner_radius,
+                border,
+            } => {
+                let local = rect(*bounds);
+                let (width, color) = border.unwrap_or((Pixels::ZERO, Hsla::transparent_black()));
+                window.paint_quad(quad(
+                    local,
+                    *corner_radius,
+                    *fill,
+                    width,
+                    color,
+                    BorderStyle::Solid,
+                ));
+            }
+            Mark::Polygon { points, fill } => {
+                let mut builder = PathBuilder::fill();
+                polyline(&mut builder, points, &at);
+                builder.close();
+                stats.paths_built += 1;
+                if let Ok(path) = builder.build() {
+                    window.paint_path(path, *fill);
+                }
+            }
+            Mark::Polyline {
+                points,
+                width,
+                color,
+            } => {
+                let mut builder = PathBuilder::stroke(*width);
+                polyline(&mut builder, points, &at);
+                stats.paths_built += 1;
+                if let Ok(path) = builder.build() {
+                    window.paint_path(path, *color);
+                }
+            }
+            Mark::Shape { at: p, shape, fill } => shape.paint_at(at(*p), *fill, window),
+            Mark::Text {
+                at: p,
+                inset,
+                text,
+                font_size,
+                color,
+                clip,
+            } => {
+                let Some(slot) = shaped.get_mut(index) else {
+                    continue;
+                };
+                if slot.as_ref().is_none_or(|s| s.font != stamp.font) {
+                    let run = TextRun {
+                        len: text.len(),
+                        font: stamp.font.clone(),
+                        color: *color,
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
+                    };
+                    let line =
+                        window
+                            .text_system()
+                            .shape_line(text.clone(), *font_size, &[run], None);
+                    stats.lines_shaped += 1;
+                    *slot = Some(Shaped {
+                        font: stamp.font.clone(),
+                        line,
+                    });
+                }
+                let Some(shaped) = slot.as_ref() else {
+                    continue;
+                };
+                let line_height = (*font_size * 1.3).round();
+                let position = at(*p) + *inset;
+                let mut draw = |window: &mut Window| {
+                    // A glyph that can't be drawn is left out; there is nothing to report it to.
+                    let _ =
+                        shaped
+                            .line
+                            .paint(position, line_height, TextAlign::Left, None, window, cx);
+                };
+                match clip {
+                    Some(clip) => {
+                        let local = rect(*clip);
+                        window.with_content_mask(Some(ContentMask { bounds: local }), draw);
+                    }
+                    None => draw(window),
+                }
+            }
+        }
+    }
+}
+
+fn polyline(
+    builder: &mut PathBuilder,
+    points: &[WorldPoint],
+    at: &impl Fn(WorldPoint) -> Point<Pixels>,
+) {
+    let mut iter = points.iter();
+    if let Some(first) = iter.next() {
+        builder.move_to(at(*first));
+    }
+    for p in iter {
+        builder.line_to(at(*p));
+    }
+}
+
+/// Renders a [`CachedCanvasState`]: fills its box (style it like a div) with the
+/// state's items. See the [module docs](self).
+#[derive(IntoElement)]
+pub struct CachedCanvas {
+    state: Entity<CachedCanvasState>,
+    style: StyleRefinement,
+}
+
+impl CachedCanvas {
+    pub fn new(state: &Entity<CachedCanvasState>) -> Self {
+        CachedCanvas {
+            state: state.clone(),
+            style: StyleRefinement::default(),
+        }
+    }
+}
+
+impl Styled for CachedCanvas {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl RenderOnce for CachedCanvas {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let state = self.state;
+        let mut root = div().relative();
+        *root.style() = self.style;
+        root.child(
+            canvas(
+                |_, _, _| {},
+                move |bounds, _, window, cx| CachedCanvasState::paint(&state, bounds, window, cx),
+            )
+            .absolute()
+            .size_full(),
+        )
+    }
+}

@@ -179,7 +179,7 @@ impl Render for ArrangementSplit {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().w(px(400.)).h(self.height).child(
             Splitter::new(&self.state)
-                .axis(guiraffe_layout::SplitterAxis::Vertical)
+                .orientation(guiraffe_layout::Orientation::Vertical)
                 .fixed_pane(0)
                 .first_size(px(150.))
                 .first(div().size_full().debug_selector(|| "arrangement".into()))
@@ -1197,7 +1197,7 @@ impl Render for LimitedSplit {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().w(px(400.)).h(self.height).child(
             Splitter::new(&self.state)
-                .axis(guiraffe_layout::SplitterAxis::Vertical)
+                .orientation(guiraffe_layout::Orientation::Vertical)
                 .first(div().size_full().debug_selector(|| "editor".into()))
                 .second(div().size_full().debug_selector(|| "mixer".into()))
                 .pane_min_size(0, px(250.))
