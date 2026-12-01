@@ -8,6 +8,7 @@ use gpui_kit::{
     IntoElement, LayoutId, Pixels, Refineable, Style, StyleRefinement, Styled, Task, Window,
 };
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -21,39 +22,85 @@ pub struct FusedPlace {
     pub mask: Bounds<Pixels>,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+/// A fused item's stable key: a track id, say. Survives reordering and
+/// resizing ([`Fused::set_keys`]).
+pub type FusedKey = u64;
+
+#[derive(Debug, Clone, Copy)]
 struct Slot {
+    key: FusedKey,
     place: Option<FusedPlace>,
     /// The lease of the cell element drawn last; 0 for none.
     lease: u64,
 }
 
-/// Which cell is drawn where. Pure: a cell records its place on every
-/// prepaint under its lease (its element state) and releases it when the host
-/// stops drawing it.
+impl Slot {
+    fn new(key: FusedKey) -> Self {
+        Self {
+            key,
+            place: None,
+            lease: 0,
+        }
+    }
+}
+
+/// Which cell is drawn where, by key, in item order. Pure: a cell records
+/// its place on every prepaint under its lease (its element state) and
+/// releases it when the host stops drawing it.
 #[derive(Debug, Default)]
 pub(crate) struct FusedSlots {
     slots: Vec<Slot>,
+    /// Key to position in `slots`.
+    positions: HashMap<FusedKey, usize>,
     leases: u64,
 }
 
 impl FusedSlots {
-    pub(crate) fn new(count: usize) -> Self {
-        Self {
-            slots: vec![Slot::default(); count],
-            leases: 0,
-        }
+    pub(crate) fn new(keys: impl IntoIterator<Item = FusedKey>) -> Self {
+        let mut slots = Self::default();
+        slots.set_keys(keys);
+        slots
     }
 
     pub(crate) fn len(&self) -> usize {
         self.slots.len()
     }
 
-    /// Grows or shrinks to `count` items; true when a placed item went away.
-    pub(crate) fn set_len(&mut self, count: usize) -> bool {
-        let dropped = self.slots.iter().skip(count).any(|s| s.place.is_some());
-        self.slots.resize(count, Slot::default());
-        dropped
+    pub(crate) fn index_of(&self, key: FusedKey) -> Option<usize> {
+        self.positions.get(&key).copied()
+    }
+
+    pub(crate) fn key(&self, index: usize) -> Option<FusedKey> {
+        self.slots.get(index).map(|s| s.key)
+    }
+
+    /// The items are now `keys`, in that order (a repeated key counts once).
+    /// Survivors keep their places and leases. True when a placed item went
+    /// away or the order of placed items changed.
+    pub(crate) fn set_keys(&mut self, keys: impl IntoIterator<Item = FusedKey>) -> bool {
+        let mut slots = Vec::with_capacity(self.slots.len());
+        let mut positions = HashMap::with_capacity(self.positions.len());
+        for key in keys {
+            if positions.contains_key(&key) {
+                continue;
+            }
+            let slot = self
+                .positions
+                .get(&key)
+                .and_then(|&i| self.slots.get(i))
+                .copied()
+                .unwrap_or(Slot::new(key));
+            positions.insert(key, slots.len());
+            slots.push(slot);
+        }
+        let changed = self
+            .slots
+            .iter()
+            .enumerate()
+            .any(|(i, old)| old.place.is_some() && positions.get(&old.key) != Some(&i));
+        self.slots = slots;
+        self.positions = positions;
+        changed
     }
 
     /// A new lease, for a cell drawn for the first time.
@@ -62,33 +109,37 @@ impl FusedSlots {
         self.leases
     }
 
-    /// Cell `index` drawn at `place` under `lease`. True when what the fused
+    /// Cell `key` drawn at `place` under `lease`. True when what the fused
     /// view paints changed.
-    pub(crate) fn record(&mut self, index: usize, lease: u64, place: FusedPlace) -> bool {
-        let Some(slot) = self.slots.get_mut(index) else {
+    pub(crate) fn record(&mut self, key: FusedKey, lease: u64, place: FusedPlace) -> bool {
+        let Some(slot) = self.index_of(key).and_then(|i| self.slots.get_mut(i)) else {
             return false;
         };
         let changed = slot.place != Some(place);
-        *slot = Slot {
-            place: Some(place),
-            lease,
-        };
+        slot.place = Some(place);
+        slot.lease = lease;
         changed
     }
 
     /// The cell drawn under `lease` is gone: hide it, unless another drawing
     /// took it over. True when it was hidden.
-    pub(crate) fn release(&mut self, index: usize, lease: u64) -> bool {
-        match self.slots.get_mut(index) {
+    pub(crate) fn release(&mut self, key: FusedKey, lease: u64) -> bool {
+        match self.index_of(key).and_then(|i| self.slots.get_mut(i)) {
             Some(slot) if slot.lease == lease && slot.place.is_some() => {
-                *slot = Slot::default();
+                *slot = Slot::new(key);
                 true
             }
             _ => false,
         }
     }
 
-    pub(crate) fn place(&self, index: usize) -> Option<FusedPlace> {
+    pub(crate) fn place(&self, key: FusedKey) -> Option<FusedPlace> {
+        self.index_of(key)
+            .and_then(|i| self.slots.get(i))
+            .and_then(|s| s.place)
+    }
+
+    fn place_at(&self, index: usize) -> Option<FusedPlace> {
         self.slots.get(index).and_then(|s| s.place)
     }
 }
@@ -114,7 +165,7 @@ impl Shared {
 /// dropped by GPUI with the element state once it stops, which hides the item.
 struct Lease {
     shared: Rc<Shared>,
-    index: usize,
+    key: FusedKey,
     lease: u64,
 }
 
@@ -124,7 +175,7 @@ impl Drop for Lease {
             .shared
             .slots
             .try_borrow_mut()
-            .is_ok_and(|mut slots| slots.release(self.index, self.lease));
+            .is_ok_and(|mut slots| slots.release(self.key, self.lease));
         if hidden {
             self.shared.signal();
         }
@@ -154,12 +205,17 @@ pub struct Fused {
 }
 
 impl Fused {
-    /// Places for `count` items, none drawn yet.
+    /// Places for `count` items keyed `0..count`, none drawn yet.
     pub fn new(count: usize) -> Self {
+        Self::keyed(0..count as FusedKey)
+    }
+
+    /// Places for items with these keys, in this order, none drawn yet.
+    pub fn keyed(keys: impl IntoIterator<Item = FusedKey>) -> Self {
         Self {
             shared: Rc::new(Shared {
                 id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
-                slots: RefCell::new(FusedSlots::new(count)),
+                slots: RefCell::new(FusedSlots::new(keys)),
                 changed: Cell::new(false),
                 waker: Cell::new(None),
             }),
@@ -176,41 +232,55 @@ impl Fused {
         self.len() == 0
     }
 
-    /// Grows or shrinks to `count` items. Items past `count` are hidden.
-    pub fn set_len(&self, count: usize) {
-        if self.shared.slots.borrow_mut().set_len(count) {
+    /// The items are now `keys`, in that order, resized in place: new keys
+    /// are added, missing ones hidden, and survivors keep their cells and
+    /// places whatever their position. Wakes [`Fused::watch`] when a drawn
+    /// item went away or moved in the order.
+    pub fn set_keys(&self, keys: impl IntoIterator<Item = FusedKey>) {
+        if self.shared.slots.borrow_mut().set_keys(keys) {
             self.shared.signal();
         }
     }
 
-    /// Where item `index`'s cell was last drawn, if it is drawn.
-    pub fn place(&self, index: usize) -> Option<FusedPlace> {
-        self.shared.slots.borrow().place(index)
+    /// The position of item `key`, if it is one.
+    pub fn index_of(&self, key: FusedKey) -> Option<usize> {
+        self.shared.slots.borrow().index_of(key)
     }
 
-    /// Cell `index`'s element id: unique to these places, packed without
+    /// The key of the item at `index`.
+    pub fn key(&self, index: usize) -> Option<FusedKey> {
+        self.shared.slots.borrow().key(index)
+    }
+
+    /// Where item `key`'s cell was last drawn, if it is drawn.
+    pub fn place(&self, key: FusedKey) -> Option<FusedPlace> {
+        self.shared.slots.borrow().place(key)
+    }
+
+    /// Cell `key`'s element id: unique to these places, packed without
     /// allocating.
-    pub fn cell_id(&self, index: usize) -> ElementId {
+    pub fn cell_id(&self, key: FusedKey) -> ElementId {
         let mut id = [0; 20];
         id[..4].copy_from_slice(b"fcel");
         id[4..12].copy_from_slice(&self.shared.id.to_le_bytes());
-        id[12..].copy_from_slice(&(index as u64).to_le_bytes());
+        id[12..].copy_from_slice(&key.to_le_bytes());
         ElementId::OpaqueId(id)
     }
 
-    /// Records that cell `index` is drawn at `bounds`, under the current
+    /// Records that cell `key` is drawn at `bounds`, under the current
     /// content mask. Call it from the prepaint of a custom cell element whose
     /// id is [`Fused::cell_id`], with that element's `global_id`. The cell's
     /// element state holds a lease that hides the item once the host stops
-    /// drawing it. Wakes [`Fused::watch`] when the place changed.
+    /// drawing it. Wakes [`Fused::watch`] when the place changed. A key that
+    /// is not an item is ignored.
     pub fn record(
         &self,
-        index: usize,
+        key: FusedKey,
         global_id: &GlobalElementId,
         bounds: Bounds<Pixels>,
         window: &mut Window,
     ) {
-        if index >= self.len() {
+        if self.index_of(key).is_none() {
             return;
         }
         let place = FusedPlace {
@@ -220,7 +290,7 @@ impl Fused {
         let shared = &self.shared;
         let changed = window.with_element_state(global_id, |lease: Option<Lease>, _| {
             let lease = match lease {
-                Some(lease) if lease.index == index && Rc::ptr_eq(&lease.shared, shared) => lease,
+                Some(lease) if lease.key == key && Rc::ptr_eq(&lease.shared, shared) => lease,
                 other => {
                     // Another item drawn at this element path last frame:
                     // release it before leasing this one.
@@ -228,12 +298,12 @@ impl Fused {
                     let lease = shared.slots.borrow_mut().lease();
                     Lease {
                         shared: shared.clone(),
-                        index,
+                        key,
                         lease,
                     }
                 }
             };
-            let changed = shared.slots.borrow_mut().record(index, lease.lease, place);
+            let changed = shared.slots.borrow_mut().record(key, lease.lease, place);
             (changed, lease)
         });
         if changed {
@@ -241,18 +311,19 @@ impl Fused {
         }
     }
 
-    /// A placeholder for item `index`: an element the host lays out like any
+    /// A placeholder for item `key`: an element the host lays out like any
     /// other (style it), which paints nothing and takes no input.
-    pub fn cell(&self, index: usize) -> FusedCell {
+    pub fn cell(&self, key: FusedKey) -> FusedCell {
         FusedCell {
             fused: self.clone(),
-            index,
+            key,
             style: StyleRefinement::default(),
         }
     }
 
-    /// Calls `paint` for every drawn item with its cell's bounds, inside the
-    /// mask its host drew it under.
+    /// Calls `paint` for every drawn item, in item order, with its position
+    /// (see [`Fused::key`]) and its cell's bounds, inside the mask its host
+    /// drew it under.
     pub fn paint_each(
         &self,
         window: &mut Window,
@@ -260,7 +331,7 @@ impl Fused {
     ) {
         let slots = self.shared.slots.borrow();
         for index in 0..slots.len() {
-            let Some(place) = slots.place(index) else {
+            let Some(place) = slots.place_at(index) else {
                 continue;
             };
             window.with_content_mask(Some(ContentMask { bounds: place.mask }), |window| {
@@ -307,7 +378,7 @@ impl Fused {
 /// A fused item's placeholder ([`Fused::cell`]).
 pub struct FusedCell {
     fused: Fused,
-    index: usize,
+    key: FusedKey,
     style: StyleRefinement,
 }
 
@@ -329,7 +400,7 @@ impl Element for FusedCell {
     type PrepaintState = ();
 
     fn id(&self) -> Option<ElementId> {
-        Some(self.fused.cell_id(self.index))
+        Some(self.fused.cell_id(self.key))
     }
 
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
@@ -358,7 +429,7 @@ impl Element for FusedCell {
         _: &mut App,
     ) {
         if let Some(global_id) = global_id {
-            self.fused.record(self.index, global_id, bounds, window);
+            self.fused.record(self.key, global_id, bounds, window);
         }
     }
 
@@ -438,8 +509,9 @@ where
         cx: &mut App,
     ) {
         let paint = &mut self.paint;
-        self.fused
-            .paint_each(window, |index, bounds, window| paint(index, bounds, window, cx));
+        self.fused.paint_each(window, |index, bounds, window| {
+            paint(index, bounds, window, cx)
+        });
     }
 }
 
@@ -459,24 +531,30 @@ mod tests {
 
     fn place(x: f32) -> FusedPlace {
         let bounds = Bounds::new(point(px(x), px(0.)), size(px(4.), px(10.)));
-        FusedPlace { bounds, mask: bounds }
+        FusedPlace {
+            bounds,
+            mask: bounds,
+        }
     }
 
     #[test]
     fn a_cell_moving_is_a_change_drawing_it_in_place_is_not() {
-        let mut slots = FusedSlots::new(2);
+        let mut slots = FusedSlots::new(0..2);
         let lease = slots.lease();
         assert!(slots.record(0, lease, place(0.)));
         assert!(!slots.record(0, lease, place(0.)));
         assert!(slots.record(0, lease, place(5.)));
-        assert!(!slots.record(9, lease, place(0.)), "out of range is ignored");
+        assert!(
+            !slots.record(9, lease, place(0.)),
+            "out of range is ignored"
+        );
         assert_eq!(slots.place(0), Some(place(5.)));
         assert_eq!(slots.place(1), None);
     }
 
     #[test]
     fn a_stale_lease_never_hides_a_cell_another_drawing_took_over() {
-        let mut slots = FusedSlots::new(1);
+        let mut slots = FusedSlots::new(0..1);
         let old = slots.lease();
         slots.record(0, old, place(0.));
         let new = slots.lease();
@@ -489,13 +567,33 @@ mod tests {
     }
 
     #[test]
-    fn shrinking_hides_the_items_past_the_end() {
-        let mut slots = FusedSlots::new(3);
+    fn cell_ids_are_scoped_per_fused_view() {
+        let (a, b) = (Fused::new(4), Fused::new(4));
+        assert_ne!(a.cell_id(0), b.cell_id(0));
+        assert_ne!(a.cell_id(0), a.cell_id(1));
+        assert_eq!(a.cell_id(3), a.clone().cell_id(3));
+    }
+
+    #[test]
+    fn set_keys_resizes_in_place_and_survivors_keep_their_places() {
+        let mut slots = FusedSlots::new(0..3);
         let lease = slots.lease();
-        slots.record(2, lease, place(0.));
-        assert!(!slots.set_len(4));
-        assert!(slots.set_len(2));
-        assert_eq!(slots.len(), 2);
-        assert_eq!(slots.place(2), None);
+        slots.record(0, lease, place(0.));
+        slots.record(2, lease, place(8.));
+        assert!(!slots.set_keys([0, 1, 2, 3]), "growing moves nothing drawn");
+        assert_eq!(slots.len(), 4);
+        assert_eq!(slots.place(2), Some(place(8.)));
+        assert!(slots.set_keys([2, 3, 0]), "item 2 moved to the front");
+        assert_eq!((slots.index_of(2), slots.key(0)), (Some(0), Some(2)));
+        assert_eq!(slots.place(0), Some(place(0.)), "survivor keeps its place");
+        assert_eq!(slots.index_of(1), None);
+        assert!(
+            !slots.record(1, lease, place(0.)),
+            "a removed key is ignored"
+        );
+        assert!(slots.release(2, lease), "its lease still releases it");
+        assert!(slots.set_keys([3]), "a drawn item went away");
+        assert!(!slots.set_keys([3, 3]), "a repeated key counts once");
+        assert_eq!(slots.len(), 1);
     }
 }

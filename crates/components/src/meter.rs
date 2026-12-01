@@ -20,14 +20,17 @@
 //! horizontal), or with the `reset_clip` bus action once the bank is registered
 //! ([`MeterBank::register`]), so shortcuts and scripts can reset it too.
 
-use std::{cell::Cell, rc::Rc};
 use guiraffe_layout::Fused;
 
+/// A meter's stable key in a [`MeterBank`] (a track id, say); see [`MeterBank::set_cells`].
+pub type MeterKey = guiraffe_layout::FusedKey;
+use std::{cell::Cell, rc::Rc};
+
 use gpui_kit::{
-    App, AppContext, Bounds, ContentMask, Context, Element, ElementId, Entity, EntityId,
-    EventEmitter, GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, Length,
-    MouseButton, ParentElement, Pixels, Render, SharedString, Style, Styled, WeakEntity, Window,
-    div, point, prelude::*, px, relative, size,
+    App, AppContext, Bounds, Context, Element, ElementId, Entity, EntityId, EventEmitter,
+    GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, Length, MouseButton,
+    ParentElement, Pixels, Render, SharedString, Style, Styled, WeakEntity, Window, div, point,
+    prelude::*, px, relative, size,
 };
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Rgb, Scheme,
@@ -453,6 +456,14 @@ fn advance(
     (frame, animating)
 }
 
+fn new_lufs<T>(cell: &Rc<MeterCell>, cx: &mut Context<T>) -> Entity<LufsLabel> {
+    cx.new(|_| LufsLabel {
+        cell: cell.clone(),
+        shown: Some(f32::NAN),
+        text: SharedString::default(),
+    })
+}
+
 fn new_cell() -> Rc<MeterCell> {
     Rc::new(MeterCell {
         levels: [Cell::new(Level::SILENT), Cell::new(Level::SILENT)],
@@ -773,7 +784,9 @@ const BANK_GAP: f32 = 6.0;
 /// A bank's state: its options, cells, displayed states and placement.
 struct BankShared {
     options: Rc<MeterOptions>,
-    cells: Vec<Rc<MeterCell>>,
+    /// The meters' keys, in order; `cells`, `states` and the bank's `lufs` follow it.
+    keys: std::cell::RefCell<Vec<MeterKey>>,
+    cells: std::cell::RefCell<Vec<Rc<MeterCell>>>,
     states: std::cell::RefCell<Vec<[ChannelState; 2]>>,
     /// Set once the host takes the bank's cells ([`MeterBank::cells`]): the bars then paint
     /// each meter where its cell was drawn instead of side by side.
@@ -783,6 +796,15 @@ struct BankShared {
 }
 
 impl BankShared {
+    /// The position of meter `key`.
+    fn index_of(&self, key: MeterKey) -> Option<usize> {
+        self.keys.borrow().iter().position(|k| *k == key)
+    }
+
+    fn len(&self) -> usize {
+        self.keys.borrow().len()
+    }
+
     /// One meter's thickness across: its lanes and the gap between them.
     fn width(&self) -> f32 {
         let lanes = self.options.channels.clamp(1, 2) as f32;
@@ -824,14 +846,32 @@ pub struct MeterBank {
 impl EventEmitter<ClipReset> for MeterBank {}
 
 impl MeterBank {
-    /// `count` meters drawn with `options`.
+    /// `count` meters keyed `0..count`, drawn with `options`.
     pub fn new(count: usize, options: MeterOptions, cx: &mut App) -> Entity<Self> {
+        Self::keyed(0..count as MeterKey, options, cx)
+    }
+
+    /// Meters with these keys (a track id each, say), in this order, drawn with `options`.
+    /// A repeated key counts once.
+    pub fn keyed(
+        keys: impl IntoIterator<Item = MeterKey>,
+        options: MeterOptions,
+        cx: &mut App,
+    ) -> Entity<Self> {
         let epoch = cx.background_executor().now();
+        let mut unique: Vec<MeterKey> = Vec::new();
+        for key in keys {
+            if !unique.contains(&key) {
+                unique.push(key);
+            }
+        }
+        let count = unique.len();
         cx.new(|cx| {
             let scale_side = options.scale;
             let shared = Rc::new(BankShared {
                 options: Rc::new(options),
-                cells: (0..count).map(|_| new_cell()).collect(),
+                keys: std::cell::RefCell::new(unique),
+                cells: std::cell::RefCell::new((0..count).map(|_| new_cell()).collect()),
                 states: std::cell::RefCell::new(vec![[ChannelState::default(); 2]; count]),
                 placed: std::cell::RefCell::new(None),
                 epoch,
@@ -839,14 +879,9 @@ impl MeterBank {
             let lufs = if shared.options.lufs {
                 shared
                     .cells
+                    .borrow()
                     .iter()
-                    .map(|cell| {
-                        cx.new(|_| LufsLabel {
-                            cell: cell.clone(),
-                            shown: Some(f32::NAN),
-                            text: SharedString::default(),
-                        })
-                    })
+                    .map(|cell| new_lufs(cell, cx))
                     .collect()
             } else {
                 Vec::new()
@@ -868,6 +903,59 @@ impl MeterBank {
 
     pub fn options(&self) -> &MeterOptions {
         &self.shared.options
+    }
+
+    /// The meters' keys, in order.
+    pub fn keys(&self) -> Vec<MeterKey> {
+        self.shared.keys.borrow().clone()
+    }
+
+    /// Resizes the bank in place: the meters are now `keys`, in that order (a repeated key
+    /// counts once). New keys get fresh meters; missing ones go away; survivors keep their
+    /// feeds, readouts, ballistics, peak hold and clip latch whatever their position. Only
+    /// this view is drawn again: a placed bank's hosts place the new cells themselves, and
+    /// a bank in a [`region`](guiraffe_layout::region) lays out inside it.
+    pub fn set_cells(&mut self, keys: impl IntoIterator<Item = MeterKey>, cx: &mut Context<Self>) {
+        let shared = self.shared.clone();
+        let old_keys = shared.keys.borrow().clone();
+        let mut keys_out: Vec<MeterKey> = Vec::with_capacity(old_keys.len());
+        for key in keys {
+            if !keys_out.contains(&key) {
+                keys_out.push(key);
+            }
+        }
+        if keys_out == old_keys {
+            return;
+        }
+        let old_cells = shared.cells.borrow().clone();
+        let old_states = shared.states.borrow().clone();
+        let old_lufs = std::mem::take(&mut self.lufs);
+        let mut cells = Vec::with_capacity(keys_out.len());
+        let mut states = Vec::with_capacity(keys_out.len());
+        let mut lufs = Vec::new();
+        for key in &keys_out {
+            let old = old_keys.iter().position(|k| k == key);
+            let cell = old
+                .and_then(|i| old_cells.get(i).cloned())
+                .unwrap_or_else(new_cell);
+            states.push(
+                old.and_then(|i| old_states.get(i).copied())
+                    .unwrap_or_default(),
+            );
+            if shared.options.lufs {
+                let label = old.and_then(|i| old_lufs.get(i).cloned());
+                lufs.push(label.unwrap_or_else(|| new_lufs(&cell, cx)));
+            }
+            cells.push(cell);
+        }
+        if let Some(placed) = shared.placed.borrow().as_ref() {
+            placed.set_keys(keys_out.iter().copied());
+        }
+        *shared.keys.borrow_mut() = keys_out;
+        *shared.cells.borrow_mut() = cells;
+        *shared.states.borrow_mut() = states;
+        self.lufs = lufs;
+        cx.notify();
     }
 
     /// Draw a shared dB scale (the labels of `options.ticks`) beside the bank's meters, on
@@ -905,10 +993,11 @@ impl MeterBank {
         }
     }
 
-    /// Meter `index`'s LUFS readout, for a host that places cells ([`MeterBank::cells`]) to
+    /// Meter `key`'s LUFS readout, for a host that places cells ([`MeterBank::cells`]) to
     /// put beside its cell; `None` without [`MeterOptions::lufs`]. It renders only when its
     /// value changes ([`MeterFeed::set_lufs`]).
-    pub fn lufs_readout(&self, index: usize) -> Option<gpui_kit::AnyView> {
+    pub fn lufs_readout(&self, key: MeterKey) -> Option<gpui_kit::AnyView> {
+        let index = self.shared.index_of(key)?;
         self.lufs.get(index).map(|l| l.clone().into())
     }
 
@@ -930,7 +1019,7 @@ impl MeterBank {
             let placed = match existing {
                 Some(placed) => placed,
                 None => {
-                    let placed = Fused::new(bank.shared.cells.len());
+                    let placed = Fused::keyed(bank.shared.keys.borrow().iter().copied());
                     bank._watch = Some(placed.watch(cx));
                     *bank.shared.placed.borrow_mut() = Some(placed.clone());
                     cx.notify();
@@ -941,16 +1030,15 @@ impl MeterBank {
                 placed,
                 options: bank.shared.options.clone(),
                 width: bank.shared.width(),
-                count: bank.shared.cells.len(),
                 owner: cx.weak_entity(),
             }
         })
     }
 
-    /// Where meter `index`'s cell was last drawn (window coordinates), if it is placed.
-    pub fn cell_bounds(&self, index: usize) -> Option<Bounds<Pixels>> {
+    /// Where meter `key`'s cell was last drawn (window coordinates), if it is placed.
+    pub fn cell_bounds(&self, key: MeterKey) -> Option<Bounds<Pixels>> {
         let placed = self.shared.placed.borrow();
-        placed.as_ref()?.place(index).map(|p| p.bounds)
+        placed.as_ref()?.place(key).map(|p| p.bounds)
     }
 
     /// Where the meters were last painted side by side (window coordinates); `None` before
@@ -962,47 +1050,55 @@ impl MeterBank {
         self.bars_bounds.get()
     }
 
-    fn feed_for(&self, index: usize) -> Option<MeterFeed> {
+    fn feed_at(&self, index: usize) -> Option<MeterFeed> {
         Some(MeterFeed {
-            cell: self.shared.cells.get(index)?.clone(),
+            cell: self.shared.cells.borrow().get(index)?.clone(),
             bars: self.view_id,
             lufs: self.lufs.get(index).map(|l| l.entity_id()),
         })
     }
 
-    /// Meter `index`'s feed.
-    pub fn feed(&self, index: usize) -> Option<MeterFeed> {
-        self.feed_for(index)
+    /// Meter `key`'s feed. It stays meter `key`'s across [`MeterBank::set_cells`].
+    pub fn feed(&self, key: MeterKey) -> Option<MeterFeed> {
+        self.feed_at(self.shared.index_of(key)?)
     }
 
     /// Every meter's feed, in order.
     pub fn feeds(view: &Entity<Self>, cx: &App) -> Vec<MeterFeed> {
         let bank = view.read(cx);
-        (0..bank.len()).filter_map(|i| bank.feed_for(i)).collect()
+        (0..bank.len()).filter_map(|i| bank.feed_at(i)).collect()
     }
 
     pub fn len(&self) -> usize {
-        self.shared.cells.len()
+        self.shared.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.shared.cells.is_empty()
+        self.shared.len() == 0
     }
 
-    /// Meter `index`'s channels as displayed at the last repaint.
-    pub fn channel_states(&self, index: usize) -> Option<[ChannelState; 2]> {
+    /// Meter `key`'s channels as displayed at the last repaint.
+    pub fn channel_states(&self, key: MeterKey) -> Option<[ChannelState; 2]> {
+        let index = self.shared.index_of(key)?;
         self.shared.states.borrow().get(index).copied()
     }
 
-    /// Whether meter `index`'s clip latch is set.
-    pub fn clipped(&self, index: usize) -> bool {
-        self.channel_states(index)
+    /// Whether meter `key`'s clip latch is set.
+    pub fn clipped(&self, key: MeterKey) -> bool {
+        self.channel_states(key)
             .is_some_and(|s| s.iter().any(|c| c.clipped))
     }
 
-    /// Reset meter `index`'s clip latch, or every meter's with `None` (a user action; emits
+    /// Reset meter `key`'s clip latch, or every meter's with `None` (a user action; emits
     /// [`ClipReset`] when one was set).
-    pub fn reset_clip(&mut self, index: Option<usize>, cx: &mut Context<Self>) -> bool {
+    pub fn reset_clip(&mut self, key: Option<MeterKey>, cx: &mut Context<Self>) -> bool {
+        let index = match key {
+            Some(key) => match self.shared.index_of(key) {
+                Some(index) => Some(index),
+                None => return false,
+            },
+            None => None,
+        };
         let reset = reset_latches(&mut self.shared.states.borrow_mut(), index);
         if reset {
             cx.emit(ClipReset);
@@ -1011,7 +1107,7 @@ impl MeterBank {
         reset
     }
 
-    /// Register on the bus: `reset_clip` with a meter index (a number), or `null` (and
+    /// Register on the bus: `reset_clip` with a meter key (a number), or `null` (and
     /// `activate`) for all.
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
         let id = ActionBus::register(path, view, "meter-bank", Capabilities::ACTIVATE, window, cx);
@@ -1019,18 +1115,18 @@ impl MeterBank {
         id
     }
 
-    fn route_reset(owner: &WeakEntity<Self>, index: usize, window: &mut Window, cx: &mut App) {
+    fn route_reset(owner: &WeakEntity<Self>, key: MeterKey, window: &mut Window, cx: &mut App) {
         let Some(bank) = owner.upgrade() else { return };
         match bank.read(cx).id {
             Some(id) => {
                 let action = Action {
                     name: SharedString::new_static(RESET_CLIP),
-                    payload: Value::Num(index as f64),
+                    payload: Value::Num(key as f64),
                 };
                 ActionBus::dispatch(id, &action, Source::Pointer, window, cx).ok();
             }
             None => {
-                bank.update(cx, |b, cx| b.reset_clip(Some(index), cx));
+                bank.update(cx, |b, cx| b.reset_clip(Some(key), cx));
             }
         }
     }
@@ -1053,9 +1149,14 @@ fn reset_latches(states: &mut [[ChannelState; 2]], index: Option<usize>) -> bool
 
 impl Observe for MeterBank {
     type Snapshot = ControlSnapshot;
-    /// `selected`: the meters whose latch is set; `checked`: whether any is.
+    /// `selected`: the keys of the meters whose latch is set; `checked`: whether any is.
     fn snapshot(&self, _: &App) -> ControlSnapshot {
-        let clipped: Vec<usize> = (0..self.len()).filter(|i| self.clipped(*i)).collect();
+        let clipped: Vec<usize> = self
+            .keys()
+            .into_iter()
+            .filter(|k| self.clipped(*k))
+            .map(|k| k as usize)
+            .collect();
         ControlSnapshot {
             checked: Some(!clipped.is_empty()),
             selected: Some(clipped.into()),
@@ -1065,9 +1166,9 @@ impl Observe for MeterBank {
 }
 
 impl Drive for MeterBank {
-    type Action = Option<usize>;
+    type Action = Option<MeterKey>;
     type Output = ();
-    fn decode(action: &Action) -> Result<Option<usize>, ActionError> {
+    fn decode(action: &Action) -> Result<Option<MeterKey>, ActionError> {
         if action.name.as_ref() == guiraffe_core::protocol::names::ACTIVATE {
             return Ok(None);
         }
@@ -1076,17 +1177,17 @@ impl Drive for MeterBank {
         }
         match &action.payload {
             Value::Null => Ok(None),
-            Value::Num(n) if *n >= 0.0 && n.fract() == 0.0 => Ok(Some(*n as usize)),
-            _ => Err(ActionError::Invalid("meter index")),
+            Value::Num(n) if *n >= 0.0 && n.fract() == 0.0 => Ok(Some(*n as MeterKey)),
+            _ => Err(ActionError::Invalid("meter key")),
         }
     }
     fn apply(
         &mut self,
-        index: Option<usize>,
+        key: Option<MeterKey>,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), ActionError> {
-        self.reset_clip(index, cx);
+        self.reset_clip(key, cx);
         Ok(())
     }
 }
@@ -1106,7 +1207,7 @@ impl Render for MeterBank {
             let mut frames = self.frames.borrow_mut();
             let mut states = shared.states.borrow_mut();
             frames.clear();
-            for (cell, states) in shared.cells.iter().zip(states.iter_mut()) {
+            for (cell, states) in shared.cells.borrow().iter().zip(states.iter_mut()) {
                 let (frame, moving) = advance(cell, &shared.options, states, now);
                 frames.push(frame);
                 animating |= moving;
@@ -1351,8 +1452,12 @@ impl Element for BankElement {
                 f32::from(e.position.x - bounds.origin.x),
                 f32::from(e.position.y - bounds.origin.y),
             );
-            if let Some(index) = bank_clip_hit(local, count, width, gap, length, orientation) {
-                MeterBank::route_reset(&owner, index, window, cx);
+            if let Some(index) = bank_clip_hit(local, count, width, gap, length, orientation)
+                && let Some(key) = owner
+                    .upgrade()
+                    .and_then(|bank| bank.read(cx).shared.keys.borrow().get(index).copied())
+            {
+                MeterBank::route_reset(&owner, key, window, cx);
             }
         });
     }
@@ -1365,35 +1470,34 @@ pub struct MeterCells {
     placed: Fused,
     options: Rc<MeterOptions>,
     width: f32,
-    count: usize,
     owner: WeakEntity<MeterBank>,
 }
 
 impl MeterCells {
-    /// Meter `index`'s cell: an element the host places anywhere. It takes the meter's size
+    /// Meter `key`'s cell: an element the host places anywhere. It takes the meter's size
     /// (its thickness across, `MeterOptions::length` along, or the parent's length when
     /// filling) and paints nothing itself; the bank paints the meter there. A click in its
     /// clip area resets that meter's latch. Draw each cell in one place at a time.
-    pub fn cell(&self, index: usize) -> MeterBankCell {
+    pub fn cell(&self, key: MeterKey) -> MeterBankCell {
         MeterBankCell {
             cells: self.clone(),
-            index,
+            key,
         }
     }
 
     pub fn len(&self) -> usize {
-        self.count
+        self.placed.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.count == 0
+        self.placed.is_empty()
     }
 }
 
 /// One placed meter of a [`MeterBank`] (see [`MeterCells::cell`]).
 pub struct MeterBankCell {
     cells: MeterCells,
-    index: usize,
+    key: MeterKey,
 }
 
 impl IntoElement for MeterBankCell {
@@ -1407,7 +1511,7 @@ impl Element for MeterBankCell {
     type RequestLayoutState = ();
     type PrepaintState = Option<gpui_kit::Hitbox>;
     fn id(&self) -> Option<ElementId> {
-        Some(self.cells.placed.cell_id(self.index))
+        Some(self.cells.placed.cell_id(self.key))
     }
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
         None
@@ -1447,12 +1551,10 @@ impl Element for MeterBankCell {
         _: &mut App,
     ) -> Option<gpui_kit::Hitbox> {
         let global_id = global_id?;
-        if self.index >= self.cells.count {
-            return None;
-        }
+        self.cells.placed.index_of(self.key)?;
         self.cells
             .placed
-            .record(self.index, global_id, bounds, window);
+            .record(self.key, global_id, bounds, window);
         Some(window.insert_hitbox(bounds, gpui_kit::HitboxBehavior::Normal))
     }
     fn paint(
@@ -1470,7 +1572,7 @@ impl Element for MeterBankCell {
         };
         // A click in the clip area resets this meter, through the bank.
         let owner = self.cells.owner.clone();
-        let index = self.index;
+        let key = self.key;
         let orientation = self.cells.options.orientation;
         window.on_mouse_event(move |e: &gpui_kit::MouseDownEvent, phase, window, cx| {
             if phase != gpui_kit::DispatchPhase::Bubble
@@ -1480,7 +1582,7 @@ impl Element for MeterBankCell {
                 return;
             }
             if cell_clip_hit(bounds, (e.position.x, e.position.y), orientation) {
-                MeterBank::route_reset(&owner, index, window, cx);
+                MeterBank::route_reset(&owner, key, window, cx);
             }
         });
     }
@@ -1666,46 +1768,6 @@ mod tests {
         let h = |p| bank_clip_hit(p, 2, 10.0, 6.0, 160.0, Orientation::Horizontal);
         assert_eq!(h((155.0, 20.0)), Some(1), "the right end of the second row");
         assert_eq!(h((20.0, 20.0)), None);
-    }
-
-    fn place(x: f32, y: f32) -> CellPlace {
-        let bounds = Bounds::new(point(px(x), px(y)), size(px(22.), px(80.)));
-        CellPlace {
-            bounds,
-            mask: bounds,
-        }
-    }
-
-    #[test]
-    fn cell_ids_are_scoped_per_bank() {
-        let (a, b) = (EntityId::from(1u64), EntityId::from(2u64));
-        assert_ne!(cell_element_id(a, 0), cell_element_id(b, 0));
-        assert_ne!(cell_element_id(a, 0), cell_element_id(a, 1));
-        assert_eq!(cell_element_id(a, 3), cell_element_id(a, 3));
-    }
-
-    #[test]
-    fn cell_slots_record_places_and_drop_released_cells() {
-        let mut slots = CellSlots::new(3);
-        let a = slots.lease();
-        assert!(slots.record(0, a, place(10., 10.)), "first drawn");
-        assert!(!slots.record(0, a, place(10., 10.)), "drawn again in place");
-        assert!(slots.record(0, a, place(14., 10.)), "moved");
-        assert_eq!(slots.place(0), Some(place(14., 10.)));
-        assert!(
-            !slots.record(7, a, place(0., 0.)),
-            "out of range is ignored"
-        );
-        assert!(slots.place(1).is_none(), "never drawn");
-        // Drawn somewhere else under a new lease: the old one's release changes nothing.
-        let b = slots.lease();
-        assert_ne!(a, b);
-        assert!(slots.record(0, b, place(60., 10.)));
-        assert!(!slots.release(0, a));
-        assert_eq!(slots.place(0), Some(place(60., 10.)));
-        assert!(slots.release(0, b), "the cell is gone");
-        assert!(slots.place(0).is_none());
-        assert!(!slots.release(0, b), "released once");
     }
 
     #[test]

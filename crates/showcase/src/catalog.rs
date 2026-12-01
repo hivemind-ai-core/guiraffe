@@ -74,6 +74,7 @@ pub const INTERNAL: &[(&str, &str, &str)] = &[
     ),
     ("layout", "Col", "child of Grid; shown in the Grid entry"),
     ("layout", "Layers", "showcase entry pending (#225)"),
+    ("layout", "PaintView", "showcase entry pending (#241)"),
     (
         "sheet",
         "SheetState",

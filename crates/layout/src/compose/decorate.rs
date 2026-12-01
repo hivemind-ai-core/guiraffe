@@ -107,7 +107,12 @@ impl IntoElement for Decorated {
     }
 }
 
-fn prepaint_layer(layer: &mut Option<Layer>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+fn prepaint_layer(
+    layer: &mut Option<Layer>,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let Some(layer) = layer else { return };
     let available = bounds.size.map(AvailableSpace::Definite);
     let element = &mut layer.element;

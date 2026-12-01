@@ -30,9 +30,10 @@ state.update(cx, |s, cx| s.set_active_layer(LayerSlot::Overlay, window, cx));
 
 - `LayerSlot::{Underlay, Content, Overlay}`, painted bottom to top.
 - `Layers::new(&state)` with `.underlay(..)`, `.content(..)`, `.overlay(..)` or `.slot(slot, ..)`;
-  each takes any element. `Layers` is `Styled`; its root is a `relative` box and each layer an
-  `absolute`, `inset-0` box filling it.
-- `layer_view(&entity)` turns a view into a cached view filling its layer. Use it for any layer
+  each takes any element. `Layers` is `Styled`: the content layer is the box styled so, and the
+  underlay and overlay are its `Decorate` decorations, each a `size_full` box laid out at its
+  bounds (#241).
+- `layer_view(&entity)` turns a view into a `region` (a cached view) filling its layer. Use it for any layer
   that is redrawn on its own; that is what makes requirement 2 hold.
 - `LayersState` (a Control's state entity): `set_active_layer`, `active_layer`, `routing`,
   `set_layer_focus`, `layer_focus`, `set_receives_input`. It emits
@@ -41,6 +42,15 @@ state.update(cx, |s, cx| s.set_active_layer(LayerSlot::Overlay, window, cx));
 - Passthrough: by default every layer but the active one passes input through.
   `set_receives_input(slot, true)` lets a passive layer take pointer input as well (it does not
   get focus).
+
+## Layers is a composition (#241)
+
+**Rule:** `Decorate` (`with_overlay`/`with_underlay` on any element, input passes through by
+default; see [blocks/compositing.md](blocks/compositing.md)) is the overlay primitive; use it for
+anything drawn over or under one element. `Layers` is `region()` views stacked with `Decorate`,
+adding only input routing between independent views (`set_active_layer`) and per-layer focus.
+It is implemented that way: the content is the child, the underlay and overlay its decorations,
+each layer's input set from `LayerRouting`.
 
 ## Input routing
 
@@ -99,7 +109,8 @@ any other.
 - A notify on one layer: what notifying the same cached view alone costs. Gated in
   `bench/tests/layers.rs` (overlay notify ≤ an isolated cached view; both 10 allocations today),
   with the content and with the overlay active.
-- Per frame: one wrapper `div` and one scope element per layer, no clip (no clipping container;
+- Per frame: one `div` per layer (the content's is the `Layers` box itself), a scope element for
+  the content, and one root layout per decoration (#241), no clip (no clipping container;
   see #221), no extra hitbox for the inactive layers. An inactive layer's hitboxes cost nothing.
 - Switching the active layer re-renders the host that renders `Layers` (it reads the state) and
   draws again the layers whose input changed. Switching is rare (a mode toggle).

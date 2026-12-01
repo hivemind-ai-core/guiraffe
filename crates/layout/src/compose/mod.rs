@@ -8,6 +8,6 @@ mod paint_view;
 mod region;
 
 pub use decorate::{Decorate, Decorated};
-pub use fused::{Fused, FusedCell, FusedPainter, FusedPlace};
+pub use fused::{Fused, FusedCell, FusedKey, FusedPainter, FusedPlace};
 pub use paint_view::{PaintView, Painter, paint_view};
 pub use region::{Region, region};

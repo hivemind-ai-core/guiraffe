@@ -60,8 +60,8 @@ pub use kbd::{KbdGroup, KbdSeparator};
 pub use loader::{Loader, LoaderType};
 pub use meter::{
     Ballistics, ChannelState, ClipReset, Level, MeterBank, MeterBankCell, MeterCells, MeterFeed,
-    MeterMode, MeterOptions, MeterScale, MeterZone, Orientation, ScaleMark, ScaleSide, scale_label,
-    scale_marks,
+    MeterKey, MeterMode, MeterOptions, MeterScale, MeterZone, Orientation, ScaleMark, ScaleSide,
+    scale_label, scale_marks,
 };
 pub use misc::{Blockquote, Indicator, IndicatorPosition, Pill};
 pub use overflow::{

@@ -110,8 +110,10 @@ impl Decorated {
 - **Keyed cells, resize in place**: items have stable keys. `set_keys` adds and removes items
   and reorders them; survivors keep their cells and places whatever their position, and the
   owner keeps its per-key state. `MeterBank::set_cells(keys)` does this for meters: survivors
-  keep feeds, readouts, ballistics, peak hold and clip latch; only the bank's view is drawn
-  again (gated: the view holding it renders 0 times, `views_built == 1`). Hosts of a placed
+  keep feeds, readouts, ballistics, peak hold and clip latch. Only the bank renders (gated:
+  the view holding it and a sibling region render 0 times). A side-by-side bank changes width,
+  so the view enclosing its region is laid out again from last frame, without rendering
+  (`views_built <= 2`); a placed bank takes no room and does not. Hosts of a placed
   bank place cells for new keys themselves (adding a track renders the strip that holds it).
   Rare (user edits): `set_cells` is O(n²) in the bank size for n ≈ 256, allocating new vectors.
 - **Decorated**: the child is laid out as it is. Each decoration is laid out on its own (as a
