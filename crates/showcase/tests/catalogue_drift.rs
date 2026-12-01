@@ -1256,6 +1256,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only menu state query for native callers.",
     ),
     (
+        "components::CachedCanvas",
+        "Rust-only paint block (#240): items are host-built Sketches keyed by id and painted from a retained cache; no document kind.",
+    ),
+    (
+        "components::CachedCanvas::new",
+        "Rust-only paint block (#240): items are host-built Sketches keyed by id and painted from a retained cache; no document kind.",
+    ),
+    (
+        "components::Mark::world_bounds",
+        "Rust-only paint block (#240): items are host-built Sketches keyed by id and painted from a retained cache; no document kind.",
+    ),
+    (
         "layout::Layers",
         "Rust-only layer stack (#225): its slots take views and elements and its input routing is driven through LayersState; no document kind yet.",
     ),

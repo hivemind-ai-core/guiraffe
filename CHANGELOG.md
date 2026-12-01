@@ -4,6 +4,20 @@
 
 ### Added
 
+- `guiraffe_components::cached_canvas` (#240): a paint block for surfaces with thousands of items.
+  `CachedCanvasState` keeps one `Sketch` (rects, polygons, polylines, `CachedPath` shapes and
+  `SharedString` text, in f64 world units) per `u64` key, buckets items by layer and world cell,
+  and keeps each bucket's paint as a `gpui::PaintRecord`. One changed item repaints its bucket
+  and copies the rest; equal sketches notify nothing; `set_transform(ViewTransform)` scrolls and
+  zooms without rebuilding items or reshaping text. Render it with `CachedCanvas::new(&state)` or
+  call `CachedCanvasState::paint` from any paint closure (the interactive `Canvas`).
+  `last_stats()` reports buckets painted, replayed and culled. Guide: docs/guides/cached-canvas.md.
+- gpui-fast: `PaintRecord`, `Window::record_paint` and `Window::replay_paint` keep what a paint
+  closure painted and paint it again in later frames (refused under another scale factor, content
+  mask or opacity); `Path::<Pixels>::translated` moves a built path without tessellating it again.
+- `guiraffe_geometry::{WorldPoint, WorldRect, PxRect, ViewTransform}`: the world coordinates and
+  view transform every surface consumes (docs/design/blocks/viewport-axes.md).
+
 - `guiraffe_layout::Layers` (#225): an underlay, the content and an overlay stacked in the same
   bounds, driven by a `LayersState`. `set_active_layer(slot, window, cx)` picks the layer that takes
   pointer and keyboard input; the others pass it through (they register no hitboxes, occlude
