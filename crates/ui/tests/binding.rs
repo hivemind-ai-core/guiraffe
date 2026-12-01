@@ -443,7 +443,7 @@ impl guiraffe_state::Event<Pattern> for InsertStep {
 store! {
     pub Prefs {
         dark: bool = false,
-        volume: f32 = 0.5,
+        volume: f64 = 0.5,
     }
 }
 
@@ -463,8 +463,9 @@ impl Render for PrefsPage {
                         .path("prefs/dark")
                         .label("Dark")
                     }
-                    guiraffe_components::controls::SliderControl {
+                    guiraffe_components::controls::ValueControl {
                         value <=> volume
+                        .style(guiraffe_components::controls::ValueStyle::SLIDER)
                         .path("prefs/volume")
                         .range(0., 1.)
                     }

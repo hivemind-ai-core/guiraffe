@@ -7,7 +7,7 @@ use gpui_kit::{
     SharedString, Styled, Window, div, px,
 };
 use gpui_kit::{Render, StyleRefinement};
-use guiraffe_components::{Text, controls::KnobControl};
+use guiraffe_components::{Text, controls::ValueControl};
 use guiraffe_core::ColorName;
 use guiraffe_flow::cables::{Cable, CableAnchorExt, CableEnd, CableLayer, Cables};
 use guiraffe_flow::core::{Handle, HandleKind, Hue, NodeFrame, PortRing, Side, StrokeStyle};
@@ -54,7 +54,7 @@ pub fn entries() -> Vec<Entry> {
 /// Two knobs in a side panel wired to a small flow, and a cable between the knobs.
 struct CablesDemo {
     flow: Option<Entity<FlowState>>,
-    knobs: [Entity<KnobControl>; 2],
+    knobs: [Entity<ValueControl>; 2],
     layer: Entity<CableLayer>,
 }
 
@@ -63,7 +63,7 @@ impl Render for CablesDemo {
         let Some(flow) = &self.flow else {
             return Text::new("Graph failed to build").into_any_element();
         };
-        let knob = |id: &'static str, knob: &Entity<KnobControl>| {
+        let knob = |id: &'static str, knob: &Entity<ValueControl>| {
             div()
                 .size(px(56.))
                 .child(knob.clone())
@@ -178,8 +178,8 @@ fn cables(window: &mut Window, cx: &mut App) -> AnyView {
     }
     let store = Store::new(seeded, cx);
     let knobs = [
-        KnobControl::new().label("Cutoff").build(window, cx),
-        KnobControl::new().label("Res").build(window, cx),
+        ValueControl::new().label("Cutoff").build(window, cx),
+        ValueControl::new().label("Res").build(window, cx),
     ];
     cx.new(|cx| {
         let layer = cx.new(|cx| {

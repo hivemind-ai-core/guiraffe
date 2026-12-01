@@ -205,10 +205,10 @@ impl Controls {
                         .build(window, cx)
                         .into(),
                         3 => with_path(
-                            SliderControl::new(),
+                            ValueControl::new().style(ValueStyle::SLIDER),
                             path,
-                            SliderBuilder::path,
-                            SliderBuilder::element_id,
+                            ValueBuilder::path,
+                            ValueBuilder::element_id,
                         )
                         .build(window, cx)
                         .into(),
@@ -313,7 +313,7 @@ pub struct HostWrites {
 struct HostControls {
     button: Entity<guiraffe_components::controls::ButtonControl>,
     checkbox: Entity<guiraffe_components::controls::ToggleControl>,
-    slider: Entity<guiraffe_components::controls::SliderControl>,
+    slider: Entity<guiraffe_components::controls::ValueControl>,
     input: Entity<guiraffe_components::controls::TextInputControl>,
     select: Entity<guiraffe_components::controls::SelectControl>,
     tabs: Entity<guiraffe_components::SegmentedControl>,
@@ -336,7 +336,10 @@ impl HostWrites {
                 checkbox: ToggleControl::new(ToggleStyle::CHECKBOX)
                     .path("host/checkbox")
                     .build(window, cx),
-                slider: SliderControl::new().path("host/slider").build(window, cx),
+                slider: ValueControl::new()
+                    .style(ValueStyle::SLIDER)
+                    .path("host/slider")
+                    .build(window, cx),
                 input: TextInputControl::new().path("host/input").build(window, cx),
                 select: SelectControl::new()
                     .options(["a", "b"])

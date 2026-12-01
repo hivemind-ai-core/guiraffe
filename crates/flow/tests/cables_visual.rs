@@ -4,7 +4,7 @@ use gpui_kit::{
     AnyView, AppContext, Context, Entity, IntoElement, ParentElement, Render, StyleRefinement,
     Styled, Window, div, px, size,
 };
-use guiraffe_components::controls::KnobControl;
+use guiraffe_components::controls::ValueControl;
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowCanvas, FlowOptions, FlowState,
@@ -16,13 +16,13 @@ use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 struct Patch {
     flow: Entity<FlowState>,
-    knobs: [Entity<KnobControl>; 2],
+    knobs: [Entity<ValueControl>; 2],
     layer: Entity<CableLayer>,
 }
 
 impl Render for Patch {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let knob = |id: &'static str, knob: &Entity<KnobControl>| {
+        let knob = |id: &'static str, knob: &Entity<ValueControl>| {
             div()
                 .size(px(56.))
                 .child(knob.clone())
@@ -112,8 +112,8 @@ fn cables_in_both_schemes() -> anyhow::Result<()> {
                     cables.push(id as u64, cable);
                 }
                 let knobs = [
-                    KnobControl::new().label("Cutoff").build(window, cx),
-                    KnobControl::new().label("Res").build(window, cx),
+                    ValueControl::new().label("Cutoff").build(window, cx),
+                    ValueControl::new().label("Res").build(window, cx),
                 ];
                 let store = Store::new(cables, cx);
                 let layer = cx.new(|cx| {

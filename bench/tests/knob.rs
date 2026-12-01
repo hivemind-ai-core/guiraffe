@@ -8,7 +8,7 @@ use gpui_kit::{
     ParentElement, Render, StatefulInteractiveElement, Styled, Window, WindowHandle, div, px, size,
 };
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
-use guiraffe_components::controls::{KnobControl, knob_dial};
+use guiraffe_components::controls::{ValueControl, knob_dial};
 use guiraffe_components::mapping::{Curve, Unit, ValueMap, ValueMapping};
 use guiraffe_state::{Store, store};
 use guiraffe_ui::ui;
@@ -91,7 +91,7 @@ fn rerender<T: 'static>(
 }
 
 struct Root {
-    knob: Entity<KnobControl>,
+    knob: Entity<ValueControl>,
     plain: Entity<Plain>,
 }
 
@@ -110,7 +110,7 @@ fn an_unbound_knob_costs_what_the_same_plain_element_costs() {
     let mut app = app();
     let handle = app
         .open_window(size(px(200.), px(100.)), |window, cx| {
-            let knob = KnobControl::new().mapping(cutoff()).build(window, cx);
+            let knob = ValueControl::new().mapping(cutoff()).build(window, cx);
             let plain = cx.new(|cx| Plain {
                 value: 1_000.0,
                 focus: cx.focus_handle(),
@@ -157,7 +157,7 @@ impl Render for Page {
         ui! {
             div {
                 store(store) {
-                    KnobControl {
+                    ValueControl {
                         value <=> cutoff
                         .mapping(map)
                         .path("synth/cutoff")

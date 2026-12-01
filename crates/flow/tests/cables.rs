@@ -7,7 +7,7 @@ use gpui_kit::{
     Point as PixelPoint, Render, ScrollHandle, StatefulInteractiveElement, StyleRefinement, Styled,
     TestAppContext, VisualTestContext, Window, div, point, px, test::TestWindowExt,
 };
-use guiraffe_components::controls::KnobControl;
+use guiraffe_components::controls::ValueControl;
 use guiraffe_flow::{
     FlowCanvas, FlowOptions, FlowState,
     cables::{Cable, CableAnchorExt, CableEnd, CableLayer, Cables, SetCable},
@@ -21,7 +21,7 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 struct Host {
     flow: Entity<FlowState>,
-    knob: Entity<KnobControl>,
+    knob: Entity<ValueControl>,
     layer: Entity<CableLayer>,
     panel: f32,
     scroll: ScrollHandle,
@@ -102,7 +102,7 @@ fn open(
                     ..FlowOptions::default()
                 })
         });
-        let knob = KnobControl::new().path("panel/cutoff").build(window, cx);
+        let knob = ValueControl::new().path("panel/cutoff").build(window, cx);
         let layer = cx.new(|cx| {
             let mut layer = CableLayer::new(&layer_store, cx);
             layer.add_flow("graph", &flow, cx);

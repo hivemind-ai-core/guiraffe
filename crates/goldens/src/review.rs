@@ -92,9 +92,9 @@ pub struct Row {
     pub verdict: Option<Verdict>,
 }
 
-pub const MIN_ZOOM: f32 = 0.25;
-pub const MAX_ZOOM: f32 = 16.;
-pub const ZOOM_STEP: f32 = 0.25;
+pub const MIN_ZOOM: f64 = 0.25;
+pub const MAX_ZOOM: f64 = 16.;
+pub const ZOOM_STEP: f64 = 0.25;
 
 store! {
     pub Review {
@@ -104,7 +104,7 @@ store! {
         /// The reason typed for the next verdict.
         reason: SharedString = SharedString::default(),
         mode: Mode = Mode::Diff,
-        zoom: f32 = 1.0 where 0.25..=16.0,
+        zoom: f64 = 1.0 where 0.25..=16.0,
         /// The inspected pixel, in image coordinates.
         inspect: Option<(u32, u32)> = None #[no_undo],
         loaded: Arc<BTreeMap<Arc<str>, Loaded>> = Arc::default() #[no_undo],

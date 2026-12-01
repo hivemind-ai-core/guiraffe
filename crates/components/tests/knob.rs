@@ -1,5 +1,6 @@
-//! Knob and number field: pointer and bus give the same values, a drag is one batch, typed
-//! entry parses through the mapping, host writes never emit, and a log slider steps by travel.
+//! ValueControl as a knob and a number field: pointer and bus give the same values, a drag
+//! is one batch, typed entry parses through the mapping, host writes never emit, and a log
+//! slider steps by travel.
 use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::test::TestWindowExt as _;
@@ -65,20 +66,21 @@ fn cutoff() -> ValueMap {
 fn mount(
     cx: &mut TestAppContext,
 ) -> (
-    Entity<KnobControl>,
-    Entity<NumberFieldControl>,
+    Entity<ValueControl>,
+    Entity<ValueControl>,
     Rc<Log>,
     &mut VisualTestContext,
 ) {
     cx.update(guiraffe_components::init);
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
-        let knob = KnobControl::new()
+        let knob = ValueControl::new()
             .mapping(cutoff())
             .label("Cutoff")
             .path("synth/cutoff")
             .build(window, cx);
-        let field = NumberFieldControl::new()
+        let field = ValueControl::new()
+            .style(ValueStyle::NUMBER_FIELD)
             .mapping(cutoff())
             .label("Cutoff")
             .path("synth/cutoff-field")
@@ -93,14 +95,14 @@ fn mount(
     (knob, field, log, vcx)
 }
 
-fn events<T: gpui_kit::EventEmitter<ParamEvent> + 'static>(
+fn events<T: gpui_kit::EventEmitter<ValueEvent> + 'static>(
     vcx: &mut VisualTestContext,
     control: &Entity<T>,
-) -> Rc<RefCell<Vec<ParamEvent>>> {
+) -> Rc<RefCell<Vec<ValueEvent>>> {
     let seen = Rc::new(RefCell::new(Vec::new()));
     vcx.update(|_, cx| {
         let seen = seen.clone();
-        cx.subscribe(control, move |_, event: &ParamEvent, _| {
+        cx.subscribe(control, move |_, event: &ValueEvent, _| {
             seen.borrow_mut().push(*event)
         })
         .detach();
@@ -137,7 +139,7 @@ fn keyboard_and_bus_steps_agree(cx: &mut TestAppContext) {
         .borrow()
         .iter()
         .filter_map(|e| match e {
-            ParamEvent::Changed(_, s) => Some(*s),
+            ValueEvent::Changed(_, s) => Some(*s),
             _ => None,
         })
         .collect();
@@ -215,7 +217,7 @@ fn typed_entry_parses_through_the_mapping(cx: &mut TestAppContext) {
     });
     assert_eq!(
         *seen.borrow(),
-        [ParamEvent::Changed(2_500.0, Source::Keyboard)]
+        [ValueEvent::Changed(2_500.0, Source::Keyboard)]
     );
     // Nonsense keeps entry open with the parse error, and changes nothing.
     vcx.update(|window, cx| field.update(cx, |f, cx| f.begin_entry(window, cx)));
@@ -265,11 +267,12 @@ fn a_log_slider_steps_by_travel_like_a_knob(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
-        let slider = SliderControl::new()
+        let slider = ValueControl::new()
+            .style(ValueStyle::SLIDER)
             .mapping(cutoff())
             .path("synth/slider")
             .build(window, cx);
-        let knob = KnobControl::new()
+        let knob = ValueControl::new()
             .mapping(cutoff())
             .path("synth/knob")
             .build(window, cx);
@@ -281,7 +284,7 @@ fn a_log_slider_steps_by_travel_like_a_knob(cx: &mut TestAppContext) {
     bus(vcx, "synth/knob", names::INCREMENT, Value::Null);
     vcx.update(|_, cx| {
         assert_eq!(
-            slider.read(cx).value_f64(),
+            slider.read(cx).value(),
             knob.read(cx).value(),
             "Hz controls step the same"
         );
@@ -342,22 +345,23 @@ where
 }
 
 #[gpui_kit::test]
-fn a_modifier_click_resets_a_number_field_like_the_bus(cx: &mut TestAppContext) {
+fn a_control_click_resets_a_number_field_like_the_bus(cx: &mut TestAppContext) {
     let (field, log, vcx) = mount_alone(cx, |window, cx| {
-        NumberFieldControl::new()
+        ValueControl::new()
+            .style(ValueStyle::NUMBER_FIELD)
             .mapping(cutoff())
-            .default_value(440.0)
+            .reset_value(440.0)
             .path("synth/field")
             .build(window, cx)
     });
     let seen = events(vcx, &field);
     bus(vcx, "synth/field", names::SET_VALUE, Value::Num(5_000.0));
-    let alt = Modifiers {
-        alt: true,
+    let ctrl = Modifiers {
+        control: true,
         ..Modifiers::default()
     };
-    vcx.simulate_mouse_down(point(px(10.), px(10.)), MouseButton::Left, alt);
-    vcx.simulate_mouse_up(point(px(10.), px(10.)), MouseButton::Left, alt);
+    vcx.simulate_mouse_down(point(px(10.), px(10.)), MouseButton::Left, ctrl);
+    vcx.simulate_mouse_up(point(px(10.), px(10.)), MouseButton::Left, ctrl);
     vcx.run_until_parked();
     assert_eq!(vcx.update(|_, cx| field.read(cx).value()), 440.0);
     assert!(
@@ -368,10 +372,10 @@ fn a_modifier_click_resets_a_number_field_like_the_bus(cx: &mut TestAppContext) 
     let pointer = seen.borrow().last().copied();
     bus(vcx, "synth/field", names::SET_VALUE, Value::Num(5_000.0));
     bus(vcx, "synth/field", names::SET_VALUE, Value::Num(440.0));
-    assert_eq!(pointer, Some(ParamEvent::Changed(440.0, Source::Pointer)));
+    assert_eq!(pointer, Some(ValueEvent::Changed(440.0, Source::Pointer)));
     assert_eq!(
         seen.borrow().last(),
-        Some(&ParamEvent::Changed(440.0, Source::Mcp))
+        Some(&ValueEvent::Changed(440.0, Source::Mcp))
     );
     assert_eq!(
         log.sources.borrow()[1],
@@ -379,21 +383,37 @@ fn a_modifier_click_resets_a_number_field_like_the_bus(cx: &mut TestAppContext) 
         "the reset went through the bus"
     );
 
-    // Without a default there is no reset gesture: a modifier click starts a scrub instead.
+    // Without a reset value, Control-click restores the mapping's default; a double-click
+    // opens typed entry instead of resetting.
     let (plain, _, vcx) = mount_alone(cx, |window, cx| {
-        NumberFieldControl::new()
+        ValueControl::new()
+            .style(ValueStyle::NUMBER_FIELD)
             .mapping(cutoff())
             .value(5_000.0)
             .build(window, cx)
     });
-    let ctrl = Modifiers {
-        control: true,
-        ..Modifiers::default()
-    };
+    vcx.simulate_event(gpui_kit::MouseDownEvent {
+        position: point(px(10.), px(10.)),
+        modifiers: Modifiers::default(),
+        button: MouseButton::Left,
+        click_count: 2,
+        first_mouse: false,
+    });
+    vcx.run_until_parked();
+    assert!(vcx.update(|_, cx| plain.read(cx).editing()));
+    assert_eq!(vcx.update(|_, cx| plain.read(cx).value()), 5_000.0);
+    vcx.update(|_, cx| plain.update(cx, |p, cx| p.set_value(5_000.0, cx)));
+    let (plain, _, vcx) = mount_alone(cx, |window, cx| {
+        ValueControl::new()
+            .style(ValueStyle::NUMBER_FIELD)
+            .mapping(cutoff())
+            .value(5_000.0)
+            .build(window, cx)
+    });
     vcx.simulate_mouse_down(point(px(10.), px(10.)), MouseButton::Left, ctrl);
     vcx.simulate_mouse_up(point(px(10.), px(10.)), MouseButton::Left, ctrl);
     vcx.run_until_parked();
-    assert_eq!(vcx.update(|_, cx| plain.read(cx).value()), 5_000.0);
+    assert_eq!(vcx.update(|_, cx| plain.read(cx).value()), 1_000.0);
 }
 
 #[gpui_kit::test]
@@ -401,9 +421,12 @@ fn number_field_sizes_follow_the_shared_scale(cx: &mut TestAppContext) {
     use guiraffe_core::Size;
     for size in [Size::Xs, Size::Sm, Size::Md] {
         let (field, _, vcx) = mount_alone(cx, |window, cx| {
-            NumberFieldControl::new()
+            ValueControl::new()
+                .style(ValueStyle {
+                    size,
+                    ..ValueStyle::NUMBER_FIELD
+                })
                 .mapping(cutoff())
-                .size(size)
                 .build(window, cx)
         });
         let bounds = vcx.update(|window, cx| {
@@ -419,10 +442,13 @@ fn number_field_sizes_follow_the_shared_scale(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_compact_knob_shows_its_value_only_while_dragging(cx: &mut TestAppContext) {
     let (knob, _, vcx) = mount_alone(cx, |window, cx| {
-        KnobControl::new()
+        ValueControl::new()
             .mapping(cutoff())
             .label("Cutoff")
-            .compact(true)
+            .style(ValueStyle {
+                compact: true,
+                ..ValueStyle::KNOB
+            })
             .path("synth/compact")
             .build(window, cx)
     });

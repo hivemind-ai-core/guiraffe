@@ -27,7 +27,7 @@ pub mod paths {
     pub const REASON: &str = "goldens/reason";
     /// `SelectControl<Mode>`: `select` (index: before, after, diff, side by side).
     pub const MODE: &str = "goldens/mode";
-    /// `SliderControl`: `set_value`, `increment`, `decrement` (steps of 25%).
+    /// `ValueControl` (slider): `set_value`, `increment`, `decrement` (steps of 25%).
     pub const ZOOM: &str = "goldens/zoom";
     /// `ButtonControl`s: `activate`.
     pub const ACCEPT: &str = "goldens/accept";

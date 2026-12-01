@@ -7,7 +7,7 @@
 use gpui_kit::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
-use guiraffe_components::controls::{KnobControl, NumberFieldControl};
+use guiraffe_components::controls::{ValueControl, ValueStyle};
 use guiraffe_components::mapping::{Curve, Unit, ValueMap};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
@@ -46,36 +46,47 @@ fn render(scheme: Scheme) -> image::RgbaImage {
             .unit(Unit::Hertz)
             .default_to(1_000.0);
         let knobs: Vec<AnyView> = vec![
-            KnobControl::new()
+            ValueControl::new()
                 .mapping(hz)
                 .value(2_500.0)
                 .label("Cutoff")
-                .diameter(48.)
+                .style(ValueStyle {
+                    length: Some(48.),
+                    ..ValueStyle::KNOB
+                })
                 .build(window, cx)
                 .into(),
-            KnobControl::new()
+            ValueControl::new()
                 .mapping(ValueMap::new(-1.0, 1.0).bipolar(true).decimals(2))
                 .value(-0.4)
                 .label("Pan")
-                .diameter(48.)
+                .style(ValueStyle {
+                    length: Some(48.),
+                    ..ValueStyle::KNOB
+                })
                 .build(window, cx)
                 .into(),
-            KnobControl::new()
+            ValueControl::new()
                 .mapping(ValueMap::new(0.0, 1.0).unit(Unit::Percent))
                 .value(0.5)
                 .modulation(Some((0.3, 0.8)))
                 .label("Depth")
-                .diameter(48.)
+                .style(ValueStyle {
+                    length: Some(48.),
+                    ..ValueStyle::KNOB
+                })
                 .build(window, cx)
                 .into(),
         ];
         let fields: Vec<AnyView> = vec![
-            NumberFieldControl::new()
+            ValueControl::new()
+                .style(ValueStyle::NUMBER_FIELD)
                 .mapping(hz)
                 .value(440.0)
                 .build(window, cx)
                 .into(),
-            NumberFieldControl::new()
+            ValueControl::new()
+                .style(ValueStyle::NUMBER_FIELD)
                 .mapping(
                     ValueMap::new(0.001, 10.0)
                         .curve(Curve::Log)
@@ -84,12 +95,14 @@ fn render(scheme: Scheme) -> image::RgbaImage {
                 .value(0.25)
                 .build(window, cx)
                 .into(),
-            NumberFieldControl::new()
+            ValueControl::new()
+                .style(ValueStyle::NUMBER_FIELD)
                 .mapping(ValueMap::new(-96.0, 12.0).unit(Unit::Decibels))
                 .value(-6.0)
                 .build(window, cx)
                 .into(),
-            NumberFieldControl::new()
+            ValueControl::new()
+                .style(ValueStyle::NUMBER_FIELD)
                 .mapping(ValueMap::new(0.0, 127.0).step(1.0).unit(Unit::Note))
                 .value(61.0)
                 .build(window, cx)
@@ -125,11 +138,14 @@ fn render_compact(scheme: Scheme) -> image::RgbaImage {
         let levels: Vec<AnyView> = [0.2, 0.5, 0.8, 1.0]
             .into_iter()
             .map(|v| {
-                KnobControl::new()
+                ValueControl::new()
                     .mapping(ValueMap::new(0.0, 1.0).unit(Unit::Percent))
                     .value(v)
-                    .compact(true)
-                    .diameter(28.)
+                    .style(ValueStyle {
+                        length: Some(28.),
+                        compact: true,
+                        ..ValueStyle::KNOB
+                    })
                     .build(window, cx)
                     .into()
             })
@@ -141,14 +157,17 @@ fn render_compact(scheme: Scheme) -> image::RgbaImage {
         ]
         .into_iter()
         .map(|size| {
-            NumberFieldControl::new()
+            ValueControl::new()
+                .style(ValueStyle {
+                    size,
+                    ..ValueStyle::NUMBER_FIELD
+                })
                 .mapping(
                     ValueMap::new(0.001, 10.0)
                         .curve(Curve::Log)
                         .unit(Unit::Seconds),
                 )
                 .value(0.25)
-                .size(size)
                 .build(window, cx)
                 .into()
         })
@@ -234,11 +253,14 @@ fn render_mod(scheme: Scheme) -> image::RgbaImage {
         let knobs: Vec<AnyView> = specs
             .into_iter()
             .map(|(d, compact, arcs, live, inked)| {
-                let knob = KnobControl::new()
+                let knob = ValueControl::new()
                     .mapping(pct())
                     .value(0.5)
-                    .compact(compact)
-                    .diameter(d)
+                    .style(ValueStyle {
+                        length: Some(d),
+                        compact,
+                        ..ValueStyle::KNOB
+                    })
                     .modulation_arcs(arcs)
                     .value_ink(inked.then(|| ink(Green)))
                     .build(window, cx);

@@ -255,7 +255,7 @@ eight allocates nothing and has a 8,000 instruction ceiling (6,407 measured).
 ## Adopted controls (item 10)
 
 `guiraffe_components::controls` holds opt-in control entities: `ButtonControl`,
-`ToggleControl` (checkbox, switch, chip or latched button by `ToggleStyle`), `SliderControl`, `TextInputControl`,
+`ToggleControl` (checkbox, switch, chip or latched button by `ToggleStyle`), `ValueControl` (knob, slider, fader or number field by `ValueStyle`, #231), `TextInputControl`,
 `SelectControl`, `TabsControl` and `MenuControl`. The kit builders stay
 untouched and remain the default for a control with no id or binding, so an
 unbound kit control costs what it did in 0.2.
@@ -269,7 +269,7 @@ Each control has the same constructor surface, which `ui!` can lower to:
   element.
 - `.build(window, cx)` returns `Entity<XControl>`.
 - `control → store`: subscribe to its typed event (`ButtonEvent`,
-  `ToggleEvent`, `SliderControlEvent`, `TextInputEvent`, `SelectionEvent`,
+  `ToggleEvent`, `ValueEvent`, `TextInputEvent`, `SelectionEvent`,
   `MenuEvent`).
 - `store → control`: host setters (`set_checked`, `set_value`, `set_selected`,
   `set_selected_value`) write state without emitting, so a store write never
@@ -315,8 +315,8 @@ Workstation panels (0.3.1, #143 and #144): `ButtonControl` takes `icon`,
 is `activate` only. A latched button is a `ToggleControl` with
 `ToggleStyle::LATCHED`: its click is `toggle` (also `set_value`), and it emits
 `ToggleEvent` with a window-free, non-emitting `set_checked`. M / S / R chips are
-`ToggleStyle::CHIP` (#228). `SliderControl::vertical()` and `.length(px)`
-make a fader. `MeterOptions::fill()` makes a `Meter` or `MeterBank` take its
+`ToggleStyle::CHIP` (#228). `ValueStyle::FADER` with `length: Some(px)`
+makes a fader. `MeterOptions::fill()` makes a `Meter` or `MeterBank` take its
 parent's length along the bar, as pure layout.
 
 `CycleControl` displays one label from an ordered list of `CycleOption` values.
