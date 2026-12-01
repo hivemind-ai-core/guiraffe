@@ -4,9 +4,11 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::{
-    App, Bounds, DispatchPhase, FocusHandle, Hitbox, HitboxBehavior, InteractiveElement,
-    IntoElement, KeyDownEvent, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ParentElement, Pixels, Point, ScrollDelta, ScrollEvent, Styled, Window, canvas,
+    App, Bounds, DispatchPhase, Element, ElementId, EntityId, FocusHandle, GlobalElementId, Hitbox,
+    HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement, LayoutId,
+    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement, Pixels, Point, Refineable, ScrollDelta, ScrollEvent, Style, StyleRefinement,
+    Styled, Window,
 };
 
 use guiraffe_core::ModifiersExt;
@@ -35,6 +37,12 @@ struct Inner<H: 'static> {
     hit: Option<GestureHit<H>>,
     on_step: Option<StepFn<H>>,
     on_wheel: Option<WheelFn>,
+    /// The view that last painted the element, notified on a press.
+    view: Option<EntityId>,
+    window: Option<gpui_kit::WindowId>,
+    live_modifiers: bool,
+    /// Escape, anywhere in the window while a button is down (made at the first press).
+    escape: Option<gpui_kit::Subscription>,
 }
 
 /// A [`Gesture`] machine shared between a view and the element it is attached to
@@ -79,8 +87,20 @@ impl<H: Clone + 'static> Gestures<H> {
                 hit: None,
                 on_step: None,
                 on_wheel: None,
+                view: None,
+                window: None,
+                live_modifiers: false,
+                escape: None,
             })),
         }
+    }
+
+    /// Follow modifier changes without a pointer move during a press (the element must
+    /// have focus: [`Gestures::focus_on_press`]). Off by default: moves carry the modifiers,
+    /// and the listener costs two allocations per frame while a button is down.
+    pub fn live_modifiers(self) -> Self {
+        self.inner.borrow_mut().live_modifiers = true;
+        self
     }
 
     /// Answer only presses of `button` (every button by default).
@@ -89,7 +109,7 @@ impl<H: Clone + 'static> Gestures<H> {
         self
     }
 
-    /// Focus `handle` on a press, so Escape and modifier changes reach the element.
+    /// Focus `handle` on a press (keyboard-first controls; live modifier changes need it).
     pub fn focus_on_press(self, handle: FocusHandle) -> Self {
         self.inner.borrow_mut().focus = Some(handle);
         self
@@ -192,7 +212,12 @@ impl<H: Clone + 'static> Gestures<H> {
         hit: Option<GestureHit<H>>,
         window: &mut Window,
     ) {
-        self.inner.borrow_mut().bounds = bounds;
+        {
+            let mut inner = self.inner.borrow_mut();
+            inner.bounds = bounds;
+            inner.view = Some(window.current_view());
+            inner.window = Some(window.window_handle().window_id());
+        }
         let origin = bounds.origin;
         {
             let (this, hitbox, hit) = (self.clone(), hitbox.clone(), hit.clone());
@@ -224,10 +249,18 @@ impl<H: Clone + 'static> Gestures<H> {
                 if let Some(focus) = focus {
                     focus.focus(window, cx);
                 }
+                this.listen_for_escape(cx);
+                // The capture listeners install when the view that painted us re-renders.
+                let view = this.inner.borrow().view;
+                if let Some(view) = view {
+                    cx.notify(view);
+                }
                 this.deliver(step, window, cx);
             });
         }
-        {
+        // Moves matter only while a button is down. Moves before the next frame installs this
+        // listener are skipped harmlessly: positions are absolute, the next one catches up.
+        if self.is_active() {
             let this = self.clone();
             window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
                 if phase != DispatchPhase::Bubble || !this.is_active() {
@@ -278,6 +311,24 @@ impl<H: Clone + 'static> Gestures<H> {
         }
     }
 
+    /// Escape cancels while a button is down, whatever has focus: one keystroke
+    /// interceptor per `Gestures`, made at its first press.
+    fn listen_for_escape(&self, cx: &mut App) {
+        if self.inner.borrow().escape.is_some() {
+            return;
+        }
+        let weak = Rc::downgrade(&self.inner);
+        let sub = cx.intercept_keystrokes(move |e, window, cx| {
+            let Some(inner) = weak.upgrade() else { return };
+            let this = Gestures { inner };
+            let here = this.inner.borrow().window == Some(window.window_handle().window_id());
+            if here && e.keystroke.key == "escape" && this.escape(window, cx) {
+                cx.stop_propagation();
+            }
+        });
+        self.inner.borrow_mut().escape = Some(sub);
+    }
+
     /// A live modifier change (no pointer move): updates a drag.
     pub fn modifiers_changed(&self, modifiers: Modifiers, window: &mut Window, cx: &mut App) {
         let step = self.inner.borrow_mut().machine.modifiers(modifiers);
@@ -287,31 +338,87 @@ impl<H: Clone + 'static> Gestures<H> {
 
 /// Attach [`Gestures`] to an element.
 pub trait GestureExt: InteractiveElement + ParentElement + Sized {
-    /// Drive `gestures` from this element: presses on it, then capture; Escape and modifier
-    /// changes while it (or a child) has focus ([`Gestures::focus_on_press`]); the wheel.
-    /// Adds one absolutely positioned, full-size child that measures the element.
+    /// Drive `gestures` from this element: presses on it, then capture; Escape during a
+    /// press (whatever has focus); modifier changes without a move when opted in
+    /// ([`Gestures::live_modifiers`]); the wheel. Adds one absolutely positioned, full-size child that measures the element.
+    /// Idle, it costs the child and two window listeners per paint.
     fn gestures<H: Clone + 'static>(self, gestures: &Gestures<H>) -> Self {
-        let (keys, mods, paint) = (gestures.clone(), gestures.clone(), gestures.clone());
-        self.on_key_down(move |e: &KeyDownEvent, window, cx| {
-            if e.keystroke.key == "escape" && keys.escape(window, cx) {
-                cx.stop_propagation();
-            }
+        let active = gestures.is_active();
+        let mut el = self;
+        if active && gestures.inner.borrow().live_modifiers {
+            let mods = gestures.clone();
+            el = el.on_modifiers_changed(move |e: &ModifiersChangedEvent, window, cx| {
+                mods.modifiers_changed(e.modifiers.to_modifiers(), window, cx);
+            });
+        }
+        el.child(GestureLayer {
+            gestures: gestures.clone(),
         })
-        .on_modifiers_changed(move |e: &ModifiersChangedEvent, window, cx| {
-            mods.modifiers_changed(e.modifiers.to_modifiers(), window, cx);
-        })
-        .child(
-            canvas(
-                |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
-                move |bounds, hitbox, window, _| paint.paint(bounds, &hitbox, None, window),
-            )
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .into_any_element(),
-        )
     }
 }
 
 impl<E: InteractiveElement + ParentElement + Sized> GestureExt for E {}
+
+/// The measuring, hit-testing child [`GestureExt::gestures`] adds.
+struct GestureLayer<H: 'static> {
+    gestures: Gestures<H>,
+}
+
+impl<H: Clone + 'static> IntoElement for GestureLayer<H> {
+    type Element = Self;
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl<H: Clone + 'static> Element for GestureLayer<H> {
+    type RequestLayoutState = ();
+    type PrepaintState = Option<Hitbox>;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let mut style = Style::default();
+        style.refine(&StyleRefinement::default().absolute().inset_0());
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        _: &mut App,
+    ) -> Option<Hitbox> {
+        Some(window.insert_hitbox(bounds, HitboxBehavior::Normal))
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        hitbox: &mut Option<Hitbox>,
+        window: &mut Window,
+        _: &mut App,
+    ) {
+        if let Some(hitbox) = hitbox {
+            self.gestures.paint(bounds, hitbox, None, window);
+        }
+    }
+}

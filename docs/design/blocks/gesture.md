@@ -72,7 +72,8 @@ impl<H: Clone + 'static> Gestures<H> {
     pub fn new(threshold: f32) -> Self;    // Default: DRAG_THRESHOLD
     // Builder (at construction):
     pub fn only(self, button: MouseButton) -> Self;        // default: every button
-    pub fn focus_on_press(self, handle: FocusHandle) -> Self; // so Escape/modifiers reach it
+    pub fn focus_on_press(self, handle: FocusHandle) -> Self;
+    pub fn live_modifiers(self) -> Self;                   // modifier changes without a move
     pub fn hit(self, f: impl Fn(Point<Pixels>, &App) -> Option<H> + 'static) -> Self;
     pub fn on_step(self, f: impl Fn(GestureStep<H>, &mut Window, &mut App) + 'static) -> Self;
     pub fn on_wheel(self, f: impl Fn(&Wheel, &mut Window, &mut App) + 'static) -> Self;
@@ -95,16 +96,16 @@ pub trait GestureExt: InteractiveElement + ParentElement {
 }   // implemented for every such element (div(), div().id(..), ...)
 ```
 
-`.gestures(&g)` adds Escape (`on_key_down`) and live modifiers (`on_modifiers_changed`) to
-the element, and one absolute full-size child that measures the element, inserts a hitbox
+`.gestures(&g)` adds one absolute full-size child that measures the element, inserts a hitbox
 and registers the window listeners: presses on the element; once a button is down, moves and
 the release anywhere in the window (capture); a move with no button down cancels (the
 release happened outside the window); the wheel over the element. Every position the
 handler sees is local to the element.
 
-Escape and modifier changes travel the focus path, so they reach the element while it or a
-child has focus: use `focus_on_press` (or focus in the `Press` handler, as a control that
-must not focus when disabled does).
+Escape cancels while a button is down whatever has focus: one keystroke interceptor per
+`Gestures`, made at its first press. Modifier changes without a pointer move travel the focus
+path, so they are opt-in (`live_modifiers()`, which needs focus, e.g. `focus_on_press`), or
+the host forwards them with `modifiers_changed` (Canvas does); moves always carry modifiers.
 
 ## Composing with a Store and other blocks
 
@@ -158,8 +159,11 @@ A mixer fader is the same with `Gestures::new(0.)` (press-to-drag): act on `Pres
   entity update, no re-render; the machine never notifies. Only the host's handler decides
   whether to `cx.notify()`.
 - During a drag: one `Drag` clone per changed move (no heap: `H` is usually `Copy`).
-- Per paint of the host view: the element listeners (2 boxes) plus 3 window listeners
-  (4 with a wheel handler) and one canvas child. Nothing when the view does not repaint.
+- Per paint of the host view, idle: one child element and 2 window listeners (press,
+  release; +1 with a wheel handler). While a button is down: +1 move listener (+2 element
+  listeners with `live_modifiers`). A press notifies the painting view once so the move
+  listener installs. Nothing when the view does not repaint. Proven by the bench gates
+  (`bench/tests/knob.rs`, `value_frame.rs`).
 
 ## Canvas: keyboard editing of focused items (#250, #251)
 
