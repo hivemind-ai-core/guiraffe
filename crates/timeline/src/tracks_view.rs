@@ -20,7 +20,7 @@ use gpui_kit::{
     canvas, div, prelude::*, px,
 };
 use guiraffe_core::{
-    GuiraffeTheme, StateKind, Variant, focus_ring,
+    GuiraffeTheme, ModifiersExt, StateKind, Variant, focus_ring,
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Outcome, Source,
@@ -1937,7 +1937,7 @@ impl TracksView {
                 cx.notify();
                 return (None, false);
             }
-            this.bypassing = this.snap_bypass.held(&e.modifiers);
+            this.bypassing = this.snap_bypass.held(&e.modifiers.to_modifiers());
             let toggle = e.modifiers.control || e.modifiers.platform;
             let extend = e.modifiers.shift && !toggle;
             let additive = toggle || e.modifiers.shift;
@@ -2048,7 +2048,7 @@ impl TracksView {
                 cx.notify();
             } else if e.pressed_button == Some(MouseButton::Left) && this.drag.is_some() {
                 let copy = e.modifiers.alt || e.modifiers.control;
-                this.bypassing = this.snap_bypass.held(&e.modifiers);
+                this.bypassing = this.snap_bypass.held(&e.modifiers.to_modifiers());
                 let content = y + this.scroll_y;
                 if this.drag_preview_at(x, content, Some((content, copy)), cx) {
                     cx.notify();
