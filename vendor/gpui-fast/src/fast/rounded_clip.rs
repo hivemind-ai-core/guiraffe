@@ -197,6 +197,7 @@ pub(crate) fn paint_children(
 /// and its only child paint exactly the same primitive range. Markers change
 /// neither the bounds tree nor the primitive draw orders.
 pub(crate) fn record(scene: &mut Scene, operation: ClipOperation) {
+    scene.taint_capture();
     scene.fast_rounded_clip.compiled = false;
     let index = scene.len();
     match operation {

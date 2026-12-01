@@ -265,6 +265,9 @@ pub struct ViewElement<V: View> {
     pub(crate) entity_id: Option<EntityId>,
     pub(crate) cached_style: Option<StyleRefinement>,
     pub(crate) rebuild: crate::fast::splice::RebuildHandle,
+    /// Whether a cached view may be drawn from last frame where it moved.
+    /// See [`ViewElement::movable`].
+    pub(crate) movable: bool,
     #[cfg(feature = "profiler")]
     pub(crate) view_type_name: &'static str,
     #[cfg(debug_assertions)]
@@ -288,6 +291,7 @@ impl<V: View> ViewElement<V> {
             entity_id,
             cached_style: None,
             rebuild: crate::fast::splice::RebuildHandle::default(),
+            movable: false,
             #[cfg(feature = "profiler")]
             view_type_name,
             view: Some(view),
@@ -307,6 +311,22 @@ impl<V: View> ViewElement<V> {
     /// entity-backed by construction.
     pub(crate) fn cached(mut self, style: StyleRefinement) -> Self {
         self.cached_style = Some(style);
+        self
+    }
+
+    /// Lets a cached view that only moved (a row of a scrolled list) be
+    /// drawn from last frame at its new place, moved by whole device pixels,
+    /// instead of being built again. It keeps a copy of what it drew with its
+    /// own clips only, which costs a copy of its primitives when it is built.
+    ///
+    /// Only for views whose input reads their hitboxes (`is_hovered`, the
+    /// listeners `div` installs): a listener closure that captured a
+    /// position, or element state that keeps one, is not moved with it.
+    /// Views that draw what cannot be moved (input handlers, deferred draws,
+    /// rounded clips, nested retained views, accessibility nodes) are built
+    /// again when they move. No effect on an uncached view.
+    pub fn movable(mut self) -> Self {
+        self.movable = true;
         self
     }
 }

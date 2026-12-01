@@ -90,5 +90,9 @@ fn a_scroll_frame_allocates_the_same_for_1k_and_100k_items() {
         large <= small + small / 10 + 8,
         "100k items: {large} allocations a frame, 1k: {small}"
     );
+    // Moved rows are drawn from their copies (#242 follow-up): no row
+    // renders, about one allocation per visible row (its record's context)
+    // plus the list's own render. Was 237 when moved rows rendered again.
+    assert!(large <= 120, "{large} allocations a scroll frame");
     eprintln!("scroll frame allocations: 1k {small}, 100k {large}");
 }

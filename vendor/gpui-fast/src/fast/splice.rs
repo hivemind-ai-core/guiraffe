@@ -96,6 +96,23 @@ pub(crate) fn inherited_at(layout: Option<&RetainedLayout>) -> u64 {
 }
 
 impl Rebuild {
+    /// Whether building the view again from here would build it as this
+    /// does: drawn under the same layout key, offset, rem size, input and
+    /// inherited state. The text style is checked by the caller.
+    pub(crate) fn still_here(
+        &self,
+        window: &Window,
+        parent_layout_key: Option<u64>,
+        inherited: u64,
+    ) -> bool {
+        window.image_cache_stack.is_empty()
+            && Some(self.parent_layout_key) == parent_layout_key
+            && self.element_offset == window.element_offset()
+            && self.rem_size == window.rem_size()
+            && self.input_inert == window.input_inert
+            && self.inherited == inherited
+    }
+
     /// The layout key the view's element was requested under.
     pub(crate) fn parent_layout_key(&self) -> u64 {
         self.parent_layout_key
@@ -1312,6 +1329,8 @@ fn copy_record(
         layout_keys: record.layout_keys.clone(),
         layout: record.layout.clone(),
         rebuild: record.rebuild.clone(),
+        moved: record.moved.clone(),
+        moved_by: None,
     }
 }
 

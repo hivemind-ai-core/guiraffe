@@ -34,6 +34,7 @@ pub(crate) mod layout_key;
 mod line_break;
 pub(crate) mod list_measure;
 pub(crate) mod misc;
+pub(crate) mod moved;
 pub(crate) mod number_shaping;
 pub(crate) mod patch;
 pub(crate) mod paint_record;

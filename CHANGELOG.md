@@ -13,6 +13,14 @@
   the drop (no jump on release), and `TracksView::drag_snapped() -> Option<Snapped>` reports
   the time and source (`Target`, `Grid`, `Bypassed`) that won, for the host's indicator.
   Gated with 300 targets and a 300-clip group (`bench/tests/allocator.rs`).
+- gpui-fast: movable cached views (#242 follow-up). `ViewElement::movable()` (and
+  `guiraffe_layout::Region::movable()`) lets a cached view that only moved by whole device
+  pixels be drawn from a copy of what it drew, translated and clipped to its new mask, instead
+  of rendering it again. `VirtualList` and `VirtualGrid` place their items this way: a scroll
+  renders 0 rows, and a scroll frame at 100k items allocates 98 (was 237). Cached views laid out
+  again as they were now reuse last frame's layout record (no allocation), and a moved view
+  keeps its rebuild handle when it is still valid.
+
 - **Viewport and axis blocks (#245).** `guiraffe_geometry::axis` is the one home of the axis
   maths: `Axis` (now with `scale_px`, `fit_px`, `reveal`, `clamp_to`, `transform`,
   `set_from_transform_x`/`_y`), `ValueAxis`, `LinearAxis`, `LogAxis`, `TaperAxis`, `AxisMap`,

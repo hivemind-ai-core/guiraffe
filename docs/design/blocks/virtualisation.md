@@ -144,10 +144,14 @@ when the visible *range* changes (an item enters), and then builds only the ente
 **(changed, as built)** The container is a `region` view (not observed by its host): it
 subscribes to `ScrollSync` and re-renders itself when an axis it reads moves; the host renders
 0 times. Each item is a cached view built only when it comes into view (the built range is kept
-while the visible items stay inside it, so scrolling within the overscan builds nothing). Built
-items that move still render again, because gpui-fast reuses a cached view only at the window
-bounds it was drawn at; the per-frame cost is the visible items, never the item count. Zero
-item renders needs gpui-fast to replay a retained view translated (KNOWN_ISSUES.md).
+while the visible items stay inside it, so scrolling within the overscan builds nothing). Items
+are placed as `region(..).movable()` at whole device pixels: gpui-fast draws a built item that
+only moved from a copy of what it drew with its own clips (`ViewElement::movable`,
+`fast/moved.rs`), translated and clipped to the list, so a scroll renders 0 rows. A row is
+built again when it moves under the pointer (its hover changes), when it holds what cannot be
+moved (an input handler, a deferred draw, a rounded clip, a nested retained view such as a
+`region` inside it, accessibility nodes while those are on), or when a listener of its own
+captured a position (a contract of `movable`: listeners must read their hitbox).
 
 The overview scroller is a block, not Passage's piano minimap: the minimap's look and
 note miniature stay in Passage, painted into `Overview::content`.
@@ -174,8 +178,9 @@ for the master strip.
 ## 4. Cost model
 
 - Scrolling within the built range: the host renders 0 times and no item is built; a frame
-  allocates the same for 1k items as for 100k (`bench/tests/virtualised.rs`). Built items that
-  moved re-render (see above).
+  allocates the same for 1k items as for 100k and at most 120 (`bench/tests/virtualised.rs`;
+  237 before moved rows were drawn from copies). What remains is the list's own render and
+  about one allocation per visible row (its retained record's context).
 - Revealing items: builds only the entering items; leaving items are dropped. Gate: scrolling
   one screen of a 100k-row list builds at most `visible + 2 * overscan` items.
 - `Extents::range_in` and `index_at` are binary searches.
