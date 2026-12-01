@@ -18,8 +18,8 @@
 //! replayed the view around it whole, or skipped it.
 
 use crate::{
-    ContentMask, Path, Pixels, Point, Window,
-    scene::{PaintOperation, Scene},
+    Bounds, ContentMask, Path, Pixels, Point, ScaledPixels, Window,
+    scene::{PaintOperation, Primitive, Scene},
 };
 
 /// What a closure painted, to be painted again unchanged. See the
@@ -28,6 +28,14 @@ use crate::{
 pub struct PaintRecord {
     operations: Vec<PaintOperation>,
     stamp: Option<Stamp>,
+    /// Set when recorded with [`Window::record_paint_in`]: the mask it was
+    /// recorded under, which replays clip to the current mask.
+    region: Option<Bounds<Pixels>>,
+    /// The record's paths as last moved by [`Window::replay_paint_at`], two
+    /// sets used in turn: the set two frames old is no longer in any scene,
+    /// so its vertices are moved in place rather than copied.
+    moved_paths: [Vec<Path<ScaledPixels>>; 2],
+    turn: usize,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -75,6 +83,7 @@ impl PaintRecord {
     pub fn clear(&mut self) {
         self.operations.clear();
         self.stamp = None;
+        self.region = None;
     }
 }
 
@@ -100,8 +109,33 @@ impl Clone for PaintRecord {
         PaintRecord {
             operations: self.operations.iter().map(copy).collect(),
             stamp: self.stamp,
+            region: self.region,
+            moved_paths: Default::default(),
+            turn: 0,
         }
     }
+}
+
+fn moved_bounds(bounds: Bounds<ScaledPixels>, delta: Point<ScaledPixels>) -> Bounds<ScaledPixels> {
+    Bounds {
+        origin: bounds.origin + delta,
+        size: bounds.size,
+    }
+}
+
+/// Clips `primitive` to `mask` as well as its own mask.
+fn clip(primitive: &mut Primitive, mask: &Bounds<ScaledPixels>) {
+    let own = match primitive {
+        Primitive::Shadow(p) => &mut p.content_mask,
+        Primitive::Quad(p) => &mut p.content_mask,
+        Primitive::Path(p) => &mut p.content_mask,
+        Primitive::Underline(p) => &mut p.content_mask,
+        Primitive::MonochromeSprite(p) => &mut p.content_mask,
+        Primitive::SubpixelSprite(p) => &mut p.content_mask,
+        Primitive::PolychromeSprite(p) => &mut p.content_mask,
+        Primitive::Surface(p) => &mut p.content_mask,
+    };
+    own.bounds = own.bounds.intersect(mask);
 }
 
 fn insert(scene: &mut Scene, operation: &PaintOperation) {
@@ -130,7 +164,115 @@ impl Window {
             record.operations.extend(painted.iter().map(copy));
         }
         record.stamp = Some(stamp(self));
+        record.region = None;
         result
+    }
+
+    /// Runs `f`, which paints, under the content mask `region` in place of
+    /// the current one (it may reach past it, as far as the element may later
+    /// be moved), and keeps a copy of what it painted. Replays of the record
+    /// clip it to the mask current then, and [`Window::replay_paint_at`] may
+    /// move it. Only call this during the paint phase.
+    pub fn record_paint_in<R>(
+        &mut self,
+        record: &mut PaintRecord,
+        region: Bounds<Pixels>,
+        f: impl FnOnce(&mut Window) -> R,
+    ) -> R {
+        self.invalidator.debug_assert_paint();
+        self.content_mask_stack.push(ContentMask { bounds: region });
+        let result = self.record_paint(record, f);
+        self.content_mask_stack.pop();
+        record.region = Some(region);
+        result
+    }
+
+    /// Paints what a record made with [`Window::record_paint_in`] holds,
+    /// moved by `offset`, clipped to the current content mask. Allocates
+    /// nothing once the record's paths have been moved twice: primitives are
+    /// copied and moved; paths' vertices are moved in place in a copy kept
+    /// for it.
+    ///
+    /// Returns `false`, painting nothing, when the record wasn't made with
+    /// `record_paint_in`, the scale factor or opacity changed, it holds rounded
+    /// clips, or `offset` isn't a whole number of device pixels (painting
+    /// afresh would round positions differently). The caller then paints
+    /// afresh. Only call this during the paint phase.
+    pub fn replay_paint_at(&mut self, record: &mut PaintRecord, offset: Point<Pixels>) -> bool {
+        self.invalidator.debug_assert_paint();
+        let (Some(stamp_then), Some(_)) = (record.stamp, record.region) else {
+            return false;
+        };
+        let now = stamp(self);
+        if stamp_then.scale_factor != now.scale_factor || stamp_then.opacity != now.opacity {
+            return false;
+        }
+        let delta = offset.scale(now.scale_factor);
+        let whole = |v: f32| (v - v.round()).abs() < 1e-3;
+        if !whole(delta.x.0) || !whole(delta.y.0) {
+            return false;
+        }
+        let delta = Point {
+            x: ScaledPixels(delta.x.0.round()),
+            y: ScaledPixels(delta.y.0.round()),
+        };
+        if record
+            .operations
+            .iter()
+            .any(|op| matches!(op, PaintOperation::FastRoundedClip(_)))
+        {
+            return false;
+        }
+        let mask = now.content_mask.scale(now.scale_factor).bounds;
+        let turn = record.turn;
+        record.turn ^= 1;
+        let PaintRecord {
+            operations,
+            moved_paths,
+            ..
+        } = record;
+        let moved = &mut moved_paths[turn];
+        let scene = &mut self.next_frame.scene;
+        let mut paths = 0;
+        for operation in operations.iter() {
+            match operation {
+                PaintOperation::Primitive(Primitive::Path(base)) => {
+                    if moved.len() <= paths {
+                        moved.push(base.clone());
+                    }
+                    let Some(path) = moved.get_mut(paths) else {
+                        continue;
+                    };
+                    paths += 1;
+                    if path.vertices.len() != base.vertices.len() {
+                        *path = base.clone();
+                    }
+                    // Unique once the scene that held this copy is gone:
+                    // moved in place. Shared with `base` only the first time.
+                    for (vertex, from) in path.vertices.iter_mut().zip(base.vertices.iter()) {
+                        vertex.xy_position = from.xy_position + delta;
+                    }
+                    path.bounds = moved_bounds(base.bounds, delta);
+                    path.content_mask.bounds =
+                        moved_bounds(base.content_mask.bounds, delta).intersect(&mask);
+                    path.color = base.color;
+                    scene.insert_primitive(Primitive::Path(path.clone()));
+                }
+                PaintOperation::Primitive(primitive) => {
+                    let mut primitive = primitive.clone();
+                    crate::fast::layers::scene::move_primitive(&mut primitive, delta);
+                    clip(&mut primitive, &mask);
+                    scene.insert_primitive(primitive);
+                }
+                PaintOperation::StartLayer(bounds) => {
+                    scene.push_layer(moved_bounds(*bounds, delta).intersect(&mask))
+                }
+                PaintOperation::EndLayer => scene.pop_layer(),
+                PaintOperation::FastRoundedClip(_) => {}
+            }
+        }
+        moved.truncate(paths);
+        true
     }
 
     /// Paints what `record` holds again, as it was painted. Returns `false`,
@@ -140,10 +282,32 @@ impl Window {
     /// [`Window::record_paint`]. Only call this during the paint phase.
     pub fn replay_paint(&mut self, record: &PaintRecord) -> bool {
         self.invalidator.debug_assert_paint();
-        if record.stamp != Some(stamp(self)) {
+        let now = stamp(self);
+        let Some(then) = record.stamp else {
+            return false;
+        };
+        let scene = &mut self.next_frame.scene;
+        if record.region.is_some() {
+            if then.scale_factor != now.scale_factor || then.opacity != now.opacity {
+                return false;
+            }
+            let mask = now.content_mask.scale(now.scale_factor).bounds;
+            for operation in &record.operations {
+                match operation {
+                    PaintOperation::Primitive(primitive) => {
+                        let mut primitive = primitive.clone();
+                        clip(&mut primitive, &mask);
+                        scene.insert_primitive(primitive);
+                    }
+                    PaintOperation::StartLayer(bounds) => scene.push_layer(bounds.intersect(&mask)),
+                    other => insert(scene, other),
+                }
+            }
+            return true;
+        }
+        if then != now {
             return false;
         }
-        let scene = &mut self.next_frame.scene;
         for operation in &record.operations {
             insert(scene, operation);
         }
@@ -203,7 +367,7 @@ impl Path<Pixels> {
 mod tests {
     use super::*;
     use crate::{
-        Bounds, Context, IntoElement, PathBuilder, Render, TestAppContext, canvas, div, fill,
+        Bounds, Context, ScaledPixels, IntoElement, PathBuilder, Render, TestAppContext, canvas, div, fill,
         point, prelude::*, px, size,
     };
     use std::{cell::RefCell, rc::Rc};
@@ -301,5 +465,122 @@ mod tests {
             path.vertices.iter().map(|v| v.xy_position).collect()
         };
         assert_eq!(positions(&moved), positions(&there));
+    }
+
+    struct Mover {
+        record: Rc<RefCell<PaintRecord>>,
+        /// `None`: paint afresh at the offset; `Some`: record at zero once, then move.
+        moved: Option<Rc<RefCell<bool>>>,
+        offset: Point<Pixels>,
+    }
+
+    impl Render for Mover {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let record = self.record.clone();
+            let moved = self.moved.clone();
+            let offset = self.offset;
+            div().size_full().child(
+                canvas(
+                    |_, _, _| {},
+                    move |bounds, _, window, _| {
+                        let paint = |window: &mut Window, at: Point<Pixels>| {
+                            for i in 0..3 {
+                                window.paint_quad(fill(
+                                    Bounds::new(
+                                        bounds.origin + at + point(px(i as f32 * 30.0), px(0.)),
+                                        size(px(20.), px(20.)),
+                                    ),
+                                    crate::red(),
+                                ));
+                            }
+                            let mut builder = PathBuilder::fill();
+                            let o = bounds.origin + at;
+                            builder.move_to(o + point(px(0.), px(30.)));
+                            builder.line_to(o + point(px(20.), px(30.)));
+                            builder.line_to(o + point(px(10.), px(45.)));
+                            builder.close();
+                            if let Ok(path) = builder.build() {
+                                window.paint_path(path, crate::blue());
+                            }
+                        };
+                        window.with_content_mask(
+                            Some(ContentMask {
+                                bounds: Bounds::new(bounds.origin, size(px(70.), px(60.))),
+                            }),
+                            |window| match &moved {
+                                None => paint(window, offset),
+                                Some(done) => {
+                                    let mut record = record.borrow_mut();
+                                    if *done.borrow() {
+                                        assert!(window.replay_paint_at(&mut record, offset));
+                                    } else {
+                                        let region = bounds.dilate(px(100.));
+                                        window.record_paint_in(&mut record, region, |window| {
+                                            paint(window, Point::default())
+                                        });
+                                        *done.borrow_mut() = true;
+                                    }
+                                }
+                            },
+                        );
+                    },
+                )
+                .size_full(),
+            )
+        }
+    }
+
+    fn primitives(window: &Window) -> Vec<(Bounds<ScaledPixels>, Bounds<ScaledPixels>)> {
+        let scene = &window.rendered_frame.scene;
+        let mut all: Vec<_> = scene
+            .quads
+            .iter()
+            .map(|q| (q.bounds, q.content_mask.bounds))
+            .chain(scene.paths.iter().map(|p| (p.bounds, p.content_mask.bounds)))
+            .collect();
+        all.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));
+        all
+    }
+
+    #[crate::test]
+    fn a_moved_record_is_what_painting_there_paints(cx: &mut TestAppContext) {
+        let offset = point(px(17.), px(-4.));
+        let (_, fresh_cx) = cx.add_window_view(|_, _| Mover {
+            record: Rc::default(),
+            moved: None,
+            offset,
+        });
+        fresh_cx.run_until_parked();
+        let fresh = fresh_cx.update(|window, _| primitives(window));
+
+        let done = Rc::new(RefCell::new(false));
+        let (view, cx) = cx.add_window_view(|_, _| Mover {
+            record: Rc::default(),
+            moved: Some(done.clone()),
+            offset,
+        });
+        cx.run_until_parked();
+        assert!(*done.borrow());
+        // Moved twice more, so both kept path copies are moved in place.
+        for _ in 0..2 {
+            view.update(cx, |_, cx| cx.notify());
+            cx.run_until_parked();
+        }
+        let moved = cx.update(|window, _| primitives(window));
+        assert_eq!(moved, fresh);
+    }
+
+    #[crate::test]
+    fn a_move_by_part_of_a_device_pixel_is_refused(cx: &mut TestAppContext) {
+        let (_, cx) = cx.add_window_view(|_, _| crate::EmptyView);
+        cx.update(|window, cx| {
+            window.invalidator.set_phase(crate::window::DrawPhase::Paint);
+            let mut record = PaintRecord::new();
+            window.record_paint_in(&mut record, Bounds::default(), |_| {});
+            assert!(!window.replay_paint_at(&mut record, point(px(0.3), px(0.))));
+            assert!(window.replay_paint_at(&mut record, point(px(2.), px(0.))));
+            let _ = cx;
+            window.invalidator.set_phase(crate::window::DrawPhase::None);
+        });
     }
 }
