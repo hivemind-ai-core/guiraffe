@@ -8,7 +8,7 @@
 //! - **Hover**: [`CanvasEvent::Hover`] when the item under the pointer changes. A move
 //!   within the same item emits nothing and re-renders nothing (opt into
 //!   [`CanvasEvent::HoverMove`] with [`CanvasState::set_hover_moves`]).
-//! - **Gestures** ([`gesture`]): a press released within the threshold is a
+//! - **Gestures** ([`crate::gesture`], the shared [`Gestures`] block): a press released within the threshold is a
 //!   [`CanvasEvent::Click`]; past it, [`CanvasEvent::DragBegin`], `DragUpdate` (pointer
 //!   or modifier changes, with the modifiers held at the start and now), then `DragEnd`,
 //!   or `DragCancel` on Escape or [`CanvasState::cancel`]. The canvas has pointer capture
@@ -30,15 +30,13 @@
 //!
 //! Keyboard-first: a press focuses the canvas, so Escape and the arrows reach it.
 
-pub mod gesture;
-
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use gpui_kit::{
     AnyElement, App, AppContext, BorderStyle, Bounds, ContentMask, Context, CursorStyle,
     DispatchPhase, Element, ElementId, Entity, EntityId, EventEmitter, FocusHandle, Focusable,
     GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement,
-    KeyDownEvent, LayoutId, ModifiersChangedEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    KeyDownEvent, LayoutId, ModifiersChangedEvent, MouseMoveEvent, MouseUpEvent,
     ParentElement, Pixels, Point, Refineable, Role, SharedString, Style, StyleRefinement, Styled,
     TestSupportExt, WeakEntity, Window, div, outline, prelude::*,
 };
@@ -51,7 +49,9 @@ use guiraffe_core::{
     widget_value::Value,
 };
 
-pub use gesture::{Click, DRAG_THRESHOLD, Drag, Gesture, GestureStep, Hover, HoverChange};
+use crate::gesture::{
+    Click, DRAG_THRESHOLD, Drag, GestureHit, GestureStep, Gestures, Hover, HoverChange,
+};
 
 /// A virtual item's stable key, chosen by the host. At most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1): the
 /// action bus carries it as an `f64` and rejects larger keys.
@@ -168,8 +168,9 @@ struct Entry<H: 'static> {
 /// Pointer and item state, shared with the element without an entity write, so a pointer
 /// move that changes nothing invalidates nothing.
 struct Core<H: 'static> {
-    gesture: Gesture<H>,
     hover: Hover<H>,
+    /// The cursor closure the last render passed, for cursor rechecks from a gesture step.
+    cursor_fn: Option<CursorFn<H>>,
     hover_moves: bool,
     bounds: Bounds<Pixels>,
     /// The cursor the last paint set, and the view that painted it.
@@ -189,6 +190,7 @@ struct Core<H: 'static> {
 /// The canvas's state entity. See the [module docs](self).
 pub struct CanvasState<H: 'static> {
     core: Rc<RefCell<Core<H>>>,
+    gestures: Gestures<H>,
     focus: FocusHandle,
 }
 
@@ -213,10 +215,10 @@ pub fn step_focus(order: &[ItemKey], current: Option<ItemKey>, forward: bool) ->
 
 impl<H: Clone + PartialEq + 'static> CanvasState<H> {
     pub fn new(cx: &mut App) -> Entity<Self> {
-        cx.new(|cx| Self {
-            core: Rc::new(RefCell::new(Core {
-                gesture: Gesture::default(),
+        cx.new(|cx: &mut Context<Self>| {
+            let core = Rc::new(RefCell::new(Core {
                 hover: Hover::default(),
+                cursor_fn: None,
                 hover_moves: false,
                 bounds: Bounds::default(),
                 cursor: CursorStyle::Arrow,
@@ -229,18 +231,33 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
                 id: None,
                 handler: None,
                 navigation: true,
-            })),
-            focus: cx.focus_handle(),
+            }));
+            let focus = cx.focus_handle();
+            let (state, weak_core) = (cx.weak_entity(), Rc::downgrade(&core));
+            // Keyboard-first: the press focuses the canvas (Escape, arrows).
+            let gestures = Gestures::new(DRAG_THRESHOLD)
+                .focus_on_press(focus.clone())
+                .on_step(move |step, _, cx| {
+                    let Some(core) = weak_core.upgrade() else {
+                        return;
+                    };
+                    let Some(state) = state.upgrade() else { return };
+                    let gestures = state.read(cx).gestures.clone();
+                    emit(&state, step_event(step), None, cx);
+                    recheck_cursor(&core, &gestures, cx);
+                });
+            Self {
+                core,
+                gestures,
+                focus,
+            }
         })
     }
 
     /// The drag threshold in pixels (default [`DRAG_THRESHOLD`]); takes effect at the next
     /// press.
     pub fn set_threshold(&mut self, threshold: f32) {
-        let mut core = self.core.borrow_mut();
-        if !core.gesture.is_active() {
-            core.gesture = Gesture::new(threshold);
-        }
+        self.gestures.set_threshold(threshold);
     }
 
     /// Emit [`CanvasEvent::HoverMove`] for moves within an item.
@@ -260,7 +277,7 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
 
     /// The drag in progress.
     pub fn drag(&self) -> Option<Drag<H>> {
-        self.core.borrow().gesture.drag().cloned()
+        self.gestures.drag()
     }
 
     /// The cursor the last paint set (from [`Canvas::cursor`]).
@@ -275,8 +292,7 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
 
     /// Cancel a drag in progress (emits [`CanvasEvent::DragCancel`]).
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
-        let step = self.core.borrow_mut().gesture.cancel();
-        if let GestureStep::Cancel(drag) = step {
+        if let GestureStep::Cancel(drag) = self.gestures.cancel() {
             cx.emit(CanvasEvent::DragCancel(drag));
         }
     }
@@ -567,6 +583,7 @@ pub struct Canvas<H: 'static> {
     id: ElementId,
     state: Entity<CanvasState<H>>,
     core: Rc<RefCell<Core<H>>>,
+    gestures: Gestures<H>,
     focus: FocusHandle,
     hit: Option<HitTest<H>>,
     paint: Option<Painter>,
@@ -581,6 +598,7 @@ impl<H: Clone + PartialEq + 'static> Canvas<H> {
             id: id.into(),
             state: state.clone(),
             core: s.core.clone(),
+            gestures: s.gestures.clone(),
             focus: s.focus.clone(),
             hit: None,
             paint: None,
@@ -634,7 +652,7 @@ fn emit<H: Clone + PartialEq + 'static>(
 
 fn step_event<H>(step: GestureStep<H>) -> Option<CanvasEvent<H>> {
     match step {
-        GestureStep::None => None,
+        GestureStep::None | GestureStep::Press(_) => None,
         GestureStep::Begin(d) => Some(CanvasEvent::DragBegin(d)),
         GestureStep::Update(d) => Some(CanvasEvent::DragUpdate(d)),
         GestureStep::End(d) => Some(CanvasEvent::DragEnd(d)),
@@ -644,26 +662,34 @@ fn step_event<H>(step: GestureStep<H>) -> Option<CanvasEvent<H>> {
 }
 
 /// The cursor the core's state asks for.
-fn resolve<H: Clone + PartialEq>(core: &Core<H>, cursor: Option<&CursorFn<H>>) -> CursorStyle {
+fn resolve<H: Clone + PartialEq + 'static>(
+    core: &Core<H>,
+    gestures: &Gestures<H>,
+    cursor: Option<&CursorFn<H>>,
+) -> CursorStyle {
     let Some(f) = cursor else {
         return CursorStyle::Arrow;
     };
-    if core.gesture.is_active() {
-        f(core.gesture.subject(), core.gesture.is_dragging())
+    if gestures.is_active() {
+        f(gestures.subject().as_ref(), gestures.is_dragging())
     } else {
         f(core.hover.item(), false)
     }
 }
 
 /// Repaint the view that drew the canvas when its cursor must change.
-fn recheck_cursor<H: Clone + PartialEq>(
+fn recheck_cursor<H: Clone + PartialEq + 'static>(
     core: &RefCell<Core<H>>,
-    cursor: Option<&CursorFn<H>>,
+    gestures: &Gestures<H>,
     cx: &mut App,
 ) {
     let (want, have, view) = {
         let core = core.borrow();
-        (resolve(&core, cursor), core.cursor, core.view)
+        (
+            resolve(&core, gestures, core.cursor_fn.as_ref()),
+            core.cursor,
+            core.view,
+        )
     };
     if want != have
         && let Some(view) = view
@@ -702,13 +728,15 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
         let keys = {
             let state = state.clone();
             let core = core.clone();
+            let gestures = self.gestures.clone();
             move |e: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                 let key = e.keystroke.key.as_str();
                 if key == "escape" {
-                    let step = core.borrow_mut().gesture.cancel();
-                    if let Some(event) = step_event(step) {
+                    if gestures.is_dragging() {
+                        gestures.escape(window, cx);
                         cx.stop_propagation();
-                        emit(&state, Some(event), None, cx);
+                    } else {
+                        gestures.cancel();
                     }
                     return;
                 }
@@ -746,11 +774,9 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
             }
         };
         let modifiers = {
-            let state = state.clone();
-            let core = core.clone();
-            move |e: &ModifiersChangedEvent, _: &mut Window, cx: &mut App| {
-                let step = core.borrow_mut().gesture.modifiers(e.modifiers);
-                emit(&state, step_event(step), None, cx);
+            let gestures = self.gestures.clone();
+            move |e: &ModifiersChangedEvent, window: &mut Window, cx: &mut App| {
+                gestures.modifiers_changed(e.modifiers, window, cx);
             }
         };
         // One accessibility node per item, at its bounds.
@@ -787,6 +813,7 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
         let element = CanvasElement {
             state: self.state.clone(),
             core: self.core.clone(),
+            gestures: self.gestures.clone(),
             focus: self.focus.clone(),
             hit: self.hit,
             paint: self.paint,
@@ -812,6 +839,7 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
 struct CanvasElement<H: 'static> {
     state: Entity<CanvasState<H>>,
     core: Rc<RefCell<Core<H>>>,
+    gestures: Gestures<H>,
     focus: FocusHandle,
     hit: Option<HitTest<H>>,
     paint: Option<Painter>,
@@ -964,70 +992,46 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
         let style = {
             let mut core = self.core.borrow_mut();
             core.view = Some(window.current_view());
-            let style = resolve(&core, self.cursor.as_ref());
+            core.cursor_fn = self.cursor.clone();
+            let style = resolve(&core, &self.gestures, self.cursor.as_ref());
             core.cursor = style;
-            (style, core.gesture.is_active())
+            (style, self.gestures.is_active())
         };
         match style {
             (style, true) => window.set_window_cursor_style(style),
             (style, false) => window.set_cursor_style(style, &hitbox),
         }
 
+        // Press, capture, release, Escape and modifiers: the shared gesture block.
+        let gesture_hit: Option<GestureHit<H>> = self.hit.clone().map(|f| {
+            let hit: GestureHit<H> = Rc::new(move |p: Point<Pixels>, _: &App| f(p));
+            hit
+        });
+        self.gestures.paint(bounds, &hitbox, gesture_hit, window);
+
         let origin = bounds.origin;
-        let (state, core, hit, cursor, focus) = (
+        let (state, core, hit, gestures) = (
             self.state.clone(),
             self.core.clone(),
             self.hit.clone(),
-            self.cursor.clone(),
-            self.focus.clone(),
+            self.gestures.clone(),
         );
         let hit_at =
             move |hit: &Option<HitTest<H>>, p: Point<Pixels>| hit.as_ref().and_then(|f| f(p));
         {
-            let (core, hit, cursor, hitbox) =
-                (core.clone(), hit.clone(), cursor.clone(), hitbox.clone());
-            window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
-                if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
-                    return;
-                }
-                if core.borrow().gesture.is_active() {
-                    return;
-                }
-                let p = e.position - origin;
-                let item = hit_at(&hit, p);
-                core.borrow_mut()
-                    .gesture
-                    .press(item, e.button, p, e.modifiers, e.click_count);
-                // Keyboard-first: the press focuses the canvas (Escape, arrows).
-                focus.focus(window, cx);
-                recheck_cursor(&core, cursor.as_ref(), cx);
-            });
-        }
-        {
-            let (state, core, hit, cursor, hitbox) = (
+            let (state, core, hit, gestures, hitbox) = (
                 state.clone(),
                 core.clone(),
                 hit.clone(),
-                cursor.clone(),
+                gestures.clone(),
                 hitbox.clone(),
             );
             window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
-                if phase != DispatchPhase::Bubble {
+                if phase != DispatchPhase::Bubble || gestures.is_active() {
+                    // Captured moves drive the gesture, not the hover.
                     return;
                 }
                 let p = e.position - origin;
-                let active = core.borrow().gesture.is_active();
-                if active {
-                    // Captured: moves anywhere in the window drive the gesture.
-                    let step = core.borrow_mut().gesture.move_to(p, e.modifiers);
-                    let event = step_event(step);
-                    let changed = event.is_some();
-                    emit(&state, event, None, cx);
-                    if changed {
-                        recheck_cursor(&core, cursor.as_ref(), cx);
-                    }
-                    return;
-                }
                 let item = if hitbox.is_hovered(window) {
                     hit_at(&hit, p)
                 } else {
@@ -1043,24 +1047,24 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
                 let hovered = change.is_some();
                 emit(&state, change.map(CanvasEvent::Hover), moved, cx);
                 if hovered {
-                    recheck_cursor(&core, cursor.as_ref(), cx);
+                    recheck_cursor(&core, &gestures, cx);
                 }
             });
         }
+        // After a release, the item under the pointer is hovered again.
         window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble || !core.borrow().gesture.is_active() {
+            if phase != DispatchPhase::Bubble || gestures.is_active() {
                 return;
             }
             let p = e.position - origin;
-            let step = core.borrow_mut().gesture.release(e.button, p, e.modifiers);
             let item = if hitbox.is_hovered(window) {
                 hit_at(&hit, p)
             } else {
                 None
             };
             let change = core.borrow_mut().hover.update(item);
-            emit(&state, step_event(step), change.map(CanvasEvent::Hover), cx);
-            recheck_cursor(&core, cursor.as_ref(), cx);
+            emit(&state, change.map(CanvasEvent::Hover), None, cx);
+            recheck_cursor(&core, &gestures, cx);
         });
     }
 }

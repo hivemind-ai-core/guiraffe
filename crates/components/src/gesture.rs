@@ -1,6 +1,25 @@
-//! The pure pointer state machine behind [`Canvas`](super::Canvas): hover per hit item,
-//! click versus drag by a threshold, modifiers captured at the start and tracked live, and
-//! cancel. No GPUI types beyond plain values, so it is unit-tested on its own.
+//! The gesture block: one pointer state machine for every custom-drawn surface.
+//!
+//! Press, click versus drag by a threshold ([`DRAG_THRESHOLD`] by default), click counts
+//! (double-click), modifiers captured at the press and read live during a drag (bypass
+//! keys), and cancel (Escape or the host). Two layers:
+//!
+//! - [`Gesture`] (pure): pointer inputs in, [`GestureStep`]s out. No GPUI types beyond plain
+//!   values, so it is unit-tested on its own and an app can drive it from any input.
+//! - [`Gestures`] (GPUI): attach the machine to any element with [`GestureExt::gestures`].
+//!   It adds pointer capture (moves and the release are followed anywhere in the window once
+//!   a button is down), Escape, live modifier changes, a lost release (the button came up
+//!   outside the window: the drag cancels) and the wheel, all in element-local coordinates.
+//!
+//! [`Canvas`](crate::Canvas) is built on it, as are the timeline views and the value
+//! controls. A host typically wraps one drag in one undo step: open a group on
+//! [`GestureStep::Begin`], write on `Update`, close it on `End`, and close and undo it on
+//! `Cancel`. A press-to-drag control (a slider that jumps to the pointer) uses a threshold
+//! of 0 and acts on [`GestureStep::Press`].
+
+mod attach;
+
+pub use attach::{GestureExt, GestureHit, Gestures, Wheel};
 
 use gpui_kit::{Modifiers, MouseButton, Pixels, Point};
 
@@ -28,6 +47,24 @@ impl<H> Drag<H> {
     }
 }
 
+/// A button went down: the subject under it and where.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Press<H> {
+    pub item: Option<H>,
+    pub button: MouseButton,
+    pub position: Point<Pixels>,
+    pub modifiers: Modifiers,
+    /// 2 for a double-click (the platform's count; see [`Press::is_double`]).
+    pub click_count: usize,
+}
+
+impl<H> Press<H> {
+    /// The second (or later) press of a double-click.
+    pub fn is_double(&self) -> bool {
+        self.click_count >= 2
+    }
+}
+
 /// A press released without passing the threshold.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Click<H> {
@@ -38,11 +75,20 @@ pub struct Click<H> {
     pub click_count: usize,
 }
 
+impl<H> Click<H> {
+    /// The release of a double-click's second press.
+    pub fn is_double(&self) -> bool {
+        self.click_count >= 2
+    }
+}
+
 /// What a pointer input did to the gesture.
 #[derive(Debug, Clone, PartialEq)]
 pub enum GestureStep<H> {
     /// Nothing the host needs to hear about.
     None,
+    /// A button went down (always before the click or the drag it starts).
+    Press(Press<H>),
     /// The press passed the threshold: the drag starts (from the press position).
     Begin(Drag<H>),
     /// The pointer or the modifiers changed during a drag.
@@ -128,8 +174,8 @@ impl<H: Clone> Gesture<H> {
         }
     }
 
-    /// A button went down on `item` at `position`. A press during another press is ignored
-    /// (the first button owns the gesture).
+    /// A button went down on `item` at `position`: [`GestureStep::Press`]. A press during
+    /// another press is ignored (the first button owns the gesture).
     pub fn press(
         &mut self,
         item: Option<H>,
@@ -142,13 +188,19 @@ impl<H: Clone> Gesture<H> {
             return GestureStep::None;
         }
         self.phase = Phase::Pressed {
-            item,
+            item: item.clone(),
             button,
             start: position,
             start_modifiers: modifiers,
             click_count,
         };
-        GestureStep::None
+        GestureStep::Press(Press {
+            item,
+            button,
+            position,
+            modifiers,
+            click_count,
+        })
     }
 
     /// The pointer moved. Past the threshold a press becomes a drag; a drag updates when
@@ -313,7 +365,12 @@ mod tests {
     #[test]
     fn a_press_released_inside_the_threshold_is_a_click() {
         let mut g = Gesture::<u32>::new(4.);
-        g.press(Some(7), MouseButton::Left, p(10., 10.), NONE, 1);
+        let GestureStep::Press(press) = g.press(Some(7), MouseButton::Left, p(10., 10.), NONE, 2)
+        else {
+            panic!("a press reports itself");
+        };
+        assert_eq!((press.item, press.position), (Some(7), p(10., 10.)));
+        assert!(press.is_double());
         assert_eq!(
             g.move_to(p(12., 12.), NONE),
             GestureStep::None,
@@ -323,7 +380,8 @@ mod tests {
         let GestureStep::Click(click) = g.release(MouseButton::Left, p(12., 12.), NONE) else {
             panic!("a click");
         };
-        assert_eq!((click.item, click.click_count), (Some(7), 1));
+        assert_eq!((click.item, click.click_count), (Some(7), 2));
+        assert!(click.is_double());
         assert!(!g.is_active());
     }
 
@@ -396,7 +454,10 @@ mod tests {
     fn the_first_button_owns_the_gesture() {
         let mut g = Gesture::<u32>::new(2.);
         g.press(Some(1), MouseButton::Left, p(0., 0.), NONE, 1);
-        g.press(Some(2), MouseButton::Right, p(5., 5.), NONE, 1);
+        assert_eq!(
+            g.press(Some(2), MouseButton::Right, p(5., 5.), NONE, 1),
+            GestureStep::None
+        );
         assert_eq!(g.subject(), Some(&1));
         assert_eq!(
             g.release(MouseButton::Right, p(5., 5.), NONE),

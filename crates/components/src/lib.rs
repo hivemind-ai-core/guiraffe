@@ -25,6 +25,7 @@ pub mod disclosure;
 mod disclosure_data;
 mod disclosure_motion;
 pub mod focus;
+pub mod gesture;
 pub mod highlight;
 pub mod icons;
 pub mod kbd;
@@ -54,6 +55,10 @@ pub use disclosure::{
     DisclosureVariant,
 };
 pub use focus::ScopedButton;
+pub use gesture::{
+    Click, DRAG_THRESHOLD, Drag, Gesture, GestureExt, GestureHit, GestureStep, Gestures, Press,
+    Wheel,
+};
 pub use highlight::{Highlight, Mark, highlight_ranges};
 pub use icons::{ActionIcon, ThemeIcon, close_button};
 pub use kbd::{KbdGroup, KbdSeparator};

@@ -11,13 +11,14 @@
 
 use super::{Identified, Identity, action, build, enabled, mount, route};
 use crate::mapping::{ValueMap, ValueMapping};
+use crate::gesture::{GestureExt, GestureStep, Gestures};
 use crate::style::{hsla, surfaces};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, AppContext, Bounds, Context, DispatchPhase, ElementId, Entity, EventEmitter, FocusHandle,
-    Focusable, Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, Role, SharedString,
-    StatefulInteractiveElement, Styled, WeakEntity, Window, canvas, div, point, px,
+    App, AppContext, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable,
+    Hsla, InteractiveElement, IntoElement, KeyDownEvent, Modifiers, MouseButton, ParentElement,
+    Pixels, Point, Render, Role, SharedString, StatefulInteractiveElement, Styled, WeakEntity,
+    Window, canvas, div, point, px,
 };
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
@@ -340,7 +341,12 @@ impl XyPadBuilder {
                     .value
                     .unwrap_or_else(|| (x.default_value(), y.default_value()));
                 let trail = self.trail;
+                let weak = cx.weak_entity();
+                let gestures = Gestures::new(0.)
+                    .only(MouseButton::Left)
+                    .on_step(move |step, window, cx| pad_step(&weak, step, window, cx));
                 XyPadControl {
+                    gestures,
                     identity,
                     value: (x.constrain(vx), y.constrain(vy)),
                     x,
@@ -414,6 +420,8 @@ struct AxisEntry {
 /// [`XyPadControl::set_value`], which never emits.
 pub struct XyPadControl {
     identity: Identity,
+    /// Press, capture, release and Escape (press-to-drag: threshold 0).
+    gestures: Gestures<()>,
     x: Rc<dyn ValueMapping>,
     y: Rc<dyn ValueMapping>,
     value: (f64, f64),
@@ -514,6 +522,7 @@ impl XyPadControl {
         if disabled != self.disabled {
             self.disabled = disabled;
             if disabled {
+                self.gestures.cancel();
                 self.drag = None;
                 self.preview = None;
             }
@@ -1065,9 +1074,8 @@ impl Render for XyPadControl {
         let text = SharedString::from(self.value_text(shown));
         let label = SharedString::from(self.accessible_label(&text));
         let this = cx.weak_entity();
-        let (down, keys, watch) = (this.clone(), this.clone(), this);
+        let keys = this;
         let bounds = self.bounds.clone();
-        let dragging = self.drag.is_some();
         let live = self.live.as_ref().map(|l| l.marker.clone());
         let radius = px(FRAME_RADIUS);
         let ring_on = guiraffe_core::ring_visible(&self.focus, window);
@@ -1083,9 +1091,6 @@ impl Render for XyPadControl {
             .bg(hsla(s.sunken))
             .when(self.disabled, |el| el.cursor_not_allowed())
             .when(!self.disabled, |el| el.cursor_crosshair())
-            .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, window, cx| {
-                pad_down(&down, e, window, cx);
-            })
             .on_key_down(move |e: &KeyDownEvent, window, cx| {
                 pad_key(&keys, e, window, cx);
             })
@@ -1102,30 +1107,7 @@ impl Render for XyPadControl {
             .when_some(live, |el, live| {
                 el.child(div().absolute().top_0().left_0().child(live))
             })
-            .when(dragging, |el| {
-                // While dragging, follow the pointer anywhere in the window.
-                el.child(
-                    canvas(
-                        |_, _, _| (),
-                        move |_, _, window, _| {
-                            let moves = watch.clone();
-                            window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
-                                if phase == DispatchPhase::Bubble {
-                                    pad_move(&moves, e, cx);
-                                }
-                            });
-                            let ups = watch.clone();
-                            window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
-                                if phase == DispatchPhase::Bubble && e.button == MouseButton::Left {
-                                    pad_release(&ups, window, cx);
-                                }
-                            });
-                        },
-                    )
-                    .absolute()
-                    .size_0(),
-                )
-            });
+            .gestures(&self.gestures);
         guiraffe_core::focus_ring(root, ring_on, radius, ring)
     }
 }
@@ -1153,16 +1135,41 @@ fn commit(
     }
 }
 
-fn local(bounds: Option<Bounds<Pixels>>, p: gpui_kit::Point<Pixels>) -> (f32, f32) {
-    match bounds {
-        Some(b) => (f32::from(p.x - b.origin.x), f32::from(p.y - b.origin.y)),
-        None => (f32::from(p.x), f32::from(p.y)),
+fn at(p: Point<Pixels>) -> (f32, f32) {
+    (f32::from(p.x), f32::from(p.y))
+}
+
+/// One step of the pad's gesture (positions local to the pad).
+fn pad_step(
+    this: &WeakEntity<XyPadControl>,
+    step: GestureStep<()>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    match step {
+        GestureStep::Press(p) => pad_down(this, at(p.position), p.click_count, &p.modifiers, window, cx),
+        GestureStep::Begin(d) | GestureStep::Update(d) => {
+            pad_move(this, at(d.position), &d.modifiers, cx)
+        }
+        GestureStep::End(_) | GestureStep::Click(_) => pad_release(this, window, cx),
+        GestureStep::Cancel(_) => {
+            if let Some(entity) = this.upgrade() {
+                entity.update(cx, |pad, cx| {
+                    pad.drag = None;
+                    pad.preview = None;
+                    cx.notify();
+                });
+            }
+        }
+        GestureStep::None => {}
     }
 }
 
 fn pad_down(
     this: &WeakEntity<XyPadControl>,
-    e: &MouseDownEvent,
+    at: (f32, f32),
+    click_count: usize,
+    modifiers: &Modifiers,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -1170,7 +1177,7 @@ fn pad_down(
     if entity.read(cx).disabled {
         return;
     }
-    if e.click_count >= 2 {
+    if click_count >= 2 {
         let pad = entity.read(cx);
         let default = (pad.x.default_value(), pad.y.default_value());
         entity.update(cx, |pad, cx| {
@@ -1183,8 +1190,7 @@ fn pad_down(
     }
     entity.update(cx, |pad, cx| {
         window.focus(&pad.focus, cx);
-        let at = local(pad.bounds.get(), e.position);
-        let fine = e.modifiers.shift;
+        let fine = modifiers.shift;
         let anchor = if fine {
             // Fine: relative from where the puck is.
             pad.travel(pad.value)
@@ -1201,12 +1207,11 @@ fn pad_down(
     });
 }
 
-fn pad_move(this: &WeakEntity<XyPadControl>, e: &MouseMoveEvent, cx: &mut App) {
+fn pad_move(this: &WeakEntity<XyPadControl>, at: (f32, f32), modifiers: &Modifiers, cx: &mut App) {
     let Some(entity) = this.upgrade() else { return };
     entity.update(cx, |pad, cx| {
         let Some(mut drag) = pad.drag else { return };
-        let at = local(pad.bounds.get(), e.position);
-        let fine = e.modifiers.shift;
+        let fine = modifiers.shift;
         if fine != drag.fine {
             // Re-anchor where the puck is, so toggling Shift never jumps it.
             let shown = pad.shown();
