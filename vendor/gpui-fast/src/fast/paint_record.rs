@@ -151,6 +151,32 @@ impl Window {
     }
 }
 
+impl Window {
+    /// Paints `path` moved by `offset`, as `paint_path(path.translated(offset))` would,
+    /// copying its vertices once rather than twice. Only call this during the paint phase.
+    pub fn paint_path_at(
+        &mut self,
+        path: &Path<Pixels>,
+        offset: Point<Pixels>,
+        color: impl Into<crate::Background>,
+    ) {
+        self.invalidator.debug_assert_paint();
+        let scale_factor = self.scale_factor();
+        let mut scaled = path.scale(scale_factor);
+        let shift = offset.scale(scale_factor);
+        for vertex in &mut scaled.vertices {
+            vertex.xy_position = vertex.xy_position + shift;
+        }
+        scaled.bounds.origin = scaled.bounds.origin + shift;
+        scaled.content_mask = self.content_mask().scale(scale_factor);
+        let color: crate::Background = color.into();
+        scaled.color = color.opacity(self.element_opacity());
+        self.next_frame
+            .scene
+            .insert_primitive(crate::fast::layers::paint::snap_path(scaled));
+    }
+}
+
 impl Path<Pixels> {
     /// This path moved by `offset`, without tessellating it again (only its
     /// vertices are moved), to be painted rather than extended: build a shape once (with
