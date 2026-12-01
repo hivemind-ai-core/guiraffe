@@ -9,8 +9,10 @@ use gpui_kit::{
     size,
 };
 use guiraffe_dnd::DragSource;
+
+use guiraffe_geometry::axis::TimeFormat;
 use guiraffe_timeline::{
-    ExternalDropPreview, TimeFormat, Track, TracksView,
+    ExternalDropPreview, Track, TracksView,
     tracks_model::{SetView, TrackId, TrackRow, TracksModel, ViewRange, tracks_store},
 };
 

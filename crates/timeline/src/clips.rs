@@ -148,6 +148,23 @@ impl Track {
         true
     }
 
+    /// Set clip `id`'s start without any check, leaving the track unsorted until
+    /// [`Track::resort`]. For moves already validated as a whole.
+    pub(crate) fn place(&mut self, id: u32, start: f64) -> bool {
+        match self.find(id) {
+            Some(i) => {
+                self.clips[i].start = start;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Sort the clips by start again after [`Track::place`].
+    pub(crate) fn resort(&mut self) {
+        self.clips.sort_by(|a, b| a.start.total_cmp(&b.start));
+    }
+
     /// The clip with this id.
     pub fn clip(&self, id: u32) -> Option<&Clip> {
         self.find(id).map(|i| &self.clips[i])

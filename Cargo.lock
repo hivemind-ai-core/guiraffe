@@ -3485,6 +3485,7 @@ version = "0.1.0"
 dependencies = [
  "gpui-kit",
  "guiraffe-core",
+ "guiraffe-geometry",
  "guiraffe-timeline",
  "proptest",
 ]
@@ -3974,6 +3975,7 @@ dependencies = [
  "guiraffe-dnd",
  "guiraffe-flamegraph",
  "guiraffe-flow",
+ "guiraffe-geometry",
  "guiraffe-inputs",
  "guiraffe-layout",
  "guiraffe-macros",

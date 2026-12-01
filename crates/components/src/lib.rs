@@ -28,6 +28,7 @@ mod disclosure_motion;
 pub mod focus;
 pub mod gesture;
 pub mod highlight;
+pub mod hit;
 pub mod icons;
 pub mod kbd;
 pub mod level_bar;
@@ -45,6 +46,7 @@ pub mod spoiler;
 pub mod strip;
 mod style;
 pub mod typography;
+pub mod viewport;
 
 pub use avatar_group::{AvatarGroup, Person};
 pub use burger::Burger;

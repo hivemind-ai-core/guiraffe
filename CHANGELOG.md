@@ -4,6 +4,38 @@
 
 ### Added
 
+- TracksView host snap targets: `TracksView::set_snap_targets(SnapTargets)` (clip edges,
+  markers, the playhead; sorted once, read without allocating per move) with `Snap::targets`
+  and `Snap::radius_px` as the reach. Within the reach a target beats the grid; the bypass
+  (Shift) turns all snapping off. A moved group snaps as one: the smallest correction that
+  puts any moving clip's start or end on a target moves every clip, keeping offsets; a clip
+  never snaps to its own original edges. Trims snap their edge the same way. The preview is
+  the drop (no jump on release), and `TracksView::drag_snapped() -> Option<Snapped>` reports
+  the time and source (`Target`, `Grid`, `Bypassed`) that won, for the host's indicator.
+  Gated with 300 targets and a 300-clip group (`bench/tests/allocator.rs`).
+- **Viewport and axis blocks (#245).** `guiraffe_geometry::axis` is the one home of the axis
+  maths: `Axis` (now with `scale_px`, `fit_px`, `reveal`, `clamp_to`, `transform`,
+  `set_from_transform_x`/`_y`), `ValueAxis`, `LinearAxis`, `LogAxis`, `TaperAxis`, `AxisMap`,
+  `ValueRange`, `LogFrequency` (now also a `ValueAxis`), `frequency_ticks` and `hz_label`. New
+  `Viewport` (two axes, `y_flipped`, `bounds`): anchored `zoom_at`, `zoom_to_box`, `pan_px`,
+  `fit`, `reveal`, `set_size`, `visible`, `clamp` and per-axis scale limits, deriving the
+  `ViewTransform` every surface consumes. `WheelZoom` is the wheel policy (wheel scrolls y,
+  Shift x, Ctrl/Cmd zooms x, Ctrl+Alt zooms y). `guiraffe_components::viewport::ViewportState`
+  owns a `Viewport` and emits `ViewportEvent::Changed` only on a real change; `wheel(&Wheel, cx)`
+  plugs into `Gestures::on_wheel`. `PlotSurface`, `TracksView`, `DopeSheet`, `DopeCurves`,
+  `CurveView` and `WaveformView` gain `transform()` and `set_transform(t, cx)`. Allocation gates
+  in `guiraffe-bench` (`tests/spatial.rs`): viewport changes allocate nothing.
+- **Hit testing and spatial indexes (#239).** `guiraffe_geometry::spatial`: `IntervalIndex`
+  (1-D items on lanes: `set`, `remove`, `rebuild`, `at`, `topmost_at`, `overlapping`,
+  `edge_near`), `RectIndex` (uniform grid: `set`, `remove`, `set_z`, `at`, `topmost`,
+  `intersecting`, `contained`, `nearest`, `nearest_toward`), `pick_nearest` and the standard
+  radii `GRAB_HANDLE` (7 px) and `GRAB_EDGE` (5 px). Queries borrow and allocate nothing; gates
+  over 100k items check microsecond queries, allocation-free queries and moves. New
+  `guiraffe_components::hit::HitTest` (`hit`, `hits_in`), implemented by `DopeSheet`
+  (`DopeHit { target: DopeTarget, row, channel, time }`), `CurveView` (`CurveHit`), `DopeCurves`
+  (`DopeCurvesHit`) and `WaveformView` (`WaveHit`); each agrees with what its own press grabs.
+  `CanvasState::set_arrow_target_index` serves Canvas arrow navigation (#250) from a
+  `RectIndex` (`canvas::arrow_target` is the pure step).
 - Virtualised containers and scrollers (#242, `docs/design/blocks/virtualisation.md`).
   `guiraffe_geometry::extent::{Extents, Scroll, ScrollPhysics, Kinetic}`: prefix-sum windowing
   along one axis (uniform O(1), sparse base + overrides, or dense), binary-search `index_at`,
@@ -23,11 +55,12 @@
   (wherever focus is), and a release outside the window cancels instead of leaving a drag stuck.
   `GestureStep::offset` re-bases a step's positions into another frame; `GestureStep::position`
   and `GestureStep::modifiers` read them off any step.
-- DopeSheet extension hooks: `DopeSheet::hit_test(window point) -> Option<DopeHit>` (row,
-  channel, time, key or segment) and `DopeSheet::set_content_handler` with the
+- DopeSheet extension hooks: `DopeSheet::set_content_handler` with the
   `DopeContentHandler` trait: first refusal on presses over the rows, then the whole captured
   gesture, like TracksView's `ClipContentHandler`. Apps draw their own items with
-  `set_row_overlay` and handle them here.
+  `set_row_overlay` and handle them here. The handler receives the sheet's one hit answer,
+  `DopeHit { target, row, channel, time }`, the same value `HitTest::hit` returns (#239);
+  each view has exactly one public hit API (`HitTest`).
 - Selection block (#246): `guiraffe_geometry::select::{Selection, SelectOp, SelectMode,
   Ordering, ListOrder, IndexOrder, NoOrder, SelectModifiers, RectQuery, BoxSelect}`. One
   GPUI-free model over the caller's stable ids: an O(1) `contains`, insertion order, an anchor
@@ -420,6 +453,51 @@
     `SpectrumState::advance` and `WavetableColumns::update` take rings (pure `update_with` /
     `advance_with` take any source). `guiraffe_timeline::signal` is private now.
 
+- **TracksView moves multi-clip selections across tracks as one edit (a same-row move keeps clip ids; every move clamps at time 0 or the minimum time, keeping offsets); `TransferClip` is now
+  `TransferClips`.** Pressing a clip of a multi-selection (with `set_cross_track_drag` on)
+  keeps the selection and drags all of it, each clip keeping its row offset and timing; one
+  dashed ghost per clip, painted in one pass. The drop is atomic (refused whole if any clip
+  leaves the rows, overlaps, is locked or is refused by the drop filter, which is asked per
+  clip), one action, one event and one undo step. New: `TracksModel::plan_transfer`,
+  `tracks_model::{TransferTarget, ClipTransfer}`, `TransferPreview`,
+  `TracksView::drag_across`. Migrate:
+  - `TracksAction::TransferClip { clip, track, start, copy }` ->
+    `TracksAction::TransferClips { clips: [clip].into(), rows, dt, copy }`, where `rows` is the
+    target row minus the clip's row (display positions) and `dt = start - clip.start`.
+  - Erased `transfer_clip` `{track, clip, toTrack, start, copy}` -> `transfer_clips`
+    `{clips: [{track, clip}], rows, dt, copy}` (`action_names::TRANSFER_CLIP` ->
+    `TRANSFER_CLIPS`).
+  - `TracksChange::ClipTransferred { from, to, copy, span }` ->
+    `TracksChange::ClipsTransferred { clips: Arc<[ClipTransfer]>, copy }` (each
+    `ClipTransfer { from, to, span }`); bus outcome kind `clipTransferred` ->
+    `clipsTransferred` with a `clips` list.
+  - `TracksEvent::ClipTransferred { from, to, copy, source }` ->
+    `TracksEvent::ClipsTransferred { clips, copy, source }`: apply every clip as one undo group.
+  - `transfer_preview() -> Option<(TrackId, f64, bool)>` ->
+    `Option<TransferPreview { targets: &[TransferTarget], copy }>`; for one clip read
+    `targets[0].track` and `targets[0].span.start`.
+  - `DropFilter` and `GhostStyle` keep their `ClipDrop` signature but now run once per dragged
+    clip; `refused_drop()` reports the grabbed clip's drop.
+- **Axes moved to `guiraffe_geometry::axis` (#245); `guiraffe_timeline` re-exports none of
+  them.** Migration: `guiraffe_timeline::{Axis, TimeFormat, ValueRange}`,
+  `guiraffe_timeline::axis::{label, snap, civil_from_days}`,
+  `guiraffe_timeline::value_axis::{ValueAxis, LinearAxis, LogAxis, TaperAxis, AxisMap,
+  compact_label, window}` and `guiraffe_timeline::spectrum::{LogFrequency, FrequencyTicks,
+  frequency_ticks}` are now imported from `guiraffe_geometry::axis` (add the
+  `guiraffe-geometry` dependency). `guiraffe_charts::TimeFormat` is gone too: import it from
+  `guiraffe_geometry::axis`. `value_axis::MappedValueLabels` is now
+  `guiraffe_timeline::plot::MappedValueLabels`. `Axis::major_ticks(min_px, format) -> Vec` is
+  now `major_ticks_into(min_px, format, &mut out)`, `Axis::ticks(step)` is
+  `ticks_into(step, &mut out)`, and `value_axis::ticks(&range, min_px)` is
+  `value_ticks_into(&range, min_px, &mut out)` (buffers are cleared first; reuse them).
+- **Hit testing (#239).** `plot::pick_handle` and `plot::HANDLE_GRAB` are removed: use
+  `guiraffe_geometry::spatial::pick_nearest(targets, at, GRAB_HANDLE)` (targets are
+  `(key, Point)`, f32 pixels; it returns your key, not an index). `curve_view::KEY_GRAB` and
+  `dope_sheet::KEY_GRAB` are removed: use `GRAB_HANDLE`. Code that rebuilt the dope sheet's hit
+  test from `NAME_W`, `RULER_H` and `ROW_H` should call `DopeSheet`'s
+  `HitTest::hit(local, cx)` (`DopeSheet::body_origin()` gives the key area's offset). Linear
+  "item under the pointer" and box-select scans become `IntervalIndex::at`/`topmost_at`/
+  `edge_near` and `overlapping`.
 - **`tracks_model::RowLayout` is removed; `TracksView::layout()` returns
   `guiraffe_geometry::extent::Extents` (#242).** Positions are `f64`. Migrate: `top(i)` ->
   `start(i)` (f64), `height(i)` -> `size(i)`, `total()` -> `total()` (f64), `row_at(y)` ->

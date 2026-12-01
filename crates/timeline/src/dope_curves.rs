@@ -50,7 +50,7 @@ use guiraffe_state::{Selected, Store};
 use crate::{
     Axis, Key, PlotSurface, TimeFormat, ValueRange,
     channels::snap_time,
-    dope_sheet::{DopeSheet, KEY_GRAB, RULER_H},
+    dope_sheet::{DopeSheet, RULER_H},
     dope_store::{
         ApplyDopeAction, ChannelId, ChannelKind, DopeAction, DopeChange, DopeChannel, DopeDoc,
         HandleSide, KeyRef,
@@ -58,8 +58,19 @@ use crate::{
     framing,
     plot::{Ink, Primitive},
     stroke,
-    value_axis::{self, ValueAxis},
 };
+use guiraffe_geometry::{
+    Point as PxPoint,
+    axis::{ValueAxis, value_ticks_into},
+    spatial::{GRAB_HANDLE, pick_nearest},
+};
+
+/// The standard key grab radius, in the f64 pixels this view computes in.
+const KEY_GRAB: f64 = GRAB_HANDLE as f64;
+
+fn px_point(p: (f64, f64)) -> PxPoint {
+    PxPoint::new(p.0 as f32, p.1 as f32)
+}
 
 #[path = "dope_curves_model.rs"]
 pub mod model;
@@ -178,6 +189,19 @@ fn route(
 }
 
 impl DopeCurves {
+    /// The view as the shared [`guiraffe_geometry::ViewTransform`] (time on x, the unit value window on y).
+    pub fn transform(&self) -> guiraffe_geometry::ViewTransform {
+        self.surface.transform()
+    }
+
+    /// Show what `t` (a `Viewport`'s transform) shows: time on x, the unit value window on y. The view keeps its own
+    /// pixel size. Nothing happens, and nothing repaints, when it is unchanged.
+    pub fn set_transform(&mut self, t: guiraffe_geometry::ViewTransform, cx: &mut Context<Self>) {
+        if self.surface.set_transform(&t) {
+            cx.notify();
+        }
+    }
+
     /// A graph over `store` (the store a [`DopeSheet`] shows), showing `0..length`.
     pub fn new(
         store: Store<DopeDoc>,
@@ -610,8 +634,11 @@ impl DopeCurves {
                 }
             }
         }
-        let i = crate::plot::pick_handle(grips.iter().map(|g| g.2), x, y)?;
-        grips.get(i).map(|g| (g.0, g.1))
+        pick_nearest(
+            grips.iter().map(|g| ((g.0, g.1), px_point(g.2))),
+            px_point((x, y)),
+            GRAB_HANDLE,
+        )
     }
 
     fn key_at(&self, doc: &DopeDoc, x: f64, y: f64) -> Option<KeyRef> {
@@ -1098,7 +1125,9 @@ impl DopeCurves {
         if let Some(c) = active.and_then(|id| doc.channel(id)) {
             let scale = self.scale(c);
             let mut text = String::new();
-            for u in value_axis::ticks(&graph.window, 48.) {
+            let mut ticks = Vec::new();
+            value_ticks_into(&graph.window, 48., &mut ticks);
+            for &u in &ticks {
                 scale.label(c, scale.value(u), &mut text);
                 let y = (graph.y(u) - 8.).clamp(2., (graph.window.height - 18.).max(2.));
                 scene.overlay.push(Primitive::Rect {
@@ -1312,5 +1341,55 @@ impl Render for DopeCurves {
             })
             .child(graph);
         guiraffe_core::focus_ring(div().size_full().child(root), ring_on, px(0.), ring)
+    }
+}
+
+/// What a point on [`DopeCurves`] is over.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DopeCurvesHit {
+    /// A tangent handle grip of a selected key.
+    Handle(KeyRef, HandleSide),
+    /// A key (the topmost shown channel's first).
+    Key(KeyRef),
+    /// Inside the graph, over nothing.
+    Empty,
+}
+
+impl guiraffe_components::hit::HitTest for DopeCurves {
+    type Target = DopeCurvesHit;
+
+    /// `local` is relative to the graph body. Handles win over keys, as a press grabs them.
+    fn hit(&self, local: gpui_kit::Point<Pixels>, cx: &App) -> Option<DopeCurvesHit> {
+        let (x, y) = (f64::from(f32::from(local.x)), f64::from(f32::from(local.y)));
+        let size = self.body.get().size;
+        if x < 0. || y < 0. || x > f64::from(f32::from(size.width)).max(self.surface.axis.width) {
+            return None;
+        }
+        let doc = self.doc(cx);
+        if let Some((key, side)) = self.handle_at(doc, x, y) {
+            return Some(DopeCurvesHit::Handle(key, side));
+        }
+        Some(
+            self.key_at(doc, x, y)
+                .map_or(DopeCurvesHit::Empty, DopeCurvesHit::Key),
+        )
+    }
+
+    /// The keys whose markers lie in body-local `rect`, as [`DopeCurvesHit::Key`].
+    fn hits_in(&self, rect: gpui_kit::Bounds<Pixels>, cx: &App, out: &mut Vec<DopeCurvesHit>) {
+        let doc = self.doc(cx);
+        let graph = self.graph();
+        let px = |p: gpui_kit::Pixels| f64::from(f32::from(p));
+        let a = (px(rect.origin.x), px(rect.origin.y));
+        let b = (px(rect.bottom_right().x), px(rect.bottom_right().y));
+        let shown = self.shown_channels(doc);
+        for c in shown {
+            let scale = self.scale(c);
+            out.extend(
+                model::boxed(&graph, c.curve.keys().iter().map(|k| (&scale, c, k)), a, b)
+                    .into_iter()
+                    .map(DopeCurvesHit::Key),
+            );
+        }
     }
 }

@@ -7,6 +7,10 @@ use gpui_kit::{
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Rgb, Scheme, StateKind, SurfaceKind, Variant, readable_shade,
 };
+use guiraffe_geometry::{
+    ViewTransform,
+    axis::{ValueAxis, value_ticks_into},
+};
 use std::{ops::Range, rc::Rc};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -119,7 +123,8 @@ pub enum Primitive {
         ink: Ink,
     },
     /// A bezier tangent handle: a line from the key at `anchor` to a grip at `at`. `active`
-    /// draws the grip larger (hovered or dragged). Hit-test grips with [`pick_handle`].
+    /// draws the grip larger (hovered or dragged). Hit-test grips with
+    /// [`guiraffe_geometry::spatial::pick_nearest`] and `GRAB_HANDLE`.
     Handle {
         anchor: (f64, f64),
         at: (f64, f64),
@@ -131,19 +136,6 @@ pub enum Primitive {
 /// Half the side of a handle grip, in pixels; [`HANDLE_GRIP_ACTIVE`] when active.
 pub const HANDLE_GRIP: f64 = 3.0;
 pub const HANDLE_GRIP_ACTIVE: f64 = 4.5;
-/// Pixel radius within which a press grabs a handle grip.
-pub const HANDLE_GRAB: f64 = 7.0;
-
-/// The handle grip nearest to `(x, y)` within [`HANDLE_GRAB`], as an index into `grips`.
-pub fn pick_handle(grips: impl IntoIterator<Item = (f64, f64)>, x: f64, y: f64) -> Option<usize> {
-    grips
-        .into_iter()
-        .enumerate()
-        .map(|(i, (gx, gy))| (i, (gx - x).hypot(gy - y)))
-        .filter(|(_, d)| *d <= HANDLE_GRAB)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(i, _)| i)
-}
 #[derive(Clone, Copy)]
 pub struct PlotContext {
     pub x: Axis,
@@ -182,7 +174,9 @@ impl Layer for Ruler {
         if !p.header {
             return;
         }
-        for t in p.x.major_ticks(90., self.0) {
+        let mut ticks = Vec::new();
+        p.x.major_ticks_into(90., self.0, &mut ticks);
+        for &t in &ticks {
             let x = p.x.x(t);
             line(o, (x, 0.), (x, p.height), Ink::Border);
             o.push(Primitive::Text {
@@ -226,12 +220,13 @@ impl Layer for Gridlines {
             } else {
                 major / 5.
             };
-            let ticks = if calendar {
-                p.x.major_ticks(90., self.format)
+            let mut ticks = Vec::new();
+            if calendar {
+                p.x.major_ticks_into(90., self.format, &mut ticks);
             } else {
-                p.x.ticks(step)
-            };
-            for t in ticks {
+                p.x.ticks_into(step, &mut ticks);
+            }
+            for &t in &ticks {
                 let x = p.x.x(t);
                 let major_tick = calendar || (t / major - (t / major).round()).abs() < 1e-6;
                 line(
@@ -245,8 +240,9 @@ impl Layer for Gridlines {
         if self.y
             && let Some(y) = p.y
         {
-            let axis = Axis::new(y.lo, y.hi, y.height.max(1.));
-            for v in axis.ticks(axis.tick_step(48., TimeFormat::Seconds)) {
+            let mut ticks = Vec::new();
+            value_ticks_into(&y, 48., &mut ticks);
+            for &v in &ticks {
                 let yy = y.y(v);
                 line(o, (0., yy), (p.x.width, yy), Ink::Border);
             }
@@ -262,8 +258,9 @@ impl Layer for ValueLabels {
             return;
         }
         let Some(y) = p.y else { return };
-        let axis = Axis::new(y.lo, y.hi, y.height.max(1.));
-        for value in axis.ticks(axis.tick_step(48., TimeFormat::Seconds)) {
+        let mut ticks = Vec::new();
+        value_ticks_into(&y, 48., &mut ticks);
+        for &value in &ticks {
             let text = format!("{value:.2}");
             let yy = (y.y(value) - 8.).clamp(2., (p.height - 18.).max(2.));
             let width = (text.len() as f64 * 7. + 8.).min(p.x.width);
@@ -288,7 +285,9 @@ pub struct GridMarks(pub TimeFormat);
 impl Layer for GridMarks {
     fn prepaint(&self, p: &PlotContext, o: &mut Vec<Primitive>) {
         if p.header {
-            for t in p.x.major_ticks(18., self.0) {
+            let mut ticks = Vec::new();
+            p.x.major_ticks_into(18., self.0, &mut ticks);
+            for &t in &ticks {
                 let x = p.x.x(t);
                 line(o, (x, p.height - 4.), (x, p.height), Ink::Dimmed);
             }
@@ -478,6 +477,39 @@ impl PlotSurface {
     }
     pub fn fit(&mut self, start: f64, end: f64, margin: f64) {
         self.axis.fit(start, end, margin);
+    }
+
+    /// The view as the shared [`ViewTransform`]: x is the time axis; y is the value window
+    /// (larger values higher, so a negative y scale) or the identity without one.
+    pub fn transform(&self) -> ViewTransform {
+        let mut t = self.axis.transform();
+        if let Some(r) = self.range {
+            t.origin.1 = r.hi;
+            t.scale.1 = -r.height / (r.hi - r.lo).max(f64::EPSILON);
+            t.size.1 = r.height as f32;
+        }
+        t
+    }
+
+    /// Take the origin and scale of `t` (a viewport's transform). The surface keeps its own
+    /// pixel size, which its view measures. y applies only with a value window. Returns
+    /// whether anything changed.
+    pub fn set_transform(&mut self, t: &ViewTransform) -> bool {
+        let width = self.axis.width;
+        let mut changed = self.axis.set_from_transform_x(&ViewTransform {
+            size: (width as f32, t.size.1),
+            ..*t
+        });
+        if let Some(r) = self.range {
+            let px = t.scale.1.abs();
+            if px.is_finite() && px > 0.0 && t.origin.1.is_finite() {
+                let hi = t.origin.1;
+                let next = ValueRange::new(hi - r.height / px, hi, r.height);
+                changed |= next != r;
+                self.range = Some(next);
+            }
+        }
+        changed
     }
     pub fn value_labels(&self, theme: GuiraffeTheme) -> AnyElement {
         let mut labels = Self::new(self.axis);
@@ -752,5 +784,41 @@ mod tests {
         assert!(!surface.navigate(0., 0., 0., false));
         surface.fit(-1., 1., 0.);
         assert!((surface.axis.end() - 1.).abs() < 1e-10);
+    }
+}
+
+/// Value labels through a [`ValueAxis`]: at the grid lines, each reading the value there.
+/// The plot's window (`PlotContext::y`) is in axis coordinates. Paint it in a foreground
+/// pass, like [`ValueLabels`].
+#[derive(Clone)]
+pub struct MappedValueLabels(pub Rc<dyn ValueAxis>);
+
+impl Layer for MappedValueLabels {
+    fn prepaint(&self, p: &PlotContext, o: &mut Vec<Primitive>) {
+        if p.header {
+            return;
+        }
+        let Some(y) = p.y else { return };
+        let mut text = String::new();
+        let mut ticks = Vec::new();
+        value_ticks_into(&y, 48., &mut ticks);
+        for &a in &ticks {
+            self.0.label(self.0.from_axis(a), &mut text);
+            let yy = (y.y(a) - 8.).clamp(2., (p.height - 18.).max(2.));
+            let width = (text.len() as f64 * 7. + 8.).min(p.x.width);
+            o.push(Primitive::Rect {
+                x: 2.,
+                y: yy,
+                w: width,
+                h: 16.,
+                ink: Ink::LabelBackground,
+            });
+            o.push(Primitive::Text {
+                x: 6.,
+                y: yy,
+                text: text.clone(),
+                ink: Ink::Dimmed,
+            });
+        }
     }
 }

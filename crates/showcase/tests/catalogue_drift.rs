@@ -1880,10 +1880,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Finishes the active native input gesture.",
     ),
     (
-        "timeline::DopeSheet::hit_test",
-        "Native hit test for app-drawn row content; returns the row, channel, time and key under a window point.",
-    ),
-    (
         "timeline::DopeSheet::set_content_handler",
         "Native extension hook: a Rust trait object hears pointer gestures over the rows first.",
     ),
@@ -2320,6 +2316,54 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "A native plot-layer trait implementation is application-owned Rust code.",
     ),
     (
+        "components::ViewportState::event Changed",
+        "View state (#245): viewport changes for Rust surfaces; not document state.",
+    ),
+    (
+        "timeline::DopeSheet::body_origin",
+        "Hit-test geometry for Rust callers (#239).",
+    ),
+    (
+        "timeline::CurveView::set_transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::CurveView::transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::DopeCurves::set_transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::DopeCurves::transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::DopeSheet::set_transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::DopeSheet::transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::TracksView::set_transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::TracksView::transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::WaveformView::set_transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
+        "timeline::WaveformView::transform",
+        "Shared ViewTransform from the one Viewport (#245), for Rust callers.",
+    ),
+    (
         "timeline::TracksView::axis",
         "Computed axis geometry for Rust callers.",
     ),
@@ -2368,7 +2412,7 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Rust hosts open their own popup at this window position; the timeline document adapter exposes no clip menu.",
     ),
     (
-        "timeline::TracksView::event ClipTransferred",
+        "timeline::TracksView::event ClipsTransferred",
         "Only with set_cross_track_drag, a Rust host policy; documents keep clips on their tracks.",
     ),
     (
@@ -2578,6 +2622,22 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::TracksView::transfer_preview",
         "Read-only gesture state for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::set_snap_targets",
+        "Host snap targets come from the application's own document (edges, markers, playhead).",
+    ),
+    (
+        "timeline::TracksView::snap_targets",
+        "Read-only snap configuration for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::drag_snapped",
+        "Read-only gesture state for Rust hosts.",
+    ),
+    (
+        "timeline::TracksView::drag_across",
+        "A test and scripting driver for the pointer's clip drag; the rendered body drives it.",
     ),
     (
         "timeline::TracksView::set_drop_filter",
