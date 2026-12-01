@@ -400,6 +400,9 @@ impl Capabilities {
 
 struct Entry {
     owner: gpui_kit::EntityId,
+    /// The entity whose life the registration shares: the control itself, or the parent
+    /// of a derived control ([`ActionBus::register_child`]).
+    lifetime: gpui_kit::AnyWeakEntity,
     endpoint: Rc<dyn Endpoint>,
     kind: &'static str,
     capabilities: Capabilities,
@@ -419,10 +422,41 @@ impl Global for Reserved {}
 
 struct Reservation {
     owner: gpui_kit::EntityId,
+    lifetime: gpui_kit::AnyWeakEntity,
     /// The window it is registered in, once it rendered in one.
     window: Option<WindowId>,
     site: &'static Location<'static>,
     _release: gpui_kit::Subscription,
+}
+
+/// A registration of `id` was taken over from a control living as long as `lifetime`. That
+/// is a rebuild when the old control is gone once `window` next draws (or, without a window,
+/// by the end of the update): a drawn frame holds the views it drew until the next one
+/// replaces it. Otherwise it is a duplicate (two live controls on one path), rejected in
+/// debug builds. Release builds keep
+/// the newest registration and check nothing.
+#[cfg_attr(not(debug_assertions), allow(unused_variables))]
+fn check_displaced(
+    id: ControlId,
+    lifetime: gpui_kit::AnyWeakEntity,
+    old: &'static Location<'static>,
+    new: &'static Location<'static>,
+    window: Option<&Window>,
+    cx: &mut App,
+) {
+    #[cfg(debug_assertions)]
+    {
+        let check = move |cx: &mut App| {
+            if lifetime.is_upgradable() {
+                let path = id.path(cx).unwrap_or("?").to_owned();
+                debug_assert!(false, "duplicate control {path} at {old} and {new}");
+            }
+        };
+        match window {
+            Some(window) => window.on_next_frame(move |_, cx| check(cx)),
+            None => cx.defer(check),
+        }
+    }
 }
 
 /// The `dispatch_batch` currently running on this app, if any. Stores read it to record a
@@ -459,6 +493,11 @@ impl ActionBus {
             .or_default()
     }
 
+    /// Register `entity` at `path` in `window`. The registration belongs to the entity and
+    /// ends when it is released; [`ActionBus::release`] or [`ActionBus::unregister`] end it
+    /// sooner. Registering a path another control holds takes the path over, so a rebuilt
+    /// control just registers again; in debug builds, the displaced owner must be gone by
+    /// the end of the update (it is a duplicate otherwise, two live controls on one path).
     #[track_caller]
     pub fn register<T: Observe + Drive>(
         path: &str,
@@ -468,31 +507,77 @@ impl ActionBus {
         window: &Window,
         cx: &mut App,
     ) -> ControlId {
+        Self::register_in(
+            path,
+            entity,
+            entity.downgrade().into(),
+            kind,
+            capabilities,
+            window,
+            cx,
+        )
+    }
+
+    /// Register `child`, a control derived from `parent` (such as an XY pad's axis), at
+    /// `path`. The registration lives as long as `parent`: a rebuilt parent takes the path
+    /// over even while the old parent's children await release, and
+    /// [`ActionBus::release`] of the parent releases it too.
+    #[track_caller]
+    pub fn register_child<T: Observe + Drive, P: 'static>(
+        path: &str,
+        child: &Entity<T>,
+        parent: &Entity<P>,
+        kind: &'static str,
+        capabilities: Capabilities,
+        window: &Window,
+        cx: &mut App,
+    ) -> ControlId {
+        Self::register_in(
+            path,
+            child,
+            parent.downgrade().into(),
+            kind,
+            capabilities,
+            window,
+            cx,
+        )
+    }
+
+    #[track_caller]
+    fn register_in<T: Observe + Drive>(
+        path: &str,
+        entity: &Entity<T>,
+        lifetime: gpui_kit::AnyWeakEntity,
+        kind: &'static str,
+        capabilities: Capabilities,
+        window: &Window,
+        cx: &mut App,
+    ) -> ControlId {
         let id = ControlId::intern(path, cx);
         let wid = window.window_handle().window_id();
-        let bus = Self::window_bus(window, cx);
-        if let Some(existing) = bus.entries.get(&id) {
-            debug_assert!(
-                false,
-                "duplicate control {path} at {} and {}",
-                existing.site,
-                Location::caller()
-            );
-            return id;
+        let owner = entity.entity_id();
+        let site = Location::caller();
+        if let Some(existing) = Self::window_bus(window, cx).entries.remove(&id)
+            && existing.owner != owner
+        {
+            check_displaced(id, existing.lifetime, existing.site, site, Some(window), cx);
         }
         let release = cx.observe_release(entity, move |_, cx| {
-            if let Some(bus) = cx.default_global::<Buses>().0.get_mut(&wid) {
+            if let Some(bus) = cx.default_global::<Buses>().0.get_mut(&wid)
+                && bus.entries.get(&id).is_some_and(|e| e.owner == owner)
+            {
                 bus.entries.remove(&id);
             }
         });
         Self::window_bus(window, cx).entries.insert(
             id,
             Entry {
-                owner: entity.entity_id(),
+                owner,
+                lifetime,
                 endpoint: Rc::new(entity.downgrade()),
                 kind,
                 capabilities,
-                site: Location::caller(),
+                site,
                 _release: release,
             },
         );
@@ -506,41 +591,76 @@ impl ActionBus {
     /// twice is a duplicate, rejected in debug builds as [`ActionBus::register`] rejects one.
     #[track_caller]
     pub fn reserve<T: 'static>(path: &str, entity: &Entity<T>, cx: &mut App) -> ControlId {
+        Self::reserve_in(path, entity, entity.downgrade().into(), cx)
+    }
+
+    /// [`ActionBus::reserve`] for a control derived from `parent`, living as long as it
+    /// (see [`ActionBus::register_child`]).
+    #[track_caller]
+    pub fn reserve_child<T: 'static, P: 'static>(
+        path: &str,
+        child: &Entity<T>,
+        parent: &Entity<P>,
+        cx: &mut App,
+    ) -> ControlId {
+        Self::reserve_in(path, child, parent.downgrade().into(), cx)
+    }
+
+    #[track_caller]
+    fn reserve_in<T: 'static>(
+        path: &str,
+        entity: &Entity<T>,
+        lifetime: gpui_kit::AnyWeakEntity,
+        cx: &mut App,
+    ) -> ControlId {
         let id = ControlId::intern(path, cx);
         let owner = entity.entity_id();
+        let site = Location::caller();
         if let Some(existing) = cx.default_global::<Reserved>().0.get(&id) {
-            debug_assert!(
-                existing.owner == owner,
-                "duplicate control {path} at {} and {}",
-                existing.site,
-                Location::caller()
-            );
-            return id;
+            if existing.owner == owner {
+                return id;
+            }
+            if let Some(existing) = cx.default_global::<Reserved>().0.remove(&id) {
+                Self::drop_entry(id, existing.owner, existing.window, cx);
+                check_displaced(id, existing.lifetime, existing.site, site, None, cx);
+            }
         }
         let release = cx.observe_release(entity, move |_, cx| {
-            let Some(reservation) = cx.default_global::<Reserved>().0.remove(&id) else {
+            let reserved = &mut cx.default_global::<Reserved>().0;
+            if !reserved.get(&id).is_some_and(|r| r.owner == owner) {
+                return;
+            }
+            let Some(reservation) = reserved.remove(&id) else {
                 return;
             };
-            if let Some(window) = reservation.window
-                && let Some(bus) = cx.default_global::<Buses>().0.get_mut(&window)
-                && bus
-                    .entries
-                    .get(&id)
-                    .is_some_and(|entry| entry.owner == owner)
-            {
-                bus.entries.remove(&id);
-            }
+            Self::drop_entry(id, owner, reservation.window, cx);
         });
         cx.default_global::<Reserved>().0.insert(
             id,
             Reservation {
                 owner,
+                lifetime,
                 window: None,
-                site: Location::caller(),
+                site,
                 _release: release,
             },
         );
         id
+    }
+
+    /// Remove `owner`'s registration of `id` in `window`, if it is still the occupant.
+    fn drop_entry(
+        id: ControlId,
+        owner: gpui_kit::EntityId,
+        window: Option<WindowId>,
+        cx: &mut App,
+    ) {
+        if let Some(window) = window
+            && let Some(bus) = cx.default_global::<Buses>().0.get_mut(&window)
+            && bus.entries.get(&id).is_some_and(|e| e.owner == owner)
+        {
+            bus.entries.remove(&id);
+        }
     }
 
     /// Register the control that reserved `id` ([`ActionBus::reserve`]) in `window`, which
@@ -557,12 +677,16 @@ impl ActionBus {
     ) -> bool {
         let wid = window.window_handle().window_id();
         let owner = entity.entity_id();
-        let (previous, site) = match cx.default_global::<Reserved>().0.get_mut(&id) {
+        let (previous, site, lifetime) = match cx.default_global::<Reserved>().0.get_mut(&id) {
             Some(reservation) if reservation.owner == owner => {
                 if reservation.window == Some(wid) {
                     return false;
                 }
-                (reservation.window.replace(wid), reservation.site)
+                (
+                    reservation.window.replace(wid),
+                    reservation.site,
+                    reservation.lifetime.clone(),
+                )
             }
             _ => return false,
         };
@@ -575,15 +699,10 @@ impl ActionBus {
         {
             bus.entries.remove(&id);
         }
-        let bus = Self::window_bus(window, cx);
-        if let Some(existing) = bus.entries.get(&id) {
-            debug_assert!(
-                existing.owner == owner,
-                "duplicate control {id:?} at {} and {}",
-                existing.site,
-                site
-            );
-            return false;
+        if let Some(existing) = Self::window_bus(window, cx).entries.remove(&id)
+            && existing.owner != owner
+        {
+            check_displaced(id, existing.lifetime, existing.site, site, Some(window), cx);
         }
         // The reservation's release removes the entry; the entry keeps no subscription of
         // its own.
@@ -592,6 +711,7 @@ impl ActionBus {
             id,
             Entry {
                 owner,
+                lifetime,
                 endpoint: Rc::new(entity.downgrade()),
                 kind,
                 capabilities,
@@ -614,7 +734,8 @@ impl ActionBus {
         }
     }
 
-    /// Release this entity's registration before re-keying or moving windows.
+    /// End this entity's registration of `id` in `window`, before re-keying or moving
+    /// windows. [`ActionBus::release`] ends all of an entity's registrations.
     /// A stale owner cannot remove the current occupant of the same path.
     pub fn unregister<T: 'static>(
         id: ControlId,
@@ -632,6 +753,34 @@ impl ActionBus {
         Self::window_bus(window, cx).entries.remove(&id);
         true
     }
+    /// End every registration and reservation `owner` holds, in every window, including
+    /// those of controls derived from it ([`ActionBus::register_child`]), for a host that
+    /// keeps the entity but drops its paths. Returns how many ended. Paths the owner no
+    /// longer holds (taken over by a rebuilt control) are left alone.
+    pub fn release<T: 'static>(owner: &Entity<T>, cx: &mut App) -> usize {
+        let owner = owner.entity_id();
+        let holds = |o: gpui_kit::EntityId, l: &gpui_kit::AnyWeakEntity| {
+            o == owner || l.entity_id() == owner
+        };
+        let mut ended = 0;
+        if let Some(reserved) = cx.try_global::<Reserved>()
+            && reserved.0.values().any(|r| holds(r.owner, &r.lifetime))
+        {
+            let reserved = &mut cx.default_global::<Reserved>().0;
+            let before = reserved.len();
+            reserved.retain(|_, r| !holds(r.owner, &r.lifetime));
+            ended += before - reserved.len();
+        }
+        if cx.has_global::<Buses>() {
+            for bus in cx.default_global::<Buses>().0.values_mut() {
+                let before = bus.entries.len();
+                bus.entries.retain(|_, e| !holds(e.owner, &e.lifetime));
+                ended += before - bus.entries.len();
+            }
+        }
+        ended
+    }
+
     pub fn add_interceptor(hook: Rc<dyn Interceptor>, window: &Window, cx: &mut App) {
         let bus = Self::window_bus(window, cx);
         Rc::make_mut(&mut bus.hooks).push(hook);
@@ -964,6 +1113,31 @@ mod tests {
             Ok(Toggled(self.0))
         }
     }
+    #[gpui_kit::test]
+    fn a_displaced_owners_release_leaves_the_new_occupant(cx: &mut TestAppContext) {
+        let (_, vcx) = cx.add_window_view(|_, _| Empty);
+        let old = vcx.update(|window, cx| {
+            let old = cx.new(|_| Toggle(false));
+            ActionBus::register("p", &old, "toggle", Capabilities::TOGGLE, window, cx);
+            old
+        });
+        let (id, _new) = vcx.update(|window, cx| {
+            let new = cx.new(|_| Toggle(true));
+            let id = ActionBus::register("p", &new, "toggle", Capabilities::TOGGLE, window, cx);
+            (id, new)
+        });
+        drop(old);
+        vcx.update(|_, _| {});
+        vcx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            assert_eq!(
+                ActionBus::query(id, window, cx).map(|s| s.checked),
+                Ok(Some(true))
+            );
+            // A stale owner cannot unregister or release the new occupant.
+        });
+    }
+
     #[gpui_kit::test]
     fn windows_share_path_identity_and_resolve_their_own_targets(cx: &mut TestAppContext) {
         let (_, first) = cx.add_window_view(|_, _| Empty);

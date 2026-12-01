@@ -197,6 +197,21 @@
 
 ### Changed
 
+- Bus registrations belong to their owning entity: registering a path another control
+  holds takes it over (the newest control wins), and the old owner's release no longer
+  removes the new occupant, so a card rebuilt with controls at the same paths just works.
+  Debug builds still reject a duplicate, now when the displaced owner is still alive after
+  the window's next frame (or, without a window, at the end of the update) instead of at
+  once. `ActionBus::release(&entity, cx)` ends every registration and reservation an
+  entity holds, in every window, including derived ones; `ActionBus::register_child` and
+  `reserve_child` register a control that lives as long as a parent; `XyPadControl`'s
+  axes use them. `XyPadBuilder::derived_axes(false)` registers the pad without its
+  `<path>/x` and `<path>/y` axis controls. Migration (Passage): delete the code that frees
+  bus paths before a rebuild (`LiveBridges` and its `Release` in
+  `ui/controls/knob.rs`, the `unregister` before `make` in `bridged`, `LivePads` and
+  `free` in `ui/controls/xy_pad.rs`), and give the pad its bus path back (add
+  `.derived_axes(false)` to bind it as a whole).
+
 - One meter component (#234): `Meter` is removed, with no alias; a single meter is a
   `MeterBank` of one. `Meter::new(options, cx)` becomes `MeterBank::new(1, options, cx)`,
   `meter.read(cx).feed()` becomes `meter.read(cx).feed(0)` (an `Option`),
