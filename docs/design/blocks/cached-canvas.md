@@ -4,8 +4,8 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 
 | Item | Status |
 |---|---|
-| `gpui::PaintRecord`, `record_paint`, `replay_paint`, `Path::translated` | IN PROGRESS (`danielytics/blk-canvas`) |
-| `CachedCanvasState`, `CachedCanvas`, `Sketch`, `Mark`, `CachedPath`, `PaintStats` | IN PROGRESS (`danielytics/blk-canvas`) with f32 world and its own `Viewport`; the f64 world types and `set_transform(ViewTransform)` below are the agreed API (foreman, 2026-12-01) and replace them on that branch |
+| `gpui::PaintRecord`, `record_paint`, `replay_paint`, `Path::translated` | IN PROGRESS (`danielytics/blk-canvas`), implemented |
+| `CachedCanvasState`, `CachedCanvas`, `Sketch`, `Mark`, `CachedPath`, `PaintStats` | IN PROGRESS (`danielytics/blk-canvas`), implemented as below with f64 world types and `set_transform(ViewTransform)` |
 
 Retained painting keyed by item, for surfaces with thousands of painted things (piano roll notes
 and labels, clip markers, automation points, meters in a mixer). A frame costs what changed, not
@@ -108,7 +108,7 @@ impl CachedCanvas { pub fn new(state: &Entity<CachedCanvasState>) -> Self; }
 
 Pure model (`cached_canvas::model`): `ItemStore` (`new(cell)`, `set`, `remove`, `clear`, `get`,
 `len`, `bucket_count`, `dirty_count`), `Change { Same, Changed }`, `BucketKey = (layer, row, col)`,
-`visible(viewport, size, overscan, bounds)`.
+`visible(&ViewTransform, size_px: (f32, f32), overscan_px: f32, WorldRect)`; `DEFAULT_CELL: (f64, f64)`.
 
 ## Composing
 
@@ -126,7 +126,7 @@ Pure model (`cached_canvas::model`): `ItemStore` (`new(cell)`, `set`, `remove`, 
 ## Example: a piano roll
 
 ```rust
-let notes = CachedCanvasState::with_cell(size(4.0, 12.0), cx);   // beats x rows
+let notes = CachedCanvasState::with_cell((4.0, 12.0), cx);   // beats x rows
 notes.update(cx, |n, cx| {
     n.set_transform(viewport.transform(), cx);   // from the one Viewport (#245)
     n.set_items(clip.notes().map(|note| (note.id, Sketch::new()

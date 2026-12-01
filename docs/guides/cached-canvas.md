@@ -9,7 +9,7 @@ later frames, so a frame costs what changed, not what is shown.
 |---|---|
 | `set_item(key, sketch)` | repaints that item's bucket (its layer and world cell), copies the rest |
 | `set_item` with an equal sketch | nothing, not even a render |
-| `set_viewport` (scroll, zoom) | paints the visible buckets from the kept sketches: no text shaping, no rebuild |
+| `set_transform` (scroll, zoom) | paints the visible buckets from the kept sketches: no text shaping, no rebuild |
 | nothing (a sibling re-rendered) | copies every visible bucket |
 
 `last_stats()` tells you which happened (`buckets_painted`, `buckets_replayed`,
@@ -19,29 +19,32 @@ later frames, so a frame costs what changed, not what is shown.
 
 ## A piano roll
 
-World units are the roll's own: beats across, pitch rows down. The viewport maps them to pixels.
+World units are the roll's own, as f64: beats across, pitch rows down. A `ViewTransform` from
+the one viewport (#245) maps them to pixels; the canvas keeps no viewport of its own.
 
 ```rust
-use gpui_kit::{Bounds, Entity, hsla, point, px, size};
-use guiraffe_components::cached_canvas::{CachedCanvas, CachedCanvasState, Sketch, Viewport};
+use gpui_kit::{Entity, hsla, px};
+use guiraffe_components::cached_canvas::{
+    CachedCanvas, CachedCanvasState, Sketch, ViewTransform, WorldPoint, WorldRect,
+};
 
 struct PianoRoll {
     notes: Entity<CachedCanvasState>,
 }
 
 fn note_sketch(note: &Note) -> Sketch {
-    let bounds = Bounds::new(point(note.start, 127.0 - note.pitch as f32), size(note.length, 1.0));
+    let bounds = WorldRect::new(WorldPoint::new(note.start, 127.0 - f64::from(note.pitch)), (note.length, 1.0));
     Sketch::new()
         .rect(bounds, note.colour)
         // The label paints over its own rectangle. For labels over every rectangle, make
         // them separate items with `.layer(1)`.
-        .text(point(bounds.origin.x, bounds.origin.y), note.name.clone(), px(9.), hsla(0., 0., 1., 1.), Some(bounds))
+        .text(bounds.origin, note.name.clone(), px(9.), hsla(0., 0., 1., 1.), Some(bounds))
 }
 
 impl PianoRoll {
     fn new(cx: &mut Context<Self>) -> Self {
         // A cell of 4 beats by 12 rows holds tens of notes.
-        let notes = CachedCanvasState::with_cell(size(4.0, 12.0), cx);
+        let notes = CachedCanvasState::with_cell((4.0, 12.0), cx);
         PianoRoll { notes }
     }
 
@@ -55,11 +58,9 @@ impl PianoRoll {
         });
     }
 
-    /// Scroll and zoom: no note is rebuilt.
-    fn set_view(&mut self, first_beat: f32, top_row: f32, px_per_beat: f32, cx: &mut Context<Self>) {
-        self.notes.update(cx, |notes, cx| {
-            notes.set_viewport(Viewport::new(point(first_beat, top_row), size(px_per_beat, 12.0)), cx)
-        });
+    /// Scroll and zoom (from the viewport's `transform()`): no note is rebuilt.
+    fn set_view(&mut self, transform: ViewTransform, cx: &mut Context<Self>) {
+        self.notes.update(cx, |notes, cx| notes.set_transform(transform, cx));
     }
 }
 ```
@@ -81,7 +82,8 @@ Canvas::new("roll", &self.pointer, cx)
     .paint(move |bounds, window, cx| CachedCanvasState::paint(&notes, bounds, window, cx))
 ```
 
-Convert pointer positions with `state.read(cx).viewport().to_world(local)`.
+Convert pointer positions with `state.read(cx).transform().to_world((x, y))`, the same transform
+the canvas paints with.
 
 ## Marks
 
