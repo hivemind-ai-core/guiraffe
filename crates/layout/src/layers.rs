@@ -6,7 +6,7 @@
 use crate::gpui;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, AnyView, App, Bounds, Context, Element, ElementId, Entity, EventEmitter,
+    AnyElement, App, Bounds, Context, Element, ElementId, Entity, EventEmitter,
     FocusHandle, GlobalElementId, InspectorElementId, LayoutId, Pixels, Render, StyleRefinement,
     Window, div,
 };
@@ -182,10 +182,9 @@ impl LayersState {
 
 /// A cached view filling its layer: notifying it draws it again on its own,
 /// without the other layers or the view around the [`Layers`].
-pub fn layer_view<V: Render>(view: &Entity<V>) -> impl IntoElement + use<V> {
-    let mut style = StyleRefinement::default().size_full();
-    style = style.absolute().inset_0();
-    AnyView::from(view.clone()).cached(style)
+/// A [`region`](crate::region) placed absolute and filling its layer.
+pub fn layer_view<V: Render>(view: &Entity<V>) -> crate::Region {
+    crate::region(view).absolute().inset_0().size_full()
 }
 
 /// An underlay, the content and an overlay stacked in the same bounds,

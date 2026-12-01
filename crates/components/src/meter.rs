@@ -21,6 +21,7 @@
 //! ([`MeterBank::register`]), so shortcuts and scripts can reset it too.
 
 use std::{cell::Cell, rc::Rc};
+use guiraffe_layout::Fused;
 
 use gpui_kit::{
     App, AppContext, Bounds, ContentMask, Context, Element, ElementId, Entity, EntityId,
@@ -776,7 +777,7 @@ struct BankShared {
     states: std::cell::RefCell<Vec<[ChannelState; 2]>>,
     /// Set once the host takes the bank's cells ([`MeterBank::cells`]): the bars then paint
     /// each meter where its cell was drawn instead of side by side.
-    placed: std::cell::RefCell<Option<Rc<Placed>>>,
+    placed: std::cell::RefCell<Option<Fused>>,
     /// Time zero for the ballistics.
     epoch: std::time::Instant,
 }
@@ -929,28 +930,8 @@ impl MeterBank {
             let placed = match existing {
                 Some(placed) => placed,
                 None => {
-                    let placed = Rc::new(Placed {
-                        slots: std::cell::RefCell::new(CellSlots::new(bank.shared.cells.len())),
-                        changed: Cell::new(false),
-                        waker: Cell::new(None),
-                    });
-                    let watched = placed.clone();
-                    bank._watch = Some(cx.spawn(async move |this, cx| {
-                        loop {
-                            std::future::poll_fn(|task| {
-                                if watched.changed.replace(false) {
-                                    std::task::Poll::Ready(())
-                                } else {
-                                    watched.waker.set(Some(task.waker().clone()));
-                                    std::task::Poll::Pending
-                                }
-                            })
-                            .await;
-                            if this.update(cx, |_, cx| cx.notify()).is_err() {
-                                break;
-                            }
-                        }
-                    }));
+                    let placed = Fused::new(bank.shared.cells.len());
+                    bank._watch = Some(placed.watch(cx));
                     *bank.shared.placed.borrow_mut() = Some(placed.clone());
                     cx.notify();
                     placed
@@ -969,8 +950,7 @@ impl MeterBank {
     /// Where meter `index`'s cell was last drawn (window coordinates), if it is placed.
     pub fn cell_bounds(&self, index: usize) -> Option<Bounds<Pixels>> {
         let placed = self.shared.placed.borrow();
-        let place = placed.as_ref()?.slots.borrow().place(index);
-        place.map(|p| p.bounds)
+        placed.as_ref()?.place(index).map(|p| p.bounds)
     }
 
     /// Where the meters were last painted side by side (window coordinates); `None` before
@@ -1209,7 +1189,7 @@ struct BankElement {
     gap: f32,
     owner: WeakEntity<MeterBank>,
     /// Placed cells: paint each where it was drawn, take no room here.
-    placed: Option<Rc<Placed>>,
+    placed: Option<Fused>,
     /// Where the meters were painted side by side.
     painted: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
@@ -1308,24 +1288,20 @@ impl Element for BankElement {
     ) {
         if let Some(placed) = &self.placed {
             let c = self.colors;
-            let slots = placed.slots.borrow();
-            for (i, frame) in self.frames.borrow().iter().enumerate() {
-                let Some(place) = slots.place(i) else {
-                    continue;
-                };
-                window.with_content_mask(Some(ContentMask { bounds: place.mask }), |window| {
-                    paint(
-                        place.bounds,
-                        &self.options,
-                        *frame,
-                        c.zones,
-                        c.clip,
-                        c.gr,
-                        c.track,
-                        window,
-                    );
-                });
-            }
+            let frames = self.frames.borrow();
+            placed.paint_each(window, |i, bounds, window| {
+                let Some(frame) = frames.get(i) else { return };
+                paint(
+                    bounds,
+                    &self.options,
+                    *frame,
+                    c.zones,
+                    c.clip,
+                    c.gr,
+                    c.track,
+                    window,
+                );
+            });
             return;
         }
         self.painted.set(Some(bounds));
@@ -1382,113 +1358,11 @@ impl Element for BankElement {
     }
 }
 
-/// Where a placed cell was last drawn: its bounds and its host's clip, in window coordinates.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct CellPlace {
-    bounds: Bounds<Pixels>,
-    mask: Bounds<Pixels>,
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-struct Slot {
-    place: Option<CellPlace>,
-    /// The lease of the cell element drawn last; 0 for none.
-    lease: u64,
-}
-
-/// Which cell is drawn where. Pure: a cell element records its place on every prepaint under
-/// its lease (its element state), and releases it when the host stops drawing it.
-#[derive(Debug, Default)]
-struct CellSlots {
-    slots: Vec<Slot>,
-    leases: u64,
-}
-
-impl CellSlots {
-    fn new(count: usize) -> Self {
-        Self {
-            slots: vec![Slot::default(); count],
-            leases: 0,
-        }
-    }
-
-    /// A new lease, for a cell drawn for the first time.
-    fn lease(&mut self) -> u64 {
-        self.leases += 1;
-        self.leases
-    }
-
-    /// Cell `index` drawn at `place` under `lease`. True when what the bank paints changed.
-    fn record(&mut self, index: usize, lease: u64, place: CellPlace) -> bool {
-        let Some(slot) = self.slots.get_mut(index) else {
-            return false;
-        };
-        let changed = slot.place != Some(place);
-        *slot = Slot {
-            place: Some(place),
-            lease,
-        };
-        changed
-    }
-
-    /// The cell drawn under `lease` is gone: hide it, unless another drawing took it over.
-    fn release(&mut self, index: usize, lease: u64) -> bool {
-        match self.slots.get_mut(index) {
-            Some(slot) if slot.lease == lease && slot.place.is_some() => {
-                *slot = Slot::default();
-                true
-            }
-            _ => false,
-        }
-    }
-
-    fn place(&self, index: usize) -> Option<CellPlace> {
-        self.slots.get(index).and_then(|s| s.place)
-    }
-}
-
-/// A placed bank's shared slots, and the signal that repaints the bank when one changes.
-struct Placed {
-    slots: std::cell::RefCell<CellSlots>,
-    changed: Cell<bool>,
-    waker: Cell<Option<std::task::Waker>>,
-}
-
-impl Placed {
-    fn signal(&self) {
-        self.changed.set(true);
-        if let Some(waker) = self.waker.take() {
-            waker.wake();
-        }
-    }
-}
-
-/// A cell element's state: held while the host keeps drawing the cell, and dropped by GPUI
-/// with the element state once it stops, which hides the cell.
-struct CellLease {
-    placed: Rc<Placed>,
-    index: usize,
-    lease: u64,
-}
-
-impl Drop for CellLease {
-    fn drop(&mut self) {
-        let hidden = self
-            .placed
-            .slots
-            .try_borrow_mut()
-            .is_ok_and(|mut slots| slots.release(self.index, self.lease));
-        if hidden {
-            self.placed.signal();
-        }
-    }
-}
-
 /// A placed bank's cells ([`MeterBank::cells`]): cheap to clone, kept by the host and used in
 /// its renders without reading the bank (so a bank repaint never renders the host).
 #[derive(Clone)]
 pub struct MeterCells {
-    placed: Rc<Placed>,
+    placed: Fused,
     options: Rc<MeterOptions>,
     width: f32,
     count: usize,
@@ -1516,16 +1390,6 @@ impl MeterCells {
     }
 }
 
-/// Cell `index`'s element id, scoped to its bank so two banks' cells never share a slot
-/// under one parent. Packed without allocating: a tag, the bank's entity id, the index.
-fn cell_element_id(bank: EntityId, index: usize) -> [u8; 20] {
-    let mut id = [0; 20];
-    id[..4].copy_from_slice(b"mcel");
-    id[4..12].copy_from_slice(&bank.as_u64().to_le_bytes());
-    id[12..].copy_from_slice(&(index as u64).to_le_bytes());
-    id
-}
-
 /// One placed meter of a [`MeterBank`] (see [`MeterCells::cell`]).
 pub struct MeterBankCell {
     cells: MeterCells,
@@ -1543,10 +1407,7 @@ impl Element for MeterBankCell {
     type RequestLayoutState = ();
     type PrepaintState = Option<gpui_kit::Hitbox>;
     fn id(&self) -> Option<ElementId> {
-        Some(ElementId::OpaqueId(cell_element_id(
-            self.cells.owner.entity_id(),
-            self.index,
-        )))
+        Some(self.cells.placed.cell_id(self.index))
     }
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
         None
@@ -1589,33 +1450,9 @@ impl Element for MeterBankCell {
         if self.index >= self.cells.count {
             return None;
         }
-        let place = CellPlace {
-            bounds,
-            mask: window.content_mask().bounds,
-        };
-        let placed = &self.cells.placed;
-        let index = self.index;
-        let changed = window.with_element_state(global_id, |lease: Option<CellLease>, _| {
-            let lease = match lease {
-                Some(lease) if lease.index == index && Rc::ptr_eq(&lease.placed, placed) => lease,
-                other => {
-                    // Another bank's cell drawn at this element path last frame: release it
-                    // before leasing this one.
-                    drop(other);
-                    let lease = placed.slots.borrow_mut().lease();
-                    CellLease {
-                        placed: placed.clone(),
-                        index,
-                        lease,
-                    }
-                }
-            };
-            let changed = placed.slots.borrow_mut().record(index, lease.lease, place);
-            (changed, lease)
-        });
-        if changed {
-            placed.signal();
-        }
+        self.cells
+            .placed
+            .record(self.index, global_id, bounds, window);
         Some(window.insert_hitbox(bounds, gpui_kit::HitboxBehavior::Normal))
     }
     fn paint(
