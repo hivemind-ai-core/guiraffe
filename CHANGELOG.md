@@ -4,6 +4,14 @@
 
 ### Added
 
+- gpui-fast: movable cached views (#242 follow-up). `ViewElement::movable()` (and
+  `guiraffe_layout::Region::movable()`) lets a cached view that only moved by whole device
+  pixels be drawn from a copy of what it drew, translated and clipped to its new mask, instead
+  of rendering it again. `VirtualList` and `VirtualGrid` place their items this way: a scroll
+  renders 0 rows, and a scroll frame at 100k items allocates 98 (was 237). Cached views laid out
+  again as they were now reuse last frame's layout record (no allocation), and a moved view
+  keeps its rebuild handle when it is still valid.
+
 - Virtualised containers and scrollers (#242, `docs/design/blocks/virtualisation.md`).
   `guiraffe_geometry::extent::{Extents, Scroll, ScrollPhysics, Kinetic}`: prefix-sum windowing
   along one axis (uniform O(1), sparse base + overrides, or dense), binary-search `index_at`,

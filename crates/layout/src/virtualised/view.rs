@@ -293,6 +293,7 @@ impl Render for VirtualView {
             .into_any_element(),
         );
 
+        let scale = f64::from(window.scale_factor());
         for (rs, cs) in groups {
             for r in rs {
                 for c in cs.clone() {
@@ -313,12 +314,12 @@ impl Render for VirtualView {
                             &self.items.entry(k).or_insert(Built { view, cell }).view
                         }
                     };
-                    let mut item = region(built).absolute();
+                    let mut item = region(built).movable().absolute();
                     match &rows {
                         Some(e) => {
                             let scrolled = if r < fr { 0.0 } else { sy.offset };
                             item = item
-                                .top(px((e.start(r) - scrolled) as f32))
+                                .top(px(snap(e.start(r) - scrolled, scale)))
                                 .h(px(e.size(r)));
                         }
                         None => item = item.top_0().h(relative(1.)),
@@ -327,7 +328,7 @@ impl Render for VirtualView {
                         Some(e) => {
                             let scrolled = if c < fc { 0.0 } else { sx.offset };
                             item = item
-                                .left(px((e.start(c) - scrolled) as f32))
+                                .left(px(snap(e.start(c) - scrolled, scale)))
                                 .w(px(e.size(c)));
                         }
                         None => item = item.left_0().w(relative(1.)),
@@ -354,6 +355,16 @@ impl Render for VirtualView {
                 }
             })
             .children(children)
+    }
+}
+
+/// `at` rounded to whole device pixels, so a moved item is drawn from its
+/// copy (a fractional move builds it again).
+fn snap(at: f64, scale: f64) -> f32 {
+    if scale > 0.0 {
+        ((at * scale).round() / scale) as f32
+    } else {
+        at as f32
     }
 }
 

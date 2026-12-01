@@ -95,7 +95,7 @@ fn stamp(window: &Window) -> Stamp {
     }
 }
 
-fn copy(operation: &PaintOperation) -> PaintOperation {
+pub(crate) fn copy(operation: &PaintOperation) -> PaintOperation {
     match operation {
         PaintOperation::Primitive(primitive) => PaintOperation::Primitive(primitive.clone()),
         PaintOperation::StartLayer(bounds) => PaintOperation::StartLayer(*bounds),
