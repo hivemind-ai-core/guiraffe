@@ -73,7 +73,11 @@ pub const INTERNAL: &[(&str, &str, &str)] = &[
         "drivable protocol wrapper of the kit control shown in the Kit entry",
     ),
     ("layout", "Col", "child of Grid; shown in the Grid entry"),
-    ("components", "CachedCanvas", "showcase entry pending (#240)"),
+    (
+        "components",
+        "CachedCanvas",
+        "showcase entry pending (#240)",
+    ),
     ("layout", "Layers", "showcase entry pending (#225)"),
     (
         "sheet",
