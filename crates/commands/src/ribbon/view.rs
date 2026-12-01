@@ -974,13 +974,14 @@ fn row_view(
         .role(gpui_kit::Role::MenuItem)
         .accessibility_label(row.label.clone())
         .tab_stop(false)
-        .disabled(!enabled)
         .on_click(move |_, window, cx| {
             target.update(cx, |state, cx| state.activate(entry, window, cx));
         });
-    if let Some(reason) = &row.disabled {
-        button = button.tooltip(reason.clone());
+    button = match &row.disabled {
+        Some(reason) => crate::CommandAvailability::disabled(reason.clone()),
+        None => crate::CommandAvailability::available(),
     }
+    .button(button);
     let icon_slot = div().w(px(height * 0.75)).flex_shrink_0().when_some(
         row.icon.clone().filter(|_| props.show_icons),
         |slot, path| slot.child(Icon::empty().path(path).xsmall()),

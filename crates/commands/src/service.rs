@@ -1,4 +1,6 @@
-use crate::{Command, CommandId, ContextStack, Error, Keybinding, Platform, model};
+use crate::{
+    Command, CommandAvailability, CommandId, ContextStack, Error, Keybinding, Platform, model,
+};
 use gpui_kit::{App, AppContext, BorrowAppContext, Entity, Global, KeyBinding, Window};
 use guiraffe_core::keys;
 use guiraffe_core::protocol::{Action, Source};
@@ -105,9 +107,17 @@ pub(crate) enum MenuRow {
         element_id: gpui_kit::SharedString,
         title: gpui_kit::SharedString,
         hint: gpui_kit::SharedString,
-        enabled: bool,
     },
 }
+/// What changed in a [`RegistryState`] beyond a plain notification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RegistryEvent {
+    /// One command's availability (enabled flag or disabled reason) changed. The registry
+    /// also notifies, but its [`RegistryState::revision`] does not move: listings stay valid
+    /// and only that command's row needs repainting.
+    AvailabilityChanged(CommandId),
+}
+impl gpui_kit::EventEmitter<RegistryEvent> for RegistryState {}
 /// Mutable service state lives in an entity, never in the configuration global.
 pub struct RegistryState {
     catalog: model::Registry<Handler>,
@@ -126,6 +136,8 @@ impl RegistryState {
     pub fn contexts(&self) -> &ContextStack {
         &self.contexts
     }
+    /// Counts changes to what is listed (commands, bindings, host contexts). Availability
+    /// changes do not count: they emit [`RegistryEvent::AvailabilityChanged`] instead.
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -178,7 +190,6 @@ impl RegistryState {
                     .map(|b| b.label(platform))
                     .unwrap_or_default()
                     .into(),
-                enabled: command.enabled,
             };
             grouped.push(row.clone());
             flat.push(row);
@@ -458,23 +469,35 @@ impl Commands {
         cx.notify(self.state.entity_id());
         Ok(true)
     }
+    /// Enable or disable a command. Open palettes and menus repaint that row in place.
     pub fn set_enabled(&self, id: &CommandId, enabled: bool, cx: &mut App) -> Result<bool, Error> {
-        let old = self
-            .state
-            .read(cx)
-            .catalog
-            .lookup(id)
-            .ok_or_else(|| Error::NotFound(id.to_string()))?;
-        if old.enabled == enabled {
-            return Ok(false);
-        }
-        self.state.update(cx, |state, _| {
-            state.catalog.set_enabled(id, enabled)?;
-            state.changed();
-            Ok::<(), Error>(())
-        })?;
-        cx.notify(self.state.entity_id());
-        Ok(true)
+        self.set_availability(id, cx, |catalog| catalog.set_enabled(id, enabled))
+    }
+    /// Set (or clear) why a command is disabled; every surface shows it while the command is
+    /// disabled. Cheap enough to call several times a second: open palettes and menus
+    /// repaint that row in place, without rebuilding their lists.
+    pub fn set_disabled_reason(
+        &self,
+        id: &CommandId,
+        reason: Option<String>,
+        cx: &mut App,
+    ) -> Result<bool, Error> {
+        self.set_availability(id, cx, |catalog| catalog.set_disabled_reason(id, reason))
+    }
+    fn set_availability(
+        &self,
+        id: &CommandId,
+        cx: &mut App,
+        apply: impl FnOnce(&mut model::Registry<Handler>) -> Result<bool, Error>,
+    ) -> Result<bool, Error> {
+        self.state.update(cx, |state, cx| {
+            let changed = apply(&mut state.catalog)?;
+            if changed {
+                cx.emit(RegistryEvent::AvailabilityChanged(id.clone()));
+                cx.notify();
+            }
+            Ok(changed)
+        })
     }
     pub fn set_keybinding(
         &self,
@@ -657,12 +680,13 @@ impl Commands {
             .catalog
             .visible(contexts)
             .map(|command| {
-                let mut action = guiraffe_overlays::SpotlightAction::new(
-                    command.id.to_string(),
-                    command.title.clone(),
-                )
-                .keywords(command.keywords.clone())
-                .disabled(!command.enabled);
+                let mut action = CommandAvailability::of(command, contexts).spotlight(
+                    guiraffe_overlays::SpotlightAction::new(
+                        command.id.to_string(),
+                        command.title.clone(),
+                    )
+                    .keywords(command.keywords.clone()),
+                );
                 if !command.category.is_empty() {
                     action = action.group(command.category.clone());
                 }
@@ -702,11 +726,39 @@ impl Commands {
         let recorded = self.state.downgrade();
         let observed = self.state.clone();
         let live_origin = origin.clone();
+        let listed = std::cell::Cell::new(self.state.read(cx).revision);
+        let patch_origin = origin.clone();
         let palette = cx.new(|cx| {
-            // Keep an open palette in sync with the registry (add/remove/enable/rebind).
+            // A reason or enabled flag changing repaints that one row in place.
+            cx.subscribe(
+                &observed,
+                move |palette: &mut guiraffe_overlays::SpotlightState, state, event, cx| {
+                    let RegistryEvent::AvailabilityChanged(id) = event;
+                    let state = state.read(cx);
+                    let Some(command) = state.catalog.lookup(id) else {
+                        return;
+                    };
+                    let mut contexts = state.contexts.clone();
+                    contexts.extend(&patch_origin);
+                    let shown = CommandAvailability::of(command, &contexts);
+                    palette.set_availability(
+                        id.as_str(),
+                        !shown.enabled(),
+                        shown.reason().cloned(),
+                        cx,
+                    );
+                },
+            )
+            .detach();
+            // Keep an open palette in sync with the registry (add/remove/rebind/contexts);
+            // availability-only notifications leave the revision alone and are skipped.
             cx.observe(
                 &observed,
                 move |palette: &mut guiraffe_overlays::SpotlightState, state, cx| {
+                    let revision = state.read(cx).revision;
+                    if listed.replace(revision) == revision {
+                        return;
+                    }
                     let service = Commands { state };
                     let mut contexts = service.state.read(cx).contexts.clone();
                     contexts.extend(&live_origin);

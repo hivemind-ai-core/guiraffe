@@ -983,3 +983,131 @@ fn control_actions_run_from_shortcut_and_spotlight_like_the_pointer(cx: &mut Tes
         ]
     );
 }
+fn description(
+    cx: &mut TestAppContext,
+    handle: WindowHandle<Root>,
+    element: gpui_kit::ElementId,
+) -> (Option<bool>, Option<String>) {
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.refresh();
+        window.render_frame(cx);
+        let found = window.find(element);
+        (found.disabled(), found.description().map(str::to_owned))
+    })
+    .expect("find")
+}
+#[gpui_kit::test]
+fn menu_shows_the_disabled_reason_and_follows_it_without_rebuilding(cx: &mut TestAppContext) {
+    let (handle, commands) = open(cx, "Editor");
+    let ran = Rc::new(Cell::new(0));
+    cx.update(|cx| {
+        commands
+            .register(
+                counted("clip.split", "Split", ran.clone())
+                    .enabled(false)
+                    .disabled_reason("Select a clip first"),
+                cx,
+            )
+            .expect("register");
+    });
+    let row: gpui_kit::ElementId = "clip.split".into();
+    assert_eq!(
+        description(cx, handle, row.clone()),
+        (Some(true), Some("Select a clip first".to_owned()))
+    );
+    let rows = cx.update(|cx| commands.entity().read(cx).rows(true));
+    cx.update(|cx| {
+        commands
+            .set_disabled_reason(&id("clip.split"), Some("No audio device".into()), cx)
+            .expect("changed")
+    });
+    assert_eq!(
+        description(cx, handle, row.clone()),
+        (Some(true), Some("No audio device".to_owned()))
+    );
+    cx.update(|cx| {
+        assert!(
+            Rc::ptr_eq(&rows, &commands.entity().read(cx).rows(true)),
+            "an availability change keeps the cached menu rows"
+        );
+        commands
+            .set_enabled(&id("clip.split"), true, cx)
+            .expect("changed");
+    });
+    assert_eq!(description(cx, handle, row), (None, None));
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("clip.split", cx)
+    })
+    .expect("click");
+    cx.run_until_parked();
+    assert_eq!(ran.get(), 1);
+}
+#[gpui_kit::test]
+fn open_palette_shows_the_reason_and_patches_it_in_place(cx: &mut TestAppContext) {
+    let (handle, commands) = open(cx, "Editor");
+    cx.update(|cx| {
+        commands
+            .register(counted("alpha", "Alpha", Rc::default()), cx)
+            .expect("register");
+        commands
+            .register(
+                counted("clip.split", "Split", Rc::default())
+                    .enabled(false)
+                    .disabled_reason("Select a clip first"),
+                cx,
+            )
+            .expect("register");
+    });
+    let palette = cx
+        .update_window(handle.into(), |_, window, cx| {
+            commands.open_spotlight(window, cx).expect("palette")
+        })
+        .expect("open");
+    cx.run_until_parked();
+    // Row 1 is "Split" (no categories, so no headers): listed, inert, the reason as its
+    // accessible description and tooltip.
+    let row: gpui_kit::ElementId = ("spotlight-row", 1_usize).into();
+    assert_eq!(
+        description(cx, handle, row.clone()),
+        (Some(true), Some("Select a clip first".to_owned()))
+    );
+    let notified = Rc::new(Cell::new(0));
+    let out = notified.clone();
+    let _watch = cx.update(|cx| cx.observe(&palette, move |_, _| out.set(out.get() + 1)));
+    let actions = cx.update(|cx| palette.read(cx).model().actions().as_ptr());
+    // Nothing changed: the palette is not notified, so it re-renders nothing.
+    cx.update(|cx| {
+        assert!(
+            !commands
+                .set_disabled_reason(&id("clip.split"), Some("Select a clip first".into()), cx)
+                .expect("noop")
+        );
+    });
+    cx.run_until_parked();
+    assert_eq!(notified.get(), 0, "an unchanged palette is not re-rendered");
+    // A new reason repaints that row once, without re-projecting the list.
+    cx.update(|cx| {
+        commands
+            .set_disabled_reason(&id("clip.split"), Some("No audio device".into()), cx)
+            .expect("changed")
+    });
+    cx.run_until_parked();
+    assert_eq!(notified.get(), 1);
+    assert_eq!(
+        cx.update(|cx| palette.read(cx).model().actions().as_ptr()),
+        actions,
+        "the action list was patched, not replaced"
+    );
+    assert_eq!(
+        description(cx, handle, row.clone()),
+        (Some(true), Some("No audio device".to_owned()))
+    );
+    // Enabling it makes the row selectable and runnable; the reason goes away.
+    cx.update(|cx| {
+        commands
+            .set_enabled(&id("clip.split"), true, cx)
+            .expect("changed")
+    });
+    cx.run_until_parked();
+    assert_eq!(description(cx, handle, row), (None, None));
+}

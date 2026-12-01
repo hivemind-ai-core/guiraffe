@@ -1192,6 +1192,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Closes the anchored popover opened from Rust. The inline document panel has nothing to close.",
     ),
     (
+        "overlays::SpotlightState::set_availability",
+        "Live per-row patch of an open palette from Rust (command availability changing several times a second); documents set `disabled` and `tooltip` on their actions.",
+    ),
+    (
+        "commands::RegistryState::event AvailabilityChanged",
+        "Rust-side signal from the command registry so open palettes repaint one row; the registry is host state, not a document surface.",
+    ),
+    (
         "overlays::SpotlightState::anchor",
         "Read-only popover position for Rust hosts.",
     ),

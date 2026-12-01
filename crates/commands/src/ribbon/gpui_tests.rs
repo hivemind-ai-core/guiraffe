@@ -396,13 +396,16 @@ fn page_categories_follow_context_and_disabled_entries_explain_and_refuse(cx: &m
         visible(cx, &o, "ribbon-entry-delete"),
         "open bar follows context"
     );
-    let disabled = cx
+    let (disabled, description) = cx
         .update_window(o.window.into(), |_, window, cx| {
             window.render_frame(cx);
-            window.find("ribbon-entry-delete").disabled()
+            let entry = window.find("ribbon-entry-delete");
+            (entry.disabled(), entry.description().map(str::to_owned))
         })
         .expect("find");
     assert_eq!(disabled, Some(true));
+    // The shared presentation: the reason is the entry's accessible description.
+    assert_eq!(description.as_deref(), Some("Read-only workspace"));
     press(cx, &o, "x");
     click(cx, &o, "ribbon-entry-delete");
     assert!(is_open(cx, &o));
