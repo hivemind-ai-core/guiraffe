@@ -4,10 +4,27 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 
 | Item | Status |
 |---|---|
-| `Snap`, `Snap2`, `Grid`, `Feel`, `MeterMap`, `FixedMeter`, `SnapTargets`, `Snapped` | PLANNED |
-| `axis::snap`, `CurveSnap`, `SnapBypass`, `WaveformSnap` (replaced) | EXISTS |
+| `Snap`, `Snap2`, `Grid`, `Feel`, `MeterMap`, `FixedMeter`, `SnapTargets`, `Snapped` | EXISTS (`guiraffe_geometry::snap`) |
+| `axis::snap`, `CurveSnap`, `SnapBypass`, `WaveformSnap` | removed (#247) |
+| XyPad `snap_travel` (`xypad.rs:60`) | not migrated yet (not in #247's widget list); it would be `Snap2` with `Every(1/divisions)` |
 
-Status: **planned**. Part of [building blocks](../building-blocks.md).
+Status: **landed**. Part of [building blocks](../building-blocks.md).
+
+As built, the API differs from the sketch below in these ways:
+
+- `BarSpan` is `{ start, len, quarter }`: the quarter-note length, not "the beat", because a
+  note value (`Grid::Note { division }`) is a fraction of a whole note, and a 6/8 or 7/8 beat
+  is not a quarter. `FixedMeter` is `{ ticks_per_quarter, quarters_per_bar }` (3.5 for 7/8).
+- `Snap::bypass` is `Option<Modifier>` (`None`: can't be bypassed). `Snap::OFF` is the default.
+- `Snap::snap_unbypassed` snaps ignoring the bypass (keyboard nudges); `Snap::is_on`.
+- Note lines count from each bar's start; a bar's short last division yields to the next bar
+  line. `lines_into` levels: `Bar` at bar starts, `Beat` on quarter-note multiples, `Sub`
+  otherwise; `Every` lines are `Sub`.
+- Widgets: `CurveView::set_snap(Snap2)` + `set_meter` + `set_snap_targets`,
+  `TracksView::set_snap(Snap)` + `set_meter`, `WaveformView::set_snap(Snap)` +
+  `set_snap_targets` (markers join the targets; default `WAVEFORM_SNAP`, magnetic),
+  `TimeRuler::set_snap(Snap)` + `set_meter`. DopeSheet keeps its frame/tick quantise
+  (`snap_time` by `TimeFormat`), which is the time format's resolution, not a user grid.
 
 ## 1. Problem
 

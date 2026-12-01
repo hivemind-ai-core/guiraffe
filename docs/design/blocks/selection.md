@@ -4,11 +4,26 @@ Status legend: **EXISTS** = on main; **IN PROGRESS** = on a named branch; **PLAN
 
 | Item | Status |
 |---|---|
-| `Selection`, `SelectOp`, `SelectMode`, `Ordering`, `SelectModifiers` | PLANNED |
-| `geometry::{Modifiers, Modifier}` | PLANNED (shared with gestures and snap) |
-| per-widget selections it replaces (DataGrid, sortable, DopeSheet, TracksView) | EXISTS |
+| `Selection`, `SelectOp`, `SelectMode`, `Ordering`, `SelectModifiers`, `BoxSelect`, `RectQuery` | EXISTS (`guiraffe_geometry::select`) |
+| `geometry::{Modifiers, Modifier}` (with `Modifier::Command`) | EXISTS |
+| per-widget click policies (DataGrid, sortable board, DopeSheet, TracksView) | migrated (see §6) |
 
-Status: **planned**. Part of [building blocks](../building-blocks.md).
+Status: **landed**. Part of [building blocks](../building-blocks.md).
+
+As built, the API differs from the sketch below in these ways:
+
+- `Ordering` has a third method, `all(&self, out)`, which `All` and `Invert` need. `ListOrder`,
+  `IndexOrder` and `NoOrder` cover lists, dense rows and unordered sets.
+- `SelectOp` carries a lifetime (`SelectOp<'a, K>`) for the borrowed `Box`/`Set` slices.
+- `SelectModifiers` fields are `Option<Modifier>` (`None`: off). The default toggle is
+  `Modifier::Command` (Control or Platform), which is Cmd on macOS and Ctrl elsewhere without
+  per-OS settings.
+- `BoxSelect<K>` is the box gesture: `begin(&sel)`, then `update(&mut sel, rect, &query, mode)`
+  per move. It keeps the press-time selection and the hit buffer, so moves allocate nothing.
+  `RectQuery<K>` is what it asks; any `Fn(WorldRect, &mut dyn FnMut(K))` implements it, and so
+  will the spatial index (#239).
+- `Selection::clone_from` copies into the existing buffers (std's `HashSet::clone_from`
+  reallocates whenever bucket counts differ).
 
 ## 1. Problem
 
@@ -151,7 +166,20 @@ GestureStep::Update(drag) if self.boxing => {
 
 ## 6. Migration
 
-Land the model; migrate DopeSheet first (closest to the model), then TracksView, sortable,
-DataGrid. `DopeModifiers::{toggle_select, extend_select}` move into `SelectModifiers`; its
+Done (#246) as follows. Each widget's click policy (which modifiers do what, and what Toggle,
+Range and RangeAdd mean) is now the block's; the storage stays where a widget needs an index the
+block doesn't have:
+
+- DopeSheet: `SelectModifiers` and `SelectMode`; the derived per-channel set stays a sorted
+  `BTreeSet<(channel, time)>` (paint asks per-channel ranges of it) and the document keeps its
+  `BTreeSet<KeyRef>`. A range is a time range across rows, done by the model's box query.
+- TracksView: a click resolves through a `Selection<ClipRef>` with a clip-range `Ordering`; the
+  store keeps primary + additional (painting asks per-track ranges).
+- DataGrid: `Selection::click(pos, SelectMode)`; `RowSet` storage.
+- Sortable board: `Selection<CardId>` with a board-order `Ordering`; the drag payload is
+  `SortDrag`.
+
+The original plan was: land the model; migrate DopeSheet first (closest to the model), then
+TracksView, sortable, DataGrid. `DopeModifiers::{toggle_select, extend_select}` move into `SelectModifiers`; its
 drag modifiers (`duplicate_drag`, `value_drag`, `bend_drag`) stay in DopeSheet as
 `Modifier`s. Passage switches when DopeSheet and the piano roll are on the blocks.

@@ -30,6 +30,8 @@ use guiraffe_core::{
     widget_value::Value,
 };
 use guiraffe_geometry::extent::Extents;
+use guiraffe_geometry::select::{Ordering, SelectMode, SelectModifiers, SelectOp, Selection};
+use guiraffe_geometry::snap::{FixedMeter, MeterMap, Snap, SnapTargets};
 use guiraffe_state::{Selected, Store};
 
 pub use crate::tracks_model::{
@@ -363,6 +365,31 @@ enum Drag {
     },
 }
 
+/// Clip order for range selection: [`TracksModel::clip_range`] between two clips, display
+/// order for select-all.
+struct ClipOrder<'a>(&'a TracksModel);
+
+impl Ordering<ClipRef> for ClipOrder<'_> {
+    fn between(&self, a: ClipRef, b: ClipRef, out: &mut dyn FnMut(ClipRef)) {
+        let clips = self.0.clip_range(a, b);
+        if clips.is_empty() {
+            out(b);
+        }
+        clips.into_iter().for_each(out);
+    }
+    fn step(&self, from: ClipRef, _delta: isize) -> Option<ClipRef> {
+        Some(from)
+    }
+    fn all(&self, out: &mut dyn FnMut(ClipRef)) {
+        for row in self.0.rows() {
+            row.track
+                .clips()
+                .iter()
+                .for_each(|c| out(ClipRef::new(row.id, c.id)));
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Marquee {
     start: (f64, f32),
@@ -411,7 +438,9 @@ pub struct TracksView {
     lock_style: crate::LockStyle,
     global_lock_style: crate::LockStyle,
     format: TimeFormat,
-    snap: Option<f64>,
+    snap: Snap,
+    /// The bars a musical grid follows (`None`: 4/4 at one unit per quarter).
+    meter: Option<Rc<dyn MeterMap>>,
     drag: Option<Drag>,
     marquee: Option<Marquee>,
     /// The action a drag will commit on release; painted as a preview meanwhile.
@@ -445,12 +474,13 @@ pub struct TracksView {
     selection_style: Option<SelectionStyle>,
     /// Vertical scroll of the rows, in pixels.
     scroll_y: f32,
-    /// The modifier that turns the snap grid off during a clip drag (Shift by default).
-    snap_bypass: crate::SnapBypass,
-    /// Whether the bypass is held, as of the last pointer event.
+    /// Whether the snap bypass is held, as of the last pointer event.
     bypassing: bool,
-    /// The clip a Shift-click range extends from: the last plain or toggle click.
-    anchor: Option<ClipRef>,
+    /// Click selection, resolved by the selection block: its anchor is the clip a range
+    /// extends from (the last plain or toggle click). Refilled from the model per click.
+    clicks: Selection<ClipRef>,
+    /// Which modifiers toggle, range-select and add a marquee.
+    select_modifiers: SelectModifiers,
     /// The time scrollbar under the body, when shown.
     time_bar: Option<ScrollbarState>,
     /// The row scrollbar right of the body, when shown.
@@ -572,7 +602,8 @@ impl TracksView {
                 lock_style: crate::LockStyle::Badge,
                 global_lock_style: crate::LockStyle::None,
                 format,
-                snap: None,
+                snap: Snap::OFF,
+                meter: None,
                 drag: None,
                 marquee: None,
                 preview: None,
@@ -598,9 +629,9 @@ impl TracksView {
                 },
                 selection_style: None,
                 scroll_y: 0.0,
-                snap_bypass: crate::SnapBypass::Shift,
                 bypassing: false,
-                anchor: None,
+                clicks: Selection::new(),
+                select_modifiers: SelectModifiers::default(),
                 time_bar: None,
                 row_bar: None,
                 time_extent: None,
@@ -1183,7 +1214,11 @@ impl TracksView {
         let model = self.model(cx);
         let clip = model.selection?;
         let c = *model.clip(clip)?;
-        let d = dir * key_step(self.snap, self.surface.axis.tick_step(80.0, self.format));
+        let d = dir
+            * key_step(
+                self.snap.step_at(c.start, self.meter()),
+                self.surface.axis.tick_step(80.0, self.format),
+            );
         let snapped = |t: f64| self.snapped(t);
         Some(match what {
             Nudge::Move => TracksAction::MoveClip {
@@ -1261,23 +1296,28 @@ impl TracksView {
         &self.surface.axis
     }
 
-    /// Set the clip edit grid in axis units. With no explicit grid, musical time snaps to ticks.
-    pub fn set_snap(&mut self, grid: Option<f64>) {
-        self.snap = grid.filter(|g| g.is_finite() && *g > 0.0);
-    }
-
-    /// Choose the modifier that turns snapping off while a clip move or trim drag runs
-    /// (read live on each pointer move) and for an empty double-click (read at the click).
-    /// Shift by default; [`crate::SnapBypass::Never`] always snaps. Keyboard nudges always snap.
-    pub fn set_snap_bypass(&mut self, bypass: crate::SnapBypass) {
-        self.snap_bypass = bypass;
-        if bypass == crate::SnapBypass::Never {
+    /// Set how clip moves, trims and nudges snap. With snapping off, musical time still
+    /// snaps to ticks. `snap.bypass` turns snapping off while a clip move or trim drag runs
+    /// (read live on each pointer move) and for an empty double-click (read at the click);
+    /// keyboard nudges always snap.
+    pub fn set_snap(&mut self, snap: Snap) {
+        self.snap = snap;
+        if snap.bypass.is_none() {
             self.bypassing = false;
         }
     }
 
-    pub fn snap_bypass(&self) -> crate::SnapBypass {
-        self.snap_bypass
+    pub fn snap(&self) -> &Snap {
+        &self.snap
+    }
+
+    /// The meter map a musical grid ([`guiraffe_geometry::snap::Grid::Bar`], `Note`) follows.
+    pub fn set_meter(&mut self, meter: Option<Rc<dyn MeterMap>>) {
+        self.meter = meter;
+    }
+
+    fn meter(&self) -> &dyn MeterMap {
+        self.meter.as_deref().unwrap_or(&FixedMeter::NONE)
     }
 
     /// A pointer edit's time: snapped unless the bypass is held (then the raw time).
@@ -1286,13 +1326,54 @@ impl TracksView {
     }
 
     fn snapped(&self, t: f64) -> f64 {
-        match self.snap {
-            Some(g) => (t / g).round() * g,
-            None if matches!(self.format, TimeFormat::Musical { .. }) => {
-                crate::channels::snap_time(t, self.format)
-            }
-            None => t,
+        if self.snap.is_on() {
+            self.snap
+                .snap_unbypassed(
+                    t,
+                    self.meter(),
+                    &SnapTargets::EMPTY,
+                    1.0 / self.surface.axis.scale,
+                )
+                .value
+        } else if matches!(self.format, TimeFormat::Musical { .. }) {
+            crate::channels::snap_time(t, self.format)
+        } else {
+            t
         }
+    }
+
+    /// Which modifiers toggle a clip, select a range from the anchor clip, and make a
+    /// marquee add ([`SelectModifiers::default`]: Cmd/Ctrl, Shift, Shift).
+    pub fn set_select_modifiers(&mut self, modifiers: SelectModifiers) {
+        self.select_modifiers = modifiers;
+    }
+
+    pub fn select_modifiers(&self) -> SelectModifiers {
+        self.select_modifiers
+    }
+
+    /// The selection a modified click on `at` makes, through the selection block: Toggle
+    /// flips it, Range selects the clips between the anchor clip and it (see
+    /// [`TracksModel::clip_range`]), RangeAdd adds them. The clicked clip becomes primary.
+    fn click_select(&mut self, at: ClipRef, mode: SelectMode, cx: &App) -> TracksAction {
+        let model = self.model(cx);
+        let current: Vec<ClipRef> = model.selected_clips().collect();
+        let anchor = self
+            .clicks
+            .anchor()
+            .filter(|a| model.clip(*a).is_some())
+            .or(model.selection);
+        let order = ClipOrder(model);
+        self.clicks.apply(SelectOp::Set(&current), &order);
+        self.clicks.set_anchor_focus(anchor, model.selection);
+        self.clicks.apply(SelectOp::Click { key: at, mode }, &order);
+        // The clicked clip first, so it is the primary (keyboard) clip when still selected.
+        let clicked = self.clicks.contains(at).then_some(at);
+        let clips: Vec<ClipRef> = clicked
+            .into_iter()
+            .chain(self.clicks.iter().filter(|k| *k != at))
+            .collect();
+        TracksAction::SelectMany(clips.into())
     }
 
     /// A user seek (emits [`TracksEvent::Seek`]); hosts write `SetPlayhead` instead.
@@ -1306,7 +1387,7 @@ impl TracksView {
         self.bypassing = false;
         if let Some(select) = self.press_item(track, x, cx) {
             if let TracksAction::Select(at) = select {
-                self.anchor = at;
+                self.clicks.set_anchor_focus(at, at);
             }
             self.perform(select, cx).ok();
         }
@@ -2016,10 +2097,10 @@ impl TracksView {
                 cx.notify();
                 return (None, false);
             }
-            this.bypassing = this.snap_bypass.held(&e.modifiers.to_modifiers());
-            let toggle = e.modifiers.control || e.modifiers.platform;
-            let extend = e.modifiers.shift && !toggle;
-            let additive = toggle || e.modifiers.shift;
+            this.bypassing = this.snap.bypassed(&e.modifiers.to_modifiers());
+            let held = e.modifiers.to_modifiers();
+            let mode = this.select_modifiers.click_mode(&held);
+            let additive = this.select_modifiers.box_mode(&held) != SelectMode::Replace;
             let row = this.layout.index_at(f64::from(content));
             let hit = row.and_then(|i| {
                 let r = this.model(cx).row(i)?;
@@ -2033,33 +2114,11 @@ impl TracksView {
             let previous = this.drag;
             this.cancel_drag();
             let select = match (row, hit) {
-                (Some(_), Some(at)) if extend => {
-                    let model = this.model(cx);
-                    let anchor = this.anchor.or(model.selection);
-                    let clips = match anchor {
-                        Some(anchor) => model.clip_range(anchor, at),
-                        None => Vec::new(),
-                    };
-                    if clips.is_empty() {
-                        this.anchor = Some(at);
-                        Some(TracksAction::Select(Some(at)))
-                    } else {
-                        this.anchor = anchor;
-                        Some(TracksAction::SelectMany(clips.into()))
-                    }
-                }
-                (Some(_), Some(at)) if additive => {
-                    let model = this.model(cx);
-                    let mut clips: Vec<_> =
-                        model.selected_clips().filter(|key| *key != at).collect();
-                    if !model.is_selected(at) {
-                        clips.insert(0, at);
-                    }
-                    this.anchor = Some(at);
-                    Some(TracksAction::SelectMany(clips.into()))
+                (Some(_), Some(at)) if mode != SelectMode::Replace => {
+                    Some(this.click_select(at, mode, cx))
                 }
                 (Some(row), Some(at)) => {
-                    this.anchor = Some(at);
+                    this.clicks.set_anchor_focus(Some(at), Some(at));
                     this.press_item(row, x, cx)
                 }
                 (Some(row), None) if e.click_count == 2 && this.editable => {
@@ -2128,7 +2187,7 @@ impl TracksView {
                 cx.notify();
             } else if e.pressed_button == Some(MouseButton::Left) && this.drag.is_some() {
                 let copy = e.modifiers.alt || e.modifiers.control;
-                this.bypassing = this.snap_bypass.held(&e.modifiers.to_modifiers());
+                this.bypassing = this.snap.bypassed(&e.modifiers.to_modifiers());
                 let content = y + this.scroll_y;
                 if this.drag_preview_at(x, content, Some((content, copy)), cx) {
                     cx.notify();
@@ -2907,7 +2966,7 @@ mod tests {
             })
         });
         view.update(&mut cx.clone(), |v, cx| {
-            v.set_snap(Some(0.5));
+            v.set_snap(Snap::every(0.5));
             let a = *v.axis();
             let x = |t: f64| a.x(t);
             assert!(v.press(0, x(2.0), cx)); // clip body, grab_dt = 1
@@ -3034,14 +3093,14 @@ mod tests {
         let _s =
             cx.update(|cx| cx.subscribe(&view, move |_, _: &TracksEvent, _| *ev.borrow_mut() += 1));
         view.update(&mut cx.clone(), |v, cx| {
-            v.set_snap(Some(f64::INFINITY));
+            v.set_snap(Snap::every(f64::INFINITY));
             v.seek(-1.0, cx);
             v.seek(-2.0, cx);
         });
         assert_eq!(*n.borrow(), 0, "already at 0");
         assert!(
-            view.read_with(&cx, |v, _| v.snap.is_none()),
-            "inf grid rejected"
+            view.read_with(&cx, |v, _| !v.snap.is_on()),
+            "inf grid is off"
         );
     }
 

@@ -21,7 +21,11 @@
 
 use std::ops::Range;
 
-use crate::{Axis, Interp, axis::snap, curves::ease};
+use crate::{Axis, Interp, curves::ease};
+use guiraffe_geometry::Modifiers;
+use guiraffe_geometry::snap::{FixedMeter, Snap, SnapMode, SnapTargets, Snapped};
+#[cfg(test)]
+use guiraffe_geometry::snap::{Grid, SnapSource};
 
 /// One peak: the extremes and the RMS of the frames it covers, each in `-1..=1` (RMS in
 /// `0..=1`).
@@ -515,31 +519,15 @@ impl Marker {
     }
 }
 
-/// Snapping for marker and fade drags: a grid in frames, host targets (transients, zero
-/// crossings, beats), and the other markers, within `threshold_px` pixels.
-#[derive(Debug, Clone, PartialEq)]
-pub struct WaveformSnap {
-    pub enabled: bool,
-    /// Grid spacing in frames (`None`: no grid).
-    pub grid: Option<f64>,
-    /// Extra frames to snap to, sorted or not.
-    pub targets: Vec<u64>,
-    /// Snap to the other markers.
-    pub markers: bool,
-    pub threshold_px: f64,
-}
-
-impl Default for WaveformSnap {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            grid: None,
-            targets: Vec::new(),
-            markers: true,
-            threshold_px: 6.0,
-        }
-    }
-}
+/// The default snap for marker and fade drags: magnetic (only within 6 px), to the host
+/// targets and the other markers, with no grid; Shift bypasses.
+pub const WAVEFORM_SNAP: Snap = Snap {
+    grid: None,
+    targets: true,
+    radius_px: 6.0,
+    mode: SnapMode::Magnetic,
+    bypass: Some(guiraffe_geometry::Modifier::Shift),
+};
 
 /// The marker set over one asset, plus the loop crossfade length.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -628,23 +616,32 @@ impl WaveformMarkers {
         }
     }
 
-    /// Snap a drag of `id` to `frame` per `opts` on `axis` (threshold in pixels), then
-    /// constrain it. Returns the frame and whether it snapped.
-    pub fn snap_drag(
+    /// The snap targets of a drag: `host` plus every marker but `skip` (a marker never
+    /// snaps to itself), sorted into `out` (cleared first; its buffer is reused).
+    pub fn snap_targets_into(
         &self,
-        id: MarkerId,
-        frame: f64,
-        axis: &Axis,
-        opts: &WaveformSnap,
-        frames: u64,
-    ) -> (u64, bool) {
-        let (t, snapped) = snap_frame(frame, axis, opts, self, Some(id));
-        let t = if t.is_finite() {
-            t.round().max(0.0)
+        skip: Option<MarkerId>,
+        host: &SnapTargets,
+        out: &mut SnapTargets,
+    ) {
+        out.clear();
+        host.as_slice().iter().for_each(|&t| out.push(t));
+        self.markers
+            .iter()
+            .filter(|m| Some(m.id) != skip)
+            .for_each(|m| out.push(m.frame as f64));
+        out.sort();
+    }
+
+    /// Where a drag of `id` lands for `snapped` (from [`snap_frame`] with targets from
+    /// [`Self::snap_targets_into`]): rounded to a frame, then constrained.
+    pub fn snap_drag(&self, id: MarkerId, snapped: Snapped, frames: u64) -> u64 {
+        let t = if snapped.value.is_finite() {
+            snapped.value.round().max(0.0)
         } else {
             0.0
         } as u64;
-        (self.constrain(id, t, frames), snapped)
+        self.constrain(id, t, frames)
     }
 
     /// The slices the slice markers cut the region into, in order: region start to the
@@ -673,39 +670,15 @@ impl WaveformMarkers {
     }
 }
 
-/// Snap `frame` (on `axis`, `opts.threshold_px` converted to frames) to the grid, the host
-/// targets and the markers other than `skip`.
+/// Snap `frame` on `axis` (frames per pixel turn `radius_px` into frames) with `snap`.
 pub fn snap_frame(
     frame: f64,
     axis: &Axis,
-    opts: &WaveformSnap,
-    markers: &WaveformMarkers,
-    skip: Option<MarkerId>,
-) -> (f64, bool) {
-    if !opts.enabled {
-        return (frame, false);
-    }
-    let threshold = opts.threshold_px.max(0.0) * axis.scale;
-    let (mut best, mut snapped) = snap(frame, opts.grid, &[], threshold);
-    let mut dist = if snapped {
-        (best - frame).abs()
-    } else {
-        f64::INFINITY
-    };
-    let others = markers
-        .markers
-        .iter()
-        .filter(|m| opts.markers && Some(m.id) != skip)
-        .map(|m| m.frame);
-    for t in opts.targets.iter().copied().chain(others) {
-        let d = (t as f64 - frame).abs();
-        if d <= threshold && d < dist {
-            best = t as f64;
-            dist = d;
-            snapped = true;
-        }
-    }
-    (best, snapped)
+    snap: &Snap,
+    targets: &SnapTargets,
+    held: &Modifiers,
+) -> Snapped {
+    snap.snap(frame, &FixedMeter::NONE, targets, 1.0 / axis.scale, held)
 }
 
 /// One slice of the region: its frames, and the slice marker that starts it (`None` for
@@ -935,39 +908,45 @@ mod tests {
     fn snapping_prefers_the_nearest_target() {
         let m = set();
         let axis = Axis::new(0.0, 1000.0, 1000.0);
-        let opts = WaveformSnap {
-            grid: Some(64.0),
-            targets: vec![395],
-            ..Default::default()
+        let snap = Snap {
+            grid: Some(Grid::Every(64.0)),
+            ..WAVEFORM_SNAP
         };
-        // Near slice 5 at 400 and target 395: 397 is nearer 395... and grid 384 is out of reach.
-        assert_eq!(
-            m.snap_drag(MarkerId(6), 397.0, &axis, &opts, 1000),
-            (395, true)
-        );
+        let mut host = SnapTargets::new();
+        host.push(395.0);
+        let mut targets = SnapTargets::new();
+        let none = Modifiers::NONE;
+        let drag = |id: u64, frame: f64, snap: &Snap, axis: &Axis, targets: &mut SnapTargets| {
+            m.snap_targets_into(Some(MarkerId(id)), &host, targets);
+            let s = snap_frame(frame, axis, snap, targets, &none);
+            (m.snap_drag(MarkerId(id), s, 1000), s.snapped())
+        };
+        // Near slice 5 at 400 and target 395: 397 is nearer 395, and grid 384 is out of reach.
+        assert_eq!(drag(6, 397.0, &snap, &axis, &mut targets), (395, true));
         // A marker never snaps to itself.
-        assert_eq!(
-            m.snap_drag(MarkerId(5), 402.0, &axis, &opts, 1000),
-            (402, false)
-        );
+        assert_eq!(drag(5, 402.0, &snap, &axis, &mut targets), (402, false));
         // Grid within reach.
+        assert_eq!(drag(5, 515.0, &snap, &axis, &mut targets), (512, true));
         assert_eq!(
-            m.snap_drag(MarkerId(5), 515.0, &axis, &opts, 1000),
-            (512, true)
-        );
-        let off = WaveformSnap {
-            enabled: false,
-            ..opts
-        };
-        assert_eq!(
-            m.snap_drag(MarkerId(5), 397.0, &axis, &off, 1000),
+            drag(5, 397.0, &Snap::OFF, &axis, &mut targets),
             (397, false)
         );
-        // Zoomed out, the same pixel threshold reaches further in frames.
+        // Zoomed out, the same pixel radius reaches further in frames.
         let wide = Axis::new(0.0, 10_000.0, 100.0);
         assert_eq!(
-            m.snap_drag(MarkerId(5), 650.0, &wide, &WaveformSnap::default(), 1000),
+            drag(5, 650.0, &WAVEFORM_SNAP, &wide, &mut targets),
             (600, true)
+        );
+        // The bypass frees the drag.
+        let shift = Modifiers {
+            shift: true,
+            ..Modifiers::NONE
+        };
+        m.snap_targets_into(Some(MarkerId(5)), &host, &mut targets);
+        let s = snap_frame(515.0, &axis, &snap, &targets, &shift);
+        assert_eq!(
+            (m.snap_drag(MarkerId(5), s, 1000), s.to),
+            (515, SnapSource::Bypassed)
         );
     }
 

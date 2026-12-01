@@ -48,7 +48,11 @@ impl Host {
         };
         match self {
             Self::Grid(grid) => {
-                grid.select(CellPos { row, col: step % 6 }, false, false, cx);
+                grid.select(
+                    CellPos { row, col: step % 6 },
+                    guiraffe_geometry::select::SelectMode::Replace,
+                    cx,
+                );
                 grid.scroll_to_row(row, cx);
             }
             Self::Code(code) => {

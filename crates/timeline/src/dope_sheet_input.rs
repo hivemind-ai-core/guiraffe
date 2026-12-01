@@ -2,91 +2,41 @@
 //! which key runs which command. Pure data, so hosts can rebind or switch off single keys.
 
 use gpui_kit::{Modifiers, SharedString};
+use guiraffe_core::ModifiersExt;
+use guiraffe_geometry::{Modifier, select::SelectModifiers};
 
-/// A modifier that selects a pointer gesture.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum GestureModifier {
-    /// The gesture is off.
-    #[default]
-    Off,
-    Shift,
-    Alt,
-    Control,
-    /// Command on macOS, the Windows or Super key elsewhere.
-    Platform,
-    /// Control or Platform.
-    Command,
-}
-
-impl GestureModifier {
-    /// Whether `modifiers` hold this modifier (`Off` never is).
-    pub fn held(self, modifiers: &Modifiers) -> bool {
-        match self {
-            Self::Off => false,
-            Self::Shift => modifiers.shift,
-            Self::Alt => modifiers.alt,
-            Self::Control => modifiers.control,
-            Self::Platform => modifiers.platform,
-            Self::Command => modifiers.control || modifiers.platform,
-        }
-    }
-}
-
-/// Which modifier starts which pointer gesture on a key or segment. When two gestures share
-/// a modifier, the earlier field wins: duplicate, then value, then bend.
+/// Which modifier changes the selection and which starts which pointer gesture on a key
+/// or segment. A gesture is `None` when off. When two drag gestures share a modifier, the
+/// earlier field wins: duplicate, then value, then bend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DopeModifiers {
-    /// Click toggles a key in the selection; a box adds to it (Control or Platform by
-    /// default).
-    pub toggle_select: GestureModifier,
-    /// Click extends the selection from the anchor key (the last plain or toggle click) to
-    /// the clicked key: every key in that time range on the rows between them; a box adds
-    /// to the selection (Shift by default). When both are held, toggle wins.
-    pub extend_select: GestureModifier,
+    /// Click and box selection: toggle (Cmd or Ctrl by default) flips a key and makes a box
+    /// add; range (Shift) selects every key in the time range from the anchor key (the
+    /// last plain or toggle click) to the clicked key on the rows between them; both add
+    /// that range. Box add (Shift) adds the box to the selection.
+    pub select: SelectModifiers,
     /// Drag the selected keys and drop copies, leaving the originals. Off by default.
-    pub duplicate_drag: GestureModifier,
+    pub duplicate_drag: Option<Modifier>,
     /// Drag a value key vertically to change its value (Alt by default).
-    pub value_drag: GestureModifier,
+    pub value_drag: Option<Modifier>,
     /// Drag inside a value segment to bend it (Control or Platform by default).
-    pub bend_drag: GestureModifier,
+    pub bend_drag: Option<Modifier>,
 }
 
 impl Default for DopeModifiers {
     fn default() -> Self {
         Self {
-            toggle_select: GestureModifier::Command,
-            extend_select: GestureModifier::Shift,
-            duplicate_drag: GestureModifier::Off,
-            value_drag: GestureModifier::Alt,
-            bend_drag: GestureModifier::Command,
+            select: SelectModifiers::default(),
+            duplicate_drag: None,
+            value_drag: Some(Modifier::Alt),
+            bend_drag: Some(Modifier::Command),
         }
     }
 }
 
-/// How a click on a key changes the selection.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum SelectMode {
-    /// Select only the clicked key (a drag from an already selected key keeps the rest).
-    #[default]
-    Replace,
-    /// Toggle the clicked key in the selection.
-    Toggle,
-    /// Select every key from the anchor to the clicked key (see
-    /// [`DopeModifiers::extend_select`]).
-    Extend,
-}
-
-impl DopeModifiers {
-    /// The selection mode `modifiers` choose for a click.
-    pub fn select_mode(&self, modifiers: &Modifiers) -> SelectMode {
-        if self.toggle_select.held(modifiers) {
-            SelectMode::Toggle
-        } else if self.extend_select.held(modifiers) {
-            SelectMode::Extend
-        } else {
-            SelectMode::Replace
-        }
-    }
+/// Whether `modifier` is set and held.
+pub(crate) fn held(modifier: Option<Modifier>, modifiers: &Modifiers) -> bool {
+    modifier.is_some_and(|m| m.held(&modifiers.to_modifiers()))
 }
 
 /// A built-in keyboard command.
@@ -332,13 +282,19 @@ mod tests {
     #[test]
     fn gesture_modifiers_resolve_and_off_never_holds() {
         let alt = mods(false, true, false, false);
-        assert!(GestureModifier::Alt.held(&alt));
-        assert!(!GestureModifier::Off.held(&alt));
-        assert!(!GestureModifier::Shift.held(&alt));
-        assert!(GestureModifier::Command.held(&mods(false, false, false, true)));
-        assert!(!GestureModifier::Control.held(&mods(false, false, false, true)));
+        assert!(held(Some(Modifier::Alt), &alt));
+        assert!(!held(None, &alt));
+        assert!(held(
+            Some(Modifier::Command),
+            &mods(false, false, false, true)
+        ));
         let d = DopeModifiers::default();
-        assert_eq!(d.duplicate_drag, GestureModifier::Off);
-        assert_eq!(d.value_drag, GestureModifier::Alt);
+        assert_eq!(d.duplicate_drag, None);
+        assert_eq!(d.value_drag, Some(Modifier::Alt));
+        assert_eq!(
+            d.select
+                .click_mode(&mods(true, false, false, false).to_modifiers()),
+            guiraffe_geometry::select::SelectMode::Range
+        );
     }
 }

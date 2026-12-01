@@ -120,13 +120,16 @@ impl DopeModel {
             }
         }
     }
-    /// Replace the selection with every key from `anchor` to `to` (`(channel, time)`): the
-    /// keys in that time range on the display rows between theirs. A channel without a
-    /// shown row selects just `to`.
-    pub fn extend_select(&mut self, anchor: (usize, f64), to: (usize, f64)) {
+    /// Select every key from `anchor` to `to` (`(channel, time)`): the keys in that time
+    /// range on the display rows between theirs, replacing the selection unless `add`. A
+    /// channel without a shown row selects just `to`.
+    pub fn extend_select(&mut self, anchor: (usize, f64), to: (usize, f64), add: bool) {
         let row = |c: usize| self.rows.iter().position(|r| r.channel == c);
         match (row(anchor.0), row(to.0)) {
-            (Some(a), Some(b)) => self.box_select(a.min(b)..=a.max(b), anchor.1, to.1, false),
+            (Some(a), Some(b)) => self.box_select(a.min(b)..=a.max(b), anchor.1, to.1, add),
+            _ if add => {
+                self.selected.insert((to.0, to.1.to_bits()));
+            }
             _ => self.select(to.0, to.1, false),
         }
     }
@@ -403,7 +406,7 @@ mod tests {
             Channel::new("c", vec![1., 2.]),
         ]);
         m.select(0, 3., false);
-        m.extend_select((2, 2.), (0, 1.));
+        m.extend_select((2, 2.), (0, 1.), false);
         let bits = |c: usize, t: f64| (c, f64::to_bits(t));
         let want: BTreeSet<_> = [
             bits(0, 1.),
@@ -415,8 +418,16 @@ mod tests {
         .into_iter()
         .collect();
         assert_eq!(m.selected, want, "replaces, rows 0..=2, times 1..=2");
-        m.extend_select((0, 2.), (0, 3.));
+        m.extend_select((0, 2.), (0, 3.), false);
         assert_eq!(m.selected, [bits(0, 2.), bits(0, 3.)].into_iter().collect());
+        m.extend_select((1, 0.5), (1, 1.5), true);
+        assert_eq!(
+            m.selected,
+            [bits(0, 2.), bits(0, 3.), bits(1, 0.5), bits(1, 1.5)]
+                .into_iter()
+                .collect(),
+            "range add keeps the rest"
+        );
     }
 
     #[test]
