@@ -88,10 +88,14 @@ impl Window {
     /// root's from: its prepaint scope. With it a view laid out as the root of
     /// a tree of its own — an overlay laid out at an element's bounds — can be
     /// built again on its own like any nested view (modified for GUIraffe).
+    /// List rows are excluded: a list rebuilds its rows itself, and a row
+    /// with its own rebuild handle would take the splice path and allocate
+    /// on its first edit.
     pub(crate) fn parent_layout_key(&self) -> Option<u64> {
         let stack = &self.fast_layout.key_stack;
         match stack.len() {
             0 => None,
+            1 if crate::fast::layout::is_laying_out_list_row(self) => None,
             1 => Some(mix(self.fast_layout.prepaint_scope, LAYOUT_PREPAINT_SALT)),
             n => Some(stack[n - 2].key),
         }
