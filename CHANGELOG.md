@@ -4,6 +4,19 @@
 
 ### Added
 
+- Live values (#244), `guiraffe_core::live`: `LiveCell<T: LiveValue>` (a small `Copy` value),
+  `LivePulse` (discrete events that latch for at least one frame; `PulseFrame { lit, held, count }`,
+  optional `with_hold`) and `LiveRing<T>` (a single-producer stream). Writes come from any thread,
+  including a real-time audio callback: atomics only, no lock, allocation or syscall. Readers
+  `watch` a source; `LivePublisher::attach(window, cx)` publishes once per display frame, notifying
+  exactly the views that read a dirty source (no host pump, no root notify), and sleeps when idle
+  (idle poll, or `LiveWaker::wake` from non-real-time threads). `LivePublisher::publish(cx)` for
+  tests and manual hosts. Readers in `guiraffe_layout`: `live_view(&cell, paint, cx)` and
+  `pulse_view(&pulse, paint, cx)` (`PaintView`s). Gated by `bench/tests/workstation.rs`.
+- gpui-fast: `Window::observe_frames(f) -> Subscription` (an allocation-free hook at the start of
+  each delivered frame, returning `FrameDemand::{Continue, Idle}`), `Window::request_frames`,
+  `Window::frames_requested`, `Window::run_frame_observers`.
+
 - `guiraffe_layout::Layers` (#225): an underlay, the content and an overlay stacked in the same
   bounds, driven by a `LayersState`. `set_active_layer(slot, window, cx)` picks the layer that takes
   pointer and keyboard input; the others pass it through (they register no hitboxes, occlude
@@ -196,6 +209,12 @@
   `takes_selected_color`); semantic variants keep their colour. Unset, nothing changes.
 
 ### Changed
+
+- gpui-fast (#244): a view placed as a `Decorate` overlay (laid out as the root of its own layout
+  tree in its host's prepaint) is now rebuilt on its own when notified, instead of rendering the
+  host view. `Window::parent_layout_key` returns the prepaint-scope key at the root of a tree, and
+  `splice_layout` accepts a dirty view under a separate layout root that re-lays out unchanged. No
+  API change; overlays such as a playhead over a cached piano roll now cost only their own paint.
 
 - One meter component (#234): `Meter` is removed, with no alias; a single meter is a
   `MeterBank` of one. `Meter::new(options, cx)` becomes `MeterBank::new(1, options, cx)`,

@@ -99,8 +99,8 @@ pub use app_shell::{AppShell, AppShellEvent, AppShellState};
 pub use aspect_ratio::AspectRatio;
 pub use center::Center;
 pub use compose::{
-    Decorate, Decorated, Fused, FusedCell, FusedPainter, FusedPlace, PaintView, Painter, Region,
-    paint_view, region,
+    Decorate, Decorated, Fused, FusedCell, FusedPainter, FusedPlace, LivePainter, PaintView,
+    Painter, PulsePainter, Region, live_view, paint_view, pulse_view, region,
 };
 pub use container::Container;
 pub use divider::{Divider, DividerOrientation, LabelPosition};

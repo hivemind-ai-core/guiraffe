@@ -732,6 +732,33 @@ pub struct DismissEvent;
 
 type FrameCallback = Box<dyn FnOnce(&mut Window, &mut App)>;
 
+/// What a frame observer ([`Window::observe_frames`]) wants after a frame
+/// (modified for GUIraffe).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameDemand {
+    /// Keep delivering frames: the observer runs at the next display frame,
+    /// whether or not anything draws.
+    Continue,
+    /// Nothing to do: the window may sleep until something invalidates it or
+    /// [`Window::request_frames`] is called.
+    Idle,
+}
+
+type FrameObserverFn = Box<dyn FnMut(&mut Window, &mut App) -> FrameDemand>;
+
+/// Persistent frame observers and whether one asked for frames (GUIraffe).
+#[derive(Default)]
+pub(crate) struct FrameObservers {
+    observers: RefCell<Vec<(Rc<Cell<bool>>, FrameObserverFn)>>,
+    requested: Cell<bool>,
+}
+
+impl FrameObservers {
+    pub(crate) fn requested(&self) -> bool {
+        self.requested.get()
+    }
+}
+
 pub(crate) type AnyMouseListener =
     Box<dyn FnMut(&dyn Any, DispatchPhase, &mut Window, &mut App) + 'static>;
 
@@ -1300,6 +1327,7 @@ pub struct Window {
     pub(crate) next_tooltip_id: TooltipId,
     pub(crate) tooltip_bounds: Option<TooltipBounds>,
     pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
+    pub(crate) frame_observers: Rc<FrameObservers>,
     pub(crate) dirty_views: FxHashSet<EntityId>,
     /// Whether the key event being dispatched is an auto-repeat (modified for GUIraffe).
     pub(crate) dispatching_held_key: bool,
@@ -1765,6 +1793,7 @@ impl Window {
         let hovered = Rc::new(Cell::new(platform_window.is_hovered()));
         let needs_present = Rc::new(Cell::new(false));
         let next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>> = Default::default();
+        let frame_observers: Rc<FrameObservers> = Default::default();
         let input_rate_tracker = Rc::new(RefCell::new(InputRateTracker::default()));
 
         platform_window
@@ -1930,6 +1959,7 @@ impl Window {
             let active = active.clone();
             let needs_present = needs_present.clone();
             let next_frame_callbacks = next_frame_callbacks.clone();
+            let frame_observers = frame_observers.clone();
             let input_rate_tracker = input_rate_tracker.clone();
             let mut deferred_force_render = false;
             let mut frame_pacer = FramePacer::default();
@@ -1991,6 +2021,7 @@ impl Window {
                 let has_frame_demand = invalidator.is_dirty()
                     || force_render
                     || has_next_frame_callbacks
+                    || frame_observers.requested()
                     || request_frame_options.require_presentation
                     || needs_present.get()
                     || high_rate_input;
@@ -2048,6 +2079,18 @@ impl Window {
                         },
                     );
                     return;
+                }
+
+                if frame_observers.requested() {
+                    handle
+                        .update(&mut cx, |_, window, cx| window.run_frame_observers(cx))
+                        .with_context(|| {
+                            format!(
+                                "running frame observers for window {:?}",
+                                handle.window_id()
+                            )
+                        })
+                        .log_err();
                 }
 
                 let pending_next_frame_callbacks = next_frame_callbacks.take();
@@ -2109,6 +2152,7 @@ impl Window {
                     .update(&mut cx, |_, window, _| {
                         if window.invalidator.is_dirty()
                             || !window.next_frame_callbacks.borrow().is_empty()
+                            || window.frame_observers.requested()
                         {
                             window.platform_window.schedule_frame();
                         }
@@ -2126,7 +2170,10 @@ impl Window {
                 // after this frame (the window was re-invalidated mid-draw, or
                 // animations scheduled next-frame callbacks), re-arm the frame
                 // source explicitly.
-                if invalidator.is_dirty() || !next_frame_callbacks.borrow().is_empty() {
+                if invalidator.is_dirty()
+                    || !next_frame_callbacks.borrow().is_empty()
+                    || frame_observers.requested()
+                {
                     invalidator.wake_platform();
                 }
                 #[cfg(feature = "profiler")]
@@ -2432,6 +2479,7 @@ impl Window {
             test_frame_observer: None,
             next_frame: Frame::new(DispatchTree::new(cx.keymap.clone(), cx.actions.clone())),
             next_frame_callbacks,
+            frame_observers,
             next_hitbox_id: HitboxId(0),
             next_tooltip_id: TooltipId::default(),
             tooltip_bounds: None,
@@ -2984,6 +3032,66 @@ impl Window {
         // Next-frame callbacks create frame demand without dirtying the
         // window, so the platform's frame source must be woken explicitly.
         self.invalidator.wake_platform();
+    }
+
+    /// Runs `f` at the start of every delivered frame, before the window
+    /// decides whether to draw, so views it notifies draw in that frame
+    /// (modified for GUIraffe). While any observer returns
+    /// [`FrameDemand::Continue`] the window keeps requesting display frames
+    /// without drawing; once all return [`FrameDemand::Idle`] it sleeps until
+    /// it is invalidated or [`Window::request_frames`] is called. Registering
+    /// allocates; delivering a frame to the observers does not. Frames are
+    /// requested on registration. Dropping the subscription removes `f`.
+    pub fn observe_frames(
+        &self,
+        f: impl FnMut(&mut Window, &mut App) -> FrameDemand + 'static,
+    ) -> Subscription {
+        let alive = Rc::new(Cell::new(true));
+        self.frame_observers
+            .observers
+            .borrow_mut()
+            .push((alive.clone(), Box::new(f)));
+        self.request_frames();
+        Subscription::new(move || alive.set(false))
+    }
+
+    /// Asks for frames for the [`Window::observe_frames`] observers, which
+    /// run at the next display frame (GUIraffe).
+    pub fn request_frames(&self) {
+        if !self.frame_observers.requested.replace(true) {
+            self.platform_window.schedule_frame();
+            self.invalidator.wake_platform();
+        }
+    }
+
+    /// Whether the frame observers asked for frames (GUIraffe).
+    pub fn frames_requested(&self) -> bool {
+        self.frame_observers.requested()
+    }
+
+    /// Runs the frame observers once, as a delivered frame does, and records
+    /// whether any wants another frame (GUIraffe). Platform frames call this;
+    /// tests call it to simulate one.
+    pub fn run_frame_observers(&mut self, cx: &mut App) {
+        let observers = self.frame_observers.clone();
+        let mut running = observers.observers.take();
+        let mut demand = false;
+        for (alive, f) in running.iter_mut() {
+            if alive.get() && f(self, cx) == FrameDemand::Continue {
+                demand = true;
+            }
+        }
+        running.retain(|(alive, _)| alive.get());
+        // Observers registered while these ran were pushed onto the (empty)
+        // list in the cell; keep them after the running ones.
+        let mut list = observers.observers.borrow_mut();
+        let added = std::mem::replace(&mut *list, running);
+        if !added.is_empty() {
+            demand = true;
+            list.extend(added);
+        }
+        drop(list);
+        observers.requested.set(demand);
     }
 
     /// Schedule a frame to be drawn on the next animation frame.
@@ -9394,6 +9502,64 @@ mod tests {
             test_window.frame_wake_count() > baseline || callback_ran.get(),
             "a frame request with pending next-frame callbacks must either run them or re-arm the frame source"
         );
+    }
+
+    /// Frame observers (GUIraffe) run on each delivered frame while one asks
+    /// for frames, stop when all are idle, and restart on `request_frames`.
+    #[gpui::test]
+    fn test_frame_observers_run_until_idle(cx: &mut TestAppContext) {
+        use crate::FrameDemand;
+        let window = cx.add_window(|_, _| EmptyView);
+        let test_window = cx.test_window(window.into());
+        let frame = RequestFrameOptions {
+            require_presentation: true,
+            ..RequestFrameOptions::default()
+        };
+        let runs = Rc::new(Cell::new(0));
+        let subscription = window
+            .update(cx, {
+                let runs = runs.clone();
+                move |_, window, _| {
+                    window.observe_frames(move |_, _| {
+                        runs.set(runs.get() + 1);
+                        if runs.get() % 2 == 1 {
+                            FrameDemand::Continue
+                        } else {
+                            FrameDemand::Idle
+                        }
+                    })
+                }
+            })
+            .unwrap();
+        let requested = |cx: &mut TestAppContext| {
+            window
+                .update(cx, |_, window, _| window.frames_requested())
+                .unwrap()
+        };
+        assert!(requested(cx), "registering asks for frames");
+        test_window.simulate_frame_request(frame);
+        assert_eq!(runs.get(), 1);
+        assert!(requested(cx));
+        test_window.simulate_frame_request(frame);
+        assert_eq!(runs.get(), 2);
+        assert!(!requested(cx), "idle");
+        test_window.simulate_frame_request(frame);
+        assert_eq!(runs.get(), 2, "idle observers do not run");
+
+        let baseline = test_window.frame_wake_count();
+        window
+            .update(cx, |_, window, _| window.request_frames())
+            .unwrap();
+        assert!(test_window.frame_wake_count() > baseline, "request_frames wakes");
+        test_window.simulate_frame_request(frame);
+        assert_eq!(runs.get(), 3);
+
+        drop(subscription);
+        window
+            .update(cx, |_, window, _| window.request_frames())
+            .unwrap();
+        test_window.simulate_frame_request(frame);
+        assert_eq!(runs.get(), 3, "a dropped observer does not run");
     }
 
     #[gpui::test]

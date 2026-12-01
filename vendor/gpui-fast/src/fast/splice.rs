@@ -388,6 +388,7 @@ impl Window {
         // The outermost dirty views nested in it are the gaps. Every view
         // around a dirty one is dirty too, so a clean one holds none.
         let mut gaps = Vec::new();
+        let mut detached: SmallVec<[usize; 2]> = SmallVec::new();
         let mut index = previous + 1;
         while index <= previous + record.nested {
             let nested = &records[index];
@@ -399,17 +400,18 @@ impl Window {
                     return None;
                 }
                 // A splice skips the ancestor's prepaint. If that prepaint
-                // places a separate layout root, rebuilding a gap under it
-                // would leave its new measurements outside the layout pass.
-                // Fall back before claiming nodes or building any gaps so
-                // the ancestor can lay out and place that root itself.
+                // places a separate layout root (an overlay laid out at an
+                // element's bounds, modified for GUIraffe), a gap under it
+                // can be rebuilt only if it asks for exactly the layout it
+                // had: new measurements there would fall outside the layout
+                // pass. That is checked once the gap is laid out below.
                 if !self
                     .layout_engine
                     .as_ref()
                     .unwrap()
                     .layout_reaches(layout.root, nested.layout.as_ref().unwrap().root)
                 {
-                    return None;
+                    detached.push(index);
                 }
                 gaps.push(index);
             }
@@ -464,10 +466,17 @@ impl Window {
         let mut unchanged = true;
         let mut same_roots = true;
         for gap in gaps {
+            let is_detached = detached.contains(&gap);
             let (gap, gap_layout) = self.lay_out_gap(gap, cx)?;
             built.push(gap);
             match gap_layout {
                 GapLayout::Unchanged => {}
+                // A detached gap laid out differently needs the ancestor's
+                // prepaint to lay out its root again: build the ancestor.
+                GapLayout::Changed if is_detached => {
+                    same_roots = false;
+                    break;
+                }
                 GapLayout::Changed => unchanged = false,
                 GapLayout::NewRoot => {
                     same_roots = false;
