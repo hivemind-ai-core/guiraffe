@@ -34,15 +34,14 @@ pub mod meter;
 pub mod misc;
 pub mod overflow;
 pub mod paper;
+pub mod progress_rail;
 pub mod ring;
 pub mod segmented;
 pub mod speed_dial;
 pub mod spoiler;
 pub mod step_grid;
 pub mod step_model;
-pub mod stepper;
 mod style;
-pub mod timeline;
 pub mod typography;
 
 pub use avatar_group::{AvatarGroup, Person};
@@ -69,6 +68,10 @@ pub use overflow::{
     OverflowRow, OverflowSplit, OverflowState, OverflowToolbar, ToolbarItem, overflow_split,
 };
 pub use paper::{Card, CardSection, Paper};
+pub use progress_rail::{
+    ActiveLook, ProgressRail, ProgressRailStyle, RailBullet, RailItem, RailState,
+    connector_complete, rail_state,
+};
 pub use ring::{RingProgress, arc_spans};
 pub use segmented::{
     SegmentId, SegmentTarget, SegmentedAction, SegmentedActivation, SegmentedChange,
@@ -81,8 +84,6 @@ pub use step_grid::{
     LevelStyle, RowId, StepCell, StepCellColors, StepGrid, StepGridEvent, StepGridOptions,
     StepPlayheadFeed, StepRow, StepRowHeader,
 };
-pub use stepper::{Step, StepState, Stepper, connector_complete, step_state};
-pub use timeline::{ItemState, Timeline, TimelineItem};
 pub use typography::{Text, Title};
 
 /// Initialize dependencies (theme, motion). Idempotent.

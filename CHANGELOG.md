@@ -34,6 +34,13 @@
   `set_checked`, `set_label`, `set_disabled`, `set_style`, `update_style`. Actions `toggle`
   and `set_value` (bool), event `ToggleEvent`. The `checkbox` and `switch` document kinds
   render the `CHECKBOX` and `SWITCH` presets.
+- One `ProgressRail` for step indicators and activity timelines (#230), styled by
+  `ProgressRailStyle`: public fields `orientation`, `interactive`, `bullet` (`Numbered`,
+  `Dot`), `active_look` (`Ring`, `Filled`), `connector_includes_active`, `focusable`,
+  `bullet_size`, `line_width`, and `const` presets `STEPPER` and `TIMELINE`. Items are
+  `RailItem`s (title, description, colour, custom bullet). The `stepper` and
+  `activity-timeline` document kinds render the two presets.
+
 - One `SegmentedControl` for tab rows, segmented controls and single-select chips (#235),
   styled by `SegmentedStyle`: plain public fields (`look`, `indicator`, `role`, `activation`,
   `orientation`, `overflow`, `size`, `full_width`, `closable`, `focus`, `strip_width`,
@@ -188,6 +195,17 @@
   `Spotlight::new(&state)` is unchanged (inline). `SpotlightState::open`, `open_at` and
   `close_anchored` are unchanged. See
   [docs/guides/spotlight-presentation.md](docs/guides/spotlight-presentation.md).
+- `Stepper` and the components `Timeline` are replaced by `ProgressRail` (#230); see
+  [the migration guide](docs/guides/progress-rail-migration.md). `Stepper::new(steps)` becomes
+  `ProgressRail::new(ProgressRailStyle::STEPPER, items)`, `Timeline::new(items)` becomes
+  `ProgressRail::new(ProgressRailStyle::TIMELINE, items)`; `Step`/`TimelineItem` become
+  `RailItem` (`Step::icon` is `RailItem::bullet`); `on_step_click` becomes `on_item_click`;
+  `Stepper::focusable`, `Timeline::bullet_size` and `line_width` become style fields
+  (`update_style`); `StepState`/`ItemState` become `RailState`, `step_state` becomes
+  `rail_state`, `connector_complete(i, a)` takes `includes_active` (`false` for the old
+  stepper, `true` for the old `line_reached`). Test selectors `gr-step:{i}` and
+  `gr-step-bubble:{i}` are `gr-rail-item:{i}` and `gr-rail-bullet:{i}`.
+
 - `DopeModifiers::add_select` is replaced by `toggle_select` (Ctrl or Cmd by default) and
   `extend_select` (Shift by default) (#215): `add_select: GestureModifier::Command` becomes
   `toggle_select: GestureModifier::Command` (now the default, so the override can go). A

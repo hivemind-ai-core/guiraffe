@@ -1,5 +1,5 @@
 //! API conventions §12 interaction tests for the components-2 controls: Burger, CopyButton, Spoiler,
-//! Stepper, ColorSwatch and Loader. Pointer presses never take focus, Tab reaches them inside a
+//! ProgressRail (stepper preset), ColorSwatch and Loader. Pointer presses never take focus, Tab reaches them inside a
 //! focus scope, Enter/Space activate, AccessKit sees role/label/state, and selection never moves
 //! layout.
 use std::{cell::Cell, rc::Rc};
@@ -12,7 +12,8 @@ use gpui_kit::{
     test::{TestQueryExt, TestWindowExt},
 };
 use guiraffe_components::{
-    Burger, ColorSwatch, CopyButton, Loader, Spoiler, Step, Stepper, SwatchSelected,
+    Burger, ColorSwatch, CopyButton, Loader, ProgressRail, ProgressRailStyle, RailItem, Spoiler,
+    SwatchSelected,
 };
 use guiraffe_core::{ColorName, focus_scope};
 use guiraffe_test::layout::{assert_same_bounds, capture};
@@ -47,9 +48,16 @@ impl Render for Host {
                     .child(div().w(px(300.)).child(self.spoiler.clone()))
                     .child(
                         div().w(px(400.)).child(
-                            Stepper::new([Step::new("One"), Step::new("Two"), Step::new("Three")])
-                                .active(1)
-                                .on_step_click(move |_, _, _, _| steps.set(steps.get() + 1)),
+                            ProgressRail::new(
+                                ProgressRailStyle::STEPPER,
+                                [
+                                    RailItem::new("One"),
+                                    RailItem::new("Two"),
+                                    RailItem::new("Three"),
+                                ],
+                            )
+                            .active(1)
+                            .on_item_click(move |_, _, _, _| steps.set(steps.get() + 1)),
                         ),
                     )
                     .child(
@@ -116,7 +124,7 @@ const SPOILER: &str = "gr-spoiler-toggle:gr-spoiler";
 fn pointer_presses_never_take_focus(cx: &mut TestAppContext) {
     let (vcx, host, input) = setup(cx);
     vcx.update(|window, cx| {
-        for id in [BURGER, COPY, SPOILER, "gr-step:0", "swatch-a"] {
+        for id in [BURGER, COPY, SPOILER, "gr-rail-item:0", "swatch-a"] {
             window.click(id, cx);
             assert!(input.is_focused(window), "{id} click stole focus");
         }
@@ -138,7 +146,7 @@ fn pointer_presses_never_take_focus(cx: &mut TestAppContext) {
 fn tab_reaches_each_control_and_enter_activates_it(cx: &mut TestAppContext) {
     let (vcx, host, _) = setup(cx);
     vcx.update(|window, cx| {
-        for id in [BURGER, COPY, SPOILER, "gr-step:0"] {
+        for id in [BURGER, COPY, SPOILER, "gr-rail-item:0"] {
             window.focus_next(cx);
             window.render_frame(cx);
             assert_eq!(window.find(id).focused(), Some(true), "Tab reaches {id}");
@@ -190,8 +198,8 @@ fn roles_names_and_states_are_exposed(cx: &mut TestAppContext) {
         assert_eq!(spoiler.role(), Some(Role::Button));
         assert_eq!(spoiler.label(), Some("Show more"));
         assert_eq!(spoiler.expanded(), Some(false));
-        assert_eq!(window.find("gr-step:1").selected(), Some(true));
-        assert_eq!(window.find("gr-step:0").selected(), Some(false));
+        assert_eq!(window.find("gr-rail-item:1").selected(), Some(true));
+        assert_eq!(window.find("gr-rail-item:0").selected(), Some(false));
         assert_eq!(window.find("swatch-a").label(), Some("Teal"));
         assert_eq!(
             window.find_by_label("Loading").role(),
