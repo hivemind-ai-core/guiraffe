@@ -36,12 +36,12 @@ use gpui_kit::{
     AnyElement, App, AppContext, BorderStyle, Bounds, ContentMask, Context, CursorStyle,
     DispatchPhase, Element, ElementId, Entity, EntityId, EventEmitter, FocusHandle, Focusable,
     GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement,
-    KeyDownEvent, LayoutId, ModifiersChangedEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Point, Refineable, Role, SharedString, Style, StyleRefinement, Styled,
-    TestSupportExt, WeakEntity, Window, div, outline, prelude::*,
+    KeyDownEvent, LayoutId, ModifiersChangedEvent, MouseMoveEvent, MouseUpEvent, ParentElement,
+    Pixels, Point, Refineable, Role, SharedString, Style, StyleRefinement, Styled, TestSupportExt,
+    WeakEntity, Window, div, outline, prelude::*,
 };
 use guiraffe_core::{
-    GuiraffeTheme, StateKind, Variant,
+    GuiraffeTheme, ModifiersExt, StateKind, Variant,
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Outcome, Source, names,
@@ -776,7 +776,7 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
         let modifiers = {
             let gestures = self.gestures.clone();
             move |e: &ModifiersChangedEvent, window: &mut Window, cx: &mut App| {
-                gestures.modifiers_changed(e.modifiers, window, cx);
+                gestures.modifiers_changed(e.modifiers.to_modifiers(), window, cx);
             }
         };
         // One accessibility node per item, at its bounds.
@@ -1002,13 +1002,6 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
             (style, false) => window.set_cursor_style(style, &hitbox),
         }
 
-        // Press, capture, release, Escape and modifiers: the shared gesture block.
-        let gesture_hit: Option<GestureHit<H>> = self.hit.clone().map(|f| {
-            let hit: GestureHit<H> = Rc::new(move |p: Point<Pixels>, _: &App| f(p));
-            hit
-        });
-        self.gestures.paint(bounds, &hitbox, gesture_hit, window);
-
         let origin = bounds.origin;
         let (state, core, hit, gestures) = (
             self.state.clone(),
@@ -1018,6 +1011,8 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
         );
         let hit_at =
             move |hit: &Option<HitTest<H>>, p: Point<Pixels>| hit.as_ref().and_then(|f| f(p));
+        // Bubble listeners run last-registered first: register the hover listeners before
+        // the gesture's, so they see the gesture's state after the press, move or release.
         {
             let (state, core, hit, gestures, hitbox) = (
                 state.clone(),
@@ -1052,6 +1047,10 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
             });
         }
         // After a release, the item under the pointer is hovered again.
+        let (up_hitbox, up_gestures) = (hitbox.clone(), gestures.clone());
+        let hitbox_for_gesture = hitbox;
+        let hitbox = up_hitbox;
+        let gestures = up_gestures;
         window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
             if phase != DispatchPhase::Bubble || gestures.is_active() {
                 return;
@@ -1066,6 +1065,13 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
             emit(&state, change.map(CanvasEvent::Hover), None, cx);
             recheck_cursor(&core, &gestures, cx);
         });
+        // Press, capture, release, Escape and modifiers: the shared gesture block.
+        let gesture_hit: Option<GestureHit<H>> = self.hit.clone().map(|f| {
+            let hit: GestureHit<H> = Rc::new(move |p: Point<Pixels>, _: &App| f(p));
+            hit
+        });
+        self.gestures
+            .paint(bounds, &hitbox_for_gesture, gesture_hit, window);
     }
 }
 

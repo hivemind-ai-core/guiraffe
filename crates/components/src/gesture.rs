@@ -1,8 +1,8 @@
 //! The gesture block: one pointer state machine for every custom-drawn surface.
 //!
 //! Press, click versus drag by a threshold ([`DRAG_THRESHOLD`] by default), click counts
-//! (double-click), modifiers captured at the press and read live during a drag (bypass
-//! keys), and cancel (Escape or the host). Two layers:
+//! (double-click), modifiers ([`Modifiers`], GPUI-free) captured at the press and read live
+//! during a drag (bypass keys), and cancel (Escape or the host). Two layers:
 //!
 //! - [`Gesture`] (pure): pointer inputs in, [`GestureStep`]s out. No GPUI types beyond plain
 //!   values, so it is unit-tested on its own and an app can drive it from any input.
@@ -21,7 +21,8 @@ mod attach;
 
 pub use attach::{GestureExt, GestureHit, Gestures, Wheel};
 
-use gpui_kit::{Modifiers, MouseButton, Pixels, Point};
+use gpui_kit::{MouseButton, Pixels, Point};
+pub use guiraffe_core::{Modifier, Modifiers};
 
 /// The default distance (in pixels) a press must travel before it is a drag.
 pub const DRAG_THRESHOLD: f32 = 4.;

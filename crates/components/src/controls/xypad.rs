@@ -10,15 +10,15 @@
 //! every event carries the input's [`Source`].
 
 use super::{Identified, Identity, action, build, enabled, mount, route};
+use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::mapping::{ValueMap, ValueMapping};
-use crate::gesture::{GestureExt, GestureStep, Gestures};
 use crate::style::{hsla, surfaces};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     App, AppContext, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable,
-    Hsla, InteractiveElement, IntoElement, KeyDownEvent, Modifiers, MouseButton, ParentElement,
-    Pixels, Point, Render, Role, SharedString, StatefulInteractiveElement, Styled, WeakEntity,
-    Window, canvas, div, point, px,
+    Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Point,
+    Render, Role, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, canvas,
+    div, point, px,
 };
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
@@ -1147,7 +1147,14 @@ fn pad_step(
     cx: &mut App,
 ) {
     match step {
-        GestureStep::Press(p) => pad_down(this, at(p.position), p.click_count, &p.modifiers, window, cx),
+        GestureStep::Press(p) => pad_down(
+            this,
+            at(p.position),
+            p.click_count,
+            &p.modifiers,
+            window,
+            cx,
+        ),
         GestureStep::Begin(d) | GestureStep::Update(d) => {
             pad_move(this, at(d.position), &d.modifiers, cx)
         }

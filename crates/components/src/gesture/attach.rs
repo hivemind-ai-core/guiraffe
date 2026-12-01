@@ -5,12 +5,13 @@ use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::{
     App, Bounds, DispatchPhase, FocusHandle, Hitbox, HitboxBehavior, InteractiveElement,
-    IntoElement, KeyDownEvent, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, ScrollDelta, ScrollEvent,
-    Styled, Window, canvas,
+    IntoElement, KeyDownEvent, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, Point, ScrollDelta, ScrollEvent, Styled, Window, canvas,
 };
 
-use super::{DRAG_THRESHOLD, Drag, Gesture, GestureStep};
+use guiraffe_core::ModifiersExt;
+
+use super::{DRAG_THRESHOLD, Drag, Gesture, GestureStep, Modifiers};
 
 /// A wheel turn over the element, in element-local coordinates.
 #[derive(Debug, Clone, Copy)]
@@ -217,7 +218,7 @@ impl<H: Clone + 'static> Gestures<H> {
                     item,
                     e.button,
                     p,
-                    e.modifiers,
+                    e.modifiers.to_modifiers(),
                     e.click_count,
                 );
                 if let Some(focus) = focus {
@@ -239,7 +240,7 @@ impl<H: Clone + 'static> Gestures<H> {
                     this.inner
                         .borrow_mut()
                         .machine
-                        .move_to(e.position - origin, e.modifiers)
+                        .move_to(e.position - origin, e.modifiers.to_modifiers())
                 };
                 this.deliver(step, window, cx);
             });
@@ -253,7 +254,7 @@ impl<H: Clone + 'static> Gestures<H> {
                 let step = this.inner.borrow_mut().machine.release(
                     e.button,
                     e.position - origin,
-                    e.modifiers,
+                    e.modifiers.to_modifiers(),
                 );
                 this.deliver(step, window, cx);
             });
@@ -269,7 +270,7 @@ impl<H: Clone + 'static> Gestures<H> {
                     let wheel = Wheel {
                         position: e.position - origin,
                         delta: e.delta,
-                        modifiers: e.modifiers,
+                        modifiers: e.modifiers.to_modifiers(),
                     };
                     f(&wheel, window, cx);
                 }
@@ -297,7 +298,7 @@ pub trait GestureExt: InteractiveElement + ParentElement + Sized {
             }
         })
         .on_modifiers_changed(move |e: &ModifiersChangedEvent, window, cx| {
-            mods.modifiers_changed(e.modifiers, window, cx);
+            mods.modifiers_changed(e.modifiers.to_modifiers(), window, cx);
         })
         .child(
             canvas(
