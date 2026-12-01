@@ -6,6 +6,10 @@
 //! [`AxisLock::dominant`] picks the lock for a temporary modifier (Shift in most editors).
 #![forbid(unsafe_code)]
 
+mod modifiers;
+
+pub use modifiers::{Modifier, Modifiers};
+
 pub mod world;
 
 pub use world::{PxRect, ViewTransform, WorldPoint, WorldRect};
