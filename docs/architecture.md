@@ -38,11 +38,12 @@ so states keep their contrast across schemes.
 - Parsing, sorting, layout of large graphs and recalculation run off the UI thread and cancel when
   superseded.
 
-## Two backends
+## One backend
 
-`gpui-fast` retains layout and paint for unchanged subtrees and is recommended for apps. Upstream
-GPUI is the default inside this workspace so that both stay tested: a default feature would be
-unified into every crate. On upstream, notifying a child also re-renders its ancestors.
+GUIraffe always runs on its own GPUI, the vendored `gpui-fast` (enabled through the workspace
+`gpui-kit` dependency; there is no feature to choose a backend). It retains layout and paint for
+unchanged subtrees, so a notified view re-renders on its own, without its ancestors. Upstream GPUI
+is no longer tracked or tested.
 
 ## Vendored patches
 

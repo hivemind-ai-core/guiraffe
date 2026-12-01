@@ -9,7 +9,6 @@ guiraffe-devtools = { path = "../devtools", optional = true, features = ["devtoo
 
 [features]
 devtools = ["dep:guiraffe-devtools"]
-gpui-fast = ["gpui-kit/gpui-fast", "guiraffe-devtools?/gpui-fast"]
 ```
 
 Call `guiraffe_devtools::init(cx)`, create one `Devtools::new(cx)` per window, then mount

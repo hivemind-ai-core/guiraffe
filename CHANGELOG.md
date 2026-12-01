@@ -165,6 +165,13 @@
 
 ### Changed
 
+- **One backend: GUIraffe always uses its own GPUI (gpui-fast).** The `gpui-fast` feature is
+  removed from every crate, and the workspace's `gpui-kit` dependency enables gpui-kit's
+  `gpui-fast` feature itself. Upstream GPUI is no longer supported or tested: the gate and CI run
+  one test pass, and screenshot goldens live directly in `tests/snapshots/` (no `upstream/` or
+  `gpui-fast/` directory; `SnapshotConfig::new` no longer adds one). Apps drop `gpui-fast` from
+  the features of their GUIraffe dependencies (a GUIraffe crate no longer has that feature).
+
 - `DopeModifiers::add_select` is replaced by `toggle_select` (Ctrl or Cmd by default) and
   `extend_select` (Shift by default) (#215): `add_select: GestureModifier::Command` becomes
   `toggle_select: GestureModifier::Command` (now the default, so the override can go). A

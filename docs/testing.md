@@ -3,17 +3,17 @@
 ## The gate
 
 ```sh
-scripts/gate.sh            # tests on both backends, doctests, clippy, formatting
+scripts/gate.sh            # tests, doctests, clippy, formatting
 scripts/gate.sh --regen    # regenerate screenshot goldens first, then look at each changed image
 ```
 
-It needs about 100 GB of disk for both backends and takes 10 to 25 minutes on a 16-thread machine.
+It needs about 50 GB of disk and takes 5 to 15 minutes on a 16-thread machine.
 
 | Kind | What it protects |
 |---|---|
 | Model and property tests | Edits, undo, sorting, layout and indexing against simple reference models |
 | Interaction tests | Pointer, keyboard, focus and accessibility roles in a headless window |
-| Screenshot goldens | Appearance in light and dark on both backends |
+| Screenshot goldens | Appearance in light and dark |
 | Integration app | The [gallery](../examples/gallery): real shell, router, store, overlays and devtools together |
 | Render counters | That a change re-renders only what it should |
 | Allocation gates | Warm paths, judged by allocation counts that machine load can't distort |
@@ -39,7 +39,7 @@ environment and commands are read from ci.yml.
 
 ```sh
 scripts/ci-local.sh --all              # every job: the gate for a push
-scripts/ci-local.sh                    # checks and gpui-fast only: formatting, clippy and tests
+scripts/ci-local.sh                    # checks only: formatting, clippy and tests
 scripts/ci-local.sh --regen-lavapipe   # rewrite the lavapipe overrides, then check again
 ```
 
@@ -80,8 +80,8 @@ from the [known performance issues](../KNOWN_ISSUES.md#performance).
 ## Leaks
 
 ```sh
-CARGO_TARGET_DIR=target/gate-up cargo build --release -p guiraffe-bench --example soak
-scripts/leak-check.py --soak target/gate-up/release/examples/soak --out target/leak
+CARGO_TARGET_DIR=target/gate cargo build --release -p guiraffe-bench --example soak
+scripts/leak-check.py --soak target/gate/release/examples/soak --out target/leak
 ```
 
 This needs Valgrind and takes about five minutes. It runs every soak scenario short and four times

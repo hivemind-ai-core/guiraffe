@@ -32,9 +32,9 @@ For cross-view connections, create `TraceHandle::new(&[left, right], traces, cx)
 
 Examples:
 
-- `cargo run -p guiraffe-code --example stress --features gpui-fast -- --million`: million-line viewer plus a second linked viewer. Omit `--million` for a small highlighted source; add `--dark` for dark mode.
-- `cargo run -p guiraffe-code --example markdown --features gpui-fast`: the shared viewer inside Markdown.
-- `cargo run -p guiraffe-code --example scroll_bench --features gpui-fast`: 100 measured headless draw iterations over a million distinct lines, after warmup; prints JSON.
+- `cargo run -p guiraffe-code --example stress -- --million`: million-line viewer plus a second linked viewer. Omit `--million` for a small highlighted source; add `--dark` for dark mode.
+- `cargo run -p guiraffe-code --example markdown`: the shared viewer inside Markdown.
+- `cargo run -p guiraffe-code --example scroll_bench`: 100 measured headless draw iterations over a million distinct lines, after warmup; prints JSON.
 
 The bench harness registers `code-scroll-1m` (indexed viewport traversal) and `code-snapshot-arc-clone` (1,024 Arc clone/drop pairs; no worker or publication path). These model suites do not measure desktop frame rate. The native headless example measures draw work, not input latency, display presentation, or a release-mode 120 fps guarantee.
 

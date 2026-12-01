@@ -51,11 +51,9 @@ fields. Some rules from [API conventions](../contributing/api-conventions.md) §
 - `Store::select` does the comparison for you. A selection notifies its view only when the
   selected value differs from last time.
 
-**Two backends.** On upstream GPUI, notifying a view also re-renders its ancestors and their
-uncached children. With GPUI Fast (`--features gpui-fast`), GPUI records what each view read
-and reuses everything else. GUIraffe's render-isolation test measured an animating leaf
-re-rendering its parent and siblings 12 times over 12 frames on upstream, and 0 times on
-GPUI Fast. Apps and templates default to GPUI Fast. Library crates work on both.
+**Render isolation.** GUIraffe's GPUI (GPUI Fast) records what each view read and reuses
+everything else: notifying a view re-renders that view alone. GUIraffe's render-isolation test
+measures an animating leaf re-rendering its parent and siblings 0 times over 12 frames.
 
 **Virtualise anything long.** A React app reaches for `react-window` once a list gets big.
 GUIraffe's collection widgets are virtualised from the start. `DataGrid` builds only the visible rows

@@ -89,12 +89,10 @@ A Component never hides an `Entity` inside itself. When something needs state, i
 On upstream, notifying a child re-renders its ancestors and their uncached children. `AnyView::cached` only helps for
 views with a definite size. gpui-fast records what each view read and reuses everything else.
 
-**Backend policy:**
-- Library crates stay backend-neutral. Each one exposes a `gpui-fast` feature that forwards `gpui-kit/gpui-fast`.
-- **Apps, templates and the gallery enable gpui-fast by default.**
-- CI runs the whole workspace on both backends. As of 2026-11-16 all 176 tests pass on gpui-fast.
+**Backend policy:** GUIraffe has one backend, its own GPUI (gpui-fast), enabled by the workspace
+`gpui-kit` dependency. Crates have no backend feature and no `gpui_kit::GPUI_FAST` branches.
 
-These rules make the most of both backends:
+These rules make the most of it:
 
 1. **Granular views.** State that changes often (hover, an animating value, a streaming message,
    the toast list, the flow viewport) lives in a *small* entity whose view renders only what depends on it.
