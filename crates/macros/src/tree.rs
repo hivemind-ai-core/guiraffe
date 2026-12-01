@@ -589,7 +589,7 @@ impl Parse for Node {
     }
 }
 
-/// A protocol control entity (`SliderControl`, `CheckboxControl`, …) with one binding lowers
+/// A protocol control entity (`SliderControl`, `ToggleControl`, …) with one binding lowers
 /// to `bound_control`: built once, host writes through its non-emitting setter, edits from its
 /// typed event. Everything else in the body configures its builder.
 fn control_binding(

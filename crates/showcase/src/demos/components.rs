@@ -120,7 +120,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "Panel controls",
             summary: "Workstation panels on the bus: grid resolution cycle, icon and latched buttons, M / S / R toggle chips, a vertical fader, meters that fill their container.",
-            covers: &["ToggleChipControl", "CycleControl"],
+            covers: &["ToggleControl", "CycleControl"],
             demo: panel_controls,
         },
         Entry {
@@ -708,11 +708,20 @@ impl gpui_kit::Render for PanelDemo {
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
     use gpui_kit::component::IconName;
     use guiraffe_components::controls::{
-        ButtonControl, ButtonVariant, CycleControl, CycleOption, SliderControl, ToggleChipControl,
+        ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, SliderControl,
+        ToggleControl, ToggleStyle,
     };
     let button = |b: guiraffe_components::controls::ButtonBuilder,
                   window: &mut Window,
                   cx: &mut App| { AnyView::from(b.small().build(window, cx)) };
+    let latched = |b: guiraffe_components::controls::ToggleBuilder,
+                   window: &mut Window,
+                   cx: &mut App| { AnyView::from(b.build(window, cx)) };
+    let record = ToggleStyle {
+        on_variant: ButtonVariant::Danger,
+        size: Some(ControlSize::Small),
+        ..ToggleStyle::LATCHED
+    };
     let transport = vec![
         CycleControl::new()
             .options(
@@ -735,19 +744,13 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
             window,
             cx,
         ),
-        button(
-            ButtonControl::new()
-                .label("Rec")
-                .variant(ButtonVariant::Danger)
-                .toggled(true),
+        latched(
+            ToggleControl::new(record).label("Rec").checked(true),
             window,
             cx,
         ),
-        button(
-            ButtonControl::new()
-                .label("Arm")
-                .variant(ButtonVariant::Danger)
-                .toggled(false),
+        latched(
+            ToggleControl::new(record).label("Arm").checked(false),
             window,
             cx,
         ),
@@ -769,13 +772,15 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
     ]
     .into_iter()
     .map(|(label, tooltip, on, variant)| {
-        ToggleChipControl::new()
-            .label(label)
-            .tooltip(tooltip)
-            .checked(on)
-            .variant(variant)
-            .build(window, cx)
-            .into()
+        ToggleControl::new(ToggleStyle {
+            on_variant: variant,
+            ..ToggleStyle::CHIP
+        })
+        .label(label)
+        .tooltip(tooltip)
+        .checked(on)
+        .build(window, cx)
+        .into()
     })
     .collect();
     let fader = SliderControl::new()

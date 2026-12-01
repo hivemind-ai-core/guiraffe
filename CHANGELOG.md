@@ -13,6 +13,14 @@
   clips' starts on the tracks between them (`TracksModel::clip_range`), or keys in the time
   range on the rows between (`DopeModel::extend_select`). `DopeSheet::set_offset` scrolls the
   rows for host pans.
+- One `ToggleControl` for checkboxes, switches, toggle chips and latched buttons (#228),
+  styled by `ToggleStyle`: plain public fields (`look`: `ToggleLook::{Checkbox, Switch,
+  Button}`, `off_variant`, `on_variant`, `size`, `compact`) and `const` presets `CHECKBOX`,
+  `SWITCH`, `CHIP` and `LATCHED`. Builder `ToggleControl::new(style)` with `label`, `icon`,
+  `tooltip`, `checked`, `disabled`, `path`, `element_id`, `style`; host setters
+  `set_checked`, `set_label`, `set_disabled`, `set_style`, `update_style`. Actions `toggle`
+  and `set_value` (bool), event `ToggleEvent`. The `checkbox` and `switch` document kinds
+  render the `CHECKBOX` and `SWITCH` presets.
 - One `SegmentedControl` for tab rows, segmented controls and single-select chips (#235),
   styled by `SegmentedStyle`: plain public fields (`look`, `indicator`, `role`, `activation`,
   `orientation`, `overflow`, `size`, `full_width`, `closable`, `focus`, `strip_width`,
@@ -158,6 +166,18 @@
   Shift-click in `TracksView` and `DopeSheet` now extends a range instead of toggling.
   `DopeSheet::press_with(row, x, add: bool, cx)` takes a `SelectMode` (`Replace`, `Toggle`,
   `Extend`): `false` becomes `SelectMode::Replace`, `true` becomes `SelectMode::Toggle`.
+
+- `CheckboxControl`, `SwitchControl`, `ToggleChipControl` and the latched `ButtonControl`
+  (`ButtonBuilder::toggled`) are replaced by one `ToggleControl` (#228); there are no
+  deprecated aliases. `ButtonControl` is a plain push button: `toggled`, `set_toggled`,
+  `ButtonAction::Toggle` and its `ToggleEvent` are gone. Old to new:
+  `CheckboxControl::new()` → `ToggleControl::new(ToggleStyle::CHECKBOX)`,
+  `SwitchControl::new()` → `ToggleControl::new(ToggleStyle::SWITCH)`,
+  `ToggleChipControl::new().variant(v)` → `ToggleControl::new(ToggleStyle { on_variant: v,
+  ..ToggleStyle::CHIP })`, `ButtonControl::new().variant(v).small().toggled(on)` →
+  `ToggleControl::new(ToggleStyle { on_variant: v, size: Some(ControlSize::Small),
+  ..ToggleStyle::LATCHED }).checked(on)`, `set_toggled(on)` → `set_checked(on)`,
+  `toggled()` → `checked()`. Every call: [docs/guides/toggle-control-migration.md](docs/guides/toggle-control-migration.md).
 
 - `Tabs`, `TabsControl` and the index-based `SegmentedControl` API are replaced by the one
   `SegmentedControl` (#235); there are no deprecated aliases. `ChipGroup` is multi-select

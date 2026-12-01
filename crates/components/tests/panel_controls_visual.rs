@@ -10,7 +10,8 @@ use gpui_kit::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_components::controls::{
-    ButtonControl, ButtonVariant, CycleControl, CycleOption, SliderControl, ToggleChipControl,
+    ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, SliderControl,
+    ToggleControl, ToggleStyle,
 };
 use guiraffe_components::{Level, Meter, MeterBank, MeterOptions};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
@@ -73,20 +74,24 @@ fn render(scheme: Scheme) -> image::RgbaImage {
                 .small()
                 .build(window, cx)
                 .into(),
-            ButtonControl::new()
-                .label("Rec")
-                .variant(ButtonVariant::Danger)
-                .small()
-                .toggled(true)
-                .build(window, cx)
-                .into(),
-            ButtonControl::new()
-                .label("Arm")
-                .variant(ButtonVariant::Danger)
-                .small()
-                .toggled(false)
-                .build(window, cx)
-                .into(),
+            ToggleControl::new(ToggleStyle {
+                on_variant: ButtonVariant::Danger,
+                size: Some(ControlSize::Small),
+                ..ToggleStyle::LATCHED
+            })
+            .label("Rec")
+            .checked(true)
+            .build(window, cx)
+            .into(),
+            ToggleControl::new(ToggleStyle {
+                on_variant: ButtonVariant::Danger,
+                size: Some(ControlSize::Small),
+                ..ToggleStyle::LATCHED
+            })
+            .label("Arm")
+            .checked(false)
+            .build(window, cx)
+            .into(),
             ButtonControl::new()
                 .icon(IconName::Undo)
                 .tooltip("Undo")
@@ -101,12 +106,14 @@ fn render(scheme: Scheme) -> image::RgbaImage {
         ]
         .into_iter()
         .map(|(label, on, variant)| {
-            ToggleChipControl::new()
-                .label(label)
-                .checked(on)
-                .variant(variant)
-                .build(window, cx)
-                .into()
+            ToggleControl::new(ToggleStyle {
+                on_variant: variant,
+                ..ToggleStyle::CHIP
+            })
+            .label(label)
+            .checked(on)
+            .build(window, cx)
+            .into()
         })
         .collect();
         chips.push(

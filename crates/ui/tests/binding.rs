@@ -467,8 +467,9 @@ impl Render for PrefsPage {
         ui! {
             div {
                 store(store) {
-                    guiraffe_components::controls::SwitchControl {
+                    guiraffe_components::controls::ToggleControl {
                         checked <=> dark
+                        .style(guiraffe_components::controls::ToggleStyle::SWITCH)
                         .path("prefs/dark")
                         .label("Dark")
                     }

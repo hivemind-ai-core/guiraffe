@@ -15,6 +15,7 @@ use gpui_kit::{
     AnyWindowHandle, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Role,
     SharedString, Styled, Subscription, Window, div, px,
 };
+use guiraffe_components::controls::{ToggleLook, ToggleStyle};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use std::{
     cell::{Cell, RefCell},
@@ -77,8 +78,9 @@ impl ControlCache {
 #[derive(Clone, Copy)]
 enum Kind {
     Text,
-    Checkbox,
-    Switch,
+    /// The `checkbox` and `switch` kinds: [`ToggleStyle::CHECKBOX`] and
+    /// [`ToggleStyle::SWITCH`]. No document kind draws the button look.
+    Toggle(ToggleStyle),
     Select,
 }
 
@@ -341,7 +343,10 @@ impl Render for Control {
         let change = state.change.clone();
         let disabled = props.disabled;
         let element = match state.kind {
-            Kind::Checkbox => {
+            Kind::Toggle(ToggleStyle {
+                look: ToggleLook::Checkbox,
+                ..
+            }) => {
                 let mut checkbox = Checkbox::new(state.id.clone())
                     .label(props.label)
                     .checked(props.value.as_bool().unwrap_or(false))
@@ -372,7 +377,7 @@ impl Render for Control {
                 }
                 checkbox.into_any_element()
             }
-            Kind::Switch => {
+            Kind::Toggle(_) => {
                 let mut switch = Switch::new(state.id.clone())
                     .label(props.label)
                     .checked(props.value.as_bool().unwrap_or(false))
@@ -527,15 +532,20 @@ impl Kind {
         use crate::catalog::{CHECKBOX, SELECT, SWITCH, TEXT_INPUT};
         match self {
             Self::Text => &TEXT_INPUT,
-            Self::Checkbox => &CHECKBOX,
-            Self::Switch => &SWITCH,
+            Self::Toggle(style) if style.look == ToggleLook::Checkbox => &CHECKBOX,
+            Self::Toggle(_) => &SWITCH,
             Self::Select => &SELECT,
         }
     }
 }
 
 pub(crate) fn register(registry: &mut Registry) {
-    for kind in [Kind::Text, Kind::Checkbox, Kind::Switch, Kind::Select] {
+    for kind in [
+        Kind::Text,
+        Kind::Toggle(ToggleStyle::CHECKBOX),
+        Kind::Toggle(ToggleStyle::SWITCH),
+        Kind::Select,
+    ] {
         registry.register(kind.spec().0.id, ControlWidget(kind));
     }
 }
