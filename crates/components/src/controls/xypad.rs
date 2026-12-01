@@ -20,13 +20,15 @@ use gpui_kit::{
     Render, Role, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, canvas,
     div, point, px,
 };
+use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
     Outcome, Source, names,
 };
 use guiraffe_core::widget_value::Value;
 use guiraffe_core::{GuiraffeTheme, StateKind, Variant};
-use std::cell::{Cell, RefCell};
+use guiraffe_layout::{PaintView, Painter, paint_view};
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -431,7 +433,7 @@ struct AxisEntry {
 /// as far) and skips grid snap. Arrow keys nudge (left/right X, up/down Y; Shift for fine
 /// steps): to the next grid line on a grid, else by each mapping's step. Double-click resets
 /// both axes to their mappings' defaults. A modulation region and a live marker with an
-/// optional trail draw over the pad; the marker repaints alone ([`XyLiveFeed`]). The element
+/// optional trail draw over the pad; the marker repaints alone ([`XyPadControl::live_cell`]). The element
 /// exposes a slider role whose value reads both axes (`Mix: X 25%, Y 70%`), and shows the
 /// shared focus ring for keyboard focus.
 ///
@@ -455,7 +457,7 @@ pub struct XyPadControl {
     modulation: Option<XyRange>,
     ink: Option<Hsla>,
     trail: usize,
-    live: Option<XyLiveFeed>,
+    live: Option<XyLiveMarker>,
     /// The pad's painted bounds, for pointer hit-testing.
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     axes: Vec<AxisEntry>,
@@ -576,43 +578,68 @@ impl XyPadControl {
             cx.notify();
         }
     }
-    /// The live-position overlay's feed, made on first use. Writes through it repaint only
-    /// the overlay. Needs no window.
-    pub fn live_feed(&mut self, cx: &mut Context<Self>) -> XyLiveFeed {
-        if let Some(feed) = &self.live {
-            return feed.clone();
+    /// The live (post-modulation) position's cell, in value units (`[x, y]`; `None` hides
+    /// the marker and clears its trail), made on first use. Write it from any thread, the
+    /// audio callback included; the overlay repaints alone, once per frame in which it
+    /// changed (no pad or parent render). Needs no window.
+    pub fn live_cell(&mut self, cx: &mut Context<Self>) -> LiveCell<Option<[f64; 2]>> {
+        if let Some(live) = &self.live {
+            return live.cell.clone();
         }
-        let state = Rc::new(RefCell::new(LiveState {
-            at: None,
-            trail: VecDeque::with_capacity(self.trail),
-            cap: self.trail,
-        }));
-        let size = self.size;
-        let marker = cx.new(|_| XyLive {
-            state: state.clone(),
-            size,
+        let cell = LiveCell::new(None, cx);
+        let view = PaintView::new(
+            XyLivePainter {
+                cell: cell.clone(),
+                x: self.x.clone(),
+                y: self.y.clone(),
+                state: LiveState {
+                    at: None,
+                    trail: VecDeque::with_capacity(self.trail),
+                    cap: self.trail,
+                },
+            },
+            cx,
+        );
+        cell.watch(view.entity_id(), cx);
+        self.live = Some(XyLiveMarker {
+            cell: cell.clone(),
+            view,
         });
-        let feed = XyLiveFeed {
-            state,
-            x: self.x.clone(),
-            y: self.y.clone(),
-            view: marker.entity_id(),
-            marker,
-        };
-        self.live = Some(feed.clone());
         cx.notify();
-        feed
+        cell
     }
     /// Host write: the live (post-modulation) position in value units, `None` to hide the
-    /// marker. Repaints only the overlay; for per-frame telemetry keep the
-    /// [`XyPadControl::live_feed`] and call `set` + `publish`. Needs no window.
+    /// marker. The same as writing [`XyPadControl::live_cell`]. Needs no window.
     pub fn set_live(&mut self, value: Option<(f64, f64)>, cx: &mut Context<Self>) {
         if self.live.is_none() && value.is_none() {
             return;
         }
-        let feed = self.live_feed(cx);
-        feed.set(value);
-        feed.publish(cx);
+        self.live_cell(cx).set(value.map(|(x, y)| [x, y]));
+    }
+    /// The live marker's travel as last painted (`None`: hidden).
+    pub fn live_travel(&self, cx: &App) -> Option<(f64, f64)> {
+        let live = self.live.as_ref()?;
+        live.view.read(cx).painter().state.at
+    }
+    /// The live trail's travel as last painted, oldest first.
+    pub fn live_trail(&self, cx: &App) -> Vec<(f64, f64)> {
+        self.live.as_ref().map_or_else(Vec::new, |live| {
+            live.view
+                .read(cx)
+                .painter()
+                .state
+                .trail
+                .iter()
+                .copied()
+                .collect()
+        })
+    }
+    /// Forget the live trail (the marker stays).
+    pub fn clear_live_trail(&mut self, cx: &mut Context<Self>) {
+        if let Some(live) = &self.live {
+            live.view
+                .update(cx, |v, cx| v.update(|p| p.state.trail.clear(), cx));
+        }
     }
 
     /// Apply a typed action: constrain, store, emit when it changed.
@@ -842,93 +869,62 @@ impl LiveState {
     }
 }
 
-/// The host's handle for a pad's live-position overlay: set the effective (modulated)
-/// position and publish, and only the overlay repaints (no pad or parent render). Get it
-/// with [`XyPadControl::live_feed`].
-#[derive(Clone)]
-pub struct XyLiveFeed {
-    state: Rc<RefCell<LiveState>>,
+/// A pad's live-position overlay: the cell the engine writes and the render-only view that
+/// paints it.
+struct XyLiveMarker {
+    cell: LiveCell<Option<[f64; 2]>>,
+    view: Entity<PaintView<XyLivePainter>>,
+}
+
+/// Paints the trail's fading dots and the live marker. The trail is the positions painted
+/// before, kept here (bounded, allocated once).
+struct XyLivePainter {
+    cell: LiveCell<Option<[f64; 2]>>,
     x: Rc<dyn ValueMapping>,
     y: Rc<dyn ValueMapping>,
-    view: gpui_kit::EntityId,
-    marker: Entity<XyLive>,
+    state: LiveState,
 }
 
-impl XyLiveFeed {
-    /// Set the live position in value units (`None` hides the marker and clears the
-    /// trail). With a trail, the previous position joins it.
-    pub fn set(&self, value: Option<(f64, f64)>) {
-        let at = value
-            .filter(|(x, y)| x.is_finite() && y.is_finite())
-            .map(|(x, y)| (self.x.to_normal(x), self.y.to_normal(y)));
-        self.state.borrow_mut().set(at);
-    }
-    /// The marker's travel now.
-    pub fn travel(&self) -> Option<(f64, f64)> {
-        self.state.borrow().at
-    }
-    /// The trail's travel, oldest first.
-    pub fn trail(&self) -> Vec<(f64, f64)> {
-        self.state.borrow().trail.iter().copied().collect()
-    }
-    /// Forget the trail (the marker stays).
-    pub fn clear_trail(&self) {
-        self.state.borrow_mut().trail.clear();
-    }
-    /// Repaint the overlay, and only the overlay.
-    pub fn publish(&self, cx: &mut App) {
-        cx.notify(self.view);
-    }
-}
-
-/// The live overlay view: the trail's fading dots and the live marker.
-struct XyLive {
-    state: Rc<RefCell<LiveState>>,
-    size: (f32, f32),
-}
-
-impl Render for XyLive {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl Painter for XyLivePainter {
+    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        LivePublisher::ensure_attached(window, cx);
+        let at = self
+            .cell
+            .get()
+            .filter(|[x, y]| x.is_finite() && y.is_finite())
+            .map(|[x, y]| (self.x.to_normal(x), self.y.to_normal(y)));
+        self.state.set(at);
         let s = surfaces(cx);
         let (dot, halo) = (hsla(s.text), hsla(s.body));
-        let state = self.state.clone();
-        let size = self.size;
-        canvas(
-            |_, _, _| (),
-            move |bounds, _, window, _| {
-                let state = state.borrow();
-                let origin = bounds.origin;
-                let n = state.trail.len();
-                for (i, t) in state.trail.iter().enumerate() {
-                    let (x, y) = pad_point(*t, size);
-                    let alpha = 0.15 + 0.5 * (i + 1) as f32 / (n + 1) as f32;
-                    window.paint_quad(
-                        gpui_kit::fill(
-                            Bounds::centered_at(
-                                point(origin.x + px(x), origin.y + px(y)),
-                                gpui_kit::size(px(4.0), px(4.0)),
-                            ),
-                            dot.opacity(alpha),
-                        )
-                        .corner_radii(px(2.0)),
-                    );
-                }
-                let Some(t) = state.at else { return };
-                let (x, y) = pad_point(t, size);
-                let at = point(origin.x + px(x), origin.y + px(y));
-                for (r, color) in [(5.0, halo), (4.0, dot)] {
-                    window.paint_quad(
-                        gpui_kit::fill(
-                            Bounds::centered_at(at, gpui_kit::size(px(r * 2.0), px(r * 2.0))),
-                            color,
-                        )
-                        .corner_radii(px(r)),
-                    );
-                }
-            },
-        )
-        .w(px(size.0))
-        .h(px(size.1))
+        let size = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+        let origin = bounds.origin;
+        let n = self.state.trail.len();
+        for (i, t) in self.state.trail.iter().enumerate() {
+            let (x, y) = pad_point(*t, size);
+            let alpha = 0.15 + 0.5 * (i + 1) as f32 / (n + 1) as f32;
+            window.paint_quad(
+                gpui_kit::fill(
+                    Bounds::centered_at(
+                        point(origin.x + px(x), origin.y + px(y)),
+                        gpui_kit::size(px(4.0), px(4.0)),
+                    ),
+                    dot.opacity(alpha),
+                )
+                .corner_radii(px(2.0)),
+            );
+        }
+        let Some(t) = self.state.at else { return };
+        let (x, y) = pad_point(t, size);
+        let at = point(origin.x + px(x), origin.y + px(y));
+        for (r, color) in [(5.0, halo), (4.0, dot)] {
+            window.paint_quad(
+                gpui_kit::fill(
+                    Bounds::centered_at(at, gpui_kit::size(px(r * 2.0), px(r * 2.0))),
+                    color,
+                )
+                .corner_radii(px(r)),
+            );
+        }
     }
 }
 
@@ -1095,7 +1091,7 @@ impl Render for XyPadControl {
         let this = cx.weak_entity();
         let keys = this;
         let bounds = self.bounds.clone();
-        let live = self.live.as_ref().map(|l| l.marker.clone());
+        let live = self.live.as_ref().map(|l| l.view.clone());
         let radius = px(FRAME_RADIUS);
         let ring_on = guiraffe_core::ring_visible(&self.focus, window);
         let root = div()
@@ -1124,7 +1120,14 @@ impl Render for XyPadControl {
                 .size_full(),
             )
             .when_some(live, |el, live| {
-                el.child(div().absolute().top_0().left_0().child(live))
+                el.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .child(paint_view(&live).size_full()),
+                )
             })
             .gestures(&self.gestures);
         guiraffe_core::focus_ring(root, ring_on, radius, ring)

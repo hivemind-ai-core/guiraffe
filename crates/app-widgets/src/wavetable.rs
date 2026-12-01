@@ -1,15 +1,16 @@
 //! Wavetable: the frames of a wavetable, stacked back and up in pseudo-3D or laid out as a
 //! scrollable strip, with the current (possibly fractional) position highlighted.
 //!
-//! The host keeps the table in a shared [`SampleBuffer`] (one channel, frames back to back,
-//! [`WavetableOptions::frame_len`] samples each), writes it with [`SampleBuffer::replace`] and
-//! calls [`SampleBuffer::publish`] when it changes. Each frame is reduced to a min/max band per
+//! The host keeps the table in a [`LiveRing`] (frames back to back,
+//! [`WavetableOptions::frame_len`] samples each) and writes it with [`LiveRing::replace`] from
+//! any one producer thread; the frames view repaints alone, once per frame in which it
+//! changed. Each frame is reduced to a min/max band per
 //! pixel column once per change ([`WavetableColumns`]); a repaint with an unchanged table reads
 //! the cached columns and allocates nothing. Moving the position repaints the frames view
 //! alone.
 //!
 //! ```ignore
-//! let table = SampleBuffer::new(1, 256 * 2048);
+//! let table = LiveRing::new(256 * 2048, cx);
 //! table.replace(&samples);
 //! let view = Wavetable::new(&table, WavetableOptions::default().frame_len(2048), cx);
 //! cx.subscribe(&view, |_, event: &WavetableEvent, cx| { /* the host moves its position */ });
@@ -27,6 +28,7 @@ use gpui_kit::{
     ScrollEvent, SharedString, Styled, WeakEntity, Window, div, point, prelude::FluentBuilder, px,
     size,
 };
+use guiraffe_core::live::{LivePublisher, LiveRing};
 use guiraffe_core::{
     FillPaint, GuiraffeTheme, Size, SurfaceKind,
     protocol::{
@@ -38,7 +40,6 @@ use guiraffe_core::{
 use guiraffe_timeline::{
     plot::Ink,
     scope::{bridge_columns, min_max_columns},
-    signal::SampleBuffer,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -56,10 +57,10 @@ pub enum WavetableLayout {
     Strip,
 }
 
-/// How a wavetable view looks and reads its buffer.
+/// How a wavetable view looks and reads its table.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WavetableOptions {
-    /// Samples per frame; the buffer holds `len / frame_len` whole frames.
+    /// Samples per frame; the table holds `len / frame_len` whole frames.
     pub frame_len: usize,
     pub layout: WavetableLayout,
     /// Stacked: how far the last frame sits from the first, as fractions of the width (right)
@@ -388,7 +389,7 @@ pub fn blend(position: f32, frames: usize) -> (usize, usize, f32) {
     (a, b, if a == b { 0.0 } else { p - a as f32 })
 }
 
-/// A table's decimated frames, reused repaint to repaint: rebuilt only when the buffer's
+/// A table's decimated frames, reused repaint to repaint: rebuilt only when the table's
 /// version, the frame length or the column count changes. Allocates only when the table or
 /// the width grows.
 #[derive(Debug, Default)]
@@ -397,7 +398,7 @@ pub struct WavetableColumns {
     columns: Vec<(f32, f32)>,
     frames: usize,
     width: usize,
-    key: Option<(u64, usize, usize)>,
+    key: Option<((u64, usize), usize, usize)>,
     rebuilds: usize,
 }
 
@@ -406,18 +407,40 @@ impl WavetableColumns {
         Self::default()
     }
 
-    /// Reduce every frame of `buffer` to `width` columns, unless nothing changed since the
+    /// Reduce every frame of `table` to `width` columns, unless nothing changed since the
     /// last call. Returns whether it rebuilt.
-    pub fn update(&mut self, buffer: &SampleBuffer, frame_len: usize, width: usize) -> bool {
+    pub fn update(&mut self, table: &LiveRing<f32>, frame_len: usize, width: usize) -> bool {
+        let capacity = table.capacity();
+        self.update_with(
+            capacity,
+            (table.written(), table.len()),
+            |out| table.latest_into(capacity, out),
+            frame_len,
+            width,
+        )
+    }
+
+    /// [`WavetableColumns::update`] over any source: `version` changes whenever the table
+    /// does, and `read(out)` fills `out` with up to `capacity` samples, oldest first.
+    pub fn update_with(
+        &mut self,
+        capacity: usize,
+        version: (u64, usize),
+        read: impl FnOnce(&mut Vec<f32>),
+        frame_len: usize,
+        width: usize,
+    ) -> bool {
         let frame_len = frame_len.max(1);
-        let key = (buffer.version(), frame_len, width);
+        let key = (version, frame_len, width);
         if self.key == Some(key) {
             return false;
         }
         self.key = Some(key);
         self.rebuilds += 1;
-        self.samples.resize(buffer.capacity(), 0.0);
-        let held = buffer.copy_latest(0, &mut self.samples);
+        self.samples
+            .reserve(capacity.saturating_sub(self.samples.len()));
+        read(&mut self.samples);
+        let held = self.samples.len().min(capacity);
         self.frames = held / frame_len;
         self.width = width;
         self.columns
@@ -543,14 +566,15 @@ struct Inks {
 
 /// The frames: the only part of the view that repaints when the table or position changes.
 struct WavetableFrames {
-    buffer: SampleBuffer,
+    table: LiveRing<f32>,
     shared: Rc<Shared>,
     columns: Rc<RefCell<WavetableColumns>>,
     inks: Option<(GuiraffeTheme, WavetableOptions, Inks)>,
 }
 
 impl Render for WavetableFrames {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        LivePublisher::ensure_attached(window, cx);
         let shared = self.shared.clone();
         shared.renders.set(shared.renders.get() + 1);
         let options = shared.options.get();
@@ -572,7 +596,7 @@ impl Render for WavetableFrames {
                 inks
             }
         };
-        let buffer = self.buffer.clone();
+        let table = self.table.clone();
         let columns = self.columns.clone();
         FillPaint::new(
             move |bounds: Bounds<Pixels>, window: &mut Window, _: &mut App| {
@@ -580,8 +604,8 @@ impl Render for WavetableFrames {
                     return;
                 };
                 shared.bounds.set(bounds);
-                let probe = shared.geometry(buffer.len() / options.frame_len.max(1));
-                columns.update(&buffer, options.frame_len, probe.frame_columns());
+                let probe = shared.geometry(table.len() / options.frame_len.max(1));
+                columns.update(&table, options.frame_len, probe.frame_columns());
                 let g = shared.geometry(columns.frames());
                 shared.scroll.set(g.scroll);
                 // Clip here rather than with an overflow container: strip cells run past the
@@ -684,9 +708,10 @@ fn paint_frames(
     }
 }
 
-/// A wavetable's frames over a shared [`SampleBuffer`], stacked or as a strip. Fills its parent.
+/// A wavetable's frames over a [`LiveRing`] of samples, stacked or as a strip. Fills its
+/// parent.
 pub struct Wavetable {
-    buffer: SampleBuffer,
+    table: LiveRing<f32>,
     shared: Rc<Shared>,
     columns: Rc<RefCell<WavetableColumns>>,
     frames_view: Entity<WavetableFrames>,
@@ -698,7 +723,8 @@ pub struct Wavetable {
 impl EventEmitter<WavetableEvent> for Wavetable {}
 
 impl Wavetable {
-    pub fn new(buffer: &SampleBuffer, options: WavetableOptions, cx: &mut App) -> Entity<Self> {
+    /// A view of `table` (give it a capacity of the whole table, frames × frame length).
+    pub fn new(table: &LiveRing<f32>, options: WavetableOptions, cx: &mut App) -> Entity<Self> {
         cx.new(|cx| {
             let shared = Rc::new(Shared {
                 options: Cell::new(options.sanitized()),
@@ -709,14 +735,20 @@ impl Wavetable {
             });
             let columns = Rc::new(RefCell::new(WavetableColumns::new()));
             let frames_view = cx.new(|_| WavetableFrames {
-                buffer: buffer.clone(),
+                table: table.clone(),
                 shared: shared.clone(),
                 columns: columns.clone(),
                 inks: None,
             });
-            buffer.watch(&frames_view, cx);
+            let frames_id = frames_view.entity_id();
+            table.watch(frames_id, cx);
+            let ring = table.clone();
+            gpui_kit::App::observe_release(cx, &frames_view, move |_, cx| {
+                ring.unwatch(frames_id, cx)
+            })
+            .detach();
             Self {
-                buffer: buffer.clone(),
+                table: table.clone(),
                 shared,
                 columns,
                 frames_view,
@@ -726,17 +758,18 @@ impl Wavetable {
         })
     }
 
-    pub fn buffer(&self) -> &SampleBuffer {
-        &self.buffer
+    /// The table's ring.
+    pub fn table(&self) -> &LiveRing<f32> {
+        &self.table
     }
 
     pub fn options(&self) -> WavetableOptions {
         self.shared.options.get()
     }
 
-    /// Whole frames in the buffer.
+    /// Whole frames in the table.
     pub fn frames(&self) -> usize {
-        self.buffer.len() / self.options().frame_len.max(1)
+        self.table.len() / self.options().frame_len.max(1)
     }
 
     /// The highlighted position, as the host last set it.
@@ -749,7 +782,7 @@ impl Wavetable {
         self.shared.scroll.get()
     }
 
-    /// The frames view's id: what [`SampleBuffer::publish`] notifies.
+    /// The frames view's id: the view the table repaints.
     pub fn frames_id(&self) -> EntityId {
         self.frames_view.entity_id()
     }
@@ -1136,26 +1169,43 @@ mod tests {
 
     #[test]
     fn columns_decimate_each_frame_and_rebuild_only_on_change() {
-        let table = SampleBuffer::new(1, 3 * 8);
         // Frame `f` is a ramp, steeper with `f`.
         let samples: Vec<f32> = (0..3)
             .flat_map(|f| (0..8).map(move |i| (i as f32 - 3.5) * f as f32 / 4.0))
             .collect();
-        table.replace(&samples);
+        let mut version = 1u64;
+        let update = |c: &mut WavetableColumns, v: u64, frame_len: usize, width: usize| {
+            c.update_with(
+                24,
+                (v, 24),
+                |out| {
+                    out.clear();
+                    out.extend_from_slice(&samples)
+                },
+                frame_len,
+                width,
+            )
+        };
         let mut columns = WavetableColumns::new();
-        assert!(columns.update(&table, 8, 2));
+        assert!(update(&mut columns, version, 8, 2));
         assert_eq!(columns.frames(), 3);
         assert_eq!(columns.frame(0), [(0.0, 0.0), (0.0, 0.0)]);
         // Bridged: the second column reaches down to the first's top.
         assert_eq!(columns.frame(2), [(-1.75, -0.25), (-0.25, 1.75)]);
         assert_eq!(columns.blended(0, 2, 0.5, 1), (-0.125, 0.875));
-        assert!(!columns.update(&table, 8, 2), "unchanged: no rebuild");
-        assert!(columns.update(&table, 8, 4), "a new width rebuilds");
-        table.replace(&samples);
-        assert!(columns.update(&table, 8, 4), "a new version rebuilds");
+        assert!(
+            !update(&mut columns, version, 8, 2),
+            "unchanged: no rebuild"
+        );
+        assert!(update(&mut columns, version, 8, 4), "a new width rebuilds");
+        version += 1;
+        assert!(
+            update(&mut columns, version, 8, 4),
+            "a new version rebuilds"
+        );
         assert_eq!(columns.rebuilds(), 3);
         // A partial trailing frame is ignored.
-        assert!(columns.update(&table, 5, 4));
+        assert!(update(&mut columns, version, 5, 4));
         assert_eq!(columns.frames(), 4);
         assert!(columns.frame(9).is_empty());
     }

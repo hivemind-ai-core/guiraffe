@@ -1,4 +1,15 @@
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_core::live::{LivePublisher, LiveRing};
+
+/// A headless app, for live sources (they register with the app's publisher).
+fn live_app() -> gpui_kit::HeadlessAppContext {
+    let text = gpui_kit::platform::current_platform(true).text_system();
+    gpui_kit::HeadlessAppContext::with_platform(
+        text,
+        std::sync::Arc::new(gpui_kit::assets::Assets),
+        || Ok(None),
+    )
+}
 use guiraffe_geometry::axis::TimeFormat;
 
 #[global_allocator]
@@ -1372,7 +1383,7 @@ fn meter_frames_with(
     scale: bool,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
     use gpui_kit::AppContext;
-    use guiraffe_components::{Level, MeterBank, MeterOptions};
+    use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions};
     let text = gpui_kit::platform::current_platform(true).text_system();
     let mut app = gpui_kit::HeadlessAppContext::with_platform(
         text,
@@ -1393,7 +1404,7 @@ fn meter_frames_with(
                         b.set_scale(Some(guiraffe_components::ScaleSide::Start), cx)
                     });
                 }
-                feeds = MeterBank::feeds(&view, cx);
+                feeds = MeterBank::level_cells(&view, cx);
                 vec![view.into()]
             } else {
                 (0..n)
@@ -1405,7 +1416,7 @@ fn meter_frames_with(
                         };
                         // A single meter: a bank of one.
                         let meter = MeterBank::new(1, options, cx);
-                        feeds.extend(meter.read(cx).feed(0));
+                        feeds.extend(meter.read(cx).level_cell(0));
                         meter.into()
                     })
                     .collect()
@@ -1423,12 +1434,12 @@ fn meter_frames_with(
             if feed {
                 for (i, f) in feeds.iter().enumerate() {
                     let wobble = ((tick as usize + i * 7) % 24) as f32;
-                    f.set_stereo(
+                    f.store(MeterLevels::stereo(
                         Level::new(-30.0 + wobble, -36.0 + wobble),
                         Level::new(-28.0 + wobble, -34.0),
-                    );
-                    f.publish(cx);
+                    ));
                 }
+                LivePublisher::publish(cx);
             }
             w.draw(cx).clear(cx)
         })
@@ -1574,7 +1585,7 @@ fn placed_meter_frames(
     placed: bool,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
     use gpui_kit::AppContext;
-    use guiraffe_components::{Level, MeterBank, MeterOptions};
+    use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions};
     let text = gpui_kit::platform::current_platform(true).text_system();
     let mut app = gpui_kit::HeadlessAppContext::with_platform(
         text,
@@ -1594,7 +1605,7 @@ fn placed_meter_frames(
                 ..MeterOptions::stereo()
             };
             let bank = MeterBank::new(n, options, cx);
-            feeds = MeterBank::feeds(&bank, cx);
+            feeds = MeterBank::level_cells(&bank, cx);
             let cells = placed.then(|| MeterBank::cells(&bank, cx));
             let per = n / hosts;
             let mut children: Vec<gpui_kit::AnyView> = (0..hosts)
@@ -1622,12 +1633,12 @@ fn placed_meter_frames(
             if feed {
                 for (i, f) in feeds.iter().enumerate() {
                     let wobble = ((tick as usize + i * 7) % 24) as f32;
-                    f.set_stereo(
+                    f.store(MeterLevels::stereo(
                         Level::new(-30.0 + wobble, -36.0 + wobble),
                         Level::new(-28.0 + wobble, -34.0),
-                    );
-                    f.publish(cx);
+                    ));
                 }
+                LivePublisher::publish(cx);
             }
             w.draw(cx).clear(cx)
         })
@@ -1745,7 +1756,7 @@ fn step_frames(rows: usize, columns: usize) -> anyhow::Result<(u64, u64, u64, us
         column = (column + 1) % columns;
         app.update_window(window.into(), |_, w, cx| {
             feed.set(Some(column));
-            feed.publish(cx);
+            LivePublisher::publish(cx);
             w.draw(cx).clear(cx)
         })
     };
@@ -2018,28 +2029,31 @@ fn dashed_edges_repaint_without_extra_allocations() -> anyhow::Result<()> {
     Ok(())
 }
 
-// Scope and Spectrum (0.3.2 #26, #27): fed from a shared buffer, only the trace repaints
+// Scope and Spectrum (0.3.2 #26, #27): fed from live rings, only the trace repaints
 
 #[test]
 fn scope_and_spectrum_reductions_allocate_nothing_per_frame() -> anyhow::Result<()> {
     use guiraffe_timeline::{
-        SampleBuffer, ScopeOptions, SpectrumOptions, Trigger, scope::ScopeColumns,
-        spectrum::SpectrumState,
+        ScopeOptions, SpectrumOptions, Trigger, scope::ScopeColumns, spectrum::SpectrumState,
     };
+    let mut app = live_app();
     // 48 kHz at 60 frames a second: 800 frames per block, a 4096-sample window.
-    let samples = SampleBuffer::new(2, 8192);
-    let block: Vec<f32> = (0..1600).map(|i| ((i as f32) * 0.01).sin()).collect();
+    let samples: Vec<LiveRing<f32>> =
+        app.update(|cx| (0..2).map(|_| LiveRing::new(8192, cx)).collect());
+    let block: Vec<f32> = (0..800).map(|i| ((i as f32) * 0.01).sin()).collect();
     let options = ScopeOptions::default()
         .channels(2)
         .window(4096)
         .trigger(Trigger::RisingZero);
     let mut columns = ScopeColumns::new();
-    let bins = SampleBuffer::new(1, 2049);
+    let bins = app.update(|cx| LiveRing::new(2049, cx));
     let magnitudes: Vec<f32> = (0..2049).map(|k| 1.0 / (k as f32 + 1.0)).collect();
     let spectrum = SpectrumOptions::default();
     let mut state = SpectrumState::new();
     let frame = |columns: &mut ScopeColumns, state: &mut SpectrumState| {
-        samples.push_interleaved(&block);
+        for ring in &samples {
+            ring.push_slice(&block);
+        }
         columns.update(&samples, &options, 600, true);
         bins.replace(&magnitudes);
         state.advance(&bins, &spectrum, 1.0 / 60.0);
@@ -2062,9 +2076,9 @@ fn a_wavetable_repaint_with_an_unchanged_table_allocates_nothing() -> anyhow::Re
     use guiraffe_app_widgets::wavetable::{
         WavetableColumns, WavetableGeometry, WavetableLayout, WavetableOptions, blend,
     };
-    use guiraffe_timeline::SampleBuffer;
+    let mut app = live_app();
     let (frames, len) = (256, 2048);
-    let table = SampleBuffer::new(1, frames * len);
+    let table = app.update(|cx| LiveRing::new(frames * len, cx));
     let samples: Vec<f32> = (0..frames * len)
         .map(|i| ((i % len) as f32 * 0.003 * (1 + i / len) as f32).sin())
         .collect();
@@ -2147,7 +2161,7 @@ enum Signal {
     Scope(usize),
     /// A spectrum of this many bins.
     Spectrum(usize),
-    /// A 256 × 2048 wavetable, republished unchanged.
+    /// A 256 × 2048 wavetable, repainted unchanged.
     Wavetable,
     /// One fed stereo meter (a bank of one), the reference.
     Meter,
@@ -2163,8 +2177,8 @@ fn signal_frames(
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
     use gpui_kit::AppContext;
     use guiraffe_app_widgets::wavetable::{Wavetable, WavetableOptions};
-    use guiraffe_components::{Level, MeterBank, MeterOptions};
-    use guiraffe_timeline::{SampleBuffer, Scope, ScopeOptions, Spectrum, SpectrumOptions};
+    use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions};
+    use guiraffe_timeline::{Scope, ScopeOptions, Spectrum, SpectrumOptions};
     let text = gpui_kit::platform::current_platform(true).text_system();
     let mut app = gpui_kit::HeadlessAppContext::with_platform(
         text,
@@ -2173,7 +2187,8 @@ fn signal_frames(
     );
     let renders = std::rc::Rc::new(std::cell::Cell::new(0));
     let counter = renders.clone();
-    let mut buffer = None;
+    let mut buffer: Option<LiveRing<f32>> = None;
+    let mut frames = None;
     let mut meter = None;
     let window = app.open_window(
         gpui_kit::size(gpui_kit::px(800.), gpui_kit::px(400.)),
@@ -2182,30 +2197,35 @@ fn signal_frames(
             guiraffe_components::init(cx);
             let child: gpui_kit::AnyView = match signal {
                 Signal::Scope(window) => {
-                    let b = SampleBuffer::new(1, window * 2);
-                    let view = Scope::new(&b, ScopeOptions::default().window(window), cx);
+                    let b = LiveRing::new(window * 2, cx);
+                    let view = Scope::new(
+                        std::slice::from_ref(&b),
+                        ScopeOptions::default().window(window),
+                        cx,
+                    );
                     buffer = Some(b);
                     view.into()
                 }
                 Signal::Spectrum(bins) => {
-                    let b = SampleBuffer::new(1, bins);
+                    let b = LiveRing::new(bins, cx);
                     let view = Spectrum::new(&b, SpectrumOptions::default(), cx);
                     buffer = Some(b);
                     view.into()
                 }
                 Signal::Wavetable => {
-                    let b = SampleBuffer::new(1, 256 * 2048);
+                    let b = LiveRing::new(256 * 2048, cx);
                     let table: Vec<f32> = (0..256 * 2048)
                         .map(|i| ((i % 2048) as f32 * 0.01).sin())
                         .collect();
                     b.replace(&table);
                     let view = Wavetable::new(&b, WavetableOptions::default(), cx);
+                    frames = Some(view.read(cx).frames_id());
                     buffer = Some(b);
                     view.into()
                 }
                 Signal::Meter => {
                     let view = MeterBank::new(1, MeterOptions::stereo(), cx);
-                    meter = view.read(cx).feed(0);
+                    meter = view.read(cx).level_cell(0);
                     view.into()
                 }
             };
@@ -2229,18 +2249,21 @@ fn signal_frames(
                     match signal {
                         Signal::Spectrum(_) => b.replace(&bins),
                         Signal::Wavetable => {}
-                        _ => b.push_interleaved(&block),
+                        _ => b.push_slice(&block),
                     }
-                    b.publish(cx);
+                }
+                // An unchanged table: repaint its frames view alone.
+                if let Some(id) = frames {
+                    cx.notify(id);
                 }
                 if let Some(f) = &meter {
                     let wobble = (tick % 24) as f32;
-                    f.set_stereo(
+                    f.store(MeterLevels::stereo(
                         Level::new(-30.0 + wobble, -36.0 + wobble),
                         Level::new(-28.0 + wobble, -34.0),
-                    );
-                    f.publish(cx);
+                    ));
                 }
+                LivePublisher::publish(cx);
             }
             w.draw(cx).clear(cx)
         })

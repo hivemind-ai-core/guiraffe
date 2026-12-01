@@ -1,4 +1,4 @@
-//! Scope and Spectrum: a publish repaints the trace alone, clicks and bus actions freeze the
+//! Scope and Spectrum: a live write repaints the trace alone, clicks and bus actions freeze the
 //! scope and reset the spectrum's peaks with their source, smoothing keeps moving after the
 //! host stops feeding, and goldens in both themes.
 use std::{cell::RefCell, rc::Rc};
@@ -7,6 +7,7 @@ use gpui_kit::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, px, size,
 };
+use guiraffe_core::live::{LivePublisher, LiveRing};
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
     protocol::{Action, ActionBus, Observe, Source, names},
@@ -14,8 +15,8 @@ use guiraffe_core::{
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_timeline::{
-    SampleBuffer, Scope, ScopeEvent, ScopeOptions, Spectrum, SpectrumEvent, SpectrumOptions,
-    Trigger, spectrum::RESET_PEAKS,
+    Scope, ScopeEvent, ScopeOptions, Spectrum, SpectrumEvent, SpectrumOptions, Trigger,
+    spectrum::RESET_PEAKS,
 };
 
 /// Panels of a fixed size, in a row, counting the host's renders.
@@ -59,7 +60,7 @@ fn noise(n: usize, mut seed: u32) -> Vec<f32> {
 
 fn scope_in_window<'a>(
     cx: &'a mut TestAppContext,
-    buffer: &SampleBuffer,
+    buffer: &LiveRing<f32>,
     options: ScopeOptions,
 ) -> (
     gpui_kit::Entity<Scope>,
@@ -71,7 +72,7 @@ fn scope_in_window<'a>(
     let mut scope = None;
     let r = renders.clone();
     let (_, vcx) = cx.add_window_view(|_, cx| {
-        let s = Scope::new(buffer, options, cx);
+        let s = Scope::new(std::slice::from_ref(buffer), options, cx);
         scope = Some(s.clone());
         Host {
             panels: vec![s.into()],
@@ -85,7 +86,7 @@ fn scope_in_window<'a>(
 
 #[gpui_kit::test]
 fn a_publish_repaints_the_trace_alone(cx: &mut TestAppContext) {
-    let buffer = SampleBuffer::new(1, 8192);
+    let buffer = cx.update(|cx| LiveRing::<f32>::new(8192, cx));
     let (scope, host_renders, vcx) =
         scope_in_window(cx, &buffer, ScopeOptions::default().window(4096));
     let before = (
@@ -94,8 +95,8 @@ fn a_publish_repaints_the_trace_alone(cx: &mut TestAppContext) {
     );
     for block in 0..4 {
         vcx.update(|_, cx| {
-            buffer.push_interleaved(&sine(4.0 + block as f32, 800, 0.8));
-            buffer.publish(cx);
+            buffer.push_slice(&sine(4.0 + block as f32, 800, 0.8));
+            LivePublisher::publish(cx);
         });
         vcx.run_until_parked();
     }
@@ -119,7 +120,7 @@ fn a_publish_repaints_the_trace_alone(cx: &mut TestAppContext) {
         (lo + 0.8).abs() < 0.01 && (hi - 0.8).abs() < 0.01,
         "{lo} {hi}"
     );
-    assert_eq!(buffer.viewers(), 1);
+    assert_eq!(vcx.update(|_, cx| buffer.watchers(cx)), 1);
 }
 
 #[cfg_attr(
@@ -128,7 +129,7 @@ fn a_publish_repaints_the_trace_alone(cx: &mut TestAppContext) {
 )]
 #[gpui_kit::test]
 fn a_click_and_the_bus_freeze_the_scope(cx: &mut TestAppContext) {
-    let buffer = SampleBuffer::new(1, 1024);
+    let buffer = cx.update(|cx| LiveRing::<f32>::new(1024, cx));
     let (scope, _, vcx) = scope_in_window(
         cx,
         &buffer,
@@ -146,8 +147,8 @@ fn a_click_and_the_bus_freeze_the_scope(cx: &mut TestAppContext) {
     });
     let feed = |vcx: &mut VisualTestContext, amplitude: f32| {
         vcx.update(|_, cx| {
-            buffer.push_interleaved(&sine(8.0, 1024, amplitude));
-            buffer.publish(cx);
+            buffer.push_slice(&sine(8.0, 1024, amplitude));
+            LivePublisher::publish(cx);
         });
         vcx.run_until_parked();
         vcx.update(|_, cx| {
@@ -207,8 +208,9 @@ fn a_click_and_the_bus_freeze_the_scope(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn host_setters_need_no_window_and_a_dropped_scope_detaches(cx: &mut TestAppContext) {
-    let buffer = SampleBuffer::new(2, 64);
-    let scope = cx.update(|cx| Scope::new(&buffer, ScopeOptions::default(), cx));
+    let buffer = cx.update(|cx| LiveRing::<f32>::new(64, cx));
+    let scope =
+        cx.update(|cx| Scope::new(std::slice::from_ref(&buffer), ScopeOptions::default(), cx));
     cx.update(|cx| {
         scope.update(cx, |s, cx| {
             s.set_trigger(Trigger::RisingZero, cx);
@@ -221,11 +223,15 @@ fn host_setters_need_no_window_and_a_dropped_scope_detaches(cx: &mut TestAppCont
         (options.trigger, options.window, options.range),
         (Trigger::RisingZero, 32, (-0.5, 0.5))
     );
-    assert_eq!(buffer.viewers(), 1);
+    assert_eq!(cx.update(|cx| buffer.watchers(cx)), 1);
     drop(scope);
     // Releases are effects: the next update flushes them.
     cx.update(|_| ());
-    assert_eq!(buffer.viewers(), 0, "released with its scope");
+    assert_eq!(
+        cx.update(|cx| buffer.watchers(cx)),
+        0,
+        "released with its scope"
+    );
 }
 
 /// Magnitudes of a pink spectrum (−3 dB per octave) with deterministic jitter.
@@ -255,7 +261,7 @@ fn tone(bins: usize, at: usize) -> Vec<f32> {
 #[gpui_kit::test]
 fn a_click_and_the_bus_reset_the_spectrum_peaks(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
-    let bins = SampleBuffer::new(1, 1025);
+    let bins = cx.update(|cx| LiveRing::<f32>::new(1025, cx));
     let mut spectrum = None;
     let (_, vcx) = cx.add_window_view(|_, cx| {
         let s = Spectrum::new(&bins, SpectrumOptions::default(), cx);
@@ -277,12 +283,12 @@ fn a_click_and_the_bus_reset_the_spectrum_peaks(cx: &mut TestAppContext) {
     let peak_then_quiet = |vcx: &mut VisualTestContext| {
         vcx.update(|_, cx| {
             bins.replace(&tone(1025, 43));
-            bins.publish(cx);
+            LivePublisher::publish(cx);
         });
         vcx.run_until_parked();
         vcx.update(|_, cx| {
             bins.replace(&[0.0; 1025]);
-            bins.publish(cx);
+            LivePublisher::publish(cx);
         });
         vcx.run_until_parked();
         let held = vcx
@@ -326,7 +332,7 @@ fn a_click_and_the_bus_reset_the_spectrum_peaks(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn smoothing_keeps_falling_after_the_host_stops_publishing(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
-    let bins = SampleBuffer::new(1, 257);
+    let bins = cx.update(|cx| LiveRing::<f32>::new(257, cx));
     let mut spectrum = None;
     let renders = Rc::new(RefCell::new(0));
     let r = renders.clone();
@@ -345,13 +351,13 @@ fn smoothing_keeps_falling_after_the_host_stops_publishing(cx: &mut TestAppConte
     };
     vcx.update(|_, cx| {
         bins.replace(&tone(257, 10));
-        bins.publish(cx);
+        LivePublisher::publish(cx);
     });
     vcx.run_until_parked();
     let loud = level(vcx);
     vcx.update(|_, cx| {
         bins.replace(&[0.0; 257]);
-        bins.publish(cx);
+        LivePublisher::publish(cx);
     });
     vcx.run_until_parked();
     let host_before = *renders.borrow();
@@ -405,15 +411,23 @@ fn snapshot(name: &str, build: impl Fn(&mut gpui_kit::App) -> Vec<AnyView> + Cop
 #[test]
 fn scope_sine_noise_and_silence_light_and_dark() {
     snapshot("scope", |cx| {
-        let sine_buffer = SampleBuffer::new(1, 8192);
-        sine_buffer.push_interleaved(&sine(24.0, 8192, 0.8));
-        let noise_buffer = SampleBuffer::new(2, 4096);
-        noise_buffer.push_interleaved(&noise(8192, 3).iter().map(|v| v * 0.5).collect::<Vec<_>>());
-        let silence = SampleBuffer::new(1, 1024);
-        silence.push_interleaved(&[0.0; 1024]);
+        let sine_buffer = LiveRing::new(8192, cx);
+        sine_buffer.push_slice(&sine(24.0, 8192, 0.8));
+        // Two channels, from interleaved noise.
+        let noise = noise(8192, 3);
+        let noise_buffer: Vec<LiveRing<f32>> = (0..2)
+            .map(|c| {
+                let ring = LiveRing::new(4096, cx);
+                let lane: Vec<f32> = noise.iter().skip(c).step_by(2).map(|v| v * 0.5).collect();
+                ring.push_slice(&lane);
+                ring
+            })
+            .collect();
+        let silence = LiveRing::new(1024, cx);
+        silence.push_slice(&[0.0; 1024]);
         vec![
             Scope::new(
-                &sine_buffer,
+                &[sine_buffer],
                 ScopeOptions::default()
                     .window(4096)
                     .trigger(Trigger::RisingZero),
@@ -426,7 +440,7 @@ fn scope_sine_noise_and_silence_light_and_dark() {
                 cx,
             )
             .into(),
-            Scope::new(&silence, ScopeOptions::default().window(1024), cx).into(),
+            Scope::new(&[silence], ScopeOptions::default().window(1024), cx).into(),
         ]
     });
 }
@@ -434,12 +448,12 @@ fn scope_sine_noise_and_silence_light_and_dark() {
 #[test]
 fn spectrum_pink_noise_tone_and_silence_light_and_dark() {
     snapshot("spectrum", |cx| {
-        let pink_bins = SampleBuffer::new(1, 2049);
+        let pink_bins = LiveRing::new(2049, cx);
         pink_bins.replace(&pink(2049));
-        let tone_bins = SampleBuffer::new(1, 2049);
+        let tone_bins = LiveRing::new(2049, cx);
         // 1 kHz at 48 kHz: 11.71875 Hz per bin.
         tone_bins.replace(&tone(2049, 85));
-        let silence = SampleBuffer::new(1, 2049);
+        let silence = LiveRing::new(2049, cx);
         silence.replace(&[0.0; 2049]);
         let options = SpectrumOptions::default();
         vec![

@@ -221,103 +221,103 @@ const IMPERATIVE: &[(&str, &str)] = &[
     ),
     (
         "timeline::Scope",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
-        "timeline::Scope::buffer",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "timeline::Scope::channels",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::columns",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::event Frozen",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::frozen",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::new",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::options",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::register",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::set_frozen",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::set_options",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::set_range",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::set_trigger",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::set_window",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::toggle_frozen",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::trace_id",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Scope::trace_renders",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::ScopeOptions::field background",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::ScopeOptions::field channels",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::ScopeOptions::field divisions",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::ScopeOptions::field ink",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::ScopeOptions::field range",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::ScopeOptions::field surface",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::ScopeOptions::field trigger",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::ScopeOptions::field window",
-        "Oscilloscope fed by the host per block through a shared SampleBuffer; documents cannot feed samples.",
+        "Oscilloscope fed by the host per block through LiveRings of samples; documents cannot feed samples.",
     ),
     (
         "timeline::Spectrum",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::WaveformThumbnail",
@@ -508,216 +508,288 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Waveform editor over host-supplied peak mips (Arc<WaveformPeaks>); documents cannot supply peaks yet.",
     ),
     (
-        "timeline::Spectrum::buffer",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "timeline::Spectrum::bins",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::event PeaksReset",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::new",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::options",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::readings",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::register",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::reset_peaks",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::set_options",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::set_peak_hold",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::set_range",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::set_sample_rate",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::set_smoothing",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::trace_id",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::Spectrum::trace_renders",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field background",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field ceiling_db",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field floor_db",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field ink",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field labels",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field max_hz",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field min_hz",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field octave_fraction",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field peak_hold",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field peak_ink",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field sample_rate",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field smoothing",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field surface",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "timeline::SpectrumOptions::field ticks",
-        "Spectrum analyser fed by the host per frame through a shared SampleBuffer of FFT magnitudes; documents cannot feed bins.",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
         "components::MeterBank::channel_states",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::options",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::lufs_readout",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field scale",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::bars_bounds",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::cell_bounds",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::cells",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::clipped",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::event ClipReset",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
-        "components::MeterBank::feed",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "components::MeterBank::level_cell",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
-        "components::MeterBank::feeds",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "components::MeterBank::level_cells",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::is_empty",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::len",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::new",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::scale",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::scale_side",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::set_scale",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
-        "components::MeterScale",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "components::LevelScale",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
-        "components::MeterScale::marks",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "components::LevelScale::marks",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
-        "components::MeterScale::new",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "components::LevelScale::new",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
-        "components::MeterScale::render_count",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "components::LevelScale::render_count",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
+    ),
+    (
+        "components::MeterBank::lufs_cell",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
+    ),
+    (
+        "components::MeterBank::level_bar",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
+    ),
+    (
+        "components::LevelBarOptions::field color",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field fill",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field from_end",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field latch_px",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field length",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field marker_px",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field max",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field min",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field orientation",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field secondary_inset",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field thickness",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field ticks",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field track_alpha",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field value_alpha",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field well",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
+    ),
+    (
+        "components::LevelBarOptions::field zones",
+        "Level bar options built by the host for a LevelBar fed through a LiveCell<LevelReading>; documents cannot feed values (showcase entry pending (#253)).",
     ),
     (
         "components::MeterBank::register",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterBank::reset_clip",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field well",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::Paper::surface",
@@ -725,55 +797,55 @@ const IMPERATIVE: &[(&str, &str)] = &[
     ),
     (
         "components::MeterOptions::field ballistics",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field ceiling_db",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field channels",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field clip_color",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field floor_db",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field fill",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field length",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field lufs",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field mode",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field orientation",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field thickness",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field ticks",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::MeterOptions::field zones",
-        "Real-time audio meter fed by the host per frame through MeterFeed; documents cannot feed levels.",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
         "components::CanvasState::event Click",

@@ -1,29 +1,31 @@
 # Scope and spectrum
 
-`guiraffe_timeline::{Scope, Spectrum}` draw an oscilloscope and a spectrum analyser from a
-shared [`SampleBuffer`](../../crates/timeline/src/signal.rs). The host writes into the buffer
-and publishes once per block. Only the trace view repaints. The grid, the labels, the control
+`guiraffe_timeline::{Scope, Spectrum}` draw an oscilloscope and a spectrum analyser from
+[`LiveRing`](../design/blocks/live-value.md)s: one ring of samples per scope channel, one ring
+of FFT magnitudes for a spectrum. The engine writes the rings from any one producer thread (the
+audio callback included; atomics only), and GUIraffe's live publisher repaints the trace once
+per display frame in which a ring changed. Only the trace view repaints. The grid, the labels, the control
 and the host's own views are not rendered again, and a frame allocates nothing per sample or
 per bin.
 
 ```rust,ignore
-use guiraffe_timeline::{SampleBuffer, Scope, ScopeOptions, Spectrum, SpectrumOptions, Trigger};
+use guiraffe_core::live::LiveRing;
+use guiraffe_timeline::{Scope, ScopeOptions, Spectrum, SpectrumOptions, Trigger};
 
-// Once: a stereo ring twice the shown window, and one frame of FFT magnitudes.
-let samples = SampleBuffer::new(2, 8192);
+// Once: a ring per channel twice the shown window, and one frame of FFT magnitudes.
+let (left, right) = (LiveRing::new(8192, cx), LiveRing::new(8192, cx));
 let scope = Scope::new(
-    &samples,
+    &[left.clone(), right.clone()],
     ScopeOptions::default().channels(2).window(4096).trigger(Trigger::RisingZero),
     cx,
 );
-let bins = SampleBuffer::new(1, 2049); // DC to Nyquist of a 4096-point FFT
+let bins = LiveRing::new(2049, cx); // DC to Nyquist of a 4096-point FFT
 let spectrum = Spectrum::new(&bins, SpectrumOptions::default().sample_rate(48_000.0), cx);
 
-// Every block: no `cx` to write, one notify per buffer to publish.
-samples.push_interleaved(block);
-samples.publish(cx);
+// Every block, on the audio or analyser thread: no `cx`, nothing to publish.
+left.push_slice(block_left);
+right.push_slice(block_right);
 bins.replace(&magnitudes);
-bins.publish(cx);
 ```
 
 Both controls fill their parent and paint their own sunken well (`.background(false)` leaves
@@ -35,10 +37,10 @@ against the well so it clears 3:1 in both schemes.
 - Each pixel column shows the exact minimum and maximum of its share of the window
   (`scope::min_max_columns`). A window narrower than the plot draws a line through the samples,
   interpolated per column. Neighbouring columns are joined, NaN samples are gaps.
-- `channels` lanes stack top to bottom, one per buffer channel. `range` sets the values at the
+- `channels` lanes stack top to bottom, one per ring. `range` sets the values at the
   bottom and top of a lane; samples outside are clamped.
 - `Trigger::RisingZero` starts the window at the latest rising zero crossing of the first
-  channel that still leaves a full window, so give the buffer about twice the window.
+  channel that still leaves a full window, so give the rings about twice the window.
 - A click freezes and unfreezes the trace (`ScopeEvent::Frozen { frozen, source }`). After
   `Scope::register`, the `toggle` and `activate` bus actions do the same, and the snapshot's
   `checked` is the frozen state. Host setters (`set_frozen`, `set_trigger`, `set_window`,

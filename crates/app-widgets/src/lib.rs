@@ -11,7 +11,7 @@ pub mod step_model;
 pub mod wavetable;
 
 pub use step_grid::{
-    LevelStyle, RowId, StepCell, StepCellColors, StepGrid, StepGridEvent, StepGridOptions,
-    StepPlayheadFeed, StepRow, StepRowHeader,
+    LevelStyle, RowId, StepCell, StepCellColors, StepGrid, StepGridEvent, StepGridOptions, StepRow,
+    StepRowHeader,
 };
 pub use wavetable::{Wavetable, WavetableEvent, WavetableLayout, WavetableOptions};

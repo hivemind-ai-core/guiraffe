@@ -1,6 +1,7 @@
 //! Knob modulation arcs (#163): arc hit-testing, Alt/Ctrl depth drags and right-click context
 //! events that never start the value drag, hover tooltips, and a live marker fed without a
 //! knob or parent render.
+use guiraffe_core::live::LivePublisher;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::{
@@ -226,7 +227,7 @@ fn hovering_an_arc_shows_its_tooltip(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_live_marker_updates_without_a_knob_render(cx: &mut TestAppContext) {
     let (knob, _, vcx) = mount(cx);
-    let feed = vcx.update(|_, cx| knob.update(cx, |k, cx| k.live_feed(cx)));
+    let live = vcx.update(|_, cx| knob.update(cx, |k, cx| k.live_cell(cx)));
     vcx.run_until_parked();
     // Count knob renders through an observer of its notifications.
     let notified = Rc::new(std::cell::Cell::new(0));
@@ -235,12 +236,18 @@ fn the_live_marker_updates_without_a_knob_render(cx: &mut TestAppContext) {
         cx.observe(&knob, move |_, _| n.set(n.get() + 1)).detach();
     });
     for v in [0.1, 0.4, 0.9] {
-        feed.set(Some(v));
-        vcx.update(|_, cx| feed.publish(cx));
+        // Written from another thread, as the audio engine does.
+        let writer = live.clone();
+        std::thread::spawn(move || writer.set(Some(v)))
+            .join()
+            .expect("writer");
+        let notified_views = vcx.update(|_, cx| LivePublisher::publish(cx));
+        assert_eq!(notified_views, 1, "only the marker is notified");
         vcx.run_until_parked();
-        assert!(feed.travel().is_some_and(|t| (t - v).abs() < 1e-9));
+        let travel = vcx.update(|_, cx| knob.read(cx).live_travel());
+        assert!(travel.is_some_and(|t| (t - v).abs() < 1e-9));
     }
     assert_eq!(notified.get(), 0, "the knob itself is never notified");
     vcx.update(|_, cx| knob.update(cx, |k, cx| k.set_live(None, cx)));
-    assert_eq!(feed.travel(), None);
+    assert_eq!(vcx.update(|_, cx| knob.read(cx).live_travel()), None);
 }
