@@ -2087,10 +2087,7 @@ fn a_fed_scope_or_spectrum_costs_what_a_fed_meter_costs() -> anyhow::Result<()> 
     );
     // The per-view re-render cost (KNOWN_ISSUES), and nothing per sample or per bin: within
     // the nested-view Meter's frame (a bank of one, one view, is cheaper).
-    for (name, fed) in [
-        ("scope", large[1]),
-        ("spectrum", spectrum[1]),
-    ] {
+    for (name, fed) in [("scope", large[1]), ("spectrum", spectrum[1])] {
         assert!(
             fed.allocations <= METER_BEFORE_234 + 2,
             "{name}: {} allocations, a view repaint {}",
