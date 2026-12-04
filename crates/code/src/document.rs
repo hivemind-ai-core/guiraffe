@@ -119,7 +119,7 @@ impl CodeDocument {
                     .position(|&byte| byte == b'\n')
                     .map(|first| index * INDEX_CHUNK + first + 1);
             }
-            line_count += chunk.iter().filter(|&&b| b == b'\n').count();
+            line_count += count_newlines(chunk);
         }
         let Some(uniform) = self.uniform_stride(line_count, stride.unwrap_or(1), &cancelled) else {
             return false;
@@ -141,6 +141,12 @@ impl CodeDocument {
             };
             LineStarts::Wide(starts)
         };
+        // No line is longer than this, so a bucket that reaches it is done: in a uniform
+        // document, after its first line.
+        let cap = match self.starts {
+            LineStarts::Uniform { stride, .. } => stride.saturating_sub(1).min(120),
+            _ => 120,
+        };
         let mut start = 0;
         for bucket in 0..self.minimap.len() {
             let end = ((bucket as u128 + 1) * line_count as u128)
@@ -153,7 +159,7 @@ impl CodeDocument {
                 let text = self.line(line).unwrap_or_default();
                 if text.len() > longest {
                     longest = longest.max(text.trim().len());
-                    if longest >= 120 {
+                    if longest >= cap {
                         break;
                     }
                 }
@@ -273,9 +279,65 @@ impl CodeDocument {
         &self.minimap
     }
 }
+/// The `\n` bytes in `bytes`. Sums byte compares in blocks of 255 so the per-lane
+/// accumulator stays a `u8`, which vectorises several times faster than
+/// `filter(..).count()` (a 10M-line index spent a third of its build here).
+fn count_newlines(bytes: &[u8]) -> usize {
+    bytes
+        .chunks(255)
+        .map(|block| {
+            usize::from(
+                block
+                    .iter()
+                    .fold(0u8, |n, &b| n.wrapping_add(u8::from(b == b'\n'))),
+            )
+        })
+        .sum()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn newline_counts_match_a_plain_count_across_block_edges() {
+        for len in [0, 1, 254, 255, 256, 510, 511, 4097] {
+            for every in [1, 2, 7] {
+                let bytes: Vec<u8> = (0..len)
+                    .map(|i| if i % every == 0 { b'\n' } else { b'x' })
+                    .collect();
+                let plain = bytes.iter().filter(|&&b| b == b'\n').count();
+                assert_eq!(count_newlines(&bytes), plain, "{len} {every}");
+            }
+        }
+    }
+    #[test]
+    fn a_uniform_minimap_matches_a_full_scan() {
+        // Uniform stride, short first lines and a longer trimmed line later in each bucket.
+        let lines: Vec<String> = (0..2_000)
+            .map(|i| {
+                if i % 3 == 0 {
+                    "   ab   ".into()
+                } else {
+                    "  abcdef".into()
+                }
+            })
+            .collect();
+        let document = CodeDocument::new(lines.join("\n"));
+        assert!(matches!(document.starts, LineStarts::Uniform { .. }));
+        let mut expected = [0f32; 256];
+        let mut start = 0;
+        for (bucket, slot) in expected.iter_mut().enumerate() {
+            let end = ((bucket + 1) * lines.len()).div_ceil(256);
+            let longest = lines[start..end]
+                .iter()
+                .map(|l| l.trim().len())
+                .max()
+                .unwrap_or(0);
+            *slot = longest.min(120) as f32 / 120.;
+            start = end;
+        }
+        assert_eq!(document.minimap, expected);
+    }
     #[test]
     fn read_exact_validates_the_prefix_and_preserves_remaining_bytes() {
         let mut input = "a\n界!".as_bytes();
