@@ -118,6 +118,7 @@ policy then holds on knobs, sliders, faders, fields and XY pads:
 |---|---|
 | Shift-drag, Alt/Option-drag | fine (a tenth), relative from the current value; a slider never jumps; changing the modifier mid-drag changes speed without a jump |
 | Shift-wheel, Shift-arrow | a fine step (the mapping's fine step) |
+| Plain click | changes nothing and commits nothing: an absolute slider's or pad's jump to the pointer waits until the pointer moves past `CLICK_SLOP` |
 | Control-click | reset to `.reset_value` (pad: `.reset_value(x, y)`), one commit |
 | Alt/Option-click | reset, recognised at release: moved more than `CLICK_SLOP` (4 px) it is a fine drag |
 | Double-click, Enter | typed entry in every look (a pad: X and Y inputs), parsed by the mapping; Enter or blur commits once, Escape cancels; double-click never resets |

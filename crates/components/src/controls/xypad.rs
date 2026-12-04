@@ -532,6 +532,10 @@ struct PadDrag {
     /// An Alt/Option press under [`GesturePreset::Unified`]: the press point and the
     /// farthest the pointer went; released within [`super::CLICK_SLOP`], it resets.
     click_reset: Option<((f32, f32), f32)>,
+    /// Under [`GesturePreset::Unified`], a plain press's jump to the pointer waits here
+    /// (the press point) until the pointer passes [`super::CLICK_SLOP`]: a plain click never
+    /// moves the puck or commits.
+    armed: Option<(f32, f32)>,
 }
 
 impl Identified for XyPadControl {
@@ -1477,8 +1481,11 @@ fn pad_down(
             at,
             fine,
             click_reset,
+            armed: (!fine && pad.preset == GesturePreset::Unified).then_some(at),
         });
-        pad.preview = Some(pad.value_at(anchor));
+        if pad.preset == GesturePreset::Classic {
+            pad.preview = Some(pad.value_at(anchor));
+        }
         cx.notify();
     });
 }
@@ -1492,6 +1499,13 @@ fn pad_move(this: &WeakEntity<XyPadControl>, at: (f32, f32), modifiers: &Modifie
             let dist = (at.0 - start.0).hypot(at.1 - start.1);
             drag.click_reset = Some((start, farthest.max(dist)));
         }
+        if let Some(start) = drag.armed {
+            if (at.0 - start.0).hypot(at.1 - start.1) <= super::CLICK_SLOP {
+                pad.drag = Some(drag);
+                return;
+            }
+            drag.armed = None;
+        }
         if fine != drag.fine {
             // Re-anchor where the puck is, so toggling the fine modifier never jumps it.
             let shown = pad.shown();
@@ -1500,6 +1514,7 @@ fn pad_move(this: &WeakEntity<XyPadControl>, at: (f32, f32), modifiers: &Modifie
                 at,
                 fine,
                 click_reset: drag.click_reset,
+                armed: None,
             };
         }
         pad.drag = Some(drag);

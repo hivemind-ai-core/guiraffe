@@ -398,6 +398,46 @@ fn shift_arrows_step_fine(cx: &mut TestAppContext) {
     }
 }
 
+#[gpui_kit::test]
+fn a_plain_click_anywhere_is_a_no_op(cx: &mut TestAppContext) {
+    for kind in ALL {
+        let mut m = mount(cx, kind, false);
+        let offs: &[f32] = if matches!(kind, Kind::Slider | Kind::Fader | Kind::Pad) {
+            &[0., -30., 30.]
+        } else {
+            &[0.]
+        };
+        for &d in offs {
+            let at = m.grab() + m.toward(d);
+            m.click(at, MouseButton::Left, NONE, 1);
+            if !matches!(kind, Kind::Slider | Kind::Pad) {
+                // Relative looks have no jump: any move is a drag.
+                assert_eq!(m.commit_count(), 0, "{kind:?} {d}: no commit");
+                continue;
+            }
+            // On an absolute look, a wobble within the click slop is still a click.
+            m.vcx.simulate_mouse_down(at, MouseButton::Left, NONE);
+            m.vcx
+                .simulate_mouse_move(at + m.toward(3.), MouseButton::Left, NONE);
+            assert!(close(m.shown(), 50.0), "{kind:?} {d}: no preview");
+            m.vcx.simulate_mouse_up(at, MouseButton::Left, NONE);
+            assert_eq!(m.values()[0], 50.0, "{kind:?} {d}");
+            assert_eq!(m.commit_count(), 0, "{kind:?} {d}: no commit");
+        }
+        // Past the slop, an absolute slider and a pad still drag to the pointer.
+        if matches!(kind, Kind::Slider | Kind::Pad) {
+            let at = m.grab() + m.toward(-30.);
+            m.vcx.simulate_mouse_down(at, MouseButton::Left, NONE);
+            m.vcx
+                .simulate_mouse_move(at + m.toward(10.), MouseButton::Left, NONE);
+            m.vcx
+                .simulate_mouse_up(at + m.toward(10.), MouseButton::Left, NONE);
+            assert!(close(m.value(), 40.0), "{kind:?}: {}", m.value());
+            assert_eq!(m.commit_count(), 1);
+        }
+    }
+}
+
 // --- Reset -----------------------------------------------------------------------------
 
 #[gpui_kit::test]
@@ -453,7 +493,20 @@ fn alt_click_resets_at_release_and_alt_drag_stays_fine(cx: &mut TestAppContext) 
 fn double_click_types_and_never_resets(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, false);
-        let at = m.grab();
+        // Off the thumb and the puck: the first click must not jump there.
+        let off = if matches!(kind, Kind::Slider | Kind::Fader | Kind::Pad) {
+            -30.
+        } else {
+            0.
+        };
+        let at = m.grab() + m.toward(off);
+        m.click(at, MouseButton::Left, NONE, 1);
+        m.click(at, MouseButton::Left, NONE, 2);
+        assert!(m.editing(), "{kind:?}: entry opens");
+        m.vcx.simulate_keystrokes("escape");
+        assert!(!m.editing(), "{kind:?}");
+        assert_eq!(m.values()[0], 50.0, "{kind:?}: Cancel leaves the value");
+        assert_eq!(m.commit_count(), 0, "{kind:?}: nothing committed");
         m.click(at, MouseButton::Left, NONE, 1);
         m.click(at, MouseButton::Left, NONE, 2);
         assert!(m.editing(), "{kind:?}: entry opens");

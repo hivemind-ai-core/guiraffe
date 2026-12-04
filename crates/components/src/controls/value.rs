@@ -145,6 +145,10 @@ struct Drag {
     /// An Alt/Option press under [`GesturePreset::Unified`]: where it went down and the
     /// farthest the pointer has gone since. Released within [`super::CLICK_SLOP`], it resets.
     click_reset: Option<(Point<Pixels>, f32)>,
+    /// Under [`GesturePreset::Unified`], an absolute press's jump waits here (the press
+    /// point) until the pointer passes [`super::CLICK_SLOP`]: a plain click never moves the
+    /// value or commits.
+    armed: Option<Point<Pixels>>,
 }
 
 /// A host's own items for a value control's right-click menu, appended after Reset and
@@ -754,7 +758,9 @@ impl ValueControl {
         let start = match jump {
             Some(jump) if absolute => {
                 let value = self.map.value_at(jump);
-                self.preview = (value != self.value).then_some(value);
+                if self.preset == GesturePreset::Classic {
+                    self.preview = (value != self.value).then_some(value);
+                }
                 self.map.to_normal(value)
             }
             _ => travel,
@@ -764,6 +770,8 @@ impl ValueControl {
             axis,
             per_px,
             click_reset: click_reset.then_some((position, 0.0)),
+            armed: (absolute && jump.is_some() && self.preset == GesturePreset::Unified)
+                .then_some(position),
         });
     }
 
@@ -776,6 +784,13 @@ impl ValueControl {
             let d = position - at;
             let dist = f32::from(d.x).hypot(f32::from(d.y));
             drag.click_reset = Some((at, farthest.max(dist)));
+        }
+        if let Some(at) = drag.armed {
+            let d = position - at;
+            if f32::from(d.x).hypot(f32::from(d.y)) <= super::CLICK_SLOP {
+                return false;
+            }
+            drag.armed = None;
         }
         let raw = drag
             .rel
