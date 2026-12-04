@@ -553,7 +553,10 @@ pub use value::*;
 mod xypad;
 pub use xypad::*;
 mod value_gesture;
-pub use value_gesture::{FINE_SCALE, RelativeDrag, ValuePress, is_fine, value_press};
+pub use value_gesture::{
+    CLICK_SLOP, FINE_SCALE, GesturePreset, PressIntent, RelativeDrag, ValuePress, arrow_fine,
+    click_resets, is_fine, press_intent, value_press, wheel_fine, wheel_lines,
+};
 
 // --- Text input -----------------------------------------------------------------
 

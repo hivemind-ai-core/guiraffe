@@ -19,11 +19,19 @@
 //! and commits one `set_value` in a `dispatch_batch` on release, so a drag is one undo
 //! step. Host setters never emit, and every event carries the input's [`Source`].
 //!
-//! **Gestures, in every look** (#223): Shift- or Alt/Option-drag adjusts fine,
-//! Control-click resets to [`ValueBuilder::reset_value`] (the mapping's default unless
-//! set), and so does a double-click, except on a field, where it opens typed entry.
-//! Arrow keys step (Shift: fine), Home/End go to the ends, the wheel steps knobs and
-//! sliders. A bipolar mapping draws from its centre and detents there.
+//! **Gestures, in every look** (#223), by [`GesturePreset`]
+//! ([`ValueBuilder::gesture_preset`]). [`GesturePreset::Classic`] (the default): Shift- or
+//! Alt/Option-drag adjusts fine, Control-click resets to [`ValueBuilder::reset_value`] (the
+//! mapping's default unless set), and so does a double-click, except on a field, where it
+//! opens typed entry. Arrow keys step (Shift: fine), Home/End go to the ends, the wheel
+//! steps knobs and sliders. [`GesturePreset::Unified`] (#258): Shift is fine for drags, the
+//! wheel and the arrows (Alt/Option-drag too); Control-click and Alt/Option-click (at
+//! release) reset; double-click and Enter open typed entry in every look, through the
+//! mapping's parser (Enter or blur commits once, Escape cancels); a right-click menu offers
+//! Reset and Type value ([`ValueBuilder::menu_items`] appends the host's own). Every
+//! gesture previews, commits and reports focus through the same path; a disabled control
+//! ignores them all, and a modulation arc's own gestures come first. A bipolar mapping
+//! draws from its centre and detents there.
 //!
 //! **Modulation** in every look: a range ([`ValueControl::set_modulation`]) and per-route
 //! arcs ([`ModArc`]) drawn as rings round a knob and lanes beside a slider's track (with
@@ -32,12 +40,16 @@
 //! (post-modulation) marker repaints alone, read from a [`LiveCell`] written from any thread
 //! ([`ValueControl::live_cell`]).
 
-use super::{Identified, Identity, action, build, enabled, mount, num_payload, route};
+use super::{
+    GesturePreset, Identified, Identity, PressIntent, action, build, enabled, mount, num_payload,
+    route,
+};
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::style::{hsla, surfaces};
 use gpui_kit::TestSupportExt as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     App, AppContext, Bounds, Context, DispatchPhase, ElementId, Entity, EventEmitter, FocusHandle,
@@ -46,6 +58,7 @@ use gpui_kit::{
     ScrollEvent, SharedString, StatefulInteractiveElement, Styled, Subscription, WeakEntity,
     Window, div, px,
 };
+use guiraffe_core::ModifiersExt as _;
 use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome, Source,
@@ -129,6 +142,48 @@ struct Drag {
     rel: super::RelativeDrag,
     axis: Axis,
     per_px: f64,
+    /// An Alt/Option press under [`GesturePreset::Unified`]: where it went down and the
+    /// farthest the pointer has gone since. Released within [`super::CLICK_SLOP`], it resets.
+    click_reset: Option<(Point<Pixels>, f32)>,
+}
+
+/// A host's own items for a value control's right-click menu, appended after Reset and
+/// Type value ([`ValueBuilder::menu_items`], [`XyPadBuilder::menu_items`](super::XyPadBuilder::menu_items)).
+pub type ValueMenuItems = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
+
+/// What a gesture-menu item does.
+type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// The right-click menu of a [`GesturePreset::Unified`] control: Reset, Type value, then the
+/// host's items. Disabled controls show the items disabled.
+pub(super) fn gesture_menu(
+    menu: PopupMenu,
+    disabled: bool,
+    reset: MenuAction,
+    type_value: MenuAction,
+    extra: Option<&ValueMenuItems>,
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
+) -> PopupMenu {
+    let menu = menu
+        .item(
+            PopupMenuItem::new("Reset")
+                .disabled(disabled)
+                .on_click(move |_, window, cx| reset(window, cx)),
+        )
+        .item(
+            PopupMenuItem::new("Type value")
+                .disabled(disabled)
+                .on_click(move |_, window, cx| {
+                    // After the menu has closed and handed focus back, so entry keeps it.
+                    let type_value = type_value.clone();
+                    window.defer(cx, move |window, cx| type_value(window, cx));
+                }),
+        );
+    match extra {
+        Some(extra) => extra(menu, window, cx),
+        None => menu,
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -150,6 +205,8 @@ pub struct ValueBuilder {
     modulation: Option<(f64, f64)>,
     arcs: Vec<ModArc>,
     ink: Option<Hsla>,
+    preset: GesturePreset,
+    menu: Option<ValueMenuItems>,
 }
 
 impl Default for ValueBuilder {
@@ -166,6 +223,8 @@ impl Default for ValueBuilder {
             modulation: None,
             arcs: Vec::new(),
             ink: None,
+            preset: GesturePreset::Classic,
+            menu: None,
         }
     }
 }
@@ -189,8 +248,8 @@ impl ValueBuilder {
         self.value = Some(value);
         self
     }
-    /// The value Control-click and double-click restore. Without it, the mapping's
-    /// default.
+    /// The value a reset restores (Control-click; Classic double-click; Unified
+    /// Alt/Option-click and the menu's Reset). Without it, the mapping's default.
     pub fn reset_value(mut self, value: f64) -> Self {
         self.reset = Some(value);
         self
@@ -227,6 +286,19 @@ impl ValueBuilder {
     /// A theme-resolved colour for the value arc or fill (the theme accent when `None`).
     pub fn value_ink(mut self, ink: Option<Hsla>) -> Self {
         self.ink = ink;
+        self
+    }
+    /// The gesture set ([`GesturePreset::Classic`] by default; see the [module docs](self)).
+    pub fn gesture_preset(mut self, preset: GesturePreset) -> Self {
+        self.preset = preset;
+        self
+    }
+    /// Append the host's items to the [`GesturePreset::Unified`] right-click menu.
+    pub fn menu_items(
+        mut self,
+        items: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
+    ) -> Self {
+        self.menu = Some(Rc::new(items));
         self
     }
     /// Build the control, registering its path (if any) in `window`.
@@ -287,6 +359,8 @@ impl ValueBuilder {
                     editing: false,
                     error: None,
                     _subscription: subscription,
+                    preset: self.preset,
+                    menu: self.menu,
                 }
             },
         )
@@ -323,6 +397,8 @@ pub struct ValueControl {
     editing: bool,
     error: Option<SharedString>,
     _subscription: Option<Subscription>,
+    preset: GesturePreset,
+    menu: Option<ValueMenuItems>,
 }
 
 /// A control's live-value marker: the cell the engine writes and the render-only view that
@@ -566,9 +642,30 @@ impl ValueControl {
     pub fn entry(&self) -> Option<&Entity<InputState>> {
         self.entry.as_ref()
     }
-    /// Open typed entry with the formatted value selected. Only a field takes typed entry.
+    /// The gesture set.
+    pub fn gesture_preset(&self) -> GesturePreset {
+        self.preset
+    }
+    /// Switch the gesture set (takes effect at the next press).
+    pub fn set_gesture_preset(&mut self, preset: GesturePreset, cx: &mut Context<Self>) {
+        if preset != self.preset {
+            self.preset = preset;
+            if self.editing && !self.takes_entry() {
+                self.editing = false;
+            }
+            cx.notify();
+        }
+    }
+    /// Whether this control takes typed entry: a field always, every look under
+    /// [`GesturePreset::Unified`].
+    pub fn takes_entry(&self) -> bool {
+        self.style.look == ValueLook::Field || self.preset.types_everywhere()
+    }
+    /// Open typed entry showing the formatted value: a field, or any look under
+    /// [`GesturePreset::Unified`]. Enter or blur commits through the mapping's parser
+    /// (one commit), Escape cancels ([`Self::cancel_entry`]).
     pub fn begin_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.disabled || self.style.look != ValueLook::Field {
+        if self.disabled || !self.takes_entry() {
             return;
         }
         let text = self.map.format(self.value);
@@ -588,7 +685,22 @@ impl ValueControl {
         self.editing = true;
         self.error = None;
         self.drag = None;
+        self.preview = None;
         cx.notify();
+    }
+    /// Close typed entry without committing; the value stays as it was.
+    pub fn cancel_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editing {
+            self.editing = false;
+            self.error = None;
+            window.focus(&self.focus, cx);
+            cx.notify();
+        }
+    }
+    /// Restore the reset value ([`ValueBuilder::reset_value`]) as one committed edit, the
+    /// way Control-click and the menu's Reset do. A disabled control ignores it.
+    pub fn reset_to_default(this: &Entity<Self>, window: &mut Window, cx: &mut App) {
+        reset_now(&this.downgrade(), window, cx);
     }
 
     fn detent(&self) -> Option<f64> {
@@ -608,7 +720,7 @@ impl ValueControl {
 
     /// Start a value drag at a primary press (not a reset): the axis and rate of the look,
     /// and for an absolute drag the jump to the pointer.
-    fn start_drag(&mut self, position: Point<Pixels>, fine: bool) {
+    fn start_drag(&mut self, position: Point<Pixels>, fine: bool, click_reset: bool) {
         let travel = self.map.to_normal(self.value);
         let vertical = self.style.is_vertical();
         let bounds = self.bounds.get();
@@ -651,6 +763,7 @@ impl ValueControl {
             rel: super::RelativeDrag::new(axis.along(position), start, fine),
             axis,
             per_px,
+            click_reset: click_reset.then_some((position, 0.0)),
         });
     }
 
@@ -659,6 +772,11 @@ impl ValueControl {
         let Some(mut drag) = self.drag else {
             return false;
         };
+        if let Some((at, farthest)) = drag.click_reset {
+            let d = position - at;
+            let dist = f32::from(d.x).hypot(f32::from(d.y));
+            drag.click_reset = Some((at, farthest.max(dist)));
+        }
         let raw = drag
             .rel
             .travel_at(drag.axis.along(position), fine, drag.per_px);
@@ -946,8 +1064,9 @@ impl Render for ValueControl {
             .aria_min_numeric_value(map.min())
             .aria_max_numeric_value(map.max());
         if field {
-            return self.render_field(root, text, cx).into_any_element();
+            return self.render_field(root, text, cx);
         }
+        let editing = self.entry.clone().filter(|_| self.editing);
         let dragging = self.drag.is_some();
         let compact = self.style.compact;
         let vertical = self.style.is_vertical();
@@ -970,6 +1089,7 @@ impl Render for ValueControl {
             .and_then(|i| self.arcs.as_ref()?.get(i)?.tooltip.clone());
         let bounds = self.bounds.clone();
         let (wheel, keys) = (this.clone(), this.clone());
+        let preset = self.preset;
         let body = div().relative();
         let body = match look {
             ValueLook::Knob => body.child(dial::dial(
@@ -1015,7 +1135,8 @@ impl Render for ValueControl {
                 el.child(floating("knob-arc-tip", tip, cx))
             });
         let slider = look == ValueLook::Slider;
-        root.flex()
+        let el = root
+            .flex()
             .when(!slider || vertical, |el| el.flex_col())
             .items_center()
             .when(slider && !vertical, |el| el.w_full())
@@ -1032,39 +1153,62 @@ impl Render for ValueControl {
                     el.cursor_ns_resize()
                 }
             })
-            .on_scroll(move |e: &ScrollEvent, window, cx| {
-                let dy = match e.delta {
-                    ScrollDelta::Lines(d) => d.y,
-                    ScrollDelta::Pixels(d) => f32::from(d.y) / 20.0,
-                };
-                if dy.abs() > f32::EPSILON {
-                    let name = if dy > 0.0 {
-                        names::INCREMENT
-                    } else {
-                        names::DECREMENT
-                    };
-                    send(&wheel, name, Source::Pointer, window, cx);
-                }
+            .when(editing.is_none(), |el| {
+                el.on_scroll(move |e: &ScrollEvent, window, cx| {
+                    value_wheel(&wheel, preset, e, window, cx);
+                })
+                .on_key_down(move |e: &KeyDownEvent, window, cx| {
+                    if e.keystroke.key == "enter" && preset.types_everywhere() {
+                        if let Some(entity) = keys.upgrade() {
+                            entity.update(cx, |c, cx| c.begin_entry(window, cx));
+                        }
+                        cx.stop_propagation();
+                        return;
+                    }
+                    value_key(&keys, e, window, cx);
+                })
             })
-            .on_key_down(move |e: &KeyDownEvent, window, cx| {
-                value_key(&keys, e, window, cx);
-            })
-            .when(compact, |el| {
+            .when(compact && editing.is_none(), |el| {
                 let tip = text.clone();
                 el.tooltip(move |window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                 })
             })
-            .child(body)
+            .child(body);
+        if let Some(entry) = editing {
+            return el.child(entry_box(&entry, &this, false)).into_any_element();
+        }
+        let el = el
             .gestures(&self.gestures)
             .map(|el| match (compact, dragging) {
                 // Compact: the value floats above while dragging, without layout.
                 (true, true) => el.relative().child(floating("knob-drag-readout", text, cx)),
                 (true, false) => el,
                 (false, _) => el.child(text),
-            })
-            .into_any_element()
+            });
+        self.with_menu(el, this)
     }
+}
+
+/// Typed entry with Escape as Cancel. `fill`: the input fills its box (a field).
+fn entry_box(
+    entry: &Entity<InputState>,
+    this: &WeakEntity<ValueControl>,
+    fill: bool,
+) -> gpui_kit::Div {
+    let this = this.clone();
+    div()
+        .when(fill, |el| el.flex_1())
+        .when(!fill, |el| el.w(px(72.)))
+        .capture_key_down(move |e: &KeyDownEvent, window, cx| {
+            if e.keystroke.key == "escape"
+                && let Some(entity) = this.upgrade()
+            {
+                entity.update(cx, |c, cx| c.cancel_entry(window, cx));
+                cx.stop_propagation();
+            }
+        })
+        .child(Input::new(entry))
 }
 
 /// Where a dial or track last painted.
@@ -1077,12 +1221,41 @@ fn record(cell: &BoundsCell, bounds: Bounds<Pixels>) {
 }
 
 impl ValueControl {
+    /// Wrap the control in its [`GesturePreset::Unified`] right-click menu.
+    fn with_menu(
+        &self,
+        el: gpui_kit::Stateful<gpui_kit::Div>,
+        control: WeakEntity<Self>,
+    ) -> gpui_kit::AnyElement {
+        if !self.preset.has_menu() {
+            return el.into_any_element();
+        }
+        let (disabled, extra) = (self.disabled, self.menu.clone());
+        el.context_menu(move |menu, window, cx| {
+            let (reset, typed) = (control.clone(), control.clone());
+            gesture_menu(
+                menu,
+                disabled,
+                Rc::new(move |window, cx| reset_now(&reset, window, cx)),
+                Rc::new(move |window, cx| {
+                    if let Some(entity) = typed.upgrade() {
+                        entity.update(cx, |c, cx| c.begin_entry(window, cx));
+                    }
+                }),
+                extra.as_ref(),
+                window,
+                cx,
+            )
+        })
+        .into_any_element()
+    }
+
     fn render_field(
         &mut self,
         root: gpui_kit::Stateful<gpui_kit::Div>,
         text: SharedString,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    ) -> gpui_kit::AnyElement {
         let s = surfaces(cx);
         let size = self.style.size;
         let border = if self.error.is_some() {
@@ -1117,11 +1290,13 @@ impl ValueControl {
             && let Some(entry) = &self.entry
         {
             return base
-                .child(Input::new(entry))
+                .child(entry_box(entry, &cx.weak_entity(), true))
                 .test_support()
                 .into_any_element();
         }
         let keys = cx.weak_entity();
+        let wheel = keys.clone();
+        let preset = self.preset;
         let modulation = self
             .modulation
             .filter(|_| self.style.show_mod_arcs)
@@ -1130,7 +1305,8 @@ impl ValueControl {
             .primary_color()
             .to_hsla()
             .opacity(0.45);
-        base.relative()
+        let base = base
+            .relative()
             .cursor_ew_resize()
             .on_key_down(move |e: &KeyDownEvent, window, cx| {
                 if e.keystroke.key == "enter" {
@@ -1141,6 +1317,11 @@ impl ValueControl {
                     return;
                 }
                 value_key(&keys, e, window, cx);
+            })
+            .when(preset.types_everywhere(), |el| {
+                el.on_scroll(move |e: &ScrollEvent, window, cx| {
+                    value_wheel(&wheel, preset, e, window, cx);
+                })
             })
             .gestures(&self.gestures)
             .when_some(modulation, |el, (lo, hi)| {
@@ -1156,9 +1337,12 @@ impl ValueControl {
                         .bg(primary),
                 )
             })
-            .child(text)
-            .test_support()
-            .into_any_element()
+            .child(text);
+        if self.preset.has_menu() {
+            self.with_menu(base, cx.weak_entity())
+        } else {
+            base.test_support().into_any_element()
+        }
     }
 }
 
@@ -1188,7 +1372,19 @@ fn value_step(
                 cx.notify();
             }
         }),
-        GestureStep::End(_) | GestureStep::Click(_) => drag_release(this, window, cx),
+        GestureStep::End(_) | GestureStep::Click(_) => {
+            let click_reset = entity
+                .read(cx)
+                .drag
+                .and_then(|d| d.click_reset)
+                .is_some_and(|(_, farthest)| super::click_resets(farthest));
+            if click_reset {
+                // An Alt/Option-click: a reset, not the fine drag it might have become.
+                reset_now(this, window, cx);
+            } else {
+                drag_release(this, window, cx);
+            }
+        }
         GestureStep::Cancel(_) => entity.update(cx, |c, cx| {
             c.drag = None;
             c.preview = None;
@@ -1207,40 +1403,92 @@ fn value_down(
     cx: &mut App,
 ) {
     let Some(entity) = this.upgrade() else { return };
-    let (disabled, look) = {
+    let (disabled, look, preset) = {
         let c = entity.read(cx);
-        (c.disabled, c.style.look)
+        (c.disabled, c.style.look, c.preset)
     };
     if disabled {
         return;
     }
-    // A field's double-click opens typed entry; only Control-click resets it.
-    if look == ValueLook::Field && click_count >= 2 && !modifiers.control {
-        entity.update(cx, |field, cx| field.begin_entry(window, cx));
-        return;
-    }
-    let press = super::value_press(modifiers, click_count);
-    if press == super::ValuePress::Reset {
-        window.prevent_default();
-        cx.stop_propagation();
-        let target = entity.update(cx, |c, cx| {
-            c.drag = None;
-            c.preview = None;
-            cx.notify();
-            c.reset
-        });
-        commit(this, target, Source::Pointer, false, window, cx);
-        return;
-    }
+    let (fine, click_reset) =
+        match super::press_intent(preset, modifiers, click_count, look == ValueLook::Field) {
+            PressIntent::TypeValue => {
+                window.prevent_default();
+                cx.stop_propagation();
+                entity.update(cx, |c, cx| c.begin_entry(window, cx));
+                return;
+            }
+            PressIntent::Reset => {
+                window.prevent_default();
+                cx.stop_propagation();
+                reset_now(this, window, cx);
+                return;
+            }
+            PressIntent::Fine { reset_on_click } => (true, reset_on_click),
+            PressIntent::Plain => (false, false),
+        };
     if look == ValueLook::Slider {
         // The ancestors never see a press on a slider's track as their own drag.
         cx.stop_propagation();
     }
     entity.update(cx, |c, cx| {
         window.focus(&c.focus, cx);
-        c.start_drag(position, press == super::ValuePress::Fine);
+        c.start_drag(position, fine, click_reset);
         cx.notify();
     });
+}
+
+/// Restore the reset value as one plain commit, dropping any drag.
+fn reset_now(this: &WeakEntity<ValueControl>, window: &mut Window, cx: &mut App) {
+    let Some(entity) = this.upgrade() else { return };
+    let target = entity.update(cx, |c, cx| {
+        if c.disabled {
+            return None;
+        }
+        c.drag = None;
+        c.preview = None;
+        cx.notify();
+        Some(c.reset)
+    });
+    if let Some(target) = target {
+        commit(this, target, Source::Pointer, false, window, cx);
+    }
+}
+
+/// The wheel steps the value: plainly through the bus's increment and decrement, or fine
+/// (Shift, under [`GesturePreset::Unified`]) by the mapping's fine step.
+fn value_wheel(
+    this: &WeakEntity<ValueControl>,
+    preset: GesturePreset,
+    e: &ScrollEvent,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let (dx, dy) = match e.delta {
+        ScrollDelta::Lines(d) => (d.x, d.y),
+        ScrollDelta::Pixels(d) => (f32::from(d.x) / 20.0, f32::from(d.y) / 20.0),
+    };
+    let mods = e.modifiers.to_modifiers();
+    let lines = super::wheel_lines(preset, &mods, dx, dy);
+    if lines.abs() <= f32::EPSILON {
+        return;
+    }
+    let up = lines > 0.0;
+    if !super::wheel_fine(preset, &mods) {
+        let name = if up {
+            names::INCREMENT
+        } else {
+            names::DECREMENT
+        };
+        send(this, name, Source::Pointer, window, cx);
+        return;
+    }
+    let Some(entity) = this.upgrade() else { return };
+    let target = {
+        let c = entity.read(cx);
+        c.map.step_from(c.value, up, true)
+    };
+    commit(this, target, Source::Pointer, false, window, cx);
 }
 
 /// End a drag: commit the previewed value as one batch (one undo step).
@@ -1265,7 +1513,7 @@ fn drag_release(this: &WeakEntity<ValueControl>, window: &mut Window, cx: &mut A
 /// Arrow keys step (Shift: fine), Home/End go to the ends.
 fn value_key(this: &WeakEntity<ValueControl>, e: &KeyDownEvent, window: &mut Window, cx: &mut App) {
     let Some(entity) = this.upgrade() else { return };
-    let fine = e.keystroke.modifiers.shift;
+    let fine = super::arrow_fine(&e.keystroke.modifiers.to_modifiers());
     let up = match e.keystroke.key.as_str() {
         "up" | "right" => Some(true),
         "down" | "left" => Some(false),

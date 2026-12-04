@@ -1,9 +1,135 @@
-//! The pointer gestures every value control shares (knob, slider, fader, field, XY pad):
-//! Shift- or Alt/Option-drag for a fine adjustment, Control-click (and double-click) to
-//! reset to the configured default. The pure part ([`value_press`], [`RelativeDrag`]) is
-//! plain values, unit-tested here; [`ValueControl`](super::ValueControl) wires it in.
+//! The pointer and keyboard gestures every value control shares (knob, slider, fader,
+//! field, XY pad), chosen per control by a [`GesturePreset`]:
+//!
+//! - [`GesturePreset::Classic`] (the default): Shift- or Alt/Option-drag adjusts fine,
+//!   Control-click and double-click reset (a field's double-click types instead), Shift
+//!   steps the arrow keys fine, the wheel always steps plainly.
+//! - [`GesturePreset::Unified`] (opt in): Shift (Alt/Option as a drag alias) is fine for
+//!   drags, wheel and arrows; Control-click and Alt/Option-click (recognised at release, so
+//!   an Alt-drag stays fine) reset to the configured default; double-click and Enter open
+//!   typed entry in every look; a right-click menu offers Reset and Type value.
+//!
+//! The pure part ([`press_intent`], [`click_resets`], [`wheel_fine`], [`RelativeDrag`]) is
+//! plain values, unit-tested here; [`ValueControl`](super::ValueControl) and
+//! [`XyPadControl`](super::XyPadControl) wire it in.
 
 use guiraffe_core::Modifiers;
+
+/// How far (px) an Alt/Option press may wander and still be a click (a reset) under
+/// [`GesturePreset::Unified`].
+pub const CLICK_SLOP: f32 = 4.0;
+
+/// Which gesture set a value control answers to. Hosts opt in per control.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum GesturePreset {
+    /// The original gestures (see the [module docs](self)).
+    #[default]
+    Classic,
+    /// The shared fine / reset / typed-entry policy with a right-click menu.
+    Unified,
+}
+
+impl GesturePreset {
+    /// Whether every look takes typed entry (double-click, Enter, the menu).
+    pub fn types_everywhere(self) -> bool {
+        self == Self::Unified
+    }
+    /// Whether the control installs its Reset / Type value right-click menu.
+    pub fn has_menu(self) -> bool {
+        self == Self::Unified
+    }
+    /// Whether the held modifiers make an XY pad's drag fine: Shift, and under
+    /// [`Self::Unified`] Alt/Option too. (A [`ValueControl`](super::ValueControl) drag reads
+    /// [`is_fine`] in both presets.)
+    pub fn pad_fine(self, modifiers: &Modifiers) -> bool {
+        match self {
+            Self::Classic => modifiers.shift,
+            Self::Unified => is_fine(modifiers),
+        }
+    }
+}
+
+/// What a primary press does, decided at the press.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PressIntent {
+    /// Restore the configured default now; start no drag.
+    Reset,
+    /// Open typed entry; start no drag.
+    TypeValue,
+    /// A relative fine drag from the current value. `reset_on_click`: released without
+    /// moving past [`CLICK_SLOP`], it resets instead (an Alt/Option-click).
+    Fine { reset_on_click: bool },
+    /// The control's ordinary press.
+    Plain,
+}
+
+/// Classify a primary press under `preset`. `field`: the control is a number field
+/// (whose Classic double-click types rather than resets).
+pub fn press_intent(
+    preset: GesturePreset,
+    modifiers: &Modifiers,
+    click_count: usize,
+    field: bool,
+) -> PressIntent {
+    match preset {
+        GesturePreset::Classic => {
+            if field && click_count >= 2 && !modifiers.control {
+                return PressIntent::TypeValue;
+            }
+            match value_press(modifiers, click_count) {
+                ValuePress::Reset => PressIntent::Reset,
+                ValuePress::Fine => PressIntent::Fine {
+                    reset_on_click: false,
+                },
+                ValuePress::Plain => PressIntent::Plain,
+            }
+        }
+        GesturePreset::Unified => {
+            if click_count >= 2 {
+                // A double-click never resets, whatever is held.
+                PressIntent::TypeValue
+            } else if modifiers.control {
+                PressIntent::Reset
+            } else if modifiers.alt {
+                PressIntent::Fine {
+                    reset_on_click: true,
+                }
+            } else if modifiers.shift {
+                PressIntent::Fine {
+                    reset_on_click: false,
+                }
+            } else {
+                PressIntent::Plain
+            }
+        }
+    }
+}
+
+/// Whether a press armed to reset on click (`Fine { reset_on_click: true }`), whose pointer
+/// never went further than `farthest` px from the press, is a click.
+pub fn click_resets(farthest: f32) -> bool {
+    farthest.is_finite() && farthest <= CLICK_SLOP
+}
+
+/// Whether a wheel step is fine under `preset`.
+pub fn wheel_fine(preset: GesturePreset, modifiers: &Modifiers) -> bool {
+    preset == GesturePreset::Unified && is_fine(modifiers)
+}
+
+/// Whether an arrow-key step is fine: Shift in both presets.
+pub fn arrow_fine(modifiers: &Modifiers) -> bool {
+    modifiers.shift
+}
+
+/// The wheel's vertical step, in lines (positive up): `dy`, or `dx` when Shift turned a
+/// vertical wheel horizontal (as some platforms do) and the preset reads Shift.
+pub fn wheel_lines(preset: GesturePreset, modifiers: &Modifiers, dx: f32, dy: f32) -> f32 {
+    if dy.abs() <= f32::EPSILON && wheel_fine(preset, modifiers) {
+        dx
+    } else {
+        dy
+    }
+}
 
 /// A fine drag moves this fraction as far as a plain one (the knob's Shift sensitivity).
 pub const FINE_SCALE: f64 = 0.1;
@@ -109,6 +235,93 @@ mod tests {
             value_press(&mods(false, false, false), 2),
             ValuePress::Reset
         );
+    }
+
+    #[test]
+    fn classic_intents_match_the_original_press() {
+        let c = GesturePreset::Classic;
+        assert_eq!(
+            press_intent(c, &mods(false, false, false), 2, false),
+            PressIntent::Reset
+        );
+        assert_eq!(
+            press_intent(c, &mods(false, false, false), 2, true),
+            PressIntent::TypeValue
+        );
+        assert_eq!(
+            press_intent(c, &mods(false, false, true), 2, true),
+            PressIntent::Reset
+        );
+        assert_eq!(
+            press_intent(c, &mods(false, true, false), 1, false),
+            PressIntent::Fine {
+                reset_on_click: false
+            }
+        );
+        assert_eq!(
+            press_intent(c, &mods(false, false, false), 1, false),
+            PressIntent::Plain
+        );
+        assert!(!wheel_fine(c, &mods(true, false, false)));
+        assert_eq!(GesturePreset::default(), c);
+        assert!(!c.has_menu() && !c.types_everywhere());
+    }
+
+    #[test]
+    fn unified_intents() {
+        let u = GesturePreset::Unified;
+        for field in [false, true] {
+            // A double-click types, never resets, even with Control held.
+            assert_eq!(
+                press_intent(u, &mods(false, false, false), 2, field),
+                PressIntent::TypeValue
+            );
+            assert_eq!(
+                press_intent(u, &mods(false, false, true), 2, field),
+                PressIntent::TypeValue
+            );
+            assert_eq!(
+                press_intent(u, &mods(false, false, true), 1, field),
+                PressIntent::Reset
+            );
+            assert_eq!(
+                press_intent(u, &mods(false, true, false), 1, field),
+                PressIntent::Fine {
+                    reset_on_click: true
+                }
+            );
+            assert_eq!(
+                press_intent(u, &mods(true, false, false), 1, field),
+                PressIntent::Fine {
+                    reset_on_click: false
+                }
+            );
+            assert_eq!(
+                press_intent(u, &mods(false, false, false), 1, field),
+                PressIntent::Plain
+            );
+        }
+        assert!(wheel_fine(u, &mods(true, false, false)));
+        assert!(!wheel_fine(u, &mods(false, false, false)));
+        assert!(u.has_menu() && u.types_everywhere());
+    }
+
+    #[test]
+    fn alt_clicks_reset_only_within_the_slop() {
+        assert!(click_resets(0.0));
+        assert!(click_resets(CLICK_SLOP));
+        assert!(!click_resets(CLICK_SLOP + 0.5));
+        assert!(!click_resets(f32::NAN));
+    }
+
+    #[test]
+    fn shifted_wheels_read_the_horizontal_delta() {
+        let u = GesturePreset::Unified;
+        let shift = mods(true, false, false);
+        assert_eq!(wheel_lines(u, &shift, 2.0, 0.0), 2.0);
+        assert_eq!(wheel_lines(u, &shift, 2.0, -1.0), -1.0);
+        assert_eq!(wheel_lines(GesturePreset::Classic, &shift, 2.0, 0.0), 0.0);
+        assert!(arrow_fine(&shift));
     }
 
     #[test]

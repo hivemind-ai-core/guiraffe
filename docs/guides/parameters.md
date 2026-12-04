@@ -86,8 +86,9 @@ In every look:
 - A drag previews locally (`preview()`, `shown()`) and commits one `set_value` in a
   `dispatch_batch` on release, so it is one undo step. Hosts that follow a drag live (a fader
   driving audio) observe the control and read `shown()`.
-- Shift or Alt/Option drags at a tenth of the speed; changing the modifier mid-drag never
-  jumps. Control-click resets to `.reset_value(v)` (the mapping's default unless set), and
+- (Classic preset; see [Gesture presets](#gesture-presets) for Unified.) Shift or
+  Alt/Option drags at a tenth of the speed; changing the modifier mid-drag never jumps.
+  Control-click resets to `.reset_value(v)` (the mapping's default unless set), and
   so does a double-click, except on a field, where a double-click opens typed entry.
 - The arrow keys step (Shift for fine), Home and End go to the ends, the wheel steps knobs
   and sliders.
@@ -105,6 +106,27 @@ In every look:
 A field shows the formatted value. Double-click or Enter opens typed entry, which parses
 through the mapping. Enter commits. Text that doesn't parse keeps entry open, with `error()`
 saying why.
+
+### Gesture presets
+
+The gestures above are `GesturePreset::Classic`, the default. A host opts a control into
+`GesturePreset::Unified` (#258) with `.gesture_preset(GesturePreset::Unified)` on
+`ValueControl::new()` or `XyPadControl::new()` (or `set_gesture_preset` later). The same
+policy then holds on knobs, sliders, faders, fields and XY pads:
+
+| Gesture | Unified |
+|---|---|
+| Shift-drag, Alt/Option-drag | fine (a tenth), relative from the current value; a slider never jumps; changing the modifier mid-drag changes speed without a jump |
+| Shift-wheel, Shift-arrow | a fine step (the mapping's fine step) |
+| Control-click | reset to `.reset_value` (pad: `.reset_value(x, y)`), one commit |
+| Alt/Option-click | reset, recognised at release: moved more than `CLICK_SLOP` (4 px) it is a fine drag |
+| Double-click, Enter | typed entry in every look (a pad: X and Y inputs), parsed by the mapping; Enter or blur commits once, Escape cancels; double-click never resets |
+| Right-click | a menu: Reset, Type value, then the host's `.menu_items(..)` (a Control-click that arrives as a secondary click opens it too) |
+
+Modulation arcs keep their own gestures first, a disabled control ignores all of these, and
+every gesture uses the control's focus, preview and commit path. `reset_to_default`,
+`begin_entry` and `cancel_entry` are the same actions for host code. The pure policy is
+`press_intent`, `click_resets`, `wheel_fine` and `RelativeDrag` in `controls`.
 
 ## On the bus and in `ui!`
 

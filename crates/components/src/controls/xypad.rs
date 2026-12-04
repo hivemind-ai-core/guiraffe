@@ -8,11 +8,19 @@
 //! way it binds a knob. A drag previews locally and commits one `set_value` in a
 //! `dispatch_batch` on release, so a drag is one undo step. Host setters never emit, and
 //! every event carries the input's [`Source`].
+//!
+//! Gestures follow the pad's [`GesturePreset`] ([`XyPadBuilder::gesture_preset`]): see
+//! [`XyPadControl`].
 
-use super::{Identified, Identity, action, build, enabled, mount, route};
+use super::{
+    GesturePreset, Identified, Identity, PressIntent, ValueMenuItems, action, build, enabled,
+    gesture_menu, mount, route,
+};
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::style::{hsla, surfaces};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     App, AppContext, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable,
@@ -20,6 +28,7 @@ use gpui_kit::{
     Render, Role, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, canvas,
     div, point, px,
 };
+use guiraffe_core::ModifiersExt as _;
 use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
@@ -201,6 +210,9 @@ pub struct XyPadBuilder {
     modulation: Option<XyRange>,
     trail: usize,
     ink: Option<Hsla>,
+    reset: Option<(f64, f64)>,
+    preset: GesturePreset,
+    menu: Option<ValueMenuItems>,
 }
 
 impl Default for XyPadBuilder {
@@ -221,6 +233,9 @@ impl Default for XyPadBuilder {
             modulation: None,
             trail: 0,
             ink: None,
+            reset: None,
+            preset: GesturePreset::Classic,
+            menu: None,
         }
     }
 }
@@ -321,6 +336,24 @@ impl XyPadBuilder {
         self.ink = ink;
         self
     }
+    /// The `(x, y)` a reset restores; each axis's mapping default when unset.
+    pub fn reset_value(mut self, x: f64, y: f64) -> Self {
+        self.reset = Some((x, y));
+        self
+    }
+    /// The gesture set ([`GesturePreset::Classic`] by default; see [`XyPadControl`]).
+    pub fn gesture_preset(mut self, preset: GesturePreset) -> Self {
+        self.preset = preset;
+        self
+    }
+    /// Append the host's items to the [`GesturePreset::Unified`] right-click menu.
+    pub fn menu_items(
+        mut self,
+        items: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
+    ) -> Self {
+        self.menu = Some(Rc::new(items));
+        self
+    }
     /// Build the control, registering its paths (if any) in `window`.
     pub fn build(self, window: &mut Window, cx: &mut App) -> Entity<XyPadControl> {
         self.build_with(Some(window), cx)
@@ -356,6 +389,10 @@ impl XyPadBuilder {
                     .value
                     .unwrap_or_else(|| (x.default_value(), y.default_value()));
                 let trail = self.trail;
+                let reset = self
+                    .reset
+                    .unwrap_or_else(|| (x.default_value(), y.default_value()));
+                let reset = (x.constrain(reset.0), y.constrain(reset.1));
                 let weak = cx.weak_entity();
                 let gestures = Gestures::new(0.)
                     .only(MouseButton::Left)
@@ -380,6 +417,11 @@ impl XyPadBuilder {
                     live: None,
                     bounds: Rc::new(Cell::new(None)),
                     axes: Vec::new(),
+                    reset,
+                    preset: self.preset,
+                    menu: self.menu,
+                    entry: None,
+                    error: None,
                 }
             },
         );
@@ -431,8 +473,12 @@ struct AxisEntry {
 ///
 /// A press jumps the puck to the pointer and drags it; Shift drags fine (relative, a tenth
 /// as far) and skips grid snap. Arrow keys nudge (left/right X, up/down Y; Shift for fine
-/// steps): to the next grid line on a grid, else by each mapping's step. Double-click resets
-/// both axes to their mappings' defaults. A modulation region and a live marker with an
+/// steps): to the next grid line on a grid, else by each mapping's step. Under
+/// [`GesturePreset::Classic`] (the default) double-click resets both axes to the reset
+/// value ([`XyPadBuilder::reset_value`]). Under [`GesturePreset::Unified`], Alt/Option-drag
+/// is fine too; Control-click and Alt/Option-click (at release) reset both axes; double-click,
+/// Enter and the right-click menu's Type value open X/Y entry, each parsed by its axis's
+/// mapping (Enter or leaving both commits one pair, Escape cancels). A modulation region and a live marker with an
 /// optional trail draw over the pad; the marker repaints alone ([`XyPadControl::live_cell`]). The element
 /// exposes a slider role whose value reads both axes (`Mix: X 25%, Y 70%`), and shows the
 /// shared focus ring for keyboard focus.
@@ -461,6 +507,19 @@ pub struct XyPadControl {
     /// The pad's painted bounds, for pointer hit-testing.
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     axes: Vec<AxisEntry>,
+    reset: (f64, f64),
+    preset: GesturePreset,
+    menu: Option<ValueMenuItems>,
+    /// X/Y entry while it is open.
+    entry: Option<PadEntry>,
+    error: Option<SharedString>,
+}
+
+/// The pad's open X/Y entry.
+struct PadEntry {
+    x: Entity<InputState>,
+    y: Entity<InputState>,
+    _subscriptions: [gpui_kit::Subscription; 2],
 }
 
 #[derive(Clone, Copy)]
@@ -470,6 +529,9 @@ struct PadDrag {
     /// Pointer px at the anchor.
     at: (f32, f32),
     fine: bool,
+    /// An Alt/Option press under [`GesturePreset::Unified`]: the press point and the
+    /// farthest the pointer went; released within [`super::CLICK_SLOP`], it resets.
+    click_reset: Option<((f32, f32), f32)>,
 }
 
 impl Identified for XyPadControl {
@@ -530,6 +592,92 @@ impl XyPadControl {
     /// Whether a drag is under way.
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
+    }
+    /// The `(x, y)` a reset restores.
+    pub fn reset_value(&self) -> (f64, f64) {
+        self.reset
+    }
+    pub fn gesture_preset(&self) -> GesturePreset {
+        self.preset
+    }
+    /// Switch the gesture set (takes effect at the next press).
+    pub fn set_gesture_preset(&mut self, preset: GesturePreset, cx: &mut Context<Self>) {
+        if preset != self.preset {
+            self.preset = preset;
+            if !preset.types_everywhere() {
+                self.entry = None;
+            }
+            cx.notify();
+        }
+    }
+    /// Whether X/Y entry is open.
+    pub fn editing(&self) -> bool {
+        self.entry.is_some()
+    }
+    /// The last X/Y entry's parse error, until the next commit.
+    pub fn error(&self) -> Option<&SharedString> {
+        self.error.as_ref()
+    }
+    /// The open entry's X and Y text states (tests and focus).
+    pub fn entry(&self) -> Option<(&Entity<InputState>, &Entity<InputState>)> {
+        self.entry.as_ref().map(|e| (&e.x, &e.y))
+    }
+    /// Open X/Y entry showing the formatted values, X focused ([`GesturePreset::Unified`]
+    /// only). Enter, or focus leaving both inputs, commits one pair; Escape cancels.
+    pub fn begin_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.disabled || !self.preset.types_everywhere() || self.entry.is_some() {
+            return;
+        }
+        self.gestures.cancel();
+        self.drag = None;
+        self.preview = None;
+        self.error = None;
+        let x = cx.new(|cx| InputState::new(window, cx));
+        let y = cx.new(|cx| InputState::new(window, cx));
+        let (tx, ty) = (self.x.format(self.value.0), self.y.format(self.value.1));
+        x.update(cx, |e, cx| e.set_value(tx, window, cx));
+        y.update(cx, |e, cx| e.set_value(ty, window, cx));
+        let handle = self.identity.window.clone();
+        let subscribe = |input: &Entity<InputState>, cx: &mut Context<Self>| {
+            let handle = handle.clone();
+            cx.subscribe(input, move |pad: &mut Self, _, event: &InputEvent, cx| {
+                let accept = match event {
+                    InputEvent::PressEnter { .. } => true,
+                    InputEvent::Blur => false,
+                    _ => return,
+                };
+                if pad.entry.is_none() {
+                    return;
+                }
+                let this = cx.weak_entity();
+                let handle = handle.clone();
+                cx.defer(move |cx| {
+                    super::in_window(&handle, cx, |window, cx| {
+                        pad_entry_done(&this, accept, window, cx)
+                    });
+                });
+            })
+        };
+        let subscriptions = [subscribe(&x, cx), subscribe(&y, cx)];
+        x.update(cx, |e, cx| e.focus(window, cx));
+        self.entry = Some(PadEntry {
+            x,
+            y,
+            _subscriptions: subscriptions,
+        });
+        cx.notify();
+    }
+    /// Close X/Y entry without committing.
+    pub fn cancel_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.entry.take().is_some() {
+            self.error = None;
+            window.focus(&self.focus, cx);
+            cx.notify();
+        }
+    }
+    /// Restore the reset value on both axes as one committed edit.
+    pub fn reset_to_default(this: &Entity<Self>, window: &mut Window, cx: &mut App) {
+        pad_reset(&this.downgrade(), window, cx);
     }
     /// Host write: both values, without an event. Needs no window.
     pub fn set_value(&mut self, x: f64, y: f64, cx: &mut Context<Self>) {
@@ -1089,7 +1237,9 @@ impl Render for XyPadControl {
         let text = SharedString::from(self.value_text(shown));
         let label = SharedString::from(self.accessible_label(&text));
         let this = cx.weak_entity();
-        let keys = this;
+        let keys = this.clone();
+        let editing = self.entry.as_ref().map(|e| (e.x.clone(), e.y.clone()));
+        let preset = self.preset;
         let bounds = self.bounds.clone();
         let live = self.live.as_ref().map(|l| l.view.clone());
         let radius = px(FRAME_RADIUS);
@@ -1106,8 +1256,17 @@ impl Render for XyPadControl {
             .bg(hsla(s.sunken))
             .when(self.disabled, |el| el.cursor_not_allowed())
             .when(!self.disabled, |el| el.cursor_crosshair())
-            .on_key_down(move |e: &KeyDownEvent, window, cx| {
-                pad_key(&keys, e, window, cx);
+            .when(editing.is_none(), |el| {
+                el.on_key_down(move |e: &KeyDownEvent, window, cx| {
+                    if e.keystroke.key == "enter" && preset.types_everywhere() {
+                        if let Some(entity) = keys.upgrade() {
+                            entity.update(cx, |pad, cx| pad.begin_entry(window, cx));
+                        }
+                        cx.stop_propagation();
+                        return;
+                    }
+                    pad_key(&keys, e, window, cx);
+                })
             })
             .child(
                 canvas(
@@ -1128,10 +1287,64 @@ impl Render for XyPadControl {
                         .size_full()
                         .child(paint_view(&live).size_full()),
                 )
-            })
-            .gestures(&self.gestures);
-        guiraffe_core::focus_ring(root, ring_on, radius, ring)
+            });
+        let root = match editing {
+            Some((x, y)) => root.child(pad_entry_row(&x, &y, &this, cx)),
+            None => root.gestures(&self.gestures),
+        };
+        let root = guiraffe_core::focus_ring(root, ring_on, radius, ring);
+        if !preset.has_menu() || self.entry.is_some() {
+            return root.into_any_element();
+        }
+        let (disabled, extra) = (self.disabled, self.menu.clone());
+        root.context_menu(move |menu, window, cx| {
+            let (reset, typed) = (this.clone(), this.clone());
+            gesture_menu(
+                menu,
+                disabled,
+                Rc::new(move |window, cx| pad_reset(&reset, window, cx)),
+                Rc::new(move |window, cx| {
+                    if let Some(entity) = typed.upgrade() {
+                        entity.update(cx, |pad, cx| pad.begin_entry(window, cx));
+                    }
+                }),
+                extra.as_ref(),
+                window,
+                cx,
+            )
+        })
+        .into_any_element()
     }
+}
+
+/// The X/Y entry row along the pad's bottom edge; Escape cancels.
+fn pad_entry_row(
+    x: &Entity<InputState>,
+    y: &Entity<InputState>,
+    this: &WeakEntity<XyPadControl>,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let s = surfaces(cx);
+    let this = this.clone();
+    div()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .w_full()
+        .p_1()
+        .flex()
+        .gap_1()
+        .bg(hsla(s.body).opacity(0.9))
+        .capture_key_down(move |e: &KeyDownEvent, window, cx| {
+            if e.keystroke.key == "escape"
+                && let Some(entity) = this.upgrade()
+            {
+                entity.update(cx, |pad, cx| pad.cancel_entry(window, cx));
+                cx.stop_propagation();
+            }
+        })
+        .child(div().flex_1().child(Input::new(x)))
+        .child(div().flex_1().child(Input::new(y)))
 }
 
 /// Route a committed position as a bus client would send it: a drag commit as a one-action
@@ -1180,7 +1393,17 @@ fn pad_step(
         GestureStep::Begin(d) | GestureStep::Update(d) => {
             pad_move(this, at(d.position), &d.modifiers, cx)
         }
-        GestureStep::End(_) | GestureStep::Click(_) => pad_release(this, window, cx),
+        GestureStep::End(_) | GestureStep::Click(_) => {
+            let click_reset = this
+                .upgrade()
+                .and_then(|e| e.read(cx).drag?.click_reset)
+                .is_some_and(|(_, farthest)| super::click_resets(farthest));
+            if click_reset {
+                pad_reset(this, window, cx);
+            } else {
+                pad_release(this, window, cx);
+            }
+        }
         GestureStep::Cancel(_) => {
             if let Some(entity) = this.upgrade() {
                 entity.update(cx, |pad, cx| {
@@ -1203,23 +1426,42 @@ fn pad_down(
     cx: &mut App,
 ) {
     let Some(entity) = this.upgrade() else { return };
-    if entity.read(cx).disabled {
-        return;
-    }
-    if click_count >= 2 {
+    let (disabled, preset) = {
         let pad = entity.read(cx);
-        let default = (pad.x.default_value(), pad.y.default_value());
-        entity.update(cx, |pad, cx| {
-            pad.drag = None;
-            pad.preview = None;
-            cx.notify();
-        });
-        commit(this, default, Source::Pointer, false, window, cx);
+        (pad.disabled, pad.preset)
+    };
+    if disabled {
         return;
     }
+    let intent = match preset {
+        // The original pad: double-click resets, Shift drags fine.
+        GesturePreset::Classic if click_count >= 2 => PressIntent::Reset,
+        GesturePreset::Classic if modifiers.shift => PressIntent::Fine {
+            reset_on_click: false,
+        },
+        GesturePreset::Classic => PressIntent::Plain,
+        GesturePreset::Unified => super::press_intent(preset, modifiers, click_count, false),
+    };
+    let click_reset = match intent {
+        PressIntent::Reset => {
+            window.prevent_default();
+            cx.stop_propagation();
+            pad_reset(this, window, cx);
+            return;
+        }
+        PressIntent::TypeValue => {
+            // Keep the default press focus off the pad: the X input holds it.
+            window.prevent_default();
+            cx.stop_propagation();
+            entity.update(cx, |pad, cx| pad.begin_entry(window, cx));
+            return;
+        }
+        PressIntent::Fine { reset_on_click } => reset_on_click.then_some((at, 0.0)),
+        PressIntent::Plain => None,
+    };
+    let fine = matches!(intent, PressIntent::Fine { .. });
     entity.update(cx, |pad, cx| {
         window.focus(&pad.focus, cx);
-        let fine = modifiers.shift;
         let anchor = if fine {
             // Fine: relative from where the puck is.
             pad.travel(pad.value)
@@ -1230,7 +1472,12 @@ fn pad_down(
                 None => t,
             }
         };
-        pad.drag = Some(PadDrag { anchor, at, fine });
+        pad.drag = Some(PadDrag {
+            anchor,
+            at,
+            fine,
+            click_reset,
+        });
         pad.preview = Some(pad.value_at(anchor));
         cx.notify();
     });
@@ -1240,17 +1487,22 @@ fn pad_move(this: &WeakEntity<XyPadControl>, at: (f32, f32), modifiers: &Modifie
     let Some(entity) = this.upgrade() else { return };
     entity.update(cx, |pad, cx| {
         let Some(mut drag) = pad.drag else { return };
-        let fine = modifiers.shift;
+        let fine = pad.preset.pad_fine(modifiers);
+        if let Some((start, farthest)) = drag.click_reset {
+            let dist = (at.0 - start.0).hypot(at.1 - start.1);
+            drag.click_reset = Some((start, farthest.max(dist)));
+        }
         if fine != drag.fine {
-            // Re-anchor where the puck is, so toggling Shift never jumps it.
+            // Re-anchor where the puck is, so toggling the fine modifier never jumps it.
             let shown = pad.shown();
             drag = PadDrag {
                 anchor: pad.travel(shown),
                 at,
                 fine,
+                click_reset: drag.click_reset,
             };
-            pad.drag = Some(drag);
         }
+        pad.drag = Some(drag);
         let t = pad_drag_travel(
             drag.anchor,
             (at.0 - drag.at.0, at.1 - drag.at.1),
@@ -1285,6 +1537,63 @@ fn pad_release(this: &WeakEntity<XyPadControl>, window: &mut Window, cx: &mut Ap
     });
 }
 
+/// Restore the reset value on both axes as one plain commit, dropping any drag.
+fn pad_reset(this: &WeakEntity<XyPadControl>, window: &mut Window, cx: &mut App) {
+    let Some(entity) = this.upgrade() else { return };
+    let target = entity.update(cx, |pad, cx| {
+        if pad.disabled {
+            return None;
+        }
+        pad.drag = None;
+        pad.preview = None;
+        cx.notify();
+        Some(pad.reset)
+    });
+    if let Some(target) = target {
+        commit(this, target, Source::Pointer, false, window, cx);
+    }
+}
+
+/// Close X/Y entry: on Enter (`accept`), or once focus has left both inputs, parse both
+/// through their mappings and commit one pair. A parse error keeps entry open.
+fn pad_entry_done(
+    this: &WeakEntity<XyPadControl>,
+    accept: bool,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Some(entity) = this.upgrade() else { return };
+    let parsed = entity.update(cx, |pad, cx| {
+        let entry = pad.entry.as_ref()?;
+        let focused = |input: &Entity<InputState>| input.focus_handle(cx).is_focused(window);
+        if !accept && (focused(&entry.x) || focused(&entry.y)) {
+            // Focus moved between the two inputs.
+            return None;
+        }
+        let (tx, ty) = (
+            entry.x.read(cx).value().clone(),
+            entry.y.read(cx).value().clone(),
+        );
+        match (pad.x.parse(&tx), pad.y.parse(&ty)) {
+            (Ok(x), Ok(y)) => {
+                pad.entry = None;
+                pad.error = None;
+                cx.notify();
+                Some((x, y))
+            }
+            (Err(e), _) | (_, Err(e)) => {
+                pad.error = Some(e.to_string().into());
+                cx.notify();
+                None
+            }
+        }
+    });
+    if let Some(value) = parsed {
+        commit(this, value, Source::Keyboard, false, window, cx);
+        entity.update(cx, |pad, cx| window.focus(&pad.focus, cx));
+    }
+}
+
 /// Arrow keys nudge (Shift: fine): left/right X, up/down Y.
 fn pad_key(this: &WeakEntity<XyPadControl>, e: &KeyDownEvent, window: &mut Window, cx: &mut App) {
     let Some(entity) = this.upgrade() else { return };
@@ -1295,7 +1604,7 @@ fn pad_key(this: &WeakEntity<XyPadControl>, e: &KeyDownEvent, window: &mut Windo
         "down" => (XyAxis::Y, false),
         _ => return,
     };
-    let fine = e.keystroke.modifiers.shift;
+    let fine = super::arrow_fine(&e.keystroke.modifiers.to_modifiers());
     let target = {
         let pad = entity.read(cx);
         let (map, value, divisions) = match axis {
