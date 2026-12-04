@@ -47,8 +47,13 @@ dependencies = [
 name = "guiraffe-fuzz"
 version = "0.0.0"
 dependencies = [
+ "guiraffe-geometry",
  "libfuzzer-sys",
 ]
+
+[[package]]
+name = "guiraffe-geometry"
+version = "0.1.0"
 
 [[package]]
 name = "jobserver"

@@ -9,6 +9,8 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+# selection.rs (included by clipboard_tsv) uses the geometry crate.
+guiraffe-geometry = { path = "../crates/geometry" }
 
 [workspace]
 
