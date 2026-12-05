@@ -702,3 +702,78 @@ fn modulation_arcs_keep_their_gestures_first(cx: &mut TestAppContext) {
     );
     assert_eq!(vcx.update(|_, cx| s.read(cx).value()), 50.0);
 }
+
+// --- Observation under the menu ----------------------------------------------------------
+
+/// Mount one control by element id under `preset` and read its observed facts.
+fn observed(
+    cx: &mut TestAppContext,
+    kind: Kind,
+    preset: GesturePreset,
+) -> Option<(Option<gpui_kit::Role>, Option<String>)> {
+    cx.update(guiraffe_components::init);
+    let (_, vcx) = cx.add_window_view(|window, cx| {
+        let view: AnyView = match kind {
+            Kind::Pad => XyPadControl::new()
+                .x_mapping(map())
+                .y_mapping(map())
+                .value(50., 50.)
+                .label("Mix")
+                .element_id("subject")
+                .gesture_preset(preset)
+                .build(window, cx)
+                .into(),
+            _ => {
+                let style = match kind {
+                    Kind::Knob => ValueStyle::KNOB,
+                    Kind::Slider => ValueStyle::SLIDER,
+                    Kind::Fader => ValueStyle {
+                        length: Some(200.),
+                        ..ValueStyle::FADER
+                    },
+                    _ => ValueStyle::NUMBER_FIELD,
+                };
+                ValueControl::new()
+                    .style(style)
+                    .mapping(map())
+                    .value(50.)
+                    .label("Mix")
+                    .element_id("subject")
+                    .gesture_preset(preset)
+                    .build(window, cx)
+                    .into()
+            }
+        };
+        Host(view)
+    });
+    vcx.run_until_parked();
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .try_find("subject")
+            .map(|s| (s.role(), s.label().map(str::to_owned)))
+    })
+}
+
+#[gpui_kit::test]
+fn unified_controls_keep_their_id_role_and_label_under_the_menu(cx: &mut TestAppContext) {
+    use gpui_kit::Role;
+    for kind in ALL {
+        let (role, label) = match kind {
+            Kind::Pad => (Role::Slider, "Mix: X 50, Y 50"),
+            Kind::Field => (Role::SpinButton, "Mix: 50"),
+            _ => (Role::Slider, "Mix: 50"),
+        };
+        let facts = observed(cx, kind, GesturePreset::Unified);
+        assert_eq!(
+            facts,
+            Some((Some(role), Some(label.to_owned()))),
+            "{kind:?}: the control itself is observed, once, under its own id"
+        );
+    }
+    // Classic is unchanged: the field is observed as before, with the same facts.
+    assert_eq!(
+        observed(cx, Kind::Field, GesturePreset::Classic),
+        Some((Some(Role::SpinButton), Some("Mix: 50".to_owned())))
+    );
+}

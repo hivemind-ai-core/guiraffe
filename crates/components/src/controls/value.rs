@@ -1237,6 +1237,8 @@ fn record(cell: &BoundsCell, bounds: Bounds<Pixels>) {
 
 impl ValueControl {
     /// Wrap the control in its [`GesturePreset::Unified`] right-click menu.
+    /// Under [`GesturePreset::Unified`], observe the control for tests (its id, role and
+    /// label) and wrap it in the right-click menu; otherwise return it as it is.
     fn with_menu(
         &self,
         el: gpui_kit::Stateful<gpui_kit::Div>,
@@ -1245,6 +1247,9 @@ impl ValueControl {
         if !self.preset.has_menu() {
             return el.into_any_element();
         }
+        // Observed forwards the element traits the menu needs, so the observation sits on
+        // the control itself and the menu adds no second wrapper.
+        let el = el.test_support();
         let (disabled, extra) = (self.disabled, self.menu.clone());
         el.context_menu(move |menu, window, cx| {
             let (reset, typed) = (control.clone(), control.clone());
@@ -1354,6 +1359,7 @@ impl ValueControl {
             })
             .child(text);
         if self.preset.has_menu() {
+            // Observed inside with_menu, before the menu wraps it.
             self.with_menu(base, cx.weak_entity())
         } else {
             base.test_support().into_any_element()

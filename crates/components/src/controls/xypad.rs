@@ -19,6 +19,7 @@ use super::{
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::style::{hsla, surfaces};
+use gpui_kit::TestSupportExt as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::prelude::FluentBuilder;
@@ -1301,23 +1302,25 @@ impl Render for XyPadControl {
             return root.into_any_element();
         }
         let (disabled, extra) = (self.disabled, self.menu.clone());
-        root.context_menu(move |menu, window, cx| {
-            let (reset, typed) = (this.clone(), this.clone());
-            gesture_menu(
-                menu,
-                disabled,
-                Rc::new(move |window, cx| pad_reset(&reset, window, cx)),
-                Rc::new(move |window, cx| {
-                    if let Some(entity) = typed.upgrade() {
-                        entity.update(cx, |pad, cx| pad.begin_entry(window, cx));
-                    }
-                }),
-                extra.as_ref(),
-                window,
-                cx,
-            )
-        })
-        .into_any_element()
+        // Observe the pad itself (id, role, label) before the menu wraps it.
+        root.test_support()
+            .context_menu(move |menu, window, cx| {
+                let (reset, typed) = (this.clone(), this.clone());
+                gesture_menu(
+                    menu,
+                    disabled,
+                    Rc::new(move |window, cx| pad_reset(&reset, window, cx)),
+                    Rc::new(move |window, cx| {
+                        if let Some(entity) = typed.upgrade() {
+                            entity.update(cx, |pad, cx| pad.begin_entry(window, cx));
+                        }
+                    }),
+                    extra.as_ref(),
+                    window,
+                    cx,
+                )
+            })
+            .into_any_element()
     }
 }
 

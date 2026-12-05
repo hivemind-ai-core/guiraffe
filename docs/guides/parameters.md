@@ -128,6 +128,8 @@ Modulation arcs keep their own gestures first, a disabled control ignores all of
 every gesture uses the control's focus, preview and commit path. `reset_to_default`,
 `begin_entry` and `cancel_entry` are the same actions for host code. The pure policy is
 `press_intent`, `click_resets`, `wheel_fine` and `RelativeDrag` in `controls`.
+A Unified control is observed for mounted tests (`window.find(id)`: its id, role and
+label) under its menu.
 
 ## On the bus and in `ui!`
 
