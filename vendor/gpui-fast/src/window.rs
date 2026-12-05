@@ -2710,6 +2710,25 @@ impl Window {
             .and_then(|id| FocusHandle::for_id(id, &cx.focus_handles))
     }
 
+    /// Whether a text entry holds keyboard focus: the focused element registered an input
+    /// handler through [`Window::handle_input`] in the last drawn frame, and it accepts text
+    /// input. True for every GUIraffe text entry (text inputs, search boxes, inline rename,
+    /// table and sheet cell editors, a value field or Unified control in typed entry),
+    /// including while an IME composition is open.
+    ///
+    /// Use it to let a single-key shortcut give way to typing. It costs one comparison.
+    ///
+    /// Timing: the input handler is found when a frame is drawn, so gaining focus shows
+    /// here after the next draw. Focusing refreshes the window and key dispatch draws a
+    /// dirty window before it routes a key, so a keystroke interceptor, key binding or
+    /// key listener always sees the current answer and no keystroke slips through.
+    /// Losing focus (blur, or focus moving elsewhere, as when Escape closes typed entry)
+    /// shows at once.
+    pub fn text_input_focused(&self) -> bool {
+        self.focused_text_input
+            .is_some_and(|id| self.focus == Some(id))
+    }
+
     /// While focus-lost listeners are being dispatched, returns the closest ancestor of the
     /// previously focused element that can still receive focus, making it a suitable target
     /// for focus restoration. Returns `None` at all other times, or when no such ancestor exists.
