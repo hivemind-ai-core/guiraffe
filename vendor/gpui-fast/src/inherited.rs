@@ -55,3 +55,20 @@ pub(crate) fn leave(entered: Option<&'static dyn InheritedState>) {
         hook.leave();
     }
 }
+
+/// Leaves on drop what [`enter`] entered, so a panic in between never leaves
+/// the state in effect.
+pub(crate) struct Entered(Option<&'static dyn InheritedState>);
+
+impl Entered {
+    #[inline]
+    pub(crate) fn new(state: u64) -> Self {
+        Self(enter(state))
+    }
+}
+
+impl Drop for Entered {
+    fn drop(&mut self) {
+        leave(self.0.take());
+    }
+}

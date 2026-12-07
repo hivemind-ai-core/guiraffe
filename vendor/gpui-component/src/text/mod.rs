@@ -66,6 +66,11 @@ pub(crate) fn base_text_view_style(theme: &crate::Theme) -> gpui_base::TextViewS
 }
 
 pub(crate) fn install_text_view_defaults(theme: &crate::Theme, cx: &mut gpui::App) {
+    text_view_defaults(theme).install(cx);
+}
+
+/// The text view defaults `theme` installs, without installing them.
+pub(crate) fn text_view_defaults(theme: &crate::Theme) -> gpui_base::TextViewDefaults {
     // Component's Root sets the theme foreground, so every container that
     // sets its own text color is one a text view should follow.
     let defaults = gpui_base::TextViewDefaults::new()
@@ -77,7 +82,7 @@ pub(crate) fn install_text_view_defaults(theme: &crate::Theme, cx: &mut gpui::Ap
         theme.highlight_theme.clone(),
     ));
 
-    defaults.install(cx);
+    defaults
 }
 
 #[cfg(feature = "tree-sitter")]

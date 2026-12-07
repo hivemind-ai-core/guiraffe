@@ -23,6 +23,7 @@ pub mod palette;
 pub mod severity;
 pub mod text_menu;
 pub mod theme;
+pub mod theme_scope;
 pub mod tokens;
 pub mod variant;
 
@@ -59,8 +60,9 @@ pub use state::{
 pub use text_menu::{TextMenu, TextMenuItem, TextMenuSpec};
 pub use theme::{
     CONTRAST_MARGIN, GuiraffeTheme, Recipes, SURFACE_STEP, Scheme, SelectedColors, SurfaceShades,
-    Surfaces, apply, readable_shade, set_scheme,
+    Surfaces, apply, project_kit, readable_shade, set_scheme,
 };
+pub use theme_scope::{SurfacePatch, ThemePatch, ThemeScope, ThemeScopeExt, theme_scope};
 pub use tokens::{ShadowLayer, Size, shadow};
 pub use variant::{Variant, VariantColors};
 
@@ -70,6 +72,7 @@ pub fn init(cx: &mut gpui_kit::App) {
         gpui_kit::component::init(cx);
     }
     apply(GuiraffeTheme::default(), cx);
+    theme_scope::init(cx);
 }
 
 #[cfg(test)]

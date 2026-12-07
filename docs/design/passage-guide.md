@@ -169,6 +169,13 @@ tooltips on a wrapper follow it; truncation puts an ellipsis on the turned axis;
 type tokens apply as usual; the accessible name is the plain string (`.id(..)` per card when
 labels are built in a loop). Only text turns: a turned label is glyphs, nothing else.
 
+**Faceplates with their own palette (#268):** wrap a device's faceplate in
+`.theme_scope(ThemePatch::new().background(..).track(..).accent(..).text(..))` (see
+[scoped themes](../guides/theme-scope.md)). Knobs, sliders, switches, selects, segmented
+controls and text inside take the faceplate's palette; unset tokens fall back to the app's
+theme. Read colours for the faceplate's own chrome inside the scope (a small component), not in
+the enclosing view's `render`.
+
 ## Order for Passage
 
 1. Now: quick wins (#237 list) and pure models for ZoneMap and editors.

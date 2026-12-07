@@ -115,7 +115,9 @@ impl KitColors {
     pub fn from_theme(t: &GuiraffeTheme) -> Self {
         let s = t.surfaces();
         // The contrast-corrected filled background (may be deeper than the raw primary shade).
-        let primary = t.variant(None, Variant::Filled).background;
+        let primary = t
+            .primary_exact
+            .unwrap_or_else(|| t.variant(None, Variant::Filled).background);
         let chart_shade = match t.scheme {
             Scheme::Light => 6,
             Scheme::Dark => 5,
@@ -134,17 +136,40 @@ impl KitColors {
         .map(|c| c.shade(chart_shade));
         let mut next = || others.next().unwrap_or(primary);
         let charts = [next(), primary, next(), next(), next()];
+        let (primary_hover, primary_active, primary_foreground) = match t.primary_exact {
+            // An exact primary: hover and press step away from the surface, and the text
+            // on it is whichever of black and white reads better.
+            Some(exact) => {
+                let away = if t.scheme == Scheme::Dark {
+                    Rgb::WHITE
+                } else {
+                    Rgb::BLACK
+                };
+                let foreground = if Rgb::WHITE.contrast(exact) >= Rgb::BLACK.contrast(exact) {
+                    Rgb::WHITE
+                } else {
+                    Rgb::BLACK
+                };
+                (
+                    crate::variant::mix_toward(exact, away, 0.06),
+                    crate::variant::mix_toward(exact, away, 0.12),
+                    foreground,
+                )
+            }
+            None => (
+                t.state(crate::StateKind::Hover, Variant::Filled, None)
+                    .background,
+                t.state(crate::StateKind::Pressed, Variant::Filled, None)
+                    .background,
+                t.state(crate::StateKind::Rest, Variant::Filled, None)
+                    .foreground,
+            ),
+        };
         Self {
             primary,
-            primary_hover: t
-                .state(crate::StateKind::Hover, Variant::Filled, None)
-                .background,
-            primary_active: t
-                .state(crate::StateKind::Pressed, Variant::Filled, None)
-                .background,
-            primary_foreground: t
-                .state(crate::StateKind::Rest, Variant::Filled, None)
-                .foreground,
+            primary_hover,
+            primary_active,
+            primary_foreground,
             selection: primary.alpha(0.3).over(s.body),
             background: s.body,
             foreground: s.text,
@@ -160,6 +185,29 @@ impl KitColors {
             charts,
             radius: t.default_radius.radius(),
         }
+    }
+}
+
+/// The switch thumb to draw on an "on" fill: `thumb` while it clears 3:1 on `fill` (WCAG
+/// 1.4.11), else `foreground` (the text that reads on the fill). A white thumb on a white
+/// accent would vanish. Pure.
+pub fn readable_thumb(thumb: Rgb, fill: Rgb, foreground: Rgb) -> Rgb {
+    if thumb.contrast(fill) >= 3.0 {
+        thumb
+    } else {
+        foreground
+    }
+}
+
+/// An opaque [`Rgb`] for a GPUI colour (alpha dropped).
+pub(crate) fn opaque_rgb(color: gpui_kit::Hsla) -> Rgb {
+    let c = color.to_rgb();
+    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    Rgb {
+        r: byte(c.r),
+        g: byte(c.g),
+        b: byte(c.b),
+        a: 255,
     }
 }
 
@@ -288,5 +336,25 @@ mod tests {
         assert_eq!(kit_size(Size::Xs), K::XSmall);
         assert_eq!(kit_size(Size::Md), K::Medium);
         assert_eq!(kit_size(Size::Xl), K::Large);
+    }
+}
+
+#[cfg(test)]
+mod thumb_tests {
+    use super::*;
+
+    #[test]
+    fn a_thumb_that_vanishes_on_its_fill_takes_the_fill_foreground() {
+        let white = Rgb::WHITE;
+        assert_eq!(
+            readable_thumb(white, Rgb::hex(0xfefefe), Rgb::BLACK),
+            Rgb::BLACK
+        );
+        assert_eq!(
+            readable_thumb(white, Rgb::hex(0x1971c2), Rgb::BLACK),
+            white,
+            "kept when it reads"
+        );
+        assert_eq!(opaque_rgb(Rgb::hex(0x336699).to_hsla()), Rgb::hex(0x336699));
     }
 }
