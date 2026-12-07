@@ -1,7 +1,7 @@
 //! `cargo run -p guiraffe-gallery`
 fn main() {
     gpui_kit::application()
-        .with_assets(guiraffe_icons::GuiraffeAssets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(|cx| {
             guiraffe_gallery::init(cx);
             guiraffe_windows::WindowManager::init(guiraffe_windows::WindowConfig::default(), cx);

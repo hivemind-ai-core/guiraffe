@@ -15,7 +15,7 @@ fn every_page_renders() -> anyhow::Result<()> {
         let text = gpui_kit::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
-            Arc::new(guiraffe_icons::GuiraffeAssets),
+            Arc::new(guiraffe_icons::GuiraffeAssets::default()),
             gpui_kit::platform::current_headless_renderer,
         );
         cx.update(guiraffe_compare::init);

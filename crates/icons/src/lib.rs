@@ -158,29 +158,63 @@ fn parse_stroked(path: &str) -> Option<(IconStroke, String)> {
     Some((IconStroke(q.clamp(1, 1200)), format!("icons/{name}")))
 }
 
-/// `svg` with every `stroke-width="w"` scaled by `stroke / 2`.
+/// `svg` with every stroke width scaled by `stroke / 2` (Lucide's 2 becomes `stroke`):
+/// `stroke-width="w"`, `stroke-width='w'` and `stroke-width: w` inside a `style`, with any
+/// unit kept (`1.5px` -> `1.125px` at 1.5). When the root `<svg>` names no stroke width, one
+/// scaled from SVG's default of 1 is added there. Not handled: widths set from a `<style>`
+/// sheet or CSS class, and non-numeric values (`inherit`, `calc(..)`), which stay as they are.
 fn restroke(svg: &[u8], stroke: IconStroke) -> Vec<u8> {
     let Ok(text) = std::str::from_utf8(svg) else {
         return svg.to_vec();
     };
     let factor = stroke.units() / 2.;
-    let key = "stroke-width=\"";
-    let mut out = String::with_capacity(text.len() + 16);
+    let fmt = |w: f32| ((w * factor * 1000.).round() / 1000.).to_string();
+    let key = "stroke-width";
+    let mut out = String::with_capacity(text.len() + 32);
     let mut rest = text;
     while let Some(i) = rest.find(key) {
         let (head, tail) = rest.split_at(i + key.len());
         out.push_str(head);
-        let end = tail.find('"').unwrap_or(tail.len());
-        match tail[..end].parse::<f32>() {
-            Ok(w) => {
-                let v = (w * factor * 1000.).round() / 1000.;
-                out.push_str(&v.to_string());
+        // `="w"`, `='w'` (attribute) or `: w` (style declaration), spaces allowed.
+        let after = tail.trim_start();
+        let sep = &tail[..tail.len() - after.len()];
+        let (lead, value) = match after.chars().next() {
+            Some('=') => {
+                let v = after[1..].trim_start();
+                match v.chars().next() {
+                    Some(q @ ('"' | '\'')) => (after.len() - v.len() + q.len_utf8(), &v[1..]),
+                    _ => (after.len() - v.len(), v),
+                }
             }
-            Err(_) => out.push_str(&tail[..end]),
+            Some(':') => {
+                let v = after[1..].trim_start();
+                (after.len() - v.len(), v)
+            }
+            _ => {
+                rest = tail;
+                continue;
+            }
+        };
+        out.push_str(sep);
+        out.push_str(&after[..lead]);
+        let num_len = value
+            .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+'))
+            .unwrap_or(value.len());
+        match value[..num_len].parse::<f32>() {
+            Ok(w) => out.push_str(&fmt(w)),
+            Err(_) => out.push_str(&value[..num_len]),
         }
-        rest = &tail[end..];
+        rest = &value[num_len..];
     }
     out.push_str(rest);
+    // No width on the root: SVG's default is 1, so state the scaled default there (children
+    // that set their own width were scaled above).
+    if let Some(start) = out.find("<svg")
+        && let Some(len) = out[start..].find('>')
+        && !out[start..start + len].contains(key)
+    {
+        out.insert_str(start + 4, &format!(" stroke-width=\"{}\"", fmt(1.)));
+    }
     out.into_bytes()
 }
 
@@ -380,6 +414,30 @@ mod tests {
         assert_eq!(
             stroked("images/x.png", IconStroke::grid(1.)).as_ref(),
             "images/x.png"
+        );
+    }
+
+    #[test]
+    fn restroke_handles_quotes_styles_units_and_a_missing_root_width() {
+        let s = IconStroke::grid(3.); // factor 1.5
+        let out = |svg: &str| String::from_utf8(restroke(svg.as_bytes(), s)).unwrap_or_default();
+        assert_eq!(
+            out("<svg stroke-width='2'><path stroke-width = \"1\"/></svg>"),
+            "<svg stroke-width='3'><path stroke-width = \"1.5\"/></svg>"
+        );
+        assert_eq!(
+            out("<svg style=\"fill:none;stroke-width: 2px\"><path/></svg>"),
+            "<svg style=\"fill:none;stroke-width: 3px\"><path/></svg>"
+        );
+        // No width on the root: SVG's default 1, scaled.
+        assert_eq!(
+            out("<svg viewBox=\"0 0 24 24\"><path/></svg>"),
+            "<svg stroke-width=\"1.5\" viewBox=\"0 0 24 24\"><path/></svg>"
+        );
+        // Non-numeric values stay.
+        assert_eq!(
+            out("<svg stroke-width=\"inherit\"/>"),
+            "<svg stroke-width=\"inherit\"/>"
         );
     }
 
