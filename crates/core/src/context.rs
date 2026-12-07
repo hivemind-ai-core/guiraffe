@@ -105,6 +105,11 @@ struct Carried;
 /// the style context's bits.
 const SCOPE_SHIFT: u32 = 25;
 
+/// The scope a carried word names.
+pub(crate) fn scope_of_word(word: u64) -> Option<gpui_kit::GlobalScopeId> {
+    gpui_kit::GlobalScopeId::from_raw((word >> SCOPE_SHIFT) as u32)
+}
+
 impl gpui_kit::InheritedState for Carried {
     fn capture(&self) -> u64 {
         let scope = gpui_kit::active_global_scope().map_or(0, gpui_kit::GlobalScopeId::to_raw);
@@ -112,7 +117,7 @@ impl gpui_kit::InheritedState for Carried {
     }
     fn enter(&self, state: u64) {
         STACK.with(|s| s.borrow_mut().push(StyleContext::from_word(state)));
-        let scope = gpui_kit::GlobalScopeId::from_raw((state >> SCOPE_SHIFT) as u32);
+        let scope = scope_of_word(state);
         crate::theme_scope::note_restored(scope);
         gpui_kit::enter_global_scope(scope);
     }

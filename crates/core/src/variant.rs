@@ -201,14 +201,20 @@ pub fn resolve(ctx: &ResolveCtx, color: ColorName, variant: Variant) -> VariantC
         key: Key,
         cells: [[Option<VariantColors>; VARIANTS]; COLORS],
     }
-    // A few contexts at once (e.g. a dark panel inside a light app); round-robin replacement.
-    const SLOTS: usize = 4;
+    // One table per theme context in use at once: the app's, and one per scoped palette
+    // (instrument faceplates, #268). The last hit is checked first; a miss replaces the
+    // least recently used table, so up to SLOTS contexts never thrash.
+    const SLOTS: usize = 32;
     struct Cache {
-        tables: [Option<Table>; SLOTS],
-        next: usize,
+        tables: Vec<Option<Table>>,
+        used: [u64; SLOTS],
+        clock: u64,
+        last: usize,
     }
     thread_local! {
-        static CACHE: RefCell<Cache> = const { RefCell::new(Cache { tables: [None, None, None, None], next: 0 }) };
+        static CACHE: RefCell<Cache> = const {
+            RefCell::new(Cache { tables: Vec::new(), used: [0; SLOTS], clock: 0, last: 0 })
+        };
     }
     let key = (
         ctx.scheme,
@@ -225,23 +231,36 @@ pub fn resolve(ctx: &ResolveCtx, color: ColorName, variant: Variant) -> VariantC
     let (ci, vi) = (color as usize, variant as usize);
     CACHE.with(|c| {
         let mut c = c.borrow_mut();
-        let slot = match c
-            .tables
-            .iter()
-            .position(|t| t.as_ref().is_some_and(|t| t.key == key))
-        {
-            Some(i) => i,
-            None => {
-                let i = c.next;
-                c.next = (i + 1) % SLOTS;
-                c.tables[i] = Some(Table {
+        let c = &mut *c;
+        if c.tables.is_empty() {
+            // Once per thread: the tables are boxed in place, never reallocated.
+            c.tables.resize_with(SLOTS, || None);
+        }
+        let hit = |i: usize, tables: &[Option<Table>]| {
+            tables
+                .get(i)
+                .is_some_and(|t| t.as_ref().is_some_and(|t| t.key == key))
+        };
+        let slot = if hit(c.last, &c.tables) {
+            c.last
+        } else if let Some(i) = (0..SLOTS).find(|i| hit(*i, &c.tables)) {
+            i
+        } else {
+            let i = (0..SLOTS).min_by_key(|i| c.used[*i]).unwrap_or(0);
+            if let Some(t) = c.tables.get_mut(i) {
+                *t = Some(Table {
                     key,
                     cells: [[None; VARIANTS]; COLORS],
                 });
-                i
             }
+            i
         };
-        match &mut c.tables[slot] {
+        c.clock += 1;
+        if let Some(used) = c.used.get_mut(slot) {
+            *used = c.clock;
+        }
+        c.last = slot;
+        match c.tables.get_mut(slot).and_then(Option::as_mut) {
             Some(t) => {
                 *t.cells[ci][vi].get_or_insert_with(|| resolve_uncached(ctx, color, variant))
             }

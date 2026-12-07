@@ -24,6 +24,7 @@
 
 use std::{
     cell::{Cell, RefCell},
+    collections::HashMap,
     rc::Rc,
 };
 
@@ -260,23 +261,42 @@ impl ThemePatch {
     }
 }
 
-/// How many resolved scopes an app keeps before the least recently used goes.
-const CAPACITY: usize = 64;
+/// The registry sweeps once it holds this many scopes, and again whenever it has doubled since.
+const FIRST_SWEEP: usize = 64;
 
-struct Entry {
+/// What a resolved scope was resolved from.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Key {
     parent: Option<GlobalScopeId>,
     patch: ThemePatch,
     generation: u64,
-    id: GlobalScopeId,
-    used: u64,
 }
 
-#[derive(Default)]
+struct Entry {
+    id: GlobalScopeId,
+    /// Resolved, entered or put back since the last sweep.
+    touched: bool,
+}
+
+/// The app's resolved scopes. Nothing is evicted while a frame draws: a sweep between frames
+/// frees only scopes that no drawn view can be put back in (see [`sweep`]) and that were not
+/// used since the previous sweep, so a scope in use is never freed, whatever the count.
 struct Registry {
-    entries: Vec<Entry>,
-    clock: u64,
-    /// The generation the entries were last swept at.
-    swept: u64,
+    by_key: HashMap<Key, Entry>,
+    keys: HashMap<GlobalScopeId, Key>,
+    sweep_at: usize,
+    sweep_pending: bool,
+}
+
+impl Default for Registry {
+    fn default() -> Self {
+        Self {
+            by_key: HashMap::new(),
+            keys: HashMap::new(),
+            sweep_at: FIRST_SWEEP,
+            sweep_pending: false,
+        }
+    }
 }
 
 /// The app's resolved scopes, and the theme generation (bumped when a global theme changes).
@@ -290,7 +310,7 @@ impl Global for Scopes {}
 
 thread_local! {
     /// Scopes put back for a view built again on its own since the last resolve: they count
-    /// as used, so a scope whose parent view is idle is not evicted under its views.
+    /// as touched.
     static RESTORED: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -299,7 +319,7 @@ pub(crate) fn note_restored(scope: Option<GlobalScopeId>) {
     if let Some(scope) = scope {
         RESTORED.with(|r| {
             let mut r = r.borrow_mut();
-            if r.len() < CAPACITY && !r.contains(&scope.to_raw()) {
+            if !r.contains(&scope.to_raw()) {
                 r.push(scope.to_raw());
             }
         });
@@ -334,40 +354,29 @@ fn bump_on<G: Global>(generation: &Rc<Cell<u64>>, cx: &mut App) {
         .detach();
 }
 
+/// How many resolved scopes the app keeps now (for tests and diagnostics).
+pub fn resolved_scope_count(cx: &App) -> usize {
+    cx.try_global::<Scopes>()
+        .map_or(0, |s| s.registry.borrow().by_key.len())
+}
+
 /// The scope `patch` resolves to over the theme in effect now, resolving it if needed.
 pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
+    // Read the enclosing themes on every pass, so the view drawing this scope is built again
+    // (and its views get the new scope) when a global theme changes, rather than a view
+    // inside being built alone in a scope resolved over the old theme.
+    let _ = cx.try_global::<GuiraffeTheme>();
+    let _ = cx.try_global::<gpui_kit::component::theme::Theme>();
+    let _ = cx.try_global::<gpui_kit::component::menu::MenuHighlight>();
     let scopes = scopes(cx);
-    let generation = scopes.generation.get();
+    let key = Key {
+        parent: gpui_kit::active_global_scope(),
+        patch: *patch,
+        generation: scopes.generation.get(),
+    };
     let mut registry = scopes.registry.borrow_mut();
-    registry.clock += 1;
-    let clock = registry.clock;
-    RESTORED.with(|r| {
-        for raw in r.borrow_mut().drain(..) {
-            if let Some(entry) = registry.entries.iter_mut().find(|e| e.id.to_raw() == raw) {
-                entry.used = clock;
-            }
-        }
-    });
-    if registry.swept != generation {
-        // A global theme changed: every scope resolved over the old one is stale.
-        registry.swept = generation;
-        let mut i = 0;
-        while i < registry.entries.len() {
-            if registry.entries[i].generation == generation {
-                i += 1;
-            } else {
-                let stale = registry.entries.swap_remove(i);
-                cx.remove_global_scope(stale.id);
-            }
-        }
-    }
-    let parent = gpui_kit::active_global_scope();
-    if let Some(entry) = registry
-        .entries
-        .iter_mut()
-        .find(|e| e.parent == parent && e.patch == *patch)
-    {
-        entry.used = clock;
+    if let Some(entry) = registry.by_key.get_mut(&key) {
+        entry.touched = true;
         return entry.id;
     }
 
@@ -396,26 +405,55 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
         })
         .with(theme);
     let id = cx.insert_global_scope(scope);
-
-    if registry.entries.len() >= CAPACITY
-        && let Some(oldest) = registry
-            .entries
-            .iter()
-            .enumerate()
-            .min_by_key(|(_, e)| e.used)
-            .map(|(i, _)| i)
-    {
-        let evicted = registry.entries.swap_remove(oldest);
-        cx.remove_global_scope(evicted.id);
+    registry.by_key.insert(key, Entry { id, touched: true });
+    registry.keys.insert(id, key);
+    if registry.by_key.len() >= registry.sweep_at && !registry.sweep_pending {
+        registry.sweep_pending = true;
+        cx.defer(sweep);
     }
-    registry.entries.push(Entry {
-        parent,
-        patch: *patch,
-        generation,
-        id,
-        used: clock,
-    });
     id
+}
+
+/// Frees the scopes no window can put back and nothing used since the last sweep. Runs
+/// between frames ([`App::defer`]).
+fn sweep(cx: &mut App) {
+    let Some(scopes) = cx.try_global::<Scopes>().cloned() else {
+        return;
+    };
+    let mut live = std::collections::HashSet::new();
+    for window in cx.windows() {
+        let _ = window.update(cx, |_, window, _| {
+            window.retained_inherited_states(|word| {
+                live.insert(crate::context::scope_of_word(word));
+            });
+        });
+    }
+    let mut registry = scopes.registry.borrow_mut();
+    RESTORED.with(|r| {
+        for raw in r.borrow_mut().drain(..) {
+            let id = GlobalScopeId::from_raw(raw);
+            if let Some(key) = id.and_then(|id| registry.keys.get(&id).copied())
+                && let Some(entry) = registry.by_key.get_mut(&key)
+            {
+                entry.touched = true;
+            }
+        }
+    });
+    let mut freed = Vec::new();
+    registry.by_key.retain(|_, entry| {
+        let keep = entry.touched || live.contains(&Some(entry.id));
+        entry.touched = false;
+        if !keep {
+            freed.push(entry.id);
+        }
+        keep
+    });
+    for id in &freed {
+        registry.keys.remove(id);
+        cx.remove_global_scope(*id);
+    }
+    registry.sweep_at = (registry.by_key.len() * 2).max(FIRST_SWEEP);
+    registry.sweep_pending = false;
 }
 
 /// Enters a scope for as long as it lives, so a panic in a child never leaves it active.
