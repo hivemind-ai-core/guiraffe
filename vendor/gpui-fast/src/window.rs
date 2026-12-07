@@ -6234,15 +6234,24 @@ impl Window {
         &mut self,
         mut listener: impl FnMut(&Event, DispatchPhase, &mut Window, &mut App) + 'static,
     ) {
-        self.invalidator.debug_assert_paint();
+        self.on_any_mouse_event(move |event, phase, window, cx| {
+            if let Some(event) = event.downcast_ref() {
+                listener(event, phase, window, cx)
+            }
+        });
+    }
 
-        self.next_frame.mouse_listeners.push(Some(Box::new(
-            move |event: &dyn Any, phase: DispatchPhase, window: &mut Window, cx: &mut App| {
-                if let Some(event) = event.downcast_ref() {
-                    listener(event, phase, window, cx)
-                }
-            },
-        )));
+    /// Register a single paint-phase listener for multiple mouse event types.
+    /// Downcast the event to the types the listener handles. Like [`Self::on_mouse_event`],
+    /// this listener is cleared on the next frame.
+    pub fn on_any_mouse_event(
+        &mut self,
+        listener: impl FnMut(&dyn Any, DispatchPhase, &mut Window, &mut App) + 'static,
+    ) {
+        self.invalidator.debug_assert_paint();
+        self.next_frame
+            .mouse_listeners
+            .push(Some(Box::new(listener)));
     }
 
     /// Register a key event listener on this node for the next frame. The type of event

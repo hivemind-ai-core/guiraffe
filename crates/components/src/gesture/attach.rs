@@ -153,9 +153,8 @@ impl<H: Clone + 'static> Gestures<H> {
     }
 
     /// Hear the pointer enter (`true`) and leave (`false`) the element: the plain hit test
-    /// of its box, during a press too, never changing the press or capture. Costs one
-    /// window listener per paint (it shares the drag's move listener), plus one for the
-    /// pointer leaving the window while hovered.
+    /// of its box, during a press too, never changing the press or capture. Hover shares
+    /// the gesture's mouse listener for moves, releases and window exits.
     pub fn on_hover(self, f: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
         self.inner.borrow_mut().on_hover = Some(Rc::new(f));
         self
@@ -317,59 +316,45 @@ impl<H: Clone + 'static> Gestures<H> {
                 this.deliver(step, window, cx);
             });
         }
-        // Moves matter while a button is down, and for hover. Moves before the next frame
-        // installs this listener are skipped harmlessly: positions are absolute, the next one
-        // catches up. One listener serves both, so hover adds nothing during a drag.
-        let (hover, hovered) = {
-            let inner = self.inner.borrow();
-            (inner.on_hover.is_some(), inner.hovered)
-        };
-        if self.is_active() || hover {
+        // Always listen for release, including a press and release between frames. Share
+        // that listener with moves and exits so idle hover doesn't allocate another one.
+        {
             let this = self.clone();
+            let hover = self.inner.borrow().on_hover.is_some();
+            let track_move = hover || self.is_active();
             let hitbox = hover.then(|| hitbox.clone());
-            window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
+            window.on_any_mouse_event(move |event, phase, window, cx| {
                 if phase != DispatchPhase::Bubble {
                     return;
                 }
-                if let Some(hitbox) = &hitbox {
-                    this.set_hovered(hitbox.is_hovered(window), window, cx);
-                }
-                if !this.is_active() {
-                    return;
-                }
-                let step = if e.pressed_button.is_none() {
-                    // The release happened outside the window: it never reaches us.
-                    this.inner.borrow_mut().machine.cancel()
-                } else {
-                    this.inner
-                        .borrow_mut()
-                        .machine
-                        .move_to(e.position - origin, e.modifiers.to_modifiers())
-                };
-                this.deliver(step, window, cx);
-            });
-        }
-        if hover && hovered {
-            // The pointer can leave the window without a final move.
-            let this = self.clone();
-            window.on_mouse_event(move |_: &MouseExitEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble {
+                if let Some(e) = event.downcast_ref::<MouseUpEvent>() {
+                    if this.is_active() {
+                        let step = this.inner.borrow_mut().machine.release(
+                            e.button,
+                            e.position - origin,
+                            e.modifiers.to_modifiers(),
+                        );
+                        this.deliver(step, window, cx);
+                    }
+                } else if track_move && let Some(e) = event.downcast_ref::<MouseMoveEvent>() {
+                    if let Some(hitbox) = &hitbox {
+                        this.set_hovered(hitbox.is_hovered(window), window, cx);
+                    }
+                    if this.is_active() {
+                        let step = if e.pressed_button.is_none() {
+                            // The release happened outside the window: it never reaches us.
+                            this.inner.borrow_mut().machine.cancel()
+                        } else {
+                            this.inner
+                                .borrow_mut()
+                                .machine
+                                .move_to(e.position - origin, e.modifiers.to_modifiers())
+                        };
+                        this.deliver(step, window, cx);
+                    }
+                } else if hover && event.is::<MouseExitEvent>() {
                     this.set_hovered(false, window, cx);
                 }
-            });
-        }
-        {
-            let this = self.clone();
-            window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
-                if phase != DispatchPhase::Bubble || !this.is_active() {
-                    return;
-                }
-                let step = this.inner.borrow_mut().machine.release(
-                    e.button,
-                    e.position - origin,
-                    e.modifiers.to_modifiers(),
-                );
-                this.deliver(step, window, cx);
             });
         }
         if self.inner.borrow().on_wheel.is_some() {
