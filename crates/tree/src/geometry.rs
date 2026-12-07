@@ -81,6 +81,12 @@ impl RowGeometry {
         self.extents(base).start(rank)
     }
 
+    /// Of `count` rows, the one at content offset `y` (scroll plus the viewport offset),
+    /// if any: a pointer hit-test.
+    pub fn rank_at(&self, count: usize, y: f64, base: f64) -> Option<usize> {
+        self.extents(base).index_at(y).filter(|&rank| rank < count)
+    }
+
     /// Of `count` rows, those overlapping `scroll..scroll + height`.
     pub fn window(&self, count: usize, scroll: f64, height: f64, base: f64) -> Range<usize> {
         if height.is_nan() || height <= 0. {
@@ -135,6 +141,23 @@ mod tests {
             _ => None,
         });
         geometry
+    }
+
+    #[test]
+    fn the_row_under_a_pointer_follows_overrides_and_the_row_count() {
+        let geometry = geometry();
+        // Rows 0 and 1 are 36 high, row 2 is 60, row 3 is 44, then 36 again.
+        assert_eq!(geometry.rank_at(10, 0., 36.), Some(0));
+        assert_eq!(geometry.rank_at(10, 71.9, 36.), Some(1));
+        assert_eq!(geometry.rank_at(10, 72., 36.), Some(2));
+        assert_eq!(geometry.rank_at(10, 131., 36.), Some(2));
+        assert_eq!(geometry.rank_at(10, 133., 36.), Some(3));
+        assert_eq!(geometry.rank_at(10, 177., 36.), Some(4));
+        // Past the last row, above the first, or not a number: no row.
+        assert_eq!(geometry.rank_at(4, 177., 36.), None);
+        assert_eq!(geometry.rank_at(10, -1., 36.), None);
+        assert_eq!(geometry.rank_at(10, f64::NAN, 36.), None);
+        assert_eq!(geometry.rank_at(0, 0., 36.), None);
     }
 
     #[test]

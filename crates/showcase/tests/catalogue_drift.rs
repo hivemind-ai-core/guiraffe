@@ -2784,6 +2784,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Previewing the row under the keyboard cursor is Rust host policy.",
     ),
     (
+        "tree::TreeView::event RowHovered",
+        "Previewing (auditioning) the row under the pointer is Rust host policy.",
+    ),
+    (
+        "tree::TreeView::hovered",
+        "A pointer-hover query for Rust hosts.",
+    ),
+    (
         "tree::TreeView::cursor",
         "A keyboard-cursor query for Rust hosts.",
     ),
