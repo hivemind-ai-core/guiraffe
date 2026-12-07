@@ -577,8 +577,22 @@ const ROUTE_OVERSCAN: f32 = 302.;
 struct DeferredIndex {
     spatial: OnceLock<(SpatialIndex, SpatialIndex)>,
     incident: OnceLock<Arc<Incidence>>,
+    stroke_padding: f32,
 }
 
+impl DeferredIndex {
+    fn new(graph: &Graph) -> Self {
+        let stroke_padding = graph
+            .edges
+            .values()
+            .map(Edge::stroke_padding)
+            .fold(0., f32::max);
+        Self {
+            stroke_padding,
+            ..Self::default()
+        }
+    }
+}
 #[derive(Debug)]
 struct Incidence {
     starts: Vec<(NodeId, usize)>,
@@ -631,7 +645,7 @@ fn edge_envelope(
         EdgeType::OrthogonalHorizontal | EdgeType::OrthogonalVertical
     ) {
         // Orthogonal side channels extend the node envelope by at most eight units.
-        return Ok(source_rect.union(target_rect).expand(10.));
+        return Ok(edge.stroke_bounds(source_rect.union(target_rect).expand(10.)));
     }
     let source_handle = Graph::node_handle(source, &edge.source)?;
     let target_handle = Graph::node_handle(target, &edge.target)?;
@@ -639,7 +653,7 @@ fn edge_envelope(
     let to = target_handle.position(target_rect);
     let endpoint_bounds = Rect::between(from, to);
     if edge.edge_type == EdgeType::Straight {
-        return Ok(endpoint_bounds.expand(2.));
+        return Ok(edge.stroke_bounds(endpoint_bounds.expand(2.)));
     }
     let distance = from.distance(to).mul_add(0.4, 24.).min(300.);
     let control_from = from + source_handle.side.direction() * distance;
@@ -651,7 +665,7 @@ fn edge_envelope(
         .map(f32::abs)
         .fold(0., f32::max)
         * (f32::EPSILON * 4.);
-    Ok(hull.expand(2. + roundoff))
+    Ok(edge.stroke_bounds(hull.expand(2. + roundoff)))
 }
 
 #[derive(Clone, Debug)]
@@ -696,7 +710,7 @@ impl Scene {
                 .iter()
                 .all(|value| value.abs() <= safe_coordinate)
             }))
-        .then(Arc::<DeferredIndex>::default);
+        .then(|| Arc::new(DeferredIndex::new(&graph)));
         let paths: imbl::OrdMap<EdgeId, Arc<EdgePath>> = if deferred_edges.is_some() {
             imbl::OrdMap::new()
         } else {
@@ -730,7 +744,12 @@ impl Scene {
         } else {
             nodes.bounds()
         };
-        let edges = SpatialIndex::new(paths.iter().map(|(id, path)| (*id, path.bounds)));
+        let edges = SpatialIndex::new(paths.iter().filter_map(|(id, path)| {
+            graph
+                .edges
+                .get(id)
+                .map(|edge| (*id, edge.stroke_bounds(path.bounds)))
+        }));
         let mut incident: imbl::OrdMap<NodeId, Vec<EdgeId>> = imbl::OrdMap::new();
         if deferred_edges.is_none() {
             for edge in graph.edges.values() {
@@ -1000,7 +1019,17 @@ impl Scene {
         if let Some(deferred) = &self.deferred_edges
             && (!edges.is_empty() || !node_changes.is_empty())
         {
-            let indexes = DeferredIndex::default();
+            let indexes = if changed_edges.iter().any(|id| {
+                self.graph.edges.get(id).and_then(|edge| edge.stroke_width)
+                    != graph.edges.get(id).and_then(|edge| edge.stroke_width)
+            }) {
+                DeferredIndex::new(&graph)
+            } else {
+                DeferredIndex {
+                    stroke_padding: deferred.stroke_padding,
+                    ..DeferredIndex::default()
+                }
+            };
             if changed_edges.is_empty()
                 && let Some(incident) = deferred.incident.get()
             {
@@ -1012,7 +1041,7 @@ impl Scene {
             if let Some(edge) = graph.edges.get(&id) {
                 let path = EdgePath::new(&graph, edge, None, None)?;
                 if !self.has_deferred_edges() {
-                    edge_changes.insert(id, Some(path.bounds));
+                    edge_changes.insert(id, Some(edge.stroke_bounds(path.bounds)));
                     next.paths.insert(id, Arc::new(path));
                 }
             } else if !self.has_deferred_edges() {
@@ -1087,8 +1116,10 @@ impl Scene {
         self.visible_candidates(area, output);
         if self.has_deferred_edges() {
             output.edges.retain(|id| {
-                self.edge_route(*id)
-                    .is_some_and(|route| route.bounds.intersects(area))
+                self.graph.edges.get(id).is_some_and(|edge| {
+                    self.edge_route(*id)
+                        .is_some_and(|route| edge.stroke_bounds(route.bounds).intersects(area))
+                })
             });
         }
     }
@@ -1110,7 +1141,10 @@ impl Scene {
 
         output.clear();
         let mut endpoints = Vec::new();
-        let visits = self.query_node_candidates(area.expand(ROUTE_OVERSCAN), &mut endpoints);
+        let visits = self.query_node_candidates(
+            area.expand(ROUTE_OVERSCAN + deferred.stroke_padding),
+            &mut endpoints,
+        );
         if !endpoints.is_empty() {
             self.append_incident_edges(endpoints, output);
             output.sort_unstable();
@@ -1252,8 +1286,10 @@ impl Scene {
             scratch,
         );
         scratch.iter().rev().copied().find(|id| {
-            self.edge_route(*id)
-                .is_some_and(|p| p.distance(at) <= tolerance)
+            self.graph.edges.get(id).is_some_and(|edge| {
+                self.edge_route(*id)
+                    .is_some_and(|p| p.distance(at) <= edge.stroke_pick_radius(tolerance))
+            })
         })
     }
 }

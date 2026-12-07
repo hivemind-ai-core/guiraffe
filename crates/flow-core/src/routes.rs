@@ -65,6 +65,7 @@ struct BoundRoute {
     target: Endpoint,
     anchors: (PortGeometry, PortGeometry),
     path: EdgePolyline,
+    bounds: Rect,
 }
 
 impl BoundRoute {
@@ -122,6 +123,7 @@ impl EdgeRoutes {
                     target: edge.target.clone(),
                     anchors: BoundRoute::anchors(graph, edge, &position)?,
                     path: path.clone(),
+                    bounds: edge.stroke_bounds(path.0.bounds),
                 })
             } else {
                 None
@@ -134,7 +136,7 @@ impl EdgeRoutes {
                 continue;
             }
             if let Some(entry) = entry {
-                bounds.insert(id, Some(entry.path.0.bounds));
+                bounds.insert(id, Some(entry.bounds));
                 self.entries.insert(id, entry);
             } else {
                 bounds.insert(id, None);
@@ -163,25 +165,31 @@ impl EdgeRoutes {
         graph: &Graph,
         position: impl Fn(NodeId) -> Option<Point>,
     ) {
-        let removed: BTreeMap<_, _> = self
-            .entries
-            .iter()
-            .filter_map(|(id, entry)| {
-                let valid = graph
-                    .edges
-                    .get(id)
-                    .is_some_and(|edge| entry.matches(graph, edge, &position));
-                (!valid).then_some((*id, None))
-            })
-            .collect();
-        if !removed.is_empty() {
-            for id in removed.keys() {
-                self.entries.remove(id);
+        let mut edits = BTreeMap::new();
+        for (id, entry) in &self.entries {
+            let bounds = graph
+                .edges
+                .get(id)
+                .filter(|edge| entry.matches(graph, edge, &position))
+                .map(|edge| edge.stroke_bounds(entry.path.0.bounds));
+            if bounds != Some(entry.bounds) {
+                edits.insert(*id, bounds);
+            }
+        }
+        if !edits.is_empty() {
+            for (&id, &bounds) in &edits {
+                if let Some(bounds) = bounds {
+                    if let Some(entry) = self.entries.get_mut(&id) {
+                        entry.bounds = bounds;
+                    }
+                } else {
+                    self.entries.remove(&id);
+                }
             }
             if self.entries.is_empty() {
                 self.index = SpatialIndex::default();
             } else {
-                self.index.update(&removed);
+                self.index.update(&edits);
             }
         }
     }
@@ -379,5 +387,46 @@ mod tests {
                 .path(&graph, &graph.edges[&2], |_| None)
                 .expect("same route")
         ));
+    }
+
+    #[test]
+    fn width_changes_reindex_the_same_host_route() {
+        let mut graph = Graph::from_parts(
+            [
+                Node::new(1, "", Point::default()),
+                Node::new(2, "", Point::new(500., 0.)),
+            ],
+            [Edge::new(1, 1, 2)],
+        )
+        .expect("graph");
+        let route = EdgePath::new(&graph, &graph.edges[&1], None, None).expect("path");
+        let area = Rect::between(
+            route.label + Point::new(0., 8.),
+            route.label + Point::new(0., 8.),
+        );
+        let path = EdgePolyline::new(route.points).expect("host path");
+        let mut routes = EdgeRoutes::default();
+        routes
+            .apply(&graph, &[(1, Some(path.clone()))], |_| None)
+            .expect("set");
+        let mut ids = Vec::new();
+        routes.query(area, &mut ids);
+        assert!(ids.is_empty());
+
+        graph.edges.get_mut(&1).expect("edge").stroke_width = Some(20.);
+        routes.retain_matching(&graph);
+        routes.query(area, &mut ids);
+        assert_eq!(ids, [1]);
+        assert!(Arc::ptr_eq(
+            &path.0,
+            routes
+                .path(&graph, &graph.edges[&1], |_| None)
+                .expect("same host route")
+        ));
+
+        graph.edges.get_mut(&1).expect("edge").stroke_width = None;
+        routes.retain_matching(&graph);
+        routes.query(area, &mut ids);
+        assert!(ids.is_empty());
     }
 }

@@ -17,7 +17,7 @@ fn kind(surface: &str) -> Option<&'static str> {
         "flow::Flow" | "flow::FlowCanvas" | "flow::FlowState" | "flow::FlowViewport"
         | "flow::FlowOptions" => "flow",
         "code::DecorationLayerOptions" => "code-viewer",
-        "flow-core::LayoutOptions" => "flow",
+        "flow-core::Edge" | "flow-core::LayoutOptions" => "flow",
         "components::CardSection" => "card-section",
         "components::ScopedButton" => "button",
         "components::SpeedDial" => "speed-dial",
@@ -111,6 +111,14 @@ fn kind(surface: &str) -> Option<&'static str> {
 
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
+    (
+        "flow-core::Edge::field color",
+        "The native palette override is outside the DataUi flow graph schema.",
+    ),
+    (
+        "flow-core::Edge::field stroke",
+        "The native stroke pattern override is outside the DataUi flow graph schema.",
+    ),
     (
         "components::SegmentedControl::doc",
         "Store-backed selection strip for Rust hosts (ids, a shared store, styles); documents use the `segmented-control` and `tabs` kinds with a `preset` and an index `value`.",
@@ -3583,6 +3591,17 @@ fn covered(surface: &str) -> bool {
                 .find(|prop| prop.name == "layout")
                 .is_some_and(|prop| prop.schema()["properties"].get(name).is_some());
         }
+        if owner == "flow-core::Edge" {
+            return spec
+                .props
+                .iter()
+                .find(|prop| prop.name == "graph")
+                .is_some_and(|prop| {
+                    prop.schema()["properties"]["edges"]["additionalProperties"]["properties"]
+                        .get(field)
+                        .is_some()
+                });
+        }
         if owner == "tree::PropertyOptions" {
             let name = match field {
                 "multiline_rows" => "multilineRows",
@@ -3768,6 +3787,28 @@ fn covered(surface: &str) -> bool {
                 })
         }
     }
+}
+
+#[test]
+fn flow_edge_width_is_optional_positive_graph_data() {
+    let flow = guiraffe_ui::catalog::lookup("flow").expect("flow descriptor");
+    let schema = flow
+        .props
+        .iter()
+        .find(|prop| prop.name == "graph")
+        .expect("graph schema")
+        .schema();
+    let edge = &schema["properties"]["edges"]["additionalProperties"];
+    let width = &edge["properties"]["stroke_width"];
+    assert_eq!(width["type"], "number");
+    assert_eq!(width["exclusiveMinimum"], 0);
+    assert!(
+        edge["required"]
+            .as_array()
+            .expect("required fields")
+            .iter()
+            .all(|field| field != "stroke_width")
+    );
 }
 
 #[test]

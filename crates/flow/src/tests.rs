@@ -44,7 +44,7 @@ fn canvas_mounts_and_controls_change_viewport(cx: &mut TestAppContext) {
         .expect("fit");
     assert!(view.read_with(cx, |v, _| v.viewport().valid()));
 }
-fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Flow>) {
+pub(super) fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Flow>) {
     let result = cx.update(|cx| {
         guiraffe_core::init(cx);
         gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
@@ -1226,7 +1226,10 @@ fn routed_preview_replaces_pick_geometry_and_clears_on_cancel(cx: &mut TestAppCo
 
     let (w, v) = open(cx);
     let stale = v.update(cx, |v, cx| {
-        let edge = Edge::new(1, 1, 2);
+        let edge = Edge {
+            stroke_width: Some(20.),
+            ..Edge::new(1, 1, 2)
+        };
         let committed = gutter_route(v.graph(), &edge, 280.);
         let preview = gutter_route(v.graph(), &edge, 340.);
         v.edit(
@@ -1267,8 +1270,9 @@ fn routed_preview_replaces_pick_geometry_and_clears_on_cancel(cx: &mut TestAppCo
         assert_eq!(v.edge_route_revision(), revision);
         revision
     });
-    let edge1 = point(px(360.), px(280.));
-    let moved = point(px(360.), px(340.));
+    // Both host routes should be pickable beyond the usual 6 px tolerance.
+    let edge1 = point(px(360.), px(288.));
+    let moved = point(px(360.), px(348.));
     w.update(cx, |_, w, cx| {
         w.render_frame(cx);
         let bounds = w.find("flow").bounds();

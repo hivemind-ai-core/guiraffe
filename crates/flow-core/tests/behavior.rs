@@ -20,6 +20,64 @@ fn serialization_roundtrip() {
     result.validate().expect("valid");
 }
 #[test]
+fn edge_width_is_optional_on_the_wire_and_resolves_invalid_inputs() {
+    let mut edge = Edge::new(1, 1, 2);
+    let original = serde_json::to_value(&edge).expect("old edge shape");
+    assert!(original.get("stroke_width").is_none());
+    assert_eq!(
+        serde_json::from_value::<Edge>(original).expect("read old edge"),
+        edge
+    );
+    for (width, expected) in [
+        (None, 1.5),
+        (Some(0.), 1.5),
+        (Some(-1.), 1.5),
+        (Some(f32::NAN), 1.5),
+        (Some(f32::INFINITY), 1.5),
+        (Some(1.), 1.),
+        (Some(2.), 2.),
+        (Some(100.), 64.),
+    ] {
+        edge.stroke_width = width;
+        assert_eq!(edge.resolved_stroke_width(), expected);
+    }
+    let json = serde_json::to_value(&edge).expect("write width");
+    assert_eq!(json["stroke_width"], 100.);
+    assert_eq!(
+        serde_json::from_value::<Edge>(json).expect("read width"),
+        edge
+    );
+}
+
+#[test]
+fn a_wide_edge_is_culled_and_picked_using_its_stroke_without_moving_its_route() {
+    let mut graph = graph();
+    graph.nodes.get_mut(&2).expect("target").pos.y = 0.;
+    graph.edges.get_mut(&1).expect("edge").edge_type = EdgeType::Straight;
+    let baseline = Scene::new(graph.clone()).expect("default scene");
+    let route = baseline.edge_route(1).expect("route");
+    let cursor = route.label + Point::new(0., 8.);
+    let mut scratch = Vec::new();
+    assert_eq!(baseline.hit_edge(cursor, 6., &mut scratch), None);
+
+    graph.edges.get_mut(&1).expect("edge").stroke_width = Some(20.);
+    for scene in [Scene::new(graph.clone()), Scene::new_deferred(graph)] {
+        let scene = scene.expect("wide scene");
+        scene
+            .prepare_indexes(&LayoutCancellation::default())
+            .expect("index");
+        assert_eq!(scene.edge_route(1).expect("unchanged route"), route);
+        assert_eq!(scene.hit_edge(cursor, 6., &mut scratch), Some(1));
+        assert_eq!(
+            scene.hit_edge(cursor + Point::new(0., 3.), 6., &mut scratch),
+            None
+        );
+        let mut visible = Visible::default();
+        scene.visible(Rect::between(cursor, cursor), &mut visible);
+        assert_eq!(visible.edges, [1]);
+    }
+}
+#[test]
 fn duplicate_ids_and_handles_rejected() {
     let n = Node::new(1, "", Point::default());
     assert_eq!(

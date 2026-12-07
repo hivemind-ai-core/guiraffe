@@ -455,12 +455,59 @@ pub struct Edge {
     /// [`Graph::edge_stroke`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke: Option<StrokeStyle>,
+    /// Stroke width in pixels at zoom 1, up to 64. Missing, nonpositive and
+    /// nonfinite widths use the default of 1.5 px.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke_width: Option<f32>,
     /// A theme palette colour; `None` is the theme's dimmed edge colour. A selected edge is
     /// drawn in the accent whatever its colour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Hue>,
 }
 impl Edge {
+    const MAX_STROKE_WIDTH: f32 = 64.;
+    const DEFAULT_STROKE_WIDTH: f32 = 1.5;
+
+    /// The validated stroke width in world units.
+    pub fn resolved_stroke_width(&self) -> f32 {
+        self.stroke_width
+            .filter(|width| width.is_finite() && *width > 0.)
+            .map_or(Self::DEFAULT_STROKE_WIDTH, |width| {
+                width.min(Self::MAX_STROKE_WIDTH)
+            })
+    }
+
+    /// Expand existing route bounds conservatively for a wider stroke's miter joins.
+    #[doc(hidden)]
+    pub fn stroke_bounds(&self, bounds: Rect) -> Rect {
+        let padding = self.stroke_padding();
+        if padding > 0. {
+            bounds.expand(padding)
+        } else {
+            bounds
+        }
+    }
+
+    /// The centerline hit radius, keeping the hit target at least as large as before.
+    #[doc(hidden)]
+    pub fn stroke_pick_radius(&self, tolerance: f32) -> f32 {
+        let width = self.resolved_stroke_width();
+        if width > Self::DEFAULT_STROKE_WIDTH {
+            tolerance.max(width / 2.)
+        } else {
+            tolerance
+        }
+    }
+
+    pub(crate) fn stroke_padding(&self) -> f32 {
+        let width = self.resolved_stroke_width();
+        if width > Self::DEFAULT_STROKE_WIDTH {
+            width * 2.
+        } else {
+            0.
+        }
+    }
+
     pub fn new(id: EdgeId, source: NodeId, target: NodeId) -> Self {
         Self {
             id,
@@ -472,6 +519,7 @@ impl Edge {
             marker_start: Marker::None,
             marker_end: Marker::ArrowClosed,
             stroke: None,
+            stroke_width: None,
             color: None,
         }
     }

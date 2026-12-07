@@ -5,7 +5,8 @@ use core::{
 use gpui_kit::{Bounds, EntityId, Pixels, Point};
 use std::{collections::BTreeMap, sync::Arc};
 
-/// The winning edge and its nearest visible centerline point in world space.
+/// The winning edge and the nearest centerline point of its visible stroke in world space.
+/// A wide stroke can put this point outside the canvas clip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EdgeHit {
     pub edge: EdgeId,
@@ -142,7 +143,7 @@ impl RouteFrame {
             let Some(path) = self.replacement(edge) else {
                 return true;
             };
-            if !path.bounds.intersects(area) {
+            if !edge.stroke_bounds(path.bounds).intersects(area) {
                 return false;
             }
             replacements.insert(*id, path);
@@ -194,11 +195,19 @@ impl RouteFrame {
             let path = self
                 .replacement(edge)
                 .or_else(|| self.scene.edge_route(*id))?;
-            if !path.bounds.intersects(area) {
+            if !edge.stroke_bounds(path.bounds).intersects(area) {
                 return None;
             }
-            let (point, distance) = path.nearest_point(world, clip)?;
-            (distance <= tolerance).then_some(EdgeHit { edge: *id, point })
+            let radius = edge.stroke_pick_radius(tolerance);
+            // A wide stroke can be visible even when its centerline is clipped.
+            let half_width = edge.stroke_pick_radius(0.);
+            let pick_clip = if half_width > 0. {
+                clip.expand(half_width)
+            } else {
+                clip
+            };
+            let (point, distance) = path.nearest_point(world, pick_clip)?;
+            (distance <= radius).then_some(EdgeHit { edge: *id, point })
         })
     }
 }

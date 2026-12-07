@@ -181,7 +181,7 @@ impl Inventory {
                     let name = item.ident.to_string();
                     if name.ends_with("Options")
                         || name.ends_with("Props")
-                        || matches!(name.as_str(), "ChartSpec" | "RowStyle")
+                        || matches!(name.as_str(), "ChartSpec" | "RowStyle" | "Edge")
                     {
                         self.fields.extend(item.fields.iter().filter_map(|field| {
                             if !matches!(field.vis, Visibility::Public(_)) {

@@ -972,7 +972,11 @@ pub fn flow_graph_schema() -> Value {
             "id":id,"source":endpoint,"target":endpoint,
             "edge_type":{"enum":["Bezier","SmoothStep","Step","Straight","OrthogonalHorizontal","OrthogonalVertical"]},
             "label":{"type":"string"},"animated":{"type":"boolean"},
-            "marker_start":marker,"marker_end":marker
+            "marker_start":marker,"marker_end":marker,
+            "stroke_width":{
+                "type":"number","exclusiveMinimum":0,
+                "description":"Stroke width in pixels at zoom 1. Omission uses 1.5 px. Widths above 64 px are clamped to 64 px."
+            }
         }
     });
     json!({

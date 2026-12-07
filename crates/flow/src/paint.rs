@@ -3,8 +3,8 @@ use crate::{Background, Gesture, Interaction};
 use gpui_kit::{Bounds, Path, PathBuilder, PathVertex, Pixels, Window, fill, point, px};
 use guiraffe_core::{GuiraffeTheme, Rgb, Surfaces};
 use guiraffe_flow_core::{
-    EdgeId, EdgePath, Marker, Node, Point as WorldPoint, Rect, Scene, StrokeStyle, Viewport,
-    Visible,
+    Edge, EdgeId, EdgePath, Graph, Marker, Node, Point as WorldPoint, Rect, Scene, StrokeStyle,
+    Viewport, Visible,
 };
 use std::{
     borrow::Cow,
@@ -12,7 +12,29 @@ use std::{
     sync::{Arc, Weak},
 };
 
-const EDGE_STROKE: f32 = 1.5;
+// Arrowheads and connection feedback keep their own stroke.
+const MARKER_STROKE: f32 = 1.5;
+
+#[derive(Clone, Copy, PartialEq)]
+struct EdgeStroke {
+    pattern: StrokeStyle,
+    width: f32,
+}
+
+impl EdgeStroke {
+    fn new(graph: &Graph, edge: &Edge) -> Self {
+        Self {
+            pattern: graph.stroke_of(edge),
+            width: edge.resolved_stroke_width(),
+        }
+    }
+
+    #[cfg(test)]
+    const SOLID: Self = Self {
+        pattern: StrokeStyle::Solid,
+        width: 1.5,
+    };
+}
 // Tessellation uses world coordinates, so camera changes share the same mesh.
 const MAX_EDGE_MESHES: usize = 8192;
 const MAX_EDGE_MESH_BYTES: usize = 16 * 1024 * 1024;
@@ -29,7 +51,7 @@ struct EdgeMesh {
     vertices: Box<[EdgeVertex]>,
 }
 impl EdgeMesh {
-    fn new(route: &EdgePath, style: StrokeStyle) -> Option<Self> {
+    fn new(route: &EdgePath, style: EdgeStroke) -> Option<Self> {
         mesh(route, style, 0.).map(Self::from_path)
     }
 
@@ -61,7 +83,7 @@ type MeshKey = (EdgeId, i8);
 
 struct DeferredMesh {
     route: Arc<EdgePath>,
-    style: StrokeStyle,
+    style: EdgeStroke,
     mesh: Option<EdgeMesh>,
     bytes: usize,
     touched: u64,
@@ -83,15 +105,9 @@ impl DeferredMeshCache {
         }
     }
 
-    fn get(
-        &mut self,
-        scene: &Scene,
-        id: EdgeId,
-        zoom: f32,
-        area: Rect,
-        style: StrokeStyle,
-    ) -> Option<&DeferredMesh> {
-        let key = (id, (zoom.log2() * 2.).floor() as i8);
+    fn get(&mut self, scene: &Scene, zoom: f32, area: Rect, edge: &Edge) -> Option<&DeferredMesh> {
+        let style = EdgeStroke::new(scene.graph(), edge);
+        let key = (edge.id, (zoom.log2() * 2.).floor() as i8);
         if self.entries.get(&key).is_some_and(|e| e.style != style)
             && let Some(stale) = self.entries.remove(&key)
         {
@@ -100,7 +116,7 @@ impl DeferredMeshCache {
         }
         if self.entries.contains_key(&key) {
             let existing = self.entries.get_mut(&key)?;
-            if !existing.route.bounds.intersects(area) {
+            if !edge.stroke_bounds(existing.route.bounds).intersects(area) {
                 return None;
             }
             if existing.touched != self.frame {
@@ -111,8 +127,8 @@ impl DeferredMeshCache {
             return Some(existing);
         }
 
-        let route = scene.edge_route(id)?;
-        if !route.bounds.intersects(area) {
+        let route = scene.edge_route(edge.id)?;
+        if !edge.stroke_bounds(route.bounds).intersects(area) {
             return None;
         }
         let mesh = mesh_at_zoom(&route, key.1, style).map(EdgeMesh::from_path);
@@ -143,7 +159,7 @@ impl DeferredMeshCache {
 
 #[derive(Default)]
 pub(crate) struct MeshCache {
-    entries: BTreeMap<EdgeId, (Arc<EdgePath>, StrokeStyle, EdgeMesh)>,
+    entries: BTreeMap<EdgeId, (Arc<EdgePath>, EdgeStroke, EdgeMesh)>,
     deferred: DeferredMeshCache,
     deferred_scene: Weak<Scene>,
     pub edge_buffer: Vec<EdgeId>,
@@ -182,13 +198,11 @@ impl MeshCache {
                 if replacements.is_some_and(|paths| paths.contains_key(id)) {
                     return true;
                 }
-                let style = graph
-                    .edges
-                    .get(id)
-                    .map_or(StrokeStyle::Solid, |edge| graph.stroke_of(edge));
-                self.deferred
-                    .get(scene, *id, viewport.zoom, area, style)
-                    .is_some()
+                graph.edges.get(id).is_some_and(|edge| {
+                    self.deferred
+                        .get(scene, viewport.zoom, area, edge)
+                        .is_some()
+                })
             });
         }
     }
@@ -232,7 +246,7 @@ impl MeshCache {
         &mut self,
         id: EdgeId,
         route: &Arc<EdgePath>,
-        style: StrokeStyle,
+        style: EdgeStroke,
     ) -> Option<Cow<'_, EdgeMesh>> {
         if self
             .entries
@@ -367,11 +381,11 @@ fn minimap_mesh<'a>(
 
 /// The edge's mesh in world space. A dash pattern is laid out in world units, so it scales
 /// with the zoom like the line; `offset` moves it along the edge (animation).
-fn mesh(route: &EdgePath, style: StrokeStyle, offset: f32) -> Option<Path<Pixels>> {
+fn mesh(route: &EdgePath, style: EdgeStroke, offset: f32) -> Option<Path<Pixels>> {
     stroke(route.points.iter().copied(), style, offset)
 }
 
-fn mesh_at_zoom(route: &EdgePath, bucket: i8, style: StrokeStyle) -> Option<Path<Pixels>> {
+fn mesh_at_zoom(route: &EdgePath, bucket: i8, style: EdgeStroke) -> Option<Path<Pixels>> {
     // At every scale in this half-octave band the simplified centreline
     // stays within an eighth of a pixel of the exact route. Picking, labels
     // and arrowheads continue to use the exact points.
@@ -437,13 +451,13 @@ fn mark_stroke_samples(points: &[WorldPoint], marked: &mut [bool], error_squared
 
 fn stroke(
     points: impl IntoIterator<Item = WorldPoint>,
-    style: StrokeStyle,
+    style: EdgeStroke,
     offset: f32,
 ) -> Option<Path<Pixels>> {
-    let Some(pattern) = style.pattern(EDGE_STROKE, 1.) else {
-        return solid_stroke(points);
+    let Some(pattern) = style.pattern.pattern(style.width, 1.) else {
+        return solid_stroke(points, style.width);
     };
-    let mut builder = PathBuilder::stroke(px(EDGE_STROKE));
+    let mut builder = PathBuilder::stroke(px(style.width));
     let mut any = false;
     let mut scratch = Vec::new();
     guiraffe_flow_core::dashes(
@@ -468,9 +482,9 @@ fn stroke(
     builder.build().ok()
 }
 
-fn solid_stroke(points: impl IntoIterator<Item = WorldPoint>) -> Option<Path<Pixels>> {
+fn solid_stroke(points: impl IntoIterator<Item = WorldPoint>, width: f32) -> Option<Path<Pixels>> {
     let mut points = points.into_iter();
-    let mut builder = PathBuilder::stroke(px(EDGE_STROKE));
+    let mut builder = PathBuilder::stroke(px(width));
     builder.move_to(pixel(points.next()?));
     for point in points {
         builder.line_to(pixel(point));
@@ -677,10 +691,14 @@ impl Frame {
             let output = &mut batches[slot];
             let from = self.preview(edge.source.node);
             let to = self.preview(edge.target.node);
-            let style = graph.stroke_of(edge);
+            let style = EdgeStroke::new(graph, edge);
             // A moving pattern is rebuilt each animation frame; reduced motion (no phase)
             // keeps it still and cached like any other edge.
-            let moving = match (edge.animated, self.phase, style.pattern(EDGE_STROKE, 1.)) {
+            let moving = match (
+                edge.animated,
+                self.phase,
+                style.pattern.pattern(style.width, 1.),
+            ) {
                 (true, Some(t), Some((on, off))) => Some(-t * (on + off) * 4.),
                 _ => None,
             };
@@ -705,10 +723,9 @@ impl Frame {
                     append_transformed(output, &path, self.viewport, bounds.origin);
                 }
             } else if deferred {
-                if let Some(route) =
-                    cache
-                        .deferred
-                        .get(&self.scene, *id, self.viewport.zoom, area, style)
+                if let Some(route) = cache
+                    .deferred
+                    .get(&self.scene, self.viewport.zoom, area, edge)
                     && let Some(path) = &route.mesh
                 {
                     append_transformed(output, path, self.viewport, bounds.origin);
@@ -765,13 +782,10 @@ impl Frame {
                 };
                 std::borrow::Cow::Owned(route)
             } else if deferred {
-                let Some(route) = cache.deferred.get(
-                    &self.scene,
-                    *id,
-                    self.viewport.zoom,
-                    area,
-                    graph.stroke_of(edge),
-                ) else {
+                let Some(route) = cache
+                    .deferred
+                    .get(&self.scene, self.viewport.zoom, area, edge)
+                else {
                     continue;
                 };
                 std::borrow::Cow::Borrowed(route.route.as_ref())
@@ -916,7 +930,7 @@ impl Frame {
             };
             let marker_bounds = Rect::between(left, tip)
                 .union(Rect::between(tip, right))
-                .expand(2. + EDGE_STROKE * self.viewport.zoom);
+                .expand(2. + MARKER_STROKE * self.viewport.zoom);
             if !marker_bounds.intersects(canvas) {
                 continue;
             }
@@ -924,7 +938,7 @@ impl Frame {
             if marker == Marker::ArrowClosed {
                 closed.push(vertices);
             } else {
-                let mut builder = PathBuilder::stroke(px(EDGE_STROKE * self.viewport.zoom));
+                let mut builder = PathBuilder::stroke(px(MARKER_STROKE * self.viewport.zoom));
                 let [left, tip, right] = vertices;
                 builder.move_to(left);
                 builder.line_to(tip);
@@ -1099,7 +1113,97 @@ pub(crate) fn minimap_world(at: WorldPoint, size: WorldPoint, bounds: Rect) -> W
 #[cfg(test)]
 mod tests {
     use super::*;
-    use guiraffe_flow_core::{Edge, Graph};
+    use guiraffe_flow_core::EdgeType;
+
+    #[gpui_kit::test]
+    fn canvas_paints_two_widths_and_the_legacy_width_in_the_same_frame(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        use gpui_kit::test::TestWindowExt;
+        let (window, view) = crate::tests::open(cx);
+        view.update(cx, |view, cx| {
+            view.edit(
+                |graph| {
+                    graph.hide_markers = true;
+                    for (row, width) in [None, Some(1.), Some(2.)].into_iter().enumerate() {
+                        let id = row as u64 + 1;
+                        let from = id * 2 + 10;
+                        let y = 50. + row as f32 * 100.;
+                        graph
+                            .nodes
+                            .insert(from, Node::new(from, "", WorldPoint::new(20., y)));
+                        graph
+                            .nodes
+                            .insert(from + 1, Node::new(from + 1, "", WorldPoint::new(420., y)));
+                        graph.edges.insert(
+                            id,
+                            Edge {
+                                edge_type: EdgeType::Straight,
+                                stroke_width: width,
+                                stroke: (id == 3).then_some(StrokeStyle::DOTTED),
+                                ..Edge::new(id, from, from + 1)
+                            },
+                        );
+                    }
+                    Ok(())
+                },
+                cx,
+            )
+            .expect("graph");
+            view.set_selection([], [3], guiraffe_core::protocol::Source::Pointer, cx);
+        });
+        let check_widths = |cx: &mut gpui_kit::TestAppContext, path_samples| {
+            window
+                .update(cx, |_, window, cx| {
+                    window.render_frame(cx);
+                    let flow = view.read(cx);
+                    let cache = flow.meshes.borrow();
+                    assert_eq!(cache.batches, 2, "regular and selected batches");
+                    assert_eq!(cache.entries[&3].0.points.len(), path_samples);
+                    for (id, expected) in [(1, 1.5), (2, 1.), (3, 2.)] {
+                        let (_, _, mesh) = &cache.entries[&id];
+                        let (min, max) = mesh
+                            .vertices
+                            .iter()
+                            .map(|v| v.position.y.as_f32())
+                            .fold((f32::INFINITY, f32::NEG_INFINITY), |(min, max), y| {
+                                (min.min(y), max.max(y))
+                            });
+                        assert!((max - min - expected).abs() < 0.001, "edge {id}");
+                    }
+                })
+                .expect("frame");
+        };
+        check_widths(cx, 2);
+
+        for preview in [false, true] {
+            view.update(cx, |view, cx| {
+                let graph = view.graph();
+                let route = EdgePath::new(graph, &graph.edges[&3], None, None).expect("line");
+                let from = route.points[0];
+                let to = route.points[1];
+                let mut points = vec![from, route.label, to];
+                if preview {
+                    points.insert(1, (from + route.label) * 0.5);
+                }
+                let path = crate::core::EdgePolyline::new(points).expect("host path");
+                let changes = [(3, Some(path))];
+                let update = if preview {
+                    crate::EdgeRouteUpdate::Preview(&changes)
+                } else {
+                    crate::EdgeRouteUpdate::Committed {
+                        changes: &changes,
+                        clear_preview: false,
+                    }
+                };
+                assert!(
+                    view.update_edge_routes(view.edge_route_revision(), update, cx)
+                        .expect("route update")
+                );
+            });
+            check_widths(cx, if preview { 4 } else { 3 });
+        }
+    }
     #[test]
     fn arrow_tip_touches_the_outer_edge_of_the_handle_at_all_zooms() {
         for zoom in [0.25, 0.5, 1., 2., 4.] {
@@ -1169,21 +1273,21 @@ mod tests {
         let route = Arc::new(EdgePath::new(&graph, &graph.edges[&1], None, None).expect("route"));
         let mut cache = MeshCache::default();
         let vertices = cache
-            .get(1, &route, StrokeStyle::Solid)
+            .get(1, &route, EdgeStroke::SOLID)
             .expect("mesh")
             .vertices
             .len();
         assert!(vertices > 0);
         assert_eq!(cache.misses, 1);
-        cache.get(1, &route, StrokeStyle::Solid).expect("cached");
+        cache.get(1, &route, EdgeStroke::SOLID).expect("cached");
         assert_eq!(cache.misses, 1);
         for id in 2..2200 {
-            cache.get(id, &route, StrokeStyle::Solid).expect("mesh");
+            cache.get(id, &route, EdgeStroke::SOLID).expect("mesh");
             assert_eq!(cache.entries.len(), id as usize);
         }
         for id in 2200..(MAX_EDGE_MESHES as u64 + 100) {
             cache
-                .get(id, &route, StrokeStyle::Solid)
+                .get(id, &route, EdgeStroke::SOLID)
                 .expect("uncached meshes still paint");
         }
         assert!(cache.admission_limited);
@@ -1192,7 +1296,7 @@ mod tests {
         assert!(
             cache.mesh_bytes
                 + cache
-                    .get(1, &route, StrokeStyle::Solid)
+                    .get(1, &route, EdgeStroke::SOLID)
                     .expect("mesh")
                     .bytes()
                 > MAX_EDGE_MESH_BYTES
@@ -1200,7 +1304,7 @@ mod tests {
         cache.begin_edges((Viewport::default(), gpui_kit::Size::default()), &[1]);
         assert_eq!(cache.entries.len(), 1);
         let retained = cache
-            .get(1, &route, StrokeStyle::Solid)
+            .get(1, &route, EdgeStroke::SOLID)
             .expect("retained")
             .bytes();
         assert_eq!(cache.mesh_bytes, retained);
@@ -1224,7 +1328,7 @@ mod tests {
         let mut cache = MeshCache::default();
 
         for id in 0..=MAX_EDGE_MESHES as EdgeId {
-            cache.get(id, &route, StrokeStyle::Solid).expect("mesh");
+            cache.get(id, &route, EdgeStroke::SOLID).expect("mesh");
         }
 
         assert_eq!(cache.entries.len(), MAX_EDGE_MESHES);
@@ -1262,10 +1366,10 @@ mod tests {
         for id in 0..3_000 {
             cache.begin_frame();
             cache
-                .get(&scene, 0, 1.25, area, StrokeStyle::Solid)
+                .get(&scene, 1.25, area, &scene.graph().edges[&0])
                 .expect("recurring edge");
             cache
-                .get(&scene, id, 1., area, StrokeStyle::Solid)
+                .get(&scene, 1., area, &scene.graph().edges[&id])
                 .expect("new edge");
             assert!(cache.entries.len() <= DEFERRED_MESH_ENTRIES);
             assert!(cache.bytes <= DEFERRED_MESH_BYTES);
@@ -1273,12 +1377,12 @@ mod tests {
         assert!(cache.entries.contains_key(&(0, 0)));
         assert!(!cache.entries.contains_key(&(1, 0)));
         let shared = cache
-            .get(&scene, 0, 1., area, StrokeStyle::Solid)
+            .get(&scene, 1., area, &scene.graph().edges[&0])
             .expect("base zoom")
             .route
             .clone();
         let bucket = cache
-            .get(&scene, 0, 2., area, StrokeStyle::Solid)
+            .get(&scene, 2., area, &scene.graph().edges[&0])
             .expect("next bucket")
             .route
             .clone();
@@ -1342,7 +1446,7 @@ mod tests {
             cache.begin_edges((viewport, size), &visible);
             let misses_before = cache.misses;
             for id in visible {
-                cache.get(id, &route, StrokeStyle::Solid).expect("mesh");
+                cache.get(id, &route, EdgeStroke::SOLID).expect("mesh");
             }
             if frame % 15 >= 2 {
                 assert_eq!(cache.misses, misses_before);
@@ -1363,7 +1467,7 @@ mod tests {
         )
         .expect("graph");
         let route = Arc::new(EdgePath::new(&graph, &graph.edges[&1], None, None).expect("route"));
-        let cached = mesh(&route, StrokeStyle::Solid, 0.).expect("mesh");
+        let cached = mesh(&route, EdgeStroke::SOLID, 0.).expect("mesh");
         let viewport = Viewport {
             pan: WorldPoint::new(-150., 200.),
             zoom: 2.,
@@ -1653,11 +1757,11 @@ mod tests {
             Arc::new(EdgePath::new(&graph, &Edge::new(1, 1, 2), None, None).expect("route"));
         let mut cache = MeshCache::default();
         for id in 0..3000 {
-            cache.get(id, &route, StrokeStyle::Solid).expect("mesh");
+            cache.get(id, &route, EdgeStroke::SOLID).expect("mesh");
         }
         cache.misses = 0;
         for id in 0..3000 {
-            cache.get(id, &route, StrokeStyle::Solid).expect("mesh");
+            cache.get(id, &route, EdgeStroke::SOLID).expect("mesh");
         }
         assert_eq!(cache.misses, 0);
     }
@@ -1886,7 +1990,7 @@ mod tests {
         )
         .expect("graph");
         let route = EdgePath::new(&graph, &Edge::new(1, 1, 2), None, None).expect("route");
-        let source = mesh(&route, StrokeStyle::Solid, 0.).expect("mesh");
+        let source = mesh(&route, EdgeStroke::SOLID, 0.).expect("mesh");
         let viewport = Viewport {
             pan: WorldPoint::new(-100., 50.),
             zoom: 1.5,
