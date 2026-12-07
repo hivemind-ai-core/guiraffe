@@ -105,6 +105,12 @@ pub enum ValueEvent {
         position: Point<Pixels>,
         source: Source,
     },
+    /// The pointer entered (`true`) or left (`false`) the control, every look alike. It
+    /// rides alongside the built-in tooltip and never touches the press, capture or drag;
+    /// a host shows its own hint from it without wrapping the control. Keyboard input
+    /// leaves it hovered; a drag that carries the pointer off the control reports the
+    /// leave when the pointer leaves.
+    Hover(bool),
 }
 
 /// Typed actions of a value control.
@@ -356,6 +362,7 @@ impl ValueBuilder {
                     arcs: (!self.arcs.is_empty()).then(|| Rc::from(self.arcs)),
                     ink: self.ink,
                     hovered: None,
+                    pointer_over: false,
                     mod_drag: None,
                     live: None,
                     bounds: Rc::new(Cell::new(None)),
@@ -391,6 +398,8 @@ pub struct ValueControl {
     arcs: Option<Rc<[ModArc]>>,
     ink: Option<Hsla>,
     hovered: Option<usize>,
+    /// Whether the pointer is over the control ([`ValueEvent::Hover`]).
+    pointer_over: bool,
     mod_drag: Option<ModDrag>,
     live: Option<LiveMarker>,
     /// Where the dial or track last painted, for an absolute press.
@@ -566,6 +575,16 @@ impl ValueControl {
     /// The modulation arcs shown now.
     pub fn modulation_arcs(&self) -> &[ModArc] {
         self.arcs.as_deref().unwrap_or(&[])
+    }
+    /// Whether the pointer is over the control (the latest [`ValueEvent::Hover`]).
+    pub fn hovered(&self) -> bool {
+        self.pointer_over
+    }
+    fn set_pointer_over(&mut self, over: bool, cx: &mut Context<Self>) {
+        if over != self.pointer_over {
+            self.pointer_over = over;
+            cx.emit(ValueEvent::Hover(over));
+        }
     }
     /// The arc under the pointer, if any.
     pub fn hovered_arc(&self) -> Option<usize> {
@@ -1065,8 +1084,16 @@ impl Render for ValueControl {
         let this = cx.weak_entity();
         let look = self.style.look;
         let field = look == ValueLook::Field;
+        let hover = this.clone();
         let root = div()
             .id(self.identity.element())
+            // Arrow keys on a hovered control keep it hovered (a host hint stays up).
+            .hover_listener_mode(gpui_kit::HoverListenerMode::InputModalityIndependent)
+            .on_hover(move |&over, _, cx| {
+                if let Some(entity) = hover.upgrade() {
+                    entity.update(cx, |c, cx| c.set_pointer_over(over, cx));
+                }
+            })
             .track_focus(&self.focus)
             .role(if field {
                 Role::SpinButton

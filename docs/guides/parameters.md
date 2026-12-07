@@ -99,6 +99,10 @@ In every look:
 - `live_cell(cx)` gives a `LiveCell<Option<f64>>` (parameter units): writing it from any
   thread, the audio callback included, repaints only the live marker once per frame, never
   the control or its parents.
+- `ValueEvent::Hover(bool)` reports the pointer entering and leaving (`hovered()` reads it),
+  beside the built-in tooltip and without touching the press, capture or drag: subscribe
+  to it for a hint line instead of wrapping the control in a second hover listener. Arrow
+  keys keep a hovered control hovered.
 - Knobs and sliders are `Slider`s to assistive technology, a field a `SpinButton`, with a
   numeric value, min, max and the formatted text. The bus snapshot's label is
   `Cutoff: 1.25 kHz`.

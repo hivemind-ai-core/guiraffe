@@ -103,7 +103,10 @@ fn events<T: gpui_kit::EventEmitter<ValueEvent> + 'static>(
     vcx.update(|_, cx| {
         let seen = seen.clone();
         cx.subscribe(control, move |_, event: &ValueEvent, _| {
-            seen.borrow_mut().push(*event)
+            // Value and modulation events only: hover is covered in value_hover.rs.
+            if !matches!(event, ValueEvent::Hover(_)) {
+                seen.borrow_mut().push(*event)
+            }
         })
         .detach();
     });

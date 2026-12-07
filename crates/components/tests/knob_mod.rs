@@ -114,7 +114,10 @@ fn mount(
     vcx.update(|_, cx| {
         let seen = seen.clone();
         cx.subscribe(&knob, move |_, e: &ValueEvent, _| {
-            seen.borrow_mut().push(*e)
+            // Hover is covered in value_hover.rs.
+            if !matches!(e, ValueEvent::Hover(_)) {
+                seen.borrow_mut().push(*e)
+            }
         })
         .detach();
     });

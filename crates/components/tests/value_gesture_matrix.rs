@@ -675,8 +675,13 @@ fn modulation_arcs_keep_their_gestures_first(cx: &mut TestAppContext) {
     let seen = Rc::new(RefCell::new(Vec::new()));
     vcx.update(|_, cx| {
         let seen = seen.clone();
-        cx.subscribe(&s, move |_, e: &ValueEvent, _| seen.borrow_mut().push(*e))
-            .detach();
+        cx.subscribe(&s, move |_, e: &ValueEvent, _| {
+            // Hover is covered in value_hover.rs.
+            if !matches!(e, ValueEvent::Hover(_)) {
+                seen.borrow_mut().push(*e)
+            }
+        })
+        .detach();
     });
     let b = vcx.update(|window, cx| {
         window.render_frame(cx);
