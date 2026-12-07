@@ -44,6 +44,10 @@ struct Seen {
     /// Kit's primary and Base's foreground token.
     kit_primary: Hsla,
     base_foreground: Hsla,
+    /// The ladder's outline (left to the enclosing theme by every patch here).
+    outline: Rgb,
+    /// The global scope in effect.
+    scope: Option<gpui_kit::GlobalScopeId>,
 }
 
 type Log = Rc<RefCell<Vec<Seen>>>;
@@ -57,6 +61,8 @@ fn seen(phase: &'static str, cx: &gpui_kit::App) -> Seen {
         text: t.surface_shades().text,
         kit_primary: gpui_kit::component::theme::Theme::global(cx).primary,
         base_foreground: gpui_kit::base::Theme::global(cx).tokens.colors.foreground,
+        outline: t.surface_shades().outline,
+        scope: gpui_kit::active_global_scope(),
     }
 }
 
@@ -406,4 +412,186 @@ fn changing_one_palette_rebuilds_only_that_faceplate(cx: &mut TestAppContext) {
     );
     // Equal patches share one resolved scope: the left one is unchanged.
     assert_palette(&m.left_log, &BLACK_FACE, "left after the change");
+}
+
+/// Many scopes in one view: one probe per patch, or (`probes` false) bare scopes.
+struct Many {
+    patches: Vec<ThemePatch>,
+    probes: Vec<Entity<Probe>>,
+}
+
+impl Render for Many {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_wrap()
+            .children(
+                self.patches
+                    .iter()
+                    .enumerate()
+                    .map(|(i, patch)| match self.probes.get(i) {
+                        Some(probe) => theme_scope(*patch, probe.clone()),
+                        None => theme_scope(*patch, div().size(px(1.))),
+                    }),
+            )
+    }
+}
+
+fn accent(i: usize) -> ThemePatch {
+    BLACK_FACE.accent(Rgb::hex(0x100000 + i as u32))
+}
+
+#[gpui_kit::test]
+fn two_hundred_faceplates_in_one_frame_each_keep_their_palette(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let mut logs = Vec::new();
+    let (many, vcx) = cx.add_window_view(|_, cx| {
+        let patches: Vec<ThemePatch> = (0..200).map(accent).collect();
+        let probes = patches
+            .iter()
+            .map(|_| {
+                let (probe, log) = probe(cx);
+                logs.push(log);
+                probe
+            })
+            .collect();
+        Many { patches, probes }
+    });
+    vcx.run_until_parked();
+    let check = |logs: &[Log]| {
+        for (i, log) in logs.iter().enumerate() {
+            assert_palette(log, &accent(i), &format!("faceplate {i}"));
+        }
+    };
+    check(&logs);
+    assert!(vcx.update(|_, cx| guiraffe_core::theme_scope::resolved_scope_count(cx)) >= 200);
+    // Frames later (after the registry's sweep), every faceplate still paints its own.
+    for _ in 0..3 {
+        vcx.update(|_, cx| cx.notify(many.entity_id()));
+        vcx.run_until_parked();
+    }
+    check(&logs);
+}
+
+#[gpui_kit::test]
+fn an_idle_faceplate_keeps_its_scope_while_many_others_come_and_go(cx: &mut TestAppContext) {
+    let (m, vcx) = mount(cx);
+    let (left, probe) = vcx.update(|_, cx| {
+        let left = m.root.read(cx).left.clone();
+        let probe = left.read(cx).probe.clone();
+        (left, probe)
+    });
+    let face_renders = vcx.update(|_, cx| left.read(cx).renders);
+    // Another window resolves 300 fresh patches a frame, for six frames.
+    let (churn, churn_cx) = vcx.update(|_, cx| {
+        let window = cx
+            .open_window(Default::default(), |_, cx| {
+                cx.new(|_| Many {
+                    patches: Vec::new(),
+                    probes: Vec::new(),
+                })
+            })
+            .unwrap();
+        (window, cx.windows().len())
+    });
+    let _ = churn_cx;
+    for frame in 0..6 {
+        vcx.update(|_, cx| {
+            churn
+                .update(cx, |many, _, cx| {
+                    many.patches = (0..300).map(|i| accent(1000 + frame * 300 + i)).collect();
+                    cx.notify();
+                })
+                .unwrap();
+        });
+        vcx.run_until_parked();
+    }
+    let count = vcx.update(|_, cx| guiraffe_core::theme_scope::resolved_scope_count(cx));
+    assert!(
+        count < 1800,
+        "scopes no longer used are freed: {count} kept"
+    );
+    // The idle faceplate's view, built again on its own, is still in its scope.
+    m.left_log.borrow_mut().clear();
+    vcx.update(|_, cx| cx.notify(probe.entity_id()));
+    vcx.run_until_parked();
+    assert_palette(
+        &m.left_log,
+        &BLACK_FACE,
+        "idle faceplate's view built on its own",
+    );
+    assert_eq!(vcx.update(|_, cx| left.read(cx).renders), face_renders);
+}
+
+#[gpui_kit::test]
+fn equal_patches_share_one_resolved_scope(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let mut logs = Vec::new();
+    let (_, vcx) = cx.add_window_view(|_, cx| {
+        let probes = (0..3)
+            .map(|_| {
+                let (probe, log) = probe(cx);
+                logs.push(log);
+                probe
+            })
+            .collect();
+        Many {
+            patches: vec![BLACK_FACE, BLACK_FACE, BROWN_FACE],
+            probes,
+        }
+    });
+    vcx.run_until_parked();
+    let scope = |i: usize| last(&logs[i], "render").scope;
+    assert!(scope(0).is_some());
+    assert_eq!(scope(0), scope(1), "equal patches share one scope");
+    assert_ne!(scope(0), scope(2));
+}
+
+#[gpui_kit::test]
+fn a_global_theme_change_reaches_scoped_faceplates(cx: &mut TestAppContext) {
+    let (m, vcx) = mount(cx);
+    let outline = Rgb::hex(0x7a2bd9);
+    vcx.update(|_, cx| {
+        let mut theme = GuiraffeTheme::global(cx).clone();
+        theme.surfaces_light.outline = outline;
+        guiraffe_core::apply(theme, cx);
+    });
+    vcx.run_until_parked();
+    // The brown faceplate (light, outline unset) takes the new outline and keeps its own
+    // tokens; its views read it in every phase.
+    for phase in ["render", "paint", "deferred"] {
+        let s = last(&m.right_log, phase);
+        assert_eq!(s.outline, outline, "{phase} reads the new global token");
+        assert_eq!(
+            Some(s.body),
+            BROWN_FACE.surfaces.body,
+            "{phase} keeps the patch"
+        );
+    }
+}
+
+#[gpui_kit::test]
+fn a_popover_inside_a_scope_paints_with_the_scope_palette(cx: &mut TestAppContext) {
+    use gpui_kit::component::{button::Button, popover::Popover};
+    struct Host;
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            theme_scope(
+                BLACK_FACE.raised(Rgb::hex(0x5a1e8c)),
+                div().p(px(20.)).child(
+                    Popover::new("pop")
+                        .open(true)
+                        .trigger(Button::new("open").label("Open"))
+                        .content(|_, _, _| div().size(px(30.))),
+                ),
+            )
+        }
+    }
+    cx.update(guiraffe_components::init);
+    let (_, vcx) = cx.add_window_view(|_, _| Host);
+    vcx.run_until_parked();
+    assert!(
+        !quads_with(vcx, Rgb::hex(0x5a1e8c)).is_empty(),
+        "the popover (a deferred view) paints the scope's raised surface"
+    );
 }

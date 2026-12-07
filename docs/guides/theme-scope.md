@@ -53,6 +53,20 @@ accent that no `ColorName` shade matches.
   enclosing theme's. Put faceplate chrome in a small component (`RenderOnce`) or view.
 - **Host-supplied colours stay yours.** `ValueControl::ink`, `ModArc::color` and other colours
   you pass in are used as given; resolve them from the scope's palette yourself.
+- **Event handlers, actions, `spawn` and observers see the global theme.** A scope is in
+  effect only while its subtree draws. Code that runs later (a click handler, an action, a
+  task, an observer) reads the app's theme. Read the colours it needs in `render` and move
+  them into the closure, or keep the `ThemePatch` and resolve it yourself:
+
+  ```rust
+  fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+      // Inside the faceplate's scope: the faceplate's accent.
+      let accent = GuiraffeTheme::global(cx).primary_color();
+      div().on_click(move |_, _, cx| flash(accent, cx))
+  }
+  // Outside any drawing: the patch over the app theme.
+  let theme = OVERDRIVE.resolve(GuiraffeTheme::global(cx));
+  ```
 - A `scheme` change does not load Kit's theme file for that mode: Kit tokens GUIraffe does not
   own keep the enclosing values.
 - Overlays opened at window level (modals, notifications, the command palette) are outside the
@@ -64,6 +78,13 @@ A scope resolves its theme once, when the enclosing theme or its patch changes, 
 keeps it; equal patches over the same parent share one. Each pass through a scope looks up its
 patch and pushes and pops one word, and allocates nothing. An app without scopes pays one
 comparison per theme read.
+
+Each distinct patch is resolved once (a theme copy and Kit's projection). A patch whose
+value changes every frame (a colour being dragged) resolves every frame; that is fine for an
+edit in progress but not for an animation, so animate a host-supplied colour (`ink`) instead.
+Scopes nothing uses any more are freed: between frames the app frees every resolved scope that
+no drawn view can be put back in and that was not used since the previous sweep. A scope in
+use is never freed, however many there are.
 
 Child views keep their scope when they are built again on their own (a notified view, a live
 value marker patched into the last frame): the scope travels with the inherited style context
