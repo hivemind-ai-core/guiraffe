@@ -4,7 +4,7 @@ use gpui_kit::WindowOptions;
 fn main() {
     let start = std::env::args().nth(1);
     gpui_kit::application()
-        .with_assets(guiraffe_icons::GuiraffeAssets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(move |cx| {
             guiraffe_showcase::init(cx);
             let opts = WindowOptions {

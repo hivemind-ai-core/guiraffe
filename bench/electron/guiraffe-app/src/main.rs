@@ -66,7 +66,7 @@ fn main() {
     let application = gpui_kit::application();
     trace.mark("platform-created");
     application
-        .with_assets(guiraffe_icons::GuiraffeAssets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(move |cx| {
             trace.mark("app-running");
             guiraffe_compare::init(cx);

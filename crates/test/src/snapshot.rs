@@ -36,7 +36,7 @@ impl Snapshotter {
     pub fn new() -> Result<Self> {
         Ok(Self {
             setup: None,
-            assets: Arc::new(guiraffe_icons::GuiraffeAssets),
+            assets: Arc::new(guiraffe_icons::GuiraffeAssets::default()),
         })
     }
 

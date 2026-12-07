@@ -209,7 +209,7 @@ impl Render for Hello {
 
 fn main() {
     gpui_kit::application()
-        .with_assets(guiraffe_icons::GuiraffeAssets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(|cx: &mut App| {
             // Installs GPUI Controls and the GUIraffe theme (idempotent).
             guiraffe_components::init(cx);
@@ -240,7 +240,7 @@ The pieces you'll see in every GUIraffe app:
   the theme so light and dark both work.
 - **`Title` and `Text`** are GUIraffe components. Their props are builder methods named
   after Mantine's: `.order(1)` for the heading level, `.dimmed(true)` for secondary text.
-- **`GuiraffeAssets`** serves the full Lucide icon set plus GPUI Kit's own assets.
+- **`GuiraffeAssets`** serves the full Lucide icon set plus GPUI Kit's own assets. `GuiraffeAssets::default().with_stroke(IconStroke::rendered(1.5, 16.))` sets an app-wide icon stroke (rendered px at a reference size, scaling with the icon); `guiraffe_icons::stroked(path, stroke)` overrides one icon. Each (icon, stroke) SVG is rewritten once and cached.
 - `cx.open_window` returns a `Result`. GUIraffe avoids `unwrap` and `expect` outside tests
   (clippy warns on `unwrap`), so the example reports the error and quits.
 

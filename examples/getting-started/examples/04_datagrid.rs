@@ -210,7 +210,7 @@ impl Render for Orders {
 
 fn main() {
     gpui_kit::application()
-        .with_assets(guiraffe_icons::GuiraffeAssets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(|cx: &mut App| {
             guiraffe_components::init(cx);
             guiraffe_datagrid::init(cx);

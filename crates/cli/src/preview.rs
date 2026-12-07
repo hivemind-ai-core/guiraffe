@@ -185,7 +185,7 @@ pub fn run_inspect(path: PathBuf, screen: Option<String>, socket: &Path) -> Resu
     let doc = load(&path, screen.as_deref())?;
     let mut cx = gpui_kit::HeadlessAppContext::with_platform(
         gpui_kit::platform::current_platform(true).text_system(),
-        std::sync::Arc::new(guiraffe_icons::GuiraffeAssets),
+        std::sync::Arc::new(guiraffe_icons::GuiraffeAssets::default()),
         gpui_kit::platform::current_headless_renderer,
     );
     let window = cx.open_window(
@@ -255,7 +255,7 @@ pub fn run(path: PathBuf, screen: Option<String>) -> Result<()> {
     let stamp = Stamp::of(&path);
     let doc = load(&path, screen.as_deref())?;
     gpui_kit::application()
-        .with_assets(guiraffe_icons::GuiraffeAssets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(move |cx: &mut App| {
             init_document_widgets(cx);
             let title = format!("GUIraffe preview — {}", path.display());

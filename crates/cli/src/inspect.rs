@@ -77,7 +77,7 @@ fn with_app<R>(
         .and_then(|text| Document::from_json(text).ok());
     let events = EventSink::new();
     let app_events = events.clone();
-    let assets = Arc::new(guiraffe_icons::GuiraffeAssets);
+    let assets = Arc::new(guiraffe_icons::GuiraffeAssets::default());
     let mut cx = HeadlessAppContext::with_platform(
         gpui_kit::platform::current_platform(true).text_system(),
         assets,

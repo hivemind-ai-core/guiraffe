@@ -84,7 +84,7 @@ fn kanban_mid_drag() {
         let text = gpui_kit::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
-            std::sync::Arc::new(guiraffe_icons::GuiraffeAssets),
+            std::sync::Arc::new(guiraffe_icons::GuiraffeAssets::default()),
             gpui_kit::platform::current_headless_renderer,
         );
         let window = cx

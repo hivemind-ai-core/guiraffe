@@ -169,6 +169,7 @@ splitter sizes, collapsed panels and recent spotlight items. Each widget opts in
 - The focus indicator is **separate from the control's own border**: a control can have a border *and* a focus ring at the same time.
 - The ring is an **overlay outline**, painted outside (or inset over) the control's box, **not part of layout**: no size, padding or position change between focused/unfocused; nothing around it moves.
 - One shared helper renders it (absolute-positioned, `inset: -offset`, `pointer-events: none`, theme `state(FocusRing)` color, width 2px, offset 2px, radius = control radius + offset), so every control looks and behaves the same.
+- Apps with their own surface levels register them in `GuiraffeTheme::ring_surfaces_light` / `ring_surfaces_dark` (the ring then steps until it clears 3:1 on all of them), or set `focus_ring_exact`. App-drawn rings read `theme.focus_ring()`, the same colour components draw; `theme.focus_ring_check()` returns a `FocusRingShortfall` (worst surface and ratio) when no colour can pass.
 - State borders in general (hover/selected/error) must also not change size: border width is constant across states (color changes only); a state that needs a thicker line uses an overlay.
 - Test: a control's laid-out bounds and its siblings' bounds are identical focused vs. unfocused and across hover/selected states.
 

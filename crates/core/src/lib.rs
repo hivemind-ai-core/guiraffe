@@ -53,7 +53,9 @@ pub use modifiers::ModifiersExt;
 pub use orientation::Orientation;
 pub use palette::{ColorName, Shade};
 pub use severity::Severity;
-pub use state::{Contrast, DragPreviewColors, StateColors, StateKind, contrast_checks};
+pub use state::{
+    Contrast, DragPreviewColors, FocusRingShortfall, StateColors, StateKind, contrast_checks,
+};
 pub use text_menu::{TextMenu, TextMenuItem, TextMenuSpec};
 pub use theme::{
     CONTRAST_MARGIN, GuiraffeTheme, Recipes, SURFACE_STEP, Scheme, SelectedColors, SurfaceShades,
