@@ -209,13 +209,27 @@ impl EdgeRoutes {
 impl EdgePath {
     /// Nearest centerline point on the part of this route inside `clip`.
     pub fn nearest_point(&self, at: Point, clip: Rect) -> Option<(Point, f32)> {
+        self.nearest_point_by(at, clip, |_, _| ())
+            .map(|(point, distance, ())| (point, distance))
+    }
+
+    // Shared with the UI's painted centerline pick. The projection preserves
+    // which segment won even when distinct segments contain the same point.
+    #[doc(hidden)]
+    pub fn nearest_point_by<T>(
+        &self,
+        at: Point,
+        clip: Rect,
+        locate: impl Fn(usize, f32) -> T,
+    ) -> Option<(Point, f32, T)> {
         if !at.finite() || !clip.valid() {
             return None;
         }
         let max = clip.max();
         self.points
             .windows(2)
-            .filter_map(|pair| {
+            .enumerate()
+            .filter_map(|(segment, pair)| {
                 let a = pair[0];
                 let b = pair[1];
                 let dx = f64::from(b.x) - f64::from(a.x);
@@ -252,7 +266,7 @@ impl EdgePath {
                     (f64::from(a.x) + dx * fraction) as f32,
                     (f64::from(a.y) + dy * fraction) as f32,
                 );
-                Some((point, point.distance(at)))
+                Some((point, point.distance(at), locate(segment, fraction as f32)))
             })
             .min_by(|a, b| a.1.total_cmp(&b.1))
     }
@@ -335,8 +349,30 @@ mod tests {
         );
         assert_eq!(
             path.0
+                .nearest_point_by(Point::new(-1., 2.), clip, |i, t| (i, t)),
+            Some((Point::new(0., 2.), 1., (0, 1. / 3.)))
+        );
+        assert_eq!(
+            path.0
                 .nearest_point(Point::new(1., 2.), Rect::new(0., 0., 3., 1.)),
             None
+        );
+    }
+
+    #[test]
+    fn crossing_projection_keeps_the_first_equally_near_segment() {
+        let path = EdgePolyline::new(vec![
+            Point::new(0., 0.),
+            Point::new(4., 4.),
+            Point::new(0., 4.),
+            Point::new(4., 0.),
+        ])
+        .expect("route");
+        let at = Point::new(2., 2.);
+        let clip = Rect::new(0., 0., 4., 4.);
+        assert_eq!(
+            path.0.nearest_point_by(at, clip, |i, t| (i, t)),
+            Some((at, 0., (0, 0.5)))
         );
     }
 

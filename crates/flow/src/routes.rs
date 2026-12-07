@@ -1,15 +1,51 @@
 use crate::{Gesture, WorldPoint, core, paint};
 use core::{
-    Edge, EdgeId, EdgePath, EdgePolyline, EdgeRoutes, GraphPatch, NodeId, Rect, Scene, Viewport,
+    Edge, EdgeId, EdgePath, EdgePolyline, EdgeRoutes, Endpoint, GraphPatch, NodeId, Rect, Scene,
+    Viewport,
 };
-use gpui_kit::{Bounds, EntityId, Pixels, Point};
+use gpui_kit::{AnyWindowHandle, Bounds, EntityId, Pixels, Point};
 use std::{collections::BTreeMap, sync::Arc};
 
-/// The winning edge and its nearest visible centerline point in world space.
+/// The winning edge and its nearest centerline point in world space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EdgeHit {
     pub edge: EdgeId,
     pub point: WorldPoint,
+}
+
+/// One resolved centerline and the context of the canvas paint used to pick it.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct PaintedEdgeCenterline {
+    /// The same identity and nearest point returned by the lightweight pick.
+    pub hit: EdgeHit,
+    /// Index of the first vertex of the winning segment in `points()`.
+    pub segment: usize,
+    /// Fraction along that segment from its first vertex to its second.
+    pub fraction: f32,
+    /// Whether this edge was added or replaced by the displayed graph patch.
+    pub preview_only: bool,
+    /// Canvas bounds in window logical pixels.
+    pub bounds: Bounds<Pixels>,
+    /// Canvas bounds intersected with the paint content mask, in window logical pixels.
+    pub clip: Bounds<Pixels>,
+    /// Maps world coordinates to logical pixels relative to `bounds.origin`.
+    pub viewport: Viewport,
+    /// Route input revision captured for the paint. Several paints can share a
+    /// revision, including camera changes and newly published host routes.
+    pub revision: EdgeRouteRevision,
+    window: AnyWindowHandle,
+    minimap: bool,
+    endpoints: [Endpoint; 2],
+    path: Arc<EdgePath>,
+}
+
+impl PaintedEdgeCenterline {
+    /// Full world-space centerline samples, in source-to-target order.
+    /// Use the viewport and clip to constrain overlays drawn from these samples.
+    pub fn points(&self) -> &[WorldPoint] {
+        &self.path.points
+    }
 }
 
 /// Identity of the document and preview geometry used by a host routing job.
@@ -62,6 +98,12 @@ pub(crate) struct RouteScratch {
 }
 
 impl RouteFrame {
+    fn preview_only(&self, id: EdgeId) -> bool {
+        self.patch
+            .as_ref()
+            .is_some_and(|patch| patch.added.iter().any(|edge| edge.id == id))
+    }
+
     fn position(&self, id: NodeId) -> Option<WorldPoint> {
         self.gesture
             .as_ref()?
@@ -151,13 +193,15 @@ impl RouteFrame {
         replacements
     }
 
-    fn hit(
+    fn pick<L, T>(
         &self,
         world: WorldPoint,
         clip: Rect,
         zoom: f32,
         scratch: &mut RouteScratch,
-    ) -> Option<EdgeHit> {
+        locate: impl Fn(usize, f32) -> L,
+        project: impl FnOnce(EdgeHit, &Edge, Arc<EdgePath>, L) -> T,
+    ) -> Option<T> {
         let graph = self.scene.graph();
         let tolerance = 6. / zoom;
         let port_radius = (9. / zoom).max(crate::HANDLE_RADIUS);
@@ -189,7 +233,7 @@ impl RouteFrame {
         self.append_moving_edges(&mut scratch.candidates);
         scratch.candidates.sort_unstable();
         scratch.candidates.dedup();
-        scratch.candidates.iter().rev().find_map(|id| {
+        let (hit, edge, path, location) = scratch.candidates.iter().rev().find_map(|id| {
             let edge = graph.edges.get(id)?;
             let path = self
                 .replacement(edge)
@@ -197,9 +241,10 @@ impl RouteFrame {
             if !path.bounds.intersects(area) {
                 return None;
             }
-            let (point, distance) = path.nearest_point(world, clip)?;
-            (distance <= tolerance).then_some(EdgeHit { edge: *id, point })
-        })
+            let (point, distance, location) = path.nearest_point_by(world, clip, &locate)?;
+            (distance <= tolerance).then_some((EdgeHit { edge: *id, point }, edge, path, location))
+        })?;
+        Some(project(hit, edge, path, location))
     }
 }
 
@@ -208,12 +253,77 @@ pub(crate) struct PaintedRoutes {
     pub bounds: Bounds<Pixels>,
     pub clip: Bounds<Pixels>,
     pub viewport: Viewport,
+    pub revision: EdgeRouteRevision,
+    pub window: AnyWindowHandle,
     pub overview: bool,
     pub minimap: bool,
 }
 
 impl PaintedRoutes {
     pub fn hit(&self, at: Point<Pixels>, scratch: &mut RouteScratch) -> Option<EdgeHit> {
+        self.pick(at, scratch, |_, _| (), |hit, _, _, ()| hit)
+    }
+
+    pub fn centerline(
+        &self,
+        at: Point<Pixels>,
+        scratch: &mut RouteScratch,
+    ) -> Option<PaintedEdgeCenterline> {
+        self.pick(
+            at,
+            scratch,
+            |segment, fraction| (segment, fraction),
+            |hit, edge, path, (segment, fraction)| PaintedEdgeCenterline {
+                hit,
+                segment,
+                fraction,
+                preview_only: self.frame.preview_only(hit.edge),
+                bounds: self.bounds,
+                clip: self.clip,
+                viewport: self.viewport,
+                revision: self.revision,
+                window: self.window,
+                minimap: self.minimap,
+                endpoints: [edge.source.clone(), edge.target.clone()],
+                path,
+            },
+        )
+    }
+
+    pub fn centerline_is_current(&self, sample: &PaintedEdgeCenterline) -> bool {
+        if self.overview
+            || self.window.window_id() != sample.window.window_id()
+            || self.revision.canvas != sample.revision.canvas
+            || self.bounds != sample.bounds
+            || self.clip != sample.clip
+            || self.viewport != sample.viewport
+            || self.minimap != sample.minimap
+        {
+            return false;
+        }
+        let id = sample.hit.edge;
+        let Some(edge) = self.frame.scene.graph().edges.get(&id) else {
+            return false;
+        };
+        edge.source == sample.endpoints[0]
+            && edge.target == sample.endpoints[1]
+            && self.frame.preview_only(id) == sample.preview_only
+            && self
+                .frame
+                .replacement(edge)
+                .or_else(|| self.frame.scene.edge_route(id))
+                .is_some_and(|path| {
+                    Arc::ptr_eq(&path, &sample.path) || path.points == sample.path.points
+                })
+    }
+
+    fn pick<L, T>(
+        &self,
+        at: Point<Pixels>,
+        scratch: &mut RouteScratch,
+        locate: impl Fn(usize, f32) -> L,
+        project: impl FnOnce(EdgeHit, &Edge, Arc<EdgePath>, L) -> T,
+    ) -> Option<T> {
         if self.overview
             || self.clip.size.width <= gpui_kit::px(0.)
             || self.clip.size.height <= gpui_kit::px(0.)
@@ -238,11 +348,13 @@ impl PaintedRoutes {
             self.viewport.world(local(self.clip.origin)),
             self.viewport.world(local(self.clip.bottom_right())),
         );
-        self.frame.hit(
+        self.frame.pick(
             self.viewport.world(local(at)),
             clip,
             self.viewport.zoom,
             scratch,
+            locate,
+            project,
         )
     }
 }
@@ -299,7 +411,14 @@ mod tests {
             );
             assert_eq!(ids, [9]);
             assert_eq!(
-                frame.hit(point, area, 1., &mut scratch),
+                frame.pick(
+                    point,
+                    area,
+                    1.,
+                    &mut scratch,
+                    |_, _| (),
+                    |hit, _, _, ()| hit
+                ),
                 Some(EdgeHit { edge: 9, point })
             );
         }
@@ -313,6 +432,16 @@ mod tests {
             .committed
             .apply(scene.graph(), &[(9, Some(other))], |_| None)
             .expect("move");
-        assert_eq!(frame.hit(point, area, 1., &mut scratch), None);
+        assert_eq!(
+            frame.pick(
+                point,
+                area,
+                1.,
+                &mut scratch,
+                |_, _| (),
+                |hit, _, _, ()| hit
+            ),
+            None
+        );
     }
 }

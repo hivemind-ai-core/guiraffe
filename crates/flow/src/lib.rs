@@ -24,7 +24,9 @@ use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, Gestu
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, protocol::Source};
 pub use guiraffe_flow_core as core;
 pub use interaction::{Gesture, Interaction};
-pub use routes::{EdgeHit, EdgeRouteGeometryChanged, EdgeRouteRevision, EdgeRouteUpdate};
+pub use routes::{
+    EdgeHit, EdgeRouteGeometryChanged, EdgeRouteRevision, EdgeRouteUpdate, PaintedEdgeCenterline,
+};
 use std::collections::BTreeMap;
 use std::{
     cell::{Cell, RefCell},
@@ -500,6 +502,24 @@ impl FlowViewport {
             .borrow()
             .as_ref()?
             .hit(at, &mut self.route_scratch.borrow_mut())
+    }
+
+    /// Pick an edge and retain its resolved centerline from the last canvas paint.
+    /// The window position and pick policy are the same as for [Self::edge_at].
+    pub fn edge_centerline_at(&self, at: Point<Pixels>) -> Option<PaintedEdgeCenterline> {
+        self.painted_routes
+            .borrow()
+            .as_ref()?
+            .centerline(at, &mut self.route_scratch.borrow_mut())
+    }
+
+    /// Check the sampled edge's endpoints, centerline and paint context against
+    /// the latest canvas paint. This checks that occurrence without picking again.
+    pub fn edge_centerline_is_current(&self, sample: &PaintedEdgeCenterline) -> bool {
+        self.painted_routes
+            .borrow()
+            .as_ref()
+            .is_some_and(|painted| painted.centerline_is_current(sample))
     }
 
     fn document_edge_at(&self, at: Point<Pixels>) -> Option<core::EdgeId> {
@@ -1371,6 +1391,7 @@ impl Render for FlowViewport {
         let anchors = self.anchors.clone();
         let anchors_owner = cx.entity().downgrade();
         let painted_routes = self.painted_routes.clone();
+        let revision = self.route_revision;
         let minimap = self.options.minimap;
         let mut frame = paint::Frame::new(
             &self.interaction,
@@ -1431,6 +1452,8 @@ impl Render for FlowViewport {
                             bounds: b,
                             clip: b.intersect(&window.content_mask().bounds),
                             viewport,
+                            revision,
+                            window: window.window_handle(),
                             overview,
                             minimap,
                         }));
