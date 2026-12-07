@@ -18,7 +18,7 @@ use crate::{
     axis::Axis,
     curves::Curve,
     plot::{Ink, PathPoints, PlotContext, Primitive, Stroke},
-    segment_curve::{BuiltinEase, SegmentCurve, eval_with, trace_into},
+    segment_curve::{BuiltinEase, SegmentCurve, TraceWindow, eval_with, trace_into},
 };
 use guiraffe_components::hit::HitTest;
 use guiraffe_geometry::{
@@ -239,8 +239,8 @@ struct TraceCache {
     primitives: Vec<Primitive>,
     /// The colour each curve was traced in (a theme switch re-traces).
     colors: Vec<guiraffe_core::Rgb>,
-    /// The times the first and last values are held out to.
-    hold: (f64, f64),
+    /// What the traces cover (the view plus a margin, at the zoom they were sampled for).
+    window: Option<TraceWindow>,
     /// Scratch reused between rebuilds.
     scratch: Vec<(f64, f64)>,
 }
@@ -355,7 +355,7 @@ impl CurveView {
     /// left the held ends' extent; otherwise the cached polylines replay as they are.
     fn refresh_traces(&mut self, theme: &GuiraffeTheme) {
         let axis = self.surface.axis;
-        let (start, end) = (axis.start, axis.end());
+        let view = TraceWindow::around(axis.start, axis.end(), axis.width);
         let Ok(mut cache) = self.trace_cache.try_borrow_mut() else {
             return;
         };
@@ -365,21 +365,20 @@ impl CurveView {
                 .background
         });
         let recolored = !colors.clone().eq(cache.colors.iter().copied());
-        let covered = cache.hold.0 <= start && cache.hold.1 >= end;
-        if !(self.traces_stale || recolored || !covered) {
+        let serves = cache.window.is_some_and(|w| w.serves(&view));
+        if !(self.traces_stale || recolored || !serves) {
             return;
         }
         self.traces_stale = false;
         cache.colors.clear();
         cache.colors.extend(colors);
-        let span = (end - start).max(f64::EPSILON);
-        cache.hold = (start - span, end + span);
+        cache.window = Some(view);
         let map = self.axis_map();
         let TraceCache {
             primitives,
             colors,
-            hold,
             scratch,
+            ..
         } = &mut *cache;
         primitives.clear();
         for (series, rgb) in self.curves.iter().zip(colors.iter()) {
@@ -390,7 +389,7 @@ impl CurveView {
                 series.curve.keys(),
                 &*self.segment_curve,
                 |v| map.to_axis(v),
-                *hold,
+                view,
                 scratch,
             );
             primitives.push(Primitive::Polyline {
@@ -606,10 +605,11 @@ impl CurveView {
         if !self.editable {
             return None;
         }
-        let time = self
-            .snap_point(time, self.curves[self.active].curve.eval(time))
-            .0;
-        let i = self.curve_mut(self.active).insert_at(time)?;
+        let time = self.snap_point(time, self.value_at(time)).0;
+        let segments = self.segment_curve.clone();
+        let i = self
+            .curve_mut(self.active)
+            .insert_at_with(time, &*segments)?;
         self.select_key(self.active, i, cx);
         cx.emit(CurveEvent::Changed);
         Some(i)
@@ -690,7 +690,10 @@ impl CurveView {
         if !self.editable {
             return None;
         }
-        let i = self.curve_mut(self.active).split_segment(index, t)?;
+        let segments = self.segment_curve.clone();
+        let i = self
+            .curve_mut(self.active)
+            .split_segment_with(index, t, &*segments)?;
         self.select_key(self.active, i, cx);
         cx.emit(CurveEvent::Changed);
         Some(i)
@@ -1295,6 +1298,99 @@ mod tests {
         assert!(v.press(a.x(1.0), m.y(1.0)));
         (a, m)
     }
+    /// Ease In as `u⁴` (the built-in is `u²`).
+    struct Quartic;
+    impl crate::SegmentCurve for Quartic {
+        fn value(&self, a: &Key, b: &Key, t: f64) -> f64 {
+            if a.interp != Interp::EaseIn || b.t <= a.t {
+                return crate::curves::segment_value(a, b, t);
+            }
+            let u = ((t - a.t) / (b.t - a.t)).clamp(0.0, 1.0);
+            a.v + (b.v - a.v) * u.powi(4)
+        }
+    }
+
+    fn eased() -> Curve {
+        let mut c = Curve::default();
+        c.set(Key::new(0.0, 0.0, Interp::EaseIn));
+        c.set(Key::new(2.0, 1.0, Interp::Linear));
+        c
+    }
+
+    /// The largest pixel distance between the drawn chords and the host curve.
+    fn worst_chord_px(v: &CurveView) -> f64 {
+        let cache = v.trace_cache.borrow();
+        let Some(Primitive::Polyline { points, .. }) = cache.primitives.first() else {
+            panic!("a trace");
+        };
+        let (axis, map) = (v.surface.axis, v.axis_map());
+        let mut worst: f64 = 0.0;
+        for pair in points.points().windows(2) {
+            let [(ta, ya), (tb, yb)] = [pair[0], pair[1]];
+            if axis.x(tb) < 0.0 || axis.x(ta) > axis.width {
+                continue;
+            }
+            for k in 1..8 {
+                let u = f64::from(k) / 8.0;
+                let t = ta + (tb - ta) * u;
+                let chord = map.range.y(ya + (yb - ya) * u);
+                worst = worst.max((chord - map.y(v.value_at(t))).abs());
+            }
+        }
+        worst
+    }
+
+    #[test]
+    fn deep_zoom_re_traces_so_chords_stay_under_half_a_pixel() {
+        let cx = gpui_kit::TestAppContext::single();
+        let view = cx.update(|cx| CurveView::new(eased(), 0.0, 2.0, 0.0, 1.0, cx));
+        view.update(&mut cx.clone(), |v, cx| {
+            v.set_segment_curve(Some(Rc::new(Quartic)), cx);
+            if let Some(r) = v.surface.range.as_mut() {
+                r.height = 300.0;
+            }
+            let theme = GuiraffeTheme::default();
+            v.refresh_traces(&theme);
+            let wide = worst_chord_px(v);
+            assert!(wide < 0.5, "fitted: {wide} px");
+            // Zoom 1000x into the steep end of the ease, and the value window with it.
+            v.set_view(1.9, 0.1 / 600.0 / 10.0, 0.6, 1.0, cx);
+            v.refresh_traces(&theme);
+            let deep = worst_chord_px(v);
+            assert!(deep < 0.5, "deep zoom: {deep} px");
+            let points = match v.trace_cache.borrow().primitives.first() {
+                Some(Primitive::Polyline { points, .. }) => points.len(),
+                _ => 0,
+            };
+            assert!(points < 2_000, "bounded by the window: {points}");
+            // A small pan within the margin replays the same trace.
+            let before = v.trace_cache.borrow().primitives.clone();
+            let axis = v.surface.axis;
+            v.set_view(axis.start + 2.0 * axis.scale, axis.scale, 0.6, 1.0, cx);
+            v.refresh_traces(&theme);
+            assert_eq!(v.trace_cache.borrow().primitives, before, "no re-trace");
+        });
+    }
+
+    #[test]
+    fn inserted_and_split_keys_land_on_the_host_curve() {
+        let cx = gpui_kit::TestAppContext::single();
+        let view = cx.update(|cx| CurveView::new(eased(), 0.0, 2.0, 0.0, 1.0, cx));
+        view.update(&mut cx.clone(), |v, cx| {
+            v.set_segment_curve(Some(Rc::new(Quartic)), cx);
+            let i = v.insert_at(1.0, cx);
+            assert_eq!(i, Some(1));
+            // u = 0.5: the host's u⁴ is 0.0625 (the built-in u² would be 0.25).
+            assert!((v.curve().keys()[1].v - 0.0625).abs() < 1e-12);
+            let expected = eval_with(v.curve().keys(), &Quartic, 1.5);
+            let builtin = v.curve().eval(1.5);
+            assert!((expected - builtin).abs() > 0.01, "the host differs here");
+            let i = v.split_segment(1, 1.5, cx);
+            assert_eq!(i, Some(2));
+            assert!((v.curve().keys()[2].v - expected).abs() < 1e-12);
+        });
+    }
+
     #[test]
     fn drag_preview_is_snapped_and_release_commits_the_preview() {
         let cx = gpui_kit::TestAppContext::single();

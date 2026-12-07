@@ -13,10 +13,12 @@
 
 use crate::curves::{Interp, Key, segment_value};
 
-/// Samples per segment a [`SegmentCurve`] gets by default: fine enough that a smooth ease
-/// reads as a curve across a full-width lane, coarse enough that hundreds of keys stay
-/// cheap to rebuild.
-pub const SEGMENT_SAMPLES: usize = 32;
+/// The spacing, in pixels, of a traced curve's samples: chords this short stay well under
+/// half a pixel from any smooth curve.
+pub const TRACE_SPACING_PX: f64 = 2.0;
+
+/// The most samples one segment gets in one trace (a bound on a huge zoom-in's cost).
+pub const MAX_SEGMENT_SAMPLES: usize = 8192;
 
 /// A curve's segment evaluator: the value of the segment from key `a` to key `b` at a time
 /// between them. Object safe (views hold an `Rc<dyn SegmentCurve>`) and also usable
@@ -48,11 +50,12 @@ pub trait SegmentCurve: 'static {
     /// the segment's mode. The value at `b.t` may differ from `b.v` (a step).
     fn value(&self, a: &Key, b: &Key, t: f64) -> f64;
 
-    /// How many evenly spaced samples to draw the segment with (at least 1, which draws a
-    /// straight line from `a` to the segment's end value). Defaults to [`SEGMENT_SAMPLES`].
+    /// The most samples the segment needs: 1 when it is straight (a line from `a` to its end
+    /// value), otherwise unbounded, so a trace samples it every [`TRACE_SPACING_PX`] pixels
+    /// at the current zoom. Override it to cap a curve that is cheap to draw coarsely.
     fn samples(&self, a: &Key, b: &Key) -> usize {
         let _ = (a, b);
-        SEGMENT_SAMPLES
+        usize::MAX
     }
 }
 
@@ -66,13 +69,11 @@ impl SegmentCurve for BuiltinEase {
         segment_value(a, b, t)
     }
 
-    /// Straight modes need one sample; curved ones [`SEGMENT_SAMPLES`].
+    /// Straight modes need one sample; curved ones as many as the zoom asks.
     fn samples(&self, a: &Key, _: &Key) -> usize {
         match a.interp {
             Interp::Constant | Interp::Linear => 1,
-            Interp::Bezier | Interp::EaseIn | Interp::EaseOut | Interp::EaseInOut => {
-                SEGMENT_SAMPLES
-            }
+            Interp::Bezier | Interp::EaseIn | Interp::EaseOut | Interp::EaseInOut => usize::MAX,
         }
     }
 }
@@ -101,50 +102,102 @@ fn finite_or(v: f64, fallback: f64) -> f64 {
     if v.is_finite() { v } else { fallback }
 }
 
-/// Write the polyline of `keys` (sorted by time) into `out` (cleared first), segments
-/// sampled through `curve`, as `(t, y)` with `y = to_y(value)` (a value-axis coordinate,
-/// say). The first and last values are held out to `hold.0` and `hold.1` (times; ignored
-/// when inside the keys). Consecutive duplicate points are dropped, so a continuous curve
-/// shares each key's point and a step draws as a vertical edge. Empty keys write nothing.
+/// What a trace covers: the times `t0..t1` (the visible range plus a margin) at
+/// `px_per_t` pixels per time unit.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TraceWindow {
+    pub t0: f64,
+    pub t1: f64,
+    pub px_per_t: f64,
+}
+
+impl TraceWindow {
+    /// The window of a view showing `start..end` over `width` pixels, with one view span of
+    /// margin each side (so panning by up to a view re-uses the trace).
+    pub fn around(start: f64, end: f64, width: f64) -> Self {
+        let span = (end - start).max(f64::EPSILON);
+        Self {
+            t0: start - span,
+            t1: end + span,
+            px_per_t: width.max(1.0) / span,
+        }
+    }
+
+    /// Whether a trace made for `self` still serves a view of `other`: it covers the view
+    /// and the zoom is within a factor of 1.5 (the chords stay short enough).
+    pub fn serves(&self, other: &TraceWindow) -> bool {
+        let ratio = other.px_per_t / self.px_per_t;
+        self.t0 <= other.t0 + (other.t1 - other.t0) / 3.0
+            && self.t1 >= other.t1 - (other.t1 - other.t0) / 3.0
+            && (1.0 / 1.5..=1.5).contains(&ratio)
+    }
+}
+
+/// Write the polyline of `keys` (sorted by time) within `window` into `out` (cleared
+/// first), as `(t, y)` with `y = to_y(value)` (a value-axis coordinate, say). Curved
+/// segments are sampled through `curve` every [`TRACE_SPACING_PX`] pixels of their visible
+/// part (at most [`MAX_SEGMENT_SAMPLES`], or the curve's own
+/// [`samples`](SegmentCurve::samples)); segments outside the window are skipped, so the
+/// cost follows the window, not the zoom. The first and last values are held out to the
+/// window's ends. Consecutive duplicate points are dropped, so a continuous curve shares each
+/// key's point and a step draws as a vertical edge. Empty keys write nothing.
 pub fn trace_into<S: SegmentCurve + ?Sized>(
     keys: &[Key],
     curve: &S,
     to_y: impl Fn(f64) -> f64,
-    hold: (f64, f64),
+    window: TraceWindow,
     out: &mut Vec<(f64, f64)>,
 ) {
     out.clear();
     let (Some(first), Some(last)) = (keys.first(), keys.last()) else {
         return;
     };
+    let TraceWindow { t0, t1, px_per_t } = window;
+    if !(t0.is_finite() && t1.is_finite()) || t1 < t0 {
+        return;
+    }
     let mut push = |t: f64, v: f64| {
         let p = (t, to_y(v));
         if p.0.is_finite() && p.1.is_finite() && out.last() != Some(&p) {
             out.push(p);
         }
     };
-    if hold.0 < first.t {
-        push(hold.0, first.v);
+    if t0 < first.t {
+        push(t0, first.v);
+        push(first.t.min(t1), first.v);
     }
-    for pair in keys.windows(2) {
+    let start = keys.partition_point(|k| k.t <= t0).saturating_sub(1);
+    for pair in keys.get(start..).unwrap_or(&[]).windows(2) {
         let [a, b] = pair else { continue };
+        if a.t >= t1 {
+            break;
+        }
         let span = b.t - a.t;
-        if span.is_nan() || span <= 0.0 {
-            push(a.t, a.v);
+        if span.is_nan() || span <= 0.0 || b.t <= t0 {
             continue;
         }
-        let n = curve.samples(a, b).max(1);
+        let (lo, hi) = (a.t.max(t0), b.t.min(t1));
+        let by_px = ((hi - lo) * px_per_t / TRACE_SPACING_PX).ceil();
+        let by_px = if by_px.is_finite() {
+            by_px.clamp(1.0, MAX_SEGMENT_SAMPLES as f64) as usize
+        } else {
+            1
+        };
+        let n = curve.samples(a, b).clamp(1, by_px);
         for i in 0..n {
-            let t = a.t + span * i as f64 / n as f64;
+            let t = lo + (hi - lo) * i as f64 / n as f64;
             push(t, finite_or(curve.value(a, b, t), a.v));
         }
         // The segment's own end (a step holds `a`'s value to `b.t`), then `b` starts the
         // next one.
-        push(b.t, finite_or(curve.value(a, b, b.t), b.v));
+        push(hi, finite_or(curve.value(a, b, hi), b.v));
     }
-    push(last.t, last.v);
-    if hold.1 > last.t {
-        push(hold.1, last.v);
+    if (t0..=t1).contains(&last.t) {
+        push(last.t, last.v);
+    }
+    if t1 > last.t {
+        push(last.t.max(t0), last.v);
+        push(t1, last.v);
     }
 }
 
@@ -215,14 +268,25 @@ mod tests {
         }
         assert_eq!(eval_with(&keys(), &Broken, 1.5), 4.0);
         let mut out = Vec::new();
-        trace_into(&keys(), &Broken, |v| v, (0.0, 4.0), &mut out);
+        trace_into(&keys(), &Broken, |v| v, window(0.0, 4.0, 10.0), &mut out);
         assert!(out.iter().all(|p| p.1.is_finite()));
+    }
+
+    fn window(t0: f64, t1: f64, px_per_t: f64) -> TraceWindow {
+        TraceWindow { t0, t1, px_per_t }
     }
 
     #[test]
     fn the_trace_steps_holds_and_samples_through_the_evaluator() {
         let mut out = vec![(9.0, 9.0)];
-        trace_into(&keys(), &Cubic, |v| v * 10.0, (-1.0, 5.0), &mut out);
+        // 32 px per second: the 2 s ease gets 32 samples.
+        trace_into(
+            &keys(),
+            &Cubic,
+            |v| v * 10.0,
+            window(-1.0, 5.0, 32.0),
+            &mut out,
+        );
         // Hold, a step at 1 (0 up to 40), a straight line, the eased segment, a hold.
         assert_eq!(
             &out[..4],
@@ -230,25 +294,84 @@ mod tests {
         );
         assert_eq!(out[4], (2.0, 80.0));
         let eased = &out[4..out.len() - 1];
-        assert_eq!(eased.len(), SEGMENT_SAMPLES + 1, "samples plus the end key");
+        assert_eq!(eased.len(), 33, "samples plus the end key");
         for &(t, y) in eased {
             let expected = eval_with(&keys(), &Cubic, t) * 10.0;
             assert!((y - expected).abs() < 1e-9, "t={t}: {y} vs {expected}");
         }
         assert_eq!(out.last(), Some(&(5.0, 0.0)));
-        // Holds inside the keys are ignored; empty keys write nothing.
-        trace_into(&keys(), &BuiltinEase, |v| v, (1.0, 2.0), &mut out);
-        assert_eq!(out.first(), Some(&(0.0, 0.0)));
-        assert_eq!(out.last(), Some(&(4.0, 0.0)));
-        trace_into(&[], &BuiltinEase, |v| v, (0.0, 1.0), &mut out);
+        trace_into(&[], &BuiltinEase, |v| v, window(0.0, 1.0, 1.0), &mut out);
         assert!(out.is_empty());
+    }
+
+    #[test]
+    fn only_the_window_is_traced_and_its_ends_are_on_the_curve() {
+        let mut out = Vec::new();
+        // Inside the ease (2..4 s) at 1000 px/s: 2.5..3.5 s is 1000 px, 500 samples.
+        trace_into(&keys(), &Cubic, |v| v, window(2.5, 3.5, 1000.0), &mut out);
+        assert_eq!(out.len(), 501);
+        assert_eq!(out[0].0, 2.5);
+        assert_eq!(out[500].0, 3.5);
+        assert_eq!(out[0].1, eval_with(&keys(), &Cubic, 2.5));
+        // Before every key: a hold at the first value.
+        trace_into(&keys(), &Cubic, |v| v, window(-3.0, -1.0, 10.0), &mut out);
+        assert_eq!(out, [(-3.0, 0.0), (-1.0, 0.0)]);
+        // A huge zoom is capped per segment.
+        trace_into(&keys(), &Cubic, |v| v, window(2.0, 4.0, 1e12), &mut out);
+        assert!(out.len() <= MAX_SEGMENT_SAMPLES + 2);
+    }
+
+    #[test]
+    fn chords_stay_within_half_a_pixel_at_high_zoom() {
+        // 20 000 px per second and 2 000 px per value unit, on the eased segment.
+        let (px_t, px_v) = (20_000.0, 2_000.0);
+        let mut out = Vec::new();
+        trace_into(&keys(), &Cubic, |v| v, window(2.9, 3.0, px_t), &mut out);
+        let mut worst: f64 = 0.0;
+        for pair in out.windows(2) {
+            let [(ta, va), (tb, vb)] = [pair[0], pair[1]];
+            for k in 1..8 {
+                let u = f64::from(k) / 8.0;
+                let t = ta + (tb - ta) * u;
+                let chord = va + (vb - va) * u;
+                worst = worst.max((chord - eval_with(&keys(), &Cubic, t)).abs() * px_v);
+            }
+        }
+        assert!(out.len() > 100, "{}", out.len());
+        assert!(worst < 0.5, "{worst} px");
+    }
+
+    #[test]
+    fn a_window_serves_small_pans_and_zooms_only() {
+        let w = TraceWindow::around(0.0, 1.0, 100.0);
+        assert_eq!(w, window(-1.0, 2.0, 100.0));
+        assert!(
+            w.serves(&TraceWindow::around(0.5, 1.5, 100.0)),
+            "pan by half a view"
+        );
+        assert!(
+            !w.serves(&TraceWindow::around(1.5, 2.5, 100.0)),
+            "pan past the margin"
+        );
+        assert!(
+            w.serves(&TraceWindow::around(0.0, 0.8, 100.0)),
+            "zoom in 1.25x"
+        );
+        assert!(
+            !w.serves(&TraceWindow::around(0.0, 0.5, 100.0)),
+            "zoom in 2x"
+        );
+        assert!(
+            !w.serves(&TraceWindow::around(-1.0, 1.0, 100.0)),
+            "zoom out 2x"
+        );
     }
 
     #[test]
     fn a_single_key_is_a_held_line() {
         let mut out = Vec::new();
         let one = [Key::new(1.0, 3.0, Interp::EaseIn)];
-        trace_into(&one, &BuiltinEase, |v| v, (0.0, 2.0), &mut out);
+        trace_into(&one, &BuiltinEase, |v| v, window(0.0, 2.0, 10.0), &mut out);
         assert_eq!(out, [(0.0, 3.0), (1.0, 3.0), (2.0, 3.0)]);
     }
 }

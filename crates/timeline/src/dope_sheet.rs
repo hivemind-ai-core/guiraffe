@@ -100,9 +100,15 @@ impl CurveLane {
     }
 }
 
-/// A row mini-curve's samples: the channel and lane generation they came from, and the
-/// (time, value) points.
-type MiniTrace = (*const DopeChannel, u64, Rc<[(f64, f64)]>);
+/// A row mini-curve's samples, keyed by channel id: the channel they were sampled from
+/// (held, so a changed channel is a different `Arc` and its address can't be reused while
+/// cached), the lane generation, the window and zoom, and the (time, value) points.
+struct MiniTrace {
+    channel: Arc<DopeChannel>,
+    generation: u64,
+    window: crate::TraceWindow,
+    points: Rc<[(f64, f64)]>,
+}
 
 /// A linear lane axis labelled the way the sheet formats `channel`'s values.
 struct ChannelLabels {
@@ -405,8 +411,8 @@ pub struct DopeSheet {
     default_curve_lane: CurveLane,
     /// Bumped when a lane spec or the formatter changes, so lanes re-apply it.
     lane_generation: u64,
-    /// Collapsed rows' mini-curves sampled through a host evaluator, per channel: the
-    /// channel and lane generation they were sampled from, and (time, value) points.
+    /// Collapsed rows' mini-curves sampled through a host evaluator, per channel id
+    /// (entries for removed channels are evicted when the document changes).
     mini_traces: std::cell::RefCell<std::collections::HashMap<ChannelId, MiniTrace>>,
     readout: String,
     /// Paint value segments and toggle bars (on by default).
@@ -848,9 +854,11 @@ impl DopeSheet {
             && channels.len() == self.model.channels.len();
         let mut rows_changed = !same_shape;
         if same_shape {
+            let mut replaced = false;
             for (i, c) in channels.iter().enumerate() {
                 let ptr = Arc::as_ptr(c);
                 if self.derived.channels[i] != ptr {
+                    replaced = true;
                     let parent = c.parent.and_then(|p| doc.index_of(p));
                     let old = &self.model.channels[i];
                     rows_changed |= old.collapsed != c.collapsed
@@ -864,7 +872,11 @@ impl DopeSheet {
                 self.model.rebuild_rows();
             }
             self.model.rebuild_summaries();
+            if replaced {
+                self.evict_mini_traces(doc);
+            }
         } else {
+            self.evict_mini_traces(doc);
             let derived: Vec<Channel> = channels
                 .iter()
                 .map(|c| derive_channel(c, c.parent.and_then(|p| doc.index_of(p))))
@@ -1185,23 +1197,42 @@ impl DopeSheet {
         channel: &Arc<DopeChannel>,
         segments: &dyn crate::SegmentCurve,
     ) -> Rc<[(f64, f64)]> {
-        let ptr = Arc::as_ptr(channel);
+        let axis = self.surface.axis;
+        let view = crate::TraceWindow::around(axis.start, axis.end(), axis.width);
         let generation = self.lane_generation;
         let Ok(mut cache) = self.mini_traces.try_borrow_mut() else {
             return Rc::from(Vec::new());
         };
-        if let Some((seen, applied, points)) = cache.get(&channel.id)
-            && *seen == ptr
-            && *applied == generation
+        if let Some(entry) = cache.get(&channel.id)
+            && Arc::ptr_eq(&entry.channel, channel)
+            && entry.generation == generation
+            && entry.window.serves(&view)
         {
-            return points.clone();
+            return entry.points.clone();
         }
         let keys: Vec<crate::Key> = channel.curve.keys().iter().map(|k| k.key).collect();
         let mut points = Vec::new();
-        crate::trace_into(&keys, segments, |v| v, (0.0, 0.0), &mut points);
+        crate::trace_into(&keys, segments, |v| v, view, &mut points);
         let points: Rc<[(f64, f64)]> = points.into();
-        cache.insert(channel.id, (ptr, generation, points.clone()));
+        cache.insert(
+            channel.id,
+            MiniTrace {
+                channel: channel.clone(),
+                generation,
+                window: view,
+                points: points.clone(),
+            },
+        );
         points
+    }
+
+    /// Drop cached mini-curves of channels `doc` no longer has.
+    fn evict_mini_traces(&self, doc: &DopeDoc) {
+        if let Ok(mut cache) = self.mini_traces.try_borrow_mut()
+            && !cache.is_empty()
+        {
+            cache.retain(|id, _| doc.channel(*id).is_some());
+        }
     }
 
     /// The [`CurveLane`] `channel`'s expanded lane uses.
@@ -4180,6 +4211,75 @@ fn key_canvas(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mini_curves_re_sample_on_a_new_channel_and_evict_removed_ones() {
+        let cx = gpui_kit::TestAppContext::single();
+        let channel = |id: u64, v: f64| {
+            DopeChannel::value(
+                id,
+                "c",
+                vec![
+                    DopeKey::new(1, 0.0, 0.0, crate::Interp::EaseIn),
+                    DopeKey::new(2, 2.0, v, crate::Interp::Linear),
+                ],
+                ValueBounds::new(0.0, 10.0),
+            )
+        };
+        let (store, sheet) = cx.update(|cx| {
+            let store = dope_store(
+                DopeDoc::new(vec![channel(1, 10.0), channel(2, 10.0)]),
+                10,
+                cx,
+            );
+            let sheet = DopeSheet::with_store(store.clone(), TimeFormat::Seconds, 2.0, cx);
+            (store, sheet)
+        });
+        let trace = |cx: &mut gpui_kit::App, id: u64| {
+            let sheet = sheet.read(cx);
+            let c = sheet
+                .doc(cx)
+                .channels()
+                .iter()
+                .find(|c| c.id == ChannelId(id))
+                .cloned();
+            c.map(|c| sheet.mini_trace(&c, &crate::BuiltinEase))
+        };
+        cx.update(|cx| {
+            let first = trace(cx, 1);
+            let again = trace(cx, 1);
+            assert!(
+                matches!((&first, &again), (Some(a), Some(b)) if Rc::ptr_eq(a, b)),
+                "unchanged: the cached samples"
+            );
+            trace(cx, 2);
+            // Channel 1 replaced by a new version with the same id: re-sampled.
+            store.dispatch_now(
+                crate::dope_store::SetChannels(vec![channel(1, 4.0), channel(2, 10.0)]),
+                cx,
+            );
+            sheet.update(cx, |s, cx| s.sync(cx));
+            let replaced = trace(cx, 1);
+            let peak = |t: &Option<Rc<[(f64, f64)]>>| {
+                t.as_ref()
+                    .map(|p| p.iter().map(|q| q.1).fold(f64::MIN, f64::max))
+                    .unwrap_or_default()
+            };
+            assert_eq!(peak(&first), 10.0);
+            assert_eq!(peak(&replaced), 4.0, "the new version's samples");
+            // Channel 2 removed: its entry goes.
+            store.dispatch_now(crate::dope_store::SetChannels(vec![channel(1, 4.0)]), cx);
+            sheet.update(cx, |s, cx| s.sync(cx));
+            let cached: Vec<ChannelId> = sheet
+                .read(cx)
+                .mini_traces
+                .borrow()
+                .keys()
+                .copied()
+                .collect();
+            assert_eq!(cached, [ChannelId(1)]);
+        });
+    }
 
     #[test]
     fn a_cached_mini_curve_reads_linearly_between_samples() {
