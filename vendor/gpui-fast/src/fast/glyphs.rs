@@ -4,8 +4,7 @@
 use crate::{
     App, AtlasTile, Bounds, ContentMask, DecorationRun, DevicePixels, FontId, GlyphId, Hsla,
     IsZero, MonochromeSprite, Pixels, Point, RenderGlyphParams, SUBPIXEL_VARIANTS_X,
-    SUBPIXEL_VARIANTS_Y, ScaledPixels, Size, SubpixelSprite, TransformationMatrix, Window,
-    util::round_half_toward_zero,
+    SUBPIXEL_VARIANTS_Y, ScaledPixels, Size, SubpixelSprite, Window, util::round_half_toward_zero,
 };
 use anyhow::Result;
 use std::borrow::Cow;
@@ -144,7 +143,8 @@ impl Window {
         color: Hsla,
     ) -> GlyphRunRendering {
         GlyphRunRendering {
-            subpixel_rendering: self.should_use_subpixel_rendering(font_id, font_size),
+            subpixel_rendering: self.fast_quarter_turn.is_none()
+                && self.should_use_subpixel_rendering(font_id, font_size),
             dilation: self.text_system().glyph_dilation_for_color(color),
         }
     }
@@ -199,11 +199,12 @@ impl Window {
                 // The scene drops a sprite that misses its content mask;
                 // where the sprite's size is known, drop it before looking up
                 // its tile.
-                None if sprite_size.is_some_and(|size| {
-                    Bounds::new(sprite_origin, size.map(Into::into))
-                        .intersect(&content_mask.bounds)
-                        .is_empty()
-                }) =>
+                None if self.fast_quarter_turn.is_none()
+                    && sprite_size.is_some_and(|size| {
+                        Bounds::new(sprite_origin, size.map(Into::into))
+                            .intersect(&content_mask.bounds)
+                            .is_empty()
+                    }) =>
                 {
                     return Ok(());
                 }
@@ -224,6 +225,7 @@ impl Window {
                 size: tile.bounds.size.map(Into::into),
             };
 
+            let transformation = self.glyph_transformation();
             if subpixel_rendering {
                 self.next_frame.scene.insert_primitive(SubpixelSprite {
                     order: 0,
@@ -232,7 +234,7 @@ impl Window {
                     content_mask,
                     color: color.opacity(element_opacity),
                     tile,
-                    transformation: TransformationMatrix::unit(),
+                    transformation,
                 });
             } else {
                 self.next_frame.scene.insert_primitive(MonochromeSprite {
@@ -242,7 +244,7 @@ impl Window {
                     content_mask,
                     color: color.opacity(element_opacity),
                     tile,
-                    transformation: TransformationMatrix::unit(),
+                    transformation,
                 });
             }
         }
@@ -265,7 +267,7 @@ pub(crate) struct LineGlyphPainter {
 impl LineGlyphPainter {
     pub(crate) fn new(window: &Window) -> Self {
         Self {
-            snapped_content_mask: window.snapped_content_mask(),
+            snapped_content_mask: window.glyph_sprite_mask(),
             content_mask: window.content_mask().bounds,
             reach: GlyphReach::UNSET,
             run_rendering: None,

@@ -1,8 +1,10 @@
 //! Text and Title with the theme's type scale.
 
+use std::hash::{Hash, Hasher};
+
 use gpui_kit::{
-    App, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled,
-    Window, div, px,
+    App, ElementId, FontWeight, IntoElement, ParentElement, QuarterTurn, RenderOnce, SharedString,
+    StyleRefinement, Styled, Window, div, px,
 };
 use guiraffe_core::{ColorName, Size};
 
@@ -16,6 +18,8 @@ pub struct Text {
     dimmed: bool,
     weight: Option<FontWeight>,
     truncate: bool,
+    rotate: Option<QuarterTurn>,
+    id: Option<ElementId>,
     style: StyleRefinement,
 }
 
@@ -28,6 +32,8 @@ impl Text {
             dimmed: false,
             weight: None,
             truncate: false,
+            rotate: None,
+            id: None,
             style: StyleRefinement::default(),
         }
     }
@@ -42,6 +48,44 @@ impl Text {
     }
     pub fn fw(mut self, w: FontWeight) -> Self {
         self.weight = Some(w);
+        self
+    }
+
+    /// Turns the text a quarter turn: [`QuarterTurn::Ccw`] (-90°) reads from
+    /// bottom to top, as on a device strip's title; [`QuarterTurn::Cw`]
+    /// (+90°) from top to bottom.
+    ///
+    /// The text is one line, and its box is the turned size: as wide as the
+    /// line is high and as tall as the line is long, so layout, hit-testing
+    /// and tooltips of whatever wraps it follow what is drawn. It starts at
+    /// the box's start along the reading direction (the bottom for `Ccw`).
+    /// With [`Text::truncate`] the box can shrink along the turned axis, and
+    /// the line ends in an ellipsis where it is cut. Size, color, weight and
+    /// dimming come from the same theme tokens as upright text.
+    ///
+    /// The text is an accessibility label whose value is the string as
+    /// written. Its element id comes from where `rotate` was called and the
+    /// text; give labels built in a loop their own with [`Text::id`].
+    ///
+    /// ```ignore
+    /// Text::new("Reverb").size(Size::Sm).rotate(QuarterTurn::Ccw).truncate(true).h_full()
+    /// ```
+    #[track_caller]
+    pub fn rotate(mut self, turn: QuarterTurn) -> Self {
+        self.rotate = Some(turn);
+        if self.id.is_none() {
+            let site = std::panic::Location::caller();
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            (site.file(), site.line(), site.column(), self.text.as_ref()).hash(&mut hasher);
+            self.id = Some(ElementId::Integer(hasher.finish()));
+        }
+        self
+    }
+
+    /// The element id of a turned text's accessibility label (see
+    /// [`Text::rotate`]). Upright text has no label of its own and ignores it.
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.id = Some(id.into());
         self
     }
 }
@@ -72,11 +116,26 @@ impl RenderOnce for Text {
         if let Some(w) = self.weight {
             el = el.font_weight(w);
         }
+        if let Some(turn) = self.rotate {
+            // A column, so a truncating line gives way to a box set shorter.
+            let el = crate::style::refine(el.flex().flex_col().overflow_hidden(), &self.style);
+            let id = self
+                .id
+                .unwrap_or_else(|| ElementId::Name(self.text.clone()));
+            return el
+                .child(crate::turned_text::TurnedText {
+                    id,
+                    text: self.text,
+                    turn,
+                    truncate: self.truncate,
+                })
+                .into_any_element();
+        }
         if self.truncate {
             el = el.truncate();
         }
         let el = crate::style::refine(el, &self.style);
-        el.child(self.text)
+        el.child(self.text).into_any_element()
     }
 }
 

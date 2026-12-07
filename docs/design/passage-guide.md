@@ -162,6 +162,13 @@ multi-card ops + `RectIndex` only if a rack canvas has free placement.
 divider drag should become `Splitter` (exists). **Wait:** `Strip` (#248, in progress) before
 rewriting control strips; selection (#246) before adding multi-select.
 
+**Device strip titles (#262):** `Text::new(name).rotate(QuarterTurn::Ccw).truncate(true)` with
+`.flex_1()` or a fixed `.h(..)` in the card's left strip, icon buttons below it. `Ccw` (-90°)
+reads bottom to top; `Cw` (+90°) top to bottom. The box is the turned size, so hits and
+tooltips on a wrapper follow it; truncation puts an ellipsis on the turned axis; the theme's
+type tokens apply as usual; the accessible name is the plain string (`.id(..)` per card when
+labels are built in a loop). Only text turns: a turned label is glyphs, nothing else.
+
 ## Order for Passage
 
 1. Now: quick wins (#237 list) and pure models for ZoneMap and editors.

@@ -304,6 +304,14 @@ pub fn register(r: &mut Registry) {
                     .h(px(Size::Xl.control_height()))
                     .line_height(px(Size::Xl.control_height()));
             }
+            let turn = match n.prop(n.prop_index("rotate")).as_str() {
+                Some("ccw") => Some(guiraffe_components::QuarterTurn::Ccw),
+                Some("cw") => Some(guiraffe_components::QuarterTurn::Cw),
+                _ => None,
+            };
+            if let Some(turn) = turn {
+                t = t.id(n.element_id()).rotate(turn);
+            }
             t.into_any_element()
         })
         .uniform_rows_if(|props| {

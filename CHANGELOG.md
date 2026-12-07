@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Turned text (#262).** `Text::rotate(QuarterTurn::Ccw | Cw)` paints one line a quarter turn
+  (-90° reads bottom to top, +90° top to bottom) in a box of the turned size, so layout, hits
+  and tooltips follow it; `truncate(true)` ends it in an ellipsis along the turned axis; the
+  accessible label is the plain string (`Text::id` to name it). DataUi `text` takes
+  `"rotate": "ccw" | "cw"`. Underneath, GPUI's `Window::with_quarter_turn` paints glyph sprites
+  with a pixel-exact quarter-turn matrix (no extra rasterization, monochrome antialiasing).
 - **Extendable bases (#237): TimeRuler rows, TracksView and DopeSheet hooks.** Guide:
   [docs/guides/extending-bases.md](docs/guides/extending-bases.md).
   - `RulerStyle` (presets `FULL`, the default, `BARS`, `SECTIONS`, `LOOP`, `MARKERS`) and
