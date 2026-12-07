@@ -57,8 +57,13 @@ pub struct GuiraffeTheme {
     /// colour family (component rings and app rings both read
     /// [`focus_ring`](Self::focus_ring)). [`focus_ring_check`](Self::focus_ring_check)
     /// still reports it if it falls below 3:1 on a ring surface. `None` (the default)
-    /// computes the ring from the primary.
+    /// computes the ring from the primary. It wins for every ring of the theme's own hue
+    /// (no colour, or the primary); a ring in another family (Red for an error, say) is a
+    /// deliberate semantic signal and keeps its own hue.
     pub focus_ring_exact: Option<Rgb>,
+    /// Internal cache of the resolved ring; leave it at its default.
+    #[doc(hidden)]
+    pub ring_cache: crate::state::RingCache,
 }
 
 /// The fill of a selected or "on" element and the content on it, from
@@ -206,6 +211,7 @@ impl Default for GuiraffeTheme {
             ring_surfaces_light: Vec::new(),
             ring_surfaces_dark: Vec::new(),
             focus_ring_exact: None,
+            ring_cache: crate::state::RingCache::new(),
         }
     }
 }
@@ -514,6 +520,7 @@ static DEFAULT: GuiraffeTheme = GuiraffeTheme {
     ring_surfaces_light: Vec::new(),
     ring_surfaces_dark: Vec::new(),
     focus_ring_exact: None,
+    ring_cache: crate::state::RingCache::new(),
 };
 
 /// Install `theme` and push its primary color, radius and scheme into Controls' theme so
@@ -529,6 +536,8 @@ pub fn apply(theme: GuiraffeTheme, cx: &mut App) {
             Theme::change(mode, None, cx);
         }
         let k = crate::kit_bridge::KitColors::from_theme(&theme);
+        // Kit inputs and selects draw the same ring as GUIraffe controls and app rings.
+        let ring = theme.focus_ring().to_hsla();
         Theme::update(cx, |t| {
             let (p, ph, pa, pf) = (
                 k.primary.to_hsla(),
@@ -549,7 +558,7 @@ pub fn apply(theme: GuiraffeTheme, cx: &mut App) {
             t.progress_bar = p;
             t.slider_bar = p;
             t.slider_thumb = p;
-            t.ring = p;
+            t.ring = ring;
             t.caret = p;
             t.link = p;
             t.link_hover = ph;
