@@ -37,6 +37,7 @@ pub(crate) mod misc;
 pub(crate) mod moved;
 pub(crate) mod number_shaping;
 pub(crate) mod patch;
+pub(crate) mod quarter_turn;
 pub(crate) mod paint_record;
 pub(crate) mod path_cache;
 pub(crate) mod retained;

@@ -717,11 +717,7 @@ fn same_primitives(window: &mut Window, old: &OldGap) -> bool {
     {
         let (new_bounds, old_bounds) = match (new, old) {
             (PaintOperation::Primitive(new), PaintOperation::Primitive(old)) => {
-                let clipped = |primitive: &Primitive| {
-                    primitive
-                        .bounds()
-                        .intersect(&primitive.content_mask().bounds)
-                };
+                let clipped = crate::scene::inserted_bounds;
                 if !patchable_primitive(new)
                     || crate::fast::scene::primitive_kind(new)
                         != crate::fast::scene::primitive_kind(old)

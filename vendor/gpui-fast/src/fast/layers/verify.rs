@@ -45,9 +45,7 @@ fn drawing_sequence(scene: &Scene) -> Vec<Primitive> {
 }
 
 fn clipped(primitive: &Primitive) -> Bounds<ScaledPixels> {
-    primitive
-        .bounds()
-        .intersect(&primitive.content_mask().bounds)
+    crate::scene::inserted_bounds(primitive)
 }
 
 /// `primitive` clipped to `mask` as well as to its own mask.

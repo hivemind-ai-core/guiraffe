@@ -152,6 +152,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "The style is the document `preset` property plus size, full-width and focusable; the whole struct is a Rust host override.",
     ),
     (
+        "components::Text::id",
+        "Names a turned text's accessibility label in Rust; documents use the node's own element id.",
+    ),
+    (
         "components::SegmentedControl::event Selected",
         "Documents receive it as the `change` event with the index.",
     ),

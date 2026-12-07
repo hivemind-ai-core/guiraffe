@@ -110,9 +110,7 @@ impl Scene {
                 .push(PaintOperation::Primitive(primitive.clone()));
             crate::fast::moved::clip(&mut primitive, &capture.clip);
         }
-        let clipped_bounds = primitive
-            .bounds()
-            .intersect(&primitive.content_mask().bounds);
+        let clipped_bounds = inserted_bounds(&primitive);
 
         if clipped_bounds.is_empty() {
             return;
@@ -622,6 +620,27 @@ pub enum BorderStyle {
     Solid = 0,
     /// A dashed border.
     Dashed = 1,
+}
+
+/// The bounds a primitive is ordered and kept by when it goes into a scene:
+/// its bounds clipped to its content mask, or for a transformed sprite (a
+/// turned glyph, a rotated SVG) where its matrix puts them, so glyphs a
+/// quarter turn carries into the mask are kept. Empty means dropped.
+pub(crate) fn inserted_bounds(primitive: &Primitive) -> Bounds<ScaledPixels> {
+    let transformed = match primitive {
+        Primitive::MonochromeSprite(sprite) => {
+            sprite.transformation != TransformationMatrix::unit()
+        }
+        Primitive::SubpixelSprite(sprite) => sprite.transformation != TransformationMatrix::unit(),
+        _ => false,
+    };
+    if transformed {
+        crate::fast::layers::scene::visible_bounds(primitive)
+    } else {
+        primitive
+            .bounds()
+            .intersect(&primitive.content_mask().bounds)
+    }
 }
 
 /// A data type representing a 2 dimensional transformation that can be applied to an element.

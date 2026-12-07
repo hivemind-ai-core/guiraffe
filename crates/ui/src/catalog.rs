@@ -70,6 +70,8 @@ pub fn all_widgets() -> impl Iterator<Item = &'static WidgetSpec> {
 }
 
 const SIZE: &[&str] = &["xs", "sm", "md", "lg", "xl"];
+/// A quarter turn of text: `ccw` (-90°, reads bottom to top) or `cw` (+90°).
+const QUARTER_TURN: &[&str] = &["ccw", "cw"];
 const VARIANT: &[&str] = &[
     "filled",
     "light",
@@ -135,6 +137,7 @@ widgets! {
          "color": "string" = "null", COLOR, None, false;
          "single-line": "boolean" = "false", &[] as &[&str], None, false;
          "truncate": "boolean" = "false", &[] as &[&str], None, false;
+         "rotate": "string" = "null", QUARTER_TURN, None, false;
          "font-weight": "number" = "null", &[] as &[&str], Some((1.0, 1000.0)), false], [];
     HIGHLIGHT: "highlight", "components", "Text with matching terms highlighted.", false, "stateless", "text", ["surfaces.mark", "surfaces.text"],
         ["text": "string" = "\"\"", &[] as &[&str], None, true;

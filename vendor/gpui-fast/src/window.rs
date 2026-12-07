@@ -1301,6 +1301,8 @@ pub struct Window {
     pub(crate) retained_state: crate::fast::retained::RetainedState,
     pub(crate) text_style_stack: crate::fast::text_style::TextStyleStack,
     pub(crate) fast_glyph_bounds: crate::fast::glyphs::GlyphBoundsCache,
+    /// See [`Window::with_quarter_turn`].
+    pub(crate) fast_quarter_turn: Option<crate::fast::quarter_turn::ActiveTurn>,
     pub(crate) fast_layers: crate::fast::layers::WindowLayers,
     /// See [`crate::fast::high_water`].
     pub(crate) fast_frame_trims: crate::fast::high_water::FrameTrims,
@@ -2463,6 +2465,7 @@ impl Window {
             retained_state: crate::fast::retained::RetainedState::new(cx),
             text_style_stack: crate::fast::text_style::TextStyleStack::default(),
             fast_glyph_bounds: crate::fast::glyphs::GlyphBoundsCache::default(),
+            fast_quarter_turn: None,
             fast_layers: crate::fast::layers::WindowLayers::default(),
             fast_frame_trims: crate::fast::high_water::FrameTrims::default(),
             fast_composition: crate::fast::composition::WindowCompositionHandle::default(),
@@ -3766,7 +3769,7 @@ impl Window {
 
     /// Floors the near edge and ceils the far edge, producing a strict superset of the raw region.
     #[inline]
-    fn cover_bounds(&self, bounds: Bounds<Pixels>) -> Bounds<ScaledPixels> {
+    pub(crate) fn cover_bounds(&self, bounds: Bounds<Pixels>) -> Bounds<ScaledPixels> {
         let scale_factor = self.scale_factor();
         let left = floor_to_device_pixel(bounds.left().0, scale_factor);
         let top = floor_to_device_pixel(bounds.top().0, scale_factor);
@@ -5142,8 +5145,10 @@ impl Window {
     pub fn paint_layer<R>(&mut self, bounds: Bounds<Pixels>, f: impl FnOnce(&mut Self) -> R) -> R {
         self.invalidator.debug_assert_paint();
 
-        let content_mask = self.content_mask();
-        let clipped_bounds = bounds.intersect(&content_mask.bounds);
+        let clipped_bounds = match self.turned_layer_bounds(bounds) {
+            Some(turned) => turned,
+            None => bounds.intersect(&self.content_mask().bounds),
+        };
         if !clipped_bounds.is_empty() {
             self.next_frame
                 .scene
@@ -5444,7 +5449,8 @@ impl Window {
         let glyph_origin = origin.scale(scale_factor);
 
         let (integer_origin, subpixel_variant) = crate::fast::glyphs::quantize_origin(glyph_origin);
-        let subpixel_rendering = self.should_use_subpixel_rendering(font_id, font_size);
+        let subpixel_rendering = self.fast_quarter_turn.is_none()
+            && self.should_use_subpixel_rendering(font_id, font_size);
         let dilation = self.text_system().glyph_dilation_for_color(color);
         let params = RenderGlyphParams {
             font_id,
@@ -5470,7 +5476,8 @@ impl Window {
                 origin: integer_origin + raster_bounds.origin.map(Into::into),
                 size: tile.bounds.size.map(Into::into),
             };
-            let content_mask = self.snapped_content_mask();
+            let content_mask = self.glyph_sprite_mask();
+            let transformation = self.glyph_transformation();
 
             if subpixel_rendering {
                 self.next_frame.scene.insert_primitive(SubpixelSprite {
@@ -5480,7 +5487,7 @@ impl Window {
                     content_mask,
                     color: color.opacity(element_opacity),
                     tile,
-                    transformation: TransformationMatrix::unit(),
+                    transformation,
                 });
             } else {
                 self.next_frame.scene.insert_primitive(MonochromeSprite {
@@ -5490,7 +5497,7 @@ impl Window {
                     content_mask,
                     color: color.opacity(element_opacity),
                     tile,
-                    transformation: TransformationMatrix::unit(),
+                    transformation,
                 });
             }
         }
@@ -5557,11 +5564,20 @@ impl Window {
                 })?
                 .expect("Callback above only errors or returns Some");
 
-            let bounds = Bounds {
+            let mut bounds = Bounds {
                 origin: integer_origin + raster_bounds.origin.map(Into::into),
                 size: tile.bounds.size.map(Into::into),
             };
-            let content_mask = self.snapped_content_mask();
+            // Polychrome sprites carry no matrix: inside a quarter turn the
+            // emoji is drawn upright, centred where the turned one would be.
+            if let Some(active) = &self.fast_quarter_turn {
+                let center = active.map_scaled(bounds).center();
+                bounds.origin = Point::new(
+                    ScaledPixels((center.x.0 - bounds.size.width.0 / 2.).round()),
+                    ScaledPixels((center.y.0 - bounds.size.height.0 / 2.).round()),
+                );
+            }
+            let content_mask = self.glyph_sprite_mask();
             let opacity = self.element_opacity();
 
             self.next_frame.scene.insert_primitive(PolychromeSprite {

@@ -45,6 +45,7 @@ pub mod speed_dial;
 pub mod spoiler;
 pub mod strip;
 mod style;
+mod turned_text;
 pub mod typography;
 pub mod viewport;
 
@@ -66,6 +67,7 @@ pub use gesture::{
     Click, DRAG_THRESHOLD, Drag, Gesture, GestureExt, GestureHit, GestureStep, Gestures, Press,
     Wheel,
 };
+pub use gpui_kit::QuarterTurn;
 pub use highlight::{Highlight, Mark, highlight_ranges};
 pub use icons::{ActionIcon, ThemeIcon, close_button};
 pub use kbd::{KbdGroup, KbdSeparator};
