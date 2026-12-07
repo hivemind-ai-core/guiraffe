@@ -2976,6 +2976,58 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "A once-per-frame paint notification for native overlays; documents have no screen geometry.",
     ),
     (
+        "flow::FlowState::edge_at",
+        "Native edge picking uses a window pointer position and the painted canvas clip.",
+    ),
+    (
+        "flow::FlowViewport::edge_at",
+        "Native edge picking uses a window pointer position and the painted canvas clip.",
+    ),
+    (
+        "flow::FlowState::edge_route_anchor",
+        "Read a displayed world-space port anchor for a host routing job.",
+    ),
+    (
+        "flow::FlowViewport::edge_route_anchor",
+        "Read a displayed world-space port anchor for a host routing job.",
+    ),
+    (
+        "flow::FlowState::node_world_bounds",
+        "Read displayed node geometry including the current host and drag preview offsets.",
+    ),
+    (
+        "flow::FlowViewport::node_world_bounds",
+        "Read displayed node geometry including the current host and drag preview offsets.",
+    ),
+    (
+        "flow::FlowState::edge_route_revision",
+        "Capture an opaque canvas revision for publishing a background routing result.",
+    ),
+    (
+        "flow::FlowViewport::edge_route_revision",
+        "Capture an opaque canvas revision for publishing a background routing result.",
+    ),
+    (
+        "flow::FlowState::enable_edge_routing",
+        "Opt the native viewport into display-based edge picking and routing notifications.",
+    ),
+    (
+        "flow::FlowViewport::enable_edge_routing",
+        "Opt the native viewport into display-based edge picking and routing notifications.",
+    ),
+    (
+        "flow::FlowState::update_edge_routes",
+        "Publish host-computed geometry against a native canvas revision outside document history.",
+    ),
+    (
+        "flow::FlowViewport::update_edge_routes",
+        "Publish host-computed geometry against a native canvas revision outside document history.",
+    ),
+    (
+        "flow::FlowViewport::event EdgeRouteGeometryChanged",
+        "Notify the native routing host when it needs fresh geometry for a background job.",
+    ),
+    (
         "flow::FlowOptions::field overview_card_height",
         "A native level-of-detail threshold for large fitted graphs; documents keep the default.",
     ),
