@@ -1,7 +1,10 @@
 //! Curve editor: a sampled polyline of a [`Curve`] over the shared [`Axis`] (time) and a value
 //! range, with draggable keys. Pure mapping (`ValueRange`, `pick_key`) is split out and tested.
 
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gpui_kit::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
@@ -11,7 +14,12 @@ use gpui_kit::{
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_core::{ColorName, GuiraffeTheme, ModifiersExt, Variant};
 
-use crate::{axis::Axis, curves::Curve};
+use crate::{
+    axis::Axis,
+    curves::Curve,
+    plot::{Ink, PathPoints, PlotContext, Primitive, Stroke},
+    segment_curve::{BuiltinEase, SegmentCurve, eval_with, trace_into},
+};
 use guiraffe_components::hit::HitTest;
 use guiraffe_geometry::{
     Point as PxPoint,
@@ -215,6 +223,37 @@ pub struct CurveView {
     held: guiraffe_geometry::Modifiers,
     /// The last drag pointer position, re-applied when the bypass modifier changes.
     drag_at: Option<(f64, f64)>,
+    /// How segments evaluate between keys (drawing, hit tests, drag previews).
+    segment_curve: Rc<dyn SegmentCurve>,
+    /// The sampled curves, painted through their own cached plot surface.
+    traces: crate::PlotSurface,
+    trace_cache: Rc<RefCell<TraceCache>>,
+    /// A curve, the evaluator or the value axis changed since the traces were sampled.
+    traces_stale: bool,
+}
+
+/// The sampled polylines of the visible curves, in (time, value-axis coordinate) world
+/// units, rebuilt only on edit (or when the view leaves the held ends' extent).
+#[derive(Default)]
+struct TraceCache {
+    primitives: Vec<Primitive>,
+    /// The colour each curve was traced in (a theme switch re-traces).
+    colors: Vec<guiraffe_core::Rgb>,
+    /// The times the first and last values are held out to.
+    hold: (f64, f64),
+    /// Scratch reused between rebuilds.
+    scratch: Vec<(f64, f64)>,
+}
+
+/// Replays the cached traces (no sampling or allocation per frame).
+struct TraceLayer(Rc<RefCell<TraceCache>>);
+
+impl crate::Layer for TraceLayer {
+    fn prepaint(&self, _: &PlotContext, out: &mut Vec<Primitive>) {
+        if let Ok(cache) = self.0.try_borrow() {
+            out.extend(cache.primitives.iter().cloned());
+        }
+    }
 }
 impl EventEmitter<CurveEvent> for CurveView {}
 impl Focusable for CurveView {
@@ -240,6 +279,7 @@ impl CurveView {
         let mut surface =
             crate::PlotSurface::timeline(Axis::new(t0, t1, 600.), crate::TimeFormat::Seconds);
         surface.range = Some(ValueRange::new(lo, hi, 300.));
+        let trace_cache = Rc::new(RefCell::new(TraceCache::default()));
         cx.new(|cx| Self {
             gestures: {
                 let view = cx.weak_entity();
@@ -269,7 +309,95 @@ impl CurveView {
             snap_targets: SnapTargets::new(),
             held: guiraffe_geometry::Modifiers::NONE,
             drag_at: None,
+            segment_curve: Rc::new(BuiltinEase),
+            traces: {
+                let mut traces = crate::PlotSurface::new(Axis::new(t0, t1, 600.));
+                traces.add_layer(TraceLayer(trace_cache.clone()));
+                traces
+            },
+            trace_cache,
+            traces_stale: true,
         })
+    }
+
+    /// Host write: evaluate segments with `curve` (`None`: the built-in
+    /// [`BuiltinEase`]). Drawing, segment hit tests and drag previews all go through it, so
+    /// the view shows what the host plays. It is sampled when a curve changes, not per
+    /// frame. No event.
+    pub fn set_segment_curve(
+        &mut self,
+        curve: Option<Rc<dyn SegmentCurve>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.segment_curve = curve.unwrap_or_else(|| Rc::new(BuiltinEase));
+        self.traces_stale = true;
+        cx.notify();
+    }
+
+    /// The segment evaluator in use ([`BuiltinEase`] unless the host set one).
+    pub fn segment_curve(&self) -> &Rc<dyn SegmentCurve> {
+        &self.segment_curve
+    }
+
+    /// The active curve's value at `t` through the [segment evaluator](Self::set_segment_curve):
+    /// what the drawn line shows there.
+    pub fn value_at(&self, t: f64) -> f64 {
+        eval_with(self.curve().keys(), &*self.segment_curve, t)
+    }
+
+    /// Mutable access to curve `c`; marks the traces for re-sampling.
+    fn curve_mut(&mut self, c: usize) -> &mut Curve {
+        self.traces_stale = true;
+        Rc::make_mut(&mut self.curves[c].curve)
+    }
+
+    /// Re-sample the visible curves when one changed, the colours changed, or the view
+    /// left the held ends' extent; otherwise the cached polylines replay as they are.
+    fn refresh_traces(&mut self, theme: &GuiraffeTheme) {
+        let axis = self.surface.axis;
+        let (start, end) = (axis.start, axis.end());
+        let Ok(mut cache) = self.trace_cache.try_borrow_mut() else {
+            return;
+        };
+        let colors = self.curves.iter().map(|series| {
+            theme
+                .variant(Some(series.color), Variant::Filled)
+                .background
+        });
+        let recolored = !colors.clone().eq(cache.colors.iter().copied());
+        let covered = cache.hold.0 <= start && cache.hold.1 >= end;
+        if !(self.traces_stale || recolored || !covered) {
+            return;
+        }
+        self.traces_stale = false;
+        cache.colors.clear();
+        cache.colors.extend(colors);
+        let span = (end - start).max(f64::EPSILON);
+        cache.hold = (start - span, end + span);
+        let map = self.axis_map();
+        let TraceCache {
+            primitives,
+            colors,
+            hold,
+            scratch,
+        } = &mut *cache;
+        primitives.clear();
+        for (series, rgb) in self.curves.iter().zip(colors.iter()) {
+            if !series.visible || series.curve.keys().is_empty() {
+                continue;
+            }
+            trace_into(
+                series.curve.keys(),
+                &*self.segment_curve,
+                |v| map.to_axis(v),
+                *hold,
+                scratch,
+            );
+            primitives.push(Primitive::Polyline {
+                points: PathPoints::new(scratch.as_slice()),
+                stroke: Stroke::trace(Ink::Rgb(*rgb)),
+            });
+        }
     }
 
     /// Host write: map values onto the vertical axis through `axis` (a log or taper axis;
@@ -283,6 +411,7 @@ impl CurveView {
         let (lo, hi) = self.value_window();
         let height = self.range().height;
         self.value_axis = axis;
+        self.traces_stale = true;
         self.surface.range = Some(guiraffe_geometry::axis::window(
             self.value_axis.as_deref(),
             lo,
@@ -373,6 +502,7 @@ impl CurveView {
     pub fn set_curve(&mut self, curve: Curve, cx: &mut Context<Self>) {
         if *self.curves[self.active].curve != curve {
             self.curves[self.active].curve = Rc::new(curve);
+            self.traces_stale = true;
             let len = self.curves[self.active].curve.keys().len();
             self.selected = self.selected.filter(|(c, k)| *c != self.active || *k < len);
             cx.notify();
@@ -422,12 +552,14 @@ impl CurveView {
     }
     pub fn add_curve(&mut self, curve: CurveSeries, cx: &mut Context<Self>) -> usize {
         self.curves.push(curve);
+        self.traces_stale = true;
         cx.notify();
         self.curves.len() - 1
     }
     pub fn set_curve_visible(&mut self, index: usize, visible: bool, cx: &mut Context<Self>) {
         if let Some(c) = self.curves.get_mut(index) {
             c.visible = visible;
+            self.traces_stale = true;
             cx.notify();
         }
     }
@@ -465,7 +597,7 @@ impl CurveView {
         if !self.editable {
             return None;
         }
-        let i = Rc::make_mut(&mut self.curves[self.active].curve).set(key)?;
+        let i = self.curve_mut(self.active).set(key)?;
         self.select_key(self.active, i, cx);
         cx.emit(CurveEvent::Changed);
         Some(i)
@@ -477,7 +609,7 @@ impl CurveView {
         let time = self
             .snap_point(time, self.curves[self.active].curve.eval(time))
             .0;
-        let i = Rc::make_mut(&mut self.curves[self.active].curve).insert_at(time)?;
+        let i = self.curve_mut(self.active).insert_at(time)?;
         self.select_key(self.active, i, cx);
         cx.emit(CurveEvent::Changed);
         Some(i)
@@ -489,7 +621,7 @@ impl CurveView {
         if !self.editable {
             return false;
         }
-        if Rc::make_mut(&mut self.curves[c].curve).remove(i) {
+        if self.curve_mut(c).remove(i) {
             self.selected = None;
             self.drag = None;
             cx.emit(CurveEvent::Changed);
@@ -503,7 +635,7 @@ impl CurveView {
         let Some((c, i)) = self.selected else {
             return false;
         };
-        if self.editable && Rc::make_mut(&mut self.curves[c].curve).set_interpolation(i, interp) {
+        if self.editable && self.curve_mut(c).set_interpolation(i, interp) {
             cx.emit(CurveEvent::Changed);
             cx.notify();
             true
@@ -533,26 +665,19 @@ impl CurveView {
                 && let Some((_, fallback)) = tangent_handles(&self.curves[c].curve, i)
                     .and_then(|handles| handles.into_iter().find(|(side, _)| *side != incoming))
             {
-                Rc::make_mut(&mut self.curves[c].curve).set_tangent(
-                    i,
-                    !incoming,
-                    fallback,
-                    crate::TangentMode::Free,
-                );
+                self.curve_mut(c)
+                    .set_tangent(i, !incoming, fallback, crate::TangentMode::Free);
             }
         }
         let metric = (
             1. / self.surface.axis.scale,
             self.range().height / (self.range().hi - self.range().lo),
         );
+        let mode = self.tangent_mode;
         if self.editable
-            && Rc::make_mut(&mut self.curves[c].curve).set_tangent_scaled(
-                i,
-                incoming,
-                handle,
-                self.tangent_mode,
-                metric,
-            )
+            && self
+                .curve_mut(c)
+                .set_tangent_scaled(i, incoming, handle, mode, metric)
         {
             cx.emit(CurveEvent::Changed);
             cx.notify();
@@ -565,14 +690,13 @@ impl CurveView {
         if !self.editable {
             return None;
         }
-        let i = Rc::make_mut(&mut self.curves[self.active].curve).split_segment(index, t)?;
+        let i = self.curve_mut(self.active).split_segment(index, t)?;
         self.select_key(self.active, i, cx);
         cx.emit(CurveEvent::Changed);
         Some(i)
     }
     pub fn remove_segment(&mut self, index: usize, cx: &mut Context<Self>) -> bool {
-        if self.editable && Rc::make_mut(&mut self.curves[self.active].curve).remove_segment(index)
-        {
+        if self.editable && self.curve_mut(self.active).remove_segment(index) {
             self.selected = None;
             cx.emit(CurveEvent::Changed);
             cx.notify();
@@ -720,7 +844,9 @@ impl CurveView {
             let Some(i) = keys.partition_point(|k| k.t <= t).checked_sub(1) else {
                 continue;
             };
-            if i + 1 < keys.len() && (map.y(series.curve.eval(t)) - y).abs() <= f64::from(GRAB_EDGE)
+            if i + 1 < keys.len()
+                && (map.y(eval_with(keys, &*self.segment_curve, t)) - y).abs()
+                    <= f64::from(GRAB_EDGE)
             {
                 return CurveHit::Segment { curve: c, key: i };
             }
@@ -762,7 +888,7 @@ impl CurveView {
         match drag {
             Drag::Key(c, i) => {
                 let (t, v) = self.snap_point(t, v);
-                if Rc::make_mut(&mut self.curves[c].curve).move_key(i, t, v) {
+                if self.curve_mut(c).move_key(i, t, v) {
                     if let Some(k) = self.curves[c].curve.keys().get(i) {
                         cx.emit(CurveEvent::KeyMoved {
                             index: i,
@@ -843,6 +969,10 @@ impl Render for CurveView {
                 self.surface.fit(a, b, 0.02);
             }
         }
+        self.refresh_traces(&theme);
+        self.traces.axis = self.surface.axis;
+        self.traces.range = self.surface.range;
+        self.traces.surface = self.surface.surface;
         let (axis, range) = (self.surface.axis, self.axis_map());
         let curves = self.curves.clone();
         let selected = self.selected;
@@ -897,14 +1027,14 @@ impl Render for CurveView {
                 .size_full(),
             )
             .child(self.surface.element(theme.clone(), false, 24., 0.))
+            .child(self.traces.element(theme.clone(), false, 24., 0.))
             .child(
                 canvas(
                     |_, _, _| (),
-                    move |b, _, window, cx| {
+                    move |b, _, window, _| {
                         let at = |x: f64, y: f64| {
                             point(b.origin.x + px(x as f32), b.origin.y + px(y as f32))
                         };
-                        let width = f64::from(f32::from(b.size.width));
                         for (c, series) in curves.iter().enumerate().filter(|(_, c)| c.visible) {
                             if series.curve.keys().is_empty() {
                                 continue;
@@ -913,22 +1043,6 @@ impl Render for CurveView {
                                 .variant(Some(series.color), guiraffe_core::Variant::Filled)
                                 .background;
                             let stroke = rgb.to_hsla();
-                            let n = (width / 2.).ceil().max(1.) as usize;
-                            let trace = crate::plot::Primitive::Polyline {
-                                points: crate::plot::PathPoints::sample(0.0..width, n + 1, |x| {
-                                    range.y(series.curve.eval(axis.t(x)))
-                                }),
-                                stroke: crate::plot::Stroke::trace(crate::plot::Ink::Rgb(rgb)),
-                            };
-                            crate::plot::paint(
-                                std::slice::from_ref(&trace),
-                                b,
-                                guiraffe_geometry::ViewTransform::IDENTITY,
-                                &paint_theme,
-                                rgb,
-                                window,
-                                cx,
-                            );
                             let keys = series.curve.keys();
                             let visible = visible_key_indices(keys, axis);
                             let batch = visible.len() > 512;
