@@ -71,6 +71,14 @@ as usual. The view never edits the clips underneath.
 | Header controls (mute, solo, lock, colour) | `set_row_header(width, DopeRowSlot)` |
 | Your own items' interaction (drag a clip of keys, a range) | `set_content_handler(Rc<dyn DopeContentHandler>)`: first refusal on presses over rows, with `DopeHit` |
 | Geometry for overlays | `row_rect`, `HitTest::hit`, `transform()` |
+| Expanded curve lanes that match playback (your own easing, the plug's units and range) | `set_curve_lane(channel, Some(CurveLane))` or `set_default_curve_lane(CurveLane)`: `segments: Rc<dyn SegmentCurve>`, `axis: Rc<dyn ValueAxis>` (mapping plus label formatter), `range: (lo, hi)` |
+
+A `SegmentCurve` returns a segment's value at a time (`value(a, b, t)`, with `a.interp` as
+the mode) and how many samples to draw it with; fall back to `BuiltinEase` for the modes you
+don't override. The lane samples it into a cached polyline when the keys or the spec change,
+never per frame, and its hit tests and drag previews go through it too. Without an axis the
+lane labels values in the channel's `NumberFormat` (or the sheet's `ValueFormatter`). The
+same evaluator works on a standalone `CurveView` (`set_segment_curve`).
 
 A key painter turns off the sheet's batched and strip fast paths (each key goes through the
 painter), so keep it to a few path or quad calls per key. Hit testing stays the sheet's (keys

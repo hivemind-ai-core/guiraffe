@@ -381,6 +381,36 @@ impl Curve {
         }
         self.insert_at(t)
     }
+    /// [`Curve::insert_at`] on a curve drawn through `segments`: the new key takes the value
+    /// `segments` gives at `t` (so it lands on the drawn line), and keeps the mode and the
+    /// split bezier handles `insert_at` gives it. An existing key at `t` is left as it is.
+    pub fn insert_at_with<S: crate::SegmentCurve + ?Sized>(
+        &mut self,
+        t: f64,
+        segments: &S,
+    ) -> Option<usize> {
+        let existing = self.keys.iter().any(|k| k.t == t);
+        let v = crate::eval_with(&self.keys, segments, t);
+        let index = self.insert_at(t)?;
+        if !existing && let Some(key) = self.keys.get_mut(index) {
+            key.v = v;
+        }
+        Some(index)
+    }
+    /// [`Curve::split_segment`] through `segments` (see [`Curve::insert_at_with`]).
+    pub fn split_segment_with<S: crate::SegmentCurve + ?Sized>(
+        &mut self,
+        index: usize,
+        t: f64,
+        segments: &S,
+    ) -> Option<usize> {
+        let a = self.keys.get(index)?;
+        let b = self.keys.get(index.checked_add(1)?)?;
+        if t <= a.t || t >= b.t {
+            return None;
+        }
+        self.insert_at_with(t, segments)
+    }
     /// Remove a segment's end key, joining its neighbours with the preceding mode.
     pub fn remove_segment(&mut self, index: usize) -> bool {
         self.remove(index.saturating_add(1))

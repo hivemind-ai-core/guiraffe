@@ -39,6 +39,7 @@ pub mod edit;
 pub mod gantt;
 pub mod gantt_view;
 mod measure;
+pub mod segment_curve;
 
 /// The sub-slice of a time-sorted, non-overlapping slice that intersects the axis view.
 /// `start`/`end` give each item's extent; cost is O(log n).
@@ -77,12 +78,16 @@ pub use clips::{Clip, Edge, Track};
 pub use curve_view::{CurveEvent, CurveHit, CurveView};
 pub use curves::{Curve, DEFAULT_TENSION, Interp, Key, ease};
 pub use dope_sheet::{
-    Channel, DopeContentHandler, DopeEvent, DopeHit, DopeKeyPaint, DopeKeyPainter, DopeRowPaint,
-    DopeRowPainter, DopeSheet,
+    Channel, CurveLane, DopeContentHandler, DopeEvent, DopeHit, DopeKeyPaint, DopeKeyPainter,
+    DopeRowPaint, DopeRowPainter, DopeSheet,
 };
 pub use gantt::{ScheduleError, Scheduled, Task, schedule};
 pub use gantt_view::{GanttEvent, GanttView};
 use guiraffe_geometry::axis::{self, Axis, TimeFormat, ValueRange};
+pub use segment_curve::{
+    BuiltinEase, MAX_SEGMENT_SAMPLES, SegmentCurve, TRACE_SPACING_PX, TraceWindow, eval_with,
+    trace_into,
+};
 pub use tracks_view::{
     ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, ClipZone, ClipZones,
     DropFilter, ExternalDropAt, ExternalDropPreview, GhostStyle, HeaderMode, HeaderRow, LanePaint,

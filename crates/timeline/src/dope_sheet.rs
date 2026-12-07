@@ -56,6 +56,82 @@ use std::sync::Arc;
 /// Height of an expanded value channel's curve lane.
 pub const LANE_H: f32 = 140.;
 
+/// How an expanded value channel's curve lane evaluates and reads, so its preview matches
+/// the host's playback ([`DopeSheet::set_curve_lane`] per channel,
+/// [`DopeSheet::set_default_curve_lane`] for the rest). The default is GUIraffe's own
+/// easing, a linear axis over the channel's bounds, and labels in the channel's
+/// [`NumberFormat`] (or the sheet's [`ValueFormatter`]), unit included.
+///
+/// The lane samples the evaluator into a cached polyline when the channel's keys or this
+/// spec change, never per frame, so dozens of expanded lanes cost nothing while the sheet
+/// scrolls or plays.
+#[derive(Clone, Default)]
+pub struct CurveLane {
+    /// How segments evaluate between keys (`None`: [`crate::BuiltinEase`]). Drawing, hit
+    /// testing and drag previews all use it.
+    pub segments: Option<Rc<dyn crate::SegmentCurve>>,
+    /// The value axis: its mapping (log, taper) places values vertically and its
+    /// [`ValueAxis::label`](guiraffe_geometry::axis::ValueAxis::label) is the label
+    /// formatter (the plug's real units). `None`: linear, labelled as the channel's values.
+    pub axis: Option<Rc<dyn guiraffe_geometry::axis::ValueAxis>>,
+    /// The values at the lane's bottom and top edges (`None`: the channel's bounds).
+    pub range: Option<(f64, f64)>,
+}
+
+impl CurveLane {
+    pub fn with_segments(mut self, segments: Rc<dyn crate::SegmentCurve>) -> Self {
+        self.segments = Some(segments);
+        self
+    }
+    pub fn with_axis(mut self, axis: Rc<dyn guiraffe_geometry::axis::ValueAxis>) -> Self {
+        self.axis = Some(axis);
+        self
+    }
+    pub fn with_range(mut self, lo: f64, hi: f64) -> Self {
+        self.range = Some((lo, hi));
+        self
+    }
+
+    /// The values shown at the bottom and top of `channel`'s lane.
+    pub fn window(&self, channel: &DopeChannel) -> (f64, f64) {
+        self.range
+            .filter(|(lo, hi)| lo.is_finite() && hi.is_finite() && lo != hi)
+            .unwrap_or((channel.curve.bounds.lo, channel.curve.bounds.hi))
+    }
+}
+
+/// A row mini-curve's samples, keyed by channel id: the channel they were sampled from
+/// (held, so a changed channel is a different `Arc` and its address can't be reused while
+/// cached), the lane generation, the window and zoom, and the (time, value) points.
+struct MiniTrace {
+    channel: Arc<DopeChannel>,
+    generation: u64,
+    window: crate::TraceWindow,
+    points: Rc<[(f64, f64)]>,
+}
+
+/// A linear lane axis labelled the way the sheet formats `channel`'s values.
+struct ChannelLabels {
+    channel: Arc<DopeChannel>,
+    formatter: Option<Rc<dyn ValueFormatter>>,
+}
+
+impl guiraffe_geometry::axis::ValueAxis for ChannelLabels {
+    fn to_axis(&self, v: f64) -> f64 {
+        v
+    }
+    fn from_axis(&self, a: f64) -> f64 {
+        a
+    }
+    fn label(&self, v: f64, out: &mut String) {
+        out.clear();
+        match &self.formatter {
+            Some(f) => f.format(&self.channel, v, out),
+            None => self.channel.format.write(v, out),
+        }
+    }
+}
+
 /// The margin each side of a fitted time range, as a fraction of it.
 const FIT_MARGIN: f64 = 0.03;
 
@@ -326,8 +402,18 @@ pub struct DopeSheet {
             Entity<crate::CurveView>,
             gpui_kit::Subscription,
             *const DopeChannel,
+            // The lane spec generation it last applied.
+            u64,
         ),
     >,
+    /// Per-channel curve lane specs, and the one the others use.
+    curve_lanes: std::collections::HashMap<ChannelId, CurveLane>,
+    default_curve_lane: CurveLane,
+    /// Bumped when a lane spec or the formatter changes, so lanes re-apply it.
+    lane_generation: u64,
+    /// Collapsed rows' mini-curves sampled through a host evaluator, per channel id
+    /// (entries for removed channels are evicted when the document changes).
+    mini_traces: std::cell::RefCell<std::collections::HashMap<ChannelId, MiniTrace>>,
     readout: String,
     /// Paint value segments and toggle bars (on by default).
     segments: bool,
@@ -700,6 +786,10 @@ impl DopeSheet {
                 cursor_row: 0,
                 formatter: None,
                 lanes: Default::default(),
+                curve_lanes: Default::default(),
+                default_curve_lane: CurveLane::default(),
+                lane_generation: 0,
+                mini_traces: Default::default(),
                 readout: String::new(),
                 segments: true,
                 tab_navigation: true,
@@ -764,9 +854,11 @@ impl DopeSheet {
             && channels.len() == self.model.channels.len();
         let mut rows_changed = !same_shape;
         if same_shape {
+            let mut replaced = false;
             for (i, c) in channels.iter().enumerate() {
                 let ptr = Arc::as_ptr(c);
                 if self.derived.channels[i] != ptr {
+                    replaced = true;
                     let parent = c.parent.and_then(|p| doc.index_of(p));
                     let old = &self.model.channels[i];
                     rows_changed |= old.collapsed != c.collapsed
@@ -780,7 +872,11 @@ impl DopeSheet {
                 self.model.rebuild_rows();
             }
             self.model.rebuild_summaries();
+            if replaced {
+                self.evict_mini_traces(doc);
+            }
         } else {
+            self.evict_mini_traces(doc);
             let derived: Vec<Channel> = channels
                 .iter()
                 .map(|c| derive_channel(c, c.parent.and_then(|p| doc.index_of(p))))
@@ -1067,7 +1163,88 @@ impl DopeSheet {
         cx: &mut Context<Self>,
     ) {
         self.formatter = formatter;
+        self.lane_generation += 1;
         cx.notify();
+    }
+
+    /// Host write: how `channel`'s expanded curve lane evaluates segments and maps and
+    /// labels values (`None`: the [default](Self::set_default_curve_lane)). No event.
+    pub fn set_curve_lane(
+        &mut self,
+        channel: ChannelId,
+        lane: Option<CurveLane>,
+        cx: &mut Context<Self>,
+    ) {
+        match lane {
+            Some(lane) => self.curve_lanes.insert(channel, lane),
+            None => self.curve_lanes.remove(&channel),
+        };
+        self.lane_generation += 1;
+        cx.notify();
+    }
+
+    /// Host write: the [`CurveLane`] of every channel without its own. No event.
+    pub fn set_default_curve_lane(&mut self, lane: CurveLane, cx: &mut Context<Self>) {
+        self.default_curve_lane = lane;
+        self.lane_generation += 1;
+        cx.notify();
+    }
+
+    /// `channel`'s row mini-curve sampled through `segments`: cached, and re-sampled only
+    /// when the channel or a lane spec changed.
+    fn mini_trace(
+        &self,
+        channel: &Arc<DopeChannel>,
+        segments: &dyn crate::SegmentCurve,
+    ) -> Rc<[(f64, f64)]> {
+        let axis = self.surface.axis;
+        let view = crate::TraceWindow::around(axis.start, axis.end(), axis.width);
+        let generation = self.lane_generation;
+        let Ok(mut cache) = self.mini_traces.try_borrow_mut() else {
+            return Rc::from(Vec::new());
+        };
+        if let Some(entry) = cache.get(&channel.id)
+            && Arc::ptr_eq(&entry.channel, channel)
+            && entry.generation == generation
+            && entry.window.serves(&view)
+        {
+            return entry.points.clone();
+        }
+        let keys: Vec<crate::Key> = channel.curve.keys().iter().map(|k| k.key).collect();
+        let mut points = Vec::new();
+        crate::trace_into(&keys, segments, |v| v, view, &mut points);
+        let points: Rc<[(f64, f64)]> = points.into();
+        cache.insert(
+            channel.id,
+            MiniTrace {
+                channel: channel.clone(),
+                generation,
+                window: view,
+                points: points.clone(),
+            },
+        );
+        points
+    }
+
+    /// Drop cached mini-curves of channels `doc` no longer has.
+    fn evict_mini_traces(&self, doc: &DopeDoc) {
+        if let Ok(mut cache) = self.mini_traces.try_borrow_mut()
+            && !cache.is_empty()
+        {
+            cache.retain(|id, _| doc.channel(*id).is_some());
+        }
+    }
+
+    /// The [`CurveLane`] `channel`'s expanded lane uses.
+    pub fn curve_lane(&self, channel: ChannelId) -> &CurveLane {
+        self.curve_lanes
+            .get(&channel)
+            .unwrap_or(&self.default_curve_lane)
+    }
+
+    /// The embedded curve editor of `channel`'s expanded lane, while it is shown.
+    pub fn lane_view(&self, channel: ChannelId) -> Option<&Entity<crate::CurveView>> {
+        self.lanes.get(&channel).map(|(lane, ..)| lane)
     }
 
     /// Expand a value channel into a curve-editor lane (a user action; see
@@ -2463,13 +2640,16 @@ impl DopeSheet {
                 curve
             };
             let ptr = Arc::as_ptr(c);
-            let lane = match self.lanes.get_mut(&c.id) {
-                Some((lane, _, seen)) => {
+            let generation = self.lane_generation;
+            let (lane, fresh) = match self.lanes.get_mut(&c.id) {
+                Some((lane, _, seen, applied)) => {
+                    let fresh = *seen != ptr || *applied != generation;
                     if *seen != ptr {
                         *seen = ptr;
                         lane.update(cx, |l, cx| l.set_curve(curve(), cx));
                     }
-                    lane.clone()
+                    *applied = generation;
+                    (lane.clone(), fresh)
                 }
                 None => {
                     let lane = crate::CurveView::new(
@@ -2503,22 +2683,32 @@ impl DopeSheet {
                             }
                         },
                     );
-                    self.lanes.insert(c.id, (lane.clone(), subscription, ptr));
-                    lane
+                    self.lanes
+                        .insert(c.id, (lane.clone(), subscription, ptr, generation));
+                    (lane, true)
                 }
             };
+            let spec = self.curve_lane(c.id);
+            let (lo, hi) = spec.window(c);
+            if fresh {
+                let segments = spec.segments.clone();
+                let axis = spec.axis.clone().unwrap_or_else(|| {
+                    Rc::new(ChannelLabels {
+                        channel: c.clone(),
+                        formatter: self.formatter.clone(),
+                    })
+                });
+                lane.update(cx, |l, cx| {
+                    l.set_segment_curve(segments, cx);
+                    l.set_value_axis(Some(axis), cx);
+                });
+            }
             lane.update(cx, |l, cx| {
                 let editable = self.editable && doc.editable(c.id);
                 if l.is_editable() != editable {
                     l.set_editable(editable, cx);
                 }
-                l.set_view(
-                    axis.start,
-                    axis.scale,
-                    c.curve.bounds.lo,
-                    c.curve.bounds.hi,
-                    cx,
-                )
+                l.set_view(axis.start, axis.scale, lo, hi, cx)
             });
             let top = (self.derived.tops[row] - self.offset) as f32 + ROW_H;
             out.push(
@@ -3625,6 +3815,17 @@ fn segment_canvas(
                     }
                     let color = if c.muted { muted } else { ink };
                     let keys = c.curve.keys();
+                    // A host evaluator draws from its cached samples, never per frame.
+                    let host = match (&sheet.curve_lane(c.id).segments, c.kind) {
+                        (Some(segments), ChannelKind::Value) => {
+                            Some(sheet.mini_trace(c, segments.as_ref()))
+                        }
+                        _ => None,
+                    };
+                    let value = |a: &crate::Key, z: &crate::Key, t: f64| match &host {
+                        Some(points) => polyline_at(points, t),
+                        None => crate::curves::segment_value(a, z, t),
+                    };
                     match c.kind {
                         ChannelKind::Keys => {}
                         ChannelKind::Toggle => {
@@ -3687,12 +3888,11 @@ fn segment_canvas(
                                     continue;
                                 }
                                 // A sampled mini-curve: one short column per 2 px, joined.
-                                let mut prev = y_of(crate::curves::segment_value(a, z, axis.t(l)));
+                                let mut prev = y_of(value(a, z, axis.t(l)));
                                 let mut x = l;
                                 while x < r {
                                     let next_x = (x + 2.).min(r);
-                                    let y =
-                                        y_of(crate::curves::segment_value(a, z, axis.t(next_x)));
+                                    let y = y_of(value(a, z, axis.t(next_x)));
                                     let (lo, hi) = (prev.min(y), prev.max(y));
                                     quad(
                                         x,
@@ -3714,6 +3914,18 @@ fn segment_canvas(
     )
     .absolute()
     .size_full()
+}
+
+/// The value at `t` on a polyline sorted by time (linear between points, held at the ends;
+/// at a vertical step, the value after it).
+fn polyline_at(points: &[(f64, f64)], t: f64) -> f64 {
+    let i = points.partition_point(|p| p.0 <= t);
+    match (i.checked_sub(1).and_then(|j| points.get(j)), points.get(i)) {
+        (Some(a), Some(b)) if b.0 > a.0 => a.1 + (b.1 - a.1) * (t - a.0) / (b.0 - a.0),
+        (Some(a), _) => a.1,
+        (None, Some(b)) => b.1,
+        (None, None) => 0.0,
+    }
 }
 
 /// The [`DopeRowPainter`]'s pass: each visible row's key area.
@@ -3999,6 +4211,86 @@ fn key_canvas(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mini_curves_re_sample_on_a_new_channel_and_evict_removed_ones() {
+        let cx = gpui_kit::TestAppContext::single();
+        let channel = |id: u64, v: f64| {
+            DopeChannel::value(
+                id,
+                "c",
+                vec![
+                    DopeKey::new(1, 0.0, 0.0, crate::Interp::EaseIn),
+                    DopeKey::new(2, 2.0, v, crate::Interp::Linear),
+                ],
+                ValueBounds::new(0.0, 10.0),
+            )
+        };
+        let (store, sheet) = cx.update(|cx| {
+            let store = dope_store(
+                DopeDoc::new(vec![channel(1, 10.0), channel(2, 10.0)]),
+                10,
+                cx,
+            );
+            let sheet = DopeSheet::with_store(store.clone(), TimeFormat::Seconds, 2.0, cx);
+            (store, sheet)
+        });
+        let trace = |cx: &mut gpui_kit::App, id: u64| {
+            let sheet = sheet.read(cx);
+            let c = sheet
+                .doc(cx)
+                .channels()
+                .iter()
+                .find(|c| c.id == ChannelId(id))
+                .cloned();
+            c.map(|c| sheet.mini_trace(&c, &crate::BuiltinEase))
+        };
+        cx.update(|cx| {
+            let first = trace(cx, 1);
+            let again = trace(cx, 1);
+            assert!(
+                matches!((&first, &again), (Some(a), Some(b)) if Rc::ptr_eq(a, b)),
+                "unchanged: the cached samples"
+            );
+            trace(cx, 2);
+            // Channel 1 replaced by a new version with the same id: re-sampled.
+            store.dispatch_now(
+                crate::dope_store::SetChannels(vec![channel(1, 4.0), channel(2, 10.0)]),
+                cx,
+            );
+            sheet.update(cx, |s, cx| s.sync(cx));
+            let replaced = trace(cx, 1);
+            let peak = |t: &Option<Rc<[(f64, f64)]>>| {
+                t.as_ref()
+                    .map(|p| p.iter().map(|q| q.1).fold(f64::MIN, f64::max))
+                    .unwrap_or_default()
+            };
+            assert_eq!(peak(&first), 10.0);
+            assert_eq!(peak(&replaced), 4.0, "the new version's samples");
+            // Channel 2 removed: its entry goes.
+            store.dispatch_now(crate::dope_store::SetChannels(vec![channel(1, 4.0)]), cx);
+            sheet.update(cx, |s, cx| s.sync(cx));
+            let cached: Vec<ChannelId> = sheet
+                .read(cx)
+                .mini_traces
+                .borrow()
+                .keys()
+                .copied()
+                .collect();
+            assert_eq!(cached, [ChannelId(1)]);
+        });
+    }
+
+    #[test]
+    fn a_cached_mini_curve_reads_linearly_between_samples() {
+        let points = [(0.0, 0.0), (1.0, 2.0), (1.0, 5.0), (3.0, 1.0)];
+        assert_eq!(polyline_at(&points, -1.0), 0.0, "held before");
+        assert_eq!(polyline_at(&points, 0.5), 1.0);
+        assert_eq!(polyline_at(&points, 1.0), 5.0, "after the step");
+        assert_eq!(polyline_at(&points, 2.0), 3.0);
+        assert_eq!(polyline_at(&points, 9.0), 1.0, "held after");
+        assert_eq!(polyline_at(&[], 1.0), 0.0);
+    }
 
     #[test]
     fn diamond_batch_matches_generic_triangle_vertices_and_bounds() {
