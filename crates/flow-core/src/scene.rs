@@ -1099,7 +1099,8 @@ impl Scene {
             + self.query_edge_candidates(area, &mut output.edges);
     }
 
-    fn query_edge_candidates(&self, area: Rect, output: &mut Vec<EdgeId>) -> usize {
+    /// Collect conservative base edge candidates into reusable storage.
+    pub fn query_edge_candidates(&self, area: Rect, output: &mut Vec<EdgeId>) -> usize {
         let Some(deferred) = &self.deferred_edges else {
             return self.edges.query(area, output);
         };

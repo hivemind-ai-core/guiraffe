@@ -151,6 +151,19 @@ impl FlowState {
     pub fn preview<'a>(&self, cx: &'a App) -> Option<&'a core::GraphPatch> {
         self.canvas.read(cx).preview()
     }
+    /// Set or reset selected host routes in the viewport.
+    pub fn update_edge_routes(
+        &mut self,
+        changes: &[(core::EdgeId, Option<core::EdgePolyline>)],
+        cx: &mut Context<Self>,
+    ) -> Result<bool, FlowError> {
+        self.canvas
+            .update(cx, |leaf, cx| leaf.update_edge_routes(changes, cx))
+    }
+    /// Pick the visible edge in window coordinates.
+    pub fn edge_at(&self, at: gpui_kit::Point<Pixels>, cx: &App) -> Option<crate::EdgeHit> {
+        self.canvas.read(cx).edge_at(at)
+    }
     /// Whether there is an edit to undo. Selection is not an edit.
     pub fn can_undo(&self) -> bool {
         self.editor.can_undo()
@@ -181,6 +194,8 @@ impl FlowState {
             leaf.layout_preview = None;
             leaf.interaction.cancel();
             leaf.interaction.editor = editor;
+            leaf.committed_routes
+                .retain_matching(leaf.interaction.editor.graph());
             leaf.cancel_stale_indexes();
             leaf.refresh_patch_preview();
             leaf.last_error = error;

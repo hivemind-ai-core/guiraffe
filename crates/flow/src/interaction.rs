@@ -228,7 +228,20 @@ impl Interaction {
         None
     }
     pub fn press(&mut self, screen: Point, additive: bool, boxing: bool) {
+        self.press_with_edge_hit(screen, additive, boxing, None);
+    }
+    pub(crate) fn press_with_edge_hit(
+        &mut self,
+        screen: Point,
+        additive: bool,
+        boxing: bool,
+        edge: Option<Option<EdgeId>>,
+    ) {
         self.cancel();
+        if let Some(Some(id)) = edge {
+            self.editor.select_edge(id, additive);
+            return;
+        }
         let world = self.viewport.world(screen);
         if let Some(source) = self.handle_at(world, HandleKind::Source) {
             self.gesture = Some(Gesture::Connect { source, at: world });
@@ -284,11 +297,11 @@ impl Interaction {
                 delta: Point::default(),
                 dominant: false,
             });
-        } else if let Some(id) =
+        } else if let Some(id) = edge.unwrap_or_else(|| {
             self.editor
                 .scene()
                 .hit_edge(world, 6. / self.viewport.zoom, &mut self.scratch)
-        {
+        }) {
             self.editor.select_edge(id, additive);
         } else if boxing {
             self.gesture = Some(Gesture::Box {

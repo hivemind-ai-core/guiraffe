@@ -1130,3 +1130,72 @@ fn a_host_preview_shifts_hides_and_adds_without_history_or_cancelling_a_drag(
     let (back, edges, ..) = read(cx);
     assert_eq!((back, edges), (origin, 1));
 }
+
+pub(crate) fn gutter_route(
+    graph: &Graph,
+    edge: &crate::core::Edge,
+    y: f32,
+) -> crate::core::EdgePolyline {
+    let path = crate::core::EdgePath::new(graph, edge, None, None).expect("default path");
+    let from = *path.points.first().expect("source");
+    let to = *path.points.last().expect("target");
+    crate::core::EdgePolyline::new(vec![
+        from,
+        WorldPoint::new(from.x, y),
+        WorldPoint::new(to.x, y),
+        to,
+    ])
+    .expect("host route")
+}
+
+#[gpui_kit::test]
+fn committed_gutter_is_painted_and_picked_and_can_be_reset(cx: &mut TestAppContext) {
+    use crate::core::{Edge, Marker, StrokeStyle};
+
+    let (w, v) = open(cx);
+    v.update(cx, |v, cx| {
+        let mut edge = Edge::new(1, 1, 2);
+        edge.stroke = Some(StrokeStyle::DASHED);
+        edge.marker_end = Marker::ArrowClosed;
+        let path = gutter_route(v.graph(), &edge, 280.);
+        v.edit(
+            |g| {
+                g.edges.insert(1, edge);
+                Ok(())
+            },
+            cx,
+        )
+        .expect("edge");
+        let depth = v.interaction.editor.undo_depth();
+        assert!(v.update_edge_routes(&[(1, Some(path))], cx).expect("set"));
+        assert_eq!(v.interaction.editor.undo_depth(), depth);
+    });
+    let side = point(px(360.), px(280.));
+    w.update(cx, |_, w, cx| {
+        w.render_frame(cx);
+        let flow = v.read(cx);
+        let bounds = w.find("flow").bounds();
+        let hit = flow.edge_at(bounds.origin + side).expect("gutter hit");
+        assert_eq!(hit.edge, 1);
+        assert_eq!(hit.point, WorldPoint::new(360., 280.));
+        assert_eq!(flow.meshes.borrow().marker_batches, 1);
+        w.click_at("flow", side, cx);
+    })
+    .expect("frame");
+    assert!(v.read_with(cx, |v, _| v.selected_edges().contains(&1)));
+    v.update(cx, |v, cx| {
+        assert!(v.update_edge_routes(&[(1, None)], cx).expect("reset"));
+    });
+    w.update(cx, |_, w, cx| {
+        w.render_frame(cx);
+        let bounds = w.find("flow").bounds();
+        assert!(v.read(cx).edge_at(bounds.origin + side).is_none());
+        assert_eq!(
+            v.read(cx)
+                .edge_at(bounds.origin + point(px(360.), px(156.)))
+                .map(|hit| hit.edge),
+            Some(1)
+        );
+    })
+    .expect("reset frame");
+}

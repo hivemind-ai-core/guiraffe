@@ -9,6 +9,7 @@ mod ink;
 mod interaction;
 mod node;
 mod paint;
+mod routes;
 mod state;
 pub use bus::{FlowAction, FlowOutcome, action_names};
 pub use gesture::FlowGesture;
@@ -23,6 +24,7 @@ use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, Gestu
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, protocol::Source};
 pub use guiraffe_flow_core as core;
 pub use interaction::{Gesture, Interaction};
+pub use routes::EdgeHit;
 use std::collections::BTreeMap;
 use std::{
     cell::{Cell, RefCell},
@@ -176,6 +178,10 @@ pub struct FlowViewport {
     last_query_ids: Vec<core::NodeId>,
     /// What the last paint drew anchors from: see [`FlowViewport::port_anchor`].
     anchors: Rc<Cell<Option<AnchorFrame>>>,
+    committed_routes: core::EdgeRoutes,
+    routed_picking: bool,
+    painted_routes: Rc<RefCell<Option<routes::PaintedRoutes>>>,
+    route_scratch: RefCell<routes::RouteScratch>,
     #[cfg(test)]
     renders: usize,
 }
@@ -318,6 +324,10 @@ impl FlowViewport {
             order_selection: None,
             last_query_ids: Vec::new(),
             anchors: Rc::new(Cell::new(None)),
+            committed_routes: core::EdgeRoutes::default(),
+            routed_picking: false,
+            painted_routes: Rc::new(RefCell::new(None)),
+            route_scratch: RefCell::default(),
             #[cfg(test)]
             renders: 0,
         }
@@ -396,6 +406,39 @@ impl FlowViewport {
     }
     pub fn graph(&self) -> &Graph {
         self.interaction.editor.graph()
+    }
+
+    /// Set or reset selected host routes without changing edge identity or history.
+    /// A successful update enables picking against the geometry the canvas paints.
+    pub fn update_edge_routes(
+        &mut self,
+        changes: &[(core::EdgeId, Option<core::EdgePolyline>)],
+        cx: &mut Context<Self>,
+    ) -> Result<bool, FlowError> {
+        let changed =
+            self.committed_routes
+                .apply(self.interaction.editor.graph(), changes, |_| None)?;
+        if changed {
+            self.routed_picking = true;
+            cx.notify();
+        }
+        Ok(changed)
+    }
+
+    /// Pick the visible edge at a window position using the last painted frame.
+    pub fn edge_at(&self, at: Point<Pixels>) -> Option<EdgeHit> {
+        self.painted_routes
+            .borrow()
+            .as_ref()?
+            .hit(at, &mut self.route_scratch.borrow_mut())
+    }
+
+    fn document_edge_at(&self, at: Point<Pixels>) -> Option<core::EdgeId> {
+        let hit = self.edge_at(at)?;
+        let painted = self.painted_routes.borrow();
+        let shown = painted.as_ref()?.frame.scene.graph().edges.get(&hit.edge)?;
+        let document = self.graph().edges.get(&hit.edge)?;
+        (shown.source == document.source && shown.target == document.target).then_some(hit.edge)
     }
     /// Last paint stage wall times in microseconds: grid, edges, minimap.
     pub fn paint_timings(&self) -> (u128, u128, u128) {
@@ -560,6 +603,8 @@ impl FlowViewport {
         let error = before.error != self.last_error;
         self.camera.set(self.viewport());
         if document {
+            self.committed_routes
+                .retain_matching(self.interaction.editor.graph());
             self.cancel_stale_indexes();
             self.layout_preview = None;
             self.refresh_patch_preview();
@@ -754,8 +799,15 @@ impl FlowViewport {
                 let before = self.stamp();
                 self.focus.focus(window, cx);
                 let m = p.modifiers;
-                self.interaction
-                    .press(at(p.position), m.control || m.platform, m.shift);
+                let edge = self
+                    .routed_picking
+                    .then(|| self.document_edge_at(p.position + self.bounds.get().origin));
+                self.interaction.press_with_edge_hit(
+                    at(p.position),
+                    m.control || m.platform,
+                    m.shift,
+                    edge,
+                );
                 self.publish(before, cx);
             }
             GestureStep::Begin(d) | GestureStep::Update(d) => {
@@ -921,6 +973,12 @@ impl Render for FlowViewport {
             self.visible.edges = std::mem::take(&mut self.meshes.borrow_mut().edge_buffer);
         }
         let display = self.display_scene();
+        let route_frame = routes::RouteFrame {
+            scene: display.clone(),
+            committed: self.committed_routes.clone(),
+            gesture: self.visible_gesture(),
+            grid: self.interaction.grid,
+        };
         if self.first_fit.get() && display.has_deferred_edges() && !window.is_a11y_active() {
             viewport = self.interaction.fitted_viewport(size);
         }
@@ -948,12 +1006,13 @@ impl Render for FlowViewport {
         if overview {
             self.visible.nodes.clear();
             self.visible.edges.clear();
-        } else {
+        } else if !self.routed_picking {
             self.meshes.borrow_mut().refine_edge_candidates(
                 &display,
                 viewport,
                 area,
                 &mut self.visible.edges,
+                None,
             );
         }
         if let Some(Gesture::Move { origins, .. }) = &self.interaction.gesture {
@@ -965,6 +1024,24 @@ impl Render for FlowViewport {
             self.visible.edges.sort_unstable();
             self.visible.edges.dedup();
         }
+        let replacements = if self.routed_picking && !overview {
+            // Markers extend beyond the centerline near short terminal segments.
+            let replacements = route_frame.visible_replacements(
+                area.expand(16.),
+                &mut self.visible.edges,
+                self.route_scratch.get_mut(),
+            );
+            self.meshes.borrow_mut().refine_edge_candidates(
+                &display,
+                viewport,
+                area,
+                &mut self.visible.edges,
+                Some(&replacements),
+            );
+            replacements
+        } else {
+            BTreeMap::new()
+        };
         self.visible
             .nodes
             .retain(|id| self.interaction.editor.graph().nodes.contains_key(id));
@@ -1064,18 +1141,26 @@ impl Render for FlowViewport {
             .edges
             .iter()
             .filter_map(|id| {
-                let edge = self.graph().edges.get(id)?;
+                let edge = if self.routed_picking {
+                    display.graph().edges.get(id)?
+                } else {
+                    self.graph().edges.get(id)?
+                };
                 if edge.label.is_empty() || viewport.zoom < 0.4 {
                     return None;
                 }
-                let path = display.edge_route(*id)?;
-                let source = self.interaction.preview(edge.source.node);
-                let target = self.interaction.preview(edge.target.node);
-                let label = if source.is_some() || target.is_some() {
-                    core::EdgePath::new(self.graph(), edge, source, target)
-                        .map_or(path.label, |p| p.label)
-                } else {
+                let label = if let Some(path) = replacements.get(id) {
                     path.label
+                } else {
+                    let path = display.edge_route(*id)?;
+                    let source = self.interaction.preview(edge.source.node);
+                    let target = self.interaction.preview(edge.target.node);
+                    if source.is_some() || target.is_some() {
+                        core::EdgePath::new(self.graph(), edge, source, target)
+                            .map_or(path.label, |p| p.label)
+                    } else {
+                        path.label
+                    }
                 };
                 let p = viewport.screen(label);
                 Some(
@@ -1130,6 +1215,8 @@ impl Render for FlowViewport {
         };
         let anchors = self.anchors.clone();
         let anchors_owner = cx.entity().downgrade();
+        let painted_routes = self.painted_routes.clone();
+        let minimap = self.options.minimap;
         let mut frame = paint::Frame::new(
             &self.interaction,
             &mut self.visible,
@@ -1140,6 +1227,7 @@ impl Render for FlowViewport {
         )
         .with_grid_style(self.options.grid);
         frame.overview = overview;
+        frame.replacements = replacements;
         let frame = Rc::new(RefCell::new(
             frame.with_scene(display).with_viewport(viewport),
         ));
@@ -1183,6 +1271,14 @@ impl Render for FlowViewport {
                         }
                     },
                     move |b, _, window, cx| {
+                        painted_routes.replace(Some(routes::PaintedRoutes {
+                            frame: route_frame.clone(),
+                            bounds: b,
+                            clip: b.intersect(&window.content_mask().bounds),
+                            viewport,
+                            overview,
+                            minimap,
+                        }));
                         let painted = AnchorFrame {
                             bounds: b,
                             viewport,

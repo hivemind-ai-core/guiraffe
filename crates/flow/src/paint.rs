@@ -168,6 +168,7 @@ impl MeshCache {
         viewport: Viewport,
         area: Rect,
         edges: &mut Vec<EdgeId>,
+        replacements: Option<&BTreeMap<EdgeId, Arc<EdgePath>>>,
     ) {
         if scene.has_deferred_edges() {
             let current = Arc::downgrade(scene);
@@ -178,6 +179,9 @@ impl MeshCache {
             self.deferred.begin_frame();
             let graph = scene.graph();
             edges.retain(|id| {
+                if replacements.is_some_and(|paths| paths.contains_key(id)) {
+                    return true;
+                }
                 let style = graph
                     .edges
                     .get(id)
@@ -536,6 +540,7 @@ fn paint_mesh(
 }
 pub(crate) struct Frame {
     pub overview: bool,
+    pub replacements: BTreeMap<EdgeId, Arc<EdgePath>>,
     scene: Arc<Scene>,
     viewport: Viewport,
     edges: Vec<EdgeId>,
@@ -567,6 +572,7 @@ impl Frame {
     ) -> Self {
         Self {
             overview: false,
+            replacements: BTreeMap::new(),
             scene: i.editor.scene_shared(),
             viewport: i.viewport(),
             edges: std::mem::take(&mut visible.edges),
@@ -678,7 +684,15 @@ impl Frame {
                 (true, Some(t), Some((on, off))) => Some(-t * (on + off) * 4.),
                 _ => None,
             };
-            if from.is_some() || to.is_some() || moving.is_some() {
+            if let Some(route) = self.replacements.get(id) {
+                if let Some(offset) = moving {
+                    if let Some(path) = mesh(route, style, offset).map(EdgeMesh::from_path) {
+                        append_transformed(output, &path, self.viewport, bounds.origin);
+                    }
+                } else if let Some(path) = cache.get(*id, route, style) {
+                    append_transformed(output, &path, self.viewport, bounds.origin);
+                }
+            } else if from.is_some() || to.is_some() || moving.is_some() {
                 let route = if from.is_some() || to.is_some() {
                     EdgePath::new(graph, edge, from, to).ok().map(Arc::new)
                 } else {
@@ -743,7 +757,9 @@ impl Frame {
             }
             let from = self.preview(edge.source.node);
             let to = self.preview(edge.target.node);
-            let route = if from.is_some() || to.is_some() {
+            let route = if let Some(route) = self.replacements.get(id) {
+                Cow::Borrowed(route.as_ref())
+            } else if from.is_some() || to.is_some() {
                 let Ok(route) = EdgePath::new(graph, edge, from, to) else {
                     continue;
                 };
@@ -1293,9 +1309,9 @@ mod tests {
         let mut cache = MeshCache::default();
         let area = Rect::new(0., 0., 800., 600.);
         let mut edges = vec![1];
-        cache.refine_edge_candidates(&first, Viewport::default(), area, &mut edges);
+        cache.refine_edge_candidates(&first, Viewport::default(), area, &mut edges, None);
         let first_route = cache.deferred.entries[&(1, 0)].route.clone();
-        cache.refine_edge_candidates(&second, Viewport::default(), area, &mut edges);
+        cache.refine_edge_candidates(&second, Viewport::default(), area, &mut edges, None);
         assert_ne!(&first_route, &cache.deferred.entries[&(1, 0)].route);
         assert_eq!(Arc::strong_count(&first), 1);
     }

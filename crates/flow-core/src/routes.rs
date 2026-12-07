@@ -1,0 +1,325 @@
+//! Host geometry and its sparse spatial index, independent of document history.
+use crate::{
+    Edge, EdgeId, EdgePath, Endpoint, FlowError, Graph, NodeId, Point, Rect, Side, SpatialIndex,
+};
+use std::{collections::BTreeMap, sync::Arc};
+
+/// Validated world-space samples, ordered from the source port to the target port.
+/// Supply intermediate samples for rounded corners. The first and last points
+/// should coincide with the active port anchors.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EdgePolyline(Arc<EdgePath>);
+
+impl EdgePolyline {
+    pub fn new(mut points: Vec<Point>) -> Result<Self, FlowError> {
+        // Leave headroom for stroke tessellation and viewport projection.
+        let limit = f32::MAX.sqrt() / 16.;
+        if points
+            .iter()
+            .any(|p| p.x.abs() > limit || p.y.abs() > limit || !p.finite())
+        {
+            return Err(FlowError::InvalidGeometry);
+        }
+        points.dedup();
+        if points.len() < 2 {
+            return Err(FlowError::InvalidGeometry);
+        }
+        let length: f32 = points.windows(2).map(|p| p[0].distance(p[1])).sum();
+        if !length.is_finite() || length <= 0. {
+            return Err(FlowError::InvalidGeometry);
+        }
+        let mut remaining = length * 0.5;
+        let mut label = points[0];
+        let mut bounds = Rect::between(label, label);
+        for pair in points.windows(2) {
+            let distance = pair[0].distance(pair[1]);
+            if remaining >= 0. && remaining <= distance && distance > 0. {
+                label = pair[0] + (pair[1] - pair[0]) * (remaining / distance);
+                remaining = -1.;
+            } else if remaining >= 0. {
+                remaining -= distance;
+            }
+            bounds = bounds.union(Rect::between(pair[0], pair[1]));
+        }
+        Ok(Self(Arc::new(EdgePath {
+            points,
+            label,
+            bounds: bounds.expand(2.),
+        })))
+    }
+}
+
+/// A sparse map of host paths and their bounds. Clones share unchanged paths
+/// and index branches. Edges remain owned by the graph.
+#[derive(Clone, Debug, Default)]
+pub struct EdgeRoutes {
+    entries: imbl::OrdMap<EdgeId, BoundRoute>,
+    index: SpatialIndex,
+}
+
+type PortGeometry = (Point, Side);
+
+#[derive(Clone, Debug, PartialEq)]
+struct BoundRoute {
+    source: Endpoint,
+    target: Endpoint,
+    anchors: (PortGeometry, PortGeometry),
+    path: EdgePolyline,
+}
+
+impl BoundRoute {
+    fn anchors(
+        graph: &Graph,
+        edge: &Edge,
+        position: impl Fn(NodeId) -> Option<Point>,
+    ) -> Result<(PortGeometry, PortGeometry), FlowError> {
+        let anchor = |endpoint: &Endpoint| {
+            let (node, handle) = graph.handle(endpoint)?;
+            let rect = Rect {
+                origin: position(node.id).unwrap_or(node.pos),
+                size: node.size,
+            };
+            Ok((handle.position(rect), handle.side))
+        };
+        Ok((anchor(&edge.source)?, anchor(&edge.target)?))
+    }
+
+    fn matches(
+        &self,
+        graph: &Graph,
+        edge: &Edge,
+        position: impl Fn(NodeId) -> Option<Point>,
+    ) -> bool {
+        self.source == edge.source
+            && self.target == edge.target
+            && Self::anchors(graph, edge, position).is_ok_and(|anchors| anchors == self.anchors)
+    }
+}
+
+impl EdgeRoutes {
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Apply a batch atomically. A path replaces the current entry and `None`
+    /// resets it. Repeated IDs take the last value. Unknown Set IDs fail the
+    /// entire batch, while resetting an absent ID is a no-op.
+    pub fn apply(
+        &mut self,
+        graph: &Graph,
+        changes: &[(EdgeId, Option<EdgePolyline>)],
+        position: impl Fn(NodeId) -> Option<Point>,
+    ) -> Result<bool, FlowError> {
+        let mut staged = BTreeMap::new();
+        for (id, path) in changes {
+            let entry = if let Some(path) = path {
+                let edge = graph
+                    .edges
+                    .get(id)
+                    .ok_or_else(|| FlowError::Rejected(format!("No edge with ID {id}")))?;
+                Some(BoundRoute {
+                    source: edge.source.clone(),
+                    target: edge.target.clone(),
+                    anchors: BoundRoute::anchors(graph, edge, &position)?,
+                    path: path.clone(),
+                })
+            } else {
+                None
+            };
+            staged.insert(*id, entry);
+        }
+        let mut bounds = BTreeMap::new();
+        for (id, entry) in staged {
+            if self.entries.get(&id) == entry.as_ref() {
+                continue;
+            }
+            if let Some(entry) = entry {
+                bounds.insert(id, Some(entry.path.0.bounds));
+                self.entries.insert(id, entry);
+            } else {
+                bounds.insert(id, None);
+                self.entries.remove(&id);
+            }
+        }
+        if bounds.is_empty() {
+            return Ok(false);
+        }
+        self.index.update(&bounds);
+        Ok(true)
+    }
+
+    /// Discard routes whose edge or endpoint geometry changed in a document edit.
+    pub fn retain_matching(&mut self, graph: &Graph) {
+        let removed: BTreeMap<_, _> = self
+            .entries
+            .iter()
+            .filter_map(|(id, entry)| {
+                let valid = graph
+                    .edges
+                    .get(id)
+                    .is_some_and(|edge| entry.matches(graph, edge, |_| None));
+                (!valid).then_some((*id, None))
+            })
+            .collect();
+        if !removed.is_empty() {
+            for id in removed.keys() {
+                self.entries.remove(id);
+            }
+            self.index.update(&removed);
+        }
+    }
+
+    /// Borrow the installed path if it belongs to this edge at the shown positions.
+    pub fn path(
+        &self,
+        graph: &Graph,
+        edge: &Edge,
+        position: impl Fn(NodeId) -> Option<Point>,
+    ) -> Option<&Arc<EdgePath>> {
+        let entry = self.entries.get(&edge.id)?;
+        entry
+            .matches(graph, edge, position)
+            .then_some(&entry.path.0)
+    }
+
+    /// Query only installed override bounds. Callers resolve membership and precedence
+    /// against their current scene before using a candidate.
+    pub fn query(&self, area: Rect, output: &mut Vec<EdgeId>) {
+        self.index.query(area, output);
+    }
+}
+
+impl EdgePath {
+    /// Nearest centerline point on the part of this route inside `clip`.
+    pub fn nearest_point(&self, at: Point, clip: Rect) -> Option<(Point, f32)> {
+        if !at.finite() || !clip.valid() {
+            return None;
+        }
+        let max = clip.max();
+        self.points
+            .windows(2)
+            .filter_map(|pair| {
+                let a = pair[0];
+                let b = pair[1];
+                let dx = f64::from(b.x) - f64::from(a.x);
+                let dy = f64::from(b.y) - f64::from(a.y);
+                let mut first: f64 = 0.;
+                let mut last: f64 = 1.;
+                for (origin, delta, min, max) in [
+                    (a.x, dx, clip.origin.x, max.x),
+                    (a.y, dy, clip.origin.y, max.y),
+                ] {
+                    if delta == 0. {
+                        if origin < min || origin > max {
+                            return None;
+                        }
+                        continue;
+                    }
+                    let low = (f64::from(min) - f64::from(origin)) / delta;
+                    let high = (f64::from(max) - f64::from(origin)) / delta;
+                    first = first.max(low.min(high));
+                    last = last.min(low.max(high));
+                }
+                if first > last {
+                    return None;
+                }
+                let length_squared = dx * dx + dy * dy;
+                let fraction = if length_squared == 0. {
+                    0.
+                } else {
+                    let x = f64::from(at.x) - f64::from(a.x);
+                    let y = f64::from(at.y) - f64::from(a.y);
+                    ((x * dx + y * dy) / length_squared).clamp(first, last)
+                };
+                let point = Point::new(
+                    (f64::from(a.x) + dx * fraction) as f32,
+                    (f64::from(a.y) + dy * fraction) as f32,
+                );
+                Some((point, point.distance(at)))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Node;
+
+    #[test]
+    fn overrides_are_atomic_and_reset_spatial_entries() {
+        let graph = Graph::from_parts(
+            [
+                Node::new(1, "", Point::default()),
+                Node::new(2, "", Point::new(500., 0.)),
+            ],
+            [Edge::new(1, 1, 2)],
+        )
+        .expect("graph");
+        let edge = &graph.edges[&1];
+        let path = EdgePolyline::new(vec![
+            Point::new(0., 0.),
+            Point::new(0., 300.),
+            Point::new(500., 300.),
+            Point::new(500., 0.),
+        ])
+        .expect("path");
+        let mut routes = EdgeRoutes::default();
+        assert!(
+            routes
+                .apply(
+                    &graph,
+                    &[(1, Some(path.clone())), (2, Some(path.clone()))],
+                    |_| None
+                )
+                .is_err()
+        );
+        assert!(routes.is_empty());
+        assert!(
+            routes
+                .apply(&graph, &[(1, Some(path.clone()))], |_| None)
+                .expect("set")
+        );
+        let original = routes.path(&graph, edge, |_| None).expect("route").clone();
+        assert_eq!(original.label, Point::new(250., 300.));
+        assert!(
+            !routes
+                .apply(&graph, &[(1, Some(path))], |_| None)
+                .expect("no-op")
+        );
+        assert!(Arc::ptr_eq(
+            &original,
+            routes.path(&graph, edge, |_| None).expect("same route")
+        ));
+        let mut hits = Vec::new();
+        let area = Rect::new(245., 295., 10., 10.);
+        routes.query(area, &mut hits);
+        assert_eq!(hits, [1]);
+        assert!(routes.apply(&graph, &[(1, None)], |_| None).expect("reset"));
+        routes.query(area, &mut hits);
+        assert!(hits.is_empty());
+    }
+
+    #[test]
+    fn rejects_invalid_samples_and_projects_only_onto_visible_segments() {
+        assert!(EdgePolyline::new(vec![Point::default(); 2]).is_err());
+        assert!(EdgePolyline::new(vec![Point::default(), Point::new(f32::NAN, 1.)]).is_err());
+        let path = EdgePolyline::new(vec![
+            Point::new(-2., 2.),
+            Point::new(-2., 2.),
+            Point::new(4., 2.),
+        ])
+        .expect("path");
+        assert_eq!(path.0.points.len(), 2);
+        let clip = Rect::new(0., 0., 3., 3.);
+        assert_eq!(
+            path.0.nearest_point(Point::new(-1., 2.), clip),
+            Some((Point::new(0., 2.), 1.))
+        );
+        assert_eq!(
+            path.0
+                .nearest_point(Point::new(1., 2.), Rect::new(0., 0., 3., 1.)),
+            None
+        );
+    }
+}
