@@ -31,10 +31,12 @@ Zoomed out so far that more than 256 visible cards would each be shorter than
 `FlowOptions::overview_card_height` (16 px by default) on screen, the canvas draws an overview
 of node regions instead of cards and edges. Set it to `0.` to keep cards at any zoom.
 
-Set `Edge::stroke_width` to override the 1.5 px width at zoom 1. The optional
+Set `edge.stroke_width = EdgeStrokeWidth::new(2.0)` to override the 1.5 px width
+at zoom 1. The optional
 `stroke_width` property in a DataUi flow graph takes the same world-space width.
-Finite positive widths above 64 px are clamped. Omitted widths and invalid native
-values use the default. Width scales with zoom and applies to solid and patterned
+Finite positive widths above 64 px are clamped during rendering. Omitted widths
+use the default. The native constructor returns `None` for invalid widths and
+the graph reader rejects nonpositive widths. Width scales with zoom and applies to solid and patterned
 edges, including selected edges and host route previews. Arrowheads and connection
 feedback keep their existing appearance. Picking follows the centerline across
 pattern gaps and widens the target when the stroke exceeds the usual pick radius.

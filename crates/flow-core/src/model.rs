@@ -2,6 +2,7 @@
 use crate::{AxisLock, Point, Rect, StrokeStyle};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU32;
 use std::sync::{Arc, OnceLock};
 
 pub type NodeId = u64;
@@ -441,6 +442,42 @@ impl Endpoint {
         }
     }
 }
+
+/// A finite positive edge stroke width in world units. The optional form occupies
+/// the same space as an `f32`, keeping the default edge compact in dense graphs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EdgeStrokeWidth(NonZeroU32);
+
+impl EdgeStrokeWidth {
+    /// Validate a width. Invalid inputs return `None` and can use the default width.
+    pub fn new(width: f32) -> Option<Self> {
+        if width.is_finite() && width > 0. {
+            NonZeroU32::new(width.to_bits()).map(Self)
+        } else {
+            None
+        }
+    }
+
+    /// The authored width before the renderer applies its upper limit.
+    pub fn get(self) -> f32 {
+        f32::from_bits(self.0.get())
+    }
+}
+
+impl Serialize for EdgeStrokeWidth {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_f32(self.get())
+    }
+}
+
+impl<'de> Deserialize<'de> for EdgeStrokeWidth {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::new(f32::deserialize(deserializer)?).ok_or_else(|| {
+            serde::de::Error::custom("edge stroke width must be finite and positive")
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Edge {
     pub id: EdgeId,
@@ -455,10 +492,9 @@ pub struct Edge {
     /// [`Graph::edge_stroke`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke: Option<StrokeStyle>,
-    /// Stroke width in pixels at zoom 1, up to 64. Missing, nonpositive and
-    /// nonfinite widths use the default of 1.5 px.
+    /// Stroke width in pixels at zoom 1, capped at 64. `None` uses 1.5 px.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stroke_width: Option<f32>,
+    pub stroke_width: Option<EdgeStrokeWidth>,
     /// A theme palette colour; `None` is the theme's dimmed edge colour. A selected edge is
     /// drawn in the accent whatever its colour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -471,9 +507,8 @@ impl Edge {
     /// The validated stroke width in world units.
     pub fn resolved_stroke_width(&self) -> f32 {
         self.stroke_width
-            .filter(|width| width.is_finite() && *width > 0.)
             .map_or(Self::DEFAULT_STROKE_WIDTH, |width| {
-                width.min(Self::MAX_STROKE_WIDTH)
+                width.get().min(Self::MAX_STROKE_WIDTH)
             })
     }
 

@@ -1139,7 +1139,7 @@ mod tests {
                             id,
                             Edge {
                                 edge_type: EdgeType::Straight,
-                                stroke_width: width,
+                                stroke_width: width.and_then(crate::core::EdgeStrokeWidth::new),
                                 stroke: (id == 3).then_some(StrokeStyle::DOTTED),
                                 ..Edge::new(id, from, from + 1)
                             },

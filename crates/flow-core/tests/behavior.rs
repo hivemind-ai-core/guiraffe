@@ -21,6 +21,10 @@ fn serialization_roundtrip() {
 }
 #[test]
 fn edge_width_is_optional_on_the_wire_and_resolves_invalid_inputs() {
+    assert_eq!(
+        std::mem::size_of::<Option<EdgeStrokeWidth>>(),
+        std::mem::size_of::<f32>()
+    );
     let mut edge = Edge::new(1, 1, 2);
     let original = serde_json::to_value(&edge).expect("old edge shape");
     assert!(original.get("stroke_width").is_none());
@@ -38,7 +42,7 @@ fn edge_width_is_optional_on_the_wire_and_resolves_invalid_inputs() {
         (Some(2.), 2.),
         (Some(100.), 64.),
     ] {
-        edge.stroke_width = width;
+        edge.stroke_width = width.and_then(EdgeStrokeWidth::new);
         assert_eq!(edge.resolved_stroke_width(), expected);
     }
     let json = serde_json::to_value(&edge).expect("write width");
@@ -47,6 +51,11 @@ fn edge_width_is_optional_on_the_wire_and_resolves_invalid_inputs() {
         serde_json::from_value::<Edge>(json).expect("read width"),
         edge
     );
+    let mut invalid = serde_json::to_value(&edge).expect("write edge");
+    for width in [0., -1.] {
+        invalid["stroke_width"] = serde_json::json!(width);
+        assert!(serde_json::from_value::<Edge>(invalid.clone()).is_err());
+    }
 }
 
 #[test]
@@ -60,7 +69,7 @@ fn a_wide_edge_is_culled_and_picked_using_its_stroke_without_moving_its_route() 
     let mut scratch = Vec::new();
     assert_eq!(baseline.hit_edge(cursor, 6., &mut scratch), None);
 
-    graph.edges.get_mut(&1).expect("edge").stroke_width = Some(20.);
+    graph.edges.get_mut(&1).expect("edge").stroke_width = EdgeStrokeWidth::new(20.);
     for scene in [Scene::new(graph.clone()), Scene::new_deferred(graph)] {
         let scene = scene.expect("wide scene");
         scene

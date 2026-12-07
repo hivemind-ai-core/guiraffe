@@ -449,7 +449,7 @@ mod tests {
         routes.query(area, &mut ids);
         assert!(ids.is_empty());
 
-        graph.edges.get_mut(&1).expect("edge").stroke_width = Some(20.);
+        graph.edges.get_mut(&1).expect("edge").stroke_width = crate::EdgeStrokeWidth::new(20.);
         routes.retain_matching(&graph);
         routes.query(area, &mut ids);
         assert_eq!(ids, [1]);

@@ -1245,7 +1245,7 @@ fn routed_preview_replaces_pick_geometry_and_clears_on_cancel(cx: &mut TestAppCo
     let (w, v) = open(cx);
     let stale = v.update(cx, |v, cx| {
         let edge = Edge {
-            stroke_width: Some(20.),
+            stroke_width: crate::core::EdgeStrokeWidth::new(20.),
             ..Edge::new(1, 1, 2)
         };
         let committed = gutter_route(v.graph(), &edge, 280.);
