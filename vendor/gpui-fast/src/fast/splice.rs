@@ -1073,6 +1073,7 @@ impl Window {
                 text_style_stack: deferred_draw.text_style_stack.clone(),
                 content_mask: deferred_draw.content_mask,
                 rem_size: deferred_draw.rem_size,
+                inherited: deferred_draw.inherited,
                 priority: deferred_draw.priority,
                 element: None,
                 absolute_offset: deferred_draw.absolute_offset,

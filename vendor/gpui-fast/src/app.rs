@@ -945,6 +945,8 @@ pub struct App {
     // the tokio runtime. As any task attempting to spawn a blocking tokio task,
     // might panic.
     pub(crate) globals_by_type: TypeIdHashMap<Box<dyn Any>>,
+    /// Globals overridden for subtrees (see [`crate::global_scope`]).
+    pub(crate) global_scopes: crate::global_scope::GlobalScopes,
 
     // assets
     pub(crate) loading_assets: FxHashMap<(TypeId, u64), Box<dyn Any>>,
@@ -1042,6 +1044,7 @@ impl App {
                 asset_source,
                 http_client,
                 globals_by_type: Default::default(),
+                global_scopes: Default::default(),
                 entities,
                 new_entity_observers: SubscriberSet::new(),
                 windows: SlotMap::with_key(),
@@ -2546,6 +2549,9 @@ impl App {
     #[track_caller]
     pub fn global<G: Global>(&self) -> &G {
         crate::fast::dependencies::note_global_read(self, TypeId::of::<G>());
+        if let Some(scoped) = self.scoped_global::<G>() {
+            return scoped;
+        }
         self.globals_by_type
             .get(&TypeId::of::<G>())
             .map(|any_state| any_state.downcast_ref::<G>().unwrap())
@@ -2555,6 +2561,9 @@ impl App {
     /// Access the global of the given type if a value has been assigned.
     pub fn try_global<G: Global>(&self) -> Option<&G> {
         crate::fast::dependencies::note_global_read(self, TypeId::of::<G>());
+        if let Some(scoped) = self.scoped_global::<G>() {
+            return Some(scoped);
+        }
         self.globals_by_type
             .get(&TypeId::of::<G>())
             .map(|any_state| any_state.downcast_ref::<G>().unwrap())
