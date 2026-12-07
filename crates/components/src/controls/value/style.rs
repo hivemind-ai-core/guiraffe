@@ -137,9 +137,12 @@ pub enum ValueThumb {
 pub struct ValueAppearance {
     pub value_arc: ValueArc,
     pub caption: ValueCaption,
-    /// Show the formatted value as text (below a knob, after a slider). `false` hides it
-    /// for good; [`ValueStyle::compact`] instead hides it but shows it while dragging and
-    /// in a tooltip. A field always shows its value.
+    /// Show the formatted value as text (below a knob, after a slider). `false` hides
+    /// every built-in value text, for a host that shows the value in a cell of its own:
+    /// the readout, and with [`ValueStyle::compact`] also the value floating above while
+    /// dragging and the value tooltip. The accessible value is unchanged, so assistive
+    /// technology still reads it. ([`ValueStyle::compact`] alone hides the readout but
+    /// shows the value while dragging and in a tooltip.) A field always shows its value.
     pub readout: bool,
     /// Modulation ring (knob) or lane (slider) stroke width, and the range's stroke.
     /// Rings and lanes are hit-tested where they paint.

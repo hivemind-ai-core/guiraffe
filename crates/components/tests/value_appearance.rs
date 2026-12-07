@@ -86,14 +86,77 @@ fn only_an_interactive_arc_rerenders_on_hover(cx: &mut TestAppContext) {
             ..ValueAppearance::DEFAULT
         });
         let (c, vcx) = mount(cx, &format!("a/knob-{expected}"), style, Vec::new());
+        let always = policy == ValueArc::Always;
+        let shown = |vcx: &mut VisualTestContext| vcx.update(|_, cx| c.read(cx).value_arc_shown());
         let n = notifications(vcx, &c);
+        assert_eq!(shown(vcx), always, "{policy:?} at rest");
         let at = centre(vcx, &c);
         vcx.simulate_mouse_move(at, None, Modifiers::default());
         vcx.run_until_parked();
         assert!(vcx.update(|_, cx| c.read(cx).hovered()));
+        assert!(shown(vcx), "{policy:?} hovered");
         vcx.simulate_mouse_move(point(px(500.), px(500.)), None, Modifiers::default());
         vcx.run_until_parked();
+        assert_eq!(shown(vcx), always, "{policy:?} after leaving");
         assert_eq!(n.get(), expected, "{policy:?}");
+    }
+}
+
+#[gpui_kit::test]
+fn an_interactive_arc_stays_through_a_drag_released_outside(cx: &mut TestAppContext) {
+    let style = knob(ValueAppearance {
+        value_arc: ValueArc::Interactive,
+        ..ValueAppearance::DEFAULT
+    });
+    let (c, vcx) = mount(cx, "a/drag", style, Vec::new());
+    let shown = |vcx: &mut VisualTestContext| vcx.update(|_, cx| c.read(cx).value_arc_shown());
+    let none = Modifiers::default();
+    let at = centre(vcx, &c);
+    vcx.simulate_mouse_move(at, None, none);
+    vcx.simulate_mouse_down(at, MouseButton::Left, none);
+    vcx.run_until_parked();
+    let outside = point(px(500.), px(500.));
+    vcx.simulate_mouse_move(outside, MouseButton::Left, none);
+    vcx.run_until_parked();
+    assert!(vcx.update(|_, cx| c.read(cx).dragging()));
+    assert!(
+        !vcx.update(|_, cx| c.read(cx).hovered()),
+        "the pointer left"
+    );
+    assert!(shown(vcx), "shown while dragging outside");
+    vcx.simulate_mouse_up(outside, MouseButton::Left, none);
+    vcx.run_until_parked();
+    assert!(!vcx.update(|_, cx| c.read(cx).dragging()));
+    assert!(!shown(vcx), "hidden after the release outside");
+}
+
+#[gpui_kit::test]
+fn no_readout_hides_a_compact_drag_readout(cx: &mut TestAppContext) {
+    for readout in [true, false] {
+        let style = ValueStyle {
+            compact: true,
+            ..knob(ValueAppearance {
+                readout,
+                ..ValueAppearance::DEFAULT
+            })
+        };
+        let (c, vcx) = mount(cx, &format!("a/compact-{readout}"), style, Vec::new());
+        let none = Modifiers::default();
+        let at = centre(vcx, &c);
+        vcx.simulate_mouse_down(at, MouseButton::Left, none);
+        vcx.run_until_parked();
+        vcx.simulate_mouse_move(point(at.x, at.y - px(20.)), MouseButton::Left, none);
+        vcx.run_until_parked();
+        assert!(vcx.update(|_, cx| c.read(cx).dragging()));
+        let floating = vcx.update(|window, cx| {
+            window.render_frame(cx);
+            window
+                .try_find(gpui_kit::SharedString::from("knob-drag-readout"))
+                .is_some()
+        });
+        assert_eq!(floating, readout, "readout: {readout}");
+        vcx.simulate_mouse_up(point(at.x, at.y - px(20.)), MouseButton::Left, none);
+        vcx.run_until_parked();
     }
 }
 

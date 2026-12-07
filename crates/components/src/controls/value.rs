@@ -587,6 +587,17 @@ impl ValueControl {
             }
         }
     }
+    /// Whether the value arc (a slider's fill) paints now, under
+    /// [`ValueAppearance::value_arc`]: always, or with an interactive policy while hovered,
+    /// dragging, in typed entry or an arc depth drag, or while modulation shows.
+    pub fn value_arc_shown(&self) -> bool {
+        let show_mod = self.style.show_mod_arcs;
+        self.style.appearance.shows_value(
+            self.pointer_over,
+            self.drag.is_some() || self.editing || self.mod_drag.is_some(),
+            show_mod && (self.modulation.is_some() || self.arcs.is_some()),
+        )
+    }
     /// The arc under the pointer, if any.
     pub fn hovered_arc(&self) -> Option<usize> {
         self.hovered
@@ -1135,11 +1146,7 @@ impl Render for ValueControl {
         let live = self.live.as_ref().map(|l| l.view.clone());
         let marker_diameter = self.style.diameter();
         let appearance = self.style.appearance;
-        let show_value = appearance.shows_value(
-            self.pointer_over,
-            dragging || editing.is_some() || self.mod_drag.is_some(),
-            modulation.is_some() || rings.is_some(),
-        );
+        let show_value = self.value_arc_shown();
         let arc_tip = self
             .hovered
             .and_then(|i| self.arcs.as_ref()?.get(i)?.tooltip.clone());
@@ -1232,7 +1239,7 @@ impl Render for ValueControl {
                     value_key(&keys, e, window, cx);
                 })
             })
-            .when(compact && editing.is_none(), |el| {
+            .when(compact && appearance.readout && editing.is_none(), |el| {
                 let tip = text.clone();
                 el.tooltip(move |window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
@@ -1248,15 +1255,18 @@ impl Render for ValueControl {
         if let Some(entry) = editing {
             return el.child(entry_box(&entry, &this, false)).into_any_element();
         }
-        let el = el
-            .gestures(&self.gestures)
-            .map(|el| match (compact, dragging) {
-                // Compact: the value floats above while dragging, without layout.
-                (true, true) => el.relative().child(floating("knob-drag-readout", text, cx)),
-                (true, false) => el,
-                (false, _) if appearance.readout => el.child(text),
-                (false, _) => el,
-            });
+        let el =
+            el.gestures(&self.gestures)
+                .map(|el| match (appearance.readout, compact, dragging) {
+                    // No built-in value text at all: the host shows its own.
+                    (false, _, _) => el,
+                    // Compact: the value floats above while dragging, without layout.
+                    (true, true, true) => {
+                        el.relative().child(floating("knob-drag-readout", text, cx))
+                    }
+                    (true, true, false) => el,
+                    (true, false, _) => el.child(text),
+                });
         self.with_menu(el, this)
     }
 }
