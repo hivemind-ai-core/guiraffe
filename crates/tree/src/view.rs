@@ -117,8 +117,9 @@ pub enum TreeEvent {
         node: NodeId,
     },
     /// The pointer moved onto another row (`Some`), or off the rows (`None`). Emitted once
-    /// per change, on pointer moves and on scrolls under a still pointer; a sticky header
-    /// reports the row it stands for. The cursor and selection do not follow it, and the
+    /// per change: on pointer moves, and whenever rows move under a still pointer (any
+    /// scroll, expand or collapse, a filter, new data, removal of the hovered row); a sticky
+    /// header reports the row it stands for. The cursor and selection do not follow it, and the
     /// tree does not repaint for it, so a host can preview (audition) the row after a rest
     /// at no cost when it does not listen. TreeList only.
     RowHovered(Option<NodeId>),
@@ -289,6 +290,9 @@ pub struct TreeView<const PROPERTIES: bool> {
     origin: Rc<Cell<gpui_kit::Point<gpui_kit::Pixels>>>,
     /// The row under the pointer, as last reported by [`TreeEvent::RowHovered`].
     hovered: Option<NodeId>,
+    /// The pointer's window y while it is over the tree, so rows that move under a still
+    /// pointer (scrolling, expanding, filtering, new data) are re-hit-tested after layout.
+    pointer: Rc<Cell<Option<gpui_kit::Pixels>>>,
     /// The sticky header painted last: its row and its top in the viewport.
     sticky: Option<(NodeId, f64)>,
 }
@@ -429,13 +433,16 @@ impl<const P: bool> TreeView<P> {
             external_filter: None,
             origin: Rc::default(),
             hovered: None,
+            pointer: Rc::default(),
             sticky: None,
         }
     }
 
     /// The row under the pointer, as last reported by [`TreeEvent::RowHovered`].
+    /// A row removed since then is not reported.
     pub fn hovered(&self) -> Option<NodeId> {
         self.hovered
+            .filter(|&id| self.model.row_index(id).is_some())
     }
 
     /// The row at `y` pixels below the top of the viewport: a sticky header over it wins.
@@ -455,10 +462,14 @@ impl<const P: bool> TreeView<P> {
         self.model.row(self.model_rank(rank)?).map(|row| row.id)
     }
 
-    /// Report the row under a pointer at window `y` (`None`: the pointer left), if it changed.
-    /// Never notifies: hovering repaints nothing.
-    fn hover_at(&mut self, y: Option<gpui_kit::Pixels>, cx: &mut Context<Self>) {
-        let node = y.and_then(|y| self.row_at(f64::from(f32::from(y - self.origin.get().y))));
+    /// Report the row under the last known pointer (`None`: it left), if it changed. Called
+    /// on pointer moves and at the end of every render, after scroll, sticky header and rows
+    /// are current. Never notifies: hovering repaints nothing.
+    fn refresh_hover(&mut self, cx: &mut Context<Self>) {
+        let node = self
+            .pointer
+            .get()
+            .and_then(|y| self.row_at(f64::from(f32::from(y - self.origin.get().y))));
         if node != self.hovered {
             self.hovered = node;
             cx.emit(TreeEvent::RowHovered(node));
@@ -2003,15 +2014,6 @@ impl<const P: bool> Render for TreeView<P> {
         let dimmed = surfaces.dimmed.to_hsla();
         // Half the border over the body: distinct from alternate rows in both schemes.
         let group = surfaces.border.alpha(0.5).over(surfaces.body).to_hsla();
-        let needle = self
-            .filter
-            .as_ref()
-            .map(|filter| filter.query.as_str())
-            .filter(|query| !query.is_empty());
-        let mark = gpui_kit::HighlightStyle {
-            background_color: Some(surfaces.mark.to_hsla()),
-            ..Default::default()
-        };
         let sticky = self
             .row_style
             .sticky_headers
@@ -2038,6 +2040,21 @@ impl<const P: bool> Render for TreeView<P> {
             })
             .flatten();
         self.sticky = sticky.map(|(id, _, top)| (id, top));
+        // Rows, scroll and the sticky header are current now: whatever moved them (a scroll,
+        // expand or collapse, a filter, new data, a removal), the row under a still pointer
+        // is re-hit-tested here, once per render, and reported only if it changed.
+        if !P {
+            self.refresh_hover(cx);
+        }
+        let needle = self
+            .filter
+            .as_ref()
+            .map(|filter| filter.query.as_str())
+            .filter(|query| !query.is_empty());
+        let mark = gpui_kit::HighlightStyle {
+            background_color: Some(surfaces.mark.to_hsla()),
+            ..Default::default()
+        };
         let hover_background = colours.hover.background.to_hsla();
         let selection_background = colours.selected.background.to_hsla();
         let range_start = range.start;
@@ -2306,16 +2323,18 @@ impl<const P: bool> Render for TreeView<P> {
                 // Hover reports: a read-only hit-test, updating only when the row changes.
                 if !P {
                     let tree = view.read(cx);
+                    tree.pointer.set(Some(event.position.y));
                     let y = event.position.y - tree.origin.get().y;
                     if tree.row_at(f64::from(f32::from(y))) != tree.hovered {
-                        view.update(cx, |this, cx| this.hover_at(Some(event.position.y), cx));
+                        view.update(cx, |this, cx| this.refresh_hover(cx));
                     }
                 }
             })
             .when(!P, |tree| {
                 tree.on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                     if !*hovered {
-                        this.hover_at(None, cx);
+                        this.pointer.set(None);
+                        this.refresh_hover(cx);
                     }
                 }))
             })
@@ -2343,9 +2362,10 @@ impl<const P: bool> Render for TreeView<P> {
                 this.scroll -= f64::from(f32::from(event.delta.pixel_delta(px(24.)).y));
                 this.clamp_scroll();
                 if this.scroll != before {
-                    // The rows moved under a still pointer.
+                    // The rows move under a still pointer: the render re-hit-tests them
+                    // against the new sticky header.
                     if !P {
-                        this.hover_at(Some(event.position.y), cx);
+                        this.pointer.set(Some(event.position.y));
                     }
                     cx.notify();
                 }
@@ -2867,15 +2887,25 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
-    fn row_hover_reports_changes_only_and_follows_scrolling(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestWindowExt;
+    type Hovers = Rc<RefCell<Vec<Option<NodeId>>>>;
+
+    /// A 500-row TreeList (root 0, children 1..500, expanded) in a 300-wide panel, with its
+    /// RowHovered reports and notification count.
+    fn hover_fixture(
+        cx: &mut TestAppContext,
+        sticky: bool,
+    ) -> (
+        Entity<TreeList>,
+        &mut gpui_kit::VisualTestContext,
+        Hovers,
+        Rc<Cell<usize>>,
+    ) {
         cx.update(|cx| {
             gpui_kit::base::init(cx);
             gpui_kit::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
-        let hovers = Rc::new(RefCell::new(Vec::new()));
+        let hovers: Hovers = Rc::default();
         let notified = Rc::new(Cell::new(0));
         let view = cx.new(|cx| {
             let count = notified.clone();
@@ -2888,7 +2918,11 @@ mod tests {
                     Value::Bool(false),
                 )),
                 cx,
-            );
+            )
+            .row_style(RowStyle {
+                sticky_headers: sticky,
+                ..RowStyle::default()
+            });
             list.set_expanded(0, true, cx);
             list
         });
@@ -2904,18 +2938,44 @@ mod tests {
             gpui_kit::base::Root::new(panel, window, cx)
         });
         window.run_until_parked();
-        let row = |window: &mut gpui_kit::VisualTestContext, id: usize| {
-            window.update(|window, _| window.find(("tree-row", id)).bounds())
-        };
-        let third = row(window, 3);
+        (view, window, hovers, notified)
+    }
+
+    fn row_bounds(
+        window: &mut gpui_kit::VisualTestContext,
+        id: usize,
+    ) -> gpui_kit::Bounds<gpui_kit::Pixels> {
+        use gpui_kit::test::TestWindowExt;
+        window.update(|window, _| window.find(("tree-row", id)).bounds())
+    }
+
+    fn wheel(
+        window: &mut gpui_kit::VisualTestContext,
+        at: gpui_kit::Point<gpui_kit::Pixels>,
+        rows: f32,
+    ) {
+        window.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-(ROW as f32) * rows))),
+            modifiers: Modifiers::default(),
+            touch_phase: TouchPhase::Moved,
+            source: ScrollSource::Pointer,
+        });
+        window.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn row_hover_reports_changes_only_and_follows_scrolling(cx: &mut TestAppContext) {
+        use gpui_kit::test::TestWindowExt;
+        let (view, window, hovers, _) = hover_fixture(cx, false);
+        let third = row_bounds(window, 3);
         let at = point(third.left() + px(150.), third.center().y);
         window.simulate_mouse_move(at, None, Modifiers::default());
         window.run_until_parked();
         assert_eq!(*hovers.borrow(), [Some(3)]);
         // Within the same row: nothing new.
         window.simulate_mouse_move(at + point(px(10.), px(4.)), None, Modifiers::default());
-        // The next row.
-        let fourth = row(window, 4).center();
+        let fourth = row_bounds(window, 4).center();
         window.simulate_mouse_move(point(at.x, fourth.y), None, Modifiers::default());
         window.run_until_parked();
         assert_eq!(*hovers.borrow(), [Some(3), Some(4)]);
@@ -2925,51 +2985,115 @@ mod tests {
         assert_eq!((cursor, selected, hovered), (None, false, Some(4)));
         window.simulate_mouse_move(at, None, Modifiers::default());
         window.run_until_parked();
-        assert_eq!(hovers.borrow().last(), Some(&Some(3)));
-        // Crossing rows repaints the row hover backgrounds (GPUI notifies on a hover-style
-        // change, as before). The report itself adds nothing: moving within a row changes
-        // no style, so it must neither notify nor report.
-        let (before, reports) = (notified.get(), hovers.borrow().len());
-        for dy in [2., 4., 6.] {
-            window.simulate_mouse_move(at + point(px(20.), px(dy)), None, Modifiers::default());
-        }
-        window.run_until_parked();
-        assert_eq!(
-            notified.get(),
-            before,
-            "the hover report never repaints the tree"
-        );
-        assert_eq!(hovers.borrow().len(), reports);
 
         // Scrolling 100 rows under a still pointer reports the row now under it, one the
         // first frame never drew (the rows are virtualised).
         assert!(window.update(|window, _| window.try_find(("tree-row", 103usize)).is_none()));
-        window.simulate_event(ScrollEvent {
-            position: at,
-            delta: ScrollDelta::Pixels(point(px(0.), px(-(ROW as f32) * 100.))),
-            modifiers: Modifiers::default(),
-            touch_phase: TouchPhase::Moved,
-            source: ScrollSource::Pointer,
-        });
-        window.run_until_parked();
+        wheel(window, at, 100.);
         assert_eq!(hovers.borrow().last(), Some(&Some(103)));
-        let drawn = row(window, 103);
         assert!(
-            drawn.contains(&at),
-            "the reported row is the one drawn under the pointer"
+            row_bounds(window, 103).contains(&at),
+            "the row drawn under the pointer"
         );
 
         // Leaving the tree (to its right, in the window) reports `None`, once.
-        let below = point(at.x + px(250.), at.y);
-        window.simulate_mouse_move(below, None, Modifiers::default());
+        let outside = point(at.x + px(250.), at.y);
+        window.simulate_mouse_move(outside, None, Modifiers::default());
         window.run_until_parked();
-        window.simulate_mouse_move(below + point(px(5.), px(0.)), None, Modifiers::default());
+        window.simulate_mouse_move(outside + point(px(5.), px(0.)), None, Modifiers::default());
         window.run_until_parked();
         assert_eq!(hovers.borrow().last(), Some(&None));
+        assert_eq!(hovers.borrow().iter().filter(|n| n.is_none()).count(), 1);
+    }
+
+    /// GPUI merges notifications within an update and notifies the tree for its rows' hover
+    /// backgrounds anyway, so the hover path is checked directly: moving the known pointer
+    /// across rows and re-hit-testing reports each new row and notifies nothing.
+    #[gpui_kit::test]
+    fn the_hover_report_crosses_rows_without_notifying(cx: &mut TestAppContext) {
+        let (view, window, hovers, notified) = hover_fixture(cx, false);
+        let ys: Vec<_> = (2..7).map(|id| row_bounds(window, id).center().y).collect();
+        let before = notified.get();
+        for y in ys {
+            view.update(window, |tree, cx| {
+                tree.pointer.set(Some(y));
+                tree.refresh_hover(cx);
+            });
+        }
+        window.run_until_parked();
         assert_eq!(
-            hovers.borrow().iter().filter(|node| node.is_none()).count(),
-            1
+            *hovers.borrow(),
+            [Some(2), Some(3), Some(4), Some(5), Some(6)]
         );
+        assert_eq!(notified.get(), before, "the hover path never notifies");
+    }
+
+    #[gpui_kit::test]
+    fn a_sticky_header_under_a_still_pointer_is_reported_after_a_scroll(cx: &mut TestAppContext) {
+        let (view, window, hovers, _) = hover_fixture(cx, true);
+        // The pointer rests on row 2; scrolling 50 rows brings the sticky header (the root,
+        // id 0) over the top of the viewport, and a still pointer there reports the header.
+        let top = row_bounds(window, 0);
+        let at = point(top.left() + px(150.), top.top() + px(4.));
+        let second = point(at.x, row_bounds(window, 2).center().y);
+        window.simulate_mouse_move(second, None, Modifiers::default());
+        window.run_until_parked();
+        assert_eq!(hovers.borrow().last(), Some(&Some(2)));
+        window.simulate_mouse_move(at, None, Modifiers::default());
+        window.run_until_parked();
+        assert_eq!(hovers.borrow().last(), Some(&Some(0)));
+        wheel(window, at, 50.);
+        assert_eq!(
+            view.read_with(window, |view, _| view.hovered()),
+            Some(0),
+            "the header painted after the scroll, not the row beneath it"
+        );
+        assert_eq!(hovers.borrow().last(), Some(&Some(0)));
+        // Under the header: the row below it, in the new scroll position.
+        let below = point(at.x, at.y + px(ROW as f32));
+        window.simulate_mouse_move(below, None, Modifiers::default());
+        window.run_until_parked();
+        assert_eq!(hovers.borrow().last(), Some(&Some(51)));
+        wheel(window, below, 10.);
+        assert_eq!(hovers.borrow().last(), Some(&Some(61)));
+    }
+
+    #[gpui_kit::test]
+    fn collapse_expand_and_removal_under_a_still_pointer_are_reported(cx: &mut TestAppContext) {
+        let (view, window, hovers, _) = hover_fixture(cx, false);
+        let third = row_bounds(window, 3);
+        let at = point(third.left() + px(150.), third.center().y);
+        window.simulate_mouse_move(at, None, Modifiers::default());
+        window.run_until_parked();
+        assert_eq!(*hovers.borrow(), [Some(3)]);
+        // Collapsing leaves only the root: no row under the pointer.
+        view.update(window, |tree, cx| tree.set_expanded(0, false, cx));
+        window.run_until_parked();
+        assert_eq!(hovers.borrow().last(), Some(&None));
+        view.update(window, |tree, cx| tree.set_expanded(0, true, cx));
+        window.run_until_parked();
+        assert_eq!(hovers.borrow().last(), Some(&Some(3)));
+        // The hovered row is deleted: its id is never reported again, and the row that
+        // takes its place is.
+        view.update(window, |tree, cx| {
+            tree.forget_removed([3]);
+            let children = (1..500).filter(|&id| id != 3).collect();
+            tree.replace_source(
+                Rc::new(Data(children, Value::Bool(false), Value::Bool(false))),
+                cx,
+            );
+            assert_ne!(tree.hovered(), Some(3));
+        });
+        window.run_until_parked();
+        assert_eq!(hovers.borrow().last(), Some(&Some(4)));
+        assert_eq!(view.read_with(window, |view, _| view.hovered()), Some(4));
+        // A programmatic (or keyboard) scroll under a still pointer is followed too.
+        view.update(window, |tree, cx| {
+            tree.scroll += ROW * 20.;
+            cx.notify();
+        });
+        window.run_until_parked();
+        assert_eq!(hovers.borrow().last(), Some(&Some(24)));
     }
 
     #[gpui_kit::test]
