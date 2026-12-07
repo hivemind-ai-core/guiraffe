@@ -211,6 +211,7 @@ pub struct ValueBuilder {
     reset: Option<f64>,
     label: SharedString,
     disabled: bool,
+    tab_stop: bool,
     path: Option<SharedString>,
     name: Option<SharedString>,
     style: ValueStyle,
@@ -229,6 +230,7 @@ impl Default for ValueBuilder {
             reset: None,
             label: SharedString::default(),
             disabled: false,
+            tab_stop: false,
             path: None,
             name: None,
             style: ValueStyle::KNOB,
@@ -273,6 +275,11 @@ impl ValueBuilder {
     }
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+    /// Include the enabled control in the window's Tab order. Defaults to false.
+    pub fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.tab_stop = tab_stop;
         self
     }
     /// Register on the window's action bus under this inspect path.
@@ -364,7 +371,8 @@ impl ValueBuilder {
                     disabled: self.disabled,
                     preview: None,
                     drag: None,
-                    focus: cx.focus_handle(),
+                    focus: cx.focus_handle().tab_stop(self.tab_stop && !self.disabled),
+                    tab_stop: self.tab_stop,
                     style: self.style,
                     modulation: self.modulation,
                     arcs: (!self.arcs.is_empty()).then(|| Rc::from(self.arcs)),
@@ -401,6 +409,7 @@ pub struct ValueControl {
     preview: Option<f64>,
     drag: Option<Drag>,
     focus: FocusHandle,
+    tab_stop: bool,
     style: ValueStyle,
     modulation: Option<(f64, f64)>,
     arcs: Option<Rc<[ModArc]>>,
@@ -658,6 +667,9 @@ impl ValueControl {
     pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
         if disabled != self.disabled {
             self.disabled = disabled;
+            if self.tab_stop {
+                self.focus = self.focus.clone().tab_stop(!disabled);
+            }
             cx.notify();
         }
     }
