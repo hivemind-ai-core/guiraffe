@@ -4483,7 +4483,7 @@ impl Window {
                 if let Some(mut element) = element {
                     let recording =
                         crate::fast::retained::begin_deferred_prepaint(self, deferred_draw_ix, cx);
-                    let entered = crate::inherited::enter(inherited);
+                    let _entered = crate::inherited::Entered::new(inherited);
                     let ((), accessed_entities) = cx.detect_accessed_entities(|cx| {
                         self.with_rendered_view(current_view, |window| {
                             window.with_rem_size(Some(rem_size), |window| {
@@ -4493,7 +4493,6 @@ impl Window {
                             });
                         });
                     });
-                    crate::inherited::leave(entered);
                     crate::fast::retained::finish_deferred(self, recording, cx);
                     self.next_frame.deferred_draws[deferred_draw_ix].accessed_entities =
                         accessed_entities;
@@ -4542,7 +4541,7 @@ impl Window {
             if let Some(element) = deferred_draw.element.as_mut() {
                 let enclosing = &deferred_draw.enclosing_retained;
                 let recording = crate::fast::retained::begin_deferred_paint(self, enclosing, cx);
-                let entered = crate::inherited::enter(deferred_draw.inherited);
+                let entered = crate::inherited::Entered::new(deferred_draw.inherited);
                 let ((), accessed_entities) = cx.detect_accessed_entities(|cx| {
                     self.with_rendered_view(deferred_draw.current_view, |window| {
                         window.with_content_mask(content_mask, |window| {
@@ -4552,7 +4551,7 @@ impl Window {
                         })
                     })
                 });
-                crate::inherited::leave(entered);
+                drop(entered);
                 crate::fast::retained::finish_deferred(self, recording, cx);
                 deferred_draw.accessed_entities.extend(accessed_entities);
             } else {
@@ -5153,6 +5152,33 @@ impl Window {
             accessed_entities: FxHashSet::default(),
             enclosing_retained: crate::fast::retained::enclosing_retained(self),
         });
+    }
+
+    /// Calls `f` with every embedder inherited word (see [`crate::InheritedState`])
+    /// the drawn frame keeps: the words its retained views were laid out in,
+    /// will be built again in, and its deferred draws and kept layer layouts
+    /// carry. State an embedder hands out under those words may still be put
+    /// back for a view built on its own; anything else can be freed. Added for
+    /// GUIraffe (scoped themes, #268). Call it between frames.
+    pub fn retained_inherited_states(&self, mut f: impl FnMut(u64)) {
+        for record in &self.rendered_frame.retained.records {
+            if let Some(layout) = &record.layout {
+                f(layout.inherited);
+            }
+            if let Some(rebuild) = &record.rebuild {
+                f(rebuild.inherited());
+            }
+        }
+        for deferred in &self.rendered_frame.deferred_draws {
+            f(deferred.inherited);
+        }
+        for layer in self.fast_layers.layers.values() {
+            if let Some(record) = &layer.record {
+                for kept in record.view_layouts.values() {
+                    f(kept.layout.inherited);
+                }
+            }
+        }
     }
 
     /// Creates a new painting layer for the specified bounds. A "layer" is a batch

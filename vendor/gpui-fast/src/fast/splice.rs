@@ -96,6 +96,11 @@ pub(crate) fn inherited_at(layout: Option<&RetainedLayout>) -> u64 {
 }
 
 impl Rebuild {
+    /// The embedder's inherited state it was laid out in.
+    pub(crate) fn inherited(&self) -> u64 {
+        self.inherited
+    }
+
     /// Whether building the view again from here would build it as this
     /// does: drawn under the same layout key, offset, rem size, input and
     /// inherited state. The text style is checked by the caller.
