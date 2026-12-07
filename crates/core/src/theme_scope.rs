@@ -24,7 +24,7 @@
 
 use std::{
     cell::{Cell, RefCell},
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     rc::Rc,
 };
 
@@ -272,17 +272,12 @@ struct Key {
     generation: u64,
 }
 
-struct Entry {
-    id: GlobalScopeId,
-    /// Resolved, entered or put back since the last sweep.
-    touched: bool,
-}
-
 /// The app's resolved scopes. Nothing is evicted while a frame draws: a sweep between frames
-/// frees only scopes that no drawn view can be put back in (see [`sweep`]) and that were not
-/// used since the previous sweep, so a scope in use is never freed, whatever the count.
+/// frees only scopes that no drawn view can be put back in (see [`sweep`]), so a scope in use
+/// is never freed, whatever the count. A freed scope nothing refers to is resolved again, with
+/// the same palette, the next time its parent draws it.
 struct Registry {
-    by_key: HashMap<Key, Entry>,
+    by_key: HashMap<Key, GlobalScopeId>,
     keys: HashMap<GlobalScopeId, Key>,
     sweep_at: usize,
     sweep_pending: bool,
@@ -307,24 +302,6 @@ struct Scopes {
 }
 
 impl Global for Scopes {}
-
-thread_local! {
-    /// Scopes put back for a view built again on its own since the last resolve: they count
-    /// as touched.
-    static RESTORED: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
-}
-
-/// Notes that `scope` was put back for a view built on its own (see [`RESTORED`]).
-pub(crate) fn note_restored(scope: Option<GlobalScopeId>) {
-    if let Some(scope) = scope {
-        RESTORED.with(|r| {
-            let mut r = r.borrow_mut();
-            if !r.contains(&scope.to_raw()) {
-                r.push(scope.to_raw());
-            }
-        });
-    }
-}
 
 /// Installs the app's scope registry. Called by [`crate::init`], so the first scope drawn
 /// does not set a global in the middle of a frame (which would rebuild the views around it).
@@ -375,9 +352,8 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
         generation: scopes.generation.get(),
     };
     let mut registry = scopes.registry.borrow_mut();
-    if let Some(entry) = registry.by_key.get_mut(&key) {
-        entry.touched = true;
-        return entry.id;
+    if let Some(id) = registry.by_key.get(&key) {
+        return *id;
     }
 
     let theme = patch.resolve(GuiraffeTheme::global(cx));
@@ -405,7 +381,7 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
         })
         .with(theme);
     let id = cx.insert_global_scope(scope);
-    registry.by_key.insert(key, Entry { id, touched: true });
+    registry.by_key.insert(key, id);
     registry.keys.insert(id, key);
     if registry.by_key.len() >= registry.sweep_at && !registry.sweep_pending {
         registry.sweep_pending = true;
@@ -414,13 +390,14 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
     id
 }
 
-/// Frees the scopes no window can put back and nothing used since the last sweep. Runs
-/// between frames ([`App::defer`]).
+/// Frees the scopes no window can put back. Runs between frames ([`App::defer`]), after the
+/// draw that resolved them has made its frame the drawn one, so every view laid out in a scope
+/// is in a frame [`gpui_kit::Window::retained_inherited_states`] walks.
 fn sweep(cx: &mut App) {
     let Some(scopes) = cx.try_global::<Scopes>().cloned() else {
         return;
     };
-    let mut live = std::collections::HashSet::new();
+    let mut live = HashSet::new();
     for window in cx.windows() {
         let _ = window.update(cx, |_, window, _| {
             window.retained_inherited_states(|word| {
@@ -429,22 +406,11 @@ fn sweep(cx: &mut App) {
         });
     }
     let mut registry = scopes.registry.borrow_mut();
-    RESTORED.with(|r| {
-        for raw in r.borrow_mut().drain(..) {
-            let id = GlobalScopeId::from_raw(raw);
-            if let Some(key) = id.and_then(|id| registry.keys.get(&id).copied())
-                && let Some(entry) = registry.by_key.get_mut(&key)
-            {
-                entry.touched = true;
-            }
-        }
-    });
     let mut freed = Vec::new();
-    registry.by_key.retain(|_, entry| {
-        let keep = entry.touched || live.contains(&Some(entry.id));
-        entry.touched = false;
+    registry.by_key.retain(|_, id| {
+        let keep = live.contains(&Some(*id));
         if !keep {
-            freed.push(entry.id);
+            freed.push(*id);
         }
         keep
     });

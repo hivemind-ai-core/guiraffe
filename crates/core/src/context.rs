@@ -118,7 +118,6 @@ impl gpui_kit::InheritedState for Carried {
     fn enter(&self, state: u64) {
         STACK.with(|s| s.borrow_mut().push(StyleContext::from_word(state)));
         let scope = scope_of_word(state);
-        crate::theme_scope::note_restored(scope);
         gpui_kit::enter_global_scope(scope);
     }
     fn leave(&self) {

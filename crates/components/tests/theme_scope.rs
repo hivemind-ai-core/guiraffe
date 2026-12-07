@@ -507,8 +507,11 @@ fn an_idle_faceplate_keeps_its_scope_while_many_others_come_and_go(cx: &mut Test
         vcx.run_until_parked();
     }
     let count = vcx.update(|_, cx| guiraffe_core::theme_scope::resolved_scope_count(cx));
+    // Each frame resolves 300 new scopes (bare, no views inside) and stops using the
+    // previous 300. The sweep after a frame keeps only scopes a drawn view can be put back in
+    // (the mounted faceplates' few), so the churn never accumulates.
     assert!(
-        count < 1800,
+        count <= 2 * 300 + 8,
         "scopes no longer used are freed: {count} kept"
     );
     // The idle faceplate's view, built again on its own, is still in its scope.
