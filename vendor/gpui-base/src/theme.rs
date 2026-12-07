@@ -33,8 +33,10 @@ pub struct Theme {
 impl Global for Theme {}
 
 impl Theme {
-    pub fn global(cx: &App) -> Self {
-        cx.try_global::<Self>().cloned().unwrap_or_default()
+    /// The theme in effect: the global, or the one a scope put in effect for
+    /// the subtree being drawn (see `App::try_global`). A borrow, never a copy.
+    pub fn global(cx: &App) -> &Self {
+        cx.try_global::<Self>().unwrap_or_else(|| default_theme())
     }
 
     pub fn global_mut(cx: &mut App) -> &mut Self {
@@ -47,12 +49,20 @@ impl Theme {
 
 /// Access to the active base theme through an application context.
 pub(crate) trait ActiveTheme {
-    fn theme(&self) -> Theme;
+    fn theme(&self) -> &Theme;
+}
+
+/// The theme read before any is installed, made once per thread.
+fn default_theme() -> &'static Theme {
+    thread_local! {
+        static DEFAULT: &'static Theme = Box::leak(Box::default());
+    }
+    DEFAULT.with(|theme| *theme)
 }
 
 impl ActiveTheme for App {
     #[inline(always)]
-    fn theme(&self) -> Theme {
+    fn theme(&self) -> &Theme {
         Theme::global(self)
     }
 }
