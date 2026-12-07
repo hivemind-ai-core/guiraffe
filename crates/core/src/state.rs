@@ -95,12 +95,107 @@ fn ring_surfaces(s: &crate::theme::Surfaces) -> [Rgb; 4] {
     [s.body, s.surface, s.raised, s.track]
 }
 
+/// A focus ring that cannot clear 3:1 on every ring surface, from
+/// [`GuiraffeTheme::focus_ring_check`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FocusRingShortfall {
+    /// The colour drawn anyway: the exact override, else the body text colour.
+    pub fallback: Rgb,
+    /// The ring surface where `fallback` does worst.
+    pub surface: Rgb,
+    /// `fallback`'s contrast on `surface` (below [`NON_TEXT_MIN`]).
+    pub ratio: f32,
+}
+
+impl std::fmt::Display for FocusRingShortfall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "no focus ring colour clears {NON_TEXT_MIN}:1 on every ring surface; \
+             {:?} reaches only {:.2}:1 on {:?}",
+            self.fallback, self.ratio, self.surface
+        )
+    }
+}
+
+impl std::error::Error for FocusRingShortfall {}
+
 /// WCAG floors from §12.1.
 pub const TEXT_MIN: f32 = 4.5;
 pub const NON_TEXT_MIN: f32 = 3.0;
 pub const DISABLED_MIN: f32 = 3.0;
 
 impl GuiraffeTheme {
+    /// Every surface a focus ring can sit on in the current scheme: GUIraffe's body,
+    /// surface, raised and track, then the app's
+    /// [`ring_surfaces_light`](Self::ring_surfaces_light) / `_dark`.
+    pub fn ring_surfaces(&self) -> impl Iterator<Item = Rgb> + '_ {
+        let extra = match self.scheme {
+            Scheme::Light => &self.ring_surfaces_light,
+            Scheme::Dark => &self.ring_surfaces_dark,
+        };
+        ring_surfaces(&self.surfaces())
+            .into_iter()
+            .chain(extra.iter().copied())
+    }
+
+    /// The focus ring colour: the one colour component rings and app-drawn rings share.
+    /// Same as `state(FocusRing, _, None).border`. Never fails; use
+    /// [`focus_ring_check`](Self::focus_ring_check) to learn whether it clears 3:1.
+    pub fn focus_ring(&self) -> Rgb {
+        self.ring_for(None).unwrap_or_else(|f| f.fallback)
+    }
+
+    /// The focus ring colour, or why no colour clears 3:1 on every
+    /// [ring surface](Self::ring_surfaces) (run it in a test or at startup).
+    pub fn focus_ring_check(&self) -> Result<Rgb, FocusRingShortfall> {
+        self.ring_for(None)
+    }
+
+    fn ring_for(&self, color: Option<ColorName>) -> Result<Rgb, FocusRingShortfall> {
+        let s = self.surfaces();
+        let worst = |c: Rgb| {
+            self.ring_surfaces().map(|b| (b, c.contrast(b))).fold(
+                (s.body, f32::INFINITY),
+                |w, x| if x.1 < w.1 { x } else { w },
+            )
+        };
+        let judge = |c: Rgb| {
+            let (surface, ratio) = worst(c);
+            if ratio >= NON_TEXT_MIN {
+                Ok(c)
+            } else {
+                Err(FocusRingShortfall {
+                    fallback: c,
+                    surface,
+                    ratio,
+                })
+            }
+        };
+        if let (None, Some(exact)) = (color, self.focus_ring_exact) {
+            return judge(exact);
+        }
+        let family = color.unwrap_or(self.primary);
+        let base = match self.scheme {
+            Scheme::Light => self.primary_shade_light,
+            Scheme::Dark => self.primary_shade_dark,
+        };
+        // The ring sits outside the control, over whatever surface holds it (body, card,
+        // track, raised segment, app levels), so it must clear the floor on all of them.
+        // Keep the hue: step away from the background (darker in light, lighter in dark)
+        // to the nearest shade that passes, and only then fall back to text.
+        let steps: [u8; 10] = match self.scheme {
+            Scheme::Light => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            Scheme::Dark => [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+        };
+        steps
+            .iter()
+            .skip_while(|shade| **shade != base.min(9))
+            .map(|shade| family.shade(*shade))
+            .find_map(|c| judge(c).ok())
+            .map_or_else(|| judge(s.text), Ok)
+    }
+
     /// Colors for `kind` on a control of `variant` in `color` (primary when `None`).
     pub fn state(
         &self,
@@ -191,37 +286,11 @@ impl GuiraffeTheme {
                 background: s.body,
                 border: boundary,
             },
-            StateKind::FocusRing => {
-                let family = color.unwrap_or(self.primary);
-                let base = match self.scheme {
-                    Scheme::Light => self.primary_shade_light,
-                    Scheme::Dark => self.primary_shade_dark,
-                };
-                // The ring sits outside the control, over whatever surface holds it (body,
-                // card, track, raised segment), so it must clear the floor on all of them.
-                // Keep the hue: step away from the background (darker in light, lighter in
-                // dark) to the nearest shade that passes, and only then fall back to text.
-                let passes = |c: Rgb| {
-                    ring_surfaces(&s)
-                        .iter()
-                        .all(|b| c.contrast(*b) >= NON_TEXT_MIN)
-                };
-                let steps: [u8; 10] = match self.scheme {
-                    Scheme::Light => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
-                    Scheme::Dark => [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
-                };
-                let ring = steps
-                    .iter()
-                    .skip_while(|shade| **shade != base.min(9))
-                    .map(|shade| family.shade(*shade))
-                    .find(|c| passes(*c))
-                    .unwrap_or(s.text);
-                StateColors {
-                    foreground: s.text,
-                    background: s.body,
-                    border: ring,
-                }
-            }
+            StateKind::FocusRing => StateColors {
+                foreground: s.text,
+                background: s.body,
+                border: self.ring_for(color).unwrap_or_else(|f| f.fallback),
+            },
         }
     }
 
@@ -357,8 +426,15 @@ pub fn contrast_checks(t: &GuiraffeTheme) -> Vec<ContrastCheck> {
             TEXT_MIN,
         );
     }
-    let f = t.state(StateKind::FocusRing, Variant::Default, None);
-    push("Focus ring".into(), f.border, s.body, NON_TEXT_MIN);
+    let ring = t.focus_ring();
+    for (i, surface) in t.ring_surfaces().enumerate() {
+        push(
+            format!("Focus ring on ring surface {i}"),
+            ring,
+            surface,
+            NON_TEXT_MIN,
+        );
+    }
     // The semantic surfaces of Kit follow the same rules as the primary: the
     // text reads on the surface it is painted on, in every state.
     let kit = crate::kit_bridge::KitColors::from_theme(t);
@@ -727,6 +803,102 @@ mod tests {
         }
     }
 
+    /// #265: an app surface the built-in ring misses makes the ring step further; every
+    /// registered surface then clears 3:1, and component rings share the colour.
+    #[test]
+    fn app_ring_surfaces_push_the_ring_until_it_clears() {
+        for scheme in [Scheme::Light, Scheme::Dark] {
+            let base = GuiraffeTheme {
+                scheme,
+                ..Default::default()
+            };
+            let ring = base.focus_ring();
+            // An app level just under 3:1 against the default ring: a lighter or darker
+            // neutral the ring nearly matches.
+            let near = [Rgb::hex(0x2a2c34), Rgb::hex(0xe9ecef)]
+                .into_iter()
+                .chain(
+                    (0..=255u8)
+                        .step_by(3)
+                        .map(|v| Rgb::hex(u32::from(v) * 0x010101)),
+                )
+                .find(|c| ring.contrast(*c) < NON_TEXT_MIN && ring.contrast(*c) > 2.0);
+            let Some(level) = near else { continue };
+            let t = GuiraffeTheme {
+                scheme,
+                ring_surfaces_light: vec![level],
+                ring_surfaces_dark: vec![level],
+                ..Default::default()
+            };
+            match t.focus_ring_check() {
+                Ok(c) => {
+                    assert_ne!(c, ring, "{scheme:?}");
+                    assert!(t.ring_surfaces().all(|b| c.contrast(b) >= NON_TEXT_MIN));
+                    assert_eq!(
+                        t.state(StateKind::FocusRing, Variant::Filled, None).border,
+                        c
+                    );
+                    assert!(
+                        contrast_checks(&t)
+                            .iter()
+                            .all(|c| !c.label.starts_with("Focus ring") || c.passes())
+                    );
+                }
+                Err(f) => assert!(f.ratio < NON_TEXT_MIN, "{scheme:?} {f}"),
+            }
+        }
+    }
+
+    /// #265: no shade can clear both a white and a black surface, and the check says so
+    /// instead of failing silently.
+    #[test]
+    fn impossible_ring_surfaces_are_reported() {
+        let t = GuiraffeTheme {
+            ring_surfaces_light: vec![Rgb::hex(0x000000), Rgb::hex(0x7a7a7a)],
+            ..Default::default()
+        };
+        let f = t.focus_ring_check().err();
+        let Some(f) = f else {
+            panic!("mid grey beside white must be impossible")
+        };
+        assert!(f.ratio < NON_TEXT_MIN);
+        assert_eq!(t.focus_ring(), f.fallback);
+        assert!(f.to_string().contains("ring surface"));
+        assert!(
+            contrast_checks(&t)
+                .iter()
+                .any(|c| c.label.starts_with("Focus ring") && !c.passes())
+        );
+    }
+
+    /// #265: an exact ring colour is shared by component and app rings, kept per-instance
+    /// families aside, and still checked.
+    #[test]
+    fn exact_ring_colour_is_shared_and_checked() {
+        let exact = Rgb::hex(0x1040c0);
+        let t = GuiraffeTheme {
+            focus_ring_exact: Some(exact),
+            ..Default::default()
+        };
+        assert_eq!(t.focus_ring(), exact);
+        assert_eq!(
+            t.state(StateKind::FocusRing, Variant::Outline, None).border,
+            exact
+        );
+        assert_ne!(
+            t.state(StateKind::FocusRing, Variant::Outline, Some(ColorName::Red))
+                .border,
+            exact
+        );
+        assert_eq!(t.focus_ring_check(), Ok(exact));
+        let pale = GuiraffeTheme {
+            focus_ring_exact: Some(Rgb::hex(0xeeeeff)),
+            ..Default::default()
+        };
+        assert!(pale.focus_ring_check().is_err());
+        assert_eq!(pale.focus_ring(), Rgb::hex(0xeeeeff));
+    }
+
     #[test]
     fn dimmed_and_focus_never_regress_in_high_contrast() {
         for scheme in [Scheme::Light, Scheme::Dark] {
@@ -736,7 +908,7 @@ mod tests {
                 ..Default::default()
             };
             for c in contrast_checks(&t) {
-                if c.label == "Dimmed text" || c.label == "Focus ring" {
+                if c.label == "Dimmed text" || c.label.starts_with("Focus ring") {
                     assert!(c.passes(), "{scheme:?} {} {:.2}", c.label, c.ratio);
                 }
             }

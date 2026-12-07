@@ -47,6 +47,18 @@ pub struct GuiraffeTheme {
     /// How far (px) a press moves before it becomes a drag: a smaller wobble stays a click.
     /// Every themed gesture (`Gestures::themed`, the default) reads it at each press.
     pub drag_slop: f32,
+    /// Extra surfaces (light scheme) a focus ring must clear 3:1 on, beside GUIraffe's own
+    /// body, surface, raised and track: an app's own surface levels. Opaque colours.
+    /// See [`focus_ring`](Self::focus_ring).
+    pub ring_surfaces_light: Vec<Rgb>,
+    /// Extra ring surfaces of the dark scheme, as [`ring_surfaces_light`](Self::ring_surfaces_light).
+    pub ring_surfaces_dark: Vec<Rgb>,
+    /// An exact focus ring colour, used as is by every ring that does not ask for its own
+    /// colour family (component rings and app rings both read
+    /// [`focus_ring`](Self::focus_ring)). [`focus_ring_check`](Self::focus_ring_check)
+    /// still reports it if it falls below 3:1 on a ring surface. `None` (the default)
+    /// computes the ring from the primary.
+    pub focus_ring_exact: Option<Rgb>,
 }
 
 /// The fill of a selected or "on" element and the content on it, from
@@ -191,6 +203,9 @@ impl Default for GuiraffeTheme {
             selected: None,
             selected_exact: None,
             drag_slop: 4.,
+            ring_surfaces_light: Vec::new(),
+            ring_surfaces_dark: Vec::new(),
+            focus_ring_exact: None,
         }
     }
 }
@@ -496,6 +511,9 @@ static DEFAULT: GuiraffeTheme = GuiraffeTheme {
     selected: None,
     selected_exact: None,
     drag_slop: 4.,
+    ring_surfaces_light: Vec::new(),
+    ring_surfaces_dark: Vec::new(),
+    focus_ring_exact: None,
 };
 
 /// Install `theme` and push its primary color, radius and scheme into Controls' theme so
