@@ -33,6 +33,7 @@ connection, so a headless process exits with the same memory every run
 | Both `src/arena.rs` | Invalidates the token before dropping values. Resets it in place when no handles survive and allocates a new token when a stale handle still owns the old one. |
 | Both `src/window.rs` | Exposes a test-support observer at the completed scene swap, so frame regressions capture drawn and retained paint. |
 | Both `src/window.rs` | Exposes the rendered path count under test support so the allocation test verifies replay produced all 1,000 paths. |
+| `gpui-fast/src/window.rs` | Adds `Window::on_any_mouse_event` so gestures can share one paint-time listener across mouse moves, releases and window exits. Typed listeners use the same registration path. |
 | `gpui-pre/src/scene.rs` | Sorts paths in place by draw order and sequential `PathId`. Other primitive kinds share a reusable stable sort permutation capped at 65,536 entries per scene. |
 | `gpui-pre/src/window.rs`, `gpui-pre/src/view.rs`, `gpui-base/src/root.rs` | Kit opts its viewport root into cached layout and paint. Refresh and child invalidation rebuild as usual. The root prepaints live when accessibility is active. |
 | `gpui-pre/src/window.rs`, `gpui-pre/src/element.rs` | Reuses exact global element ID paths from 64 direct-mapped slots per window. Collisions compare complete paths before reusing a value. IDs still use their original backing and equality. |

@@ -4,8 +4,9 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::{
-    AnyView, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render, Styled,
-    TestAppContext, VisualTestContext, Window, div, point, px,
+    AnyView, Context, Entity, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseExitEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement, PlatformInput, Render, Styled, TestAppContext,
+    VisualTestContext, Window, div, point, px,
 };
 use guiraffe_components::controls::{ValueControl, ValueEvent, ValueStyle};
 use guiraffe_components::mapping::ValueMap;
@@ -100,6 +101,63 @@ fn every_look_reports_enter_and_leave(cx: &mut TestAppContext) {
         assert!(!vcx.update(|_, cx| c.read(cx).hovered()));
         assert_eq!(*seen.borrow(), [true, false], "look {i}");
     }
+}
+
+#[gpui_kit::test]
+fn hover_clears_on_window_exit_without_an_intervening_frame(cx: &mut TestAppContext) {
+    let (controls, vcx) = mount(cx, &[ValueStyle::KNOB]);
+    let knob = &controls[0];
+    let seen = hovers(vcx, knob);
+    let position = centre(vcx, knob);
+    vcx.update(|window, cx| {
+        window.dispatch_event(
+            PlatformInput::MouseMove(MouseMoveEvent {
+                position,
+                ..Default::default()
+            }),
+            cx,
+        );
+        assert!(knob.read(cx).hovered());
+        window.dispatch_event(
+            PlatformInput::MouseExited(MouseExitEvent {
+                position: point(px(-1.), px(-1.)),
+                pressed_button: None,
+                modifiers: Modifiers::default(),
+            }),
+            cx,
+        );
+        assert!(!knob.read(cx).hovered());
+    });
+    assert_eq!(*seen.borrow(), [true, false]);
+}
+
+#[gpui_kit::test]
+fn release_reaches_the_knob_before_the_press_repaints(cx: &mut TestAppContext) {
+    let (controls, vcx) = mount(cx, &[ValueStyle::KNOB]);
+    let knob = &controls[0];
+    let position = centre(vcx, knob);
+    vcx.update(|window, cx| {
+        window.dispatch_event(
+            PlatformInput::MouseDown(MouseDownEvent {
+                button: MouseButton::Left,
+                position,
+                click_count: 1,
+                ..Default::default()
+            }),
+            cx,
+        );
+        assert!(knob.read(cx).dragging());
+        window.dispatch_event(
+            PlatformInput::MouseUp(MouseUpEvent {
+                button: MouseButton::Left,
+                position,
+                click_count: 1,
+                ..Default::default()
+            }),
+            cx,
+        );
+        assert!(!knob.read(cx).dragging());
+    });
 }
 
 #[gpui_kit::test]
