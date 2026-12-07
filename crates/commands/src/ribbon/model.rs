@@ -434,43 +434,50 @@ impl RibbonModel {
                     .filter_map(|e| self.entries.get(e).map(|entry| (e, entry)))
                     .filter(|(_, e)| e.visible.matches(contexts))
                     .map(|(index, entry)| {
-                        let (label, submenu, disabled) = match &entry.target {
-                            Target::Command(id) => match registry.lookup(id) {
-                                Some(command) => (
-                                    command.title.clone(),
-                                    false,
-                                    command.unavailable_reason(contexts).map(str::to_owned),
+                        let (label, submenu, disabled_reason, checked, shortcut) =
+                            match &entry.target {
+                                Target::Command(id) => match registry.lookup(id) {
+                                    Some(command) => (
+                                        command.title.clone(),
+                                        false,
+                                        command.unavailable_reason(contexts).map(str::to_owned),
+                                        command.checked,
+                                        command
+                                            .keybinding
+                                            .as_ref()
+                                            .map(|binding| binding.label(registry.platform())),
+                                    ),
+                                    None => (
+                                        id.to_string(),
+                                        false,
+                                        Some("Unavailable".into()),
+                                        None,
+                                        None,
+                                    ),
+                                },
+                                Target::Menu(child) => (
+                                    self.menus
+                                        .get(*child)
+                                        .map(|m| m.label.clone())
+                                        .unwrap_or_default(),
+                                    true,
+                                    None,
+                                    None,
+                                    None,
                                 ),
-                                None => (id.to_string(), false, Some("Unavailable".into())),
-                            },
-                            Target::Menu(child) => (
-                                self.menus
-                                    .get(*child)
-                                    .map(|m| m.label.clone())
-                                    .unwrap_or_default(),
-                                true,
-                                None,
-                            ),
-                            Target::Action { label, .. } => (label.clone(), false, None),
-                        };
+                                Target::Action { label, .. } => {
+                                    (label.clone(), false, None, None, None)
+                                }
+                            };
                         Item {
                             entry: index,
                             key: entry.key.clone(),
                             label,
                             icon: entry.icon.clone(),
                             submenu,
-                            disabled_reason: disabled,
-                            checked: match &entry.target {
-                                Target::Command(id) => registry.lookup(id).and_then(|c| c.checked),
-                                _ => None,
-                            },
-                            shortcut: match &entry.target {
-                                Target::Command(id) => registry
-                                    .lookup(id)
-                                    .and_then(|c| c.keybinding.as_ref())
-                                    .map(|b| b.label(registry.platform())),
-                                _ => None,
-                            },
+                            disabled_reason,
+                            checked,
+                            shortcut,
                         }
                     })
                     .collect();
