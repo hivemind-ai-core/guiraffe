@@ -182,6 +182,22 @@ impl FlowState {
     pub fn edge_at(&self, at: gpui_kit::Point<Pixels>, cx: &App) -> Option<crate::EdgeHit> {
         self.canvas.read(cx).edge_at(at)
     }
+    /// Pick and retain the resolved centerline from the mounted canvas's last paint.
+    pub fn edge_centerline_at(
+        &self,
+        at: gpui_kit::Point<Pixels>,
+        cx: &App,
+    ) -> Option<crate::PaintedEdgeCenterline> {
+        self.canvas.read(cx).edge_centerline_at(at)
+    }
+    /// Check that the sampled edge geometry and paint context are still current.
+    pub fn edge_centerline_is_current(
+        &self,
+        sample: &crate::PaintedEdgeCenterline,
+        cx: &App,
+    ) -> bool {
+        self.canvas.read(cx).edge_centerline_is_current(sample)
+    }
     /// Whether there is an edit to undo. Selection is not an edit.
     pub fn can_undo(&self) -> bool {
         self.editor.can_undo()

@@ -188,8 +188,27 @@ pointer offsets. On the UI thread, publish a sparse batch through `update_edge_r
   `EdgeRouteUpdate::ClearPreview`. A stale job fails before any entries change.
 
 `edge_at` uses the painted frame's camera and clip and returns an edge ID and its nearest
-visible centerline point. Use it for host hover, context menus and drops. The result can be a
+centerline point. Use it for host hover, context menus and drops. The result can be a
 preview-only edge, so resolve document identity before applying an edit.
+
+`FlowState::edge_centerline_at(window_point, cx)` is an opt-in Rust host API for overlays
+that follow a picked edge. The viewport entity offers the same query. It uses the same pick
+as `edge_at` and keeps only the winning route. `PaintedEdgeCenterline::points()` returns
+the full world-space samples in source-to-target order for either a host route or the
+built-in fallback. The hit's segment index and fraction locate it even at a self-crossing.
+Project the samples with the returned viewport, add the canvas bounds origin and clip the
+overlay against the returned window-space clip. `preview_only` identifies edges added or
+replaced by the displayed graph patch, including replacements that reuse a hidden edge's ID.
+
+`edge_centerline_is_current` checks the sampled edge against the latest canvas paint.
+Identical geometry and paint context remain current across repaints. Endpoint or centerline
+changes, removal, and changes to the window, camera, bounds or clip invalidate the sample.
+The check can reuse the hit while positioning an overlay. A new pick answers which edge
+wins after other edges or nodes change. The captured route input revision identifies the
+inputs used for the paint and can be shared by multiple paints.
+
+The two query methods and the sample type are public Flow host APIs. Flow Core's
+doc-hidden segment projection and Flow's route-frame internals are implementation details.
 
 ### Auto-layout
 

@@ -2992,6 +2992,22 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Native edge picking uses a window pointer position and the painted canvas clip.",
     ),
     (
+        "flow::FlowState::edge_centerline_at",
+        "Native overlays use painted window geometry and the picked edge's centerline.",
+    ),
+    (
+        "flow::FlowViewport::edge_centerline_at",
+        "Native overlays use painted window geometry and the picked edge's centerline.",
+    ),
+    (
+        "flow::FlowState::edge_centerline_is_current",
+        "Validate whether a native overlay still matches the painted canvas and route.",
+    ),
+    (
+        "flow::FlowViewport::edge_centerline_is_current",
+        "Validate whether a native overlay still matches the painted canvas and route.",
+    ),
+    (
         "flow::FlowState::edge_route_anchor",
         "Read a displayed world-space port anchor for a host routing job.",
     ),

@@ -1181,17 +1181,35 @@ fn committed_gutter_is_painted_and_picked_and_can_be_reset(cx: &mut TestAppConte
         assert_eq!(v.interaction.editor.undo_depth(), depth);
     });
     let side = point(px(360.), px(280.));
-    w.update(cx, |_, w, cx| {
-        w.render_frame(cx);
-        let flow = v.read(cx);
-        let bounds = w.find("flow").bounds();
-        let hit = flow.edge_at(bounds.origin + side).expect("gutter hit");
-        assert_eq!(hit.edge, 1);
-        assert_eq!(hit.point, WorldPoint::new(360., 280.));
-        assert_eq!(flow.meshes.borrow().marker_batches, 1);
-        w.click_at("flow", side, cx);
-    })
-    .expect("frame");
+    let sample = w
+        .update(cx, |_, w, cx| {
+            w.render_frame(cx);
+            let flow = v.read(cx);
+            let bounds = w.find("flow").bounds();
+            let hit = flow.edge_at(bounds.origin + side).expect("gutter hit");
+            assert_eq!(hit.edge, 1);
+            assert_eq!(hit.point, WorldPoint::new(360., 280.));
+            let sample = flow
+                .edge_centerline_at(bounds.origin + side)
+                .expect("gutter centerline");
+            assert_eq!(sample.hit, hit);
+            assert!(!sample.preview_only);
+            assert_eq!(sample.segment, 1);
+            assert_eq!(sample.points()[sample.segment].y, 280.);
+            assert_eq!(sample.points()[sample.segment + 1].y, 280.);
+            let a = sample.points()[sample.segment];
+            let b = sample.points()[sample.segment + 1];
+            assert!((a.x + (b.x - a.x) * sample.fraction - hit.point.x).abs() < 0.001);
+            assert_eq!(sample.bounds, bounds);
+            assert_eq!(sample.viewport, flow.viewport());
+            assert_eq!(sample.revision, flow.edge_route_revision());
+            assert_eq!(flow.meshes.borrow().marker_batches, 1);
+            w.click_at("flow", side, cx);
+            w.render_frame(cx);
+            assert!(v.read(cx).edge_centerline_is_current(&sample));
+            sample
+        })
+        .expect("frame");
     assert!(v.read_with(cx, |v, _| v.selected_edges().contains(&1)));
     v.update(cx, |v, cx| {
         assert!(
@@ -1210,12 +1228,12 @@ fn committed_gutter_is_painted_and_picked_and_can_be_reset(cx: &mut TestAppConte
         w.render_frame(cx);
         let bounds = w.find("flow").bounds();
         assert!(v.read(cx).edge_at(bounds.origin + side).is_none());
-        assert_eq!(
-            v.read(cx)
-                .edge_at(bounds.origin + point(px(360.), px(156.)))
-                .map(|hit| hit.edge),
-            Some(1)
-        );
+        assert!(!v.read(cx).edge_centerline_is_current(&sample));
+        let at = bounds.origin + point(px(360.), px(156.));
+        let fallback = v.read(cx).edge_centerline_at(at).expect("fallback");
+        assert_eq!(fallback.hit, v.read(cx).edge_at(at).expect("fallback hit"));
+        assert_eq!(fallback.hit.edge, 1);
+        assert!(fallback.points().iter().all(|p| (p.y - 156.).abs() < 0.001));
     })
     .expect("reset frame");
 }
@@ -1281,6 +1299,26 @@ fn routed_preview_replaces_pick_geometry_and_clears_on_cancel(cx: &mut TestAppCo
             v.read(cx).edge_at(bounds.origin + moved).map(|h| h.edge),
             Some(1)
         );
+        {
+            let flow = v.read(cx);
+            let mut painted = flow.painted_routes.borrow_mut();
+            let frame = painted.as_mut().expect("painted routes");
+            let actual_clip = frame.clip;
+            frame.clip.origin.y = bounds.origin.y + px(345.);
+            frame.clip.size.height = actual_clip.bottom() - frame.clip.origin.y;
+            let cursor = bounds.origin + moved;
+            let mut scratch = crate::routes::RouteScratch::default();
+            let detailed = frame
+                .centerline(cursor, &mut scratch)
+                .expect("visible stroke");
+            assert_eq!(Some(detailed.hit), frame.hit(cursor, &mut scratch));
+            assert_eq!(detailed.clip, frame.clip);
+            assert_eq!(detailed.hit.point, WorldPoint::new(360., 340.));
+            let from = detailed.points()[detailed.segment];
+            let to = detailed.points()[detailed.segment + 1];
+            assert!((from + (to - from) * detailed.fraction).distance(detailed.hit.point) < 0.001);
+            frame.clip = actual_clip;
+        }
         w.click_at("flow", moved, cx);
         w.press("escape", cx);
         w.render_frame(cx);
@@ -1374,6 +1412,11 @@ fn patch_added_route_is_pickable_and_hidden_route_stays_hidden_under_camera(
         let hidden = point(px(470.), px(360.));
         let shown = point(px(470.), px(435.));
         assert!(v.read(cx).edge_at(bounds.origin + hidden).is_none());
+        assert!(
+            v.read(cx)
+                .edge_centerline_at(bounds.origin + hidden)
+                .is_none()
+        );
         let hit = v
             .read(cx)
             .edge_at(bounds.origin + shown)
@@ -1381,15 +1424,42 @@ fn patch_added_route_is_pickable_and_hidden_route_stays_hidden_under_camera(
         assert_eq!(hit.edge, 2);
         assert!((hit.point.x - 360.).abs() < 0.001);
         assert!((hit.point.y - 340.).abs() < 0.001);
+        let sample = v
+            .read(cx)
+            .edge_centerline_at(bounds.origin + shown)
+            .expect("preview centerline");
+        assert!(sample.preview_only);
+        assert_eq!(sample.hit, hit);
+        assert_eq!(sample.viewport.zoom, 1.25);
+        assert_eq!(sample.viewport.pan, WorldPoint::new(20., 10.));
+        assert!(sample.clip.contains(&(bounds.origin + shown)));
+        assert!(v.read(cx).edge_centerline_is_current(&sample));
         assert!(
             v.read(cx)
                 .edge_at(bounds.origin - point(px(1.), px(1.)))
                 .is_none()
         );
+        {
+            // Exercise a parent content mask inset from the canvas's origin.
+            let flow = v.read(cx);
+            let mut painted = flow.painted_routes.borrow_mut();
+            let frame = painted.as_mut().expect("painted routes");
+            let clip = frame.clip;
+            frame.clip.size.width = px(469.);
+            assert!(!frame.centerline_is_current(&sample));
+            let mut scratch = crate::routes::RouteScratch::default();
+            assert!(
+                frame
+                    .centerline(bounds.origin + shown, &mut scratch)
+                    .is_none()
+            );
+            frame.clip = clip;
+        }
         w.click_at("flow", shown, cx);
         assert!(v.read(cx).selected_edges().is_empty());
         v.update(cx, |v, cx| v.set_preview(None, cx).expect("end patch"));
         w.render_frame(cx);
+        assert!(!v.read(cx).edge_centerline_is_current(&sample));
         assert!(v.read(cx).edge_at(bounds.origin + shown).is_none());
         assert_eq!(
             v.read(cx).edge_at(bounds.origin + hidden).map(|h| h.edge),
