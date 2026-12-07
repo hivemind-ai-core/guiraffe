@@ -734,6 +734,18 @@ fn toggle_commands_show_their_state_and_follow_it_while_open(cx: &mut TestAppCon
         entry_state(cx, &o, "ribbon-entry-save").0,
         Some(gpui_kit::Toggled::Mixed)
     );
+    cx.update(|cx| {
+        o.commands
+            .set_checked(&save, Some(CheckState::Off), cx)
+            .expect("toggle")
+    });
+    assert_eq!(
+        entry_state(cx, &o, "ribbon-entry-save"),
+        (
+            Some(gpui_kit::Toggled::False),
+            Some(gpui_kit::Role::MenuItemCheckBox)
+        )
+    );
     // Activating a toggle runs its command, as any entry.
     press(cx, &o, "s");
     assert_eq!(o.log.borrow().as_slice(), ["file.save Ribbon "]);
