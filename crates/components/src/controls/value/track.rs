@@ -25,11 +25,31 @@ const SPAN_SLACK: f64 = 0.03;
 pub struct TrackGeometry {
     pub length: f32,
     pub vertical: bool,
+    /// The rail's thickness ([`TRACK`] unless set).
+    pub rail: f32,
+    /// A modulation lane's thickness.
+    pub lane: f32,
 }
 
 impl TrackGeometry {
     pub fn new(length: f32, vertical: bool) -> Self {
-        Self { length, vertical }
+        Self {
+            length,
+            vertical,
+            rail: TRACK,
+            lane: LANE,
+        }
+    }
+
+    /// With a rail thickness and a modulation lane width
+    /// ([`ValueAppearance`](super::ValueAppearance)'s `track` and `mod_width`; `None` keeps
+    /// each). The thumb's travel, and so the value's hit geometry, stays the same.
+    pub fn with_rail(self, rail: Option<f32>, lane: Option<f32>) -> Self {
+        Self {
+            rail: super::style::px_in(rail, 1.0, BREADTH).unwrap_or(self.rail),
+            lane: super::style::px_in(lane, 0.5, BREADTH / 4.0).unwrap_or(self.lane),
+            ..self
+        }
     }
 
     /// The span the thumb's centre travels: the length less a thumb.
@@ -55,7 +75,7 @@ impl TrackGeometry {
 
     /// The centreline distance of modulation lane `i` from the track's centreline.
     pub fn lane_offset(&self, i: usize) -> f32 {
-        TRACK / 2.0 + LANE_GAP + LANE / 2.0 + i as f32 * (LANE + LANE_GAP)
+        self.rail / 2.0 + LANE_GAP + self.lane / 2.0 + i as f32 * (self.lane + LANE_GAP)
     }
 
     /// `(along, across)` of a window point in a track drawn in `bounds`.
@@ -72,7 +92,7 @@ impl TrackGeometry {
     /// pitch whose span covers the pointer.
     pub fn mod_arc_at(&self, arcs: &[ModArc], along: f32, across: f32) -> Option<usize> {
         let t = f64::from((along - THUMB / 2.0) / self.usable());
-        let reach = (LANE + LANE_GAP) / 2.0;
+        let reach = (self.lane + LANE_GAP) / 2.0;
         arcs.iter()
             .enumerate()
             .filter_map(|(i, arc)| {
@@ -140,6 +160,16 @@ pub(super) fn paint_dot(
     }
 }
 
+/// A track's appearance, resolved from a [`ValueAppearance`](super::ValueAppearance).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct TrackLook {
+    pub show_value: bool,
+    pub rail: Option<f32>,
+    pub lane: Option<f32>,
+    pub thumb: super::ValueThumb,
+    pub thumb_radius: Option<f32>,
+}
+
 /// The painted track: rail, filled part (from the start, or the centre when bipolar),
 /// modulation range and lanes, thumb. Fills its box; `bounds_out` learns where it drew
 /// (an absolute press reads it).
@@ -149,6 +179,7 @@ pub(super) fn track(
     centre: Option<f64>,
     modulation: Option<(f64, f64)>,
     vertical: bool,
+    look: TrackLook,
     ink: Option<Hsla>,
     disabled: bool,
     rings: Option<super::Rings>,
@@ -158,7 +189,13 @@ pub(super) fn track(
     let s = surfaces(cx);
     let primary = GuiraffeTheme::global(cx).primary_color().to_hsla();
     let fill = ink.unwrap_or(primary);
-    let (rail, thumb_halo, thumb) = (hsla(s.track), fill.opacity(0.5), hsla(s.raised));
+    let rail = hsla(s.track);
+    let (thumb, thumb_halo) = match look.thumb {
+        super::ValueThumb::Raised => (hsla(s.raised), fill.opacity(0.5)),
+        super::ValueThumb::Solid => (fill, hsla(s.body)),
+    };
+    let thumb_r =
+        super::style::px_in(look.thumb_radius, 1.0, THUMB / 2.0 - 1.0).unwrap_or(THUMB / 2.0 - 1.0);
     let fade = if disabled { 0.5 } else { 1.0 };
     canvas(
         |_, _, _| (),
@@ -169,19 +206,20 @@ pub(super) fn track(
             } else {
                 bounds.size.width
             });
-            let g = TrackGeometry::new(length, vertical);
+            let g = TrackGeometry::new(length, vertical).with_rail(look.rail, look.lane);
+            let (thick, lane) = (g.rail, g.lane);
             let pill = |b: Bounds<Pixels>, color: Hsla, window: &mut Window| {
                 let r = b.size.width.min(b.size.height) / 2.0;
                 window.paint_quad(gpui_kit::fill(b, color.opacity(fade)).corner_radii(r));
             };
-            pill(g.band(bounds, 0.0, 1.0, 0.0, TRACK), rail, window);
+            pill(g.band(bounds, 0.0, 1.0, 0.0, thick), rail, window);
             let (from, to) = super::dial::value_span(travel, centre);
-            if to - from > 1e-4 {
-                pill(g.band(bounds, from, to, 0.0, TRACK), fill, window);
+            if look.show_value && to - from > 1e-4 {
+                pill(g.band(bounds, from, to, 0.0, thick), fill, window);
             }
             if let Some((lo, hi)) = modulation {
                 pill(
-                    g.band(bounds, lo, hi, -(TRACK / 2.0 + LANE_GAP + LANE / 2.0), LANE),
+                    g.band(bounds, lo, hi, -(thick / 2.0 + LANE_GAP + lane / 2.0), lane),
                     primary.opacity(0.45),
                     window,
                 );
@@ -194,9 +232,9 @@ pub(super) fn track(
                         (lo, hi) = ((mid - 0.005).max(0.0), (mid + 0.005).min(1.0));
                     }
                     let w = if rings.hovered == Some(i) {
-                        LANE + 1.0
+                        lane + 1.0
                     } else {
-                        LANE
+                        lane
                     };
                     pill(g.band(bounds, lo, hi, g.lane_offset(i), w), a.color, window);
                 }
@@ -205,7 +243,7 @@ pub(super) fn track(
             if !disabled {
                 paint_dot(
                     g.point_at(bounds, travel),
-                    THUMB / 2.0 - 1.0,
+                    thumb_r,
                     thumb,
                     thumb_halo,
                     window,
@@ -251,6 +289,25 @@ mod tests {
         let v = TrackGeometry::new(100.0, true);
         // 30 px above the bottom, 4 px right of the centreline.
         assert_eq!(v.local(b, point(px(26.), px(90.))), (30.0, 4.0));
+    }
+
+    #[test]
+    fn a_thin_rail_keeps_the_travel_and_moves_the_lanes() {
+        let g = TrackGeometry::new(216.0, false);
+        let thin = g.with_rail(Some(2.0), Some(2.0));
+        assert_eq!(
+            (thin.usable(), thin.offset_of(0.3)),
+            (g.usable(), g.offset_of(0.3))
+        );
+        assert!(thin.lane_offset(0) < g.lane_offset(0));
+        let red = gpui_kit::Hsla::default();
+        let arcs = [ModArc::new(0.2, 0.6, red)];
+        assert_eq!(
+            thin.mod_arc_at(&arcs, thin.offset_of(0.4), thin.lane_offset(0)),
+            Some(0)
+        );
+        assert_eq!(g.with_rail(Some(f32::INFINITY), None), g);
+        assert_eq!(g.with_rail(Some(100.0), None).rail, BREADTH);
     }
 
     #[test]

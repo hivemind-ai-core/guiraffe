@@ -81,6 +81,34 @@ parent; a field's minimum width), `show_mod_arcs`, `compact` (hide the value tex
 knob shows it in a tooltip and above the dial while dragging) and `size` (a field's `Xs`,
 `Sm`, `Md` control size). `set_style` changes it at run time.
 
+`appearance` (a `ValueAppearance`, `ValueAppearance::DEFAULT` in every preset) holds the
+finer look. Each field is independent; none changes the value's hit geometry or the
+accessible name and value:
+
+| Field | Effect |
+|---|---|
+| `value_arc` | `Always`, or `Interactive`: the value arc (a slider's fill) shows on hover, during a drag or typed entry, and while modulation shows. Pointer, thumb and track always show. |
+| `caption` | `Hidden`, or the label as text `Above` (before) or `Below` (after) the dial or track. |
+| `readout` | `false` hides the value text for good (a host's own value cell); `compact` instead shows it while dragging and in a tooltip. |
+| `mod_width` | Modulation ring or lane stroke, and the range's stroke, in px. Rings are hit-tested where they paint. |
+| `live_radius`, `live_ring` | The live dot's radius, and whether a knob's dot rides the value arc or modulation ring `i` (`LiveRing::Modulation(i)`). It still paints alone. |
+| `track`, `thumb`, `thumb_radius` | A slider's rail thickness, `Raised` or `Solid` thumb, and painted thumb radius (at most the hit size). |
+
+```rust
+let knob = ValueStyle {
+    appearance: ValueAppearance {
+        value_arc: ValueArc::Interactive,
+        caption: ValueCaption::Above,
+        readout: false,
+        mod_width: Some(2.0),
+        live_radius: Some(2.0), // a 4 px dot
+        live_ring: LiveRing::Modulation(0),
+        ..ValueAppearance::DEFAULT
+    },
+    ..ValueStyle::KNOB
+};
+```
+
 In every look:
 
 - A drag previews locally (`preview()`, `shown()`) and commits one `set_value` in a
@@ -99,6 +127,10 @@ In every look:
 - `live_cell(cx)` gives a `LiveCell<Option<f64>>` (parameter units): writing it from any
   thread, the audio callback included, repaints only the live marker once per frame, never
   the control or its parents.
+- `ValueEvent::Hover(bool)` reports the pointer entering and leaving (`hovered()` reads it),
+  beside the built-in tooltip and without touching the press, capture or drag: subscribe
+  to it for a hint line instead of wrapping the control in a second hover listener. Arrow
+  keys keep a hovered control hovered.
 - Knobs and sliders are `Slider`s to assistive technology, a field a `SpinButton`, with a
   numeric value, min, max and the formatted text. The bus snapshot's label is
   `Cutoff: 1.25 kHz`.

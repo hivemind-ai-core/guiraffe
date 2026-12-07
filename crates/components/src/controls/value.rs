@@ -77,7 +77,9 @@ pub use dial::{
     DialGeometry, ModArc, OUTER_SLACK, drag_travel, knob_angle, knob_dial, mod_arc_at,
     mod_depth_delta, travel_at, value_span,
 };
-pub use style::{ValueDrag, ValueLook, ValueStyle};
+pub use style::{
+    LiveRing, ValueAppearance, ValueArc, ValueCaption, ValueDrag, ValueLook, ValueStyle, ValueThumb,
+};
 pub use track::TrackGeometry;
 
 use dial::{TRAVEL_PER_PX, with_detent};
@@ -105,6 +107,12 @@ pub enum ValueEvent {
         position: Point<Pixels>,
         source: Source,
     },
+    /// The pointer entered (`true`) or left (`false`) the control, every look alike. It
+    /// rides alongside the built-in tooltip and never touches the press, capture or drag;
+    /// a host shows its own hint from it without wrapping the control. Keyboard input
+    /// leaves it hovered; a drag that carries the pointer off the control reports the
+    /// leave when the pointer leaves.
+    Hover(bool),
 }
 
 /// Typed actions of a value control.
@@ -356,6 +364,7 @@ impl ValueBuilder {
                     arcs: (!self.arcs.is_empty()).then(|| Rc::from(self.arcs)),
                     ink: self.ink,
                     hovered: None,
+                    pointer_over: false,
                     mod_drag: None,
                     live: None,
                     bounds: Rc::new(Cell::new(None)),
@@ -391,6 +400,8 @@ pub struct ValueControl {
     arcs: Option<Rc<[ModArc]>>,
     ink: Option<Hsla>,
     hovered: Option<usize>,
+    /// Whether the pointer is over the control ([`ValueEvent::Hover`]).
+    pointer_over: bool,
     mod_drag: Option<ModDrag>,
     live: Option<LiveMarker>,
     /// Where the dial or track last painted, for an absolute press.
@@ -417,9 +428,8 @@ struct LiveMarker {
 struct MarkerPainter {
     cell: LiveCell<Option<f64>>,
     map: Rc<dyn ValueMapping>,
-    look: ValueLook,
-    vertical: bool,
-    diameter: f32,
+    /// The control's style: look, axis, diameter and the dot's [`ValueAppearance`].
+    style: ValueStyle,
 }
 
 impl Painter for MarkerPainter {
@@ -430,17 +440,23 @@ impl Painter for MarkerPainter {
         };
         let s = surfaces(cx);
         let (dot, halo) = (hsla(s.text), hsla(s.body));
-        let (at, r) = match self.look {
-            ValueLook::Knob => dial::live_dot(bounds, self.diameter, t),
+        let a = self.style.appearance;
+        let (at, r) = match self.style.look {
+            ValueLook::Knob => {
+                let g = DialGeometry::new(self.style.diameter()).with_mod_width(a.mod_width);
+                dial::live_dot(bounds, g, a.live_ring, a.live_radius, t)
+            }
             _ => {
-                let length = f32::from(if self.vertical {
+                let vertical = self.style.is_vertical();
+                let length = f32::from(if vertical {
                     bounds.size.height
                 } else {
                     bounds.size.width
                 });
                 (
-                    TrackGeometry::new(length, self.vertical).point_at(bounds, t),
-                    track::TRACK / 2.0,
+                    TrackGeometry::new(length, vertical).point_at(bounds, t),
+                    style::px_in(a.live_radius, 0.5, track::BREADTH / 2.0)
+                        .unwrap_or(track::TRACK / 2.0),
                 )
             }
         };
@@ -500,18 +516,8 @@ impl ValueControl {
             }
             // The marker's geometry follows the look.
             if let Some(live) = &self.live {
-                let (look, vertical, diameter) =
-                    (style.look, style.is_vertical(), style.diameter());
-                live.view.update(cx, |v, cx| {
-                    v.update(
-                        |m| {
-                            m.look = look;
-                            m.vertical = vertical;
-                            m.diameter = diameter;
-                        },
-                        cx,
-                    )
-                });
+                live.view
+                    .update(cx, |v, cx| v.update(|m| m.style = style, cx));
             }
             cx.notify();
         }
@@ -567,6 +573,31 @@ impl ValueControl {
     pub fn modulation_arcs(&self) -> &[ModArc] {
         self.arcs.as_deref().unwrap_or(&[])
     }
+    /// Whether the pointer is over the control (the latest [`ValueEvent::Hover`]).
+    pub fn hovered(&self) -> bool {
+        self.pointer_over
+    }
+    fn set_pointer_over(&mut self, over: bool, cx: &mut Context<Self>) {
+        if over != self.pointer_over {
+            self.pointer_over = over;
+            cx.emit(ValueEvent::Hover(over));
+            // Only an interactive value arc paints differently.
+            if self.style.appearance.value_arc == ValueArc::Interactive {
+                cx.notify();
+            }
+        }
+    }
+    /// Whether the value arc (a slider's fill) paints now, under
+    /// [`ValueAppearance::value_arc`]: always, or with an interactive policy while hovered,
+    /// dragging, in typed entry or an arc depth drag, or while modulation shows.
+    pub fn value_arc_shown(&self) -> bool {
+        let show_mod = self.style.show_mod_arcs;
+        self.style.appearance.shows_value(
+            self.pointer_over,
+            self.drag.is_some() || self.editing || self.mod_drag.is_some(),
+            show_mod && (self.modulation.is_some() || self.arcs.is_some()),
+        )
+    }
     /// The arc under the pointer, if any.
     pub fn hovered_arc(&self) -> Option<usize> {
         self.hovered
@@ -593,9 +624,7 @@ impl ValueControl {
             MarkerPainter {
                 cell: cell.clone(),
                 map: self.map.clone(),
-                look: style.look,
-                vertical: style.is_vertical(),
-                diameter: style.diameter(),
+                style,
             },
             cx,
         );
@@ -1049,6 +1078,15 @@ fn floating(id: &'static str, text: SharedString, cx: &App) -> impl IntoElement 
         .child(text)
 }
 
+/// The visible label of a knob or slider ([`ValueCaption`]). Presentation only: the
+/// accessible name is the root's label either way.
+fn caption(label: &SharedString, cx: &App) -> impl IntoElement + use<> {
+    div()
+        .text_color(hsla(surfaces(cx).dimmed))
+        .whitespace_nowrap()
+        .child(label.clone())
+}
+
 impl Render for ValueControl {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         mount(self, window, cx);
@@ -1065,8 +1103,16 @@ impl Render for ValueControl {
         let this = cx.weak_entity();
         let look = self.style.look;
         let field = look == ValueLook::Field;
+        let hover = this.clone();
         let root = div()
             .id(self.identity.element())
+            // Arrow keys on a hovered control keep it hovered (a host hint stays up).
+            .hover_listener_mode(gpui_kit::HoverListenerMode::InputModalityIndependent)
+            .on_hover(move |&over, _, cx| {
+                if let Some(entity) = hover.upgrade() {
+                    entity.update(cx, |c, cx| c.set_pointer_over(over, cx));
+                }
+            })
             .track_focus(&self.focus)
             .role(if field {
                 Role::SpinButton
@@ -1099,6 +1145,8 @@ impl Render for ValueControl {
         });
         let live = self.live.as_ref().map(|l| l.view.clone());
         let marker_diameter = self.style.diameter();
+        let appearance = self.style.appearance;
+        let show_value = self.value_arc_shown();
         let arc_tip = self
             .hovered
             .and_then(|i| self.arcs.as_ref()?.get(i)?.tooltip.clone());
@@ -1111,7 +1159,8 @@ impl Render for ValueControl {
                 travel,
                 detent,
                 modulation,
-                self.style.diameter(),
+                DialGeometry::new(self.style.diameter()).with_mod_width(appearance.mod_width),
+                show_value,
                 self.ink,
                 rings,
                 Some(bounds),
@@ -1129,6 +1178,13 @@ impl Render for ValueControl {
                     detent,
                     modulation,
                     vertical,
+                    track::TrackLook {
+                        show_value,
+                        rail: appearance.track,
+                        lane: appearance.mod_width,
+                        thumb: appearance.thumb,
+                        thumb_radius: appearance.thumb_radius,
+                    },
                     self.ink,
                     self.disabled,
                     rings,
@@ -1183,24 +1239,34 @@ impl Render for ValueControl {
                     value_key(&keys, e, window, cx);
                 })
             })
-            .when(compact && editing.is_none(), |el| {
+            .when(compact && appearance.readout && editing.is_none(), |el| {
                 let tip = text.clone();
                 el.tooltip(move |window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                 })
             })
-            .child(body);
+            .when(appearance.caption == ValueCaption::Above, |el| {
+                el.child(caption(&self.label, cx))
+            })
+            .child(body)
+            .when(appearance.caption == ValueCaption::Below, |el| {
+                el.child(caption(&self.label, cx))
+            });
         if let Some(entry) = editing {
             return el.child(entry_box(&entry, &this, false)).into_any_element();
         }
-        let el = el
-            .gestures(&self.gestures)
-            .map(|el| match (compact, dragging) {
-                // Compact: the value floats above while dragging, without layout.
-                (true, true) => el.relative().child(floating("knob-drag-readout", text, cx)),
-                (true, false) => el,
-                (false, _) => el.child(text),
-            });
+        let el =
+            el.gestures(&self.gestures)
+                .map(|el| match (appearance.readout, compact, dragging) {
+                    // No built-in value text at all: the host shows its own.
+                    (false, _, _) => el,
+                    // Compact: the value floats above while dragging, without layout.
+                    (true, true, true) => {
+                        el.relative().child(floating("knob-drag-readout", text, cx))
+                    }
+                    (true, true, false) => el,
+                    (true, false, _) => el.child(text),
+                });
         self.with_menu(el, this)
     }
 }
