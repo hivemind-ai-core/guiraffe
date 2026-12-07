@@ -1,7 +1,8 @@
 //! Model-owned document state with a separate viewport leaf and a reusable element.
 use crate::{
-    ConnectionValidator, DefaultNodeRenderer, FlowError, FlowEvent, FlowGesture, FlowOptions,
-    FlowViewport, Graph, NodeRenderer, Viewport, WorldPoint, core, editor_for_view, paint,
+    ConnectionValidator, DefaultNodeRenderer, EdgeRouteRevision, EdgeRouteUpdate, FlowError,
+    FlowEvent, FlowGesture, FlowOptions, FlowViewport, Graph, NodeRenderer, Viewport, WorldPoint,
+    core, editor_for_view, paint,
 };
 use gpui_kit::{
     AnyElement, App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
@@ -151,14 +152,31 @@ impl FlowState {
     pub fn preview<'a>(&self, cx: &'a App) -> Option<&'a core::GraphPatch> {
         self.canvas.read(cx).preview()
     }
-    /// Set or reset selected host routes in the viewport.
+    /// Opt in before the first host route is available.
+    pub fn enable_edge_routing(&mut self, cx: &mut Context<Self>) {
+        self.canvas.update(cx, FlowViewport::enable_edge_routing);
+    }
+    /// Capture the current route input revision.
+    pub fn edge_route_revision(&self, cx: &App) -> EdgeRouteRevision {
+        self.canvas.read(cx).edge_route_revision()
+    }
+    /// Read the current world anchor of a displayed port.
+    pub fn edge_route_anchor(&self, port: &core::Endpoint, cx: &App) -> Option<WorldPoint> {
+        self.canvas.read(cx).edge_route_anchor(port)
+    }
+    /// Read the current world bounds of a displayed node.
+    pub fn node_world_bounds(&self, id: core::NodeId, cx: &App) -> Option<core::Rect> {
+        self.canvas.read(cx).node_world_bounds(id)
+    }
+    /// Publish an atomic route update in the viewport.
     pub fn update_edge_routes(
         &mut self,
-        changes: &[(core::EdgeId, Option<core::EdgePolyline>)],
+        revision: EdgeRouteRevision,
+        update: EdgeRouteUpdate<'_>,
         cx: &mut Context<Self>,
     ) -> Result<bool, FlowError> {
         self.canvas
-            .update(cx, |leaf, cx| leaf.update_edge_routes(changes, cx))
+            .update(cx, |leaf, cx| leaf.update_edge_routes(revision, update, cx))
     }
     /// Pick the visible edge in window coordinates.
     pub fn edge_at(&self, at: gpui_kit::Point<Pixels>, cx: &App) -> Option<crate::EdgeHit> {
@@ -194,10 +212,9 @@ impl FlowState {
             leaf.layout_preview = None;
             leaf.interaction.cancel();
             leaf.interaction.editor = editor;
-            leaf.committed_routes
-                .retain_matching(leaf.interaction.editor.graph());
             leaf.cancel_stale_indexes();
             leaf.refresh_patch_preview();
+            leaf.route_document_changed(cx);
             leaf.last_error = error;
             if leaf.gesture_view.read(cx).gesture.is_some() {
                 leaf.gesture_view.update(cx, |view, cx| {
@@ -308,6 +325,8 @@ impl FlowState {
                             return false;
                         }
                         leaf.layout_preview = Some(scene);
+                        leaf.clear_route_preview();
+                        leaf.route_geometry_changed(false, cx);
                         cx.notify();
                         true
                     })
@@ -342,6 +361,8 @@ impl FlowState {
         self.abort_layout();
         self.canvas.update(cx, |leaf, cx| {
             if leaf.layout_preview.take().is_some() {
+                leaf.clear_route_preview();
+                leaf.route_geometry_changed(false, cx);
                 cx.notify();
             }
         });

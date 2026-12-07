@@ -144,12 +144,25 @@ impl EdgeRoutes {
         if bounds.is_empty() {
             return Ok(false);
         }
-        self.index.update(&bounds);
+        if self.entries.is_empty() {
+            self.index = SpatialIndex::default();
+        } else {
+            self.index.update(&bounds);
+        }
         Ok(true)
     }
 
     /// Discard routes whose edge or endpoint geometry changed in a document edit.
     pub fn retain_matching(&mut self, graph: &Graph) {
+        self.retain_matching_at(graph, |_| None);
+    }
+
+    /// Discard routes that have no matching edge at the effective positions.
+    pub fn retain_matching_at(
+        &mut self,
+        graph: &Graph,
+        position: impl Fn(NodeId) -> Option<Point>,
+    ) {
         let removed: BTreeMap<_, _> = self
             .entries
             .iter()
@@ -157,7 +170,7 @@ impl EdgeRoutes {
                 let valid = graph
                     .edges
                     .get(id)
-                    .is_some_and(|edge| entry.matches(graph, edge, |_| None));
+                    .is_some_and(|edge| entry.matches(graph, edge, &position));
                 (!valid).then_some((*id, None))
             })
             .collect();
@@ -165,7 +178,11 @@ impl EdgeRoutes {
             for id in removed.keys() {
                 self.entries.remove(id);
             }
-            self.index.update(&removed);
+            if self.entries.is_empty() {
+                self.index = SpatialIndex::default();
+            } else {
+                self.index.update(&removed);
+            }
         }
     }
 
@@ -321,5 +338,46 @@ mod tests {
                 .nearest_point(Point::new(1., 2.), Rect::new(0., 0., 3., 1.)),
             None
         );
+    }
+
+    #[test]
+    fn endpoint_change_evicts_only_the_routes_that_lost_their_binding() {
+        let mut graph = Graph::from_parts(
+            [
+                Node::new(1, "", Point::default()),
+                Node::new(2, "", Point::new(500., 0.)),
+                Node::new(3, "", Point::new(900., 0.)),
+            ],
+            [Edge::new(1, 1, 2), Edge::new(2, 2, 3)],
+        )
+        .expect("graph");
+        let mut routes = EdgeRoutes::default();
+        let changes: Vec<_> = graph
+            .edges
+            .values()
+            .map(|edge| {
+                let path = EdgePath::new(&graph, edge, None, None).expect("path");
+                (
+                    edge.id,
+                    Some(EdgePolyline::new(path.points).expect("host path")),
+                )
+            })
+            .collect();
+        routes
+            .apply(&graph, &changes, |_| None)
+            .expect("install paths");
+        let unaffected = routes
+            .path(&graph, &graph.edges[&2], |_| None)
+            .expect("route")
+            .clone();
+        graph.nodes.get_mut(&1).expect("node").pos.y = 20.;
+        routes.retain_matching(&graph);
+        assert!(routes.path(&graph, &graph.edges[&1], |_| None).is_none());
+        assert!(Arc::ptr_eq(
+            &unaffected,
+            routes
+                .path(&graph, &graph.edges[&2], |_| None)
+                .expect("same route")
+        ));
     }
 }

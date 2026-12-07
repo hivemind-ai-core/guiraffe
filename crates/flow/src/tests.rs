@@ -1167,7 +1167,17 @@ fn committed_gutter_is_painted_and_picked_and_can_be_reset(cx: &mut TestAppConte
         )
         .expect("edge");
         let depth = v.interaction.editor.undo_depth();
-        assert!(v.update_edge_routes(&[(1, Some(path))], cx).expect("set"));
+        assert!(
+            v.update_edge_routes(
+                v.edge_route_revision(),
+                crate::EdgeRouteUpdate::Committed {
+                    changes: &[(1, Some(path))],
+                    clear_preview: false
+                },
+                cx,
+            )
+            .expect("set")
+        );
         assert_eq!(v.interaction.editor.undo_depth(), depth);
     });
     let side = point(px(360.), px(280.));
@@ -1184,7 +1194,17 @@ fn committed_gutter_is_painted_and_picked_and_can_be_reset(cx: &mut TestAppConte
     .expect("frame");
     assert!(v.read_with(cx, |v, _| v.selected_edges().contains(&1)));
     v.update(cx, |v, cx| {
-        assert!(v.update_edge_routes(&[(1, None)], cx).expect("reset"));
+        assert!(
+            v.update_edge_routes(
+                v.edge_route_revision(),
+                crate::EdgeRouteUpdate::Committed {
+                    changes: &[(1, None)],
+                    clear_preview: false
+                },
+                cx,
+            )
+            .expect("reset")
+        );
     });
     w.update(cx, |_, w, cx| {
         w.render_frame(cx);
@@ -1198,4 +1218,179 @@ fn committed_gutter_is_painted_and_picked_and_can_be_reset(cx: &mut TestAppConte
         );
     })
     .expect("reset frame");
+}
+
+#[gpui_kit::test]
+fn routed_preview_replaces_pick_geometry_and_clears_on_cancel(cx: &mut TestAppContext) {
+    use crate::{EdgeRouteUpdate, core::Edge};
+
+    let (w, v) = open(cx);
+    let stale = v.update(cx, |v, cx| {
+        let edge = Edge::new(1, 1, 2);
+        let committed = gutter_route(v.graph(), &edge, 280.);
+        let preview = gutter_route(v.graph(), &edge, 340.);
+        v.edit(
+            |g| {
+                g.edges.insert(1, edge);
+                Ok(())
+            },
+            cx,
+        )
+        .expect("edge");
+        let revision = v.edge_route_revision();
+        v.update_edge_routes(
+            revision,
+            EdgeRouteUpdate::Committed {
+                changes: &[(1, Some(committed))],
+                clear_preview: false,
+            },
+            cx,
+        )
+        .expect("committed");
+        v.update_edge_routes(
+            revision,
+            EdgeRouteUpdate::Preview(&[(1, Some(preview.clone()))]),
+            cx,
+        )
+        .expect("preview");
+        assert!(
+            v.update_edge_routes(
+                revision,
+                EdgeRouteUpdate::Committed {
+                    changes: &[(999, Some(preview))],
+                    clear_preview: true,
+                },
+                cx,
+            )
+            .is_err()
+        );
+        assert_eq!(v.edge_route_revision(), revision);
+        revision
+    });
+    let edge1 = point(px(360.), px(280.));
+    let moved = point(px(360.), px(340.));
+    w.update(cx, |_, w, cx| {
+        w.render_frame(cx);
+        let bounds = w.find("flow").bounds();
+        assert!(v.read(cx).edge_at(bounds.origin + edge1).is_none());
+        assert_eq!(
+            v.read(cx).edge_at(bounds.origin + moved).map(|h| h.edge),
+            Some(1)
+        );
+        w.click_at("flow", moved, cx);
+        w.press("escape", cx);
+        w.render_frame(cx);
+        assert!(v.read(cx).edge_at(bounds.origin + moved).is_none());
+        assert_eq!(
+            v.read(cx).edge_at(bounds.origin + edge1).map(|h| h.edge),
+            Some(1)
+        );
+    })
+    .expect("cancel frame");
+    v.update(cx, |v, cx| {
+        assert!(
+            v.update_edge_routes(stale, EdgeRouteUpdate::Preview(&[(1, None)]), cx)
+                .is_err()
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn patch_added_route_is_pickable_and_hidden_route_stays_hidden_under_camera(
+    cx: &mut TestAppContext,
+) {
+    use crate::{
+        EdgeRouteUpdate,
+        core::{Edge, EdgePolyline, GraphPatch},
+    };
+
+    let (w, v) = open(cx);
+    v.update(cx, |v, cx| {
+        let original = Edge::new(1, 1, 2);
+        let committed = gutter_route(v.graph(), &original, 280.);
+        v.edit(
+            |g| {
+                g.edges.insert(1, original);
+                Ok(())
+            },
+            cx,
+        )
+        .expect("edge");
+        v.update_edge_routes(
+            v.edge_route_revision(),
+            EdgeRouteUpdate::Committed {
+                changes: &[(1, Some(committed))],
+                clear_preview: false,
+            },
+            cx,
+        )
+        .expect("committed");
+
+        let added = Edge::new(2, 1, 2);
+        v.set_preview(
+            Some(
+                GraphPatch::default()
+                    .hide_edge(1)
+                    .offset(1, WorldPoint::new(0., 40.))
+                    .add_edge(added.clone()),
+            ),
+            cx,
+        )
+        .expect("patch");
+        let from = v.edge_route_anchor(&added.source).expect("shown source");
+        let to = v.edge_route_anchor(&added.target).expect("shown target");
+        assert_eq!(from.y, 196.);
+        let preview = EdgePolyline::new(vec![
+            from,
+            WorldPoint::new(from.x, 340.),
+            WorldPoint::new(to.x, 340.),
+            to,
+        ])
+        .expect("route");
+        let revision = v.edge_route_revision();
+        v.update_edge_routes(
+            revision,
+            EdgeRouteUpdate::Preview(&[(2, Some(preview))]),
+            cx,
+        )
+        .expect("preview");
+        v.set_viewport(
+            Viewport {
+                zoom: 1.25,
+                pan: WorldPoint::new(20., 10.),
+            },
+            cx,
+        )
+        .expect("camera");
+        assert_eq!(v.edge_route_revision(), revision);
+    });
+    w.update(cx, |_, w, cx| {
+        w.render_frame(cx);
+        let bounds = w.find("flow").bounds();
+        let hidden = point(px(470.), px(360.));
+        let shown = point(px(470.), px(435.));
+        assert!(v.read(cx).edge_at(bounds.origin + hidden).is_none());
+        let hit = v
+            .read(cx)
+            .edge_at(bounds.origin + shown)
+            .expect("added route");
+        assert_eq!(hit.edge, 2);
+        assert!((hit.point.x - 360.).abs() < 0.001);
+        assert!((hit.point.y - 340.).abs() < 0.001);
+        assert!(
+            v.read(cx)
+                .edge_at(bounds.origin - point(px(1.), px(1.)))
+                .is_none()
+        );
+        w.click_at("flow", shown, cx);
+        assert!(v.read(cx).selected_edges().is_empty());
+        v.update(cx, |v, cx| v.set_preview(None, cx).expect("end patch"));
+        w.render_frame(cx);
+        assert!(v.read(cx).edge_at(bounds.origin + shown).is_none());
+        assert_eq!(
+            v.read(cx).edge_at(bounds.origin + hidden).map(|h| h.edge),
+            Some(1)
+        );
+    })
+    .expect("preview and camera");
 }

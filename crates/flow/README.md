@@ -156,8 +156,32 @@ never edits the document: no undo entry, no `FlowEvent`, and a gesture in progre
 Edges, nodes, port anchors and `AnchorsMoved` follow the preview, and it is re-applied after
 later edits until the host clears it with `set_preview(None, cx)` (or drops it when it no longer
 applies). A patch that does not apply is refused and the current preview stays. Pointer hits
-(clicks, drags, connections) still use the document's positions, and a shifted node's children
-stay put unless they are listed too.
+(clicks, drags, connections) use the document's positions by default. Hosts that enable edge
+routing pick the displayed edge geometry. A shifted node's children stay put unless they are
+listed too.
+
+### Host edge routes
+
+Use `core::EdgePolyline::new` with world-space samples from the source port to the target port.
+Include intermediate samples for rounded bends. The samples drive strokes, markers, labels
+and picking while the edge keeps its identity and style. Route state belongs to the mounted
+canvas and stays outside document history.
+
+Call `enable_edge_routing` to subscribe to `EdgeRouteGeometryChanged` on the viewport entity.
+Capture `edge_route_revision` with the inputs to each routing job. For preview routing,
+`edge_route_anchor` and `node_world_bounds` read the current positions, including patch and
+pointer offsets. On the UI thread, publish a sparse batch through `update_edge_routes`:
+
+- `EdgeRouteUpdate::Committed` uses document edges and positions. Supply `None` to restore
+  built-in routing. Apply a committed batch and clear the route preview atomically with
+  `clear_preview: true`.
+- `EdgeRouteUpdate::Preview` uses the displayed graph, including edges added by `GraphPatch`.
+  Supply `None` to remove that edge's preview override. Cancel with
+  `EdgeRouteUpdate::ClearPreview`. A stale job fails before any entries change.
+
+`edge_at` uses the painted frame's camera and clip and returns an edge ID and its nearest
+visible centerline point. Use it for host hover, context menus and drops. The result can be a
+preview-only edge, so resolve document identity before applying an edit.
 
 ### Auto-layout
 

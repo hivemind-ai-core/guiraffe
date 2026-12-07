@@ -24,7 +24,7 @@ use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, Gestu
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, protocol::Source};
 pub use guiraffe_flow_core as core;
 pub use interaction::{Gesture, Interaction};
-pub use routes::EdgeHit;
+pub use routes::{EdgeHit, EdgeRouteGeometryChanged, EdgeRouteRevision, EdgeRouteUpdate};
 use std::collections::BTreeMap;
 use std::{
     cell::{Cell, RefCell},
@@ -172,13 +172,18 @@ pub struct FlowViewport {
     layout_preview: Option<std::sync::Arc<core::Scene>>,
     /// A host preview (`set_preview`) and the scene it shows; rebuilt when the document
     /// changes, and kept through gestures until the host clears it.
-    patch_preview: Option<(core::GraphPatch, std::sync::Arc<core::Scene>)>,
+    patch_preview: Option<(
+        std::sync::Arc<core::GraphPatch>,
+        std::sync::Arc<core::Scene>,
+    )>,
     order_scene: Option<std::sync::Arc<core::Scene>>,
     order_selection: Option<std::sync::Arc<std::collections::BTreeSet<core::NodeId>>>,
     last_query_ids: Vec<core::NodeId>,
     /// What the last paint drew anchors from: see [`FlowViewport::port_anchor`].
     anchors: Rc<Cell<Option<AnchorFrame>>>,
     committed_routes: core::EdgeRoutes,
+    preview_routes: core::EdgeRoutes,
+    route_revision: EdgeRouteRevision,
     routed_picking: bool,
     painted_routes: Rc<RefCell<Option<routes::PaintedRoutes>>>,
     route_scratch: RefCell<routes::RouteScratch>,
@@ -231,9 +236,11 @@ struct Stamp {
     edges: std::sync::Arc<std::collections::BTreeSet<core::EdgeId>>,
     viewport: Viewport,
     gesture: Option<Gesture>,
+    route_gesture: bool,
     error: Option<FlowError>,
 }
 impl EventEmitter<FlowEvent> for FlowViewport {}
+impl EventEmitter<EdgeRouteGeometryChanged> for FlowViewport {}
 impl Drop for FlowViewport {
     fn drop(&mut self) {
         if let Some((_, cancel)) = self.index_job.take() {
@@ -325,6 +332,12 @@ impl FlowViewport {
             last_query_ids: Vec::new(),
             anchors: Rc::new(Cell::new(None)),
             committed_routes: core::EdgeRoutes::default(),
+            preview_routes: core::EdgeRoutes::default(),
+            route_revision: EdgeRouteRevision {
+                canvas: cx.entity_id(),
+                document: 0,
+                preview: 0,
+            },
             routed_picking: false,
             painted_routes: Rc::new(RefCell::new(None)),
             route_scratch: RefCell::default(),
@@ -408,16 +421,72 @@ impl FlowViewport {
         self.interaction.editor.graph()
     }
 
-    /// Set or reset selected host routes without changing edge identity or history.
-    /// A successful update enables picking against the geometry the canvas paints.
+    /// Opt in to visible edge picking and geometry change events before the first
+    /// route is available. Installing a host route also enables this mode.
+    pub fn enable_edge_routing(&mut self, cx: &mut Context<Self>) {
+        if !self.routed_picking {
+            self.routed_picking = true;
+            cx.notify();
+        }
+    }
+
+    /// Capture this with world anchors before starting background routing.
+    pub fn edge_route_revision(&self) -> EdgeRouteRevision {
+        self.route_revision
+    }
+
+    /// Current displayed port position in world space, including drag and patch offsets.
+    /// For committed routes, read the corresponding port in [Self::graph].
+    pub fn edge_route_anchor(&self, port: &core::Endpoint) -> Option<WorldPoint> {
+        let (_, handle) = self.display_graph().handle(port).ok()?;
+        Some(handle.position(self.node_world_bounds(port.node)?))
+    }
+
+    /// Publish an atomic route update without changing edge identity or history.
+    /// Stale revisions fail before any change, including a preview clear.
     pub fn update_edge_routes(
         &mut self,
-        changes: &[(core::EdgeId, Option<core::EdgePolyline>)],
+        revision: EdgeRouteRevision,
+        update: EdgeRouteUpdate<'_>,
         cx: &mut Context<Self>,
     ) -> Result<bool, FlowError> {
-        let changed =
-            self.committed_routes
-                .apply(self.interaction.editor.graph(), changes, |_| None)?;
+        let document_only = matches!(
+            &update,
+            EdgeRouteUpdate::Committed {
+                clear_preview: false,
+                ..
+            }
+        );
+        if revision.canvas != self.route_revision.canvas
+            || revision.document != self.route_revision.document
+            || (!document_only && revision.preview != self.route_revision.preview)
+        {
+            return Err(FlowError::Rejected("Edge route geometry changed".into()));
+        }
+        let changed = match update {
+            EdgeRouteUpdate::Committed {
+                changes,
+                clear_preview,
+            } => {
+                let changed = self.committed_routes.apply(
+                    self.interaction.editor.graph(),
+                    changes,
+                    |_| None,
+                )?;
+                if clear_preview {
+                    self.clear_route_preview() || changed
+                } else {
+                    changed
+                }
+            }
+            EdgeRouteUpdate::Preview(changes) => {
+                let scene = self.display_scene();
+                let interaction = &self.interaction;
+                self.preview_routes
+                    .apply(scene.graph(), changes, |id| interaction.preview(id))?
+            }
+            EdgeRouteUpdate::ClearPreview => self.clear_route_preview(),
+        };
         if changed {
             self.routed_picking = true;
             cx.notify();
@@ -436,7 +505,16 @@ impl FlowViewport {
     fn document_edge_at(&self, at: Point<Pixels>) -> Option<core::EdgeId> {
         let hit = self.edge_at(at)?;
         let painted = self.painted_routes.borrow();
-        let shown = painted.as_ref()?.frame.scene.graph().edges.get(&hit.edge)?;
+        let frame = &painted.as_ref()?.frame;
+        if !std::sync::Arc::ptr_eq(&frame.scene, &self.display_scene())
+            || frame
+                .patch
+                .as_ref()
+                .is_some_and(|patch| patch.hidden.contains(&hit.edge))
+        {
+            return None;
+        }
+        let shown = frame.scene.graph().edges.get(&hit.edge)?;
         let document = self.graph().edges.get(&hit.edge)?;
         (shown.source == document.source && shown.target == document.target).then_some(hit.edge)
     }
@@ -453,7 +531,7 @@ impl FlowViewport {
     /// first paint. Allocates nothing.
     pub fn node_bounds(&self, id: core::NodeId) -> Option<Bounds<Pixels>> {
         let frame = self.anchors.get()?;
-        let rect = self.node_rect(id)?;
+        let rect = self.node_world_bounds(id)?;
         let origin = frame.viewport.screen(rect.origin);
         Some(Bounds {
             origin: frame.bounds.origin + point(px(origin.x), px(origin.y)),
@@ -469,7 +547,7 @@ impl FlowViewport {
     /// or before the first paint. Allocates nothing.
     pub fn port_anchor(&self, node: core::NodeId, port: &str) -> Option<PortAnchor> {
         let frame = self.anchors.get()?;
-        let rect = self.node_rect(node)?;
+        let rect = self.node_world_bounds(node)?;
         let graph = self.display_graph();
         let handle = graph
             .nodes
@@ -505,34 +583,43 @@ impl FlowViewport {
     }
 
     /// Shows the graph with `patch` applied, or the document again for `None`, without
-    /// editing it: no history entry, no event, and a gesture in progress carries on. The
-    /// preview follows later edits until it is cleared. Pointer hits still use the
-    /// document's positions. Fails, leaving the current preview, for a patch that does not
+    /// editing it: no history entry or document change event, and a gesture in progress carries on. The
+    /// preview follows later edits until it is cleared. Hosts that enable edge routing
+    /// pick the displayed edge geometry. Fails, leaving the current preview, for a patch that does not
     /// apply (see [`core::GraphPatch::apply`]).
     pub fn set_preview(
         &mut self,
         patch: Option<core::GraphPatch>,
         cx: &mut Context<Self>,
     ) -> Result<(), FlowError> {
+        if patch.as_ref().filter(|patch| !patch.is_empty()) == self.preview() {
+            return Ok(());
+        }
         let next = match patch {
             Some(patch) if !patch.is_empty() => {
                 let graph = patch.apply(self.interaction.editor.graph())?;
                 let scene = std::sync::Arc::new(core::Scene::new(graph)?);
-                Some((patch, scene))
+                Some((std::sync::Arc::new(patch), scene))
             }
             _ => None,
         };
-        if next.is_none() && self.patch_preview.is_none() {
-            return Ok(());
-        }
         self.patch_preview = next;
+        if self.patch_preview.is_none() {
+            self.clear_route_preview();
+        } else {
+            let scene = self.display_scene();
+            let interaction = &self.interaction;
+            self.preview_routes
+                .retain_matching_at(scene.graph(), |id| interaction.preview(id));
+        }
+        self.route_geometry_changed(false, cx);
         cx.notify();
         Ok(())
     }
 
     /// The host preview shown, if any.
     pub fn preview(&self) -> Option<&core::GraphPatch> {
-        self.patch_preview.as_ref().map(|(patch, _)| patch)
+        self.patch_preview.as_ref().map(|(patch, _)| patch.as_ref())
     }
 
     /// Re-applies the host preview to the current document; drops it if it no longer applies.
@@ -547,8 +634,8 @@ impl FlowViewport {
             .map(|scene| (patch, std::sync::Arc::new(scene)));
     }
 
-    /// Node `id`'s world rectangle as drawn, at a dragged node's preview position.
-    fn node_rect(&self, id: core::NodeId) -> Option<core::Rect> {
+    /// The current displayed world rectangle of a node, including preview offsets.
+    pub fn node_world_bounds(&self, id: core::NodeId) -> Option<core::Rect> {
         let node = self.display_graph().nodes.get(&id)?;
         Some(core::Rect {
             origin: self.interaction.preview(id).unwrap_or(node.pos),
@@ -569,8 +656,46 @@ impl FlowViewport {
             edges: self.interaction.editor.selected_edges_shared(),
             viewport: self.viewport(),
             gesture: self.visible_gesture(),
+            route_gesture: self.route_gesture(),
             error: self.last_error.clone(),
         }
+    }
+    fn route_gesture(&self) -> bool {
+        matches!(
+            &self.interaction.gesture,
+            Some(Gesture::Move { .. } | Gesture::Connect { .. })
+        )
+    }
+
+    fn clear_route_preview(&mut self) -> bool {
+        self.route_revision.preview = self.route_revision.preview.wrapping_add(1);
+        if self.preview_routes.is_empty() {
+            return false;
+        }
+        self.preview_routes = core::EdgeRoutes::default();
+        true
+    }
+
+    fn route_geometry_changed(&mut self, document: bool, cx: &mut Context<Self>) {
+        if document {
+            self.route_revision.document = self.route_revision.document.wrapping_add(1);
+        }
+        self.route_revision.preview = self.route_revision.preview.wrapping_add(1);
+        if self.routed_picking {
+            cx.emit(EdgeRouteGeometryChanged {
+                revision: self.route_revision,
+                preview: self.route_gesture()
+                    || self.patch_preview.is_some()
+                    || self.layout_preview.is_some(),
+            });
+        }
+    }
+
+    fn route_document_changed(&mut self, cx: &mut Context<Self>) {
+        self.committed_routes
+            .retain_matching(self.interaction.editor.graph());
+        self.clear_route_preview();
+        self.route_geometry_changed(true, cx);
     }
     fn visible_gesture(&self) -> Option<Gesture> {
         self.interaction
@@ -601,17 +726,22 @@ impl FlowViewport {
             _ => true,
         };
         let error = before.error != self.last_error;
+        let route_gesture = self.route_gesture();
         self.camera.set(self.viewport());
         if document {
-            self.committed_routes
-                .retain_matching(self.interaction.editor.graph());
             self.cancel_stale_indexes();
             self.layout_preview = None;
             self.refresh_patch_preview();
+            self.route_document_changed(cx);
             self.meshes
                 .borrow_mut()
                 .sync(self.interaction.editor.scene());
             cx.emit(FlowEvent::Changed);
+        } else if before.route_gesture != route_gesture || (route_gesture && gesture) {
+            if !route_gesture && self.clear_route_preview() {
+                cx.notify();
+            }
+            self.route_geometry_changed(false, cx);
         }
         let source = self.selection_source;
         if selection {
@@ -744,9 +874,9 @@ impl FlowViewport {
     ) -> Result<bool, FlowError> {
         let before = self.stamp();
         self.interaction.cancel();
-        let changed = self.interaction.editor.edit(operation)?;
+        let changed = self.interaction.editor.edit(operation);
         self.publish(before, cx);
-        Ok(changed)
+        changed
     }
     pub fn undo(&mut self, cx: &mut Context<Self>) {
         let before = self.stamp();
@@ -793,6 +923,8 @@ impl FlowViewport {
                     let _ = model.update(cx, |model, _| model.abort_layout());
                 }
                 if was_animating {
+                    self.clear_route_preview();
+                    self.route_geometry_changed(false, cx);
                     cx.notify();
                     return;
                 }
@@ -836,6 +968,9 @@ impl FlowViewport {
             }
             GestureStep::Cancel(_) => {
                 let before = self.stamp();
+                if !before.route_gesture && self.clear_route_preview() {
+                    cx.notify();
+                }
                 self.interaction.cancel();
                 self.publish(before, cx);
             }
@@ -896,6 +1031,10 @@ impl FlowViewport {
                     let _ = model.update(cx, |model, _| model.abort_layout());
                 }
                 if self.layout_preview.take().is_some() {
+                    self.route_geometry_changed(false, cx);
+                    cx.notify();
+                }
+                if !before.route_gesture && self.clear_route_preview() {
                     cx.notify();
                 }
                 self.interaction.cancel();
@@ -937,15 +1076,20 @@ impl Render for FlowViewport {
         {
             self.renders += 1;
         }
-        if let Some(config) = self.config.borrow_mut().take() {
+        let config = self.config.borrow_mut().take();
+        if let Some(config) = config {
             self.first_fit
                 .set(config.options.fit_on_init && !self.camera_explicit.get());
+            let grid_changed = self.interaction.grid != config.options.snap_grid;
             self.interaction.grid = config.options.snap_grid;
             self.options = config.options;
             self.renderer = config.renderer;
             self.default_renderer = config.default_renderer;
             self.validator = config.validator;
             self.interaction.editor.policy = config.policy;
+            if grid_changed && self.route_gesture() {
+                self.route_geometry_changed(false, cx);
+            }
         }
         let current = GuiraffeTheme::global(cx);
         if self
@@ -976,7 +1120,18 @@ impl Render for FlowViewport {
         let route_frame = routes::RouteFrame {
             scene: display.clone(),
             committed: self.committed_routes.clone(),
-            gesture: self.visible_gesture(),
+            preview: self.preview_routes.clone(),
+            patch: self
+                .patch_preview
+                .as_ref()
+                .filter(|_| self.layout_preview.is_none())
+                .map(|(patch, _)| patch.clone()),
+            gesture: self
+                .interaction
+                .gesture
+                .as_ref()
+                .filter(|gesture| matches!(gesture, Gesture::Move { .. }))
+                .cloned(),
             grid: self.interaction.grid,
         };
         if self.first_fit.get() && display.has_deferred_edges() && !window.is_a11y_active() {
