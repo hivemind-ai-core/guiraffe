@@ -391,7 +391,7 @@ mod tests {
             .expect("catalog demo");
         let mut cx = HeadlessAppContext::with_platform(
             platform::current_platform(true).text_system(),
-            Arc::new(guiraffe_icons::GuiraffeAssets),
+            Arc::new(guiraffe_icons::GuiraffeAssets::default()),
             platform::current_headless_renderer,
         );
         cx.update(crate::init);
