@@ -61,6 +61,13 @@ pub struct GuiraffeTheme {
     /// (no colour, or the primary); a ring in another family (Red for an error, say) is a
     /// deliberate semantic signal and keeps its own hue.
     pub focus_ring_exact: Option<Rgb>,
+    /// An exact primary (accent) colour, used as is by [`primary_color`](Self::primary_color)
+    /// (knob arcs, slider fills, value fields) and by Kit's primary family (switches,
+    /// checkboxes, Kit buttons and sliders), for a palette the [`ColorName`] shades don't
+    /// cover: the white dials of one instrument faceplate, say. Variants resolved from a
+    /// colour family still follow [`primary`](Self::primary). `None` (the default) leaves the
+    /// primary as it is.
+    pub primary_exact: Option<Rgb>,
     /// Internal cache of the resolved ring; leave it at its default.
     #[doc(hidden)]
     pub ring_cache: crate::state::RingCache,
@@ -211,6 +218,7 @@ impl Default for GuiraffeTheme {
             ring_surfaces_light: Vec::new(),
             ring_surfaces_dark: Vec::new(),
             focus_ring_exact: None,
+            primary_exact: None,
             ring_cache: crate::state::RingCache::new(),
         }
     }
@@ -324,6 +332,9 @@ impl GuiraffeTheme {
     }
 
     pub fn primary_color(&self) -> Rgb {
+        if let Some(exact) = self.primary_exact {
+            return exact;
+        }
         let shade = match self.scheme {
             Scheme::Light => self.primary_shade_light,
             Scheme::Dark => self.primary_shade_dark,
@@ -520,6 +531,7 @@ static DEFAULT: GuiraffeTheme = GuiraffeTheme {
     ring_surfaces_light: Vec::new(),
     ring_surfaces_dark: Vec::new(),
     focus_ring_exact: None,
+    primary_exact: None,
     ring_cache: crate::state::RingCache::new(),
 };
 
@@ -535,185 +547,7 @@ pub fn apply(theme: GuiraffeTheme, cx: &mut App) {
         if Theme::global(cx).mode != mode {
             Theme::change(mode, None, cx);
         }
-        let k = crate::kit_bridge::KitColors::from_theme(&theme);
-        // Kit inputs and selects draw the same ring as GUIraffe controls and app rings.
-        let ring = theme.focus_ring().to_hsla();
-        Theme::update(cx, |t| {
-            let (p, ph, pa, pf) = (
-                k.primary.to_hsla(),
-                k.primary_hover.to_hsla(),
-                k.primary_active.to_hsla(),
-                k.primary_foreground.to_hsla(),
-            );
-            t.primary = p;
-            t.primary_hover = ph;
-            t.primary_active = pa;
-            t.primary_foreground = pf;
-            t.button_primary = p;
-            t.button_primary_hover = ph;
-            t.button_primary_active = pa;
-            t.button_primary_foreground = pf;
-            t.sidebar_primary = p;
-            t.sidebar_primary_foreground = pf;
-            t.progress_bar = p;
-            t.slider_bar = p;
-            t.slider_thumb = p;
-            t.ring = ring;
-            t.caret = p;
-            t.link = p;
-            t.link_hover = ph;
-            t.link_active = ph;
-            t.list_active = k.selection.to_hsla();
-            t.list_active_border = p;
-            t.selection = k.selection.to_hsla();
-            t.background = k.background.to_hsla();
-            t.foreground = k.foreground.to_hsla();
-            t.border = k.border.to_hsla();
-            t.input = k.border.to_hsla();
-            t.muted = k.muted.to_hsla();
-            t.muted_foreground = k.muted_foreground.to_hsla();
-            t.popover = k.popover.to_hsla();
-            t.popover_foreground = k.foreground.to_hsla();
-            t.accent = k.accent.to_hsla();
-            t.accent_foreground = k.foreground.to_hsla();
-            // Every neutral Kit surface comes from the same ramp as GUIraffe's components,
-            // so an app's `surfaces_light`/`surfaces_dark` repaint inputs, lists, tables,
-            // tabs, popovers and scrollbars without patching Kit's theme.
-            let s = theme.surfaces();
-            let h = |c: Rgb| c.to_hsla();
-            t.input = h(s.outline);
-            t.colors.list = h(s.body);
-            t.list_even = h(s.surface);
-            t.list_head = h(s.chrome);
-            t.list_hover = h(s.hover);
-            t.table = h(s.body);
-            t.table_even = h(s.surface);
-            t.table_head = h(s.chrome);
-            t.table_head_foreground = h(s.dimmed);
-            t.table_foot = h(s.chrome);
-            t.table_foot_foreground = h(s.dimmed);
-            t.table_hover = h(s.hover);
-            t.table_row_border = h(s.border);
-            t.tab_bar = h(s.chrome);
-            t.tab_bar_segmented = h(s.track);
-            t.tab = h(s.chrome);
-            t.tab_active = h(s.body);
-            t.tab_foreground = h(s.dimmed);
-            t.tab_active_foreground = h(s.text);
-            t.title_bar = h(s.chrome);
-            t.title_bar_border = h(s.border);
-            t.secondary = h(s.surface);
-            t.secondary_hover = h(s.hover);
-            t.secondary_active = h(s.track);
-            t.secondary_foreground = h(s.text);
-            t.sidebar = h(s.surface);
-            t.sidebar_border = h(s.border);
-            t.sidebar_foreground = h(s.text);
-            t.sidebar_accent = h(s.hover);
-            t.sidebar_accent_foreground = h(s.text);
-            t.group_box = h(s.surface);
-            t.group_box_foreground = h(s.text);
-            t.description_list_label = h(s.surface);
-            t.description_list_label_foreground = h(s.dimmed);
-            t.scrollbar_thumb = h(s.outline);
-            t.scrollbar_thumb_hover = h(s.dimmed);
-            t.window_border = h(s.border);
-            // The semantic families follow the same rules as the primary. One
-            // family paints the text of an alert on its tint, the fill of a
-            // tag, the text of an outlined tag, the fill of a button and the
-            // fill of a badge.
-            let (danger, success, warning, info) = (k.danger, k.success, k.warning, k.info);
-            (
-                t.danger,
-                t.danger_hover,
-                t.danger_active,
-                t.danger_foreground,
-            ) = (
-                danger.base.to_hsla(),
-                danger.hover.to_hsla(),
-                danger.active.to_hsla(),
-                danger.foreground.to_hsla(),
-            );
-            (
-                t.success,
-                t.success_hover,
-                t.success_active,
-                t.success_foreground,
-            ) = (
-                success.base.to_hsla(),
-                success.hover.to_hsla(),
-                success.active.to_hsla(),
-                success.foreground.to_hsla(),
-            );
-            (
-                t.warning,
-                t.warning_hover,
-                t.warning_active,
-                t.warning_foreground,
-            ) = (
-                warning.base.to_hsla(),
-                warning.hover.to_hsla(),
-                warning.active.to_hsla(),
-                warning.foreground.to_hsla(),
-            );
-            (t.info, t.info_hover, t.info_active, t.info_foreground) = (
-                info.base.to_hsla(),
-                info.hover.to_hsla(),
-                info.active.to_hsla(),
-                info.foreground.to_hsla(),
-            );
-            // The buttons of the semantic variants take the same family.
-            (
-                t.button_danger,
-                t.button_danger_hover,
-                t.button_danger_active,
-                t.button_danger_foreground,
-            ) = (
-                danger.base.to_hsla(),
-                danger.hover.to_hsla(),
-                danger.active.to_hsla(),
-                danger.foreground.to_hsla(),
-            );
-            (
-                t.button_success,
-                t.button_success_hover,
-                t.button_success_active,
-                t.button_success_foreground,
-            ) = (
-                success.base.to_hsla(),
-                success.hover.to_hsla(),
-                success.active.to_hsla(),
-                success.foreground.to_hsla(),
-            );
-            (
-                t.button_warning,
-                t.button_warning_hover,
-                t.button_warning_active,
-                t.button_warning_foreground,
-            ) = (
-                warning.base.to_hsla(),
-                warning.hover.to_hsla(),
-                warning.active.to_hsla(),
-                warning.foreground.to_hsla(),
-            );
-            (
-                t.button_info,
-                t.button_info_hover,
-                t.button_info_active,
-                t.button_info_foreground,
-            ) = (
-                info.base.to_hsla(),
-                info.hover.to_hsla(),
-                info.active.to_hsla(),
-                info.foreground.to_hsla(),
-            );
-            // The badge of Kit paints itself with the danger colour and
-            // carries white text, so it takes the shade of the family that is
-            // dark in both schemes.
-            t.red = danger.fill.to_hsla();
-            [t.chart_1, t.chart_2, t.chart_3, t.chart_4, t.chart_5] = k.charts.map(Rgb::to_hsla);
-            t.radius = px(k.radius);
-        });
+        Theme::update(cx, |t| project_kit(&theme, t));
     }
     // One highlight for the active item of every menu, dropdown and select list.
     let (fill, text) = theme.menu_highlight();
@@ -723,6 +557,194 @@ pub fn apply(theme: GuiraffeTheme, cx: &mut App) {
     });
     cx.set_global(theme);
     cx.refresh_windows();
+}
+
+/// Writes the Kit (GPUI Controls) theme colours `theme` owns into `t`: what [`apply`] does
+/// to the global Kit theme, and what a [`crate::theme_scope`] does to its own copy.
+pub fn project_kit(theme: &GuiraffeTheme, t: &mut gpui_kit::component::theme::Theme) {
+    let k = crate::kit_bridge::KitColors::from_theme(theme);
+    // Kit inputs and selects draw the same ring as GUIraffe controls and app rings.
+    let ring = theme.focus_ring().to_hsla();
+    // A thumb that would vanish on the "on" fill (a white accent) takes the fill's text.
+    let thumb = crate::kit_bridge::opaque_rgb(t.switch_thumb);
+    let readable = crate::kit_bridge::readable_thumb(thumb, k.primary, k.primary_foreground);
+    if readable != thumb {
+        t.switch_thumb = readable.to_hsla();
+    }
+    let (p, ph, pa, pf) = (
+        k.primary.to_hsla(),
+        k.primary_hover.to_hsla(),
+        k.primary_active.to_hsla(),
+        k.primary_foreground.to_hsla(),
+    );
+    t.primary = p;
+    t.primary_hover = ph;
+    t.primary_active = pa;
+    t.primary_foreground = pf;
+    t.button_primary = p;
+    t.button_primary_hover = ph;
+    t.button_primary_active = pa;
+    t.button_primary_foreground = pf;
+    t.sidebar_primary = p;
+    t.sidebar_primary_foreground = pf;
+    t.progress_bar = p;
+    t.slider_bar = p;
+    t.slider_thumb = p;
+    t.ring = ring;
+    t.caret = p;
+    t.link = p;
+    t.link_hover = ph;
+    t.link_active = ph;
+    t.list_active = k.selection.to_hsla();
+    t.list_active_border = p;
+    t.selection = k.selection.to_hsla();
+    t.background = k.background.to_hsla();
+    t.foreground = k.foreground.to_hsla();
+    t.border = k.border.to_hsla();
+    t.input = k.border.to_hsla();
+    t.muted = k.muted.to_hsla();
+    t.muted_foreground = k.muted_foreground.to_hsla();
+    t.popover = k.popover.to_hsla();
+    t.popover_foreground = k.foreground.to_hsla();
+    t.accent = k.accent.to_hsla();
+    t.accent_foreground = k.foreground.to_hsla();
+    // Every neutral Kit surface comes from the same ramp as GUIraffe's components,
+    // so an app's `surfaces_light`/`surfaces_dark` repaint inputs, lists, tables,
+    // tabs, popovers and scrollbars without patching Kit's theme.
+    let s = theme.surfaces();
+    let h = |c: Rgb| c.to_hsla();
+    t.input = h(s.outline);
+    t.colors.list = h(s.body);
+    t.list_even = h(s.surface);
+    t.list_head = h(s.chrome);
+    t.list_hover = h(s.hover);
+    t.table = h(s.body);
+    t.table_even = h(s.surface);
+    t.table_head = h(s.chrome);
+    t.table_head_foreground = h(s.dimmed);
+    t.table_foot = h(s.chrome);
+    t.table_foot_foreground = h(s.dimmed);
+    t.table_hover = h(s.hover);
+    t.table_row_border = h(s.border);
+    t.tab_bar = h(s.chrome);
+    t.tab_bar_segmented = h(s.track);
+    t.tab = h(s.chrome);
+    t.tab_active = h(s.body);
+    t.tab_foreground = h(s.dimmed);
+    t.tab_active_foreground = h(s.text);
+    t.title_bar = h(s.chrome);
+    t.title_bar_border = h(s.border);
+    t.secondary = h(s.surface);
+    t.secondary_hover = h(s.hover);
+    t.secondary_active = h(s.track);
+    t.secondary_foreground = h(s.text);
+    t.sidebar = h(s.surface);
+    t.sidebar_border = h(s.border);
+    t.sidebar_foreground = h(s.text);
+    t.sidebar_accent = h(s.hover);
+    t.sidebar_accent_foreground = h(s.text);
+    t.group_box = h(s.surface);
+    t.group_box_foreground = h(s.text);
+    t.description_list_label = h(s.surface);
+    t.description_list_label_foreground = h(s.dimmed);
+    t.scrollbar_thumb = h(s.outline);
+    t.scrollbar_thumb_hover = h(s.dimmed);
+    t.window_border = h(s.border);
+    // The semantic families follow the same rules as the primary. One
+    // family paints the text of an alert on its tint, the fill of a
+    // tag, the text of an outlined tag, the fill of a button and the
+    // fill of a badge.
+    let (danger, success, warning, info) = (k.danger, k.success, k.warning, k.info);
+    (
+        t.danger,
+        t.danger_hover,
+        t.danger_active,
+        t.danger_foreground,
+    ) = (
+        danger.base.to_hsla(),
+        danger.hover.to_hsla(),
+        danger.active.to_hsla(),
+        danger.foreground.to_hsla(),
+    );
+    (
+        t.success,
+        t.success_hover,
+        t.success_active,
+        t.success_foreground,
+    ) = (
+        success.base.to_hsla(),
+        success.hover.to_hsla(),
+        success.active.to_hsla(),
+        success.foreground.to_hsla(),
+    );
+    (
+        t.warning,
+        t.warning_hover,
+        t.warning_active,
+        t.warning_foreground,
+    ) = (
+        warning.base.to_hsla(),
+        warning.hover.to_hsla(),
+        warning.active.to_hsla(),
+        warning.foreground.to_hsla(),
+    );
+    (t.info, t.info_hover, t.info_active, t.info_foreground) = (
+        info.base.to_hsla(),
+        info.hover.to_hsla(),
+        info.active.to_hsla(),
+        info.foreground.to_hsla(),
+    );
+    // The buttons of the semantic variants take the same family.
+    (
+        t.button_danger,
+        t.button_danger_hover,
+        t.button_danger_active,
+        t.button_danger_foreground,
+    ) = (
+        danger.base.to_hsla(),
+        danger.hover.to_hsla(),
+        danger.active.to_hsla(),
+        danger.foreground.to_hsla(),
+    );
+    (
+        t.button_success,
+        t.button_success_hover,
+        t.button_success_active,
+        t.button_success_foreground,
+    ) = (
+        success.base.to_hsla(),
+        success.hover.to_hsla(),
+        success.active.to_hsla(),
+        success.foreground.to_hsla(),
+    );
+    (
+        t.button_warning,
+        t.button_warning_hover,
+        t.button_warning_active,
+        t.button_warning_foreground,
+    ) = (
+        warning.base.to_hsla(),
+        warning.hover.to_hsla(),
+        warning.active.to_hsla(),
+        warning.foreground.to_hsla(),
+    );
+    (
+        t.button_info,
+        t.button_info_hover,
+        t.button_info_active,
+        t.button_info_foreground,
+    ) = (
+        info.base.to_hsla(),
+        info.hover.to_hsla(),
+        info.active.to_hsla(),
+        info.foreground.to_hsla(),
+    );
+    // The badge of Kit paints itself with the danger colour and
+    // carries white text, so it takes the shade of the family that is
+    // dark in both schemes.
+    t.red = danger.fill.to_hsla();
+    [t.chart_1, t.chart_2, t.chart_3, t.chart_4, t.chart_5] = k.charts.map(Rgb::to_hsla);
+    t.radius = px(k.radius);
 }
 
 /// Change only the scheme, keeping everything else.

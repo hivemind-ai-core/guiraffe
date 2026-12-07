@@ -242,6 +242,16 @@ impl DerefMut for Theme {
 
 impl Global for Theme {}
 
+/// A theme made by [`Theme::derive`], with what it projects.
+pub struct DerivedTheme {
+    /// The edited theme.
+    pub theme: Theme,
+    /// The Base theme it projects (what [`Theme::sync_base`] would install).
+    pub base: gpui_base::Theme,
+    /// The text view defaults it projects.
+    pub text_view_defaults: gpui_base::TextViewDefaults,
+}
+
 impl Theme {
     /// Returns the global theme reference
     #[inline(always)]
@@ -483,6 +493,30 @@ impl Theme {
         let base_theme = theme.base_theme();
         cx.set_global(base_theme);
         crate::text::install_text_view_defaults(&theme, cx);
+    }
+
+    /// A copy of this theme with `edit` applied, and the Base theme and text
+    /// view defaults it projects, without installing anything: what a scoped
+    /// override (a panel with its own palette) puts in effect for its subtree.
+    ///
+    /// The tokens are reconciled with the edited colors as [`Theme::update`]
+    /// does. A changed [`Theme::mode`] does not load that mode's registered
+    /// theme here; edit the colors it should have.
+    pub fn derive(&self, edit: impl FnOnce(&mut Theme)) -> DerivedTheme {
+        let mut theme = self.clone();
+        let colors_before = theme.colors;
+        let tokens_before = theme.tokens;
+        edit(&mut theme);
+        theme
+            .tokens
+            .reconcile(&mut theme.colors, &colors_before, &tokens_before);
+        let base = theme.base_theme();
+        let text_view_defaults = crate::text::text_view_defaults(&theme);
+        DerivedTheme {
+            theme,
+            base,
+            text_view_defaults,
+        }
     }
 
     /// Get the input background color.

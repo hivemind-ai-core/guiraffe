@@ -93,7 +93,7 @@ thread_local! {
 /// Hands the context to the backend, so that a view built again on its own reads the context
 /// it was laid out in (see the module docs). Called by the first provider laid out, which is
 /// before any view it encloses is laid out.
-fn carry_context() {
+pub(crate) fn carry_context() {
     if !CARRIED.replace(true) {
         gpui_kit::set_inherited_state(&Carried);
     }
@@ -101,14 +101,23 @@ fn carry_context() {
 
 struct Carried;
 
+/// Where the active global scope (a [`crate::theme_scope`]) sits in the carried word, above
+/// the style context's bits.
+const SCOPE_SHIFT: u32 = 25;
+
 impl gpui_kit::InheritedState for Carried {
     fn capture(&self) -> u64 {
-        StyleContext::current().to_word()
+        let scope = gpui_kit::active_global_scope().map_or(0, gpui_kit::GlobalScopeId::to_raw);
+        StyleContext::current().to_word() | u64::from(scope) << SCOPE_SHIFT
     }
     fn enter(&self, state: u64) {
         STACK.with(|s| s.borrow_mut().push(StyleContext::from_word(state)));
+        let scope = gpui_kit::GlobalScopeId::from_raw((state >> SCOPE_SHIFT) as u32);
+        crate::theme_scope::note_restored(scope);
+        gpui_kit::enter_global_scope(scope);
     }
     fn leave(&self) {
+        gpui_kit::leave_global_scope();
         STACK.with(|s| {
             s.borrow_mut().pop();
         });
