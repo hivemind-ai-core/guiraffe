@@ -57,8 +57,9 @@ impl Text {
     ///
     /// The text is one line, and its box is the turned size: as wide as the
     /// line is high and as tall as the line is long, so layout, hit-testing
-    /// and tooltips of whatever wraps it follow what is drawn. It starts at
-    /// the box's start along the reading direction (the bottom for `Ccw`).
+    /// and tooltips of whatever wraps it follow what is drawn. In a box set
+    /// taller than the line, it sits where reading starts: at the bottom for
+    /// `Ccw`, at the top for `Cw`.
     /// With [`Text::truncate`] the box can shrink along the turned axis, and
     /// the line ends in an ellipsis where it is cut. Size, color, weight and
     /// dimming come from the same theme tokens as upright text.
@@ -117,8 +118,15 @@ impl RenderOnce for Text {
             el = el.font_weight(w);
         }
         if let Some(turn) = self.rotate {
-            // A column, so a truncating line gives way to a box set shorter.
-            let el = crate::style::refine(el.flex().flex_col().overflow_hidden(), &self.style);
+            // A column, so a truncating line gives way to a box set shorter,
+            // with the line where reading starts: the bottom for `Ccw`, the
+            // top for `Cw`. The caller's style comes last and can move it.
+            let el = el.flex().flex_col().overflow_hidden();
+            let el = match turn {
+                QuarterTurn::Ccw => el.justify_end(),
+                QuarterTurn::Cw => el.justify_start(),
+            };
+            let el = crate::style::refine(el, &self.style);
             let id = self
                 .id
                 .unwrap_or_else(|| ElementId::Name(self.text.clone()));

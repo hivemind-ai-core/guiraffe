@@ -3769,7 +3769,7 @@ impl Window {
 
     /// Floors the near edge and ceils the far edge, producing a strict superset of the raw region.
     #[inline]
-    fn cover_bounds(&self, bounds: Bounds<Pixels>) -> Bounds<ScaledPixels> {
+    pub(crate) fn cover_bounds(&self, bounds: Bounds<Pixels>) -> Bounds<ScaledPixels> {
         let scale_factor = self.scale_factor();
         let left = floor_to_device_pixel(bounds.left().0, scale_factor);
         let top = floor_to_device_pixel(bounds.top().0, scale_factor);
@@ -4663,8 +4663,7 @@ impl Window {
             if let Some((_, (by, _))) = &moved {
                 bounds.origin += *by;
             }
-            self.next_frame
-                .record_debug_bounds(selector.clone(), bounds);
+            self.next_frame.record_debug_bounds(selector.clone(), bounds);
         }
         self.next_frame.cursor_styles.extend(
             self.rendered_frame.cursor_styles
@@ -5965,9 +5964,7 @@ impl Window {
                     "tab {:?} {} {}",
                     handle.id, handle.tab_index, handle.tab_stop
                 ),
-                crate::tab_stop::TabStopOperation::Group(index) => {
-                    writeln!(out, "tab group {index}")
-                }
+                crate::tab_stop::TabStopOperation::Group(index) => writeln!(out, "tab group {index}"),
                 crate::tab_stop::TabStopOperation::GroupEnd => writeln!(out, "tab group end"),
             };
         }
@@ -9609,10 +9606,7 @@ mod tests {
         window
             .update(cx, |_, window, _| window.request_frames())
             .unwrap();
-        assert!(
-            test_window.frame_wake_count() > baseline,
-            "request_frames wakes"
-        );
+        assert!(test_window.frame_wake_count() > baseline, "request_frames wakes");
         test_window.simulate_frame_request(frame);
         assert_eq!(runs.get(), 3);
 

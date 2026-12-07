@@ -126,11 +126,6 @@ pub(crate) struct ActiveTurn {
     pub(crate) turn: QuarterTurn,
     pub(crate) turned: Bounds<Pixels>,
     pub(crate) matrix: TransformationMatrix,
-    /// The window's snapped content mask where the scope began, which the
-    /// turned sprites are clipped by.
-    pub(crate) sprite_mask: ContentMask<ScaledPixels>,
-    /// The window's content mask where the scope began.
-    pub(crate) mask: Bounds<Pixels>,
 }
 
 impl ActiveTurn {
@@ -162,7 +157,8 @@ impl Window {
     /// [`QuarterTurn::unturned`]) and paints into it as if upright: shaped
     /// lines along its x axis appear along the turned box's y axis. Inside,
     /// [`Window::content_mask`] is the window's mask mapped into the unturned
-    /// box, and pushing a further mask works in the unturned box too.
+    /// box, and a mask pushed inside (in unturned coordinates) clips the
+    /// turned glyphs as it would upright ones.
     ///
     /// Only glyphs are turned; emoji stay upright where the turned glyph would
     /// be, and quads, underlines and other primitives are not turned, so
@@ -185,8 +181,6 @@ impl Window {
             turn,
             turned,
             matrix: turn.matrix(turned, self.scale_factor()),
-            sprite_mask: self.snapped_content_mask(),
-            mask,
         };
         let outer = self.fast_quarter_turn.replace(active);
         self.content_mask_stack.push(ContentMask {
@@ -199,11 +193,19 @@ impl Window {
     }
 
     /// The content mask a glyph sprite carries: the window's snapped mask,
-    /// or inside [`Window::with_quarter_turn`], the mask the scope began in.
+    /// or inside [`Window::with_quarter_turn`], the current mask (in the
+    /// unturned box, with any mask pushed inside the scope) mapped back into
+    /// the window, since the GPU clips the turned quad there.
     #[inline]
     pub(crate) fn glyph_sprite_mask(&self) -> ContentMask<ScaledPixels> {
         match &self.fast_quarter_turn {
-            Some(active) => active.sprite_mask,
+            Some(active) => ContentMask {
+                bounds: self.cover_bounds(
+                    active
+                        .turn
+                        .map_bounds(active.turned, self.content_mask().bounds),
+                ),
+            },
             None => self.snapped_content_mask(),
         }
     }
@@ -218,14 +220,17 @@ impl Window {
     }
 
     /// `bounds`, of a layer the current paint pushes, where it appears: inside
-    /// a turn, mapped out of the unturned box and clipped by the scope's mask.
+    /// a turn, clipped by the current mask in the unturned box (with any mask
+    /// pushed inside the scope), then mapped out of it.
     #[inline]
     pub(crate) fn turned_layer_bounds(&self, bounds: Bounds<Pixels>) -> Option<Bounds<Pixels>> {
         self.fast_quarter_turn.as_ref().map(|active| {
-            active
-                .turn
-                .map_bounds(active.turned, bounds)
-                .intersect(&active.mask)
+            let clipped = bounds.intersect(&self.content_mask().bounds);
+            if clipped.is_empty() {
+                clipped
+            } else {
+                active.turn.map_bounds(active.turned, clipped)
+            }
         })
     }
 }

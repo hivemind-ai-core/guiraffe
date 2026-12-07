@@ -52,6 +52,28 @@ pub(crate) fn trim_cut(text: &str, cut: usize) -> usize {
         .unwrap_or(cut)
 }
 
+/// Where a shaped `line` is cut to fit `room` with an ellipsis
+/// `ellipsis_width` long: `None` when it is painted whole, else how many bytes
+/// of its text are kept and where along the line the kept glyphs end (and the
+/// ellipsis starts).
+pub(crate) fn cut_line(
+    line: &ShapedLine,
+    ellipsis_width: f32,
+    room: f32,
+    truncate: bool,
+) -> Option<(usize, Pixels)> {
+    match fit(f32::from(line.width), ellipsis_width, room, truncate) {
+        Fit::Whole => None,
+        Fit::Cut { keep } => {
+            let kept = match line.index_for_x(px(keep)) {
+                Some(index) => trim_cut(line.text.as_ref(), index),
+                None => line.len,
+            };
+            Some((kept, line.x_for_index(kept)))
+        }
+    }
+}
+
 /// The turned line element. See the module docs.
 pub(crate) struct TurnedText {
     pub(crate) id: ElementId,
@@ -168,21 +190,34 @@ impl Element for TurnedText {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let turn = self.turn;
         let TurnedLayout {
             line,
             ellipsis,
             line_height,
         } = layout;
         let line_height = *line_height;
-        let unturned = turn.unturned(bounds);
-        let room = f32::from(unturned.size.width);
+        let room = f32::from(self.turn.unturned(bounds).size.width);
         let ellipsis_width = ellipsis.as_ref().map_or(0., |e| f32::from(e.width));
+        let cut = cut_line(line, ellipsis_width, room, self.truncate);
         // Nothing painted leaves the box.
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
-            match fit(f32::from(line.width), ellipsis_width, room, self.truncate) {
-                Fit::Whole => {
-                    window.with_quarter_turn(turn, bounds, |window, unturned| {
+            window.with_quarter_turn(self.turn, bounds, |window, unturned| {
+                let Some((kept, cut_x)) = cut else {
+                    let _ = line.paint(
+                        unturned.origin,
+                        line_height,
+                        TextAlign::Left,
+                        None,
+                        window,
+                        cx,
+                    );
+                    return;
+                };
+                if kept > 0 {
+                    // The glyphs before the cut, clipped at it (a mask in the
+                    // unturned box).
+                    let kept_box = Bounds::new(unturned.origin, size(cut_x, unturned.size.height));
+                    window.with_content_mask(Some(ContentMask { bounds: kept_box }), |window| {
                         let _ = line.paint(
                             unturned.origin,
                             line_height,
@@ -193,47 +228,23 @@ impl Element for TurnedText {
                         );
                     });
                 }
-                Fit::Cut { keep } => {
-                    let cut = match line.index_for_x(px(keep)) {
-                        Some(index) => trim_cut(line.text.as_ref(), index),
-                        None => line.len,
-                    };
-                    let cut_x = line.x_for_index(cut);
-                    if cut > 0 {
-                        let kept = Bounds::new(unturned.origin, size(cut_x, unturned.size.height));
-                        let kept = turn.map_bounds(bounds, kept);
-                        window.with_content_mask(Some(ContentMask { bounds: kept }), |window| {
-                            window.with_quarter_turn(turn, bounds, |window, unturned| {
-                                let _ = line.paint(
-                                    unturned.origin,
-                                    line_height,
-                                    TextAlign::Left,
-                                    None,
-                                    window,
-                                    cx,
-                                );
-                            });
-                        });
-                    }
-                    if let Some(ellipsis) = ellipsis {
-                        window.with_quarter_turn(turn, bounds, |window, unturned| {
-                            let _ = ellipsis.paint(
-                                unturned.origin + point(cut_x, px(0.)),
-                                line_height,
-                                TextAlign::Left,
-                                None,
-                                window,
-                                cx,
-                            );
-                        });
-                    }
+                if let Some(ellipsis) = ellipsis {
+                    let _ = ellipsis.paint(
+                        unturned.origin + point(cut_x, px(0.)),
+                        line_height,
+                        TextAlign::Left,
+                        None,
+                        window,
+                        cx,
+                    );
                 }
-            }
+            });
         });
     }
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
 
@@ -266,6 +277,55 @@ mod tests {
         let mut node = gpui_kit::accesskit::Node::new(gpui_kit::accesskit::Role::Label);
         text.write_a11y_info(&mut node);
         assert_eq!(node.value(), Some("Reverb Pro"));
+    }
+
+    /// Shapes `text` and the ellipsis in a test window's text style.
+    fn shaped(cx: &mut gpui_kit::TestAppContext, text: &'static str) -> (ShapedLine, ShapedLine) {
+        let (_, vcx) = cx.add_window_view(|_, _| gpui_kit::EmptyView);
+        vcx.update(|window, _| {
+            let style = window.text_style();
+            let font_size = style.font_size.to_pixels(window.rem_size());
+            let shape = |text: &'static str| {
+                let run = style.to_run(text.len());
+                window.text_system().shape_line(
+                    SharedString::new_static(text),
+                    font_size,
+                    std::slice::from_ref(&run),
+                    None,
+                )
+            };
+            (shape(text), shape(ELLIPSIS))
+        })
+    }
+
+    #[gpui_kit::test]
+    fn a_long_line_keeps_whole_words_and_the_ellipsis_starts_at_the_cut(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        let (line, ellipsis) = shaped(cx, "Multiband Compressor");
+        let ellipsis_width = f32::from(ellipsis.width);
+        assert!(ellipsis_width > 0., "the ellipsis is shaped");
+        // A cut inside a word keeps the glyphs that fit, as CSS's ellipsis does.
+        let room = f32::from(line.x_for_index("Multiband C".len())) + ellipsis_width + 0.5;
+        let (kept, cut_x) = cut_line(&line, ellipsis_width, room, true).unwrap();
+        assert_eq!(&line.text[..kept], "Multiband C");
+        assert_eq!(cut_x, line.x_for_index(kept));
+        assert!(
+            f32::from(cut_x) + ellipsis_width <= room,
+            "the ellipsis fits"
+        );
+        // A cut just after a space backs off it: the ellipsis follows the word.
+        let room = f32::from(line.x_for_index("Multiband ".len())) + ellipsis_width + 0.5;
+        let (kept, cut_x) = cut_line(&line, ellipsis_width, room, true).unwrap();
+        assert_eq!(&line.text[..kept], "Multiband");
+        assert_eq!(cut_x, line.x_for_index("Multiband".len()));
+        // Room for a little less than the first glyph keeps nothing but the ellipsis.
+        let (kept, cut_x) = cut_line(&line, ellipsis_width, ellipsis_width + 1., true).unwrap();
+        assert_eq!((kept, cut_x), (0, px(0.)));
+        // A line that fits is whole; one that isn't truncated is whole.
+        let whole = f32::from(line.width) + 1.;
+        assert_eq!(cut_line(&line, ellipsis_width, whole, true), None);
+        assert_eq!(cut_line(&line, ellipsis_width, 10., false), None);
     }
 
     #[test]
