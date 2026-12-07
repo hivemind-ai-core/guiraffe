@@ -887,3 +887,4 @@ Catalogue 1.4.0 snapshot `762e8e6453dbd752` adds `tracks-view` track `id` and `h
 Catalogue 1.4.0 snapshot `b411d15c62b969b8` adds `trackId` (the track key) to the `tracks-view` clip-change payload.
 Catalogue 1.4.0 snapshot `3a0a8d98c2582322` adds the `ease-in`, `ease-out` and `ease-in-out` interpolations to curve and dope sheet keys.
 Catalogue 1.4.0 snapshot `e4825f32bd6d242f` adds the `tabs` kind and the `preset` property on `segmented-control` (one SegmentedControl, #235).
+Catalogue 1.4.0 snapshot `47c157efb68ef5f2` adds the token-backed `rotate` property (`ccw` or `cw`) and its binding to `text` (#262).
