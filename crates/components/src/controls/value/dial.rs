@@ -93,11 +93,27 @@ impl ModArc {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DialGeometry {
     pub diameter: f32,
+    /// The modulation ring stroke width (`None`: a third of the value arc's, at least
+    /// 1.5 px).
+    pub mod_width: Option<f32>,
 }
 
 impl DialGeometry {
     pub fn new(diameter: f32) -> Self {
-        Self { diameter }
+        Self {
+            diameter,
+            mod_width: None,
+        }
+    }
+    /// With a modulation ring width ([`ValueAppearance::mod_width`]), clamped to 0.5 px
+    /// to a tenth of the diameter.
+    ///
+    /// [`ValueAppearance::mod_width`]: super::ValueAppearance::mod_width
+    pub fn with_mod_width(self, width: Option<f32>) -> Self {
+        Self {
+            mod_width: super::style::px_in(width, 0.5, (self.diameter / 10.0).max(0.5)),
+            ..self
+        }
     }
     /// Value arc and track stroke width.
     pub fn width(&self) -> f32 {
@@ -109,7 +125,8 @@ impl DialGeometry {
     }
     /// Modulation ring stroke width.
     pub fn ring_width(&self) -> f32 {
-        (self.width() / 3.0).max(1.5)
+        self.mod_width
+            .unwrap_or_else(|| (self.width() / 3.0).max(1.5))
     }
     /// Centre-to-centre distance between rings.
     pub fn ring_pitch(&self) -> f32 {
@@ -245,7 +262,8 @@ pub fn knob_dial(
     diameter: f32,
     cx: &App,
 ) -> impl IntoElement + use<> {
-    dial(travel, centre, modulation, diameter, None, None, None, cx)
+    let g = DialGeometry::new(diameter);
+    dial(travel, centre, modulation, g, true, None, None, None, cx)
 }
 
 /// The dial: track, value arc, modulation rings and range, pointer. `painted` learns where
@@ -255,12 +273,14 @@ pub(super) fn dial(
     travel: f64,
     centre: Option<f64>,
     modulation: Option<(f64, f64)>,
-    diameter: f32,
+    g: DialGeometry,
+    show_value: bool,
     ink: Option<Hsla>,
     rings: Option<super::Rings>,
     painted: Option<super::BoundsCell>,
     cx: &App,
 ) -> impl IntoElement + use<> {
+    let diameter = g.diameter;
     let s = surfaces(cx);
     let primary = GuiraffeTheme::global(cx).primary_color().to_hsla();
     let colors = KnobColors {
@@ -269,8 +289,9 @@ pub(super) fn dial(
         modulation: primary.opacity(0.45),
         pointer: hsla(s.text),
     };
-    let g = DialGeometry::new(diameter);
     let width = g.width();
+    // The range's stroke: a modulation ring's when set, else as before.
+    let range_width = g.mod_width.unwrap_or(1.0_f32.max(width / 3.0));
     canvas(
         |_, _, _| (),
         move |bounds, _, window, _| {
@@ -278,8 +299,10 @@ pub(super) fn dial(
                 super::record(cell, bounds);
             }
             arc(bounds, width + 1.0, width, 0.0, 1.0, colors.track, window);
-            let (from, to) = value_span(travel, centre);
-            arc(bounds, width + 1.0, width, from, to, colors.value, window);
+            if show_value {
+                let (from, to) = value_span(travel, centre);
+                arc(bounds, width + 1.0, width, from, to, colors.value, window);
+            }
             if let Some(rings) = &rings {
                 paint_rings(bounds, g, rings, window);
                 super::ring_listeners(bounds, super::RingHit::Dial(g), rings, window);
@@ -288,7 +311,7 @@ pub(super) fn dial(
                 arc(
                     bounds,
                     0.0,
-                    1.0_f32.max(width / 3.0),
+                    range_width,
                     lo.min(hi),
                     lo.max(hi),
                     colors.modulation,
@@ -327,20 +350,29 @@ fn paint_rings(bounds: Bounds<Pixels>, g: DialGeometry, rings: &super::Rings, wi
     }
 }
 
-/// Where the live-value dot sits on a dial in `bounds`, and its radius.
+/// Where the live-value dot sits on a dial in `bounds`, and its radius: on the value arc
+/// or a modulation ring ([`super::LiveRing`]), `radius` px (`None`: the look's own).
 pub(super) fn live_dot(
     bounds: Bounds<Pixels>,
-    diameter: f32,
+    g: DialGeometry,
+    on: super::LiveRing,
+    radius: Option<f32>,
     travel: f64,
 ) -> (gpui_kit::Point<Pixels>, f32) {
-    let g = DialGeometry::new(diameter);
     let a = knob_angle(travel) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
     let c = bounds.center();
-    let r = g.value_radius();
-    (
-        point(c.x + px(r * a.cos()), c.y + px(r * a.sin())),
-        (g.width() * 0.6).max(2.0),
-    )
+    let r = live_dot_radius(g, on);
+    let dot =
+        super::style::px_in(radius, 0.5, g.diameter / 4.0).unwrap_or((g.width() * 0.6).max(2.0));
+    (point(c.x + px(r * a.cos()), c.y + px(r * a.sin())), dot)
+}
+
+/// The radius of the circle a live dot rides. Pure.
+pub(super) fn live_dot_radius(g: DialGeometry, on: super::LiveRing) -> f32 {
+    match on {
+        super::LiveRing::Value => g.value_radius(),
+        super::LiveRing::Modulation(i) => g.ring_radius(i),
+    }
 }
 
 #[cfg(test)]
@@ -361,6 +393,31 @@ mod tests {
         assert!(
             drag_travel(0.4, 21.0, true, Some(0.5)) < 0.5,
             "fine drags skip the detent"
+        );
+    }
+
+    #[test]
+    fn mod_width_moves_rings_and_their_hits_together() {
+        let thin = DialGeometry::new(48.0).with_mod_width(Some(2.0));
+        assert_eq!(thin.ring_width(), 2.0);
+        assert_eq!(thin.value_radius(), DialGeometry::new(48.0).value_radius());
+        let red = Hsla::default();
+        let arcs = [ModArc::new(0.0, 1.0, red), ModArc::new(0.0, 1.0, red)];
+        for i in 0..2 {
+            // Straight up is mid travel.
+            assert_eq!(mod_arc_at(thin, &arcs, 0.0, -thin.ring_radius(i)), Some(i));
+        }
+        assert_eq!(
+            DialGeometry::new(48.0).with_mod_width(Some(f32::NAN)),
+            DialGeometry::new(48.0)
+        );
+        assert_eq!(
+            live_dot_radius(thin, super::super::LiveRing::Modulation(1)),
+            thin.ring_radius(1)
+        );
+        assert_eq!(
+            live_dot_radius(thin, super::super::LiveRing::Value),
+            thin.value_radius()
         );
     }
 

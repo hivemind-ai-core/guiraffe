@@ -285,3 +285,138 @@ fn modulation_arcs_light_and_dark() {
         assert_snapshot(name, &image, &cfg).unwrap_or_else(|e| panic!("{e:#}"));
     }
 }
+
+/// `ValueAppearance` options: an interactive value arc at rest (hidden), 2 px modulation
+/// rings with a 4 px live dot on ring 0, a caption above, a caption below with no readout;
+/// then a slider and a fader with a thin rail and a solid thumb.
+fn render_appearance(scheme: Scheme) -> image::RgbaImage {
+    use guiraffe_components::controls::{
+        LiveRing, ModArc, ValueAppearance, ValueArc, ValueCaption, ValueThumb,
+    };
+    let mut snap = Snapshotter::new().unwrap().with_setup(move |cx| {
+        guiraffe_components::init(cx);
+        apply(
+            GuiraffeTheme {
+                scheme,
+                ..Default::default()
+            },
+            cx,
+        );
+    });
+    snap.render(size(px(360.), px(240.)), |window, cx| {
+        let theme = GuiraffeTheme::global(cx).clone();
+        let ink = |c| {
+            theme
+                .variant(Some(c), guiraffe_core::Variant::Filled)
+                .background
+                .to_hsla()
+        };
+        use guiraffe_core::ColorName::{Orange, Teal};
+        let pct = || ValueMap::new(0.0, 1.0).unit(Unit::Percent);
+        let d = ValueAppearance::DEFAULT;
+        let thin = ValueAppearance {
+            mod_width: Some(2.0),
+            live_radius: Some(2.0),
+            live_ring: LiveRing::Modulation(0),
+            ..d
+        };
+        let specs: Vec<(ValueAppearance, Vec<ModArc>, Option<f64>)> = vec![
+            (
+                ValueAppearance {
+                    value_arc: ValueArc::Interactive,
+                    ..d
+                },
+                Vec::new(),
+                None,
+            ),
+            (
+                thin,
+                vec![
+                    ModArc::new(0.3, 0.8, ink(Orange)),
+                    ModArc::new(0.4, 0.6, ink(Teal)),
+                ],
+                Some(0.7),
+            ),
+            (
+                ValueAppearance {
+                    caption: ValueCaption::Above,
+                    ..d
+                },
+                Vec::new(),
+                None,
+            ),
+            (
+                ValueAppearance {
+                    caption: ValueCaption::Below,
+                    readout: false,
+                    ..d
+                },
+                Vec::new(),
+                None,
+            ),
+        ];
+        let knobs: Vec<AnyView> = specs
+            .into_iter()
+            .map(|(appearance, arcs, live)| {
+                let knob = ValueControl::new()
+                    .mapping(pct())
+                    .value(0.5)
+                    .label("Drive")
+                    .style(ValueStyle {
+                        length: Some(48.),
+                        appearance,
+                        ..ValueStyle::KNOB
+                    })
+                    .modulation_arcs(arcs)
+                    .build(window, cx);
+                knob.update(cx, |k, cx| k.set_live(live, cx));
+                knob.into()
+            })
+            .collect();
+        let rail = ValueAppearance {
+            track: Some(2.0),
+            thumb: ValueThumb::Solid,
+            thumb_radius: Some(5.0),
+            ..thin
+        };
+        let tracks: Vec<AnyView> = [
+            ValueStyle {
+                length: Some(160.),
+                appearance: rail,
+                ..ValueStyle::SLIDER
+            },
+            ValueStyle {
+                length: Some(90.),
+                appearance: rail,
+                ..ValueStyle::FADER
+            },
+        ]
+        .into_iter()
+        .map(|style| {
+            let c = ValueControl::new()
+                .mapping(pct())
+                .value(0.4)
+                .style(style)
+                .modulation_arcs(vec![ModArc::new(0.4, 0.75, ink(Orange))])
+                .build(window, cx);
+            c.update(cx, |k, cx| k.set_live(Some(0.6), cx));
+            c.into()
+        })
+        .collect();
+        cx.new(|_| Panel(knobs, tracks))
+    })
+    .unwrap()
+}
+
+#[test]
+fn appearance_options_light_and_dark() {
+    let cfg = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
+        .update_from_env();
+    for (scheme, name) in [
+        (Scheme::Light, "knobs-appearance-light"),
+        (Scheme::Dark, "knobs-appearance-dark"),
+    ] {
+        let image = render_appearance(scheme);
+        assert_snapshot(name, &image, &cfg).unwrap_or_else(|e| panic!("{e:#}"));
+    }
+}
