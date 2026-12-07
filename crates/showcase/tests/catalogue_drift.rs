@@ -160,6 +160,34 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "The style is the document `preset` property plus size, full-width and focusable; the whole struct is a Rust host override.",
     ),
     (
+        "timeline::CurveView::segment_curve",
+        "The host segment evaluator is a Rust trait object; documents use the built-in easing.",
+    ),
+    (
+        "timeline::CurveView::set_segment_curve",
+        "The host segment evaluator is a Rust trait object; documents use the built-in easing.",
+    ),
+    (
+        "timeline::CurveView::value_at",
+        "A Rust query of the evaluated curve; documents have no host evaluator to query.",
+    ),
+    (
+        "timeline::DopeSheet::curve_lane",
+        "A curve lane carries a Rust evaluator and value axis; it is a Rust host extension.",
+    ),
+    (
+        "timeline::DopeSheet::set_curve_lane",
+        "A curve lane carries a Rust evaluator and value axis; it is a Rust host extension.",
+    ),
+    (
+        "timeline::DopeSheet::set_default_curve_lane",
+        "A curve lane carries a Rust evaluator and value axis; it is a Rust host extension.",
+    ),
+    (
+        "timeline::DopeSheet::lane_view",
+        "Returns the expanded lane's Rust view entity; documents address lanes by channel.",
+    ),
+    (
         "components::Text::id",
         "Names a turned text's accessibility label in Rust; documents use the node's own element id.",
     ),
