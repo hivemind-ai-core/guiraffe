@@ -114,7 +114,7 @@ def site(path):
 
 def live_heap(args):
     out = os.path.join(args.out, "mixed.massif")
-    env = dict(os.environ, SOAK_FRAMES=str(args.heap_frames))
+    env = dict(os.environ, SOAK_FRAMES=str(args.heap_frames), SOAK_MASSIF_STREAM="1")
     command = [
         "valgrind",
         "--tool=massif",

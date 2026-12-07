@@ -165,6 +165,7 @@ const PHASES: [(Phase, &str); 12] = [
 ];
 const STEPS_PER_PHASE: usize = 8;
 const RATE: u32 = 10_000;
+const MASSIF_POINTS_PER_INPUT: u32 = 130;
 
 struct Tabs {
     views: Vec<AnyView>,
@@ -303,6 +304,9 @@ pub fn run(short: bool) -> Result<()> {
     let profile_frames = std::env::var("SOAK_FRAMES")
         .ok()
         .and_then(|value| value.parse::<usize>().ok());
+    // Keep chart arrivals independent of profiler speed in the fixed-frame heap run.
+    let massif_stream =
+        profile_frames.is_some() && std::env::var_os("SOAK_MASSIF_STREAM").is_some();
     for sample in 0..if profile_frames.is_some() {
         1
     } else if short {
@@ -333,7 +337,10 @@ pub fn run(short: bool) -> Result<()> {
                         });
                     }
                     let due = RATE
-                        + if fixed_ticks {
+                        + if massif_stream {
+                            // Keep the four-input head start so the first frame ingests a batch.
+                            ((input as u64 + 4) * u64::from(MASSIF_POINTS_PER_INPUT)) as u32
+                        } else if fixed_ticks {
                             (((input as u64 + 4) * u64::from(RATE)) / 120) as u32
                         } else {
                             (clock.elapsed().as_secs_f64() * f64::from(RATE)) as u32
