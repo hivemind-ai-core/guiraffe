@@ -201,7 +201,7 @@ pub struct Button {
     /// as it is open. Kept apart from `selected` because the two states mean
     /// different things, even though they paint the same today.
     open: bool,
-    toggled: Option<bool>,
+    toggled: Option<gpui::accesskit::Toggled>,
     role: RoleOverride,
     variant: ButtonVariant,
     rounded: ButtonRounded,
@@ -517,7 +517,14 @@ impl Button {
     /// the selected styling, and call this in addition when the button really
     /// is a toggle, otherwise the button stays an ordinary push button.
     pub fn toggled(mut self, toggled: bool) -> Self {
-        self.toggled = Some(toggled);
+        self.toggled = Some(toggled.into());
+        self
+    }
+
+    /// Like [`Button::toggled`], with the tri-state value: `Mixed` reports a
+    /// toggle that is partly on (a mode set for some of a selection).
+    pub fn toggle_state(mut self, state: gpui::accesskit::Toggled) -> Self {
+        self.toggled = Some(state);
         self
     }
 
@@ -842,13 +849,7 @@ impl RenderOnce for Button {
         .when_some(description, |this, description| {
             this.aria_description(description)
         })
-        .when_some(self.toggled, |this, toggled| {
-            this.aria_toggled(if toggled {
-                gpui::accesskit::Toggled::True
-            } else {
-                gpui::accesskit::Toggled::False
-            })
-        })
+        .when_some(self.toggled, |this, toggled| this.aria_toggled(toggled))
         .track_focus(&focus_handle)
         .tab_index(self.tab_index)
         .tab_stop(self.tab_stop)
@@ -1789,7 +1790,10 @@ mod tests {
 
         let selected_toggle = Button::new("explicit-toggle").selected(true).toggled(true);
         assert!(selected_toggle.selected);
-        assert_eq!(selected_toggle.toggled, Some(true));
+        assert_eq!(
+            selected_toggle.toggled,
+            Some(gpui::accesskit::Toggled::True)
+        );
     }
 
     /// A loading button must be as inert as a disabled one. `interactive` is what

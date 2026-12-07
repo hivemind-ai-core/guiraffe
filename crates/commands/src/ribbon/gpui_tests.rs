@@ -683,3 +683,58 @@ fn the_leader_toggles_on_every_press(cx: &mut TestAppContext) {
     }
     assert_eq!(states, [true, false, true, false]);
 }
+
+/// The toggled state and role of a ribbon row after a fresh frame.
+fn entry_state(
+    cx: &mut TestAppContext,
+    o: &Opened,
+    element: &str,
+) -> (Option<gpui_kit::Toggled>, Option<gpui_kit::Role>) {
+    let element = gpui_kit::SharedString::from(element.to_owned());
+    cx.update_window(o.window.into(), move |_, window, cx| {
+        window.render_frame(cx);
+        let found = window.find(element);
+        (crate::gpui_tests::toggled_of(&found), found.role())
+    })
+    .expect("find")
+}
+
+#[gpui_kit::test]
+fn toggle_commands_show_their_state_and_follow_it_while_open(cx: &mut TestAppContext) {
+    use guiraffe_core::CheckState;
+    let o = open(cx, "Workspace");
+    let save = id("file.save");
+    cx.update(|cx| {
+        o.commands
+            .set_checked(&save, Some(CheckState::On), cx)
+            .expect("toggle")
+    });
+    press(cx, &o, "ctrl-space");
+    assert_eq!(
+        entry_state(cx, &o, "ribbon-entry-save"),
+        (
+            Some(gpui_kit::Toggled::True),
+            Some(gpui_kit::Role::MenuItemCheckBox)
+        )
+    );
+    // A plain command keeps the plain menu item role.
+    press(cx, &o, "t");
+    assert_eq!(
+        entry_state(cx, &o, "ribbon-entry-upper"),
+        (None, Some(gpui_kit::Role::MenuItem))
+    );
+    press(cx, &o, "escape");
+    // The open ribbon follows the state; the app decides it, so a mixed state shows too.
+    cx.update(|cx| {
+        o.commands
+            .set_checked(&save, Some(CheckState::Mixed), cx)
+            .expect("toggle")
+    });
+    assert_eq!(
+        entry_state(cx, &o, "ribbon-entry-save").0,
+        Some(gpui_kit::Toggled::Mixed)
+    );
+    // Activating a toggle runs its command, as any entry.
+    press(cx, &o, "s");
+    assert_eq!(o.log.borrow().as_slice(), ["file.save Ribbon "]);
+}

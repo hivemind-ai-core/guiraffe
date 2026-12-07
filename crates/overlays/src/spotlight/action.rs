@@ -117,6 +117,11 @@ pub struct SpotlightAction {
     /// Rows of draggable actions start a drag carrying a [`SpotlightDrag`]; drop targets
     /// accept it with `.on_drop::<SpotlightDrag>(..)`.
     pub draggable: bool,
+    /// `Some` for a toggle (a mode, a tool, a panel): a check mark when `On`, a dash when
+    /// `Mixed`, in a leading column over the theme's selected state, and the toggled state
+    /// for assistive technology. Activating the row runs the action as usual; the app
+    /// decides what that does and updates the state ([`crate::SpotlightState::set_checked`]).
+    pub checked: Option<guiraffe_core::CheckState>,
 }
 
 /// The payload of a row dragged out of the command bar: the action's id and title.
@@ -139,6 +144,7 @@ impl SpotlightAction {
             disabled: false,
             tooltip: None,
             draggable: false,
+            checked: None,
         }
     }
     pub fn description(mut self, value: impl Into<SharedString>) -> Self {
@@ -170,6 +176,11 @@ impl SpotlightAction {
     /// Hover text for the row; it also shows on a disabled row.
     pub fn tooltip(mut self, value: impl Into<SharedString>) -> Self {
         self.tooltip = Some(value.into());
+        self
+    }
+    /// Make this a toggle in `state`; see [`SpotlightAction::checked`].
+    pub fn checked(mut self, state: impl Into<guiraffe_core::CheckState>) -> Self {
+        self.checked = Some(state.into());
         self
     }
     /// The row can be dragged out (a disabled action never starts a drag).

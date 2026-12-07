@@ -87,6 +87,12 @@ fn parse_actions(value: &Value) -> Vec<SpotlightAction> {
                 action = action.shortcut(shortcut);
             }
             action.disabled = field(item, "disabled").as_bool().unwrap_or_default();
+            // A toggle: `true`, `false` or `"mixed"`.
+            let checked = field(item, "checked");
+            action.checked = match checked.as_str() {
+                Some("mixed") => Some(guiraffe_core::CheckState::Mixed),
+                _ => checked.as_bool().map(Into::into),
+            };
             Some(action)
         })
         .collect()

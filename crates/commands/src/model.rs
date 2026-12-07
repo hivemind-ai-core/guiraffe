@@ -80,6 +80,10 @@ pub struct Command<Run = ()> {
     pub disabled_reason: Option<String>,
     /// Required arguments, filled from context, a prompt or the caller, in order.
     pub params: Vec<Param>,
+    /// `Some` for a toggle command (a mode, a tool, a panel): its state, shown by the
+    /// palette, the ribbon and command menus as a check mark (a dash when mixed). Running
+    /// the command does not change it; the app sets it with `Commands::set_checked`.
+    pub checked: Option<guiraffe_core::CheckState>,
     pub run: Run,
 }
 impl<Run> Command<Run> {
@@ -94,6 +98,7 @@ impl<Run> Command<Run> {
             enabled: true,
             disabled_reason: None,
             params: Vec::new(),
+            checked: None,
             run,
         }
     }
@@ -120,6 +125,11 @@ impl<Run> Command<Run> {
     /// Why the command is disabled, shown instead of running it.
     pub fn disabled_reason(mut self, value: impl Into<String>) -> Self {
         self.disabled_reason = Some(value.into());
+        self
+    }
+    /// Make this a toggle command in `state`; see [`Command::checked`].
+    pub fn checked(mut self, state: impl Into<guiraffe_core::CheckState>) -> Self {
+        self.checked = Some(state.into());
         self
     }
     /// Append a required argument; see [`Param`].
@@ -155,6 +165,7 @@ impl<Run> Command<Run> {
             enabled: self.enabled,
             disabled_reason: self.disabled_reason,
             params: self.params,
+            checked: self.checked,
             run: f(self.run),
         }
     }
@@ -286,6 +297,23 @@ impl<Run> Registry<Run> {
             return Ok(false);
         }
         command.disabled_reason = reason;
+        Ok(true)
+    }
+    /// Set (or clear, making it a plain command) a toggle command's state; see
+    /// [`Command::checked`]. Returns whether it changed.
+    pub fn set_checked(
+        &mut self,
+        id: &CommandId,
+        state: Option<guiraffe_core::CheckState>,
+    ) -> Result<bool, Error> {
+        let command = self
+            .commands
+            .get_mut(id)
+            .ok_or_else(|| Error::NotFound(id.to_string()))?;
+        if command.checked == state {
+            return Ok(false);
+        }
+        command.checked = state;
         Ok(true)
     }
     pub fn set_keybinding(
@@ -578,6 +606,34 @@ mod tests {
             r.set_enabled(&id("missing"), true),
             Err(Error::NotFound(_))
         ));
+    }
+    #[test]
+    fn toggle_state_is_change_checked() {
+        use guiraffe_core::CheckState;
+        let mut r = Registry::default();
+        r.register(command("a", "Loop", "").checked(false))
+            .expect("register");
+        assert_eq!(
+            r.lookup(&id("a")).and_then(|c| c.checked),
+            Some(CheckState::Off)
+        );
+        assert!(
+            !r.set_checked(&id("a"), Some(CheckState::Off))
+                .expect("noop")
+        );
+        assert!(
+            r.set_checked(&id("a"), Some(CheckState::Mixed))
+                .expect("change")
+        );
+        assert!(r.set_checked(&id("a"), None).expect("plain again"));
+        assert_eq!(r.lookup(&id("a")).and_then(|c| c.checked), None);
+        assert!(matches!(
+            r.set_checked(&id("missing"), None),
+            Err(Error::NotFound(_))
+        ));
+        // `map_run` keeps the state.
+        let mapped = Command::new(id("b"), "B", ()).checked(true).map_run(|_| 1);
+        assert_eq!(mapped.checked, Some(CheckState::On));
     }
     #[test]
     fn failed_registration_and_replacement_are_atomic() {

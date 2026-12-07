@@ -62,7 +62,7 @@ use gpui_kit::{
     RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
     StyledText, Subscription, Task, Window, div, point, px, svg,
 };
-use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Rgb, Size, StateKind, Variant};
+use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, StateKind, Variant};
 use guiraffe_motion::TransitionKind;
 use std::rc::Rc;
 
@@ -317,6 +317,20 @@ impl SpotlightState {
             return false;
         }
         self.after_selection_changed(cx);
+        cx.notify();
+        true
+    }
+    /// Change one action's toggle state ([`SpotlightAction::checked`]) in an open palette;
+    /// that row repaints in place. Returns whether anything changed.
+    pub fn set_checked(
+        &mut self,
+        id: &str,
+        state: Option<guiraffe_core::CheckState>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.model.set_checked(id, state) {
+            return false;
+        }
         cx.notify();
         true
     }
@@ -852,6 +866,7 @@ impl SpotlightState {
         row: usize,
         p: &Palette,
         any_icon: bool,
+        any_toggle: bool,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let top = self.model.row_top(row);
@@ -922,6 +937,7 @@ impl SpotlightState {
                     .role(gpui_kit::Role::ListBoxOption)
                     .aria_label(action.title.clone())
                     .aria_selected(selected)
+                    .when_some(action.checked, |o, state| o.aria_toggled(state.toggled()))
                     .relative()
                     .size_full()
                     .flex()
@@ -971,7 +987,29 @@ impl SpotlightState {
                             this.activate_row(row, window, cx);
                         }));
                 }
+                let checked = action.checked.filter(|state| state.is_active());
                 let option = option
+                    .when(any_toggle, |o| {
+                        // The menu convention: a check mark (a dash when mixed) leads the row,
+                        // drawn in the theme's selected-state color.
+                        let mark = checked.map(|state| {
+                            let glyph = match state {
+                                CheckState::Mixed => IconName::Minus,
+                                _ => IconName::Check,
+                            };
+                            let color = if disabled { p.disabled } else { p.highlight };
+                            icon(glyph, Size::Sm.icon_size(), color)
+                        });
+                        o.child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .justify_center()
+                                .size(px(Size::Sm.icon_size()))
+                                .children(mark),
+                        )
+                    })
                     .when(any_icon, |o| {
                         o.child(
                             div()
@@ -981,7 +1019,13 @@ impl SpotlightState {
                                 .justify_center()
                                 .size(px(Size::Xs.control_height() - Size::Xs.radius()))
                                 .rounded(px(Size::Sm.radius()))
-                                .bg(p.surface.to_hsla())
+                                // An active toggle's icon sits on the selected-state fill.
+                                .bg(if checked.is_some() {
+                                    p.selected
+                                } else {
+                                    p.surface
+                                }
+                                .to_hsla())
                                 .border_1()
                                 .border_color(p.border.to_hsla())
                                 .children(
@@ -1039,8 +1083,9 @@ impl SpotlightState {
         // re-render that follows it.
         let range = self.model.visible_rows(top - height, height * 3.);
         let any_icon = self.model.any_icon();
+        let any_toggle = self.model.any_toggle();
         let rows: Vec<AnyElement> = range
-            .filter_map(|row| self.render_row(row, p, any_icon, cx))
+            .filter_map(|row| self.render_row(row, p, any_icon, any_toggle, cx))
             .collect();
         div()
             .id("spotlight-results")

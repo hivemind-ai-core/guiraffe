@@ -1111,3 +1111,141 @@ fn open_palette_shows_the_reason_and_patches_it_in_place(cx: &mut TestAppContext
     cx.run_until_parked();
     assert_eq!(description(cx, handle, row), (None, None));
 }
+/// The toggled state and role of `element` after a fresh frame.
+fn toggled(
+    cx: &mut TestAppContext,
+    handle: WindowHandle<Root>,
+    element: gpui_kit::ElementId,
+) -> Option<gpui_kit::Toggled> {
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.refresh();
+        window.render_frame(cx);
+        toggled_of(&window.find(element))
+    })
+    .expect("find")
+}
+#[gpui_kit::test]
+fn toggle_commands_show_their_state_in_the_palette_and_menu_and_patch_in_place(
+    cx: &mut TestAppContext,
+) {
+    use guiraffe_core::CheckState;
+    let (handle, commands) = open(cx, "Editor");
+    let ran = Rc::new(Cell::new(0));
+    cx.update(|cx| {
+        commands
+            .register(counted("alpha", "Alpha", Rc::default()), cx)
+            .expect("register");
+        commands
+            .register(
+                counted("transport.loop", "Loop", ran.clone()).checked(true),
+                cx,
+            )
+            .expect("register");
+    });
+    // The menu row: a check-box item, toggled on.
+    let item: gpui_kit::ElementId = "transport.loop".into();
+    assert_eq!(
+        toggled(cx, handle, item.clone()),
+        Some(gpui_kit::Toggled::True)
+    );
+    assert_eq!(toggled(cx, handle, "alpha".into()), None, "a plain command");
+    let palette = cx
+        .update_window(handle.into(), |_, window, cx| {
+            commands.open_spotlight(window, cx).expect("palette")
+        })
+        .expect("open");
+    cx.run_until_parked();
+    // Palette row 1 is "Loop" (no categories, so no headers).
+    let row: gpui_kit::ElementId = ("spotlight-row", 1_usize).into();
+    assert_eq!(
+        toggled(cx, handle, row.clone()),
+        Some(gpui_kit::Toggled::True)
+    );
+    assert_eq!(
+        toggled(cx, handle, ("spotlight-row", 0_usize).into()),
+        None,
+        "a plain command is not a toggle"
+    );
+    let notified = Rc::new(Cell::new(0));
+    let out = notified.clone();
+    let _watch = cx.update(|cx| cx.observe(&palette, move |_, _| out.set(out.get() + 1)));
+    let actions = cx.update(|cx| palette.read(cx).model().actions().as_ptr());
+    let rows = cx.update(|cx| commands.entity().read(cx).rows(true));
+    // Unchanged: nothing is notified.
+    cx.update(|cx| {
+        assert!(
+            !commands
+                .set_checked(&id("transport.loop"), Some(CheckState::On), cx)
+                .expect("noop")
+        );
+    });
+    cx.run_until_parked();
+    assert_eq!(notified.get(), 0);
+    // Mixed: the row repaints in place, in every surface.
+    cx.update(|cx| {
+        assert!(
+            commands
+                .set_checked(&id("transport.loop"), Some(CheckState::Mixed), cx)
+                .expect("changed")
+        );
+    });
+    cx.run_until_parked();
+    assert_eq!(notified.get(), 1);
+    assert_eq!(
+        cx.update(|cx| palette.read(cx).model().actions().as_ptr()),
+        actions,
+        "the action list was patched, not replaced"
+    );
+    assert_eq!(
+        toggled(cx, handle, row.clone()),
+        Some(gpui_kit::Toggled::Mixed)
+    );
+    assert_eq!(
+        toggled(cx, handle, item.clone()),
+        Some(gpui_kit::Toggled::Mixed)
+    );
+    cx.update(|cx| {
+        assert!(
+            Rc::ptr_eq(&rows, &commands.entity().read(cx).rows(true)),
+            "a toggle change keeps the cached menu rows"
+        );
+    });
+    // Off is still a toggle; `None` makes it a plain command again.
+    cx.update(|cx| {
+        commands
+            .set_checked(&id("transport.loop"), Some(CheckState::Off), cx)
+            .expect("changed")
+    });
+    assert_eq!(
+        toggled(cx, handle, row.clone()),
+        Some(gpui_kit::Toggled::False)
+    );
+    cx.update(|cx| {
+        commands
+            .set_checked(&id("transport.loop"), None, cx)
+            .expect("changed")
+    });
+    assert_eq!(toggled(cx, handle, row.clone()), None);
+    assert_eq!(toggled(cx, handle, item.clone()), None);
+    // Selecting a toggle runs its command; its state is the app's to change.
+    cx.update(|cx| {
+        commands
+            .set_checked(&id("transport.loop"), Some(CheckState::On), cx)
+            .expect("changed")
+    });
+    cx.update_window(handle.into(), |_, window, cx| window.click(row, cx))
+        .expect("click");
+    cx.run_until_parked();
+    assert_eq!(ran.get(), 1);
+    assert_eq!(toggled(cx, handle, item), Some(gpui_kit::Toggled::True));
+}
+
+pub(crate) fn toggled_of(
+    found: &gpui_kit::base::test_support::ElementSnapshot,
+) -> Option<gpui_kit::Toggled> {
+    match (found.indeterminate(), found.checked()) {
+        (Some(true), _) => Some(gpui_kit::Toggled::Mixed),
+        (_, Some(on)) => Some(on.into()),
+        _ => None,
+    }
+}

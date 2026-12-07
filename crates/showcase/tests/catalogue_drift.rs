@@ -1368,8 +1368,16 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Live per-row patch of an open palette from Rust (command availability changing several times a second); documents set `disabled` and `tooltip` on their actions.",
     ),
     (
+        "overlays::SpotlightState::set_checked",
+        "Live per-row patch of an open palette's toggle state from Rust (an app mode changing); documents set `checked` on their actions.",
+    ),
+    (
         "commands::RegistryState::event AvailabilityChanged",
         "Rust-side signal from the command registry so open palettes repaint one row; the registry is host state, not a document surface.",
+    ),
+    (
+        "commands::RegistryState::event CheckedChanged",
+        "Rust-side signal from the command registry so open palettes repaint one toggle row; the registry is host state, not a document surface.",
     ),
     (
         "overlays::SpotlightState::anchor",

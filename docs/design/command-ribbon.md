@@ -42,6 +42,14 @@ tab-strip ribbon):
   executes until complete and revalidated.
 - **Availability**: navigation conditions (`When`) hide categories/branches; semantic availability
   disables entries with a reason, enforced identically from every entry point.
+- **Toggle state**: a command built with `.checked(state)` is a toggle (a tool, a latched mode,
+  loop, a panel). `guiraffe_core::CheckState` is `Off`, `On` or `Mixed`. The palette, the ribbon
+  and command menus all draw it the menu way: a check mark (a dash when mixed) in the leading
+  slot, in the theme's selected-state colour, and the ribbon row rests on the selected fill. All
+  three expose it as the toggled state (aria-checked/pressed). The app owns the state: running
+  the command changes nothing by itself. Project it with `Commands::set_checked(&id,
+  Some(state), cx)` whenever the mode changes; open surfaces repaint that row in place, as for
+  availability. A control's `toggle` action in the palette shows its snapshot's `checked`.
 
 ## 3. Integration
 

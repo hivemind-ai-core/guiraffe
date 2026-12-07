@@ -10,6 +10,7 @@
 //! }
 //! ```
 
+pub mod check_state;
 pub mod color;
 pub mod context;
 pub mod control;
@@ -28,6 +29,7 @@ pub mod variant;
 pub mod kit_bridge;
 pub mod live;
 pub mod state;
+pub use check_state::CheckState;
 pub use color::Rgb;
 pub use context::{
     Density, Emphasis, Provide, StyleContext, StylePatch, SurfaceKind, focus_scope, provide,

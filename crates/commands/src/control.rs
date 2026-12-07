@@ -68,13 +68,21 @@ fn title(action: &str) -> String {
     out
 }
 
-/// The control's display name: its snapshot label, else the last path segment.
-fn label(id: ControlId, path: &str, window: &Window, cx: &App) -> String {
-    ActionBus::query(id, window, cx)
-        .ok()
+/// The control's display name (its snapshot label, else the last path segment) and its
+/// toggle state, from one snapshot.
+fn label_and_checked(
+    id: ControlId,
+    path: &str,
+    window: &Window,
+    cx: &App,
+) -> (String, Option<bool>) {
+    let snapshot = ActionBus::query(id, window, cx).ok();
+    let checked = snapshot.as_ref().and_then(|snapshot| snapshot.checked);
+    let label = snapshot
         .and_then(|snapshot| snapshot.label)
         .map(|label| label.to_string())
-        .unwrap_or_else(|| path.rsplit('/').next().unwrap_or(path).to_owned())
+        .unwrap_or_else(|| path.rsplit('/').next().unwrap_or(path).to_owned());
+    (label, checked)
 }
 
 /// Catalogue metadata for a control kind: the widget's summary, when the kind is a
@@ -95,20 +103,23 @@ pub(crate) fn spotlight_actions(
     let mut out = Vec::new();
     for (id, kind, capabilities) in ActionBus::controls(window, cx) {
         let Some(path) = id.path(cx) else { continue };
-        let name = label(id, path, window, cx);
+        let (name, checked) = label_and_checked(id, path, window, cx);
         let keywords = match summary(kind, cx) {
             Some(summary) => format!("{kind} {path} {summary}"),
             None => format!("{kind} {path}"),
         };
         for action in capabilities.action_names() {
-            out.push(
-                guiraffe_overlays::SpotlightAction::new(
-                    ControlAction::command_id(path, action),
-                    format!("{name}: {}", title(action)),
-                )
-                .group("Controls")
-                .keywords(keywords.clone()),
-            );
+            let mut entry = guiraffe_overlays::SpotlightAction::new(
+                ControlAction::command_id(path, action),
+                format!("{name}: {}", title(action)),
+            )
+            .group("Controls")
+            .keywords(keywords.clone());
+            // A checkable control's toggle shows its state, like a toggle command.
+            if action == guiraffe_core::protocol::names::TOGGLE {
+                entry.checked = checked.map(Into::into);
+            }
+            out.push(entry);
         }
     }
     // Deterministic order: the registry is a hash map.
@@ -146,7 +157,11 @@ impl Commands {
         );
         Ok(Command::new(
             command_id,
-            format!("{}: {}", label(id, path, window, cx), title(action)),
+            format!(
+                "{}: {}",
+                label_and_checked(id, path, window, cx).0,
+                title(action)
+            ),
             handler,
         )
         .category("Controls")

@@ -460,6 +460,10 @@ impl RibbonModel {
                             icon: entry.icon.clone(),
                             submenu,
                             disabled_reason: disabled,
+                            checked: match &entry.target {
+                                Target::Command(id) => registry.lookup(id).and_then(|c| c.checked),
+                                _ => None,
+                            },
                             shortcut: match &entry.target {
                                 Target::Command(id) => registry
                                     .lookup(id)
@@ -494,6 +498,8 @@ pub struct Item {
     pub icon: Option<String>,
     pub submenu: bool,
     pub disabled_reason: Option<String>,
+    /// A toggle command's state ([`crate::Command::checked`]).
+    pub checked: Option<guiraffe_core::CheckState>,
     pub shortcut: Option<String>,
 }
 

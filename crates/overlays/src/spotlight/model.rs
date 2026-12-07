@@ -133,6 +133,7 @@ pub struct SpotlightModel {
     work: Workspace,
 
     any_icon: bool,
+    any_toggle: bool,
     rows: Vec<Row>,
     sections: Vec<Section>,
     offsets: Vec<f32>,
@@ -166,6 +167,7 @@ impl SpotlightModel {
             shown: Vec::new(),
             work: Workspace::default(),
             any_icon: false,
+            any_toggle: false,
             rows: Vec::new(),
             sections: Vec::new(),
             offsets: vec![0.0],
@@ -201,6 +203,7 @@ impl SpotlightModel {
         };
         self.actions = actions;
         self.any_icon = self.actions.iter().any(|a| a.icon.is_some());
+        self.any_toggle = self.actions.iter().any(|a| a.checked.is_some());
         self.matches_valid = false;
         self.update_recent_rank();
         self.rebuild(keep.as_ref());
@@ -228,6 +231,19 @@ impl SpotlightModel {
         if toggled {
             self.refresh_selectable();
         }
+        true
+    }
+    /// Patch one action's toggle state in place, like [`Self::set_availability`]: no
+    /// re-index or relayout. Returns whether anything changed.
+    pub fn set_checked(&mut self, id: &str, state: Option<guiraffe_core::CheckState>) -> bool {
+        let Some(action) = self.actions.iter_mut().find(|a| a.id.as_ref() == id) else {
+            return false;
+        };
+        if action.checked == state {
+            return false;
+        }
+        action.checked = state;
+        self.any_toggle = self.actions.iter().any(|a| a.checked.is_some());
         true
     }
     pub fn set_pinned(&mut self, ids: Vec<SharedString>) {
@@ -591,6 +607,10 @@ impl SpotlightModel {
     pub fn any_icon(&self) -> bool {
         self.any_icon
     }
+    /// Whether any action is a toggle (rows then reserve the check column).
+    pub fn any_toggle(&self) -> bool {
+        self.any_toggle
+    }
     /// Top offset of `row` (and `offsets[rows.len()]` is the total height).
     pub fn row_top(&self, row: usize) -> f32 {
         self.offsets.get(row).copied().unwrap_or(0.0)
@@ -786,6 +806,26 @@ mod tests {
         assert_eq!(m.selected_action().map(|a| a.id.as_ref()), Some("open"));
     }
 
+    #[test]
+    fn toggle_state_patches_in_place_and_reserves_the_check_column() {
+        use guiraffe_core::CheckState;
+        let mut m = model(sample());
+        let rows = m.rows().to_vec();
+        assert!(!m.any_toggle());
+        assert!(m.set_checked("open", Some(CheckState::On)));
+        assert!(!m.set_checked("open", Some(CheckState::On)));
+        assert!(!m.set_checked("missing", Some(CheckState::On)));
+        assert!(m.any_toggle());
+        assert_eq!(m.rows(), rows.as_slice(), "no relayout");
+        assert!(m.set_checked("open", Some(CheckState::Mixed)));
+        assert!(m.set_checked("open", None));
+        assert!(!m.any_toggle());
+        // A rebuild keeps it: the column follows the actions.
+        let mut actions = sample();
+        actions[0].checked = Some(CheckState::Off);
+        let m = model(actions);
+        assert!(m.any_toggle());
+    }
     #[test]
     fn browse_lists_ungrouped_first_then_groups_in_order() {
         let m = model(sample());

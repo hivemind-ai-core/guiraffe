@@ -116,6 +116,9 @@ pub enum RegistryEvent {
     /// also notifies, but its [`RegistryState::revision`] does not move: listings stay valid
     /// and only that command's row needs repainting.
     AvailabilityChanged(CommandId),
+    /// One toggle command's [`crate::Command::checked`] state changed. Like availability,
+    /// the revision does not move: open surfaces repaint that row in place.
+    CheckedChanged(CommandId),
 }
 impl gpui_kit::EventEmitter<RegistryEvent> for RegistryState {}
 /// Mutable service state lives in an entity, never in the configuration global.
@@ -484,6 +487,24 @@ impl Commands {
     ) -> Result<bool, Error> {
         self.set_availability(id, cx, |catalog| catalog.set_disabled_reason(id, reason))
     }
+    /// Set a toggle command's state (`None` makes it a plain command again). Cheap enough to
+    /// call whenever the app's mode changes: open palettes, ribbons and menus repaint that
+    /// row in place. Returns whether it changed.
+    pub fn set_checked(
+        &self,
+        id: &CommandId,
+        state: Option<guiraffe_core::CheckState>,
+        cx: &mut App,
+    ) -> Result<bool, Error> {
+        self.state.update(cx, |registry, cx| {
+            let changed = registry.catalog.set_checked(id, state)?;
+            if changed {
+                cx.emit(RegistryEvent::CheckedChanged(id.clone()));
+                cx.notify();
+            }
+            Ok(changed)
+        })
+    }
     fn set_availability(
         &self,
         id: &CommandId,
@@ -693,6 +714,7 @@ impl Commands {
                 if let Some(binding) = &command.keybinding {
                     action = action.shortcut(&binding.label(platform));
                 }
+                action.checked = command.checked;
                 action
             })
             .collect()
@@ -729,12 +751,19 @@ impl Commands {
         let listed = std::cell::Cell::new(self.state.read(cx).revision);
         let patch_origin = origin.clone();
         let palette = cx.new(|cx| {
-            // A reason or enabled flag changing repaints that one row in place.
+            // A reason, enabled flag or toggle state changing repaints that one row in place.
             cx.subscribe(
                 &observed,
                 move |palette: &mut guiraffe_overlays::SpotlightState, state, event, cx| {
-                    let RegistryEvent::AvailabilityChanged(id) = event;
                     let state = state.read(cx);
+                    let id = match event {
+                        RegistryEvent::CheckedChanged(id) => {
+                            let checked = state.catalog.lookup(id).and_then(|c| c.checked);
+                            palette.set_checked(id.as_str(), checked, cx);
+                            return;
+                        }
+                        RegistryEvent::AvailabilityChanged(id) => id,
+                    };
                     let Some(command) = state.catalog.lookup(id) else {
                         return;
                     };

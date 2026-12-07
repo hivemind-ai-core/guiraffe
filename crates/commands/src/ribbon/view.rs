@@ -112,10 +112,13 @@ struct Row {
     shortcut: SharedString,
     submenu: bool,
     disabled: Option<SharedString>,
+    checked: Option<guiraffe_core::CheckState>,
 }
 struct Column {
     title: SharedString,
     rows: Vec<Row>,
+    /// Any row is a toggle: the leading slot is kept for its check mark.
+    toggles: bool,
 }
 
 struct ChoiceRow {
@@ -315,6 +318,7 @@ impl RibbonState {
             .into_iter()
             .map(|section| Column {
                 title: section.title.into(),
+                toggles: section.items.iter().any(|item| item.checked.is_some()),
                 rows: section
                     .items
                     .into_iter()
@@ -331,6 +335,7 @@ impl RibbonState {
                         shortcut: item.shortcut.unwrap_or_default().into(),
                         submenu: item.submenu,
                         disabled: item.disabled_reason.map(Into::into),
+                        checked: item.checked,
                     })
                     .collect(),
             })
@@ -888,6 +893,7 @@ impl CommandRibbon {
                             row,
                             &self.state,
                             props,
+                            props.show_icons || column.toggles,
                             height,
                             accent,
                             dimmed,
@@ -934,6 +940,7 @@ fn row_view(
     row: &Row,
     state: &Entity<RibbonState>,
     props: &RibbonProps,
+    lead_slot: bool,
     height: f32,
     accent: gpui_kit::Hsla,
     dimmed: gpui_kit::Hsla,
@@ -942,6 +949,9 @@ fn row_view(
 ) -> impl IntoElement {
     let theme = GuiraffeTheme::global(cx);
     let surfaces = theme.surfaces();
+    // An active toggle rests on the theme's selected state (API conventions §12.1).
+    let active = row.checked.filter(|state| state.is_active());
+    let selected = theme.state(StateKind::Selected, Variant::Subtle, None);
     let hover = theme
         .state(StateKind::Hover, Variant::Subtle, None)
         .background
@@ -962,7 +972,11 @@ fn row_view(
         .h(px(height))
         .custom(
             ButtonCustomVariant::new(cx)
-                .color(surfaces.surface.to_hsla())
+                .color(if active.is_some() {
+                    selected.background.to_hsla()
+                } else {
+                    surfaces.surface.to_hsla()
+                })
                 .hover(hover)
                 .active(pressed)
                 .foreground(if enabled {
@@ -971,7 +985,12 @@ fn row_view(
                     disabled_fg
                 }),
         )
-        .role(gpui_kit::Role::MenuItem)
+        .role(if row.checked.is_some() {
+            gpui_kit::Role::MenuItemCheckBox
+        } else {
+            gpui_kit::Role::MenuItem
+        })
+        .when_some(row.checked, |b, state| b.toggle_state(state.toggled()))
         .accessibility_label(row.label.clone())
         .tab_stop(false)
         .on_click(move |_, window, cx| {
@@ -982,17 +1001,35 @@ fn row_view(
         None => crate::CommandAvailability::available(),
     }
     .button(button);
-    let icon_slot = div().w(px(height * 0.75)).flex_shrink_0().when_some(
-        row.icon.clone().filter(|_| props.show_icons),
-        |slot, path| slot.child(Icon::empty().path(path).xsmall()),
-    );
+    // The menu convention: an active toggle's check mark (a dash when mixed) takes the
+    // leading slot, over its icon.
+    let mark = active.map(|state| match state {
+        guiraffe_core::CheckState::Mixed => gpui_kit::assets::IconName::Minus,
+        _ => gpui_kit::assets::IconName::Check,
+    });
+    let icon_slot = div()
+        .w(px(height * 0.75))
+        .flex_shrink_0()
+        .when_some(mark, |slot, glyph| {
+            slot.child(Icon::new(glyph).xsmall().text_color(if enabled {
+                selected.foreground.to_hsla()
+            } else {
+                disabled_fg
+            }))
+        })
+        .when_some(
+            row.icon
+                .clone()
+                .filter(|_| props.show_icons && mark.is_none()),
+            |slot, path| slot.child(Icon::empty().path(path).xsmall()),
+        );
     button.child(
         div()
             .w_full()
             .flex()
             .items_center()
             .gap(px(gap))
-            .when(props.show_icons, |r| r.child(icon_slot))
+            .when(lead_slot, |r| r.child(icon_slot))
             .child(
                 div()
                     .w(px(height * 0.75))

@@ -12,7 +12,8 @@ use gpui_kit::{
     prelude::*,
     px, uniform_list,
 };
-use guiraffe_core::{GuiraffeTheme, Size, StateKind, StyleContext, Variant};
+use gpui_kit::{assets::IconName, component::Icon};
+use guiraffe_core::{CheckState, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 
 /// Stateless command-routing boundary. All focused descendants reuse their actual
 /// GPUI key contexts; only keyboard routing lives here, not the registry's data.
@@ -150,6 +151,7 @@ impl RenderOnce for Menu {
                     let disabled = state(StateKind::Disabled).foreground.to_hsla();
                     let hover = state(StateKind::Hover).background.to_hsla();
                     let pressed = state(StateKind::Pressed).background.to_hsla();
+                    let selected = state(StateKind::Selected).foreground.to_hsla();
                     // Opt-in tab stops (§12.3): only inside a focus scope.
                     let tab_stop = guiraffe_core::tab_stop(None);
                     range
@@ -172,13 +174,16 @@ impl RenderOnce for Menu {
                             } => {
                                 // Availability is read here, at paint time, so a reason that
                                 // changes often never invalidates the cached rows.
-                                let shown = {
+                                let (shown, checked) = {
                                     let state = service.entity().read(cx);
                                     state
                                         .catalog()
                                         .lookup(id)
                                         .map(|command| {
-                                            CommandAvailability::of(command, state.contexts())
+                                            (
+                                                CommandAvailability::of(command, state.contexts()),
+                                                command.checked,
+                                            )
                                         })
                                         .unwrap_or_default()
                                 };
@@ -205,7 +210,20 @@ impl RenderOnce for Menu {
                                     )
                                     .border_color(quiet.border.to_hsla())
                                     .tab_stop(tab_stop && enabled)
+                                    .when_some(checked, |b, state| {
+                                        b.role(gpui_kit::Role::MenuItemCheckBox)
+                                            .toggle_state(state.toggled())
+                                    })
                                     .accessibility_label(title.clone());
+                                // A toggle's check mark (a dash when mixed) leads its title.
+                                let mark = checked.filter(|c| c.is_active()).map(|state| {
+                                    Icon::new(match state {
+                                        CheckState::Mixed => IconName::Minus,
+                                        _ => IconName::Check,
+                                    })
+                                    .xsmall()
+                                    .text_color(if enabled { selected } else { disabled })
+                                });
                                 shown
                                     .button(button)
                                     .child(
@@ -215,7 +233,14 @@ impl RenderOnce for Menu {
                                             .items_center()
                                             .justify_between()
                                             .gap(px(context.density.space(Size::Sm)))
-                                            .child(title.clone())
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(px(context.density.space(Size::Xs)))
+                                                    .children(mark)
+                                                    .child(title.clone()),
+                                            )
                                             .when(hints, |el| {
                                                 el.child(
                                                     div()
