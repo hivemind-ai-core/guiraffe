@@ -344,10 +344,16 @@ impl ValueBuilder {
                 let map = self.map;
                 let value = map.constrain(self.value.unwrap_or_else(|| map.default_value()));
                 let reset = map.constrain(self.reset.unwrap_or_else(|| map.default_value()));
-                let weak = cx.weak_entity();
+                let (weak, hover) = (cx.weak_entity(), cx.weak_entity());
+                // Hover rides the gesture layer's move listener: no extra listener per frame.
                 let gestures = Gestures::new(0.)
                     .only(MouseButton::Left)
-                    .on_step(move |step, window, cx| value_step(&weak, step, window, cx));
+                    .on_step(move |step, window, cx| value_step(&weak, step, window, cx))
+                    .on_hover(move |over, _, cx| {
+                        if let Some(entity) = hover.upgrade() {
+                            entity.update(cx, |c, cx| c.set_pointer_over(over, cx));
+                        }
+                    });
                 ValueControl {
                     identity,
                     gestures,
@@ -1103,16 +1109,8 @@ impl Render for ValueControl {
         let this = cx.weak_entity();
         let look = self.style.look;
         let field = look == ValueLook::Field;
-        let hover = this.clone();
         let root = div()
             .id(self.identity.element())
-            // Arrow keys on a hovered control keep it hovered (a host hint stays up).
-            .hover_listener_mode(gpui_kit::HoverListenerMode::InputModalityIndependent)
-            .on_hover(move |&over, _, cx| {
-                if let Some(entity) = hover.upgrade() {
-                    entity.update(cx, |c, cx| c.set_pointer_over(over, cx));
-                }
-            })
             .track_focus(&self.focus)
             .role(if field {
                 Role::SpinButton

@@ -6,9 +6,9 @@ use std::{cell::RefCell, rc::Rc};
 use gpui_kit::{
     App, Bounds, DispatchPhase, Element, ElementId, EntityId, FocusHandle, GlobalElementId, Hitbox,
     HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement, LayoutId,
-    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Point, Refineable, ScrollDelta, ScrollEvent, Style, StyleRefinement,
-    Styled, Window,
+    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, Point, Refineable, ScrollDelta, ScrollEvent, Style,
+    StyleRefinement, Styled, Window,
 };
 
 use guiraffe_core::ModifiersExt;
@@ -27,6 +27,7 @@ pub struct Wheel {
 pub type GestureHit<H> = Rc<dyn Fn(Point<Pixels>, &App) -> Option<H>>;
 type StepFn<H> = Rc<dyn Fn(GestureStep<H>, &mut Window, &mut App)>;
 type WheelFn = Rc<dyn Fn(&Wheel, &mut Window, &mut App)>;
+type HoverFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 struct Inner<H: 'static> {
     machine: Gesture<H>,
@@ -40,6 +41,9 @@ struct Inner<H: 'static> {
     hit: Option<GestureHit<H>>,
     on_step: Option<StepFn<H>>,
     on_wheel: Option<WheelFn>,
+    on_hover: Option<HoverFn>,
+    /// Whether the pointer was over the element at the last move ([`Gestures::on_hover`]).
+    hovered: bool,
     /// The view that last painted the element, notified on a press.
     view: Option<EntityId>,
     window: Option<gpui_kit::WindowId>,
@@ -99,6 +103,8 @@ impl<H: Clone + 'static> Gestures<H> {
                 hit: None,
                 on_step: None,
                 on_wheel: None,
+                on_hover: None,
+                hovered: false,
                 view: None,
                 window: None,
                 live_modifiers: false,
@@ -144,6 +150,35 @@ impl<H: Clone + 'static> Gestures<H> {
     pub fn on_wheel(self, f: impl Fn(&Wheel, &mut Window, &mut App) + 'static) -> Self {
         self.inner.borrow_mut().on_wheel = Some(Rc::new(f));
         self
+    }
+
+    /// Hear the pointer enter (`true`) and leave (`false`) the element: the plain hit test
+    /// of its box, during a press too, never changing the press or capture. Costs one
+    /// window listener per paint (it shares the drag's move listener), plus one for the
+    /// pointer leaving the window while hovered.
+    pub fn on_hover(self, f: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
+        self.inner.borrow_mut().on_hover = Some(Rc::new(f));
+        self
+    }
+
+    /// Whether the pointer is over the element (with [`Gestures::on_hover`] set).
+    pub fn is_hovered(&self) -> bool {
+        self.inner.borrow().hovered
+    }
+
+    /// Record a hover change and tell the handler, outside any borrow.
+    fn set_hovered(&self, over: bool, window: &mut Window, cx: &mut App) {
+        let handler = {
+            let mut inner = self.inner.borrow_mut();
+            if inner.hovered == over {
+                return;
+            }
+            inner.hovered = over;
+            inner.on_hover.clone()
+        };
+        if let Some(f) = handler {
+            f(over, window, cx);
+        }
     }
 
     /// The drag threshold (`None`: the theme's drag slop); takes effect at the next press.
@@ -282,12 +317,24 @@ impl<H: Clone + 'static> Gestures<H> {
                 this.deliver(step, window, cx);
             });
         }
-        // Moves matter only while a button is down. Moves before the next frame installs this
-        // listener are skipped harmlessly: positions are absolute, the next one catches up.
-        if self.is_active() {
+        // Moves matter while a button is down, and for hover. Moves before the next frame
+        // installs this listener are skipped harmlessly: positions are absolute, the next one
+        // catches up. One listener serves both, so hover adds nothing during a drag.
+        let (hover, hovered) = {
+            let inner = self.inner.borrow();
+            (inner.on_hover.is_some(), inner.hovered)
+        };
+        if self.is_active() || hover {
             let this = self.clone();
+            let hitbox = hover.then(|| hitbox.clone());
             window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
-                if phase != DispatchPhase::Bubble || !this.is_active() {
+                if phase != DispatchPhase::Bubble {
+                    return;
+                }
+                if let Some(hitbox) = &hitbox {
+                    this.set_hovered(hitbox.is_hovered(window), window, cx);
+                }
+                if !this.is_active() {
                     return;
                 }
                 let step = if e.pressed_button.is_none() {
@@ -300,6 +347,15 @@ impl<H: Clone + 'static> Gestures<H> {
                         .move_to(e.position - origin, e.modifiers.to_modifiers())
                 };
                 this.deliver(step, window, cx);
+            });
+        }
+        if hover && hovered {
+            // The pointer can leave the window without a final move.
+            let this = self.clone();
+            window.on_mouse_event(move |_: &MouseExitEvent, phase, window, cx| {
+                if phase == DispatchPhase::Bubble {
+                    this.set_hovered(false, window, cx);
+                }
             });
         }
         {
