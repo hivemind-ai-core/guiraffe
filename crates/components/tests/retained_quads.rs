@@ -182,12 +182,17 @@ fn a_new_clip_builds_again_and_clips_every_quad(cx: &mut TestAppContext) {
     let quads = painted(vcx);
     let scale = vcx.update(|window, _| window.scale_factor());
     let mask = clip.scale(scale);
-    // The batch's quads all reach into the clip; each carries it.
+    // The quads reaching into the clip are kept, each carrying it; the rest are left out.
     let batch: Vec<&Quad> = quads
         .iter()
         .filter(|q| q.content_mask.bounds == mask)
         .collect();
-    assert_eq!(batch.len(), COUNT);
+    let reaching = (0..COUNT)
+        .filter(|&i| !rect(i).intersect(&clip).is_empty())
+        .count();
+    assert!(reaching < COUNT);
+    assert_eq!(batch.len(), reaching);
+    assert_eq!(quads.len(), reaching + 2);
 }
 
 struct CanvasHost {
