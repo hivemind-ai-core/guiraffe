@@ -28,6 +28,8 @@ pub(crate) struct Cursor {
     qh: QueueHandle<WaylandClientStatePtr>,
     /// `wl_shm` buffers for custom cursor images, by image and raster width (one per scale).
     custom_buffers: HashMap<(CustomCursorId, u32), WlBuffer>,
+    /// The custom buffer attached to the cursor surface now, never evicted.
+    attached_custom: Option<(CustomCursorId, u32)>,
 }
 
 pub(crate) struct LoadedTheme {
@@ -57,6 +59,7 @@ impl Cursor {
             connection: connection.clone(),
             qh: globals.qh.clone(),
             custom_buffers: HashMap::default(),
+            attached_custom: None,
         };
         this.set_theme_internal(None);
         this
@@ -166,6 +169,7 @@ impl Cursor {
         self.surface.attach(Some(buffer), 0, 0);
         self.surface.damage(0, 0, width as i32, height as i32);
         self.surface.commit();
+        self.attached_custom = None;
     }
 
     /// Shows `cursor`'s image on the cursor surface at the integer buffer `scale`, returning
@@ -196,10 +200,14 @@ impl Cursor {
             else {
                 return false;
             };
-            if self.custom_buffers.len() >= MAX_CUSTOM_BUFFERS {
-                for (_, buffer) in self.custom_buffers.drain() {
-                    buffer.destroy();
-                }
+            let attached = self.attached_custom;
+            let evicted = gpui::evict_cursor_cache(
+                &mut self.custom_buffers,
+                MAX_CUSTOM_BUFFERS,
+                |key, _| Some(*key) == attached,
+            );
+            for buffer in evicted {
+                buffer.destroy();
             }
             self.custom_buffers.insert(key, buffer);
         }
@@ -218,6 +226,7 @@ impl Cursor {
         self.surface
             .damage(0, 0, bitmap.width as i32, bitmap.height as i32);
         self.surface.commit();
+        self.attached_custom = Some(key);
         true
     }
 

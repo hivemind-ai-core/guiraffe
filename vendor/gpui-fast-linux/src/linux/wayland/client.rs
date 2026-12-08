@@ -416,6 +416,8 @@ pub(crate) struct WaylandClientState {
     cursor_style: Option<CursorStyle>,
     /// The custom image shown in place of `cursor_style`, if any.
     custom_cursor: Option<gpui::CustomCursor>,
+    /// The output scale `custom_cursor` was last shown at.
+    custom_cursor_scale: i32,
     cursor_hidden_window: Option<WaylandWindowStatePtr>,
     clipboard: Clipboard,
     data_offers: Vec<DataOffer<WlDataOffer>>,
@@ -1156,6 +1158,7 @@ impl WaylandConnection {
             enter_token: None,
             cursor_style: None,
             custom_cursor: None,
+            custom_cursor_scale: 0,
             cursor_hidden_window: None,
             clipboard: Clipboard::new(conn.clone(), handle.clone()),
             data_offers: Vec::new(),
@@ -1385,12 +1388,15 @@ impl WaylandConnection {
         if focused_window.is_blocked() {
             return false;
         }
-        if state.custom_cursor.as_ref() == Some(cursor) {
+        let scale = focused_window.primary_output_scale();
+        if state.custom_cursor.as_ref() == Some(cursor) && state.custom_cursor_scale == scale {
             return true;
         }
         // Don't clobber the invisible cursor; restore shows the image.
         if state.cursor_hidden_window.is_some() {
             state.custom_cursor = Some(cursor.clone());
+            // Unknown until restore shows it, so the next request applies it again.
+            state.custom_cursor_scale = 0;
             return true;
         }
         let Some(wl_pointer) = state.wl_pointer.clone() else {
@@ -1399,7 +1405,6 @@ impl WaylandConnection {
         let serial = state.serial_tracker.get(SerialKind::MouseEnter);
         // The buffer scale must be whole: the output's integer scale, which is what a
         // fractionally scaled window's output reports.
-        let scale = focused_window.primary_output_scale();
         if !state
             .cursor
             .set_custom(&wl_pointer, serial.as_raw(), cursor, scale)
@@ -1407,6 +1412,7 @@ impl WaylandConnection {
             return false;
         }
         state.custom_cursor = Some(cursor.clone());
+        state.custom_cursor_scale = scale;
         // What a failed re-apply (pointer enter, restore after hide) shows instead.
         state.cursor_style = Some(cursor.fallback());
         true

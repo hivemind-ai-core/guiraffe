@@ -234,7 +234,8 @@ pub struct X11ClientState {
     /// Windows showing a custom cursor image, with the X cursor showing it.
     pub(crate) custom_cursors: HashMap<xproto::Window, (gpui::CustomCursorId, xproto::Cursor)>,
     /// X cursors built from custom images, by image and raster width (one per scale).
-    pub(crate) custom_cursor_cache: HashMap<(gpui::CustomCursorId, u32), Option<xproto::Cursor>>,
+    /// Bounded by `MAX_CUSTOM_CURSORS` beyond the cursors on screen; failures are not cached.
+    pub(crate) custom_cursor_cache: HashMap<(gpui::CustomCursorId, u32), xproto::Cursor>,
 
     pointer_device_states: BTreeMap<xinput::DeviceId, PointerDeviceState>,
 
@@ -359,6 +360,11 @@ impl Drop for X11Connection {
         for token in refresh_tokens {
             state.loop_handle.remove(token);
         }
+        let connection = state.xcb_connection.clone();
+        for (_, cursor) in state.custom_cursor_cache.drain() {
+            connection.free_cursor(cursor).log_err();
+        }
+        state.xcb_connection.flush().log_err();
         let windows = std::mem::take(&mut state.windows);
         drop(state);
         drop(windows);
@@ -1821,16 +1827,27 @@ impl X11Client {
         let x_cursor = match state.custom_cursor_cache.get(&key) {
             Some(cached) => *cached,
             None => {
+                let state = &mut *state;
+                let shown = &state.custom_cursors;
+                let evicted = gpui::evict_cursor_cache(
+                    &mut state.custom_cursor_cache,
+                    MAX_CUSTOM_CURSORS,
+                    |_, cursor| shown.values().any(|(_, on_screen)| on_screen == cursor),
+                );
+                for cursor in evicted {
+                    state.xcb_connection.free_cursor(cursor).log_err();
+                }
                 let root = state.xcb_connection.setup().roots[state.x_root_index].root;
-                let created = create_argb_cursor(&state.xcb_connection, root, &bitmap)
+                // A failure is not cached: the next request tries again.
+                let Some(created) = create_argb_cursor(&state.xcb_connection, root, &bitmap)
                     .context("X11: failed to create a custom cursor")
-                    .log_err();
+                    .log_err()
+                else {
+                    return false;
+                };
                 state.custom_cursor_cache.insert(key, created);
                 created
             }
-        };
-        let Some(x_cursor) = x_cursor else {
-            return false;
         };
         if state.custom_cursors.get(&focused_window) == Some(&(cursor.id(), x_cursor)) {
             return true;
@@ -2717,9 +2734,11 @@ fn make_scroll_wheel_event(
     }
 }
 
+/// Custom cursors kept per connection, beyond those on screen.
+const MAX_CUSTOM_CURSORS: usize = 32;
+
 /// An ARGB cursor from premultiplied `0xAARRGGBB` words, through the RENDER extension: a
 /// depth-32 pixmap, a picture in the server's standard ARGB32 format, and `CreateCursor`.
-/// The words are sent in client byte order, which matches a local server.
 fn create_argb_cursor(
     connection: &XCBConnection,
     root: xproto::Window,
@@ -2744,42 +2763,71 @@ fn create_argb_cursor(
     let height = u16::try_from(bitmap.height)?;
     let (hot_x, hot_y) = (u16::try_from(bitmap.hotspot.0)?, u16::try_from(bitmap.hotspot.1)?);
 
+    // The words are native-endian; the server reads them in its image byte order.
+    let pixels: Vec<u8> = match connection.setup().image_byte_order {
+        xproto::ImageOrder::MSB_FIRST => bitmap
+            .pixels
+            .chunks_exact(4)
+            .flat_map(|p| u32::from_ne_bytes([p[0], p[1], p[2], p[3]]).to_be_bytes())
+            .collect(),
+        _ => bitmap
+            .pixels
+            .chunks_exact(4)
+            .flat_map(|p| u32::from_ne_bytes([p[0], p[1], p[2], p[3]]).to_le_bytes())
+            .collect(),
+    };
+
     let pixmap = connection.generate_id()?;
-    connection.create_pixmap(32, pixmap, root, width, height)?;
-    let gc = connection.generate_id()?;
-    connection.create_gc(gc, pixmap, &xproto::CreateGCAux::default())?;
-    let uploaded = connection
-        .put_image(
-            xproto::ImageFormat::Z_PIXMAP,
-            pixmap,
-            gc,
-            width,
-            height,
-            0,
-            0,
-            0,
-            32,
-            &bitmap.pixels,
-        )
-        .map(|_| ());
-    connection.free_gc(gc)?;
-    let result = uploaded.map_err(anyhow::Error::from).and_then(|()| {
+    check_reply(
+        || "X11: create cursor pixmap",
+        connection.create_pixmap(32, pixmap, root, width, height),
+    )?;
+    let made = (|| -> anyhow::Result<xproto::Cursor> {
+        let gc = connection.generate_id()?;
+        check_reply(
+            || "X11: create cursor gc",
+            connection.create_gc(gc, pixmap, &xproto::CreateGCAux::default()),
+        )?;
+        let uploaded = check_reply(
+            || "X11: upload cursor image",
+            connection.put_image(
+                xproto::ImageFormat::Z_PIXMAP,
+                pixmap,
+                gc,
+                width,
+                height,
+                0,
+                0,
+                0,
+                32,
+                &pixels,
+            ),
+        );
+        connection.free_gc(gc)?;
+        uploaded?;
         let picture = connection.generate_id()?;
-        render::create_picture(
-            connection,
-            picture,
-            pixmap,
-            format,
-            &render::CreatePictureAux::default(),
+        check_reply(
+            || "X11: create cursor picture",
+            render::create_picture(
+                connection,
+                picture,
+                pixmap,
+                format,
+                &render::CreatePictureAux::default(),
+            ),
         )?;
         let cursor = connection.generate_id()?;
-        render::create_cursor(connection, cursor, picture, hot_x, hot_y)?;
+        let created = check_reply(
+            || "X11: create cursor",
+            render::create_cursor(connection, cursor, picture, hot_x, hot_y),
+        );
         render::free_picture(connection, picture)?;
+        created?;
         Ok(cursor)
-    });
+    })();
     connection.free_pixmap(pixmap)?;
     xcb_flush(connection);
-    result
+    made
 }
 
 fn create_invisible_cursor(

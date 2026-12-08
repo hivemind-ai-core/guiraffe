@@ -266,3 +266,58 @@ fn supported_platforms_show_the_image_and_switch_back(cx: &mut TestAppContext) {
     assert_eq!(vcx.active_cursor().1, Some(custom.id()));
     assert_eq!(custom.cached_rasters(), 2);
 }
+
+#[test]
+fn a_bitmap_hotspot_outside_the_bitmap_is_an_error() {
+    let raster = |hotspot| CursorBitmap {
+        width: 4,
+        height: 2,
+        hotspot,
+        pixels: vec![0; 32].into_boxed_slice(),
+    };
+    let build = |hotspot| {
+        CustomCursor::from_bitmaps(
+            [(1.0, raster(hotspot))],
+            size(px(4.), px(2.)),
+            point(px(0.), px(0.)),
+            CursorStyle::Arrow,
+        )
+    };
+    assert!(build((3, 1)).is_ok(), "the last pixel is inside");
+    assert!(matches!(
+        build((4, 0)),
+        Err(CustomCursorError::BitmapHotspot {
+            hotspot: (4, 0),
+            width: 4,
+            height: 2
+        })
+    ));
+    assert!(matches!(
+        build((0, 2)),
+        Err(CustomCursorError::BitmapHotspot { .. })
+    ));
+}
+
+#[test]
+fn the_native_cursor_cache_evicts_only_what_is_off_screen_once_full() {
+    use std::collections::HashMap;
+    let mut cache: HashMap<u32, &'static str> = HashMap::new();
+    for (key, value) in [(1, "a"), (2, "b"), (3, "c")] {
+        cache.insert(key, value);
+    }
+    let none = gpui_kit::evict_cursor_cache(&mut cache, 4, |_, _| false);
+    assert!(none.is_empty(), "under the cap nothing goes");
+    assert_eq!(cache.len(), 3);
+
+    // Full: everything but the cursor on screen is returned for freeing.
+    cache.insert(4, "d");
+    let mut evicted = gpui_kit::evict_cursor_cache(&mut cache, 4, |_, value| *value == "c");
+    evicted.sort();
+    assert_eq!(evicted, vec!["a", "b", "d"]);
+    assert_eq!(cache.into_iter().collect::<Vec<_>>(), vec![(3, "c")]);
+
+    // Every entry on screen: none is evicted, and the cache may exceed the cap by them.
+    let mut busy: HashMap<u32, u32> = (0..3).map(|k| (k, k)).collect();
+    assert!(gpui_kit::evict_cursor_cache(&mut busy, 2, |_, _| true).is_empty());
+    assert_eq!(busy.len(), 3);
+}

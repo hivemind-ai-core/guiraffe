@@ -114,6 +114,16 @@ pub enum CustomCursorError {
     /// The hotspot lies outside the image.
     #[error("cursor hotspot {0:?} lies outside the image")]
     Hotspot(Point<Pixels>),
+    /// A bitmap's hotspot lies outside the bitmap.
+    #[error("cursor bitmap hotspot {hotspot:?} lies outside its {width}x{height} pixels")]
+    BitmapHotspot {
+        /// The hotspot given, in device pixels.
+        hotspot: (u32, u32),
+        /// The bitmap's width.
+        width: u32,
+        /// The bitmap's height.
+        height: u32,
+    },
     /// A bitmap's pixel buffer does not match its size, or no bitmap was given.
     #[error("cursor bitmap has {got} bytes, expected {expected}")]
     Bitmap {
@@ -171,6 +181,13 @@ impl CustomCursor {
                 return Err(CustomCursorError::Bitmap {
                     got: bitmap.pixels.len(),
                     expected,
+                });
+            }
+            if bitmap.hotspot.0 >= bitmap.width || bitmap.hotspot.1 >= bitmap.height {
+                return Err(CustomCursorError::BitmapHotspot {
+                    hotspot: bitmap.hotspot,
+                    width: bitmap.width,
+                    height: bitmap.height,
                 });
             }
             list.push((scale, Arc::new(bitmap)));
@@ -276,4 +293,32 @@ fn rasterize(
         hotspot: (hx, hy),
         pixels,
     })
+}
+
+/// Makes room in a platform's native cursor cache before one more entry goes in: when it holds
+/// `cap` or more, removes every entry `in_use` does not keep and returns their values for the
+/// caller to free. Entries in use (the cursor a window shows now) are never evicted, so the
+/// cache can exceed `cap` only by the cursors on screen.
+#[doc(hidden)]
+pub fn evict_cursor_cache<K, V, S>(
+    cache: &mut std::collections::HashMap<K, V, S>,
+    cap: usize,
+    in_use: impl Fn(&K, &V) -> bool,
+) -> Vec<V>
+where
+    K: Eq + std::hash::Hash + Clone,
+    S: std::hash::BuildHasher,
+{
+    if cache.len() < cap {
+        return Vec::new();
+    }
+    let stale: Vec<K> = cache
+        .iter()
+        .filter(|(key, value)| !in_use(key, value))
+        .map(|(key, _)| key.clone())
+        .collect();
+    stale
+        .into_iter()
+        .filter_map(|key| cache.remove(&key))
+        .collect()
 }
