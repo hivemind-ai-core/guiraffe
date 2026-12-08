@@ -482,14 +482,15 @@ impl Inner {
                                 continue;
                             };
                             built += 1;
-                            window.build_quad_batch(batch, |quads| {
+                            let origin = stamp.bounds.origin;
+                            window.build_quad_batch(batch, origin, |quads| {
                                 for key in &keys[run..at] {
                                     if let Some(item) = store.items.get(key) {
                                         push_rects(&item.sketch, &stamp, quads);
                                     }
                                 }
                             });
-                            window.paint_quad_batch(batch);
+                            window.paint_quad_batch(batch, origin);
                             stats.items_batched += at - run;
                             stats.batches_built += 1;
                             continue;

@@ -255,6 +255,13 @@ pub struct QuadBatch {
     current: usize,
     bounds: Bounds<ScaledPixels>,
     stamp: Option<BuildStamp>,
+    /// The origin (window pixels) the batch was built at.
+    origin: Point<Pixels>,
+    /// The built quads as last moved to another origin, two buffers used in
+    /// turn: the one two frames old is no longer in any scene and is
+    /// refilled in place.
+    moved: [Arc<Vec<Quad>>; 2],
+    turn: usize,
 }
 
 impl QuadBatch {
@@ -345,6 +352,7 @@ impl Window {
     pub fn build_quad_batch(
         &mut self,
         batch: &mut QuadBatch,
+        origin: Point<Pixels>,
         build: impl FnOnce(&mut QuadBatchBuilder<'_>),
     ) {
         self.invalidator.debug_assert_paint();
@@ -369,25 +377,71 @@ impl Window {
         batch.bounds = quads_bounds(quads).intersect(&stamp.mask.bounds);
         batch.current = spare;
         batch.stamp = Some(stamp);
+        batch.origin = origin;
     }
 
-    /// Paints `batch` as it was last built. Returns `false`, painting
-    /// nothing, when it was never built or was built under another scale
-    /// factor, content mask or element opacity than the current one: build
-    /// it again with [`Window::build_quad_batch`]. Only call this during the
-    /// paint phase.
-    pub fn paint_quad_batch(&mut self, batch: &QuadBatch) -> bool {
+    /// Paints `batch` as it was last built, moved from the origin it was
+    /// built at to `origin` (window pixels; pass the element's origin, the
+    /// one the build pushed relative to). A move by whole device pixels
+    /// offsets the kept quads into a buffer the batch keeps for it, without
+    /// building or allocating once warm. Returns `false`, painting nothing,
+    /// when it was never built, was built under another scale factor,
+    /// content mask or element opacity than the current one, or moved by a
+    /// fraction of a device pixel (snapping would place quads differently):
+    /// build it again with [`Window::build_quad_batch`]. Only call this
+    /// during the paint phase.
+    pub fn paint_quad_batch(&mut self, batch: &mut QuadBatch, origin: Point<Pixels>) -> bool {
         self.invalidator.debug_assert_paint();
-        if batch.stamp.as_ref() != Some(&self.quad_batch_stamp()) {
-            return false;
-        }
+        let now = self.quad_batch_stamp();
         let Some(stamp) = &batch.stamp else {
             return false;
         };
+        if *stamp != now {
+            return false;
+        }
+        let mask = stamp.mask.clone();
+        let base = &batch.buffers[batch.current];
+        if origin == batch.origin {
+            let quads = base.clone();
+            self.next_frame.scene.insert_quads(QuadRun {
+                quads,
+                bounds: batch.bounds,
+                mask,
+                order: 0,
+            });
+            return true;
+        }
+        let scaled = (origin - batch.origin).scale(now.scale_factor);
+        let whole = |v: f32| (v - v.round()).abs() < 1e-3;
+        if !whole(scaled.x.0) || !whole(scaled.y.0) {
+            return false;
+        }
+        let delta = Point {
+            x: ScaledPixels(scaled.x.0.round()),
+            y: ScaledPixels(scaled.y.0.round()),
+        };
+        let turn = batch.turn;
+        batch.turn ^= 1;
+        let buffer = &mut batch.moved[turn];
+        if Arc::get_mut(buffer).is_none() {
+            *buffer = Arc::new(Vec::with_capacity(base.len()));
+        }
+        let Some(quads) = Arc::get_mut(buffer) else {
+            return false;
+        };
+        quads.clear();
+        // The mask is the window's, unchanged: quads moved out of it are
+        // left out, as a build there would leave them.
+        quads.extend(base.iter().filter_map(|quad| {
+            let mut quad = *quad;
+            quad.bounds.origin = quad.bounds.origin + delta;
+            (!quad.bounds.intersect(&mask.bounds).is_empty()).then_some(quad)
+        }));
+        let bounds = quads_bounds(quads).intersect(&mask.bounds);
         self.next_frame.scene.insert_quads(QuadRun {
-            quads: batch.buffers[batch.current].clone(),
-            bounds: batch.bounds,
-            mask: stamp.mask.clone(),
+            quads: buffer.clone(),
+            bounds,
+            mask,
             order: 0,
         });
         true

@@ -9,8 +9,9 @@
 //! each over the ones before it. What you paint before it is drawn below it and what you
 //! paint after it above it, so it layers like any other paint.
 //!
-//! It keeps its rectangles (in device pixels) between frames. A frame in which nothing
-//! changed copies them into the scene; [`RetainedQuads::invalidate`] after an edit, a
+//! It keeps its rectangles (in device pixels) between frames, with the origin you painted
+//! them at. A frame in which nothing changed copies them into the scene, moved with the
+//! element if layout moved it; [`RetainedQuads::invalidate`] after an edit, a
 //! scroll or a zoom builds them again from your closure, reusing the buffer from the build
 //! before, so neither allocates. A new scale factor, clip or opacity rebuilds on its own.
 //!
@@ -19,7 +20,7 @@
 //! [`CachedCanvas`](crate::CachedCanvas), which batches runs of rectangle-only items the
 //! same way. See `docs/guides/quad-batches.md`.
 
-use gpui_kit::{QuadBatch, QuadBatchBuilder, Window};
+use gpui_kit::{Pixels, Point, QuadBatch, QuadBatchBuilder, Window};
 
 /// Rectangles painted as one batch and kept between frames. See the [module docs](self).
 #[derive(Debug, Clone, Default)]
@@ -56,20 +57,24 @@ impl RetainedQuads {
         self.builds
     }
 
-    /// Paints the rectangles. Builds them first from `build` (window pixels, in drawing
-    /// order) when invalidated, never built, or built under another scale factor, clip or
-    /// opacity; otherwise copies what was built. Returns whether it built. Only call this
-    /// during the paint phase (from a canvas's paint closure).
+    /// Paints the rectangles for an element at `origin` (window pixels; a canvas's
+    /// `bounds.origin`). Builds them first from `build` (window pixels, in drawing order,
+    /// pushed for the element at `origin`) when invalidated, never built, built under another
+    /// scale factor, clip or opacity, or when the element moved by a fraction of a device
+    /// pixel. Otherwise it copies what was built, moved with the element when layout moved
+    /// it. Returns whether it built. Only call this during the paint phase (from a canvas's
+    /// paint closure).
     pub fn paint(
         &mut self,
         window: &mut Window,
+        origin: Point<Pixels>,
         build: impl FnOnce(&mut QuadBatchBuilder<'_>),
     ) -> bool {
-        if !self.stale && window.paint_quad_batch(&self.batch) {
+        if !self.stale && window.paint_quad_batch(&mut self.batch, origin) {
             return false;
         }
-        window.build_quad_batch(&mut self.batch, build);
-        window.paint_quad_batch(&self.batch);
+        window.build_quad_batch(&mut self.batch, origin, build);
+        window.paint_quad_batch(&mut self.batch, origin);
         self.stale = false;
         self.builds += 1;
         true

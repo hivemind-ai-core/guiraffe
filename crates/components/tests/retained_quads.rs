@@ -24,6 +24,8 @@ struct Host {
     quads: Rc<RefCell<RetainedQuads>>,
     /// The clip the rectangles paint under.
     clip: Bounds<Pixels>,
+    /// The height of a sibling above the canvas.
+    spacer: Pixels,
 }
 
 fn rect(i: usize) -> Bounds<Pixels> {
@@ -43,41 +45,47 @@ const COUNT: usize = 100;
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let (mode, quads, clip) = (self.mode, self.quads.clone(), self.clip);
-        div().size_full().child(
-            canvas(
-                |_, _, _| {},
-                move |_, _, window, _| {
-                    // Below the batch, overlapping all of it.
-                    window.paint_quad(fill(
-                        Bounds::new(point(px(0.), px(0.)), size(px(400.), px(100.))),
-                        hsla(0., 0., 0.1, 1.),
-                    ));
-                    window.with_content_mask(
-                        Some(ContentMask { bounds: clip }),
-                        |window| match mode {
-                            Mode::Batched => {
-                                quads.borrow_mut().paint(window, |batch| {
+        let at = |r: Bounds<Pixels>, o: gpui_kit::Point<Pixels>| Bounds::new(r.origin + o, r.size);
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(div().h(self.spacer))
+            .child(
+                canvas(
+                    |_, _, _| {},
+                    move |bounds, _, window, _| {
+                        let o = bounds.origin;
+                        // Below the batch, overlapping all of it.
+                        window.paint_quad(fill(
+                            Bounds::new(point(px(0.), px(0.)), size(px(400.), px(100.))),
+                            hsla(0., 0., 0.1, 1.),
+                        ));
+                        window.with_content_mask(Some(ContentMask { bounds: clip }), |window| {
+                            match mode {
+                                Mode::Batched => {
+                                    quads.borrow_mut().paint(window, o, |batch| {
+                                        for i in 0..COUNT {
+                                            batch.fill(at(rect(i), o), color(i));
+                                        }
+                                    });
+                                }
+                                Mode::OneByOne => {
                                     for i in 0..COUNT {
-                                        batch.fill(rect(i), color(i));
+                                        window.paint_quad(fill(at(rect(i), o), color(i)));
                                     }
-                                });
-                            }
-                            Mode::OneByOne => {
-                                for i in 0..COUNT {
-                                    window.paint_quad(fill(rect(i), color(i)));
                                 }
                             }
-                        },
-                    );
-                    // Above the batch, overlapping part of it.
-                    window.paint_quad(fill(
-                        Bounds::new(point(px(30.), px(30.)), size(px(20.), px(20.))),
-                        hsla(0., 0., 0.9, 1.),
-                    ));
-                },
+                        });
+                        // Above the batch, overlapping part of it.
+                        window.paint_quad(fill(
+                            Bounds::new(point(px(30.), px(30.)), size(px(20.), px(20.))),
+                            hsla(0., 0., 0.9, 1.),
+                        ));
+                    },
+                )
+                .size_full(),
             )
-            .size_full(),
-        )
     }
 }
 
@@ -87,6 +95,7 @@ fn mount(cx: &mut TestAppContext, mode: Mode) -> (Entity<Host>, &mut VisualTestC
         mode,
         quads: Rc::new(RefCell::new(RetainedQuads::new())),
         clip: Bounds::new(point(px(0.), px(0.)), size(px(1000.), px(1000.))),
+        spacer: px(0.),
     });
     vcx.run_until_parked();
     (host, vcx)
@@ -195,6 +204,34 @@ fn a_new_clip_builds_again_and_clips_every_quad(cx: &mut TestAppContext) {
     assert_eq!(quads.len(), reaching + 2);
 }
 
+#[gpui_kit::test]
+fn a_batch_follows_its_canvas_when_layout_moves_it(cx: &mut TestAppContext) {
+    let (host, vcx) = mount(cx, Mode::Batched);
+    let before = painted(vcx);
+    let scale = vcx.update(|window, _| window.scale_factor());
+    // A sibling above grows by 12 px: the canvas, under the same clip, moves down.
+    host.update(vcx, |host, cx| {
+        host.spacer = px(12.);
+        cx.notify();
+    });
+    vcx.run_until_parked();
+    assert_eq!(builds(&host, vcx), 1, "moved, not built again");
+    let after = painted(vcx);
+    assert_eq!(after.len(), before.len());
+    let dy = 12. * scale;
+    // The quads below and above are painted where they were; the batch's followed.
+    for (b, a) in before[1..=COUNT].iter().zip(&after[1..=COUNT]) {
+        assert_eq!(a.bounds.origin.x, b.bounds.origin.x);
+        assert_eq!(a.bounds.origin.y.0, b.bounds.origin.y.0 + dy);
+        assert_eq!(a.bounds.size, b.bounds.size);
+    }
+    // And they draw what a fresh build there draws.
+    vcx.update(|_, cx| host.read(cx).quads.borrow_mut().invalidate());
+    redraw(&host, vcx);
+    assert_eq!(builds(&host, vcx), 2);
+    assert_eq!(drawn(&painted(vcx)), drawn(&after));
+}
+
 struct CanvasHost {
     state: Entity<CachedCanvasState>,
 }
@@ -254,4 +291,6 @@ fn the_cached_canvas_batches_runs_of_rect_only_items_in_order(cx: &mut TestAppCo
         .map(|i| format!("{:?}", gpui_kit::Background::from(color(i * 30))))
         .collect();
     assert_eq!(colors, expected);
+    // That the second batch draws over item 5's label is checked in pixels in
+    // `quad_batch_visual.rs`.
 }

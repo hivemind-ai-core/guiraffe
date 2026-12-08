@@ -116,7 +116,7 @@ impl Render for Roll {
                             window.paint_quad(fill(b, c))
                         }),
                         Mode::Batched => {
-                            quads.borrow_mut().paint(window, |batch| {
+                            quads.borrow_mut().paint(window, bounds.origin, |batch| {
                                 for_each_quad(&state, bounds.origin, |b, c| batch.fill(b, c))
                             });
                         }

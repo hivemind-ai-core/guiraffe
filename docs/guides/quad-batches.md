@@ -43,7 +43,8 @@ self.notes.borrow_mut().invalidate();
 cx.notify();
 
 // In the canvas's paint closure:
-notes.borrow_mut().paint(window, |quads| {
+// `bounds` is the canvas's: push in window pixels for a canvas at `bounds.origin`.
+notes.borrow_mut().paint(window, bounds.origin, |quads| {
     for line in grid_lines(&view) {
         quads.fill(line, grid_colour);
     }
@@ -54,13 +55,15 @@ notes.borrow_mut().paint(window, |quads| {
 ```
 
 `paint` copies what was built when nothing was invalidated and the scale factor, clip and
-opacity are the ones it was built under; otherwise it calls your closure and builds again.
+opacity are the ones it was built under. If layout moved the canvas (its origin differs from
+the one it was built at) by whole device pixels, the kept rectangles are moved with it, without
+calling your closure; otherwise it calls your closure and builds again.
 Building again refills the buffer from the build before, so neither path allocates. Push in
 window pixels; bounds and border widths are snapped to device pixels as `paint_quad` snaps
 them. A border-only rectangle is drawn whole rather than split into strips.
 
-The GPUI-level API underneath is `Window::build_quad_batch(&mut QuadBatch, |builder| ...)`
-and `Window::paint_quad_batch(&QuadBatch) -> bool` (false when it must be built again).
+The GPUI-level API underneath is `Window::build_quad_batch(&mut QuadBatch, origin, |builder| ...)`
+and `Window::paint_quad_batch(&mut QuadBatch, origin) -> bool` (false when it must be built again).
 
 ## What it costs
 
