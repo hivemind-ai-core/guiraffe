@@ -668,6 +668,7 @@ pub(crate) fn draw_into_frame<'a>(
             PaintOperation::FastRoundedClip(clip) => {
                 crate::fast::rounded_clip::record(scene, clip.translated(delta))
             }
+            PaintOperation::Quads(run) => scene.insert_quads(run.moved(delta, &viewport)),
         }
     }
 }
@@ -932,6 +933,9 @@ fn translated_scene(scene: &Scene, delta: Point<ScaledPixels>) -> Scene {
             PaintOperation::FastRoundedClip(clip) => {
                 crate::fast::rounded_clip::record(&mut translated, clip.translated(delta))
             }
+            // Expanded: tiles and overlays look at layer content primitive
+            // by primitive.
+            PaintOperation::Quads(run) => translated.insert_quads_expanded(run, delta),
         }
     }
     translated.finish();

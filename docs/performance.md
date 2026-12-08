@@ -304,6 +304,26 @@ count add nothing, and the reduction itself allocates nothing over 240 frames
 (`scope_and_spectrum_reductions_allocate_nothing_per_frame`). Upstream redraws the whole window,
 including the grid and its labels, every frame.
 
+### Quad batches: 10,000 overlapping quads
+
+A piano roll of 10,020 overlapping quads (grid lines, 9,000 notes each overlapping the next two,
+800 velocity stems), painted one by one with `paint_quad` or as one `RetainedQuads` batch (#277;
+`bench/src/quad_batch.rs`). Each step changes the roll and draws the frame, headless (no GPU
+submit). Every changing step rebuilds the batch from scratch.
+
+| Step | Instructions, one by one | Batched | Wall ms, one by one | Batched |
+|---|---:|---:|---:|---:|
+| Click (recolour one note) | 14.5M | 5.9M | 1.90 | 0.59 |
+| Zoom (rescale every quad) | 38.1M | 5.8M | 3.74 | 0.67 |
+| Marquee (selection grows or shrinks) | 14.4M | 5.8M | 2.64 | 0.73 |
+| Unchanged redraw | 14.5M | 0.8M | 2.59 | 0.15 |
+
+Instructions: Callgrind, `quads_*` in `bench/benches/instructions.rs`, 2026-12-08. Wall: release
+`guiraffe-bench run --suite quads-10k-*`, median of 10 samples of 20 steps, 2026-12-08, on a shared,
+not idle machine. The batch is one scene entry where one by one makes 10,020, and both allocate 8
+times a frame, GPUI's own (`bench/tests/quad_batch.rs`). The zoom costs most one by one because
+quads that overlap more reach higher draw orders, which the bounds tree and the sort pay for.
+
 ## Store vs plain label-edit A/B
 
 One unattended command measures what the Store costs on a label edit:

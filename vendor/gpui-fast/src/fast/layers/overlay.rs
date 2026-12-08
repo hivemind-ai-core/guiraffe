@@ -74,6 +74,14 @@ pub(crate) fn split(
     if !painted_path {
         return None;
     }
+    // Layer content has its quad batches expanded (see
+    // `crate::fast::quad_batch::expand_runs`) before it is split.
+    debug_assert!(
+        !operations
+            .iter()
+            .any(|operation| matches!(operation, PaintOperation::Quads(_))),
+        "quad batches expanded before a split"
+    );
     // A lifted primitive cannot carry scope markers. Keep scoped paths in
     // their recorded scene and use the retained paint replay path instead.
     if operations
@@ -120,6 +128,7 @@ pub(crate) fn split(
             PaintOperation::StartLayer(bounds) => PaintOperation::StartLayer(*bounds),
             PaintOperation::EndLayer => PaintOperation::EndLayer,
             PaintOperation::FastRoundedClip(clip) => PaintOperation::FastRoundedClip(*clip),
+            PaintOperation::Quads(run) => PaintOperation::Quads(run.clone()),
         })
         .collect();
     Some((tiles, overlay))
@@ -140,6 +149,7 @@ pub(crate) fn lift(content: Scene) -> (Scene, Rc<[Primitive]>) {
             PaintOperation::FastRoundedClip(clip) => {
                 crate::fast::rounded_clip::record(&mut rest, clip)
             }
+            PaintOperation::Quads(run) => rest.insert_quads(run),
         }
     }
     rest.finish();

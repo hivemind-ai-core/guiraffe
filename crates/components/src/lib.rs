@@ -39,6 +39,7 @@ pub mod misc;
 pub mod overflow;
 pub mod paper;
 pub mod progress_rail;
+pub mod retained_quads;
 pub mod ring;
 pub mod segmented;
 pub mod speed_dial;
@@ -87,6 +88,7 @@ pub use progress_rail::{
     ActiveLook, ProgressRail, ProgressRailStyle, RailBullet, RailItem, RailState,
     connector_complete, rail_state,
 };
+pub use retained_quads::RetainedQuads;
 pub use ring::{RingProgress, arc_spans};
 pub use segmented::{
     SegmentId, SegmentTarget, SegmentedAction, SegmentedActivation, SegmentedChange,

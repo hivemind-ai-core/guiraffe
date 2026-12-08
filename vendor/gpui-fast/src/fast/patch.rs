@@ -480,6 +480,7 @@ fn patchable(operation: &PaintOperation) -> bool {
         // primitives in it share.
         PaintOperation::StartLayer(_) | PaintOperation::EndLayer => true,
         PaintOperation::FastRoundedClip(_) => false,
+        PaintOperation::Quads(_) => true,
     }
 }
 
@@ -733,6 +734,18 @@ fn same_primitives(window: &mut Window, old: &OldGap) -> bool {
             }
             (PaintOperation::StartLayer(new), PaintOperation::StartLayer(old)) => (*new, *old),
             (PaintOperation::EndLayer, PaintOperation::EndLayer) => continue,
+            // A batch of as many quads under the same clip takes the old
+            // one's places and draw order.
+            (PaintOperation::Quads(new), PaintOperation::Quads(old)) => {
+                if new.quads.len() != old.quads.len()
+                    || new.mask != old.mask
+                    || new.bounds.is_empty()
+                {
+                    fits = false;
+                    break;
+                }
+                (new.bounds, old.bounds)
+            }
             _ => {
                 fits = false;
                 break;
@@ -772,6 +785,22 @@ fn commit(window: &mut Window, gap: usize, old: &OldGap, entity_updates: u64, cx
     }
     for (offset, operation) in new.scene.paint_operations.drain(..).enumerate() {
         let at = scene_start + offset;
+        if let PaintOperation::Quads(mut run) = operation {
+            if let PaintOperation::Quads(old_run) = &frame.scene.paint_operations[at] {
+                run.order = old_run.order;
+                let start = slots[offset] as usize;
+                if let Some(places) = frame.scene.quads.get_mut(start..start + run.quads.len()) {
+                    for (place, quad) in places.iter_mut().zip(run.quads.iter()) {
+                        *place = crate::Quad {
+                            order: run.order,
+                            ..*quad
+                        };
+                    }
+                }
+            }
+            frame.scene.paint_operations[at] = PaintOperation::Quads(run);
+            continue;
+        }
         // A layer keeps its draw order where it moved: see `same_primitives`.
         let PaintOperation::Primitive(mut primitive) = operation else {
             frame.scene.paint_operations[at] = operation;

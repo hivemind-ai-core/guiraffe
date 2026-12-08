@@ -45,6 +45,55 @@ macro_rules! define_instruction {
             guiraffe_bench::suites::chart_scatter_hundred_thousand();
         }
     };
+    // The piano roll's quads (#277), warmed as the data UI is.
+    (quads_click_one_by_one) => {
+        #[library_benchmark(setup = guiraffe_bench::suites::prepare_quads)]
+        fn quads_click_one_by_one(_: ()) {
+            guiraffe_bench::suites::quads_click_one_by_one();
+        }
+    };
+    (quads_click_batched) => {
+        #[library_benchmark(setup = guiraffe_bench::suites::prepare_quads)]
+        fn quads_click_batched(_: ()) {
+            guiraffe_bench::suites::quads_click_batched();
+        }
+    };
+    (quads_zoom_one_by_one) => {
+        #[library_benchmark(setup = guiraffe_bench::suites::prepare_quads)]
+        fn quads_zoom_one_by_one(_: ()) {
+            guiraffe_bench::suites::quads_zoom_one_by_one();
+        }
+    };
+    (quads_zoom_batched) => {
+        #[library_benchmark(setup = guiraffe_bench::suites::prepare_quads)]
+        fn quads_zoom_batched(_: ()) {
+            guiraffe_bench::suites::quads_zoom_batched();
+        }
+    };
+    (quads_marquee_one_by_one) => {
+        #[library_benchmark(setup = guiraffe_bench::suites::prepare_quads)]
+        fn quads_marquee_one_by_one(_: ()) {
+            guiraffe_bench::suites::quads_marquee_one_by_one();
+        }
+    };
+    (quads_marquee_batched) => {
+        #[library_benchmark(setup = guiraffe_bench::suites::prepare_quads)]
+        fn quads_marquee_batched(_: ()) {
+            guiraffe_bench::suites::quads_marquee_batched();
+        }
+    };
+    (quads_steady_one_by_one) => {
+        #[library_benchmark(setup = guiraffe_bench::suites::prepare_quads)]
+        fn quads_steady_one_by_one(_: ()) {
+            guiraffe_bench::suites::quads_steady_one_by_one();
+        }
+    };
+    (quads_steady_batched) => {
+        #[library_benchmark(setup = guiraffe_bench::suites::prepare_quads)]
+        fn quads_steady_batched(_: ()) {
+            guiraffe_bench::suites::quads_steady_batched();
+        }
+    };
     ($function:ident) => {
         #[library_benchmark]
         fn $function() {

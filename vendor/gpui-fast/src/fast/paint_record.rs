@@ -35,6 +35,9 @@ pub struct PaintRecord {
     /// sets used in turn: the set two frames old is no longer in any scene,
     /// so its vertices are moved in place rather than copied.
     moved_paths: [Vec<Path<ScaledPixels>>; 2],
+    /// The record's quad batches as last moved, used in turn as the paths
+    /// are: a buffer two frames old is refilled in place.
+    moved_quads: [Vec<std::sync::Arc<Vec<crate::Quad>>>; 2],
     turn: usize,
 }
 
@@ -101,6 +104,7 @@ pub(crate) fn copy(operation: &PaintOperation) -> PaintOperation {
         PaintOperation::StartLayer(bounds) => PaintOperation::StartLayer(*bounds),
         PaintOperation::EndLayer => PaintOperation::EndLayer,
         PaintOperation::FastRoundedClip(clip) => PaintOperation::FastRoundedClip(*clip),
+        PaintOperation::Quads(run) => PaintOperation::Quads(run.clone()),
     }
 }
 
@@ -111,6 +115,7 @@ impl Clone for PaintRecord {
             stamp: self.stamp,
             region: self.region,
             moved_paths: Default::default(),
+            moved_quads: Default::default(),
             turn: 0,
         }
     }
@@ -144,6 +149,7 @@ fn insert(scene: &mut Scene, operation: &PaintOperation) {
         PaintOperation::StartLayer(bounds) => scene.push_layer(*bounds),
         PaintOperation::EndLayer => scene.pop_layer(),
         PaintOperation::FastRoundedClip(clip) => crate::fast::rounded_clip::record(scene, *clip),
+        PaintOperation::Quads(run) => scene.insert_quads(run.clone()),
     }
 }
 
@@ -229,9 +235,12 @@ impl Window {
         let PaintRecord {
             operations,
             moved_paths,
+            moved_quads,
             ..
         } = record;
         let moved = &mut moved_paths[turn];
+        let moved_quads = &mut moved_quads[turn];
+        let mut batches = 0;
         let scene = &mut self.next_frame.scene;
         let mut paths = 0;
         for operation in operations.iter() {
@@ -269,9 +278,19 @@ impl Window {
                 }
                 PaintOperation::EndLayer => scene.pop_layer(),
                 PaintOperation::FastRoundedClip(_) => {}
+                PaintOperation::Quads(run) => {
+                    if moved_quads.len() <= batches {
+                        moved_quads.push(Default::default());
+                    }
+                    if let Some(buffer) = moved_quads.get_mut(batches) {
+                        batches += 1;
+                        scene.insert_quads(run.moved_into(buffer, delta, &mask));
+                    }
+                }
             }
         }
         moved.truncate(paths);
+        moved_quads.truncate(batches);
         true
     }
 
@@ -300,6 +319,7 @@ impl Window {
                         scene.insert_primitive(primitive);
                     }
                     PaintOperation::StartLayer(bounds) => scene.push_layer(bounds.intersect(&mask)),
+                    PaintOperation::Quads(run) => scene.insert_quads(run.clipped(&mask)),
                     other => insert(scene, other),
                 }
             }
