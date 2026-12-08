@@ -202,18 +202,74 @@ pub fn resolve(ctx: &ResolveCtx, color: ColorName, variant: Variant) -> VariantC
         cells: [[Option<VariantColors>; VARIANTS]; COLORS],
     }
     // One table per theme context in use at once: the app's, and one per scoped palette
-    // (instrument faceplates, #268). The last hit is checked first; a miss replaces the
-    // least recently used table, so up to SLOTS contexts never thrash.
-    const SLOTS: usize = 32;
+    // (instrument faceplates, #268). The tables live in the thread-local itself (a `const`
+    // initialiser, no allocation and no destructor), so a cold call costs what a lookup does.
+    // The last table used is checked first and a hit does no bookkeeping; when the table in
+    // use changes it is stamped, and a miss with every slot taken replaces the table stamped
+    // longest ago, so up to SLOTS contexts at once never thrash.
+    const SLOTS: usize = 16;
     struct Cache {
-        tables: Vec<Option<Table>>,
+        tables: [Option<Table>; SLOTS],
         used: [u64; SLOTS],
         clock: u64,
         last: usize,
     }
+    impl Cache {
+        fn get(&self, i: usize) -> Option<&Table> {
+            self.tables.get(i).and_then(Option::as_ref)
+        }
+        fn get_mut(&mut self, i: usize) -> Option<&mut Table> {
+            self.tables.get_mut(i).and_then(Option::as_mut)
+        }
+        /// Makes the table for `key` the one in use, placing a new one if none has it.
+        #[cold]
+        fn switch(&mut self, key: Key) -> usize {
+            // One pass finds the key or the first free slot.
+            let mut free = None;
+            let mut found = None;
+            for (i, t) in self.tables.iter().enumerate() {
+                match t {
+                    Some(t) if t.key == key => {
+                        found = Some(i);
+                        break;
+                    }
+                    None if free.is_none() => free = Some(i),
+                    _ => {}
+                }
+            }
+            let slot = match (found, free) {
+                (Some(i), _) => i,
+                (None, free) => {
+                    let i = free.unwrap_or_else(|| {
+                        (0..SLOTS)
+                            .min_by_key(|i| self.used.get(*i).copied().unwrap_or(0))
+                            .unwrap_or(0)
+                    });
+                    if let Some(t) = self.tables.get_mut(i) {
+                        *t = Some(Table {
+                            key,
+                            cells: [[None; VARIANTS]; COLORS],
+                        });
+                    }
+                    i
+                }
+            };
+            self.clock += 1;
+            if let Some(used) = self.used.get_mut(slot) {
+                *used = self.clock;
+            }
+            self.last = slot;
+            slot
+        }
+    }
     thread_local! {
         static CACHE: RefCell<Cache> = const {
-            RefCell::new(Cache { tables: Vec::new(), used: [0; SLOTS], clock: 0, last: 0 })
+            RefCell::new(Cache {
+                tables: [const { None }; SLOTS],
+                used: [0; SLOTS],
+                clock: 0,
+                last: 0,
+            })
         };
     }
     let key = (
@@ -232,35 +288,13 @@ pub fn resolve(ctx: &ResolveCtx, color: ColorName, variant: Variant) -> VariantC
     CACHE.with(|c| {
         let mut c = c.borrow_mut();
         let c = &mut *c;
-        if c.tables.is_empty() {
-            // Once per thread: the tables are boxed in place, never reallocated.
-            c.tables.resize_with(SLOTS, || None);
-        }
-        let hit = |i: usize, tables: &[Option<Table>]| {
-            tables
-                .get(i)
-                .is_some_and(|t| t.as_ref().is_some_and(|t| t.key == key))
+        // Fast path: the table used last (one context at a time is the common case).
+        let last = c.last;
+        let slot = match c.get(last) {
+            Some(t) if t.key == key => last,
+            _ => c.switch(key),
         };
-        let slot = if hit(c.last, &c.tables) {
-            c.last
-        } else if let Some(i) = (0..SLOTS).find(|i| hit(*i, &c.tables)) {
-            i
-        } else {
-            let i = (0..SLOTS).min_by_key(|i| c.used[*i]).unwrap_or(0);
-            if let Some(t) = c.tables.get_mut(i) {
-                *t = Some(Table {
-                    key,
-                    cells: [[None; VARIANTS]; COLORS],
-                });
-            }
-            i
-        };
-        c.clock += 1;
-        if let Some(used) = c.used.get_mut(slot) {
-            *used = c.clock;
-        }
-        c.last = slot;
-        match c.tables.get_mut(slot).and_then(Option::as_mut) {
+        match c.get_mut(slot) {
             Some(t) => {
                 *t.cells[ci][vi].get_or_insert_with(|| resolve_uncached(ctx, color, variant))
             }
@@ -361,6 +395,31 @@ pub fn resolve_uncached(ctx: &ResolveCtx, color: ColorName, variant: Variant) ->
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_cache_answers_as_uncached_across_more_contexts_than_slots() {
+        // 40 contexts (more than the 16 slots), visited twice, so tables fill the free slots
+        // and then replace the oldest one.
+        let ctxs: Vec<ResolveCtx> = (0..40u32)
+            .map(|i| ResolveCtx {
+                surface: crate::color::Rgb::hex(0x101010 + i),
+                ..ResolveCtx::new(if i % 2 == 0 {
+                    Scheme::Light
+                } else {
+                    Scheme::Dark
+                })
+            })
+            .collect();
+        for _ in 0..2 {
+            for ctx in &ctxs {
+                for color in [ColorName::Blue, ColorName::Red] {
+                    for v in [Variant::Filled, Variant::Light, Variant::Outline] {
+                        assert_eq!(resolve(ctx, color, v), resolve_uncached(ctx, color, v));
+                    }
+                }
+            }
+        }
+    }
+
     use super::*;
 
     const VARIANTS: [Variant; 7] = [
