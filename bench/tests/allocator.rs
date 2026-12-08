@@ -127,6 +127,9 @@ fn warmed_hot_paths_allocate_nothing() -> anyhow::Result<()> {
                 // reuse the cached scene.
                 && !s.name.starts_with("chart-")
                 && !s.name.contains("-frame-")
+                // Whole frames of 10,000 quads (#277): GPUI's frame allocates; held to it in
+                // bench/tests/quad_batch.rs.
+                && !s.name.starts_with("quads-")
         })
     {
         // Immutable code fixtures, like flow fixtures, are initialized during warmup.

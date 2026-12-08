@@ -18,6 +18,11 @@ later frames, so a frame costs what changed, not what is shown.
 `crates/components/tests/cached_canvas.rs` hold the canvas to this: one changed note among
 10,000 repaints one bucket, as among 10.
 
+Items whose sketches hold only rectangles are painted as quad batches: each run of them in a
+bucket is one scene entry, drawn in item order (#277, `items_batched` and `batches_built` in
+the stats). Keep labels in their own items on a layer above (`.layer(1)`) so note bodies batch;
+see [quad batches](quad-batches.md).
+
 ## A piano roll
 
 World units are the roll's own, as f64: beats across, pitch rows down. A `ViewTransform` from

@@ -389,6 +389,32 @@ pub fn data_ui_structural_splice() {
     crate::data_ui::structural_splice();
 }
 
+/// Warm both piano-roll quad fixtures (#277) outside criterion/Callgrind measurement.
+pub fn prepare_quads() {
+    crate::quad_batch::prepare();
+}
+
+macro_rules! quad_workloads {
+    ($(($function:ident, $mode:ident, $step:ident),)*) => {
+        $(
+            /// One step of the 10,000-quad piano roll (#277) and the frame it draws.
+            pub fn $function() {
+                crate::quad_batch::run(crate::quad_batch::Mode::$mode, crate::quad_batch::Step::$step);
+            }
+        )*
+    };
+}
+quad_workloads! {
+    (quads_click_one_by_one, OneByOne, Click),
+    (quads_click_batched, Batched, Click),
+    (quads_zoom_one_by_one, OneByOne, Zoom),
+    (quads_zoom_batched, Batched, Zoom),
+    (quads_marquee_one_by_one, OneByOne, Marquee),
+    (quads_marquee_batched, Batched, Marquee),
+    (quads_steady_one_by_one, OneByOne, Steady),
+    (quads_steady_batched, Batched, Steady),
+}
+
 fn chart_model(
     mark: guiraffe_charts::Mark,
     count: usize,
@@ -796,6 +822,14 @@ macro_rules! with_suites {
             (data_ui_patch, "data-ui-patch"),
             (data_ui_splice, "data-ui-splice"),
             (data_ui_structural_splice, "data-ui-structural-splice"),
+            (quads_click_one_by_one, "quads-10k-click-one-by-one"),
+            (quads_click_batched, "quads-10k-click-batched"),
+            (quads_zoom_one_by_one, "quads-10k-zoom-one-by-one"),
+            (quads_zoom_batched, "quads-10k-zoom-batched"),
+            (quads_marquee_one_by_one, "quads-10k-marquee-one-by-one"),
+            (quads_marquee_batched, "quads-10k-marquee-batched"),
+            (quads_steady_one_by_one, "quads-10k-steady-one-by-one"),
+            (quads_steady_batched, "quads-10k-steady-batched"),
         }
     };
 }
