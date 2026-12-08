@@ -20,6 +20,7 @@ use gpui_kit::{
     prelude::*, px,
 };
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers, Press};
+use guiraffe_core::cursor::CursorExt as _;
 use guiraffe_core::{
     GuiraffeTheme, ModifiersExt, StateKind, Variant, focus_ring,
     protocol::{
@@ -238,12 +239,13 @@ pub enum ZoneTarget {
 }
 
 /// A host-defined grab zone inside a clip: a repeat edge, a fade handle, a gain handle.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ClipZone {
     /// The host's id for the zone's kind.
     pub kind: u32,
-    /// The cursor over the zone.
-    pub cursor: gpui_kit::CursorStyle,
+    /// The cursor over the zone: a `CursorStyle`, a `BuiltinCursor` (such as `Loop`) or the
+    /// host's `CustomCursor`, with `.into()`. Build a custom image once and clone it here.
+    pub cursor: guiraffe_core::cursor::Cursor,
     pub target: ZoneTarget,
 }
 
@@ -281,7 +283,7 @@ pub trait ClipZones: 'static {
 }
 
 /// A host zone's captured gesture: the zone, its clip and the clip's rectangle at the press.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 struct ZoneCapture {
     zone: ClipZone,
     clip: ClipRef,
@@ -1050,7 +1052,7 @@ impl TracksView {
 
     /// The host zone under the pointer, as of the last move.
     pub fn hovered_zone(&self) -> Option<(ClipRef, ClipZone)> {
-        self.hover_zone
+        self.hover_zone.clone()
     }
 
     /// The host zone `position` (window space) is over: the zones, the zone and the pointer.
@@ -1996,11 +1998,12 @@ impl TracksView {
                 .map(|(_, zone, at)| (at.clip, zone));
             // Only a change of zone (its clip, kind or cursor) repaints; moves within one
             // zone cost nothing.
+            let over_zone = zone.is_some();
             if zone != self.hover_zone {
                 self.hover_zone = zone;
                 cx.notify();
             }
-            if zone.is_some() {
+            if over_zone {
                 return;
             }
         }
@@ -2387,20 +2390,22 @@ impl TracksView {
     }
 
     /// The body's cursor: the row resize, a refused drop, or the grab under the pointer.
-    fn cursor(&self) -> gpui_kit::CursorStyle {
+    fn cursor(&self) -> guiraffe_core::cursor::Cursor {
+        use guiraffe_core::cursor::Cursor;
         match self.drag {
-            Some(Drag::Resize { .. }) => gpui_kit::CursorStyle::ResizeUpDown,
-            _ if self.hover_resize => gpui_kit::CursorStyle::ResizeUpDown,
+            Some(Drag::Resize { .. }) => gpui_kit::CursorStyle::ResizeUpDown.into(),
+            _ if self.hover_resize => gpui_kit::CursorStyle::ResizeUpDown.into(),
             Some(Drag::Clip { .. }) if self.refused.is_some() => {
-                gpui_kit::CursorStyle::OperationNotAllowed
+                gpui_kit::CursorStyle::OperationNotAllowed.into()
             }
-            Some(Drag::Clip { grab, .. }) => crate::edit::cursor_for(Some(grab)),
+            Some(Drag::Clip { grab, .. }) => crate::edit::cursor_for(Some(grab)).into(),
             None if self.zone_capture.is_some() => self
                 .zone_capture
-                .map_or(gpui_kit::CursorStyle::Arrow, |c| c.zone.cursor),
-            None => match self.hover_zone {
-                Some((_, zone)) => zone.cursor,
-                None => crate::edit::cursor_for(self.hover),
+                .as_ref()
+                .map_or(Cursor::default(), |c| c.zone.cursor.clone()),
+            None => match &self.hover_zone {
+                Some((_, zone)) => zone.cursor.clone(),
+                None => crate::edit::cursor_for(self.hover).into(),
             },
         }
     }
@@ -2724,6 +2729,7 @@ impl TracksView {
         let captured = {
             let this = entity.read(cx);
             this.zone_capture
+                .clone()
                 .zip(this.zones.clone())
                 .map(|(capture, zones)| {
                     let at = step
@@ -2826,7 +2832,7 @@ impl TracksView {
             entity.update(cx, |this, cx| {
                 this.cancel_drag();
                 this.zone_capture = Some(ZoneCapture {
-                    zone: *zone,
+                    zone: zone.clone(),
                     clip: at.clip,
                     row: at.row,
                     bounds: at.bounds,
@@ -3295,7 +3301,7 @@ impl Render for TracksView {
                             .id("tracks-body")
                             .test_support()
                             .debug_selector(|| "tracks-body".into())
-                            .cursor(cursor)
+                            .with_cursor(&cursor)
                             .relative()
                             .flex_1()
                             .overflow_hidden()
@@ -3836,7 +3842,7 @@ mod tests {
             v.set_drop_filter(Some(filter), cx);
             let x = |v: &TracksView, t: f64| v.axis().x(t);
             assert!(v.press(0, x(v, 2.0), cx));
-            assert_eq!(v.cursor(), gpui_kit::CursorStyle::OpenHand);
+            assert_eq!(v.cursor().style(), gpui_kit::CursorStyle::OpenHand);
             // Over track B (rows are 40 px): the filter refuses moves there.
             assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, false)), cx));
             let refused = ClipDrop {
@@ -3847,13 +3853,16 @@ mod tests {
             };
             assert_eq!(v.refused_drop(), Some(refused));
             assert_eq!(v.transfer_preview(), None, "no preview on a refused track");
-            assert_eq!(v.cursor(), gpui_kit::CursorStyle::OperationNotAllowed);
+            assert_eq!(
+                v.cursor().style(),
+                gpui_kit::CursorStyle::OperationNotAllowed
+            );
             assert!(!v.drag_preview_at(x(v, 3.0), 61.0, Some((61.0, false)), cx));
             // Back on its own track the move previews again and is not filtered.
             let calls = seen.borrow().len();
             assert!(v.drag_preview_at(x(v, 3.0), 20.0, Some((20.0, false)), cx));
             assert_eq!((v.refused_drop(), seen.borrow().len()), (None, calls));
-            assert_eq!(v.cursor(), gpui_kit::CursorStyle::OpenHand);
+            assert_eq!(v.cursor().style(), gpui_kit::CursorStyle::OpenHand);
             // A copy is allowed: the preview follows the pointer to B live.
             assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, true)), cx));
             let preview = v
@@ -3864,7 +3873,7 @@ mod tests {
             assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, false)), cx));
             v.release(cx);
             assert_eq!(v.refused_drop(), None);
-            assert_eq!(v.cursor(), gpui_kit::CursorStyle::Arrow);
+            assert_eq!(v.cursor().style(), gpui_kit::CursorStyle::Arrow);
             assert_eq!(v.tracks(cx)[0].track.clips().len(), 2);
             assert!(v.tracks(cx)[1].track.clips().is_empty());
         });

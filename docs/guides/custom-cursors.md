@@ -20,6 +20,12 @@ div().cursor(CursorStyle::Crosshair).when_some(PENCIL.as_ref(), |d, c| d.custom_
 window.set_custom_cursor(&cursor, &hitbox);
 ```
 
+- **Host zones.** APIs where the host picks a cursor take `guiraffe_core::cursor::Cursor`, an
+  enum of a `CursorStyle`, a `BuiltinCursor` or a `CustomCursor` (all convert with `.into()`).
+  A TracksView `ClipZone`'s `cursor` is one: a clip's right edge can show `BuiltinCursor::Loop`
+  on its upper half and `CursorStyle::ResizeLeftRight` on its lower half. Elements show any
+  `Cursor` with `.with_cursor(&cursor)`. `Canvas::cursor` still returns a plain `CursorStyle`:
+  while a drag is active it sets a window-wide cursor, for which GPUI has no image request yet.
 - **Size and hotspot are logical pixels** (at most 256 a side). The image is rasterized at the
   window's scale factor, so it is crisp on HiDPI displays.
 - **Cached once per image.** An SVG is parsed when the cursor is built and rasterized on first use

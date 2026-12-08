@@ -23,7 +23,9 @@ own code. Every hook costs nothing while unset; set ones are gated for frame all
 
 **Zones.** `ClipZones::zone_at(&ZoneQuery, local)` answers a hit test in clip space (from
 the clip's top-left corner; `ZoneQuery::size` is the painted size) with a `ClipZone { kind,
-cursor, target }`. Keep it a few rectangle compares: it runs on every hover move. Zones beat
+cursor, target }`. Keep it a few rectangle compares: it runs on every hover move. The `cursor` is a
+`guiraffe_core::cursor::Cursor`: a `CursorStyle`, a `BuiltinCursor` such as `Loop`, or your own
+`CustomCursor` (build it once and clone it; a clone is one reference count), all with `.into()`. Zones beat
 the view's move and trim and a content handler; a row's bottom resize edge keeps priority.
 `ZoneTarget::Host` sends the gesture to `ClipZones::step` (press, then every later step,
 positions clip-local), with no selection or bus action from the view: edit through your own
@@ -42,7 +44,7 @@ impl ClipZones for Fades {
             else if p.x < corner { FADE_IN }
             else if p.x > clip.size.width - corner { FADE_OUT }
             else { GAIN };
-        Some(ClipZone { kind, cursor: CursorStyle::ResizeUpDown, target: ZoneTarget::Host })
+        Some(ClipZone { kind, cursor: CursorStyle::ResizeUpDown.into(), target: ZoneTarget::Host })
     }
     fn step(&self, zone: &ClipZone, at: &ClipPointer, step: &GestureStep<()>, _: &mut Window, cx: &mut App) {
         // Begin: begin_undo_group; Update: write the fade length from at.time; End: end group.

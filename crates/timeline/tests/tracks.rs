@@ -2147,13 +2147,13 @@ impl guiraffe_timeline::ClipZones for GainAndRepeat {
         if local.y < px(6.0) {
             Some(ClipZone {
                 kind: 1,
-                cursor: gpui_kit::CursorStyle::ResizeUpDown,
+                cursor: gpui_kit::CursorStyle::ResizeUpDown.into(),
                 target: ZoneTarget::Host,
             })
         } else if local.x > clip.size.width - px(20.0) {
             Some(ClipZone {
                 kind: 2,
-                cursor: gpui_kit::CursorStyle::ResizeLeftRight,
+                cursor: gpui_kit::CursorStyle::ResizeLeftRight.into(),
                 target: ZoneTarget::Trim(Edge::End),
             })
         } else {
@@ -2228,6 +2228,88 @@ fn host_zones_take_presses_before_move_and_trim(cx: &mut TestAppContext) {
     m.drag(start, to);
     let c = m.model().row(0).map(|r| r.track.clips()[0]);
     assert!(c.is_some_and(|c| (c.start - 1.4).abs() < 0.05), "{c:?}");
+}
+
+/// Logic-style right edge (#278): its upper half sets the repeat (the Loop image), its lower half
+/// trims (a standard cursor).
+struct RepeatOverTrim;
+impl guiraffe_timeline::ClipZones for RepeatOverTrim {
+    fn zone_at(
+        &self,
+        clip: &guiraffe_timeline::ZoneQuery<'_>,
+        local: Point<Pixels>,
+    ) -> Option<guiraffe_timeline::ClipZone> {
+        use guiraffe_core::cursor::BuiltinCursor;
+        use guiraffe_timeline::{ClipZone, ZoneTarget};
+        if local.x <= clip.size.width - px(20.0) {
+            return None;
+        }
+        Some(if local.y < clip.size.height / 2.0 {
+            ClipZone {
+                kind: 1,
+                cursor: BuiltinCursor::Loop.into(),
+                target: ZoneTarget::Host,
+            }
+        } else {
+            ClipZone {
+                kind: 2,
+                cursor: gpui_kit::CursorStyle::ResizeLeftRight.into(),
+                target: ZoneTarget::Trim(Edge::End),
+            }
+        })
+    }
+    fn step(
+        &self,
+        _: &guiraffe_timeline::ClipZone,
+        _: &ClipPointer,
+        _: &GestureStep<()>,
+        _: &mut Window,
+        _: &mut App,
+    ) {
+    }
+}
+
+/// Hovers the upper and lower halves of the clip's right edge and returns the cursor shown
+/// over each, as (style, image id).
+fn edge_cursors(
+    cx: &mut TestAppContext,
+    images: bool,
+) -> [(gpui_kit::CursorStyle, Option<gpui_kit::CustomCursorId>); 2] {
+    cx.set_custom_cursors_supported(images);
+    let mut m = mount(cx, 4, true);
+    let zones: Rc<dyn guiraffe_timeline::ClipZones> = Rc::new(RepeatOverTrim);
+    m.vcx
+        .update(|_, cx| m.view.update(cx, |v, cx| v.set_clip_zones(Some(zones), cx)));
+    m.vcx.simulate_hover_status_change(true);
+    m.vcx.run_until_parked();
+    // The clip spans 1..3 in a 40 px row with a 4 px inset: 10 px before its end, near its top
+    // and near its bottom.
+    [m.at(2.9, 8.0), m.at(2.9, 32.0)].map(|at| {
+        m.vcx.simulate_mouse_move(at, None, Default::default());
+        m.vcx.run_until_parked();
+        m.vcx.active_cursor()
+    })
+}
+
+#[gpui_kit::test]
+fn zones_on_one_edge_show_the_loop_image_above_and_a_trim_cursor_below(cx: &mut TestAppContext) {
+    use guiraffe_core::cursor::BuiltinCursor;
+    let loop_id = BuiltinCursor::Loop.cursor().map(|c| c.id());
+    assert!(loop_id.is_some());
+    let [upper, lower] = edge_cursors(cx, true);
+    assert_eq!(upper.1, loop_id, "the upper half shows the Loop image");
+    assert_eq!(
+        lower,
+        (gpui_kit::CursorStyle::ResizeLeftRight, None),
+        "the lower half shows the standard trim cursor"
+    );
+}
+
+#[gpui_kit::test]
+fn without_image_support_the_loop_zone_shows_its_fallback(cx: &mut TestAppContext) {
+    let [upper, lower] = edge_cursors(cx, false);
+    assert_eq!(upper, (gpui_kit::CursorStyle::ResizeLeftRight, None));
+    assert_eq!(lower, (gpui_kit::CursorStyle::ResizeLeftRight, None));
 }
 
 struct Lanes(Rc<RefCell<Vec<(usize, f32)>>>);

@@ -66,8 +66,84 @@ impl BuiltinCursor {
     }
 }
 
-/// Shows a [`BuiltinCursor`] on an element.
+/// Any cursor an element can show: a standard style, a built-in image, or the host's own image.
+///
+/// What host APIs take where a cursor is configurable (`guiraffe_timeline::ClipZone::cursor`),
+/// so a host can ask for any of the three. A `CursorStyle`, `BuiltinCursor` or `CustomCursor`
+/// converts with `.into()`. Cheap to clone (a custom image is one `Arc`); equal when the style,
+/// built-in or image id is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Cursor {
+    /// A standard system cursor.
+    Style(CursorStyle),
+    /// One of GUIraffe's images.
+    Builtin(BuiltinCursor),
+    /// The host's image, built once and cloned.
+    Custom(CustomCursor),
+}
+
+impl Default for Cursor {
+    fn default() -> Self {
+        Self::Style(CursorStyle::Arrow)
+    }
+}
+
+impl From<CursorStyle> for Cursor {
+    fn from(style: CursorStyle) -> Self {
+        Self::Style(style)
+    }
+}
+
+impl From<BuiltinCursor> for Cursor {
+    fn from(cursor: BuiltinCursor) -> Self {
+        Self::Builtin(cursor)
+    }
+}
+
+impl From<CustomCursor> for Cursor {
+    fn from(cursor: CustomCursor) -> Self {
+        Self::Custom(cursor)
+    }
+}
+
+impl From<&CustomCursor> for Cursor {
+    fn from(cursor: &CustomCursor) -> Self {
+        Self::Custom(cursor.clone())
+    }
+}
+
+impl Cursor {
+    /// The standard style shown where images are not: the style itself, or an image's fallback.
+    pub fn style(&self) -> CursorStyle {
+        match self {
+            Self::Style(style) => *style,
+            Self::Builtin(cursor) => cursor.fallback(),
+            Self::Custom(cursor) => cursor.fallback(),
+        }
+    }
+
+    /// The image, if any (`None` for a style, or a built-in whose artwork failed to parse).
+    pub fn image(&self) -> Option<&CustomCursor> {
+        match self {
+            Self::Style(_) => None,
+            Self::Builtin(cursor) => cursor.cursor(),
+            Self::Custom(cursor) => Some(cursor),
+        }
+    }
+}
+
+/// Shows a [`BuiltinCursor`] or any [`Cursor`] on an element.
 pub trait CursorExt: InteractiveElement + Styled + Sized {
+    /// Show `cursor` while the element is hovered: its image where the platform can, else its
+    /// standard style. Clones the image handle (no image is built or rasterized here).
+    fn with_cursor(self, cursor: &Cursor) -> Self {
+        let this = self.cursor(cursor.style());
+        match cursor.image() {
+            Some(image) => this.custom_cursor(image),
+            None => this,
+        }
+    }
+
     /// Show `cursor` while the element is hovered (its fallback style where the platform cannot
     /// show images).
     fn builtin_cursor(self, cursor: BuiltinCursor) -> Self {

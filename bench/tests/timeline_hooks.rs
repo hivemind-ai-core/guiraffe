@@ -185,7 +185,7 @@ impl guiraffe_timeline::ClipZones for Handles {
         };
         Some(ClipZone {
             kind,
-            cursor: gpui_kit::CursorStyle::ResizeUpDown,
+            cursor: gpui_kit::CursorStyle::ResizeUpDown.into(),
             target: ZoneTarget::Host,
         })
     }
