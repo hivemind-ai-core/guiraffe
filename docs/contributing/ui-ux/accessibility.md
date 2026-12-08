@@ -16,7 +16,10 @@ return focus where it was when they opened, in the same dispatch as the Escape o
 trigger when the keyboard opened them (WAI-ARIA menu button), or what had focus before a pointer
 press (a press does not focus a Button, so no focus ring appears after a mouse pick). An item
 action that moves focus keeps it; a click outside leaves focus with what the click focused; if
-nothing had focus, or the trigger is no longer drawn, the window keeps none. Tested in
+nothing had focus, the window keeps none. If the pick removes the trigger, a Button's own focus
+handle goes with it and the window keeps none; a handle the app owns (`track_focus`) keeps focus
+while undrawn, as GPUI does for any owned handle (focus-lost listeners run), so the app decides
+where it goes. Tested in
 `crates/components/tests/menu_focus_return.rs`.
 
 Run the task keyboard-only from startup through completion and recovery. Verify at least one screen-reader journey per supported platform when making support claims. Record platform, version, backend, input, theme and steps. Snapshots can catch visual regression. Interaction tests can establish focus order and event handling. Native assistive-technology testing establishes what users can actually perceive and operate.

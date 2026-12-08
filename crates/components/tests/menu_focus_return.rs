@@ -20,9 +20,10 @@ struct Toolbar {
 }
 
 impl Render for Toolbar {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let log = self.log.clone();
         let other = self.other.clone();
+        let toolbar = cx.weak_entity();
         let trigger = Button::new("tool")
             .label("Tool")
             .w(px(100.))
@@ -32,6 +33,8 @@ impl Render for Toolbar {
                 let pick = log.clone();
                 let focus_elsewhere = log.clone();
                 let other = other.clone();
+                let removed = log.clone();
+                let toolbar = toolbar.clone();
                 menu.min_w(px(160.))
                     .item(
                         PopupMenuItem::new("Pencil")
@@ -40,6 +43,14 @@ impl Render for Toolbar {
                     .item(PopupMenuItem::new("Rename").on_click(move |_, window, cx| {
                         focus_elsewhere.borrow_mut().push("Rename");
                         other.focus(window, cx);
+                    }))
+                    // Removes the trigger while its menu is open and handling the pick.
+                    .item(PopupMenuItem::new("Remove").on_click(move |_, _, cx| {
+                        removed.borrow_mut().push("Remove");
+                        _ = toolbar.update(cx, |toolbar, cx| {
+                            toolbar.show_trigger = false;
+                            cx.notify();
+                        });
                     }))
             });
         div()
@@ -120,10 +131,6 @@ impl Mounted<'_> {
     fn focused(&mut self, handle: &FocusHandle) -> bool {
         let handle = handle.clone();
         self.vcx.update(|window, _| handle.is_focused(window))
-    }
-
-    fn nothing_focused(&mut self) -> bool {
-        self.vcx.update(|window, cx| window.focused(cx).is_none())
     }
 
     /// Focuses the trigger and opens its menu from the keyboard.
@@ -246,24 +253,113 @@ fn a_click_on_nothing_focusable_returns_focus_to_the_trigger(cx: &mut TestAppCon
     );
 }
 
+/// The open menu removes its own trigger (its "Remove" item), so the menu demonstrably handles
+/// the keys. The trigger's handle is the app's (`track_focus`): GPUI keeps focus on a handle its
+/// owner still holds even while nothing draws it (the window's focus path is empty and its
+/// focus-lost listeners run), so focus is the app's to move, and returns if it draws the
+/// trigger again.
 #[gpui_kit::test]
-fn a_trigger_that_is_gone_leaves_focus_with_the_window(cx: &mut TestAppContext) {
+fn a_removed_trigger_with_an_app_handle_leaves_focus_to_the_app(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_by_keyboard();
+    m.vcx.simulate_keystrokes("down down down");
+    m.vcx.run_until_parked();
+    assert!(
+        m.menu_open(),
+        "the menu is open and focused before the pick"
+    );
+    m.vcx.simulate_keystrokes("enter");
+    m.vcx.run_until_parked();
+    assert_eq!(*m.log.borrow(), vec!["Remove"], "the menu handled the pick");
     let view = m.view.clone();
+    assert!(!m.vcx.update(|_, cx| view.read(cx).show_trigger));
+    m.vcx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        m.focused(&m.trigger.clone()),
+        "focus is the app's undrawn trigger handle, not the closed menu"
+    );
+    m.vcx.simulate_keystrokes("enter");
+    m.vcx.run_until_parked();
+    assert!(!m.menu_open(), "an undrawn trigger opens nothing");
+    // Drawn again, the trigger has focus and works from the keyboard.
     m.vcx.update(|_, cx| {
         view.update(cx, |toolbar, cx| {
-            toolbar.show_trigger = false;
+            toolbar.show_trigger = true;
             cx.notify();
         })
     });
     m.vcx.run_until_parked();
-    m.vcx.simulate_keystrokes("escape");
+    m.vcx.simulate_keystrokes("enter");
     m.vcx.run_until_parked();
+    assert!(m.menu_open(), "the redrawn trigger reopens its menu");
+}
+
+/// A trigger Button with its own focus handle, removed by the pick: the handle goes with the
+/// Button, so the window is left with no focus at all rather than a dead trigger or menu.
+struct Removable {
+    show: bool,
+}
+
+impl Render for Removable {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let this = cx.weak_entity();
+        div().size_full().when_trigger(
+            self.show,
+            Button::new("tool")
+                .label("Tool")
+                .dropdown_menu(move |menu, _, _| {
+                    let this = this.clone();
+                    menu.item(PopupMenuItem::new("Pencil")).item(
+                        PopupMenuItem::new("Remove").on_click(move |_, _, cx| {
+                            _ = this.update(cx, |this, cx| {
+                                this.show = false;
+                                cx.notify();
+                            });
+                        }),
+                    )
+                }),
+        )
+    }
+}
+
+#[gpui_kit::test]
+fn a_removed_trigger_with_its_own_handle_leaves_the_window_without_focus(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt;
+    cx.update(|cx| {
+        gpui_kit::component::init(cx);
+        guiraffe_components::init(cx);
+    });
+    let (view, vcx) = cx.add_window_view(|_, _| Removable { show: true });
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        for _ in 0..8 {
+            if window.find("tool").focused() == Some(true) {
+                break;
+            }
+            window.focus_next(cx);
+            window.render_frame(cx);
+        }
+        assert_eq!(window.find("tool").focused(), Some(true));
+        window.press("enter", cx);
+        assert_ne!(
+            window.find("tool").focused(),
+            Some(true),
+            "the menu holds focus"
+        );
+        window.press("down", cx);
+        window.press("down", cx);
+        window.press("enter", cx);
+    });
+    vcx.run_until_parked();
     assert!(
-        m.nothing_focused(),
-        "focus does not stay on a closed menu or a trigger that is no longer drawn"
+        !vcx.update(|_, cx| view.read(cx).show),
+        "the menu handled the pick: the trigger is gone"
     );
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        window.render_frame(cx);
+        assert!(window.focused(cx).is_none(), "the window keeps no focus");
+    });
 }
 
 /// Passage's shape (#1828): a Button with no caller-owned focus handle, reached with Tab, opened
