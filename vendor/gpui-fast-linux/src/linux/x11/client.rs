@@ -231,6 +231,10 @@ pub struct X11ClientState {
     pub(crate) cursor_cache: HashMap<CursorStyle, Option<xproto::Cursor>>,
     pub(crate) invisible_cursor_cache: Option<xproto::Cursor>,
     pub(crate) cursor_hidden_window: Option<xproto::Window>,
+    /// Windows showing a custom cursor image, with the X cursor showing it.
+    pub(crate) custom_cursors: HashMap<xproto::Window, (gpui::CustomCursorId, xproto::Cursor)>,
+    /// X cursors built from custom images, by image and raster width (one per scale).
+    pub(crate) custom_cursor_cache: HashMap<(gpui::CustomCursorId, u32), Option<xproto::Cursor>>,
 
     pointer_device_states: BTreeMap<xinput::DeviceId, PointerDeviceState>,
 
@@ -273,6 +277,7 @@ impl X11ClientStatePtr {
             state.cursor_hidden_window = None;
         }
         state.cursor_styles.remove(&x_window);
+        state.custom_cursors.remove(&x_window);
     }
 
     pub fn update_ime_position(&self, bounds: Bounds<Pixels>) {
@@ -546,6 +551,8 @@ impl X11Connection {
                 cursor_styles: HashMap::default(),
                 cursor_cache: HashMap::default(),
                 cursor_hidden_window: None,
+                custom_cursors: HashMap::default(),
+                custom_cursor_cache: HashMap::default(),
                 invisible_cursor_cache: None,
 
                 pointer_device_states,
@@ -1368,10 +1375,11 @@ impl X11Client {
                         .cursor_styles
                         .get(&window.x_window)
                         .unwrap_or(&CursorStyle::Arrow);
-                    if *current_style != style
+                    if (*current_style != style || state.custom_cursors.contains_key(&window.x_window))
                         && let Some(cursor) = state.get_cursor_icon(style)
                     {
                         state.cursor_styles.insert(window.x_window, style);
+                        state.custom_cursors.remove(&window.x_window);
                         check_reply(
                             || "Failed to set cursor style",
                             state.xcb_connection.change_window_attributes(
@@ -1792,6 +1800,66 @@ impl X11Client {
         Ok(Box::new(window))
     }
 
+    /// Shows `cursor`'s image on the pointer's window through the RENDER extension, returning
+    /// whether it did (an unfocused or blocked window, or a failed upload, falls back).
+    pub(crate) fn set_custom_cursor(&self, cursor: &gpui::CustomCursor, scale_factor: f32) -> bool {
+        let mut state = self.0.borrow_mut();
+        let Some(focused_window) = state.mouse_focused_window else {
+            return false;
+        };
+        if state
+            .windows
+            .get(&focused_window)
+            .is_some_and(|w| w.is_blocked())
+        {
+            return false;
+        }
+        let Some(bitmap) = cursor.bitmap(scale_factor) else {
+            return false;
+        };
+        let key = (cursor.id(), bitmap.width);
+        let x_cursor = match state.custom_cursor_cache.get(&key) {
+            Some(cached) => *cached,
+            None => {
+                let root = state.xcb_connection.setup().roots[state.x_root_index].root;
+                let created = create_argb_cursor(&state.xcb_connection, root, &bitmap)
+                    .context("X11: failed to create a custom cursor")
+                    .log_err();
+                state.custom_cursor_cache.insert(key, created);
+                created
+            }
+        };
+        let Some(x_cursor) = x_cursor else {
+            return false;
+        };
+        if state.custom_cursors.get(&focused_window) == Some(&(cursor.id(), x_cursor)) {
+            return true;
+        }
+        state
+            .custom_cursors
+            .insert(focused_window, (cursor.id(), x_cursor));
+        // What a later style change compares against, and what shows if the image goes.
+        state.cursor_styles.insert(focused_window, cursor.fallback());
+
+        // Don't clobber the invisible cursor; restore reads back from `custom_cursors`.
+        if state.cursor_hidden_window == Some(focused_window) {
+            return true;
+        }
+        check_reply(
+            || "Failed to set custom cursor",
+            state.xcb_connection.change_window_attributes(
+                focused_window,
+                &ChangeWindowAttributesAux {
+                    cursor: Some(x_cursor),
+                    ..Default::default()
+                },
+            ),
+        )
+        .log_err();
+        state.xcb_connection.flush().log_err();
+        true
+    }
+
     pub(crate) fn set_cursor_style(&self, style: CursorStyle) {
         let mut state = self.0.borrow_mut();
         let Some(focused_window) = state.mouse_focused_window else {
@@ -1806,7 +1874,8 @@ impl X11Client {
             .mouse_focused_window
             .and_then(|w| state.windows.get(&w));
 
-        let should_change = *current_style != style
+        let showing_custom = state.custom_cursors.contains_key(&focused_window);
+        let should_change = (*current_style != style || showing_custom)
             && (window.is_none() || window.is_some_and(|w| !w.is_blocked()));
 
         if !should_change {
@@ -1814,6 +1883,7 @@ impl X11Client {
         }
 
         state.cursor_styles.insert(focused_window, style);
+        state.custom_cursors.remove(&focused_window);
 
         // Don't clobber the invisible cursor; restore reads back from `cursor_styles`.
         if state.cursor_hidden_window == Some(focused_window) {
@@ -2231,6 +2301,21 @@ impl X11ClientState {
         let Some(hidden_window) = self.cursor_hidden_window.take() else {
             return;
         };
+        if let Some(&(_, x_cursor)) = self.custom_cursors.get(&hidden_window) {
+            check_reply(
+                || "Failed to restore custom cursor after hide",
+                self.xcb_connection.change_window_attributes(
+                    hidden_window,
+                    &ChangeWindowAttributesAux {
+                        cursor: Some(x_cursor),
+                        ..Default::default()
+                    },
+                ),
+            )
+            .log_err();
+            self.xcb_connection.flush().log_err();
+            return;
+        }
         let style = self
             .cursor_styles
             .get(&hidden_window)
@@ -2630,6 +2715,71 @@ fn make_scroll_wheel_event(
         touch_phase: TouchPhase::default(),
         source: gpui::ScrollSource::Pointer,
     }
+}
+
+/// An ARGB cursor from premultiplied `0xAARRGGBB` words, through the RENDER extension: a
+/// depth-32 pixmap, a picture in the server's standard ARGB32 format, and `CreateCursor`.
+/// The words are sent in client byte order, which matches a local server.
+fn create_argb_cursor(
+    connection: &XCBConnection,
+    root: xproto::Window,
+    bitmap: &gpui::CursorBitmap,
+) -> anyhow::Result<xproto::Cursor> {
+    let formats = render::query_pict_formats(connection)?.reply()?;
+    let format = formats
+        .formats
+        .iter()
+        .find(|f| {
+            f.type_ == render::PictType::DIRECT
+                && f.depth == 32
+                && f.direct.alpha_shift == 24
+                && f.direct.alpha_mask == 0xff
+                && f.direct.red_shift == 16
+                && f.direct.green_shift == 8
+                && f.direct.blue_shift == 0
+        })
+        .map(|f| f.id)
+        .ok_or_else(|| anyhow!("no ARGB32 picture format"))?;
+    let width = u16::try_from(bitmap.width)?;
+    let height = u16::try_from(bitmap.height)?;
+    let (hot_x, hot_y) = (u16::try_from(bitmap.hotspot.0)?, u16::try_from(bitmap.hotspot.1)?);
+
+    let pixmap = connection.generate_id()?;
+    connection.create_pixmap(32, pixmap, root, width, height)?;
+    let gc = connection.generate_id()?;
+    connection.create_gc(gc, pixmap, &xproto::CreateGCAux::default())?;
+    let uploaded = connection
+        .put_image(
+            xproto::ImageFormat::Z_PIXMAP,
+            pixmap,
+            gc,
+            width,
+            height,
+            0,
+            0,
+            0,
+            32,
+            &bitmap.pixels,
+        )
+        .map(|_| ());
+    connection.free_gc(gc)?;
+    let result = uploaded.map_err(anyhow::Error::from).and_then(|()| {
+        let picture = connection.generate_id()?;
+        render::create_picture(
+            connection,
+            picture,
+            pixmap,
+            format,
+            &render::CreatePictureAux::default(),
+        )?;
+        let cursor = connection.generate_id()?;
+        render::create_cursor(connection, cursor, picture, hot_x, hot_y)?;
+        render::free_picture(connection, picture)?;
+        Ok(cursor)
+    });
+    connection.free_pixmap(pixmap)?;
+    xcb_flush(connection);
+    result
 }
 
 fn create_invisible_cursor(

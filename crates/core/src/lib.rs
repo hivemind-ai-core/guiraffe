@@ -14,6 +14,7 @@ pub mod check_state;
 pub mod color;
 pub mod context;
 pub mod control;
+pub mod cursor;
 pub mod fill_paint;
 pub mod focus_policy;
 pub mod menu_section;

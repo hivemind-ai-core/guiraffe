@@ -766,6 +766,8 @@ pub(crate) type AnyMouseListener =
 pub(crate) struct CursorStyleRequest {
     pub(crate) hitbox_id: Option<HitboxId>,
     pub(crate) style: CursorStyle,
+    /// An image to show instead of `style` where the platform can; `style` is its fallback.
+    pub(crate) custom: Option<crate::CustomCursor>,
 }
 
 #[derive(Default, Eq, PartialEq)]
@@ -1200,16 +1202,18 @@ impl Frame {
         }
     }
 
-    pub(crate) fn cursor_style(&self, window: &Window) -> Option<CursorStyle> {
+    /// The request that sets the cursor: the last window-wide one, else the last one whose
+    /// hitbox is hovered.
+    pub(crate) fn cursor_request(&self, window: &Window) -> Option<&CursorStyleRequest> {
         self.cursor_styles
             .iter()
             .rev()
-            .fold_while(None, |style, request| match request.hitbox_id {
-                None => Done(Some(request.style)),
-                Some(hitbox_id) => Continue(style.or_else(|| {
+            .fold_while(None, |found, request| match request.hitbox_id {
+                None => Done(Some(request)),
+                Some(hitbox_id) => Continue(found.or_else(|| {
                     hitbox_id
                         .is_hovered_ignoring_last_input(window)
-                        .then_some(request.style)
+                        .then_some(request)
                 })),
             })
             .into_inner()
@@ -4755,6 +4759,20 @@ impl Window {
         self.next_frame.cursor_styles.push(CursorStyleRequest {
             hitbox_id: Some(hitbox.id),
             style,
+            custom: None,
+        });
+    }
+
+    /// Shows `cursor`'s image while the pointer is over `hitbox`, like
+    /// [`set_cursor_style`](Self::set_cursor_style), falling back to the cursor's
+    /// [`fallback`](crate::CustomCursor::fallback) style where the platform cannot show images.
+    /// This method should only be called during the paint phase of element drawing.
+    pub fn set_custom_cursor(&mut self, cursor: &crate::CustomCursor, hitbox: &Hitbox) {
+        self.invalidator.debug_assert_paint();
+        self.next_frame.cursor_styles.push(CursorStyleRequest {
+            hitbox_id: Some(hitbox.id),
+            style: cursor.fallback(),
+            custom: Some(cursor.clone()),
         });
     }
 
@@ -4767,6 +4785,7 @@ impl Window {
         self.next_frame.cursor_styles.push(CursorStyleRequest {
             hitbox_id: None,
             style,
+            custom: None,
         })
     }
 
@@ -6393,10 +6412,17 @@ impl Window {
         // Set the cursor only if we're the active window.
         if self.is_window_hovered() {
             // A drag can start before the next paint records its cursor in the frame.
-            let style = cx
-                .active_drag_cursor_style()
-                .or_else(|| self.rendered_frame.cursor_style(self))
-                .unwrap_or(CursorStyle::Arrow);
+            if let Some(style) = cx.active_drag_cursor_style() {
+                cx.platform.set_cursor_style(style);
+                return;
+            }
+            let request = self.rendered_frame.cursor_request(self);
+            if let Some(custom) = request.and_then(|request| request.custom.as_ref())
+                && cx.platform.set_custom_cursor(custom, self.scale_factor())
+            {
+                return;
+            }
+            let style = request.map_or(CursorStyle::Arrow, |request| request.style);
             cx.platform.set_cursor_style(style);
         }
     }

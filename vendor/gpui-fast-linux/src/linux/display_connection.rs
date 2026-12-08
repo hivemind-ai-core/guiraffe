@@ -154,6 +154,10 @@ impl DisplayConnection {
         dispatch!(self, connection => connection.window_stack(), headless => None)
     }
 
+    pub(crate) fn set_custom_cursor(&self, cursor: &gpui::CustomCursor, scale_factor: f32) -> bool {
+        dispatch!(self, connection => connection.set_custom_cursor(cursor, scale_factor), headless => false)
+    }
+
     pub(crate) fn set_cursor_style(&self, style: CursorStyle) {
         dispatch!(self, connection => connection.set_cursor_style(style), headless => ())
     }

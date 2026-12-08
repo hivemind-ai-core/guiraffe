@@ -33,6 +33,7 @@ mod asset_cache;
 mod assets;
 #[path = "fast/bounds_tree.rs"]
 mod bounds_tree;
+mod custom_cursor;
 mod color;
 mod element;
 mod elements;
@@ -123,6 +124,7 @@ pub use anyhow::Result;
 pub use app::*;
 pub use asset_cache::*;
 pub use assets::*;
+pub use custom_cursor::*;
 pub use color::*;
 pub use element::*;
 pub use elements::*;

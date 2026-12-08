@@ -816,6 +816,13 @@ pub trait InteractiveElement: Sized {
         self
     }
 
+    /// Show `cursor`'s image while this element is hovered, in place of its `cursor` style.
+    /// Where the platform cannot show images it shows the cursor's fallback style.
+    fn custom_cursor(mut self, cursor: &crate::CustomCursor) -> Self {
+        self.interactivity().custom_cursor = Some(cursor.clone());
+        self
+    }
+
     /// Set whether this element is a tab stop.
     ///
     /// When false, the element remains in tab-index order but cannot be reached via keyboard navigation.
@@ -2203,6 +2210,8 @@ pub(crate) struct AriaProperties {
 /// interactivity in the `Div` element.
 #[derive(Default)]
 pub struct Interactivity {
+    /// A custom cursor image shown while the element is hovered, in place of its `cursor` style.
+    pub custom_cursor: Option<crate::CustomCursor>,
     /// The element ID of the element. In id is required to support a stateful subset of the interactivity such as on_click.
     pub element_id: Option<ElementId>,
     /// Whether the element was clicked. This will only be present after layout.
@@ -2489,6 +2498,7 @@ impl Interactivity {
         self.hitbox_behavior != HitboxBehavior::Normal
             || self.window_control.is_some()
             || style.mouse_cursor.is_some()
+            || self.custom_cursor.is_some()
             || self.group.is_some()
             || self.scroll_offset.is_some()
             || self.tracked_focus_handle.is_some()
@@ -2653,10 +2663,10 @@ impl Interactivity {
                                                 if let Some(mouse_cursor) = drag.cursor_style {
                                                     window.set_window_cursor_style(mouse_cursor);
                                                 }
-                                            } else {
-                                                if let Some(mouse_cursor) = style.mouse_cursor {
-                                                    window.set_cursor_style(mouse_cursor, hitbox);
-                                                }
+                                            } else if let Some(custom) = &self.custom_cursor {
+                                                window.set_custom_cursor(custom, hitbox);
+                                            } else if let Some(mouse_cursor) = style.mouse_cursor {
+                                                window.set_cursor_style(mouse_cursor, hitbox);
                                             }
 
                                             if let Some(group) = self.group.clone() {
@@ -2939,6 +2949,7 @@ impl Interactivity {
 
         if self.hover_style.is_some()
             || self.base_style.mouse_cursor.is_some()
+            || self.custom_cursor.is_some()
             || cx.active_drag.is_some() && !self.drag_over_styles.is_empty()
         {
             let hitbox = hitbox.clone();

@@ -219,6 +219,23 @@ impl TestAppContext {
         self.test_platform.did_prompt_for_new_path()
     }
 
+    /// The cursor the test platform shows: its standard style, and the id of the custom image
+    /// shown in its place, if any.
+    pub fn active_cursor(&self) -> (crate::CursorStyle, Option<crate::CustomCursorId>) {
+        (
+            *self.test_platform.active_cursor.lock(),
+            *self.test_platform.active_custom_cursor.lock(),
+        )
+    }
+
+    /// Whether the test platform shows custom cursor images (off by default, so requests fall
+    /// back to their standard style as on a platform without image cursors).
+    pub fn set_custom_cursors_supported(&self, supported: bool) {
+        self.test_platform
+            .custom_cursors_supported
+            .store(supported, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// Returns the number of active idle sleep prevention tokens.
     pub fn active_idle_sleep_preventions(&self) -> usize {
         self.test_platform.active_idle_sleep_preventions()
@@ -1018,6 +1035,13 @@ impl VisualTestContext {
     /// Simulates a change in whether the platform is presenting this window.
     pub fn simulate_visibility_change(&self, visibility: WindowVisibility) {
         self.simulate_window_visibility_change(self.window, visibility);
+    }
+
+    /// Simulates the pointer entering (`true`) or leaving this window. The window sets the
+    /// platform cursor only while it is hovered.
+    pub fn simulate_hover_status_change(&self, hovered: bool) {
+        self.test_window(self.window)
+            .simulate_hover_status_change(hovered);
     }
 
     /// Simulates the window moving to a display with a different scale factor.

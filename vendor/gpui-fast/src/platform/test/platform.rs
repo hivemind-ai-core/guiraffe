@@ -38,6 +38,10 @@ pub(crate) struct TestPlatform {
     displays: RefCell<Vec<TestDisplay>>,
     displays_changed_callback: RefCell<Option<Box<dyn FnMut()>>>,
     pub(crate) active_cursor: Mutex<CursorStyle>,
+    /// The custom cursor image shown, if any (cleared by `set_cursor_style`).
+    pub(crate) active_custom_cursor: Mutex<Option<crate::CustomCursorId>>,
+    /// Whether `set_custom_cursor` shows images; off by default, like a headless platform.
+    pub(crate) custom_cursors_supported: std::sync::atomic::AtomicBool,
     current_clipboard_item: Mutex<Option<ClipboardItem>>,
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     current_primary_item: Mutex<Option<ClipboardItem>>,
@@ -249,6 +253,8 @@ impl TestPlatform {
             prompts: Default::default(),
             screen_capture_sources: Default::default(),
             active_cursor: Default::default(),
+            active_custom_cursor: Default::default(),
+            custom_cursors_supported: Default::default(),
             displays: RefCell::new(vec![TestDisplay::new()]),
             displays_changed_callback: Default::default(),
             active_window: Default::default(),
@@ -781,6 +787,22 @@ impl Platform for TestPlatform {
 
     fn set_cursor_style(&self, style: crate::CursorStyle) {
         *self.active_cursor.lock() = style;
+        *self.active_custom_cursor.lock() = None;
+    }
+
+    fn set_custom_cursor(&self, cursor: &crate::CustomCursor, scale_factor: f32) -> bool {
+        if !self
+            .custom_cursors_supported
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            return false;
+        }
+        // Rasterize as a real platform would, so tests see the per-scale cache fill.
+        if cursor.bitmap(scale_factor).is_none() {
+            return false;
+        }
+        *self.active_custom_cursor.lock() = Some(cursor.id());
+        true
     }
 
     fn hide_cursor_until_mouse_moves(&self) {}

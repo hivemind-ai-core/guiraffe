@@ -576,6 +576,14 @@ pub trait Platform: 'static {
 
     fn set_cursor_style(&self, style: CursorStyle);
 
+    /// Shows `cursor`'s image for a window at `scale_factor`, returning whether the platform
+    /// did. When it returns `false` the window shows the cursor's fallback style with
+    /// [`set_cursor_style`](Self::set_cursor_style) instead. Platforms without image cursors
+    /// keep this default. A later `set_cursor_style` replaces the image.
+    fn set_custom_cursor(&self, _cursor: &crate::CustomCursor, _scale_factor: f32) -> bool {
+        false
+    }
+
     /// Hides the mouse cursor until the user moves the mouse over one of
     /// this application's windows.
     fn hide_cursor_until_mouse_moves(&self);

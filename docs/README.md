@@ -7,7 +7,7 @@
 4. **How to use it:**
    - Tutorial: [getting started](getting-started.md)
    - Guides: [`ui!`](guides/ui-macro.md), [DataUi](guides/dataui.md),
-     [from React or Electron](guides/from-react-electron.md), [scoped themes](guides/theme-scope.md)
+     [from React or Electron](guides/from-react-electron.md), [scoped themes](guides/theme-scope.md), [custom cursors](guides/custom-cursors.md)
    - Reference: [crates, examples and commands](reference.md)
 
 Working on GUIraffe itself: [contributing](../CONTRIBUTING.md),

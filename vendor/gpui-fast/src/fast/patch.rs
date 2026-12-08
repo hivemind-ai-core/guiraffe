@@ -622,7 +622,9 @@ fn same_shape(window: &mut Window, gap: usize, old: &OldGap) -> bool {
             .cursor_styles
             .iter()
             .zip(old_cursors)
-            .any(|(new, old)| new.hitbox_id != old.hitbox_id || new.style != old.style)
+            .any(|(new, old)| {
+                new.hitbox_id != old.hitbox_id || new.style != old.style || new.custom != old.custom
+            })
     {
         return false;
     }

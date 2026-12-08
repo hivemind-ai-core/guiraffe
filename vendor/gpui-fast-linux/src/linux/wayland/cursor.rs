@@ -3,10 +3,20 @@ use crate::linux::{DEFAULT_CURSOR_ICON_NAME, log_cursor_icon_warning};
 use anyhow::{Context as _, anyhow};
 use gpui_util::ResultExt;
 
-use wayland_client::Connection;
+use collections::HashMap;
+use gpui::{CursorBitmap, CustomCursor, CustomCursorId};
+use std::io::Write as _;
+use std::os::fd::{AsFd as _, FromRawFd as _};
+
+use super::client::WaylandClientStatePtr;
+use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_surface::WlSurface;
-use wayland_client::protocol::{wl_pointer::WlPointer, wl_shm::WlShm};
+use wayland_client::protocol::{wl_pointer::WlPointer, wl_shm, wl_shm::WlShm};
+use wayland_client::{Connection, QueueHandle};
 use wayland_cursor::{CursorImageBuffer, CursorTheme};
+
+/// Custom cursor buffers kept per image and raster width; beyond this the cache is cleared.
+const MAX_CUSTOM_BUFFERS: usize = 32;
 
 pub(crate) struct Cursor {
     loaded_theme: Option<LoadedTheme>,
@@ -15,6 +25,9 @@ pub(crate) struct Cursor {
     surface: WlSurface,
     shm: WlShm,
     connection: Connection,
+    qh: QueueHandle<WaylandClientStatePtr>,
+    /// `wl_shm` buffers for custom cursor images, by image and raster width (one per scale).
+    custom_buffers: HashMap<(CustomCursorId, u32), WlBuffer>,
 }
 
 pub(crate) struct LoadedTheme {
@@ -26,6 +39,9 @@ pub(crate) struct LoadedTheme {
 impl Drop for Cursor {
     fn drop(&mut self) {
         self.loaded_theme.take();
+        for (_, buffer) in self.custom_buffers.drain() {
+            buffer.destroy();
+        }
         self.surface.destroy();
     }
 }
@@ -39,6 +55,8 @@ impl Cursor {
             surface: globals.compositor.create_surface(&globals.qh, ()),
             shm: globals.shm.clone(),
             connection: connection.clone(),
+            qh: globals.qh.clone(),
+            custom_buffers: HashMap::default(),
         };
         this.set_theme_internal(None);
         this
@@ -148,5 +166,85 @@ impl Cursor {
         self.surface.attach(Some(buffer), 0, 0);
         self.surface.damage(0, 0, width as i32, height as i32);
         self.surface.commit();
+    }
+
+    /// Shows `cursor`'s image on the cursor surface at the integer buffer `scale`, returning
+    /// whether it did. Wayland buffer scales are whole numbers, so a fractional window scale
+    /// uses the output's integer scale; a raster whose size the scale does not divide (a
+    /// protocol error) is refused and the caller falls back to a standard cursor.
+    pub fn set_custom(
+        &mut self,
+        wl_pointer: &WlPointer,
+        serial_id: u32,
+        cursor: &CustomCursor,
+        scale: i32,
+    ) -> bool {
+        let scale = scale.max(1);
+        let Some(bitmap) = cursor.bitmap(scale as f32) else {
+            return false;
+        };
+        let whole = scale as u32;
+        if bitmap.width % whole != 0 || bitmap.height % whole != 0 {
+            return false;
+        }
+        let key = (cursor.id(), bitmap.width);
+        if !self.custom_buffers.contains_key(&key) {
+            let Some(buffer) = self
+                .create_buffer(&bitmap)
+                .context("Wayland: failed to create a custom cursor buffer")
+                .log_err()
+            else {
+                return false;
+            };
+            if self.custom_buffers.len() >= MAX_CUSTOM_BUFFERS {
+                for (_, buffer) in self.custom_buffers.drain() {
+                    buffer.destroy();
+                }
+            }
+            self.custom_buffers.insert(key, buffer);
+        }
+        let Some(buffer) = self.custom_buffers.get(&key) else {
+            return false;
+        };
+        let (hot_x, hot_y) = bitmap.hotspot;
+        self.surface.set_buffer_scale(scale);
+        wl_pointer.set_cursor(
+            serial_id,
+            Some(&self.surface),
+            (hot_x / whole) as i32,
+            (hot_y / whole) as i32,
+        );
+        self.surface.attach(Some(buffer), 0, 0);
+        self.surface
+            .damage(0, 0, bitmap.width as i32, bitmap.height as i32);
+        self.surface.commit();
+        true
+    }
+
+    /// One `Argb8888` buffer holding `bitmap`, in its own memfd-backed pool. The pool is
+    /// destroyed at once (the buffer keeps the memory) and the fd closed (the compositor holds
+    /// its own).
+    fn create_buffer(&self, bitmap: &CursorBitmap) -> anyhow::Result<WlBuffer> {
+        let len = i32::try_from(bitmap.pixels.len())?;
+        // SAFETY: a valid NUL-terminated name and flags; the result is checked below.
+        let fd = unsafe { libc::memfd_create(c"gpui-cursor".as_ptr(), libc::MFD_CLOEXEC) };
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        // SAFETY: `fd` is a freshly created descriptor this function owns.
+        let mut file = unsafe { std::fs::File::from_raw_fd(fd) };
+        file.write_all(&bitmap.pixels)?;
+        let pool = self.shm.create_pool(file.as_fd(), len, &self.qh, ());
+        let buffer = pool.create_buffer(
+            0,
+            i32::try_from(bitmap.width)?,
+            i32::try_from(bitmap.height)?,
+            i32::try_from(bitmap.width * 4)?,
+            wl_shm::Format::Argb8888,
+            &self.qh,
+            (),
+        );
+        pool.destroy();
+        Ok(buffer)
     }
 }

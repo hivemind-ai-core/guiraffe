@@ -5,6 +5,9 @@
 - Only Linux is tested, mainly Wayland. The macOS and Windows code for notifications and the tray
   has never been compiled.
 - No component has been checked with a screen reader.
+- Custom cursor images (`CustomCursor`, the Loop cursor) show only on Linux X11 and Wayland. macOS
+  and Windows show the fallback `CursorStyle`: their GPUI backends are unpatched crates.io builds
+  (`docs/guides/custom-cursors.md`).
 - The crates aren't published. Apps use git or path dependencies and must repeat the
   `[patch.crates-io]` table, because Cargo doesn't pass patches on from dependencies.
 

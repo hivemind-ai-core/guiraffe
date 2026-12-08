@@ -1088,6 +1088,12 @@ impl Platform for LinuxPlatform {
         self.connection.borrow().set_cursor_style(style)
     }
 
+    fn set_custom_cursor(&self, cursor: &gpui::CustomCursor, scale_factor: f32) -> bool {
+        self.connection
+            .borrow()
+            .set_custom_cursor(cursor, scale_factor)
+    }
+
     fn hide_cursor_until_mouse_moves(&self) {
         self.connection.borrow().hide_cursor_until_mouse_moves()
     }

@@ -414,6 +414,8 @@ pub(crate) struct WaylandClientState {
     keyboard_focused_window: Option<WaylandWindowStatePtr>,
     loop_handle: LoopHandle<'static, ()>,
     cursor_style: Option<CursorStyle>,
+    /// The custom image shown in place of `cursor_style`, if any.
+    custom_cursor: Option<gpui::CustomCursor>,
     cursor_hidden_window: Option<WaylandWindowStatePtr>,
     clipboard: Clipboard,
     data_offers: Vec<DataOffer<WlDataOffer>>,
@@ -854,6 +856,19 @@ impl WaylandClientState {
         if self.cursor_hidden_window.take().is_none() {
             return;
         }
+        if let Some(custom) = self.custom_cursor.clone()
+            && let Some(focused_window) = self.mouse_focused_window.clone()
+            && let Some(wl_pointer) = self.wl_pointer.clone()
+        {
+            let serial = self.serial_tracker.get(SerialKind::MouseEnter);
+            let scale = focused_window.primary_output_scale();
+            if self
+                .cursor
+                .set_custom(&wl_pointer, serial.as_raw(), &custom, scale)
+            {
+                return;
+            }
+        }
         let Some(style) = self.cursor_style else {
             return;
         };
@@ -1140,6 +1155,7 @@ impl WaylandConnection {
             loop_handle: handle.clone(),
             enter_token: None,
             cursor_style: None,
+            custom_cursor: None,
             cursor_hidden_window: None,
             clipboard: Clipboard::new(conn.clone(), handle.clone()),
             data_offers: Vec::new(),
@@ -1359,10 +1375,47 @@ impl WaylandConnection {
         Ok(Box::new(window))
     }
 
+    /// Shows `cursor`'s image on the pointer surface, returning whether it did (a blocked or
+    /// unfocused window, or a raster the buffer scale cannot divide, falls back).
+    pub(crate) fn set_custom_cursor(&self, cursor: &gpui::CustomCursor, _scale_factor: f32) -> bool {
+        let mut state = self.0.borrow_mut();
+        let Some(focused_window) = state.mouse_focused_window.clone() else {
+            return false;
+        };
+        if focused_window.is_blocked() {
+            return false;
+        }
+        if state.custom_cursor.as_ref() == Some(cursor) {
+            return true;
+        }
+        // Don't clobber the invisible cursor; restore shows the image.
+        if state.cursor_hidden_window.is_some() {
+            state.custom_cursor = Some(cursor.clone());
+            return true;
+        }
+        let Some(wl_pointer) = state.wl_pointer.clone() else {
+            return false;
+        };
+        let serial = state.serial_tracker.get(SerialKind::MouseEnter);
+        // The buffer scale must be whole: the output's integer scale, which is what a
+        // fractionally scaled window's output reports.
+        let scale = focused_window.primary_output_scale();
+        if !state
+            .cursor
+            .set_custom(&wl_pointer, serial.as_raw(), cursor, scale)
+        {
+            return false;
+        }
+        state.custom_cursor = Some(cursor.clone());
+        // What a failed re-apply (pointer enter, restore after hide) shows instead.
+        state.cursor_style = Some(cursor.fallback());
+        true
+    }
+
     pub(crate) fn set_cursor_style(&self, style: CursorStyle) {
         let mut state = self.0.borrow_mut();
 
-        let need_update = state.cursor_style != Some(style)
+        let need_update = (state.cursor_style != Some(style) || state.custom_cursor.is_some())
             && (state.mouse_focused_window.is_none()
                 || state
                     .mouse_focused_window
@@ -1374,6 +1427,7 @@ impl WaylandConnection {
         }
 
         state.cursor_style = Some(style);
+        state.custom_cursor = None;
 
         // Don't clobber the invisible cursor; restore reads back from `cursor_style`.
         if state.cursor_hidden_window.is_some() {
@@ -2439,7 +2493,11 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                         state.enter_token = None;
                     }
                     state.restore_cursor_after_hide();
-                    if let Some(style) = state.cursor_style {
+                    let custom_shown = state.custom_cursor.clone().is_some_and(|custom| {
+                        let scale = window.primary_output_scale();
+                        state.cursor.set_custom(wl_pointer, serial, &custom, scale)
+                    });
+                    if !custom_shown && let Some(style) = state.cursor_style {
                         if let Some(cursor_shape_device) = &state.cursor_shape_device {
                             cursor_shape_device.set_shape(serial, to_shape(style));
                         } else {
@@ -2499,9 +2557,11 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                 if let Some(window) = state.mouse_focused_window.clone() {
                     if window.is_blocked() {
                         let default_style = CursorStyle::Arrow;
-                        if state.cursor_style != Some(default_style) {
+                        if state.cursor_style != Some(default_style) || state.custom_cursor.is_some()
+                        {
                             let serial = state.serial_tracker.get(SerialKind::MouseEnter);
                             state.cursor_style = Some(default_style);
+                            state.custom_cursor = None;
 
                             if let Some(cursor_shape_device) = &state.cursor_shape_device {
                                 cursor_shape_device
