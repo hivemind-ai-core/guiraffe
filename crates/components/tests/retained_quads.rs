@@ -1,0 +1,252 @@
+//! Quad batches (#277): many overlapping rectangles painted as one scene entry draw in
+//! the order they were pushed, between what is painted before and after them, clipped like
+//! anything else, and are kept between frames. The cached canvas batches runs of
+//! rectangle-only items without changing what it draws.
+use std::{cell::RefCell, rc::Rc};
+
+use gpui_kit::{
+    Bounds, ContentMask, Context, Entity, Hsla, IntoElement, ParentElement, Pixels, Quad, Render,
+    Styled, TestAppContext, VisualTestContext, Window, canvas, div, fill, hsla, point, px, size,
+};
+use guiraffe_components::RetainedQuads;
+use guiraffe_components::cached_canvas::{
+    CachedCanvas, CachedCanvasState, Sketch, ViewTransform, WorldPoint, WorldRect,
+};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Mode {
+    Batched,
+    OneByOne,
+}
+
+struct Host {
+    mode: Mode,
+    quads: Rc<RefCell<RetainedQuads>>,
+    /// The clip the rectangles paint under.
+    clip: Bounds<Pixels>,
+}
+
+fn rect(i: usize) -> Bounds<Pixels> {
+    // Overlapping: each 40 px wide, 3 px to the right of the one before.
+    Bounds::new(
+        point(px(10. + i as f32 * 3.), px(20.)),
+        size(px(40.), px(40.)),
+    )
+}
+
+fn color(i: usize) -> Hsla {
+    hsla((i % 360) as f32 / 360., 0.7, 0.5, 1.)
+}
+
+const COUNT: usize = 100;
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let (mode, quads, clip) = (self.mode, self.quads.clone(), self.clip);
+        div().size_full().child(
+            canvas(
+                |_, _, _| {},
+                move |_, _, window, _| {
+                    // Below the batch, overlapping all of it.
+                    window.paint_quad(fill(
+                        Bounds::new(point(px(0.), px(0.)), size(px(400.), px(100.))),
+                        hsla(0., 0., 0.1, 1.),
+                    ));
+                    window.with_content_mask(
+                        Some(ContentMask { bounds: clip }),
+                        |window| match mode {
+                            Mode::Batched => {
+                                quads.borrow_mut().paint(window, |batch| {
+                                    for i in 0..COUNT {
+                                        batch.fill(rect(i), color(i));
+                                    }
+                                });
+                            }
+                            Mode::OneByOne => {
+                                for i in 0..COUNT {
+                                    window.paint_quad(fill(rect(i), color(i)));
+                                }
+                            }
+                        },
+                    );
+                    // Above the batch, overlapping part of it.
+                    window.paint_quad(fill(
+                        Bounds::new(point(px(30.), px(30.)), size(px(20.), px(20.))),
+                        hsla(0., 0., 0.9, 1.),
+                    ));
+                },
+            )
+            .size_full(),
+        )
+    }
+}
+
+fn mount(cx: &mut TestAppContext, mode: Mode) -> (Entity<Host>, &mut VisualTestContext) {
+    cx.update(guiraffe_components::init);
+    let (host, vcx) = cx.add_window_view(|_, _| Host {
+        mode,
+        quads: Rc::new(RefCell::new(RetainedQuads::new())),
+        clip: Bounds::new(point(px(0.), px(0.)), size(px(1000.), px(1000.))),
+    });
+    vcx.run_until_parked();
+    (host, vcx)
+}
+
+fn painted(cx: &mut VisualTestContext) -> Vec<Quad> {
+    cx.update(|window, _| window.painted_quads())
+}
+
+/// What a frame draws, in drawing order: each quad's bounds, clip and colour.
+fn drawn(quads: &[Quad]) -> Vec<String> {
+    quads
+        .iter()
+        .map(|q| format!("{:?} {:?} {:?}", q.bounds, q.content_mask, q.background))
+        .collect()
+}
+
+/// Both frames draw the same quads, and every two that overlap in the same order: the
+/// same picture, whatever order they give quads that don't overlap.
+fn assert_same_picture(a: &[Quad], b: &[Quad]) {
+    let (da, db) = (drawn(a), drawn(b));
+    let mut sorted_a = da.clone();
+    let mut sorted_b = db.clone();
+    sorted_a.sort();
+    sorted_b.sort();
+    assert_eq!(sorted_a, sorted_b, "the same quads");
+    let place = |d: &[String], key: &String| d.iter().position(|x| x == key);
+    for i in 0..a.len() {
+        for j in i + 1..a.len() {
+            let visible = |q: &Quad| q.bounds.intersect(&q.content_mask.bounds);
+            if !visible(&a[i]).intersects(&visible(&a[j])) {
+                continue;
+            }
+            let (bi, bj) = (place(&db, &da[i]), place(&db, &da[j]));
+            assert!(bi < bj, "{} drawn under {} in both", da[i], da[j]);
+        }
+    }
+}
+
+fn builds(host: &Entity<Host>, cx: &mut VisualTestContext) -> u64 {
+    cx.update(|_, cx| host.read(cx).quads.borrow().builds())
+}
+
+fn redraw(host: &Entity<Host>, cx: &mut VisualTestContext) {
+    host.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_batch_draws_what_painting_its_quads_one_by_one_draws(cx: &mut TestAppContext) {
+    let (_, vcx) = mount(cx, Mode::OneByOne);
+    let one_by_one = painted(vcx);
+    let mut cx2 = TestAppContext::single();
+    let (_, vcx2) = mount(&mut cx2, Mode::Batched);
+    let batched = painted(vcx2);
+    assert_eq!(batched.len(), COUNT + 2);
+    assert_same_picture(&batched, &one_by_one);
+
+    // One draw order for the whole batch, between the quads around it.
+    let below = batched[0].order;
+    let batch = batched[1].order;
+    assert!(below < batch);
+    assert!(batched[1..=COUNT].iter().all(|q| q.order == batch));
+    assert!(batched[COUNT + 1].order > batch);
+}
+
+#[gpui_kit::test]
+fn an_unchanged_batch_is_copied_and_an_invalidated_one_built_again(cx: &mut TestAppContext) {
+    let (host, vcx) = mount(cx, Mode::Batched);
+    assert_eq!(builds(&host, vcx), 1);
+    let first = drawn(&painted(vcx));
+    redraw(&host, vcx);
+    redraw(&host, vcx);
+    assert_eq!(builds(&host, vcx), 1, "copied, not built");
+    assert_eq!(drawn(&painted(vcx)), first);
+
+    vcx.update(|_, cx| host.read(cx).quads.borrow_mut().invalidate());
+    redraw(&host, vcx);
+    assert_eq!(builds(&host, vcx), 2);
+    assert_eq!(drawn(&painted(vcx)), first);
+}
+
+#[gpui_kit::test]
+fn a_new_clip_builds_again_and_clips_every_quad(cx: &mut TestAppContext) {
+    let (host, vcx) = mount(cx, Mode::Batched);
+    let clip = Bounds::new(point(px(20.), px(25.)), size(px(100.), px(20.)));
+    host.update(vcx, |host, cx| {
+        host.clip = clip;
+        cx.notify();
+    });
+    vcx.run_until_parked();
+    assert_eq!(builds(&host, vcx), 2);
+    let quads = painted(vcx);
+    let scale = vcx.update(|window, _| window.scale_factor());
+    let mask = clip.scale(scale);
+    // The batch's quads all reach into the clip; each carries it.
+    let batch: Vec<&Quad> = quads
+        .iter()
+        .filter(|q| q.content_mask.bounds == mask)
+        .collect();
+    assert_eq!(batch.len(), COUNT);
+}
+
+struct CanvasHost {
+    state: Entity<CachedCanvasState>,
+}
+
+impl Render for CanvasHost {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .child(CachedCanvas::new(&self.state).w(px(800.)).h(px(600.)))
+    }
+}
+
+/// Items 0..10 all over one spot, so each covers the one before; item 5 also draws text.
+fn item(i: u64) -> Sketch {
+    let bounds = WorldRect::new(WorldPoint::new(1.0 + i as f64 * 0.1, 1.0), (1.0, 1.0));
+    let sketch = Sketch::new().rect(bounds, color(i as usize * 30));
+    if i == 5 {
+        sketch.text(
+            bounds.origin,
+            "x",
+            px(9.),
+            hsla(0., 0., 1., 1.),
+            Some(bounds),
+        )
+    } else {
+        sketch
+    }
+}
+
+#[gpui_kit::test]
+fn the_cached_canvas_batches_runs_of_rect_only_items_in_order(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let mut state = None;
+    let (_, vcx) = cx.add_window_view(|_, cx| {
+        let s = CachedCanvasState::with_cell((100.0, 100.0), cx);
+        s.update(cx, |s, cx| {
+            s.set_transform(ViewTransform::new((0., 0.), (50., 12.), (800., 600.)), cx);
+            s.set_items((0..10).map(|i| (i, item(i))), cx);
+        });
+        state = Some(s.clone());
+        CanvasHost { state: s }
+    });
+    vcx.run_until_parked();
+    let Some(state) = state else {
+        panic!("the host built its state");
+    };
+    let stats = vcx.update(|_, cx| state.read(cx).last_stats());
+    assert_eq!(stats.items_batched, 9, "{stats:?}");
+    assert_eq!(stats.batches_built, 2, "{stats:?}");
+    assert_eq!(stats.items_painted, 1, "{stats:?}");
+    // Drawn in key order, each over the one before, whether batched or not.
+    let colors: Vec<String> = painted(vcx)
+        .iter()
+        .map(|q| format!("{:?}", q.background))
+        .collect();
+    let expected: Vec<String> = (0..10)
+        .map(|i| format!("{:?}", gpui_kit::Background::from(color(i * 30))))
+        .collect();
+    assert_eq!(colors, expected);
+}

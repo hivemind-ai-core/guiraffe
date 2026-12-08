@@ -35,8 +35,9 @@ use std::{
 
 use gpui_kit::{
     App, AppContext, BorderStyle, Bounds, ContentMask, Context, Entity, Font, Hsla, IntoElement,
-    PaintRecord, ParentElement, Path, PathBuilder, Pixels, Point, RenderOnce, ShapedLine,
-    StyleRefinement, Styled, TextAlign, TextRun, Window, canvas, div, point, px, quad, size,
+    PaintRecord, ParentElement, Path, PathBuilder, Pixels, Point, QuadBatch, QuadBatchBuilder,
+    RenderOnce, ShapedLine, StyleRefinement, Styled, TextAlign, TextRun, Window, canvas, div,
+    point, px, quad, size,
 };
 
 use crate::canvas::ItemKey;
@@ -97,8 +98,14 @@ pub struct PaintStats {
     pub buckets_deferred: usize,
     /// Buckets outside the canvas, not painted.
     pub buckets_culled: usize,
-    /// Items painted from their sketches (in painted buckets, and visible).
+    /// Items painted from their sketches (in painted buckets, and visible), one by one.
     pub items_painted: usize,
+    /// Items whose sketches hold only rectangles, painted from their sketches into one
+    /// quad batch with the rect-only items next to them in their bucket (see the module
+    /// docs).
+    pub items_batched: usize,
+    /// Quad batches built: runs of rect-only items, in painted buckets.
+    pub batches_built: usize,
     /// Text lines shaped.
     pub lines_shaped: usize,
     /// World-space paths tessellated (polygons and polylines): new or changed ones, and
@@ -126,6 +133,8 @@ struct FrameStamp {
 struct BucketPaint {
     record: PaintRecord,
     stamp: Option<FrameStamp>,
+    /// One per run of rect-only items, kept so a repaint refills their buffers.
+    batches: Vec<QuadBatch>,
 }
 
 /// What one mark keeps between paints.
@@ -446,8 +455,47 @@ impl Inner {
                     budget -= 1;
                 }
                 stats.buckets_painted += 1;
-                window.record_paint_in(&mut paint.record, region, |window| {
-                    for item_key in &bucket.keys {
+                let BucketPaint {
+                    record, batches, ..
+                } = paint;
+                window.record_paint_in(record, region, |window| {
+                    let keys = &bucket.keys;
+                    let rects_only = |key: &ItemKey| {
+                        store
+                            .items
+                            .get(key)
+                            .is_some_and(|item| sketch_is_rects(&item.sketch))
+                    };
+                    let (mut at, mut built) = (0, 0);
+                    while at < keys.len() {
+                        // A run of items drawing only rectangles: one quad batch, in
+                        // the same order, so it draws exactly what they would.
+                        let run = at;
+                        while at < keys.len() && rects_only(&keys[at]) {
+                            at += 1;
+                        }
+                        if at > run {
+                            if batches.len() <= built {
+                                batches.push(QuadBatch::new());
+                            }
+                            let Some(batch) = batches.get_mut(built) else {
+                                continue;
+                            };
+                            built += 1;
+                            window.build_quad_batch(batch, |quads| {
+                                for key in &keys[run..at] {
+                                    if let Some(item) = store.items.get(key) {
+                                        push_rects(&item.sketch, &stamp, quads);
+                                    }
+                                }
+                            });
+                            window.paint_quad_batch(batch);
+                            stats.items_batched += at - run;
+                            stats.batches_built += 1;
+                            continue;
+                        }
+                        let item_key = &keys[at];
+                        at += 1;
                         let Some(item) = store.items.get(item_key) else {
                             continue;
                         };
@@ -471,6 +519,7 @@ impl Inner {
                         });
                         kept.stamp = Some(stamp.clone());
                     }
+                    batches.truncate(built);
                 });
                 paint.stamp = Some(stamp.clone());
                 if let Some(bucket) = store.buckets.get_mut(&key) {
@@ -497,6 +546,57 @@ fn pan_offset(then: &FrameStamp, now: &FrameStamp) -> Option<Point<Pixels>> {
     }
     let (x, y) = now.transform.to_local(then.transform.origin);
     Some(point(px(x), px(y)) + (now.bounds.origin - then.bounds.origin))
+}
+
+/// Whether `sketch` draws only rectangles, which a quad batch can hold.
+fn sketch_is_rects(sketch: &Sketch) -> bool {
+    sketch
+        .marks
+        .iter()
+        .all(|mark| matches!(mark, Mark::Rect { .. }))
+}
+
+/// Where a world rectangle lies in window pixels under `stamp`.
+fn local_rect(stamp: &FrameStamp, r: WorldRect) -> Bounds<Pixels> {
+    let l = stamp.transform.rect_to_local(r);
+    Bounds::new(
+        stamp.bounds.origin + point(px(l.x), px(l.y)),
+        size(px(l.w), px(l.h)),
+    )
+}
+
+/// The quad a rectangle mark paints.
+fn rect_quad(
+    stamp: &FrameStamp,
+    bounds: WorldRect,
+    fill: Hsla,
+    corner_radius: Pixels,
+    border: Option<(Pixels, Hsla)>,
+) -> gpui_kit::PaintQuad {
+    let (width, color) = border.unwrap_or((Pixels::ZERO, Hsla::transparent_black()));
+    quad(
+        local_rect(stamp, bounds),
+        corner_radius,
+        fill,
+        width,
+        color,
+        BorderStyle::Solid,
+    )
+}
+
+/// Pushes the rectangles of `sketch` into a quad batch.
+fn push_rects(sketch: &Sketch, stamp: &FrameStamp, quads: &mut QuadBatchBuilder<'_>) {
+    for mark in &sketch.marks {
+        if let Mark::Rect {
+            bounds,
+            fill,
+            corner_radius,
+            border,
+        } = mark
+        {
+            quads.push(rect_quad(stamp, *bounds, *fill, *corner_radius, *border));
+        }
+    }
 }
 
 fn paint_sketch(
@@ -527,18 +627,7 @@ fn paint_sketch(
                 fill,
                 corner_radius,
                 border,
-            } => {
-                let local = rect(*bounds);
-                let (width, color) = border.unwrap_or((Pixels::ZERO, Hsla::transparent_black()));
-                window.paint_quad(quad(
-                    local,
-                    *corner_radius,
-                    *fill,
-                    width,
-                    color,
-                    BorderStyle::Solid,
-                ));
-            }
+            } => window.paint_quad(rect_quad(stamp, *bounds, *fill, *corner_radius, *border)),
             Mark::Polygon { points, fill } => {
                 let path = kept_path(shaped.get_mut(index), points, transform, &at, stats, || {
                     let mut builder = PathBuilder::fill();
