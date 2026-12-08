@@ -46,6 +46,15 @@ pub(crate) fn tile_hashes(
                     hash_primitive(&translate_primitive(primitive, origin), &tile, hasher);
                 });
             }
+            PaintOperation::Quads(run) => {
+                for primitive in run.primitives() {
+                    let visible = visible_bounds(&primitive);
+                    for_tiles(&mut hashers, visible, tile_size, |hasher, origin| {
+                        hasher.write_u8(0);
+                        hash_primitive(&translate_primitive(&primitive, origin), &tile, hasher);
+                    });
+                }
+            }
             PaintOperation::StartLayer(bounds) => {
                 open_layers.push(*bounds);
                 for_tiles(&mut hashers, *bounds, tile_size, |hasher, origin| {
@@ -112,6 +121,18 @@ pub(crate) fn part_tile_hashes(
                 reach = Some(reach.map_or(visible, |reach| reach.union(&visible)));
                 hasher.write_u8(0);
                 hash_primitive(primitive, &drawn, &mut hasher);
+            }
+            PaintOperation::Quads(run) => {
+                for primitive in run.primitives() {
+                    let drawn = drawn_bounds(&primitive);
+                    let visible = drawn.intersect(&primitive.content_mask().bounds);
+                    if visible.size.width.0 <= 0. || visible.size.height.0 <= 0. {
+                        continue;
+                    }
+                    reach = Some(reach.map_or(visible, |reach| reach.union(&visible)));
+                    hasher.write_u8(0);
+                    hash_primitive(&primitive, &drawn, &mut hasher);
+                }
             }
             PaintOperation::StartLayer(_) => hasher.write_u8(1),
             PaintOperation::EndLayer => hasher.write_u8(2),

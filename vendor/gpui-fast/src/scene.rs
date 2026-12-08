@@ -43,7 +43,7 @@ impl From<bool> for PaddedBool32 {
 pub struct Scene {
     pub(crate) paint_operations: Vec<PaintOperation>,
     pub(crate) primitive_bounds: BoundsTree<ScaledPixels>,
-    layer_stack: Vec<DrawOrder>,
+    pub(crate) layer_stack: Vec<DrawOrder>,
     pub shadows: Vec<Shadow>,
     pub quads: Vec<Quad>,
     pub paths: Vec<Path<ScaledPixels>>,
@@ -173,6 +173,7 @@ impl Scene {
                 PaintOperation::FastRoundedClip(fast_clip) => {
                     crate::fast::rounded_clip::record(self, *fast_clip)
                 }
+                PaintOperation::Quads(run) => self.insert_quads(run.clone()),
             }
         }
     }
@@ -235,6 +236,9 @@ pub(crate) enum PaintOperation {
     StartLayer(Bounds<ScaledPixels>),
     EndLayer,
     FastRoundedClip(crate::fast::rounded_clip::ClipOperation),
+    /// A batch of quads drawn at one draw order (#277); see
+    /// [`crate::fast::quad_batch`].
+    Quads(crate::fast::quad_batch::QuadRun),
 }
 
 #[derive(Clone)]

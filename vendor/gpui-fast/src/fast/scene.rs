@@ -241,6 +241,19 @@ impl SceneSlots {
                         (u32::MAX, u32::MAX)
                     }
                     crate::PaintOperation::FastRoundedClip(_) => (u32::MAX, u32::MAX),
+                    // The place of the batch's first quad; the rest follow
+                    // it, sharing its draw order, in the order inserted.
+                    crate::PaintOperation::Quads(run) => {
+                        let slot = slots.kinds[1].get(counts[1]).copied();
+                        counts[1] += run.quads.len();
+                        let insertion = if depth == 0 {
+                            inserted += 1;
+                            inserted - 1
+                        } else {
+                            u32::MAX
+                        };
+                        (slot?, insertion)
+                    }
                 };
                 slots.operations.push(slot);
                 slots.insertions.push(insertion);
@@ -300,6 +313,9 @@ impl Scene {
                     lines.push(format!("rounded clip {clip:?}"))
                 }
                 crate::PaintOperation::Primitive(..) => {}
+                crate::PaintOperation::Quads(run) => {
+                    lines.push(format!("quad batch {} {:?}", run.quads.len(), run.bounds))
+                }
             }
         }
         lines.extend(self.shadows.iter().map(|shadow| format!("{shadow:?}")));

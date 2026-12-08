@@ -148,6 +148,7 @@ impl Window {
                 }
                 PaintOperation::EndLayer => scene.pop_layer(),
                 PaintOperation::FastRoundedClip(_) => {}
+                PaintOperation::Quads(run) => scene.insert_quads(run.moved(by, &mask)),
             }
         }
     }

@@ -135,6 +135,7 @@ pub(crate) fn compile(scene: &mut Scene) {
                 .insert_primitive(primitive.clone()),
             PaintOperation::StartLayer(bounds) => stack.last_mut().unwrap().push_layer(*bounds),
             PaintOperation::EndLayer => stack.last_mut().unwrap().pop_layer(),
+            PaintOperation::Quads(run) => stack.last_mut().unwrap().insert_quads(run.clone()),
         }
     }
     assert!(

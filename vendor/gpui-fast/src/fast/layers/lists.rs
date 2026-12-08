@@ -1640,6 +1640,7 @@ fn drawn_alike(a: &Row, b: &Row) -> bool {
                 PaintOperation::FastRoundedClip(clip) => {
                     PaintOperation::FastRoundedClip(clip.translated(to_row))
                 }
+                PaintOperation::Quads(run) => PaintOperation::Quads(run.translated(to_row)),
             })
             .collect();
         let (tiles, _) = part_tile_hashes(&operations, paint::TILE_SIZE);
@@ -2848,8 +2849,11 @@ pub(crate) fn end_paint_rows(window: &mut Window, cx: &mut App, id: Option<&Glob
                 PaintOperation::StartLayer(bounds) => bounds.origin = bounds.origin + to_content,
                 PaintOperation::EndLayer => {}
                 PaintOperation::FastRoundedClip(clip) => *clip = clip.translated(to_content),
+                PaintOperation::Quads(run) => *run = run.translated(to_content),
             }
         }
+        // Tiles and overlays look at a row primitive by primitive.
+        let row_operations = crate::fast::quad_batch::expand_runs(row_operations);
         let (row_operations, overlay, whole) =
             match crate::fast::layers::overlay::split(&row_operations) {
                 Some((tiles, overlay)) => {

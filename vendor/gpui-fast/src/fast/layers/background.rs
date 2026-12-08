@@ -34,29 +34,54 @@ pub(crate) fn bake_operations(
     operations: &[PaintOperation],
     viewport: Bounds<ScaledPixels>,
 ) -> Option<Rgba> {
-    // The primitive drawn last over the viewport, and how many share its
-    // draw order, whose drawing order among themselves is by kind.
-    let mut top: Option<(DrawOrder, &Primitive)> = None;
+    // The primitive drawn last over the viewport (`None` for one that is
+    // not a quad), and how many share its draw order, whose drawing order
+    // among themselves is by kind.
+    let mut top: Option<(DrawOrder, Option<&Quad>)> = None;
     let mut sharing_top = 0;
-    for operation in operations {
-        let PaintOperation::Primitive(primitive) = operation else {
-            continue;
-        };
-        let visible = visible_bounds(primitive);
-        if !visible.intersects(&viewport) {
-            continue;
-        }
-        let order = draw_order(primitive);
-        match top {
+    fn meet<'a>(
+        top: &mut Option<(DrawOrder, Option<&'a Quad>)>,
+        sharing_top: &mut usize,
+        order: DrawOrder,
+        quad: Option<&'a Quad>,
+    ) {
+        match *top {
             Some((top_order, _)) if order < top_order => {}
-            Some((top_order, _)) if order == top_order => sharing_top += 1,
+            Some((top_order, _)) if order == top_order => *sharing_top += 1,
             _ => {
-                top = Some((order, primitive));
-                sharing_top = 1;
+                *top = Some((order, quad));
+                *sharing_top = 1;
             }
         }
     }
-    let (_, Primitive::Quad(quad)) = top? else {
+    for operation in operations {
+        match operation {
+            PaintOperation::Primitive(primitive) => {
+                if !visible_bounds(primitive).intersects(&viewport) {
+                    continue;
+                }
+                let quad = match primitive {
+                    Primitive::Quad(quad) => Some(quad),
+                    _ => None,
+                };
+                meet(&mut top, &mut sharing_top, draw_order(primitive), quad);
+            }
+            // A batch's quads share its draw order.
+            PaintOperation::Quads(run) => {
+                for quad in run.quads.iter() {
+                    if quad
+                        .bounds
+                        .intersect(&quad.content_mask.bounds)
+                        .intersects(&viewport)
+                    {
+                        meet(&mut top, &mut sharing_top, run.order, Some(quad));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let (_, Some(quad)) = top? else {
         return None;
     };
     if sharing_top != 1 || !covers(quad, viewport) {
