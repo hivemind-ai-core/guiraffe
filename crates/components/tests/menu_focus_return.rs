@@ -1,0 +1,374 @@
+//! Issue 276: a menu opened from a trigger hands keyboard focus back to the trigger when it
+//! closes (WAI-ARIA menu button): on Escape and on choosing an item. A click outside leaves focus
+//! with what was clicked, an item action that moves focus keeps it where it put it, and a
+//! trigger that is gone by the time the menu closes leaves focus with the window.
+use std::{cell::RefCell, rc::Rc};
+
+use gpui_kit::{
+    Context, FocusHandle, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
+    Render, Styled, TestAppContext, VisualTestContext, Window, component::button::Button,
+    component::menu::DropdownMenu, component::menu::PopupMenuItem, div, point, px,
+};
+
+type Log = Rc<RefCell<Vec<&'static str>>>;
+
+struct Toolbar {
+    trigger: FocusHandle,
+    other: FocusHandle,
+    show_trigger: bool,
+    log: Log,
+}
+
+impl Render for Toolbar {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let log = self.log.clone();
+        let other = self.other.clone();
+        let trigger = Button::new("tool")
+            .label("Tool")
+            .w(px(100.))
+            .h(px(30.))
+            .track_focus(&self.trigger)
+            .dropdown_menu(move |menu, _, _| {
+                let pick = log.clone();
+                let focus_elsewhere = log.clone();
+                let other = other.clone();
+                menu.min_w(px(160.))
+                    .item(
+                        PopupMenuItem::new("Pencil")
+                            .on_click(move |_, _, _| pick.borrow_mut().push("Pencil")),
+                    )
+                    .item(PopupMenuItem::new("Rename").on_click(move |_, window, cx| {
+                        focus_elsewhere.borrow_mut().push("Rename");
+                        other.focus(window, cx);
+                    }))
+            });
+        div()
+            .size_full()
+            .child(div().h(px(30.)).when_trigger(self.show_trigger, trigger))
+            // Far below the menu, so a press on it lands outside.
+            .child(
+                div()
+                    .id("other")
+                    .absolute()
+                    .top(px(400.))
+                    .left(px(0.))
+                    .w(px(100.))
+                    .h(px(30.))
+                    .track_focus(&self.other),
+            )
+            // Not focusable: pressing it focuses nothing.
+            .child(
+                div()
+                    .id("blank")
+                    .absolute()
+                    .top(px(400.))
+                    .left(px(300.))
+                    .w(px(100.))
+                    .h(px(30.)),
+            )
+    }
+}
+
+trait WhenTrigger {
+    fn when_trigger(self, show: bool, trigger: impl IntoElement) -> Self;
+}
+
+impl WhenTrigger for gpui_kit::Div {
+    fn when_trigger(self, show: bool, trigger: impl IntoElement) -> Self {
+        if show { self.child(trigger) } else { self }
+    }
+}
+
+struct Mounted<'a> {
+    vcx: &'a mut VisualTestContext,
+    view: gpui_kit::Entity<Toolbar>,
+    trigger: FocusHandle,
+    other: FocusHandle,
+    log: Log,
+}
+
+fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
+    cx.update(|cx| {
+        gpui_kit::component::init(cx);
+        guiraffe_components::init(cx);
+    });
+    let log = Log::default();
+    let mut parts = None;
+    let (view, vcx) = cx.add_window_view(|_, cx| {
+        let trigger = cx.focus_handle().tab_stop(true);
+        let other = cx.focus_handle().tab_stop(true);
+        parts = Some((trigger.clone(), other.clone()));
+        Toolbar {
+            trigger,
+            other,
+            show_trigger: true,
+            log: log.clone(),
+        }
+    });
+    let (trigger, other) = parts.unwrap_or_else(|| panic!("mounted"));
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    Mounted {
+        vcx,
+        view,
+        trigger,
+        other,
+        log,
+    }
+}
+
+impl Mounted<'_> {
+    fn focused(&mut self, handle: &FocusHandle) -> bool {
+        let handle = handle.clone();
+        self.vcx.update(|window, _| handle.is_focused(window))
+    }
+
+    fn nothing_focused(&mut self) -> bool {
+        self.vcx.update(|window, cx| window.focused(cx).is_none())
+    }
+
+    /// Focuses the trigger and opens its menu from the keyboard.
+    fn open_by_keyboard(&mut self) {
+        let trigger = self.trigger.clone();
+        self.vcx.update(|window, cx| trigger.focus(window, cx));
+        self.vcx.run_until_parked();
+        self.vcx.simulate_keystrokes("enter");
+        self.vcx.run_until_parked();
+        assert!(
+            self.vcx.debug_bounds("Pencil").is_some() || self.menu_open(),
+            "Enter on the trigger opens the menu"
+        );
+        assert!(
+            !self.focused(&self.trigger.clone()),
+            "the open menu holds focus"
+        );
+    }
+
+    fn menu_open(&mut self) -> bool {
+        let trigger = self.trigger.clone();
+        let other = self.other.clone();
+        self.vcx.update(|window, cx| {
+            window
+                .focused(cx)
+                .is_some_and(|f| f != trigger && f != other)
+        })
+    }
+
+    fn press(&mut self, x: f32, y: f32) {
+        self.vcx
+            .simulate_mouse_down(point(px(x), px(y)), MouseButton::Left, Modifiers::default());
+        self.vcx
+            .simulate_mouse_up(point(px(x), px(y)), MouseButton::Left, Modifiers::default());
+        self.vcx.run_until_parked();
+    }
+}
+
+#[gpui_kit::test]
+fn escape_returns_focus_to_the_trigger(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.open_by_keyboard();
+    m.vcx.simulate_keystrokes("escape");
+    m.vcx.run_until_parked();
+    assert!(
+        m.focused(&m.trigger.clone()),
+        "Escape returns focus to the trigger"
+    );
+    // The trigger works again from the keyboard: Enter reopens the menu.
+    m.vcx.simulate_keystrokes("enter");
+    m.vcx.run_until_parked();
+    assert!(m.menu_open(), "the trigger reopens the menu");
+}
+
+#[gpui_kit::test]
+fn choosing_an_item_returns_focus_to_the_trigger(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.open_by_keyboard();
+    m.vcx.simulate_keystrokes("down enter");
+    m.vcx.run_until_parked();
+    assert_eq!(*m.log.borrow(), vec!["Pencil"]);
+    assert!(
+        m.focused(&m.trigger.clone()),
+        "choosing an item returns focus to the trigger"
+    );
+}
+
+/// A press does not focus a Button, so a menu opened with the pointer returns focus to what had
+/// it before the press (no focus ring appears on the trigger after a mouse pick).
+#[gpui_kit::test]
+fn a_mouse_opened_menu_returns_focus_to_where_it_was(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    let other = m.other.clone();
+    m.vcx.update(|window, cx| other.focus(window, cx));
+    m.press(10., 10.);
+    assert!(m.menu_open(), "a click on the trigger opens the menu");
+    m.vcx.simulate_keystrokes("escape");
+    m.vcx.run_until_parked();
+    assert!(m.focused(&other), "Escape returns focus to where it was");
+    m.press(10., 10.);
+    m.vcx.simulate_keystrokes("down enter");
+    m.vcx.run_until_parked();
+    assert_eq!(*m.log.borrow(), vec!["Pencil"]);
+    assert!(m.focused(&other), "a pick returns focus to where it was");
+}
+
+#[gpui_kit::test]
+fn an_action_that_moves_focus_keeps_it(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.open_by_keyboard();
+    m.vcx.simulate_keystrokes("down down enter");
+    m.vcx.run_until_parked();
+    assert_eq!(*m.log.borrow(), vec!["Rename"]);
+    assert!(
+        m.focused(&m.other.clone()),
+        "the focus the action set is not taken back"
+    );
+}
+
+#[gpui_kit::test]
+fn a_click_outside_leaves_focus_with_what_was_clicked(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.open_by_keyboard();
+    m.press(10., 410.);
+    assert!(
+        m.focused(&m.other.clone()),
+        "the clicked focusable keeps the focus the press gave it"
+    );
+    assert!(!m.menu_open(), "the menu closed");
+}
+
+#[gpui_kit::test]
+fn a_click_on_nothing_focusable_returns_focus_to_the_trigger(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.open_by_keyboard();
+    m.press(310., 410.);
+    assert!(
+        m.focused(&m.trigger.clone()),
+        "nothing took focus, so it goes back where the menu came from"
+    );
+}
+
+#[gpui_kit::test]
+fn a_trigger_that_is_gone_leaves_focus_with_the_window(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.open_by_keyboard();
+    let view = m.view.clone();
+    m.vcx.update(|_, cx| {
+        view.update(cx, |toolbar, cx| {
+            toolbar.show_trigger = false;
+            cx.notify();
+        })
+    });
+    m.vcx.run_until_parked();
+    m.vcx.simulate_keystrokes("escape");
+    m.vcx.run_until_parked();
+    assert!(
+        m.nothing_focused(),
+        "focus does not stay on a closed menu or a trigger that is no longer drawn"
+    );
+}
+
+/// Passage's shape (#1828): a Button with no caller-owned focus handle, reached with Tab, opened
+/// with Enter, checked through the element tree, and keys pressed without parking in between.
+struct OwnHandle;
+
+impl Render for OwnHandle {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            Button::new("tool")
+                .label("Tool")
+                .dropdown_menu(|menu, _, _| {
+                    menu.item(PopupMenuItem::new("Pencil"))
+                        .item(PopupMenuItem::new("Brush"))
+                }),
+        )
+    }
+}
+
+#[gpui_kit::test]
+fn a_button_with_its_own_focus_handle_gets_focus_back(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt;
+    cx.update(|cx| {
+        gpui_kit::component::init(cx);
+        guiraffe_components::init(cx);
+    });
+    let (_, vcx) = cx.add_window_view(|_, _| OwnHandle);
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        for _ in 0..8 {
+            if window.find("tool").focused() == Some(true) {
+                break;
+            }
+            window.focus_next(cx);
+            window.render_frame(cx);
+        }
+        assert_eq!(
+            window.find("tool").focused(),
+            Some(true),
+            "Tab reaches the trigger"
+        );
+        window.press("enter", cx);
+        assert_ne!(
+            window.find("tool").focused(),
+            Some(true),
+            "the menu holds focus"
+        );
+        window.press("escape", cx);
+        window.render_frame(cx);
+        assert_eq!(window.find("tool").focused(), Some(true), "Escape");
+        window.press("enter", cx);
+        window.press("down", cx);
+        window.press("enter", cx);
+    });
+    vcx.run_until_parked();
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find("tool").focused(), Some(true), "a pick");
+    });
+}
+
+/// Select keeps the same contract: Escape and a pick return focus to the select's trigger.
+struct SelectHost {
+    select: gpui_kit::Entity<gpui_kit::component::select::SelectState<Vec<&'static str>>>,
+}
+
+impl Render for SelectHost {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .child(gpui_kit::component::select::Select::new(&self.select).w(px(160.)))
+    }
+}
+
+#[gpui_kit::test]
+fn select_returns_focus_to_its_trigger(cx: &mut TestAppContext) {
+    use gpui_kit::{AppContext as _, Focusable as _};
+    cx.update(|cx| {
+        gpui_kit::component::init(cx);
+        guiraffe_components::init(cx);
+    });
+    let mut built = None;
+    let (_, vcx) = cx.add_window_view(|window, cx| {
+        let select = cx.new(|cx| {
+            gpui_kit::component::select::SelectState::new(vec!["Apple", "Banana"], None, window, cx)
+        });
+        built = Some(select.clone());
+        SelectHost { select }
+    });
+    let select = built.unwrap_or_else(|| panic!("select"));
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    let trigger = vcx.update(|_, cx| select.focus_handle(cx));
+    vcx.update(|window, cx| trigger.focus(window, cx));
+    vcx.run_until_parked();
+    assert!(vcx.update(|window, _| trigger.is_focused(window)));
+    vcx.simulate_keystrokes("enter");
+    vcx.run_until_parked();
+    let open = vcx.update(|_, cx| select.focus_handle(cx));
+    assert_ne!(open, trigger, "the open list holds focus");
+    vcx.simulate_keystrokes("escape");
+    vcx.run_until_parked();
+    assert!(vcx.update(|window, _| trigger.is_focused(window)), "Escape");
+    vcx.simulate_keystrokes("enter");
+    vcx.run_until_parked();
+    vcx.simulate_keystrokes("down enter");
+    vcx.run_until_parked();
+    assert!(vcx.update(|window, _| trigger.is_focused(window)), "a pick");
+}

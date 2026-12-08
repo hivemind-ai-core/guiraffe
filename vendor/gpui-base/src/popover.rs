@@ -145,6 +145,13 @@ impl PopoverState {
         cx.notify();
     }
 
+    /// The focus the popover captured when it opened, which it restores when it closes. `None`
+    /// while closed, or when nothing had focus at open.
+    #[doc(hidden)]
+    pub fn previous_focus(&self) -> Option<&FocusHandle> {
+        self.previous_focus_handle.as_ref()
+    }
+
     #[doc(hidden)]
     pub fn track_focus(&mut self, focus_handle: Option<FocusHandle>) {
         self.tracked_focus_handle = focus_handle;

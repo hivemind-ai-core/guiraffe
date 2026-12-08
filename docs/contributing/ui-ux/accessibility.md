@@ -11,6 +11,14 @@ Use WCAG 2.2 as a reference for measurable criteria and map them to native softw
 | Alternatives | Provide alternatives to dragging, color-only status, hover-only disclosure and pointer-only activation. Expose essential chart values or summaries in an accessible textual form. |
 | Adaptation | Test text scale and high DPI, narrow windows, light/dark and high contrast, reduced motion, localization and right-to-left layout where supported. Verify content and actions under each condition. |
 
+Menus and popovers opened from a trigger (`dropdown_menu`, `context_menu`, `Select`, Spotlight)
+return focus where it was when they opened, in the same dispatch as the Escape or pick: the
+trigger when the keyboard opened them (WAI-ARIA menu button), or what had focus before a pointer
+press (a press does not focus a Button, so no focus ring appears after a mouse pick). An item
+action that moves focus keeps it; a click outside leaves focus with what the click focused; if
+nothing had focus, or the trigger is no longer drawn, the window keeps none. Tested in
+`crates/components/tests/menu_focus_return.rs`.
+
 Run the task keyboard-only from startup through completion and recovery. Verify at least one screen-reader journey per supported platform when making support claims. Record platform, version, backend, input, theme and steps. Snapshots can catch visual regression. Interaction tests can establish focus order and event handling. Native assistive-technology testing establishes what users can actually perceive and operate.
 
 Sources: [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [WCAG2ICT](https://www.w3.org/TR/wcag2ict-22/), [WAI keyboard guidance](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/).
