@@ -83,10 +83,11 @@ the spectrum never drift apart.
 let mut plot = frequency_plot(20.0, 20_000.0, -24.0, 24.0);
 plot.add_layer(FrequencyGrid::default()); // decades, dB lines by db_step, a 0 dB line
 plot.add_layer(curve);                    // Polyline points at (hz_to_x(hz), gain_db)
-let spectrum = plot.add_live_layer(
+let spectrum = plot.add_live_layer_at(
     LiveSpectrumLayer::new(&post_bins, SpectrumOptions::default()
         .fill(Some(SpectrumFill::default())))
         .with_pre(&pre_bins), // optional: pre as the fill, post as the line
+    LivePlacement::Below(1),  // over the grid (layer 0), under the curve
     cx,
 );
 // render: plot.element(theme, false, 1.0, 0.0)
@@ -96,6 +97,10 @@ let spectrum = plot.add_live_layer(
   `LiveCell`s and paints with the static layers' context. A wake repaints that layer alone:
   the host does not render and no static layer prepaints. When the host renders a new view (a
   zoom through `fit_x`, a resize, a theme), the live layers repaint in the same frame.
+  `add_live_layer` puts a layer over every static layer; `add_live_layer_at` with
+  `LivePlacement::Below(n)` puts it under static layer `n` (the surface paints its stack in
+  ranges around it), and it still repaints alone. `LiveHandle::detach` removes a layer and
+  renders the host once.
 - `LiveSpectrumLayer` smooths and holds peaks like `Spectrum`, draws an optional fill
   (`SpectrumFill`: ink, alpha, fade to the bottom), the level line and the peak line, and no
   grid. Its dB scale is its own (`floor_db..ceiling_db` over the plot's height). Change it

@@ -19,7 +19,7 @@ mod live;
 mod paths;
 pub use cache::{LayerPaints, PlotPaintCounts, PlotPaintStats};
 pub use frequency::FrequencyGrid;
-pub use live::{LiveFrame, LiveHandle, LiveLayer};
+pub use live::{LiveFrame, LiveHandle, LiveLayer, LivePlacement};
 pub use paths::{
     Baseline, CHUNK, PathPoints, Stroke, StrokeWidth, Tint, chunk_changed, chunk_ranges,
 };
@@ -539,7 +539,19 @@ impl PlotSurface {
         layer: L,
         cx: &mut gpui_kit::App,
     ) -> LiveHandle<L> {
-        self.live.add(layer, cx)
+        self.live.add(layer, LivePlacement::Over, cx)
+    }
+
+    /// [`PlotSurface::add_live_layer`] at `placement` in the stack: `LivePlacement::Below(1)`
+    /// puts a spectrum over the grid (layer 0) and under the response curve. It still repaints
+    /// alone: the static layers over it are kept from last frame.
+    pub fn add_live_layer_at<L: LiveLayer>(
+        &mut self,
+        layer: L,
+        placement: LivePlacement,
+        cx: &mut gpui_kit::App,
+    ) -> LiveHandle<L> {
+        self.live.add(layer, placement, cx)
     }
 
     /// The x axis a frame `width` pixels wide paints with: the axis, fitted to
@@ -605,6 +617,31 @@ impl PlotSurface {
         window: &mut gpui_kit::Window,
         cx: &mut gpui_kit::App,
     ) {
+        self.paint_layers(
+            bounds,
+            0..self.layers.len(),
+            header,
+            row_height,
+            row_offset,
+            theme,
+            window,
+            cx,
+        );
+    }
+
+    /// Paints static layers `range` (see [`PlotSurface::paint`]).
+    #[allow(clippy::too_many_arguments)]
+    fn paint_layers(
+        &self,
+        bounds: Bounds<Pixels>,
+        range: Range<usize>,
+        header: bool,
+        row_height: f64,
+        row_offset: f64,
+        theme: &GuiraffeTheme,
+        window: &mut gpui_kit::Window,
+        cx: &mut gpui_kit::App,
+    ) {
         let context = self.context(bounds, header, row_height, row_offset);
         let Ok(mut cache) = self.cache.try_borrow_mut() else {
             return;
@@ -618,6 +655,7 @@ impl PlotSurface {
         let layers = &self.layers;
         cache.paint(
             layers.len(),
+            range,
             |i, out| {
                 if let Some(layer) = layers.get(i) {
                     layer.prepaint(&context, out)
@@ -692,26 +730,54 @@ impl PlotSurface {
         row_height: f64,
         row_offset: f64,
     ) -> AnyElement {
-        let plot = self.clone();
-        let live = self.live_children(&theme, header, row_height, row_offset);
-        div()
-            .absolute()
-            .size_full()
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |b, _, window, cx| {
-                        plot.paint(b, header, row_height, row_offset, &theme, window, cx)
-                    },
-                )
-                .size_full(),
+        let layers = self.layers.len();
+        let canvas_of = |range: Range<usize>| {
+            let plot = self.clone();
+            let theme = theme.clone();
+            canvas(
+                |_, _, _| {},
+                move |b, _, window, cx| {
+                    plot.paint_layers(
+                        b,
+                        range.clone(),
+                        header,
+                        row_height,
+                        row_offset,
+                        &theme,
+                        window,
+                        cx,
+                    )
+                },
             )
-            .children(live.into_iter().flatten())
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
             .into_any_element()
+        };
+        let root = div().absolute().size_full();
+        let Some(view) = self.live_view(&theme, header, row_height, row_offset) else {
+            return root.child(canvas_of(0..layers)).into_any_element();
+        };
+        // The static stack in ranges, with the live layers placed between them.
+        let mut children = vec![self.live.sync(view)];
+        let mut start = 0;
+        for split in self.live.splits(layers) {
+            if split > start {
+                children.push(canvas_of(start..split));
+                start = split;
+            }
+            children.extend(self.live.regions(layers, Some(split)));
+        }
+        if start < layers {
+            children.push(canvas_of(start..layers));
+        }
+        root.children(children).into_any_element()
     }
 
     /// The live layers alone, filling their parent: place it over a canvas of your own that
-    /// calls [`PlotSurface::paint`] with the same arguments.
+    /// calls [`PlotSurface::paint`] with the same arguments. Every live layer is placed over
+    /// that canvas, whatever its [`LivePlacement`]; [`PlotSurface::element`] honours it.
     pub fn live_element(
         &self,
         theme: GuiraffeTheme,
@@ -719,35 +785,31 @@ impl PlotSurface {
         row_height: f64,
         row_offset: f64,
     ) -> AnyElement {
-        div()
-            .absolute()
-            .size_full()
-            .children(
-                self.live_children(&theme, header, row_height, row_offset)
-                    .into_iter()
-                    .flatten(),
-            )
-            .into_any_element()
+        let mut root = div().absolute().size_full();
+        if let Some(view) = self.live_view(&theme, header, row_height, row_offset) {
+            root = root
+                .child(self.live.sync(view))
+                .children(self.live.regions(self.layers.len(), None));
+        }
+        root.into_any_element()
     }
 
-    fn live_children(
+    fn live_view(
         &self,
         theme: &GuiraffeTheme,
         header: bool,
         row_height: f64,
         row_offset: f64,
-    ) -> Option<impl Iterator<Item = AnyElement> + use<>> {
-        (!self.live.is_empty()).then(|| {
-            self.live.children(live::LiveView {
-                axis: self.axis,
-                range: self.range,
-                fit_x: self.fit_x,
-                surface: self.surface,
-                theme: theme.clone(),
-                header,
-                row_height,
-                row_offset,
-            })
+    ) -> Option<live::LiveView> {
+        (!self.live.is_empty()).then(|| live::LiveView {
+            axis: self.axis,
+            range: self.range,
+            fit_x: self.fit_x,
+            surface: self.surface,
+            theme: theme.clone(),
+            header,
+            row_height,
+            row_offset,
         })
     }
 }

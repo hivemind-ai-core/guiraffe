@@ -181,9 +181,31 @@ impl Painter for LiveSlot {
     }
 }
 
+/// Where a live layer sits in a plot's stack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LivePlacement {
+    /// Over every static layer (a playhead, voice dots).
+    #[default]
+    Over,
+    /// Under static layer `n` and the ones after it, over the ones before it: `Below(1)` puts
+    /// a spectrum between a grid (layer 0) and a response curve. Clamped to the stack.
+    Below(usize),
+}
+
+impl LivePlacement {
+    /// The static layer it sits under, in a stack of `layers`.
+    pub(crate) fn split(self, layers: usize) -> usize {
+        match self {
+            Self::Over => layers,
+            Self::Below(n) => n.min(layers),
+        }
+    }
+}
+
 struct Live {
     view: Entity<PaintView<LiveSlot>>,
     counts: Rc<Cell<LayerPaints>>,
+    placement: LivePlacement,
 }
 
 /// A surface's live layers and the view they share. Clones share them.
@@ -191,10 +213,17 @@ struct Live {
 pub(crate) struct LiveLayers {
     slots: Rc<RefCell<Vec<Live>>>,
     view: Rc<RefCell<Option<LiveView>>>,
+    /// The view that last rendered the plot: told to render again when a layer leaves.
+    host: Rc<Cell<Option<EntityId>>>,
 }
 
 impl LiveLayers {
-    pub(crate) fn add<L: LiveLayer>(&self, layer: L, cx: &mut App) -> LiveHandle<L> {
+    pub(crate) fn add<L: LiveLayer>(
+        &self,
+        layer: L,
+        placement: LivePlacement,
+        cx: &mut App,
+    ) -> LiveHandle<L> {
         let layer = Rc::new(RefCell::new(layer));
         let counts = Rc::new(Cell::new(LayerPaints::default()));
         let erased: Rc<RefCell<dyn LiveLayer>> = layer.clone();
@@ -213,11 +242,17 @@ impl LiveLayers {
         self.slots.borrow_mut().push(Live {
             view: view.clone(),
             counts,
+            placement,
         });
+        // A layer added after the host rendered shows at its next render.
+        if let Some(host) = self.host.get() {
+            cx.notify(host);
+        }
         LiveHandle {
             layer,
             view,
             slots: Rc::downgrade(&self.slots),
+            host: self.host.clone(),
         }
     }
 
@@ -235,21 +270,37 @@ impl LiveLayers {
         self.slots.borrow().iter().map(|s| s.counts.get()).collect()
     }
 
-    /// The sync step and one region per live layer, stacked over the plot.
-    pub(crate) fn children(
-        &self,
-        view: LiveView,
-    ) -> impl Iterator<Item = gpui_kit::AnyElement> + use<> {
-        use gpui_kit::Styled as _;
-        let sync = LiveSync {
-            live: self.clone(),
-            view: Some(view),
-        }
-        .into_any_element();
-        let regions: Vec<_> = self
+    /// The splits (static layer indices, ascending, deduplicated) live layers sit under in a
+    /// stack of `layers`.
+    pub(crate) fn splits(&self, layers: usize) -> Vec<usize> {
+        let mut splits: Vec<usize> = self
             .slots
             .borrow()
             .iter()
+            .map(|s| s.placement.split(layers))
+            .collect();
+        splits.sort_unstable();
+        splits.dedup();
+        splits
+    }
+
+    /// The step that hands the live layers the host's view: place it before every region.
+    pub(crate) fn sync(&self, view: LiveView) -> gpui_kit::AnyElement {
+        LiveSync {
+            live: self.clone(),
+            view: Some(view),
+        }
+        .into_any_element()
+    }
+
+    /// The regions of the live layers under static layer `split` (in a stack of `layers`), in
+    /// the order added; every region when `split` is `None`.
+    pub(crate) fn regions(&self, layers: usize, split: Option<usize>) -> Vec<gpui_kit::AnyElement> {
+        use gpui_kit::Styled as _;
+        self.slots
+            .borrow()
+            .iter()
+            .filter(|s| split.is_none_or(|n| s.placement.split(layers) == n))
             .map(|s| {
                 paint_view(&s.view)
                     .absolute()
@@ -258,8 +309,7 @@ impl LiveLayers {
                     .size_full()
                     .into_any_element()
             })
-            .collect();
-        std::iter::once(sync).chain(regions)
+            .collect()
     }
 }
 
@@ -268,6 +318,7 @@ pub struct LiveHandle<L> {
     layer: Rc<RefCell<L>>,
     view: Entity<PaintView<LiveSlot>>,
     slots: std::rc::Weak<RefCell<Vec<Live>>>,
+    host: Rc<Cell<Option<EntityId>>>,
 }
 
 impl<L> Clone for LiveHandle<L> {
@@ -276,6 +327,7 @@ impl<L> Clone for LiveHandle<L> {
             layer: self.layer.clone(),
             view: self.view.clone(),
             slots: self.slots.clone(),
+            host: self.host.clone(),
         }
     }
 }
@@ -298,7 +350,8 @@ impl<L: LiveLayer> LiveHandle<L> {
         self.view.entity_id()
     }
 
-    /// Removes the layer from its surface and stops watching its sources.
+    /// Removes the layer from its surface and stops watching its sources. The view that renders
+    /// the plot renders again, so the layer's last image goes at once.
     pub fn detach(self, cx: &mut App) {
         if let Ok(layer) = self.layer.try_borrow() {
             layer.unwatch(self.view.entity_id(), cx);
@@ -306,6 +359,9 @@ impl<L: LiveLayer> LiveHandle<L> {
         if let Some(slots) = self.slots.upgrade() {
             let id = self.view.entity_id();
             slots.borrow_mut().retain(|s| s.view.entity_id() != id);
+        }
+        if let Some(host) = self.host.get() {
+            cx.notify(host);
         }
     }
 }
@@ -343,6 +399,7 @@ impl Element for LiveSync {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
+        self.live.host.set(Some(window.current_view()));
         if let Some(view) = self.view.take()
             && let Ok(mut shared) = self.live.view.try_borrow_mut()
             && shared.as_ref() != Some(&view)

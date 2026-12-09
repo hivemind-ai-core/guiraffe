@@ -11,8 +11,8 @@ use guiraffe_core::live::{LiveCell, LivePublisher, LiveRing};
 use guiraffe_core::{GuiraffeTheme, Scheme, SurfaceKind, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_timeline::{
-    FrequencyGrid, Layer, LiveFrame, LiveHandle, LiveLayer, LiveSpectrumLayer, PlotSurface,
-    SpectrumFill, SpectrumOptions,
+    FrequencyGrid, Layer, LiveFrame, LiveHandle, LiveLayer, LivePlacement, LiveSpectrumLayer,
+    PlotSurface, SpectrumFill, SpectrumOptions,
     plot::{
         Ink, PlotContext, Primitive, Stroke,
         frequency::{frequency_plot, hz_to_x},
@@ -85,7 +85,8 @@ fn eq_plot(bins: &LiveRing<f32>, cx: &mut App) -> (PlotSurface, LiveHandle<LiveS
     plot.surface = SurfaceKind::Sunken;
     plot.add_layer(FrequencyGrid::default());
     plot.add_layer(Curve);
-    let spectrum = plot.add_live_layer(
+    // Over the grid (layer 0), under the curve.
+    let spectrum = plot.add_live_layer_at(
         LiveSpectrumLayer::new(
             bins,
             SpectrumOptions::default()
@@ -96,6 +97,7 @@ fn eq_plot(bins: &LiveRing<f32>, cx: &mut App) -> (PlotSurface, LiveHandle<LiveS
                     ..SpectrumFill::default()
                 })),
         ),
+        LivePlacement::Below(1),
         cx,
     );
     (plot, spectrum)
@@ -245,12 +247,12 @@ fn a_pan_repaints_live_layers_in_the_same_frame_and_updates_repaint_alone(cx: &m
     assert_eq!(counts.layers[0].painted, 1, "{counts:?}");
     assert_eq!(counts.live_paints(), 1);
 
-    // A host render with the same view does not wake it (the window may still draw the
-    // region once again around the host's new paint).
+    // A host render with the same view does not wake the layer (no notify), but the window
+    // draws its region once more around the host's new paint: exactly one paint.
     seen.borrow_mut().clear();
     vcx.update(|_, cx| host.update(cx, |_, cx| cx.notify()));
     vcx.run_until_parked();
-    assert!(seen.borrow().len() <= 1);
+    assert_eq!(seen.borrow().len(), 1);
 
     // A handle update repaints the layer alone.
     let host_before = *renders.borrow();
@@ -259,16 +261,24 @@ fn a_pan_repaints_live_layers_in_the_same_frame_and_updates_repaint_alone(cx: &m
     assert_eq!(seen.borrow().len(), 1);
     assert_eq!(*renders.borrow(), host_before);
 
-    // Detached: no longer woken or placed.
+    // Detached: the host renders once by itself (dropping the layer's image), and the layer
+    // is no longer woken or placed.
+    let host_before = *renders.borrow();
     vcx.update(|_, cx| probe.clone().detach(cx));
+    vcx.run_until_parked();
+    assert_eq!(
+        *renders.borrow(),
+        host_before + 1,
+        "detach renders the host"
+    );
     seen.borrow_mut().clear();
     cell.set(4.0);
     vcx.update(|_, cx| {
         LivePublisher::publish(cx);
-        host.update(cx, |_, cx| cx.notify());
     });
     vcx.run_until_parked();
     assert!(seen.borrow().is_empty());
+    assert_eq!(*renders.borrow(), host_before + 1);
     assert!(plot.paints_since_mark().live.is_empty());
 }
 

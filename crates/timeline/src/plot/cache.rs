@@ -119,18 +119,29 @@ pub(crate) struct Frame<'a> {
 }
 
 impl PlotCache {
+    /// Paints layers `range` of `layers` (a plot split around live layers paints its stack
+    /// in several ranges per frame; the stats of a frame start at the range from 0).
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn paint(
         &mut self,
         layers: usize,
+        range: std::ops::Range<usize>,
         mut layer: impl FnMut(usize, &mut Vec<Primitive>),
         frame: &Frame,
         window: &mut Window,
         cx: &mut gpui_kit::App,
     ) {
-        let mut stats = PlotPaintStats::default();
-        let theme_same = self.theme.as_ref() == Some(frame.theme);
-        if !theme_same {
+        let mut stats = if range.start == 0 {
+            PlotPaintStats::default()
+        } else {
+            self.stats
+        };
+        if self.theme.as_ref() != Some(frame.theme) {
             self.theme = Some(frame.theme.clone());
+            // Every layer paints afresh, whichever range it is painted in.
+            for slot in &mut self.layers {
+                slot.stamp = None;
+            }
         }
         self.layers.resize_with(layers, LayerPaint::default);
         self.counts.resize(layers, LayerPaints::default());
@@ -139,12 +150,18 @@ impl PlotCache {
             bounds: frame.bounds,
             background: frame.background,
         };
-        for ((i, slot), count) in self.layers.iter_mut().enumerate().zip(&mut self.counts) {
+        for ((i, slot), count) in self
+            .layers
+            .iter_mut()
+            .enumerate()
+            .zip(&mut self.counts)
+            .skip(range.start)
+            .take(range.end.saturating_sub(range.start))
+        {
             self.scratch.clear();
             layer(i, &mut self.scratch);
             count.prepaints += 1;
-            if theme_same
-                && slot.stamp.as_ref() == Some(&stamp)
+            if slot.stamp.as_ref() == Some(&stamp)
                 && slot.primitives == self.scratch
                 && window.replay_paint(&slot.record)
             {
