@@ -205,7 +205,7 @@ where
 
                             cx.emit(SelectEvent::Confirm(final_value.clone()));
                             cx.notify();
-                            this.set_open(false, cx);
+                            this.set_open(false, window, cx);
                             this.focus(window, cx);
 
                             (this.state.selection.clone(), final_value)
@@ -263,7 +263,7 @@ where
                         list_state.set_selected_index(committed_ix, window, cx);
 
                         _ = weak_cancel.update(cx, |this, cx| {
-                            this.set_open(false, cx);
+                            this.set_open(false, window, cx);
                             this.focus(window, cx);
                         });
                     }
@@ -413,19 +413,14 @@ where
         }
 
         self.clear_query_and_restore_cursor(window, cx);
-        self.set_open(false, cx);
+        self.set_open(false, window, cx);
         cx.notify();
     }
 
     fn toggle_menu(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
 
-        if !self.state.open {
-            // Before the list takes focus: its parent is the overlay the focus is in now.
-            let list_focus = self.state.list.focus_handle(cx);
-            self.state.overlay = Some(gpui_base::OverlayNode::open(&list_focus, None, window, cx));
-        }
-        self.set_open(!self.state.open, cx);
+        self.set_open(!self.state.open, window, cx);
 
         if self.state.open {
             self.state.list.focus_handle(cx).focus(window, cx);
@@ -444,7 +439,7 @@ where
 
         cx.stop_propagation();
         self.clear_query_and_restore_cursor(window, cx);
-        self.set_open(false, cx);
+        self.set_open(false, window, cx);
         self.focus(window, cx);
         cx.notify();
     }
@@ -463,12 +458,17 @@ where
         });
     }
 
-    fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
+    fn set_open(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
         let dismissed = self.state.open && !open;
         self.state.open = open;
         self.state.deferred_context = open.then(|| GlobalState::register_deferred_popover(cx));
         if !open {
             self.state.overlay = None;
+        } else if self.state.overlay.is_none() {
+            // Every way it opens (pointer, keys, the accessibility Click) comes through here,
+            // before the list takes focus: its parent is the overlay the focus is in now.
+            let list_focus = self.state.list.focus_handle(cx);
+            self.state.overlay = Some(gpui_base::OverlayNode::open(&list_focus, None, window, cx));
         }
 
         if dismissed {
@@ -899,7 +899,7 @@ where
                     if !open {
                         state.clear_query_and_restore_cursor(window, cx);
                     }
-                    state.set_open(open, cx);
+                    state.set_open(open, window, cx);
                 });
             })
             .size_full()
@@ -1154,7 +1154,7 @@ mod tests {
                         cx,
                     )
                 });
-                state.update(cx, |state, cx| state.set_open(true, cx));
+                state.update(cx, |state, cx| state.set_open(true, window, cx));
                 let list = state.read(cx).state.list.clone();
                 list.update(cx, |list, cx| {
                     list.delegate_mut().confirm(false, window, cx)

@@ -214,7 +214,7 @@ where
 
                             if should_close {
                                 cx.emit(ComboboxEvent::Confirm(this.selected_values()));
-                                this.set_open(false, cx);
+                                this.set_open(false, window, cx);
                                 this.focus(window, cx);
                             }
 
@@ -249,7 +249,7 @@ where
                                 return;
                             }
                             cx.emit(ComboboxEvent::Confirm(this.selected_values()));
-                            this.set_open(false, cx);
+                            this.set_open(false, window, cx);
                             this.focus(window, cx);
                         });
                     }
@@ -502,7 +502,7 @@ where
             });
 
             cx.emit(ComboboxEvent::Confirm(self.selected_values()));
-            self.set_open(false, cx);
+            self.set_open(false, window, cx);
             self.focus(window, cx);
         }
     }
@@ -514,19 +514,14 @@ where
             return;
         }
 
-        self.set_open(false, cx);
+        self.set_open(false, window, cx);
         cx.notify();
     }
 
     fn toggle_menu(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
 
-        if !self.state.open {
-            // Before the list takes focus: its parent is the overlay the focus is in now.
-            let list_focus = self.state.list.focus_handle(cx);
-            self.state.overlay = Some(gpui_base::OverlayNode::open(&list_focus, None, window, cx));
-        }
-        self.set_open(!self.state.open, cx);
+        self.set_open(!self.state.open, window, cx);
 
         if self.state.open {
             self.state.list.focus_handle(cx).focus(window, cx);
@@ -551,16 +546,21 @@ where
         cx.stop_propagation();
         cx.emit(ComboboxEvent::Confirm(self.selected_values()));
 
-        self.set_open(false, cx);
+        self.set_open(false, window, cx);
         self.focus(window, cx);
         cx.notify();
     }
 
-    fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
+    fn set_open(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.state.open = open;
         self.state.deferred_context = open.then(|| GlobalState::register_deferred_popover(cx));
         if !open {
             self.state.overlay = None;
+        } else if self.state.overlay.is_none() {
+            // Every way it opens (pointer, keys, the accessibility Click) comes through here,
+            // before the list takes focus: its parent is the overlay the focus is in now.
+            let list_focus = self.state.list.focus_handle(cx);
+            self.state.overlay = Some(gpui_base::OverlayNode::open(&list_focus, None, window, cx));
         }
 
         cx.notify();
@@ -970,8 +970,8 @@ where
             .disabled(disabled)
             .focus_handle(&focus_handle)
             .content_focus_handle(&content_focus_handle)
-            .on_open_change(move |open, _, cx| {
-                open_state.update(cx, |state, cx| state.set_open(open, cx));
+            .on_open_change(move |open, window, cx| {
+                open_state.update(cx, |state, cx| state.set_open(open, window, cx));
             })
             // This combobox commits its pending selection when the popup
             // closes, so it listens for dismissal rather than Confirm.
@@ -1680,7 +1680,7 @@ mod tests {
             });
             cx.update(|window, cx| {
                 state.update(cx, |state, cx| {
-                    state.set_open(true, cx);
+                    state.set_open(true, window, cx);
                     if through_list {
                         state.state.list.update(cx, |list, cx| {
                             list.set_selected_index(Some(IndexPath::new(1)), window, cx);
@@ -1727,7 +1727,7 @@ mod tests {
                     origin: point(px(10.), px(10.)),
                     size: size(px(200.), px(32.)),
                 };
-                state.set_open(true, cx);
+                state.set_open(true, window, cx);
                 state.dismiss(&left_press(point(px(20.), px(20.))), window, cx);
             });
         });
@@ -1784,7 +1784,7 @@ mod tests {
 
         cx.update(|window, cx| {
             state.update(cx, |state, cx| {
-                state.set_open(true, cx);
+                state.set_open(true, window, cx);
                 state.state.list.update(cx, |list, cx| {
                     let _ = list
                         .delegate_mut()
@@ -1853,7 +1853,7 @@ mod tests {
                 cx.update(|_, cx| cx.new(|cx| TestComboboxEventCollector::new(&state, cx)));
             cx.update(|window, cx| {
                 state.update(cx, |state, cx| {
-                    state.set_open(true, cx);
+                    state.set_open(true, window, cx);
                     if through_list {
                         state.state.list.update(cx, |list, cx| {
                             list.delegate_mut().confirm(false, window, cx)

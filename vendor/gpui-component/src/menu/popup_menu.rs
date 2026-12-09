@@ -1275,8 +1275,9 @@ impl PopupMenu {
     }
 
     /// The menu's overlay node, registered on first use: a submenu under its parent menu's,
-    /// any other menu under the overlay it was opened from (its previous focus, else the
-    /// trigger's).
+    /// any other menu under the overlay its trigger lies in (the trigger's focus node, drawn
+    /// where the trigger is, so focus elsewhere doesn't matter), else the overlay its previous
+    /// focus is in.
     fn overlay_node(&mut self, window: &Window, cx: &App) -> gpui_base::OverlayNode {
         if let Some(node) = &self.overlay {
             return node.clone();
@@ -1290,9 +1291,9 @@ impl PopupMenu {
             Some(parent) => gpui_base::OverlayNode::open_child(&parent, &self.focus_handle, cx),
             None => gpui_base::OverlayNode::open(
                 &self.focus_handle,
-                self.previous_focus_handle
+                self.trigger_focus_handle
                     .as_ref()
-                    .or(self.trigger_focus_handle.as_ref()),
+                    .or(self.previous_focus_handle.as_ref()),
                 window,
                 cx,
             ),

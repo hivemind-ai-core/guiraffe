@@ -426,6 +426,7 @@ impl DatePickerState {
             view.set_date(date, window, cx);
         });
         self.open = false;
+        self.overlay = None;
         if emit {
             cx.emit(DatePickerEvent::Change(self.date_time()));
         }
