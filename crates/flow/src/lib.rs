@@ -995,6 +995,8 @@ impl FlowViewport {
                 self.publish(before, cx);
             }
             GestureStep::None => {}
+            // A press that never became a drag: nothing to undo.
+            GestureStep::PressCancel(_) => {}
         }
     }
 
@@ -1011,6 +1013,8 @@ impl FlowViewport {
             }
             GestureStep::Click(c) => self.pan_minimap(origin + c.position, cx),
             GestureStep::Cancel(_) | GestureStep::None => {}
+            // A press that never became a drag: nothing to undo.
+            GestureStep::PressCancel(_) => {}
         }
     }
 

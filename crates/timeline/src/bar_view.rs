@@ -215,6 +215,8 @@ impl BarCurveView {
             }
             GestureStep::End(_) | GestureStep::Click(_) | GestureStep::Cancel(_) => self.release(),
             GestureStep::None => {}
+            // A press that never became a drag: nothing to undo.
+            GestureStep::PressCancel(_) => {}
         }
     }
     /// A local point as (fractional bar, value).

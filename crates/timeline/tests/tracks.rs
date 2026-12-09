@@ -999,6 +999,7 @@ impl ClipContentHandler for NoteEditor {
             GestureStep::Begin(_) | GestureStep::Update(_) => "move",
             GestureStep::End(_) | GestureStep::Click(_) => "up",
             GestureStep::Cancel(_) => "cancel",
+            GestureStep::PressCancel(_) => "press-cancel",
             GestureStep::None => "none",
         };
         // The step carries the same clip-local position as the pointer.
@@ -2175,6 +2176,7 @@ impl guiraffe_timeline::ClipZones for GainAndRepeat {
             GestureStep::Begin(_) | GestureStep::Update(_) => "move",
             GestureStep::End(_) | GestureStep::Click(_) => "up",
             GestureStep::Cancel(_) => "cancel",
+            GestureStep::PressCancel(_) => "press-cancel",
             GestureStep::None => "none",
         });
     }

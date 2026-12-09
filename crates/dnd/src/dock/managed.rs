@@ -172,7 +172,8 @@ impl DockDragOverlay {
             GestureStep::Cancel(_) => {
                 self.cancel(cx);
             }
-            GestureStep::None => {}
+            // A press that never became a drag left nothing to undo.
+            GestureStep::None | GestureStep::PressCancel(_) => {}
         }
     }
 

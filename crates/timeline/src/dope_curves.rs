@@ -800,7 +800,7 @@ impl DopeCurves {
                 }
                 None
             }
-            GestureStep::None => None,
+            GestureStep::None | GestureStep::PressCancel(_) => None,
         });
         if let Some(action) = action {
             route(view, action, Source::Pointer, window, cx);

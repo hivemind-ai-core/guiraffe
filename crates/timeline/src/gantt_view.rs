@@ -535,6 +535,8 @@ impl GanttView {
             }
             GestureStep::End(_) | GestureStep::Click(_) | GestureStep::Cancel(_) => self.release(),
             GestureStep::None => {}
+            // A press that never became a drag: nothing to undo.
+            GestureStep::PressCancel(_) => {}
         }
     }
 

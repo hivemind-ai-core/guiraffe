@@ -47,6 +47,7 @@ struct Host {
     select: Entity<SelectState<Vec<&'static str>>>,
     before: FocusHandle,
     renders: guiraffe_test::render::RenderCounter,
+    keys: Rc<RefCell<Vec<String>>>,
 }
 
 impl Host {
@@ -65,8 +66,12 @@ impl Render for Host {
         let anchor = self.editing.and_then(|k| self.handles.read(cx).anchor(k));
         let host = cx.weak_entity();
         let select = self.select.clone();
+        let keys = self.keys.clone();
         div()
             .size_full()
+            .on_key_down(move |e: &gpui_kit::KeyDownEvent, _, _| {
+                keys.borrow_mut().push(e.keystroke.key.clone())
+            })
             .child(
                 div()
                     .id("plot")
@@ -180,6 +185,7 @@ fn mount_with(
             select,
             before: cx.focus_handle().tab_stop(true),
             renders: guiraffe_test::render::RenderCounter::new(),
+            keys: Rc::default(),
         }
     });
     vcx.simulate_resize(size(px(800.), px(600.)));
@@ -671,4 +677,323 @@ fn handles_on_a_frequency_plot_sit_on_the_grid_lines_and_drag_in_hertz(cx: &mut 
         x_to_hz(wx)
     );
     assert!((db - 6.).abs() < 1e-9, "{db} dB");
+}
+
+// --- Issue 284 -------------------------------------------------------------------------
+
+fn set_handles(m: &mut Mounted, handles: Vec<PlotHandle>) {
+    m.vcx.update(|_, cx| {
+        m.handles.update(cx, |h, cx| h.set_handles(handles, cx));
+    });
+    m.vcx.run_until_parked();
+}
+
+fn events<T>(log: &Log, f: impl Fn(&PlotHandleEvent) -> Option<T>) -> Vec<T> {
+    log.borrow().iter().filter_map(f).collect()
+}
+
+#[gpui_kit::test]
+fn hover_changes_are_reported(cx: &mut TestAppContext) {
+    let m = mount(cx);
+    let none = Modifiers::default();
+    m.vcx.simulate_mouse_move(p(5., 5.), None, none);
+    m.vcx.simulate_mouse_move(p(50., 50.), None, none);
+    m.vcx.simulate_mouse_move(p(51., 50.), None, none);
+    m.vcx.simulate_mouse_move(p(150., 20.), None, none);
+    m.vcx.simulate_mouse_move(p(5., 5.), None, none);
+    let hovers = events(&m.log, |e| match e {
+        PlotHandleEvent::Hover { key } => Some(*key),
+        _ => None,
+    });
+    assert_eq!(hovers, [Some(1), Some(2), None]);
+}
+
+#[gpui_kit::test]
+fn the_fine_mode_slows_drags_wheel_and_arrows_without_shift(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    let none = Modifiers::default();
+    m.vcx
+        .update(|_, cx| m.handles.update(cx, |h, cx| h.set_fine(true, cx)));
+    m.vcx
+        .simulate_mouse_down(p(50., 50.), MouseButton::Left, none);
+    m.vcx
+        .simulate_mouse_move(p(90., 50.), Some(MouseButton::Left), none);
+    // 40 px plain would be 20 units; fine is 2.
+    assert!(
+        near(position(&mut m, 1), (27., 5.)),
+        "{:?}",
+        position(&mut m, 1)
+    );
+    // Turning it off mid-drag re-anchors: no jump, then full speed.
+    m.vcx
+        .update(|_, cx| m.handles.update(cx, |h, cx| h.set_fine(false, cx)));
+    m.vcx
+        .simulate_mouse_move(p(90., 50.), Some(MouseButton::Left), none);
+    assert!(near(position(&mut m, 1), (27., 5.)));
+    m.vcx
+        .simulate_mouse_move(p(100., 50.), Some(MouseButton::Left), none);
+    assert!(
+        near(position(&mut m, 1), (32., 5.)),
+        "{:?}",
+        position(&mut m, 1)
+    );
+    m.vcx
+        .simulate_mouse_up(p(100., 50.), MouseButton::Left, none);
+
+    m.vcx
+        .update(|_, cx| m.handles.update(cx, |h, cx| h.set_fine(true, cx)));
+    m.vcx.simulate_event(gpui_kit::ScrollEvent {
+        position: p(150., 20.),
+        delta: gpui_kit::ScrollDelta::Lines(point(0., 1.)),
+        ..gpui_kit::ScrollEvent::default()
+    });
+    m.vcx.simulate_keystrokes("up");
+    let log = m.log.borrow().clone();
+    assert!(
+        log.iter()
+            .any(|e| matches!(e, PlotHandleEvent::Wheel { fine: true, .. }))
+    );
+    assert!(
+        log.iter()
+            .any(|e| matches!(e, PlotHandleEvent::Step { fine: true, .. }))
+    );
+}
+
+#[gpui_kit::test]
+fn per_handle_size_hollow_style_and_tooltip(cx: &mut TestAppContext) {
+    use guiraffe_core::Size;
+    use guiraffe_timeline::plot_handles::HandleStyle;
+    let mut m = mount(cx);
+    set_handles(
+        &mut m,
+        vec![
+            PlotHandle::new(1, (25., 5.), "Corner").tooltip("1.0 kHz"),
+            PlotHandle::new(2, (75., 8.), "Curve")
+                .size(Size::Xs)
+                .style(HandleStyle::Hollow),
+        ],
+    );
+    let none = Modifiers::default();
+    // Xs hovers at 12 px: 7 px from the centre misses it, Md's 16 px would hit.
+    m.vcx.simulate_mouse_move(p(157., 20.), None, none);
+    assert_eq!(m.vcx.update(|_, cx| m.handles.read(cx).hovered(cx)), None);
+    m.vcx.simulate_mouse_move(p(155., 20.), None, none);
+    assert_eq!(
+        m.vcx.update(|_, cx| m.handles.read(cx).hovered(cx)),
+        Some(2)
+    );
+    let tip = |m: &mut Mounted| {
+        m.vcx.update(|window, cx| {
+            window.render_frame(cx);
+            window.try_find("plot-handle-tooltip").map(|t| t.bounds())
+        })
+    };
+    assert_eq!(tip(&mut m), None, "handle 2 has no tooltip");
+    m.vcx.simulate_mouse_move(p(57., 50.), None, none);
+    let bounds = tip(&mut m).unwrap_or_else(|| panic!("the tooltip shows"));
+    // Anchored at the handle's x (it snaps into the window when there is no room above).
+    assert!(
+        (f32::from(bounds.origin.x) - 50.).abs() <= 1.,
+        "at the handle: {bounds:?}"
+    );
+    // Dragging hides it.
+    m.vcx
+        .simulate_mouse_down(p(50., 50.), MouseButton::Left, none);
+    m.vcx
+        .simulate_mouse_move(p(70., 50.), Some(MouseButton::Left), none);
+    assert_eq!(tip(&mut m), None);
+    m.vcx
+        .simulate_mouse_up(p(70., 50.), MouseButton::Left, none);
+}
+
+#[gpui_kit::test]
+fn escape_during_an_empty_area_drag_is_reported(cx: &mut TestAppContext) {
+    let m = mount(cx);
+    let none = Modifiers::default();
+    m.vcx
+        .simulate_mouse_down(p(10., 90.), MouseButton::Left, none);
+    m.vcx
+        .simulate_mouse_move(p(40., 70.), Some(MouseButton::Left), none);
+    m.vcx.simulate_keystrokes("escape");
+    m.vcx
+        .simulate_mouse_up(p(40., 70.), MouseButton::Left, none);
+    let phases = events(&m.log, |e| match e {
+        PlotHandleEvent::AreaDrag { phase, start, .. } => Some((*phase, *start)),
+        _ => None,
+    });
+    use guiraffe_timeline::plot_handles::AreaDragPhase::*;
+    let kinds: Vec<_> = phases.iter().map(|(ph, _)| *ph).collect();
+    assert_eq!(kinds.first(), Some(&Begin));
+    assert_eq!(kinds.last(), Some(&Cancel), "{kinds:?}");
+    assert!(!kinds.contains(&End));
+    assert_eq!(phases[0].1, p(10., 90.));
+    assert!(brackets(&m.log).is_empty(), "no handle gesture");
+}
+
+#[gpui_kit::test]
+fn home_and_end_reach_the_host(cx: &mut TestAppContext) {
+    let m = mount(cx);
+    let none = Modifiers::default();
+    m.vcx
+        .simulate_mouse_down(p(150., 20.), MouseButton::Left, none);
+    m.vcx
+        .simulate_mouse_up(p(150., 20.), MouseButton::Left, none);
+    m.vcx.simulate_keystrokes("home end");
+    let focused = m.vcx.update(|_, cx| m.handles.read(cx).focused(cx));
+    assert_eq!(focused, Some(2), "Home/End no longer move focus");
+    let keys = m.vcx.update(|_, cx| m.host.read(cx).keys.clone());
+    assert_eq!(
+        *keys.borrow(),
+        ["home", "end"],
+        "they propagate to the host"
+    );
+}
+
+#[gpui_kit::test]
+fn the_wheel_line_size_is_configurable(cx: &mut TestAppContext) {
+    let m = mount(cx);
+    m.vcx
+        .update(|_, cx| m.handles.update(cx, |h, _| h.set_wheel_line_px(16.)));
+    m.vcx.simulate_event(gpui_kit::ScrollEvent {
+        position: p(50., 50.),
+        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.), px(32.))),
+        ..gpui_kit::ScrollEvent::default()
+    });
+    let lines = events(&m.log, |e| match e {
+        PlotHandleEvent::Wheel { lines, .. } => Some(*lines),
+        _ => None,
+    });
+    assert_eq!(lines, [2.]);
+}
+
+#[gpui_kit::test]
+fn a_press_is_reported_on_its_frame_and_a_still_click_after_it(cx: &mut TestAppContext) {
+    let m = mount(cx);
+    let none = Modifiers::default();
+    m.vcx
+        .simulate_mouse_down(p(50., 50.), MouseButton::Left, none);
+    let pressed = events(&m.log, |e| match e {
+        PlotHandleEvent::Press { key, position, .. } => Some((*key, *position)),
+        _ => None,
+    });
+    assert_eq!(pressed, [(Some(1), p(50., 50.))], "before any move");
+    m.vcx
+        .simulate_mouse_up(p(50., 50.), MouseButton::Left, none);
+    m.vcx
+        .simulate_mouse_down(p(10., 10.), MouseButton::Left, none);
+    m.vcx
+        .simulate_mouse_up(p(10., 10.), MouseButton::Left, none);
+    let clicks = events(&m.log, |e| match e {
+        PlotHandleEvent::Click { key, .. } => Some(*key),
+        PlotHandleEvent::Press { key, .. } => Some(key.map(|k| k + 100)),
+        _ => None,
+    });
+    assert_eq!(
+        clicks,
+        [Some(101), Some(1), None, None],
+        "press, click; empty too"
+    );
+    assert!(brackets(&m.log).is_empty(), "a still click begins no drag");
+}
+
+#[gpui_kit::test]
+fn a_locked_handle_moves_along_one_axis(cx: &mut TestAppContext) {
+    use guiraffe_core::AxisLock;
+    let mut m = mount(cx);
+    set_handles(
+        &mut m,
+        vec![PlotHandle::new(1, (25., 5.), "Pick").lock(AxisLock::LockY)],
+    );
+    let none = Modifiers::default();
+    m.vcx
+        .simulate_mouse_down(p(50., 50.), MouseButton::Left, none);
+    m.vcx
+        .simulate_mouse_move(p(90., 20.), Some(MouseButton::Left), none);
+    m.vcx
+        .simulate_mouse_up(p(90., 20.), MouseButton::Left, none);
+    assert!(
+        near(position(&mut m, 1), (45., 5.)),
+        "{:?}",
+        position(&mut m, 1)
+    );
+    // Vertical arrows are let go; horizontal ones step.
+    set_handles(
+        &mut m,
+        vec![PlotHandle::new(1, (45., 5.), "Pick").lock(AxisLock::LockY)],
+    );
+    m.log.borrow_mut().clear();
+    m.vcx.simulate_keystrokes("up right");
+    let steps = events(&m.log, |e| match e {
+        PlotHandleEvent::Step { x, y, .. } => Some((*x, *y)),
+        _ => None,
+    });
+    assert_eq!(steps, [(1, 0)]);
+}
+
+/// Every Press ends in exactly one terminal event (review of #284).
+fn terminals(log: &Log) -> Vec<&'static str> {
+    events(log, |e| match e {
+        PlotHandleEvent::Press { .. } => Some("press"),
+        PlotHandleEvent::Click { .. } => Some("click"),
+        PlotHandleEvent::PressCancel { .. } => Some("press-cancel"),
+        PlotHandleEvent::Begin { .. } => Some("begin"),
+        PlotHandleEvent::End { .. } => Some("end"),
+        PlotHandleEvent::Cancel { .. } => Some("cancel"),
+        PlotHandleEvent::AreaDrag { phase, .. } => match phase {
+            guiraffe_timeline::plot_handles::AreaDragPhase::Begin => Some("area-begin"),
+            guiraffe_timeline::plot_handles::AreaDragPhase::End => Some("area-end"),
+            guiraffe_timeline::plot_handles::AreaDragPhase::Cancel => Some("area-cancel"),
+            guiraffe_timeline::plot_handles::AreaDragPhase::Update => None,
+        },
+        _ => None,
+    })
+}
+
+#[gpui_kit::test]
+fn escape_before_the_threshold_sends_press_cancel(cx: &mut TestAppContext) {
+    let m = mount(cx);
+    let none = Modifiers::default();
+    m.vcx
+        .simulate_mouse_down(p(50., 50.), MouseButton::Left, none);
+    m.vcx.simulate_keystrokes("escape");
+    m.vcx
+        .simulate_mouse_up(p(50., 50.), MouseButton::Left, none);
+    assert_eq!(terminals(&m.log), ["press", "press-cancel"]);
+    assert!(m.log.borrow().contains(&PlotHandleEvent::PressCancel {
+        key: Some(1),
+        position: p(50., 50.),
+        button: MouseButton::Left
+    }));
+}
+
+#[gpui_kit::test]
+fn a_right_drag_on_a_handle_is_an_area_drag_that_ends(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    let none = Modifiers::default();
+    m.vcx
+        .simulate_mouse_down(p(50., 50.), MouseButton::Right, none);
+    m.vcx
+        .simulate_mouse_move(p(80., 40.), Some(MouseButton::Right), none);
+    m.vcx
+        .simulate_mouse_up(p(80., 40.), MouseButton::Right, none);
+    assert_eq!(terminals(&m.log), ["press", "area-begin", "area-end"]);
+    let keys = events(&m.log, |e| match e {
+        PlotHandleEvent::AreaDrag { key, .. } => Some(*key),
+        _ => None,
+    });
+    assert!(keys.iter().all(|k| *k == Some(1)), "{keys:?}");
+    assert!(
+        near(position(&mut m, 1), (25., 5.)),
+        "the handle did not move"
+    );
+    // Escape ends a right drag with an area cancel.
+    m.log.borrow_mut().clear();
+    m.vcx
+        .simulate_mouse_down(p(50., 50.), MouseButton::Right, none);
+    m.vcx
+        .simulate_mouse_move(p(80., 40.), Some(MouseButton::Right), none);
+    m.vcx.simulate_keystrokes("escape");
+    m.vcx
+        .simulate_mouse_up(p(80., 40.), MouseButton::Right, none);
+    assert_eq!(terminals(&m.log), ["press", "area-begin", "area-cancel"]);
 }

@@ -1411,7 +1411,7 @@ fn pad_step(
                 pad_release(this, window, cx);
             }
         }
-        GestureStep::Cancel(_) => {
+        GestureStep::Cancel(_) | GestureStep::PressCancel(_) => {
             if let Some(entity) = this.upgrade() {
                 entity.update(cx, |pad, cx| {
                     pad.drag = None;
