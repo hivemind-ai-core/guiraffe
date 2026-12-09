@@ -137,6 +137,14 @@ struct Mounted<'a> {
 }
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
+    mount_with(cx, plot(), start_positions())
+}
+
+fn mount_with(
+    cx: &mut TestAppContext,
+    surface: PlotSurface,
+    positions: Vec<(u64, (f64, f64))>,
+) -> Mounted<'_> {
     cx.update(|cx| {
         gpui_kit::component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
@@ -146,8 +154,7 @@ fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     let log: Log = Rc::default();
     let mut parts = None;
     let (host, vcx) = cx.add_window_view(|window, cx| {
-        let positions = start_positions();
-        let handles = PlotHandlesState::new(&plot(), cx);
+        let handles = PlotHandlesState::new(&surface, cx);
         handles.update(cx, |h, cx| h.set_handles(handles_of(&positions), cx));
         let l = log.clone();
         cx.subscribe(&handles, move |host: &mut Host, _, e, cx| {
@@ -559,6 +566,7 @@ fn the_anchored_popover_opens_at_the_handle_keeps_its_select_and_returns_focus(
 fn pure_drag_maps_pixels_to_world_and_clamps() {
     let view = guiraffe_timeline::plot_handles::plot_transform(
         Axis::new(0., 100., 200.),
+        None,
         Some(ValueRange::new(0., 10., 100.)),
         200.,
         100.,
@@ -590,4 +598,77 @@ fn hovering_a_handle_re_renders_the_handles_not_the_host(cx: &mut TestAppContext
     let hovered = m.vcx.update(|_, cx| m.handles.read(cx).hovered(cx));
     assert_eq!(hovered, None);
     assert_eq!(renders.get(), before, "hover is the handles' view's own");
+}
+
+#[gpui_kit::test]
+fn handles_on_a_frequency_plot_sit_on_the_grid_lines_and_drag_in_hertz(cx: &mut TestAppContext) {
+    use guiraffe_timeline::{
+        FrequencyGrid, Layer,
+        plot::{
+            PlotContext, Primitive,
+            frequency::{frequency_plot, hz_to_x, x_to_hz},
+        },
+    };
+    let surface = frequency_plot(20., 20_000., -12., 12.);
+    let hz = [100., 1000., 10_000.];
+    let positions: Vec<_> = (1..=3u64)
+        .zip(hz)
+        .map(|(k, f)| (k, (hz_to_x(f), 0.)))
+        .collect();
+    let mut m = mount_with(cx, surface.clone(), positions);
+
+    // Where the grid draws those frequencies on this 200 × 100 plot.
+    let x = surface.x_axis(200.);
+    let context = PlotContext {
+        x,
+        y: surface.range.map(|mut r| {
+            r.height = 100.;
+            r
+        }),
+        height: 100.,
+        row_height: 1.,
+        row_offset: 0.,
+        header: false,
+    };
+    let mut grid = Vec::new();
+    FrequencyGrid::default().prepaint(&context, &mut grid);
+    for (key, f) in (1..=3u64).zip(hz) {
+        let line = x.x(hz_to_x(f)).round();
+        assert!(
+            grid.iter().any(|c| matches!(c,
+                Primitive::Line { from, to, .. } if from.0 == line && to.0 == line)),
+            "the grid marks {f} Hz at {line}"
+        );
+        let centre = m
+            .vcx
+            .update(|_, cx| m.handles.read(cx).anchor(key))
+            .unwrap_or_else(|| panic!("handle {key} laid out"));
+        assert!(
+            (f64::from(f32::from(centre.x)) - line).abs() <= 0.5,
+            "{f} Hz: handle at {centre:?}, grid at {line}"
+        );
+        assert!((f32::from(centre.y) - 50.).abs() < 0.01, "0 dB mid-height");
+    }
+
+    // Drag the 1 kHz handle 20 px right and 25 px up: an octave-and-a-bit, +6 dB.
+    let centre = m
+        .vcx
+        .update(|_, cx| m.handles.read(cx).anchor(2))
+        .unwrap_or_else(|| panic!("laid out"));
+    let (cx0, cy0) = (f32::from(centre.x), f32::from(centre.y));
+    let none = Modifiers::default();
+    m.vcx
+        .simulate_mouse_down(p(cx0, cy0), MouseButton::Left, none);
+    m.vcx
+        .simulate_mouse_move(p(cx0 + 20., cy0 - 25.), Some(MouseButton::Left), none);
+    m.vcx
+        .simulate_mouse_up(p(cx0 + 20., cy0 - 25.), MouseButton::Left, none);
+    let (wx, db) = position(&mut m, 2);
+    let expected = x_to_hz(hz_to_x(1000.) + 20. * x.scale);
+    assert!(
+        (x_to_hz(wx) - expected).abs() < 1e-6 * expected,
+        "{} Hz, expected {expected}",
+        x_to_hz(wx)
+    );
+    assert!((db - 6.).abs() < 1e-9, "{db} dB");
 }

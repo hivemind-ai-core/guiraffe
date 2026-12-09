@@ -63,7 +63,7 @@ use guiraffe_geometry::{
     axis::{Axis, ValueRange},
 };
 
-use crate::plot::{Ink, PlotContext, PlotSurface};
+use crate::plot::{Ink, PlotSurface};
 
 /// One handle on a plot. Positions are world units: the plot's axis coordinates (x in the
 /// [`Axis`]'s units, y in its [`ValueRange`]'s; on a log-frequency axis, the axis
@@ -244,28 +244,28 @@ pub fn reading_order(handles: &[PlotHandle], out: &mut Vec<ItemKey>) {
     });
 }
 
-/// The world-to-pixel mapping of `plot` across `width` × `height` pixels, as the surface
-/// paints it.
+/// The world-to-pixel mapping of a plot over `axis` (fitted to `fit_x` when given, see
+/// [`PlotSurface::fit_x`]) and `range` across `width` × `height` pixels, as the surface paints
+/// it.
 pub fn plot_transform(
     axis: Axis,
+    fit_x: Option<(f64, f64)>,
     range: Option<ValueRange>,
     width: f64,
     height: f64,
 ) -> ViewTransform {
-    let mut x = axis;
-    x.set_width(width);
-    let y = range.map(|mut r| {
-        r.height = height;
-        r
-    });
-    PlotContext {
-        x,
-        y,
-        height,
-        row_height: 1.0,
-        row_offset: 0.0,
-        header: false,
-    }
+    let bounds = gpui_kit::Bounds::new(
+        gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(0.)),
+        gpui_kit::size(gpui_kit::px(width as f32), gpui_kit::px(height as f32)),
+    );
+    crate::plot::plot_context(
+        crate::plot::fit_axis(axis, fit_x, width),
+        range,
+        bounds,
+        false,
+        1.0,
+        0.0,
+    )
     .transform()
 }
 
@@ -439,6 +439,7 @@ pub struct PlotHandlesState {
     canvas: Entity<CanvasState<ItemKey>>,
     handles: Vec<PlotHandle>,
     axis: Axis,
+    fit_x: Option<(f64, f64)>,
     range: Option<ValueRange>,
     surface: SurfaceKind,
     size: Size,
@@ -481,6 +482,7 @@ impl PlotHandlesState {
                 canvas,
                 handles: Vec::new(),
                 axis: plot.axis,
+                fit_x: plot.fit_x,
                 range: plot.range,
                 surface: plot.surface,
                 size: Size::Md,
@@ -514,10 +516,13 @@ impl PlotHandlesState {
 
     /// Take `plot`'s axes and surface (after a zoom or pan). Notifies only on a change.
     pub fn set_plot(&mut self, plot: &PlotSurface, cx: &mut Context<Self>) {
-        if (plot.axis, plot.range, plot.surface) == (self.axis, self.range, self.surface) {
+        if (plot.axis, plot.fit_x, plot.range, plot.surface)
+            == (self.axis, self.fit_x, self.range, self.surface)
+        {
             return;
         }
         self.axis = plot.axis;
+        self.fit_x = plot.fit_x;
         self.range = plot.range;
         self.surface = plot.surface;
         self.relayout(cx);
@@ -587,7 +592,13 @@ impl PlotHandlesState {
     }
 
     fn view(&self, width: f32, height: f32) -> ViewTransform {
-        plot_transform(self.axis, self.range, f64::from(width), f64::from(height))
+        plot_transform(
+            self.axis,
+            self.fit_x,
+            self.range,
+            f64::from(width),
+            f64::from(height),
+        )
     }
 
     /// Recompute centres at the last laid-out size, then the virtual items and Tab order.
@@ -847,7 +858,8 @@ impl Render for PlotHandlesState {
                 ring: ringed == Some(h.key),
             })
             .collect();
-        let (axis, range, size_token, surface) = (self.axis, self.range, self.size, self.surface);
+        let (axis, fit_x, range, size_token, surface) =
+            (self.axis, self.fit_x, self.range, self.size, self.surface);
         let layout = self.layout.clone();
         let hit_layout = self.layout.clone();
         let radius = size_token.handle_hover() / 2.0;
@@ -884,7 +896,7 @@ impl Render for PlotHandlesState {
                     })
                     .paint(move |bounds, window, cx| {
                         let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-                        let view = plot_transform(axis, range, f64::from(w), f64::from(h));
+                        let view = plot_transform(axis, fit_x, range, f64::from(w), f64::from(h));
                         // A resize moves every centre: update hit testing now, the
                         // accessibility nodes after this frame.
                         if layout.borrow().size != (w, h) {
