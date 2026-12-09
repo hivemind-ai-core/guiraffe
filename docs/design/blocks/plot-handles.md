@@ -35,6 +35,16 @@ block instead of positioning a `div` and a `FocusHandle` per handle.
   `Slider` by default, its label and value) and a bus item at `<path>/<key>`
   (`register(path)`).
 
+- Raw pointer events for a host's own behaviour: `Press` on the press frame (a handle or the
+  empty plot), `Click` at a release that did not drag, `AreaDrag { phase }` for drags on the
+  empty plot (Escape sends `Cancel`), `Hover { key }` when the hovered handle changes.
+- Per handle: `size(Size)`, `style(HandleStyle::Hollow)`, `tooltip(text)` (the kit tooltip
+  above the hovered handle) and `lock(AxisLock::LockY)` (horizontal only) or `LockX`.
+- `set_fine(true)`: a persistent fine mode for drags, wheel and arrows. `set_wheel_line_px(px)`
+  (20 by default). Home and End propagate to the host (`CanvasState::set_jump_keys(false)`).
+- A controlled `Popover` (`open` + `on_open_change`) may be rendered only while open: when the
+  host stops rendering it, it hands focus back as a close would (#284).
+
 ## Usage
 
 ```rust
@@ -63,6 +73,9 @@ The popover closes on Escape or a press outside it; presses on its Select lists 
 count as inside (#279). Focus returns to the plot, still on the handle.
 
 ## Performance notes
+
+- An open popover checks once per render whether focus is inside it (a dispatch-path walk).
+- A tooltip builds the kit `Tooltip` view on each render of the handles while it shows.
 
 - Hover and focus changes re-render only the handles' view, never the host.
 - A frame paints a few quads per handle; the per-render `Mark` list is built only when the view

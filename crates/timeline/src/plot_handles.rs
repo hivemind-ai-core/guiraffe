@@ -23,6 +23,16 @@
 //! | wheel over a handle | [`Wheel`](PlotHandleEvent::Wheel) (lines, up positive; Shift fine) |
 //! | arrows on the focused handle | [`Step`](PlotHandleEvent::Step) (Shift fine) |
 //! | right-click, the Menu key | [`ContextMenu`](PlotHandleEvent::ContextMenu) |
+//! | any press / still click | [`Press`](PlotHandleEvent::Press) on the press frame, [`Click`](PlotHandleEvent::Click) at a release that did not drag (on a handle or the empty plot) |
+//! | drag on the empty plot | [`AreaDrag`](PlotHandleEvent::AreaDrag) `Begin`, `Update`, `End`, or `Cancel` on Escape |
+//! | the pointer onto or off a handle | [`Hover`](PlotHandleEvent::Hover) |
+//!
+//! [`PlotHandlesState::set_fine`] makes every drag, wheel and arrow step fine (a "Fine drag"
+//! toggle). [`PlotHandle::lock`] keeps a handle on one axis. Home and End are left to the host.
+//! A pixel-precise wheel counts [`PlotHandlesState::set_wheel_line_px`] pixels per line.
+//!
+//! Per handle: a [`Size`] token ([`PlotHandle::size`]), [`HandleStyle::Hollow`] and a
+//! [`tooltip`](PlotHandle::tooltip) shown above it while hovered.
 //!
 //! One drag is one undo step: open a group on `Begin`, write on `Move`/`Secondary`, close it
 //! on `End`, and on `Cancel` write the start back (or close and undo the group).
@@ -42,7 +52,8 @@ use std::{cell::RefCell, rc::Rc};
 use gpui_kit::{
     App, AppContext, Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, Hsla,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, Render, Role,
-    ScrollDelta, SharedString, Styled, Subscription, Window, div, point, px, quad, size,
+    ScrollDelta, SharedString, Styled, Subscription, TestSupportExt, Window, div, point, px, quad,
+    size,
 };
 use guiraffe_components::{
     canvas::{
@@ -55,7 +66,7 @@ use guiraffe_components::{
     },
 };
 use guiraffe_core::{
-    FocusIndicator, GuiraffeTheme, Modifiers, ModifiersExt, Size, SurfaceKind,
+    AxisLock, FocusIndicator, GuiraffeTheme, Modifiers, ModifiersExt, Size, SurfaceKind,
     protocol::{Action, ActionError, Capabilities, Outcome, Source, names},
 };
 use guiraffe_geometry::{
@@ -81,6 +92,24 @@ pub struct PlotHandle {
     pub ink: Ink,
     /// Shown but inert: not hit, not dragged, not stepped.
     pub disabled: bool,
+    /// The handle's size token; `None` takes the plot's ([`PlotHandlesState::set_size`]).
+    pub size: Option<Size>,
+    /// Filled (the default) or hollow (a ring: a curve-shape handle beside corner handles).
+    pub style: HandleStyle,
+    /// Shown beside the handle while it is hovered and not dragged.
+    pub tooltip: Option<SharedString>,
+    /// Constrain drags and arrow steps to one axis: [`AxisLock::LockY`] moves horizontally
+    /// only, [`AxisLock::LockX`] vertically only.
+    pub lock: AxisLock,
+}
+
+/// How a handle is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HandleStyle {
+    #[default]
+    Filled,
+    /// A ring in the handle's ink over the plot.
+    Hollow,
 }
 
 impl PlotHandle {
@@ -93,7 +122,27 @@ impl PlotHandle {
             role: Role::Slider,
             ink: Ink::Accent,
             disabled: false,
+            size: None,
+            style: HandleStyle::Filled,
+            tooltip: None,
+            lock: AxisLock::Unlocked,
         }
+    }
+    pub fn size(mut self, size: Size) -> Self {
+        self.size = Some(size);
+        self
+    }
+    pub fn style(mut self, style: HandleStyle) -> Self {
+        self.style = style;
+        self
+    }
+    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(tooltip.into());
+        self
+    }
+    pub fn lock(mut self, lock: AxisLock) -> Self {
+        self.lock = lock;
+        self
     }
     pub fn value(mut self, value: impl Into<SharedString>) -> Self {
         self.value = Some(value.into());
@@ -116,6 +165,37 @@ impl PlotHandle {
 /// What the handles report. Positions are world units unless they say pixels.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlotHandleEvent {
+    /// The pointer moved onto another handle (or off every handle): a hover readout.
+    Hover { key: Option<ItemKey> },
+    /// A button went down, on the press frame (before the `Click`, `Begin` or `AreaDrag` it
+    /// starts): on a handle, or on the empty plot (`key: None`). Feedback that must not wait
+    /// for the drag threshold starts here.
+    Press {
+        key: Option<ItemKey>,
+        position: Point<Pixels>,
+        button: MouseButton,
+        modifiers: Modifiers,
+        click_count: usize,
+    },
+    /// A button came up without the pointer moving past the drag threshold, on a handle or on
+    /// the empty plot. A click on a handle may also report its meaning (`Reset`, `TypeValue`,
+    /// `ContextMenu`) right after.
+    Click {
+        key: Option<ItemKey>,
+        position: Point<Pixels>,
+        button: MouseButton,
+        modifiers: Modifiers,
+        click_count: usize,
+    },
+    /// A drag that started on the empty plot (a marquee, adding a point): `Begin`, `Update`s,
+    /// then `End`, or `Cancel` on Escape. Positions are local pixels.
+    AreaDrag {
+        phase: AreaDragPhase,
+        start: Point<Pixels>,
+        position: Point<Pixels>,
+        button: MouseButton,
+        modifiers: Modifiers,
+    },
     /// Keyboard or pointer focus moved to another handle (or none).
     Focus {
         key: Option<ItemKey>,
@@ -167,6 +247,15 @@ pub enum PlotHandleEvent {
     },
 }
 
+/// The phase of an [`PlotHandleEvent::AreaDrag`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AreaDragPhase {
+    Begin,
+    Update,
+    End,
+    Cancel,
+}
+
 /// What a click on a handle does (pure; see [`handle_click`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HandleClick {
@@ -204,13 +293,25 @@ pub enum HandleKey {
     ContextMenu,
 }
 
-/// The handle action for `key` (a GPUI key name), or `None` to let the canvas navigate.
-pub fn handle_key(key: &str, modifiers: &Modifiers) -> Option<HandleKey> {
-    let step = |x, y| {
-        Some(HandleKey::Step {
+/// The handle action for `key` (a GPUI key name) on a handle under `lock`, or `None` to let
+/// the key go (canvas navigation, then the host). Arrows along a locked axis are let go.
+/// `fine_lock`: every step is fine.
+pub fn handle_key(
+    key: &str,
+    modifiers: &Modifiers,
+    lock: AxisLock,
+    fine_lock: bool,
+) -> Option<HandleKey> {
+    let step = |x: i8, y: i8| {
+        let blocked = match lock {
+            AxisLock::Unlocked => false,
+            AxisLock::LockX => x != 0,
+            AxisLock::LockY => y != 0,
+        };
+        (!blocked).then_some(HandleKey::Step {
             x,
             y,
-            fine: arrow_fine(modifiers),
+            fine: fine_lock || arrow_fine(modifiers),
         })
     };
     match key {
@@ -279,6 +380,17 @@ pub struct HandleDrag {
     pub start: (f64, f64),
     /// An Alt-drag of the secondary axis.
     pub secondary: bool,
+    /// The coordinate a locked axis keeps ([`HandleDrag::with_lock`]).
+    lock: AxisLock,
+    /// Every step is fine, whatever is held ([`HandleDrag::with_fine_lock`]).
+    fine_lock: bool,
+    /// The press (pointer along each drag axis) and the travels there: a fine lock given
+    /// before the first step restarts the drags from it.
+    press: (f64, f64),
+    travel0: (f64, f64),
+    /// The pointer at the last step (along each drag axis), where a mid-drag fine change
+    /// re-anchors.
+    last: (f64, f64),
     x: RelativeDrag,
     y: RelativeDrag,
     sec: Accumulator,
@@ -330,12 +442,47 @@ impl HandleDrag {
             key,
             start,
             secondary,
+            lock: AxisLock::Unlocked,
+            fine_lock: false,
+            press: (px, py),
+            last: (px, py),
+            travel0: (travel(start.0, span.0), travel(start.1, span.1)),
             x: RelativeDrag::new(px, travel(start.0, span.0), fine),
             y: RelativeDrag::new(py, travel(start.1, span.1), fine),
             sec: Accumulator::new(py, fine),
             span,
             px: (w.max(1.0), h.max(1.0)),
         }
+    }
+
+    /// Keep the locked coordinate at its start value (see [`PlotHandle::lock`]).
+    pub fn with_lock(mut self, lock: AxisLock) -> Self {
+        self.lock = lock;
+        self
+    }
+
+    /// Make every step fine (a persistent fine mode), or let the modifiers decide again. A
+    /// change mid-drag re-anchors at the next step, without a jump.
+    pub fn with_fine_lock(mut self, fine: bool) -> Self {
+        self.fine_lock = fine;
+        // Not stepped yet: start the drags fine at the press, so the first step is fine too.
+        let f = self.x.fine() || fine;
+        self.x = RelativeDrag::new(self.press.0, self.travel0.0, f);
+        self.y = RelativeDrag::new(self.press.1, self.travel0.1, f);
+        self.sec = Accumulator::new(self.press.1, self.sec.fine || fine);
+        self
+    }
+
+    /// See [`Self::with_fine_lock`], mid-drag: re-anchors at the last pointer, so the next
+    /// step moves at the new speed from where the handle is.
+    pub fn set_fine_lock(&mut self, fine: bool) {
+        self.fine_lock = fine;
+        // The held modifiers are unknown here: the next step re-anchors again if they make
+        // it fine anyway.
+        let (px, py) = self.last;
+        self.x.travel_at(px, fine, 1.0 / self.px.0);
+        self.y.travel_at(py, fine, 1.0 / self.px.1);
+        self.sec.at(py, fine);
     }
 
     fn fine_for(secondary: bool, modifiers: &Modifiers) -> bool {
@@ -348,8 +495,9 @@ impl HandleDrag {
 
     /// The step for the pointer at local `pointer` with `modifiers` held now.
     pub fn update(&mut self, pointer: (f32, f32), modifiers: &Modifiers) -> DragStep {
-        let fine = Self::fine_for(self.secondary, modifiers);
+        let fine = self.fine_lock || Self::fine_for(self.secondary, modifiers);
         let (px, py) = (f64::from(pointer.0), -f64::from(pointer.1));
+        self.last = (px, py);
         if self.secondary {
             return DragStep::Secondary {
                 offset: self.sec.at(py, fine),
@@ -359,10 +507,13 @@ impl HandleDrag {
         let tx = self.x.travel_at(px, fine, 1.0 / self.px.0);
         let ty = self.y.travel_at(py, fine, 1.0 / self.px.1);
         let lerp = |t: f64, (lo, hi): (f64, f64)| lo + t * (hi - lo);
-        DragStep::Move {
-            at: (lerp(tx, self.span.0), lerp(ty, self.span.1)),
-            fine,
-        }
+        let at = (lerp(tx, self.span.0), lerp(ty, self.span.1));
+        let at = match self.lock {
+            AxisLock::Unlocked => at,
+            AxisLock::LockX => (self.start.0, at.1),
+            AxisLock::LockY => (at.0, self.start.1),
+        };
+        DragStep::Move { at, fine }
     }
 }
 
@@ -407,32 +558,42 @@ impl Accumulator {
 struct Layout {
     /// The canvas size the centres were computed for.
     size: (f32, f32),
-    centres: Vec<(ItemKey, Point<Pixels>, bool)>,
+    centres: Vec<Centre>,
+}
+
+/// One laid-out handle.
+#[derive(Debug, Clone, Copy)]
+struct Centre {
+    key: ItemKey,
+    at: Point<Pixels>,
+    disabled: bool,
+    /// The hit radius: half the handle's hover diameter.
+    radius: f32,
 }
 
 impl Layout {
-    fn hit(&self, p: Point<Pixels>, radius: f32) -> Option<ItemKey> {
-        // Topmost (last painted) first, nearest within the radius.
+    fn hit(&self, p: Point<Pixels>) -> Option<ItemKey> {
+        // Topmost (last painted) first, nearest within its radius.
         let mut best: Option<(ItemKey, f32)> = None;
-        for (key, c, disabled) in self.centres.iter().rev() {
-            if *disabled {
+        for c in self.centres.iter().rev() {
+            if c.disabled {
                 continue;
             }
-            let (dx, dy) = (f32::from(p.x - c.x), f32::from(p.y - c.y));
+            let (dx, dy) = (f32::from(p.x - c.at.x), f32::from(p.y - c.at.y));
             let d = (dx * dx + dy * dy).sqrt();
-            if d <= radius && best.is_none_or(|(_, bd)| d < bd) {
-                best = Some((*key, d));
+            if d <= c.radius && best.is_none_or(|(_, bd)| d < bd) {
+                best = Some((c.key, d));
             }
         }
         best.map(|(k, _)| k)
     }
     fn centre(&self, key: ItemKey) -> Option<Point<Pixels>> {
-        self.centres
-            .iter()
-            .find(|(k, _, _)| *k == key)
-            .map(|(_, c, _)| *c)
+        self.centres.iter().find(|c| c.key == key).map(|c| c.at)
     }
 }
+
+/// Pixels of a pixel-precise wheel per wheel line, by default.
+pub const DEFAULT_WHEEL_LINE_PX: f32 = 20.0;
 
 /// The handles' state and view. See the [module docs](self).
 pub struct PlotHandlesState {
@@ -446,6 +607,10 @@ pub struct PlotHandlesState {
     layout: Rc<RefCell<Layout>>,
     order: Vec<ItemKey>,
     drag: Option<HandleDrag>,
+    /// The empty-plot drag in progress (its button).
+    area_drag: Option<MouseButton>,
+    fine_lock: bool,
+    wheel_line_px: f32,
     _subscription: Subscription,
     /// Keyboard focus entering the plot focuses a handle (made at the first render).
     focus_in: Option<Subscription>,
@@ -469,6 +634,8 @@ impl PlotHandlesState {
             canvas.update(cx, |c, _| {
                 c.set_item_navigation(ItemNavigation::Tab);
                 c.set_focus_indicator(FocusIndicator::Never);
+                // Home/End are the host's (a value's minimum and maximum).
+                c.set_jump_keys(false);
                 let w = weak.clone();
                 c.on_item_key(move |key, e, _, cx| {
                     w.update(cx, |this, cx| this.item_key(key, e, cx))
@@ -489,6 +656,9 @@ impl PlotHandlesState {
                 layout: Rc::default(),
                 order: Vec::new(),
                 drag: None,
+                area_drag: None,
+                fine_lock: false,
+                wheel_line_px: DEFAULT_WHEEL_LINE_PX,
                 _subscription: subscription,
                 focus_in: None,
             }
@@ -534,6 +704,33 @@ impl PlotHandlesState {
             self.size = size;
             self.relayout(cx);
         }
+    }
+
+    /// A persistent fine mode (a "Fine drag" toggle): drags, wheel and arrow steps are all
+    /// fine, as with Shift held. Applies to a drag in progress at its next step.
+    pub fn set_fine(&mut self, fine: bool, cx: &mut Context<Self>) {
+        if self.fine_lock != fine {
+            self.fine_lock = fine;
+            if let Some(drag) = self.drag.as_mut() {
+                drag.set_fine_lock(fine);
+            }
+            cx.notify();
+        }
+    }
+
+    pub fn fine(&self) -> bool {
+        self.fine_lock
+    }
+
+    /// Pixels of a pixel-precise wheel (a touchpad) per wheel line in
+    /// [`PlotHandleEvent::Wheel`] ([`DEFAULT_WHEEL_LINE_PX`] by default). Clamped to at least 1.
+    pub fn set_wheel_line_px(&mut self, px: f32) {
+        debug_assert!(px.is_finite() && px > 0.0, "wheel line px {px}");
+        self.wheel_line_px = if px.is_finite() {
+            px.max(1.0)
+        } else {
+            DEFAULT_WHEEL_LINE_PX
+        };
     }
 
     /// The handle's centre in local pixels (relative to the plot's top-left), as last laid
@@ -614,15 +811,20 @@ impl PlotHandlesState {
         let mut layout = self.layout.borrow_mut();
         layout.size = (w, h);
         layout.centres.clear();
+        let size = self.size;
         layout.centres.extend(self.handles.iter().map(|hd| {
             let (x, y) = view.to_local(hd.at);
-            (hd.key, point(px(x), px(y)), hd.disabled)
+            Centre {
+                key: hd.key,
+                at: point(px(x), px(y)),
+                disabled: hd.disabled,
+                radius: hd.size.unwrap_or(size).handle_hover() / 2.0,
+            }
         }));
     }
 
     fn sync_items(&mut self, cx: &mut Context<Self>) {
         reading_order(&self.handles, &mut self.order);
-        let side = px(self.size.handle_hover());
         let items: Vec<VirtualItem> = {
             let layout = self.layout.borrow();
             self.order
@@ -630,6 +832,7 @@ impl PlotHandlesState {
                 .filter_map(|k| self.handles.iter().find(|h| h.key == *k))
                 .map(|h| {
                     let c = layout.centre(h.key).unwrap_or_default();
+                    let side = px(h.size.unwrap_or(self.size).handle_hover());
                     let bounds = Bounds::new(c - point(side / 2., side / 2.), size(side, side));
                     let mut item = VirtualItem::new(h.key, bounds, h.role, h.label.clone())
                         .disabled(h.disabled)
@@ -652,7 +855,21 @@ impl PlotHandlesState {
 
     fn canvas_event(&mut self, e: &CanvasEvent<ItemKey>, cx: &mut Context<Self>) {
         match e {
-            CanvasEvent::Hover(_) => cx.notify(),
+            CanvasEvent::Hover(change) => {
+                cx.emit(PlotHandleEvent::Hover {
+                    key: change.entered,
+                });
+                cx.notify();
+            }
+            CanvasEvent::Press(p) => {
+                cx.emit(PlotHandleEvent::Press {
+                    key: p.item.filter(|k| self.enabled(*k)),
+                    position: p.position,
+                    button: p.button,
+                    modifiers: p.modifiers,
+                    click_count: p.click_count,
+                });
+            }
             CanvasEvent::HoverMove { .. } => {}
             CanvasEvent::FocusItem { key, source } => {
                 cx.emit(PlotHandleEvent::Focus {
@@ -662,7 +879,15 @@ impl PlotHandlesState {
                 cx.notify();
             }
             CanvasEvent::Click(c) => {
-                let Some(key) = c.item.filter(|k| self.enabled(*k)) else {
+                let key = c.item.filter(|k| self.enabled(*k));
+                cx.emit(PlotHandleEvent::Click {
+                    key,
+                    position: c.position,
+                    button: c.button,
+                    modifiers: c.modifiers,
+                    click_count: c.click_count,
+                });
+                let Some(key) = key else {
                     return;
                 };
                 self.focus_from_pointer(key, cx);
@@ -679,12 +904,16 @@ impl PlotHandlesState {
             }
             CanvasEvent::DragBegin(d) => {
                 let Some(key) = d.item.filter(|k| self.enabled(*k)) else {
+                    if d.item.is_none() {
+                        self.area_drag = Some(d.button);
+                        self.emit_area(AreaDragPhase::Begin, d, cx);
+                    }
                     return;
                 };
                 if d.button != MouseButton::Left {
                     return;
                 }
-                let Some(start) = self.handle(key).map(|h| h.at) else {
+                let Some((start, lock)) = self.handle(key).map(|h| (h.at, h.lock)) else {
                     return;
                 };
                 self.focus_from_pointer(key, cx);
@@ -695,7 +924,9 @@ impl PlotHandlesState {
                     (f32::from(d.start.x), f32::from(d.start.y)),
                     &d.start_modifiers,
                     &self.view(w, h),
-                );
+                )
+                .with_lock(lock)
+                .with_fine_lock(self.fine_lock);
                 cx.emit(PlotHandleEvent::Begin {
                     key,
                     secondary: drag.secondary,
@@ -709,6 +940,10 @@ impl PlotHandlesState {
                 cx.notify();
             }
             CanvasEvent::DragUpdate(d) => {
+                if self.area_drag.is_some() {
+                    self.emit_area(AreaDragPhase::Update, d, cx);
+                    return;
+                }
                 let Some(drag) = self.drag.as_mut() else {
                     return;
                 };
@@ -719,13 +954,19 @@ impl PlotHandlesState {
                 );
                 self.emit_step(key, step, cx);
             }
-            CanvasEvent::DragEnd(_) => {
+            CanvasEvent::DragEnd(d) => {
+                if self.area_drag.take().is_some() {
+                    self.emit_area(AreaDragPhase::End, d, cx);
+                }
                 if let Some(drag) = self.drag.take() {
                     cx.emit(PlotHandleEvent::End { key: drag.key });
                     cx.notify();
                 }
             }
-            CanvasEvent::DragCancel(_) => {
+            CanvasEvent::DragCancel(d) => {
+                if self.area_drag.take().is_some() {
+                    self.emit_area(AreaDragPhase::Cancel, d, cx);
+                }
                 if let Some(drag) = self.drag.take() {
                     cx.emit(PlotHandleEvent::Cancel {
                         key: drag.key,
@@ -735,6 +976,21 @@ impl PlotHandlesState {
                 }
             }
         }
+    }
+
+    fn emit_area(
+        &self,
+        phase: AreaDragPhase,
+        d: &guiraffe_components::gesture::Drag<ItemKey>,
+        cx: &mut Context<Self>,
+    ) {
+        cx.emit(PlotHandleEvent::AreaDrag {
+            phase,
+            start: d.start,
+            position: d.position,
+            button: d.button,
+            modifiers: d.modifiers,
+        });
     }
 
     fn emit_step(&self, key: ItemKey, step: DragStep, cx: &mut Context<Self>) {
@@ -757,10 +1013,10 @@ impl PlotHandlesState {
         e: &ItemKeyEvent,
         cx: &mut Context<Self>,
     ) -> ItemKeyOutcome {
-        if !self.enabled(key) {
+        let Some(lock) = self.handle(key).filter(|h| !h.disabled).map(|h| h.lock) else {
             return ItemKeyOutcome::Unhandled;
-        }
-        let Some(action) = handle_key(e.key, &e.modifiers) else {
+        };
+        let Some(action) = handle_key(e.key, &e.modifiers, lock, self.fine_lock) else {
             return ItemKeyOutcome::Unhandled;
         };
         cx.emit(match action {
@@ -781,13 +1037,15 @@ impl PlotHandlesState {
         modifiers: Modifiers,
         cx: &mut Context<Self>,
     ) -> bool {
-        let radius = self.size.handle_hover() / 2.0;
-        let Some(key) = self.layout.borrow().hit(position, radius) else {
+        let Some(key) = self.layout.borrow().hit(position) else {
             return false;
         };
         let (dx, dy) = match delta {
             ScrollDelta::Lines(d) => (d.x, d.y),
-            ScrollDelta::Pixels(d) => (f32::from(d.x) / 20.0, f32::from(d.y) / 20.0),
+            ScrollDelta::Pixels(d) => (
+                f32::from(d.x) / self.wheel_line_px,
+                f32::from(d.y) / self.wheel_line_px,
+            ),
         };
         let preset = GesturePreset::Unified;
         let lines = wheel_lines(preset, &modifiers, dx, dy);
@@ -797,7 +1055,7 @@ impl PlotHandlesState {
         cx.emit(PlotHandleEvent::Wheel {
             key,
             lines,
-            fine: wheel_fine(preset, &modifiers),
+            fine: self.fine_lock || wheel_fine(preset, &modifiers),
         });
         true
     }
@@ -826,6 +1084,8 @@ struct Mark {
     hot: bool,
     /// Focused while focus is visible: the focus ring.
     ring: bool,
+    size: Size,
+    hollow: bool,
 }
 
 impl Render for PlotHandlesState {
@@ -856,18 +1116,40 @@ impl Render for PlotHandlesState {
                 disabled: h.disabled,
                 hot: !h.disabled && (hovered == Some(h.key) || dragging == Some(h.key)),
                 ring: ringed == Some(h.key),
+                size: h.size.unwrap_or(self.size),
+                hollow: h.style == HandleStyle::Hollow,
             })
             .collect();
-        let (axis, fit_x, range, size_token, surface) =
-            (self.axis, self.fit_x, self.range, self.size, self.surface);
+        let (axis, fit_x, range, surface) = (self.axis, self.fit_x, self.range, self.surface);
         let layout = self.layout.clone();
         let hit_layout = self.layout.clone();
-        let radius = size_token.handle_hover() / 2.0;
         let weak = cx.weak_entity();
         let ring = theme.focus_ring().to_hsla();
         let edge = theme.surfaces().of(surface).to_hsla();
         let dimmed = theme.surfaces().dimmed.to_hsla();
         let this = cx.weak_entity();
+        // The hovered handle's tooltip, above it, while nothing is dragged.
+        let tooltip = hovered
+            .filter(|_| self.drag.is_none())
+            .and_then(|k| {
+                let h = self.handle(k)?;
+                let text = h.tooltip.clone()?;
+                let at = self.anchor(k)?;
+                let lift = h.size.unwrap_or(self.size).handle_hover() / 2.0;
+                Some((canvas.bounds().origin + at - point(px(0.), px(lift)), text))
+            })
+            .map(|(at, text)| {
+                gpui_kit::deferred(
+                    gpui_kit::anchored()
+                        .position(at)
+                        .anchor(gpui_kit::Anchor::BottomLeft)
+                        .snap_to_window()
+                        .child(div().id("plot-handle-tooltip").test_support().child(
+                            gpui_kit::component::tooltip::Tooltip::new(text).build(window, cx),
+                        )),
+                )
+                .with_priority(1)
+            });
         div()
             .relative()
             .size_full()
@@ -888,7 +1170,7 @@ impl Render for PlotHandlesState {
             .child(
                 Canvas::new("plot-handles", &self.canvas, cx)
                     .size_full()
-                    .hit_test(move |p| hit_layout.borrow().hit(p, radius))
+                    .hit_test(move |p| hit_layout.borrow().hit(p))
                     .cursor(|item, dragging| match (item, dragging) {
                         (_, true) => CursorStyle::ClosedHand,
                         (Some(_), false) => CursorStyle::OpenHand,
@@ -908,9 +1190,8 @@ impl Render for PlotHandlesState {
                                 weak.update(cx, |s, cx| s.sync_items(cx)).ok();
                             });
                         }
-                        let rest = size_token.handle();
-                        let hover = size_token.handle_hover();
                         for m in marks.iter() {
+                            let (rest, hover) = (m.size.handle(), m.size.handle_hover());
                             let (x, y) = view.to_local(m.at);
                             let c = bounds.origin + point(px(x), px(y));
                             let disc = |d: f32| {
@@ -928,13 +1209,18 @@ impl Render for PlotHandlesState {
                                     Default::default(),
                                 ));
                             }
-                            let fill = if m.disabled { dimmed } else { m.colour };
+                            let ink = if m.disabled { dimmed } else { m.colour };
+                            let (fill, border) = if m.hollow {
+                                (gpui_kit::transparent_black(), ink)
+                            } else {
+                                (ink, edge)
+                            };
                             window.paint_quad(quad(
                                 disc(rest),
                                 px(rest / 2.),
                                 fill,
-                                px(1.5),
-                                edge,
+                                px(if m.hollow { 2. } else { 1.5 }),
+                                border,
                                 Default::default(),
                             ));
                             if m.ring {
@@ -951,6 +1237,7 @@ impl Render for PlotHandlesState {
                         }
                     }),
             )
+            .children(tooltip)
     }
 }
 
@@ -1008,12 +1295,21 @@ mod tests {
     fn keys_type_step_and_open_the_menu() {
         let none = mods(false, false, false);
         let shift = mods(true, false, false);
-        assert_eq!(handle_key("enter", &none), Some(HandleKey::TypeValue));
-        assert_eq!(handle_key("menu", &none), Some(HandleKey::ContextMenu));
-        assert_eq!(handle_key("f10", &shift), Some(HandleKey::ContextMenu));
-        assert_eq!(handle_key("f10", &none), None);
         assert_eq!(
-            handle_key("up", &shift),
+            handle_key("enter", &none, AxisLock::Unlocked, false),
+            Some(HandleKey::TypeValue)
+        );
+        assert_eq!(
+            handle_key("menu", &none, AxisLock::Unlocked, false),
+            Some(HandleKey::ContextMenu)
+        );
+        assert_eq!(
+            handle_key("f10", &shift, AxisLock::Unlocked, false),
+            Some(HandleKey::ContextMenu)
+        );
+        assert_eq!(handle_key("f10", &none, AxisLock::Unlocked, false), None);
+        assert_eq!(
+            handle_key("up", &shift, AxisLock::Unlocked, false),
             Some(HandleKey::Step {
                 x: 0,
                 y: 1,
@@ -1021,14 +1317,34 @@ mod tests {
             })
         );
         assert_eq!(
-            handle_key("left", &none),
+            handle_key("left", &none, AxisLock::Unlocked, false),
             Some(HandleKey::Step {
                 x: -1,
                 y: 0,
                 fine: false
             })
         );
-        assert_eq!(handle_key("tab", &none), None, "navigation is the canvas's");
+        assert_eq!(
+            handle_key("tab", &none, AxisLock::Unlocked, false),
+            None,
+            "navigation is the canvas's"
+        );
+        assert_eq!(
+            handle_key("home", &none, AxisLock::Unlocked, false),
+            None,
+            "the host's"
+        );
+        // A horizontal-only handle lets vertical arrows go; a fine lock makes steps fine.
+        assert_eq!(handle_key("up", &none, AxisLock::LockY, false), None);
+        assert_eq!(
+            handle_key("right", &none, AxisLock::LockY, true),
+            Some(HandleKey::Step {
+                x: 1,
+                y: 0,
+                fine: true
+            })
+        );
+        assert_eq!(handle_key("left", &none, AxisLock::LockX, false), None);
     }
 
     #[test]
@@ -1076,18 +1392,50 @@ mod tests {
     }
 
     #[test]
+    fn locks_keep_one_coordinate_and_the_fine_lock_slows_the_drag() {
+        let view = ViewTransform::new((0.0, 10.0), (2.0, -10.0), (200.0, 100.0));
+        let none = mods(false, false, false);
+        let mut d = HandleDrag::begin(1, (25.0, 5.0), (50.0, 50.0), &none, &view)
+            .with_lock(AxisLock::LockY);
+        match d.update((90.0, 10.0), &none) {
+            DragStep::Move { at, .. } => {
+                assert!((at.0 - 45.0).abs() < 1e-9 && at.1 == 5.0, "{at:?}")
+            }
+            other => panic!("{other:?}"),
+        }
+        let mut d = HandleDrag::begin(1, (25.0, 5.0), (50.0, 50.0), &none, &view)
+            .with_lock(AxisLock::LockX)
+            .with_fine_lock(true);
+        match d.update((90.0, 30.0), &none) {
+            DragStep::Move { at, fine } => {
+                assert!(fine);
+                assert!(at.0 == 25.0 && (at.1 - 5.2).abs() < 1e-9, "{at:?}")
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
     fn hits_pick_the_nearest_enabled_handle_within_the_radius() {
         let layout = Layout {
             size: (100.0, 100.0),
-            centres: vec![
-                (1, point(px(10.0), px(10.0)), false),
-                (2, point(px(16.0), px(10.0)), false),
-                (3, point(px(50.0), px(50.0)), true),
-            ],
+            centres: [
+                (1, 10.0, 10.0, false),
+                (2, 16.0, 10.0, false),
+                (3, 50.0, 50.0, true),
+            ]
+            .into_iter()
+            .map(|(key, x, y, disabled)| Centre {
+                key,
+                at: point(px(x), px(y)),
+                disabled,
+                radius: 8.0,
+            })
+            .collect(),
         };
-        assert_eq!(layout.hit(point(px(14.0), px(10.0)), 8.0), Some(2));
-        assert_eq!(layout.hit(point(px(11.0), px(10.0)), 8.0), Some(1));
-        assert_eq!(layout.hit(point(px(50.0), px(50.0)), 8.0), None, "disabled");
-        assert_eq!(layout.hit(point(px(90.0), px(90.0)), 8.0), None);
+        assert_eq!(layout.hit(point(px(14.0), px(10.0))), Some(2));
+        assert_eq!(layout.hit(point(px(11.0), px(10.0))), Some(1));
+        assert_eq!(layout.hit(point(px(50.0), px(50.0))), None, "disabled");
+        assert_eq!(layout.hit(point(px(90.0), px(90.0))), None);
     }
 }
