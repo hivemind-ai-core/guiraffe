@@ -57,7 +57,7 @@ use guiraffe_core::{
 };
 
 use crate::Orientation;
-use crate::gesture::{Click, Drag, GestureHit, GestureStep, Gestures, Hover, HoverChange};
+use crate::gesture::{Click, Drag, GestureHit, GestureStep, Gestures, Hover, HoverChange, Press};
 use guiraffe_geometry::{WorldPoint, spatial::RectIndex};
 
 /// A virtual item's stable key, chosen by the host. At most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1): the
@@ -150,6 +150,8 @@ pub enum CanvasEvent<H> {
         item: Option<H>,
         position: Point<Pixels>,
     },
+    /// A button went down (on the press frame, before any click or drag it starts).
+    Press(Press<H>),
     Click(Click<H>),
     DragBegin(Drag<H>),
     DragUpdate(Drag<H>),
@@ -366,6 +368,7 @@ struct Core<H: 'static> {
     item_key: Option<ItemKeyFn>,
     arrow_target: Option<ArrowTargetFn>,
     indicator: FocusIndicator,
+    jump_keys: bool,
 }
 
 /// The canvas's state entity. See the [module docs](self).
@@ -415,6 +418,7 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
                 item_key: None,
                 arrow_target: None,
                 indicator: FocusIndicator::Inherit,
+                jump_keys: true,
             }));
             let focus = cx.focus_handle().tab_stop(true);
             let (state, weak_core) = (cx.weak_entity(), Rc::downgrade(&core));
@@ -465,6 +469,13 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
     /// handle's ring).
     pub fn set_focus_indicator(&mut self, indicator: FocusIndicator) {
         self.core.borrow_mut().indicator = indicator;
+    }
+
+    /// Whether Home and End jump to the first and last item (the default). Off, the canvas
+    /// leaves them to the host (a plot maps them to a value's minimum and maximum): the item
+    /// key handler still hears them first, and unhandled they propagate.
+    pub fn set_jump_keys(&mut self, enabled: bool) {
+        self.core.borrow_mut().jump_keys = enabled;
     }
 
     /// Whether the canvas draws the focused item's ring now (see
@@ -906,7 +917,8 @@ fn emit<H: Clone + PartialEq + 'static>(
 
 fn step_event<H>(step: GestureStep<H>) -> Option<CanvasEvent<H>> {
     match step {
-        GestureStep::None | GestureStep::Press(_) => None,
+        GestureStep::None => None,
+        GestureStep::Press(p) => Some(CanvasEvent::Press(p)),
         GestureStep::Begin(d) => Some(CanvasEvent::DragBegin(d)),
         GestureStep::Update(d) => Some(CanvasEvent::DragUpdate(d)),
         GestureStep::End(d) => Some(CanvasEvent::DragEnd(d)),
@@ -1012,7 +1024,7 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
                 }
                 let (step, target) = {
                     let c = core.borrow();
-                    if c.order.is_empty() {
+                    if c.order.is_empty() || (!c.jump_keys && matches!(key, "home" | "end")) {
                         return;
                     }
                     let shift = e.keystroke.modifiers.shift;

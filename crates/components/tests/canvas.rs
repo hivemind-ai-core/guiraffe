@@ -768,3 +768,37 @@ fn a_keyboard_indicator_rings_only_after_keyboard_input(cx: &mut TestAppContext)
     });
     assert!(!ring(vcx));
 }
+
+#[gpui_kit::test]
+fn a_press_is_an_event_on_its_own_frame(cx: &mut TestAppContext) {
+    let (_, _, log, vcx) = mount(cx);
+    vcx.simulate_mouse_down(at(5., 5.), MouseButton::Left, Modifiers::default());
+    let presses: Vec<_> = log
+        .borrow()
+        .iter()
+        .filter_map(|e| match e {
+            CanvasEvent::Press(p) => Some((p.item, p.position)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(presses, [(Some(0), local(5., 5.))]);
+    vcx.simulate_mouse_up(at(5., 5.), MouseButton::Left, Modifiers::default());
+}
+
+#[gpui_kit::test]
+fn jump_keys_off_leaves_home_and_end_to_the_host(cx: &mut TestAppContext) {
+    let (row, keys, vcx) = mount_row(cx, ItemNavigation::Tab, &[]);
+    vcx.simulate_keystrokes("tab tab");
+    assert_eq!(focused_item(&row, vcx), Some(1));
+    vcx.update(|_, cx| {
+        let state = row.read(cx).state.clone();
+        state.update(cx, |s, _| s.set_jump_keys(false));
+    });
+    vcx.simulate_keystrokes("home end");
+    assert_eq!(focused_item(&row, vcx), Some(1), "focus stays");
+    let heard: Vec<_> = keys.borrow().iter().map(|k| k.1.clone()).collect();
+    assert!(
+        heard.ends_with(&["home".to_owned(), "end".to_owned()]),
+        "the item handler still hears them: {heard:?}"
+    );
+}
