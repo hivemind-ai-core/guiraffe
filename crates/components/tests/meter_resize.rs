@@ -104,9 +104,11 @@ fn resizing_a_bank_in_place_keeps_the_survivors_state_and_draws_the_bank_alone(
         });
         assert_eq!(renders.get(), host, "the root never renders");
         assert_eq!(sibling_renders.get(), siblings, "a sibling never renders");
-        // The bank renders; its width changed, so the view enclosing its region is laid
-        // out again from last frame (not rendered). No other view is built.
-        assert!(built <= 2, "{built} views built: no window-wide redraw");
+        // The bank renders and wakes its live layer (a view of its own, laid out inside the
+        // bank's element); its width
+        // changed, so the view enclosing its region is laid out again from last frame (not
+        // rendered). No other view is built.
+        assert!(built <= 4, "{built} views built: no window-wide redraw");
         assert_eq!(vcx.update(|_, cx| bank.read(cx).len()), count);
         assert_eq!(vcx.update(|_, cx| bank.read(cx).keys()), next);
         assert_eq!(state(vcx), before, "survivors keep peak hold and clip");

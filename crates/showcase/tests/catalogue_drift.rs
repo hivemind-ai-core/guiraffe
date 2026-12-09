@@ -964,6 +964,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
+        "components::MeterBank::layer",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
+    ),
+    (
         "components::MeterOptions::field well",
         "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
