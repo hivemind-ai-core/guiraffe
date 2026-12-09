@@ -129,6 +129,7 @@ pub struct Popover {
     appearance: bool,
     overlay_closable: bool,
     on_open_change: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
+    anchor_point: Option<Point<Pixels>>,
 }
 
 impl Popover {
@@ -151,7 +152,18 @@ impl Popover {
             default_open: false,
             open: None,
             on_open_change: None,
+            anchor_point: None,
         }
+    }
+
+    /// Anchor to a point instead of a trigger (a handle on a plot): `point` is relative to
+    /// the nearest positioned (`relative()`) ancestor. No trigger is needed; control it
+    /// with [`Self::open`] and [`Self::on_open_change`]. Escape and a press outside close
+    /// it (presses on overlays opened from it count as inside), and focus returns to what
+    /// had it when it opened.
+    pub fn anchor_point(mut self, point: Point<Pixels>) -> Self {
+        self.anchor_point = Some(point);
+        self
     }
 
     /// Set the anchor corner of the popover, default is [`Anchor::TopLeft`].
@@ -402,6 +414,7 @@ impl RenderOnce for Popover {
                         )
                     })
             })
+            .when_some(self.anchor_point, |this, point| this.anchor_point(point))
             .when_some(self.trigger, |this, trigger| this.trigger_with(trigger))
             .when_some(trigger_style, |this, style| this.refine_style(&style))
             .when_some(self.open, |this, open| this.open(open))

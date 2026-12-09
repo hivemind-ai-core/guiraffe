@@ -1,0 +1,141 @@
+//! Issue 280: a popover anchored to a point (Popover::anchor_point) with no trigger element,
+//! controlled by `open` / `on_open_change`: it opens at the point, closes on Escape or a press
+//! outside, and returns focus to what had it.
+use gpui_kit::{
+    Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render, Styled,
+    TestAppContext, TestSupportExt, VisualTestContext, Window, component::popover::Popover, div,
+    point, prelude::FluentBuilder as _, px, size, test::TestWindowExt,
+};
+
+struct Host {
+    open: bool,
+    closes: usize,
+    field: FocusHandle,
+}
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let host = cx.weak_entity();
+        div()
+            .size_full()
+            .child(
+                div()
+                    .id("field")
+                    .test_support()
+                    .track_focus(&self.field)
+                    .w(px(20.))
+                    .h(px(20.)),
+            )
+            .child(
+                div()
+                    .id("area")
+                    .relative()
+                    .left(px(100.))
+                    .w(px(200.))
+                    .h(px(100.))
+                    .when(self.open, |d| {
+                        d.child(
+                            Popover::new("at-point")
+                                .anchor_point(point(px(40.), px(30.)))
+                                .offset(px(0.))
+                                .appearance(false)
+                                .open(true)
+                                .on_open_change(move |open, _, cx| {
+                                    if !*open {
+                                        host.update(cx, |h, cx| {
+                                            h.open = false;
+                                            h.closes += 1;
+                                            cx.notify();
+                                        })
+                                        .ok();
+                                    }
+                                })
+                                .content(|_, _, _| {
+                                    div()
+                                        .id("point-content")
+                                        .test_support()
+                                        .w(px(80.))
+                                        .h(px(40.))
+                                }),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .id("outside")
+                    .test_support()
+                    .absolute()
+                    .top(px(400.))
+                    .left(px(400.))
+                    .w(px(30.))
+                    .h(px(30.)),
+            )
+    }
+}
+
+fn mount(cx: &mut TestAppContext) -> (Entity<Host>, &mut VisualTestContext) {
+    cx.update(|cx| {
+        gpui_kit::component::init(cx);
+        guiraffe_components::init(cx);
+    });
+    let (host, vcx) = cx.add_window_view(|_, cx| Host {
+        open: false,
+        closes: 0,
+        field: cx.focus_handle(),
+    });
+    vcx.simulate_resize(size(px(600.), px(500.)));
+    vcx.run_until_parked();
+    (host, vcx)
+}
+
+fn open_at_point(host: &Entity<Host>, vcx: &mut VisualTestContext) {
+    vcx.update(|window, cx| {
+        let field = host.read(cx).field.clone();
+        field.focus(window, cx);
+        host.update(cx, |h, cx| {
+            h.open = true;
+            cx.notify();
+        });
+    });
+    vcx.run_until_parked();
+}
+
+fn shown(vcx: &mut VisualTestContext) -> bool {
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find("point-content").is_some()
+    })
+}
+
+#[gpui_kit::test]
+fn opens_at_the_point_and_escape_returns_focus(cx: &mut TestAppContext) {
+    let (host, vcx) = mount(cx);
+    open_at_point(&host, vcx);
+    assert!(shown(vcx));
+    let bounds = vcx.update(|window, _| window.find("point-content").bounds());
+    assert_eq!(
+        bounds.origin,
+        point(px(140.), px(50.)),
+        "(40, 30) in the area at (100, 20)"
+    );
+    vcx.simulate_keystrokes("escape");
+    vcx.run_until_parked();
+    assert!(!shown(vcx));
+    let (focused, closes) =
+        vcx.update(|window, cx| (host.read(cx).field.is_focused(window), host.read(cx).closes));
+    assert!(focused, "focus returns to the field");
+    assert_eq!(closes, 1);
+}
+
+#[gpui_kit::test]
+fn a_press_outside_closes_it(cx: &mut TestAppContext) {
+    let (host, vcx) = mount(cx);
+    open_at_point(&host, vcx);
+    vcx.update(|window, cx| window.click("point-content", cx));
+    vcx.run_until_parked();
+    assert!(shown(vcx), "a press inside keeps it");
+    vcx.update(|window, cx| window.click("outside", cx));
+    vcx.run_until_parked();
+    assert!(!shown(vcx));
+    assert_eq!(vcx.update(|_, cx| host.read(cx).closes), 1);
+}

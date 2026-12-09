@@ -225,6 +225,7 @@ pub struct Popover {
     mouse_button: MouseButton,
     overlay_closable: bool,
     on_open_change: Option<OpenChangeHandler>,
+    anchor_point: Option<gpui::Point<gpui::Pixels>>,
 }
 
 impl Popover {
@@ -243,11 +244,23 @@ impl Popover {
             mouse_button: MouseButton::Left,
             overlay_closable: true,
             on_open_change: None,
+            anchor_point: None,
         }
     }
 
     pub fn anchor(mut self, anchor: impl Into<Anchor>) -> Self {
         self.anchor = anchor.into();
+        self
+    }
+
+    /// Anchor to a point instead of a trigger element: a handle on a plot, a spot on a
+    /// canvas. `point` is relative to the nearest positioned (`relative()`) ancestor the
+    /// popover is placed in; the popup opens from it as from a zero-size trigger there, so
+    /// [`Self::anchor`] and [`Self::offset`] still apply. There is no trigger to press:
+    /// control it with [`Self::open`] and [`Self::on_open_change`]. It closes on Escape or a
+    /// press outside it and its overlays (#279), and returns focus to what had it at open.
+    pub fn anchor_point(mut self, point: gpui::Point<gpui::Pixels>) -> Self {
+        self.anchor_point = Some(point);
         self
     }
 
@@ -355,8 +368,11 @@ impl RenderOnce for Popover {
 
         let open = state.read(cx).is_open();
         let focus_handle = state.read(cx).focus_handle(cx);
-        let Some(trigger) = self.trigger else {
-            return div().id("empty").into_any_element();
+        let anchor_point = self.anchor_point;
+        let trigger: TriggerBuilder = match (self.trigger, anchor_point) {
+            (Some(trigger), _) => trigger,
+            (None, Some(_)) => Box::new(|_, _, _| div().into_any_element()),
+            (None, None) => return div().id("empty").into_any_element(),
         };
         let parent_view_id = window.current_view();
         let trigger_node = state.read(cx).trigger_node.clone();
@@ -364,6 +380,9 @@ impl RenderOnce for Popover {
             self.id,
             crate::overlay_stack::TriggerNode::new(trigger_node, trigger(open, window, cx)),
         )
+            .when_some(anchor_point, |this, p| {
+                this.absolute().left(p.x).top(p.y).size_0()
+            })
             .refine_style(&self.style)
             .anchor(self.anchor)
             .offset(self.offset)

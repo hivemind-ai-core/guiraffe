@@ -48,7 +48,7 @@ use gpui_kit::{
     WeakEntity, Window, div, outline, prelude::*,
 };
 use guiraffe_core::{
-    GuiraffeTheme, ModifiersExt, StateKind, Variant,
+    FocusIndicator, GuiraffeTheme, ModifiersExt, StateKind, Variant,
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Outcome, Source, names,
@@ -365,6 +365,7 @@ struct Core<H: 'static> {
     navigation: ItemNavigation,
     item_key: Option<ItemKeyFn>,
     arrow_target: Option<ArrowTargetFn>,
+    indicator: FocusIndicator,
 }
 
 /// The canvas's state entity. See the [module docs](self).
@@ -413,6 +414,7 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
                 navigation: ItemNavigation::Arrows,
                 item_key: None,
                 arrow_target: None,
+                indicator: FocusIndicator::Inherit,
             }));
             let focus = cx.focus_handle().tab_stop(true);
             let (state, weak_core) = (cx.weak_entity(), Rc::downgrade(&core));
@@ -455,6 +457,20 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
 
     pub fn item_navigation(&self) -> ItemNavigation {
         self.core.borrow().navigation
+    }
+
+    /// When the canvas draws the focused item's ring: [`FocusIndicator::Focused`] (also
+    /// `Inherit`, the default) whenever the canvas has focus, `Keyboard` only after
+    /// keyboard input (focus-visible), `Never` when the host draws its own (a round
+    /// handle's ring).
+    pub fn set_focus_indicator(&mut self, indicator: FocusIndicator) {
+        self.core.borrow_mut().indicator = indicator;
+    }
+
+    /// Whether the canvas draws the focused item's ring now (see
+    /// [`Self::set_focus_indicator`]).
+    pub fn focus_ring_visible(&self, window: &Window) -> bool {
+        ring_visible(&self.core.borrow(), &self.focus, window)
     }
 
     /// Hear keys for the focused item before navigation (every press and every repeat).
@@ -657,6 +673,13 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
             .get(&key)
             .map(|e| e.item.snapshot(core.focused == Some(key)))
     }
+}
+
+fn ring_visible<H>(core: &Core<H>, focus: &FocusHandle, window: &Window) -> bool {
+    core.focused.is_some()
+        && core
+            .indicator
+            .visible(focus.is_focused(window), window.last_input_was_keyboard())
 }
 
 /// The canvas's own bus actions.
@@ -1233,16 +1256,15 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
                 paint(bounds, window, cx)
             });
         }
-        // The focused item's ring (keyboard focus only).
+        // The focused item's ring, as the focus indicator setting asks.
         let focused = {
             let core = self.core.borrow();
             core.focused
                 .and_then(|k| core.items.get(&k))
                 .map(|e| e.item.bounds)
+                .filter(|_| ring_visible(&core, &self.focus, window))
         };
-        if let Some(b) = focused
-            && self.focus.is_focused(window)
-        {
+        if let Some(b) = focused {
             let ring = GuiraffeTheme::global(cx)
                 .state(StateKind::FocusRing, Variant::Default, None)
                 .border

@@ -14,6 +14,7 @@ use std::{cell::RefCell, ops::Range, rc::Rc};
 
 mod cache;
 pub mod frequency;
+mod hsla;
 mod live;
 mod paths;
 pub use cache::{LayerPaints, PlotPaintCounts, PlotPaintStats};

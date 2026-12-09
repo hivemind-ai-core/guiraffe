@@ -37,6 +37,14 @@ impl Size {
     pub fn icon_size(self) -> f32 {
         self.pick([12.0, 14.0, 16.0, 20.0, 24.0])
     }
+    /// Diameter of a plot handle (an EQ band node, an envelope corner) at rest.
+    pub fn handle(self) -> f32 {
+        self.pick([8.0, 10.0, 12.0, 14.0, 16.0])
+    }
+    /// Diameter of a plot handle while hovered, dragged or focused (its ring's outer edge).
+    pub fn handle_hover(self) -> f32 {
+        self.pick([12.0, 14.0, 16.0, 18.0, 20.0])
+    }
     /// Container max width.
     pub fn container_width(self) -> f32 {
         self.pick([540.0, 720.0, 960.0, 1140.0, 1320.0])
@@ -93,6 +101,9 @@ mod tests {
             assert!(a.radius() < b.radius());
             assert!(a.font_size() < b.font_size());
             assert!(a.control_height() < b.control_height());
+            assert!(a.handle() < b.handle());
+            assert!(a.handle_hover() < b.handle_hover());
+            assert!(a.handle() < a.handle_hover());
             assert!(a.breakpoint() < b.breakpoint());
             assert!(a.container_width() < b.container_width());
         }
