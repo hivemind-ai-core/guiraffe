@@ -46,6 +46,9 @@ pub struct PopoverState {
     /// Held while open, so that a state collected without being closed — this
     /// lives in element state — takes its registration with it.
     deferred_context: Option<DeferredPopover>,
+    /// Its place in the window's overlay stack while open, so presses on overlays opened from
+    /// its content (lists, menus, nested popovers) count as inside it.
+    overlay: Option<crate::OverlayNode>,
 }
 
 impl PopoverState {
@@ -58,6 +61,7 @@ impl PopoverState {
             on_open_change: None,
             dismiss_subscription: None,
             deferred_context: None,
+            overlay: None,
         }
     }
 
@@ -81,6 +85,9 @@ impl PopoverState {
     pub fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
         self.open = open;
         self.deferred_context = open.then(|| GlobalState::register_deferred_popover(cx));
+        if !open {
+            self.overlay = None;
+        }
     }
 
     #[doc(hidden)]
@@ -105,6 +112,14 @@ impl PopoverState {
         }
         if opening {
             self.previous_focus_handle = window.focused(cx);
+            // Before it takes focus: its parent is the overlay the focus is in now. Its own
+            // handle is the one its content tracks, so overlays opened inside it find it.
+            self.overlay = Some(crate::OverlayNode::open(
+                &self.focus_handle,
+                None,
+                window,
+                cx,
+            ));
         }
         self.set_open(opening, cx);
 
@@ -388,13 +403,24 @@ impl RenderOnce for Popover {
             .when(self.overlay_closable, |this| {
                 this.on_mouse_down_out({
                     let state = state.clone();
-                    move |_, window, cx| {
+                    move |event, window, cx| {
+                        // A press on an overlay opened from this popover (its dropdown list,
+                        // submenu, Select list or nested popover) is inside it.
+                        let inside = state.read(cx).overlay.as_ref().is_some_and(|overlay| {
+                            overlay.descendant_contains(event.position, window, cx)
+                        });
+                        if inside {
+                            return;
+                        }
                         state.update(cx, |state, cx| state.dismiss(window, cx));
                         cx.notify(parent_view_id);
                     }
                 })
             });
-        popup.content(content).into_any_element()
+        match state.read(cx).overlay.clone() {
+            Some(overlay) => popup.content(overlay.surface(content)).into_any_element(),
+            None => popup.content(content).into_any_element(),
+        }
     }
 }
 

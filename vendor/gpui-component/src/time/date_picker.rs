@@ -154,6 +154,8 @@ pub struct DatePickerState {
     focus_handle: FocusHandle,
     date: Date,
     open: bool,
+    /// The open popup's place in the window's overlay stack.
+    overlay: Option<gpui_base::OverlayNode>,
     calendar: Entity<CalendarState>,
     date_format: Option<SharedString>,
     number_of_months: usize,
@@ -233,6 +235,7 @@ impl DatePickerState {
             date,
             calendar,
             open: false,
+            overlay: None,
             date_format: None,
             number_of_months: 1,
             disabled_matcher: None,
@@ -444,6 +447,15 @@ impl DatePickerState {
     fn set_open(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
         if !open {
             self.focus_back_if_need(window, cx);
+            self.overlay = None;
+        } else if !self.open {
+            // Its popup is an overlay of whatever the focus is in (a popover it lies in).
+            self.overlay = Some(gpui_base::OverlayNode::open(
+                &self.focus_handle,
+                None,
+                window,
+                cx,
+            ));
         }
         self.open = open;
         cx.notify();
@@ -799,7 +811,8 @@ impl RenderOnce for DatePicker {
                                     view.on_escape(&Cancel, window, cx);
                                 }),
                             )
-                            .child(
+                            .child(crate::searchable_list::state::overlay_surface(
+ state.overlay.as_ref(),
                                 h_flex()
                                     .gap_3()
                                     .h_full()
@@ -847,7 +860,7 @@ impl RenderOnce for DatePicker {
                                                 ))
                                             }),
                                     ),
-                            ),
+                            )),
                         cx,
                     ))
                     .with_priority(gpui_base::POPUP_PRIORITY),

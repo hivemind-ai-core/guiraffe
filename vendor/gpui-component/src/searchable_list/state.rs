@@ -25,6 +25,9 @@ where
     /// Held while the popup is open, so that a component dropped without
     /// closing it first takes its registration with it.
     pub(crate) deferred_context: Option<DeferredPopover>,
+    /// The open list's place in the window's overlay stack, so a press on it is inside the
+    /// popover it was opened from.
+    pub(crate) overlay: Option<gpui_base::OverlayNode>,
     pub(crate) bounds: Bounds<Pixels>,
 
     // Shared options
@@ -117,6 +120,7 @@ where
             selection,
             open: false,
             deferred_context: None,
+            overlay: None,
             bounds: Bounds::default(),
             size: Size::default(),
             style: StyleRefinement::default(),
@@ -243,5 +247,17 @@ where
         self.list.update(cx, |l, _| {
             l.delegate_mut().update_selection_snapshot(snapshot);
         });
+    }
+}
+
+/// `element` as the surface of `overlay` (its hitbox recorded), or unchanged without one.
+pub(crate) fn overlay_surface(
+    overlay: Option<&gpui_base::OverlayNode>,
+    element: impl gpui::IntoElement,
+) -> gpui::AnyElement {
+    use gpui::IntoElement as _;
+    match overlay {
+        Some(overlay) => overlay.surface(element).into_any_element(),
+        None => element.into_any_element(),
     }
 }

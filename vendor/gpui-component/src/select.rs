@@ -420,6 +420,11 @@ where
     fn toggle_menu(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
 
+        if !self.state.open {
+            // Before the list takes focus: its parent is the overlay the focus is in now.
+            let list_focus = self.state.list.focus_handle(cx);
+            self.state.overlay = Some(gpui_base::OverlayNode::open(&list_focus, None, window, cx));
+        }
         self.set_open(!self.state.open, cx);
 
         if self.state.open {
@@ -462,6 +467,9 @@ where
         let dismissed = self.state.open && !open;
         self.state.open = open;
         self.state.deferred_context = open.then(|| GlobalState::register_deferred_popover(cx));
+        if !open {
+            self.state.overlay = None;
+        }
 
         if dismissed {
             cx.emit(DismissEvent);
@@ -644,7 +652,8 @@ where
                                     Length::Definite(w) => this.w(w),
                                 })
                                 .popover_style(cx)
-                                .child(
+                                .child(crate::searchable_list::state::overlay_surface(
+                                    self.state.overlay.as_ref(),
                                     List::new(&self.state.list)
                                         .when_some(
                                             self.state.search_placeholder.clone(),
@@ -658,7 +667,7 @@ where
                                             list.scroll_bounce(on)
                                         })
                                         .paddings(Edges::all(DROPDOWN_LIST_PADDING)),
-                                )
+                                ))
                                 .on_mouse_down_out(cx.listener(|this, _, window, cx| {
                                     this.escape(&Cancel, window, cx);
                                 })),

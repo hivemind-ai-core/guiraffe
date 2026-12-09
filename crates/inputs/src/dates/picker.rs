@@ -322,6 +322,9 @@ pub struct Picker<V: PickerValue> {
     /// The selection being edited in the popover.
     pending: Parts,
     open: bool,
+    /// The open popover's place in the window's overlay stack, so presses on it count as
+    /// inside a popover the picker lies in.
+    overlay: Option<gpui_kit::base::OverlayNode>,
     focus: FocusHandle,
     calendar: Entity<CalendarState>,
     start_time: Entity<TimeFieldState>,
@@ -443,6 +446,7 @@ impl<V: PickerValue> Picker<V> {
                 value: None,
                 pending: Parts::default(),
                 open: false,
+                overlay: None,
                 focus,
                 calendar,
                 start_time,
@@ -721,6 +725,11 @@ impl<V: PickerValue> Picker<V> {
     }
 
     fn apply_open(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.overlay = open.then(|| {
+            self.overlay
+                .clone()
+                .unwrap_or_else(|| gpui_kit::base::OverlayNode::open(&self.focus, None, window, cx))
+        });
         self.open = open;
         self.hover = None;
         if open {
@@ -1565,11 +1574,14 @@ impl<V: PickerValue> Picker<V> {
             .when(self.open, |el| {
                 el.child(
                     div().absolute().top_full().left_0().child(
-                        deferred(
-                            anchored()
-                                .snap_to_window_with_margin(px(8.))
-                                .child(self.popover.clone()),
-                        )
+                        deferred(anchored().snap_to_window_with_margin(px(8.)).child(
+                            match &self.overlay {
+                                Some(overlay) => {
+                                    overlay.surface(self.popover.clone()).into_any_element()
+                                }
+                                None => self.popover.clone().into_any_element(),
+                            },
+                        ))
                         .with_priority(1),
                     ),
                 )

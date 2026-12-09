@@ -312,6 +312,12 @@ pub struct PopupMenu {
 
     /// The parent menu of this menu, if this is a submenu
     parent_menu: Option<WeakEntity<Self>>,
+    /// Its place in the window's overlay stack, from its first render: a press on it (or on
+    /// overlays opened from it) is inside the popovers it was opened from.
+    overlay: Option<gpui_base::OverlayNode>,
+    /// The submenu item Escape closed: it stays highlighted with its submenu hidden until it is
+    /// opened again (Right, Enter, a click or the pointer).
+    closed_submenu: Option<usize>,
     scrollable: bool,
     /// Frames left to scroll the checked item into view on open. Zero once
     /// done, so the user's scrolling is not overridden afterwards.
@@ -353,6 +359,8 @@ impl PopupMenu {
             previous_focus_handle: None,
             trigger_focus_handle: None,
             parent_menu: None,
+            overlay: None,
+            closed_submenu: None,
             menu_items: Vec::new(),
             selected_index: None,
             min_width: None,
@@ -874,6 +882,9 @@ impl PopupMenu {
     }
 
     pub(crate) fn active_submenu(&self) -> Option<Entity<PopupMenu>> {
+        if self.closed_submenu.is_some() && self.closed_submenu == self.selected_index {
+            return None;
+        }
         if let Some(ix) = self.selected_index {
             if let Some(item) = self.menu_items.get(ix) {
                 return match item {
@@ -907,6 +918,7 @@ impl PopupMenu {
         cx.stop_propagation();
         window.prevent_default();
         self.selected_index = Some(ix);
+        self.closed_submenu = None;
         self.activate(event, window, cx);
     }
 
@@ -976,6 +988,7 @@ impl PopupMenu {
     }
 
     fn set_selected_index(&mut self, ix: usize, cx: &mut Context<Self>) {
+        self.closed_submenu = None;
         if self.selected_index != Some(ix) {
             self.selected_index = Some(ix);
             self.scroll_handle.scroll_to_item(ix);
@@ -1114,6 +1127,7 @@ impl PopupMenu {
     }
 
     fn _select_submenu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.closed_submenu = None;
         if let Some(active_submenu) = self.active_submenu() {
             // Focus the submenu, so that can be handle the action.
             active_submenu.update(cx, |view, cx| {
@@ -1177,6 +1191,22 @@ impl PopupMenu {
         }
     }
 
+    /// Escape: a submenu closes alone and hands focus back to its parent menu, its item still
+    /// highlighted (WAI-ARIA); a top-level menu dismisses.
+    fn cancel(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(parent) = self.parent_menu.as_ref().and_then(|parent| parent.upgrade()) else {
+            self.dismiss(&Cancel, window, cx);
+            return;
+        };
+        self.selected_index = None;
+        parent.update(cx, |parent, cx| {
+            parent.closed_submenu = parent.selected_index;
+            parent.focus_handle.focus(window, cx);
+            cx.notify();
+        });
+        cx.notify();
+    }
+
     /// Dismiss the menu and the entire parent chain.
     ///
     /// The submenu is closed together with its parent, same as macOS menus.
@@ -1215,6 +1245,15 @@ impl PopupMenu {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Nor on an overlay opened from this menu.
+        if self
+            .overlay
+            .as_ref()
+            .is_some_and(|overlay| overlay.descendant_contains(*position, window, cx))
+        {
+            return;
+        }
+
         // Do not dismiss, if click inside the parent menu
         if let Some(parent) = self.parent_menu.as_ref() {
             if let Some(parent) = parent.upgrade() {
@@ -1233,6 +1272,33 @@ impl PopupMenu {
         }
 
         self.dismiss(&Cancel, window, cx);
+    }
+
+    /// The menu's overlay node, registered on first use: a submenu under its parent menu's,
+    /// any other menu under the overlay it was opened from (its previous focus, else the
+    /// trigger's).
+    fn overlay_node(&mut self, window: &Window, cx: &App) -> gpui_base::OverlayNode {
+        if let Some(node) = &self.overlay {
+            return node.clone();
+        }
+        let parent = self
+            .parent_menu
+            .as_ref()
+            .and_then(|parent| parent.upgrade())
+            .and_then(|parent| parent.read(cx).overlay.clone());
+        let node = match parent {
+            Some(parent) => gpui_base::OverlayNode::open_child(&parent, &self.focus_handle, cx),
+            None => gpui_base::OverlayNode::open(
+                &self.focus_handle,
+                self.previous_focus_handle
+                    .as_ref()
+                    .or(self.trigger_focus_handle.as_ref()),
+                window,
+                cx,
+            ),
+        };
+        self.overlay = Some(node.clone());
+        node
     }
 
     fn on_mouse_down_out(
@@ -1380,6 +1446,7 @@ impl PopupMenu {
                         this.focus_handle.focus(window, cx);
                     }
                     this.selected_index = Some(ix);
+                    this.closed_submenu = None;
                 } else if !is_submenu
                     && this.selected_index == Some(ix)
                     // A key press ends hover under a still pointer; keep the
@@ -1553,7 +1620,7 @@ impl PopupMenu {
                                 ),
                         ),
                 )
-                .when(selected, |this| {
+                .when(selected && self.closed_submenu != Some(ix), |this| {
                     this.child({
                         let (anchor, left) = self.submenu_anchor;
                         let is_bottom_pos =
@@ -1638,6 +1705,8 @@ impl Render for PopupMenu {
             radius: cx.theme().radius.min(px(8.)),
         };
 
+        let overlay = self.overlay_node(window, cx);
+        overlay.surface(
         v_flex()
             .id("popup-menu")
             .test_support()
@@ -1649,7 +1718,7 @@ impl Render for PopupMenu {
             .on_action(cx.listener(Self::select_left))
             .on_action(cx.listener(Self::select_right))
             .on_action(cx.listener(Self::confirm))
-            .on_action(cx.listener(Self::dismiss))
+            .on_action(cx.listener(Self::cancel))
             .on_mouse_down_out(cx.listener(Self::on_mouse_down_out))
             .popover_style(cx)
             .text_color(cx.theme().popover_foreground)
@@ -1698,6 +1767,7 @@ impl Render for PopupMenu {
             .when(self.scrollable, |this| {
                 this.vertical_scrollbar(&self.scroll_handle)
             })
+        )
     }
 }
 

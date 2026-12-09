@@ -51,6 +51,7 @@ mod otp_input;
 mod overscroll;
 mod pagination;
 pub mod plot;
+mod overlay_stack;
 mod popover;
 mod popup;
 mod positioner;
@@ -153,6 +154,7 @@ pub use observe::{ObservedElement, ObservedTextElement, TestSupportExt, TestText
 pub use otp_input::{OtpEvent, OtpInput, OtpState};
 pub use pagination::{Pagination, PaginationItem, PaginationState};
 pub use plot::PlotMotion;
+pub use overlay_stack::{OverlayNode, OverlaySurface};
 pub use popover::{Popover, PopoverState};
 pub use popup::{POPUP_PRIORITY, Popup};
 pub use positioner::{Align, Positioner, ResolvedPosition};

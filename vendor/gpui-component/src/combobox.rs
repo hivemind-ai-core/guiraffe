@@ -521,6 +521,11 @@ where
     fn toggle_menu(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
 
+        if !self.state.open {
+            // Before the list takes focus: its parent is the overlay the focus is in now.
+            let list_focus = self.state.list.focus_handle(cx);
+            self.state.overlay = Some(gpui_base::OverlayNode::open(&list_focus, None, window, cx));
+        }
         self.set_open(!self.state.open, cx);
 
         if self.state.open {
@@ -554,6 +559,9 @@ where
     fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
         self.state.open = open;
         self.state.deferred_context = open.then(|| GlobalState::register_deferred_popover(cx));
+        if !open {
+            self.state.overlay = None;
+        }
 
         cx.notify();
     }
@@ -722,6 +730,7 @@ where
                             bounds,
                             footer_el,
                             dismiss_handler,
+                            self.state.overlay.as_ref(),
                             cx,
                         ))
                         .with_priority(gpui_base::POPUP_PRIORITY),
@@ -1058,6 +1067,7 @@ fn render_popup_shell<D: SearchableListDelegate + 'static>(
     bounds: Bounds<Pixels>,
     footer_el: Option<AnyElement>,
     dismiss_handler: Box<dyn Fn(&MouseDownEvent, &mut Window, &mut App) + 'static>,
+    overlay: Option<&gpui_base::OverlayNode>,
     cx: &mut App,
 ) -> AnyElement {
     let has_footer = footer_el.is_some();
@@ -1072,7 +1082,8 @@ fn render_popup_shell<D: SearchableListDelegate + 'static>(
                 Length::Definite(w) => this.w(w),
             })
             .popover_style(cx)
-            .child(
+            .child(crate::searchable_list::state::overlay_surface(
+                overlay,
                 List::new(list)
                     .when_some(search_placeholder, |this, placeholder| {
                         this.search_placeholder(placeholder)
@@ -1080,7 +1091,7 @@ fn render_popup_shell<D: SearchableListDelegate + 'static>(
                     .with_size(size)
                     .max_h(menu_max_h)
                     .paddings(Edges::all(DROPDOWN_LIST_PADDING)),
-            )
+            ))
             .when(has_footer, |this| {
                 this.child(
                     div()

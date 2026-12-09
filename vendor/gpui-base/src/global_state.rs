@@ -22,6 +22,9 @@ pub struct DeferredPopover(#[allow(dead_code)] Rc<()>);
 pub struct GlobalState {
     app_menus: Vec<OwnedMenu>,
     deferred_popovers: Vec<Weak<()>>,
+    /// The open overlays of every window (`overlay_stack`). Behind a cell so opening one is
+    /// not a change of this global.
+    pub(crate) overlays: RefCell<Vec<Weak<crate::overlay_stack::Entry>>>,
     suppress_text_selection: bool,
     /// The text views being prepainted or painted, innermost last. Kept
     /// apart from what views read of this global: pushing and popping as
@@ -41,6 +44,7 @@ impl GlobalState {
         Self {
             app_menus: Vec::new(),
             deferred_popovers: Vec::new(),
+            overlays: RefCell::new(Vec::new()),
             suppress_text_selection: false,
             text_view_state_stack: RefCell::new(Vec::new()),
             table_cell_stack: RefCell::new(Vec::new()),
