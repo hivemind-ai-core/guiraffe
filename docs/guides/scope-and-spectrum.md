@@ -70,3 +70,38 @@ markers or bands on the same plot. That plot is rebuilt whenever it repaints, so
 controls for anything fed per block. The pure parts (`ScopeColumns`, `SpectrumState`,
 `column_spans`, `fold_columns`, `Smoothing::step`, `PeakHold::step`) are public and allocate
 only when the buffer or the width grows.
+
+## Live plots: a spectrum behind a response curve
+
+For an EQ or filter editor, build a frequency plot and stack the spectrum on it as a live
+layer. `frequency_plot(lo_hz, hi_hz, lo_db, hi_db)` makes a `PlotSurface` whose x is log10
+hertz (`hz_to_x`, `x_to_hz`), fitted to its width at every size (`fit_x`), and whose y is the
+gain range in dB. Every layer maps through that one `PlotContext`, so the grid, your curve and
+the spectrum never drift apart.
+
+```rust
+let mut plot = frequency_plot(20.0, 20_000.0, -24.0, 24.0);
+plot.add_layer(FrequencyGrid::default()); // decades, dB lines by db_step, a 0 dB line
+plot.add_layer(curve);                    // Polyline points at (hz_to_x(hz), gain_db)
+let spectrum = plot.add_live_layer(
+    LiveSpectrumLayer::new(&post_bins, SpectrumOptions::default()
+        .fill(Some(SpectrumFill::default())))
+        .with_pre(&pre_bins), // optional: pre as the fill, post as the line
+    cx,
+);
+// render: plot.element(theme, false, 1.0, 0.0)
+```
+
+- `PlotSurface::add_live_layer` takes any `LiveLayer`: it watches its `LiveRing`s or
+  `LiveCell`s and paints with the static layers' context. A wake repaints that layer alone:
+  the host does not render and no static layer prepaints. When the host renders a new view (a
+  zoom through `fit_x`, a resize, a theme), the live layers repaint in the same frame.
+- `LiveSpectrumLayer` smooths and holds peaks like `Spectrum`, draws an optional fill
+  (`SpectrumFill`: ink, alpha, fade to the bottom), the level line and the peak line, and no
+  grid. Its dB scale is its own (`floor_db..ceiling_db` over the plot's height). Change it
+  with `spectrum.update(cx, |s| s.set_options(..))`.
+- `PlotSurface::mark_paints` and `paints_since_mark` count prepaints and paints per static
+  and per live layer, for render-locality tests.
+- Add live layers once and keep the surface (each one is a view). Beside a canvas of your own
+  that calls `PlotSurface::paint`, place `PlotSurface::live_element` over it.
+

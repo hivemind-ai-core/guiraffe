@@ -134,6 +134,10 @@ Don't build a custom fader or meter.
 `LogFrequency`/`AxisMap` (`ValueAxis`) + `frequency_ticks` + `pick_nearest` for handles +
 gestures + `Snap2` (value steps) + `LiveCell` for analyser traces and modulated positions in a
 render-only layer. CurveView covers breakpoint envelopes directly.
+For EQ and filter editors: `frequency_plot` + `FrequencyGrid` + your curve layer +
+`LiveSpectrumLayer` (or any `LiveLayer`) through `PlotSurface::add_live_layer`; see
+`docs/guides/scope-and-spectrum.md`. This replaces a hand-stacked `PaintView` over the plot
+and its own axis mapping.
 
 **Now:** use `LogFrequency`, `frequency_ticks` and `pick_nearest` instead of
 `ui/shaping/plane.rs` (`freq_to_x`, `x_to_freq`, `nearest`, `freq_grid`). Keep each editor's

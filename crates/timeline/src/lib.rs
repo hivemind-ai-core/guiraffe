@@ -97,7 +97,9 @@ pub use tracks_view::{
 
 pub use edit::ResizeEdges;
 pub use scope::{Scope, ScopeEvent, ScopeLayer, ScopeOptions, Trigger};
-pub use spectrum::{Spectrum, SpectrumEvent, SpectrumLayer, SpectrumOptions};
+pub use spectrum::{
+    LiveSpectrumLayer, Spectrum, SpectrumEvent, SpectrumFill, SpectrumLayer, SpectrumOptions,
+};
 
 /// Register the keyboard bindings of the editable views (see [`edit::init`]).
 pub fn init(cx: &mut gpui_kit::App) {

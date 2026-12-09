@@ -612,6 +612,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),
     (
+        "timeline::SpectrumOptions::field fill",
+        "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
+    ),
+    (
         "timeline::SpectrumOptions::field floor_db",
         "Spectrum analyser fed by the host per frame through a LiveRing of FFT magnitudes; documents cannot feed bins.",
     ),

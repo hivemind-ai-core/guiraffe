@@ -293,6 +293,38 @@ pub struct SpectrumOptions {
     pub surface: SurfaceKind,
     /// Paint the well (on by default).
     pub background: bool,
+    /// A fill under the level line (none by default).
+    pub fill: Option<SpectrumFill>,
+}
+
+/// The fill under a spectrum's level line: `ink` at `alpha` along the line, fading to
+/// `alpha · fade` at the bottom (`fade` 1 is flat).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpectrumFill {
+    pub ink: Ink,
+    pub alpha: f32,
+    pub fade: f32,
+}
+
+impl Default for SpectrumFill {
+    fn default() -> Self {
+        Self {
+            ink: Ink::Accent,
+            alpha: 0.35,
+            fade: 0.15,
+        }
+    }
+}
+
+impl SpectrumFill {
+    /// A flat fill of `ink` at `alpha`.
+    pub fn flat(ink: Ink, alpha: f32) -> Self {
+        Self {
+            ink,
+            alpha,
+            fade: 1.0,
+        }
+    }
 }
 
 impl Default for SpectrumOptions {
@@ -312,6 +344,7 @@ impl Default for SpectrumOptions {
             peak_ink: Ink::Dimmed,
             surface: SurfaceKind::Sunken,
             background: true,
+            fill: None,
         }
     }
 }
@@ -361,6 +394,14 @@ impl SpectrumOptions {
     }
     pub fn background(mut self, background: bool) -> Self {
         self.background = background;
+        self
+    }
+    pub fn fill(mut self, fill: Option<SpectrumFill>) -> Self {
+        self.fill = fill;
+        self
+    }
+    pub fn peak_ink(mut self, ink: Ink) -> Self {
+        self.peak_ink = ink;
         self
     }
 
@@ -755,11 +796,120 @@ struct SpectrumTrace {
     shared: Rc<TraceShared>,
     state: Rc<RefCell<SpectrumState>>,
     last: Option<Instant>,
-    colors: Option<(GuiraffeTheme, TraceInks, [Hsla; 2])>,
+    colors: Option<(GuiraffeTheme, TraceInks, TraceColors)>,
 }
 
-/// The line ink, the peak ink and the surface they were resolved on.
-type TraceInks = (Ink, Ink, SurfaceKind);
+/// The line ink, the peak ink, the surface they were resolved on and the fill.
+type TraceInks = (Ink, Ink, SurfaceKind, Option<SpectrumFill>);
+
+/// A trace's resolved colours.
+#[derive(Debug, Clone, Copy)]
+struct TraceColors {
+    line: Hsla,
+    peak: Hsla,
+    /// The fill along the line and at the bottom.
+    fill: Option<(Hsla, Hsla)>,
+}
+
+impl TraceColors {
+    fn resolve(
+        options: &SpectrumOptions,
+        theme: &GuiraffeTheme,
+        surface: guiraffe_core::Rgb,
+    ) -> Self {
+        let fill = options.fill.map(|f| {
+            let mut top = f.ink.resolve(theme, surface).to_hsla();
+            let alpha = if f.alpha.is_finite() {
+                f.alpha.clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            let fade = if f.fade.is_finite() {
+                f.fade.clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            top.a = alpha;
+            let mut bottom = top;
+            bottom.a = alpha * fade;
+            (top, bottom)
+        });
+        Self {
+            line: options.ink.resolve(theme, surface).to_hsla(),
+            peak: options.peak_ink.resolve(theme, surface).to_hsla(),
+            fill,
+        }
+    }
+}
+
+/// The folded columns a trace paints, in dB (NaN is a gap): the fill, the level line and the
+/// peak line.
+struct TraceColumns<'a> {
+    fill: &'a [f32],
+    levels: &'a [f32],
+    peaks: &'a [f32],
+}
+
+/// Paints a trace's columns in a plot `height` tall at `origin`: the fill (one quad per
+/// column, down to the bottom), then the peak line and the level line as 1 px column runs.
+fn paint_trace(
+    options: &SpectrumOptions,
+    colors: &TraceColors,
+    origin: gpui_kit::Point<gpui_kit::Pixels>,
+    height: f32,
+    columns: TraceColumns<'_>,
+    window: &mut Window,
+) {
+    if let Some((top, bottom)) = colors.fill {
+        for (c, db) in columns.fill.iter().enumerate() {
+            if !db.is_finite() {
+                continue;
+            }
+            let y = options.y(*db, height);
+            if y >= height {
+                continue;
+            }
+            let bounds = gpui_kit::Bounds::new(
+                point(origin.x + px(c as f32), origin.y + px(y)),
+                size(px(1.0), px(height - y)),
+            );
+            if top == bottom {
+                window.paint_quad(gpui_kit::fill(bounds, top));
+            } else {
+                // Faded by depth from the plot's top, so neighbouring columns agree.
+                let t = |y: f32| if height > 0.0 { y / height } else { 0.0 };
+                let mix = |k: f32| {
+                    let mut c = top;
+                    c.a = top.a + (bottom.a - top.a) * k;
+                    c
+                };
+                window.paint_quad(gpui_kit::fill(
+                    bounds,
+                    gpui_kit::linear_gradient(
+                        180.,
+                        gpui_kit::linear_color_stop(mix(t(y)), 0.),
+                        gpui_kit::linear_color_stop(bottom, 1.),
+                    ),
+                ));
+            }
+        }
+    }
+    for (values, color) in [(columns.peaks, colors.peak), (columns.levels, colors.line)] {
+        line_runs(
+            values,
+            |db| options.y(db, height),
+            |c, top, h| {
+                window.paint_quad(gpui_kit::fill(
+                    gpui_kit::Bounds::new(
+                        point(origin.x + px(c as f32), origin.y + px(top)),
+                        size(px(1.0), px(h)),
+                    ),
+                    color,
+                ));
+            },
+        );
+    }
+}
 
 /// Time steps longer than this (a hidden window, a stalled host) are cut short, so smoothing
 /// resumes where it was instead of jumping.
@@ -793,15 +943,12 @@ impl Render for SpectrumTrace {
             window.request_animation_frame();
         }
         let theme = GuiraffeTheme::global(cx);
-        let inks = (options.ink, options.peak_ink, options.surface);
-        let [line, peak] = match &self.colors {
+        let inks = (options.ink, options.peak_ink, options.surface, options.fill);
+        let colors = match &self.colors {
             Some((seen, seen_inks, colors)) if seen == theme && *seen_inks == inks => *colors,
             _ => {
-                let well = theme.surfaces().of(options.surface);
-                let colors = [
-                    options.ink.resolve(theme, well).to_hsla(),
-                    options.peak_ink.resolve(theme, well).to_hsla(),
-                ];
+                let colors =
+                    TraceColors::resolve(&options, theme, theme.surfaces().of(options.surface));
                 self.colors = Some((theme.clone(), inks, colors));
                 colors
             }
@@ -816,21 +963,18 @@ impl Render for SpectrumTrace {
                 let height = f32::from(bounds.size.height);
                 let origin = bounds.origin;
                 let (levels, peaks) = state.fold(&options, width);
-                for (values, color) in [(peaks, peak), (levels, line)] {
-                    line_runs(
-                        values,
-                        |db| options.y(db, height),
-                        |c, top, h| {
-                            window.paint_quad(gpui_kit::fill(
-                                gpui_kit::Bounds::new(
-                                    point(origin.x + px(c as f32), origin.y + px(top)),
-                                    size(px(1.0), px(h)),
-                                ),
-                                color,
-                            ));
-                        },
-                    );
-                }
+                paint_trace(
+                    &options,
+                    &colors,
+                    origin,
+                    height,
+                    TraceColumns {
+                        fill: levels,
+                        levels,
+                        peaks,
+                    },
+                    window,
+                );
             },
         )
     }
@@ -1025,6 +1169,138 @@ impl Render for Spectrum {
             })
             .child(plot.element(theme, false, 1., 0.))
             .child(self.trace.clone())
+    }
+}
+
+/// A spectrum as a [live layer](crate::plot::LiveLayer) of a frequency plot
+/// ([`crate::plot::frequency`]): behind a response curve, on the plot's own log-frequency x,
+/// repainting alone once per frame in which the bins changed and while smoothing or peaks
+/// still move. It draws no grid (give the plot a [`FrequencyGrid`](crate::plot::FrequencyGrid)).
+///
+/// It reads `bins` as [`Spectrum`] does, with the options' smoothing, peak hold, fill and
+/// inks. The plot's visible frequencies set its columns; its dB scale is its own
+/// (`floor_db..ceiling_db` over the plot's height), independent of the plot's gain range.
+/// `ticks`, `labels`, `surface` and `background` are the standalone view's and are not used.
+///
+/// With [`LiveSpectrumLayer::with_pre`] it shows a pre/post pair: the pre spectrum as the
+/// fill, the post spectrum (`bins`) as the line and peaks.
+pub struct LiveSpectrumLayer {
+    bins: LiveRing<f32>,
+    options: SpectrumOptions,
+    state: SpectrumState,
+    pre: Option<(LiveRing<f32>, SpectrumState)>,
+}
+
+impl LiveSpectrumLayer {
+    pub fn new(bins: &LiveRing<f32>, options: SpectrumOptions) -> Self {
+        Self {
+            bins: bins.clone(),
+            options: options.sanitized(),
+            state: SpectrumState::new(),
+            pre: None,
+        }
+    }
+
+    /// Also shows `pre` (the spectrum before processing) as the fill, with the line and the
+    /// peaks from the post spectrum. Without a [`SpectrumOptions::fill`] the pre fill is
+    /// [`SpectrumFill::default`] in the peak ink.
+    pub fn with_pre(mut self, pre: &LiveRing<f32>) -> Self {
+        self.pre = Some((pre.clone(), SpectrumState::new()));
+        self
+    }
+
+    pub fn options(&self) -> SpectrumOptions {
+        self.options
+    }
+
+    /// Takes new options (through [`LiveHandle::update`](crate::plot::LiveHandle::update), which
+    /// repaints it).
+    pub fn set_options(&mut self, options: SpectrumOptions) {
+        self.options = options.sanitized();
+    }
+
+    /// Drops the held peaks to the current levels. Returns whether any was held.
+    pub fn reset_peaks(&mut self) -> bool {
+        self.state.reset_peaks()
+    }
+
+    /// The post spectrum's state (levels, smoothed levels, peaks).
+    pub fn state(&self) -> &SpectrumState {
+        &self.state
+    }
+
+    /// The options folding columns over `lo..hi` hertz.
+    fn view_options(&self, lo: f64, hi: f64) -> SpectrumOptions {
+        self.options.frequencies(lo as f32, Some(hi as f32))
+    }
+}
+
+impl crate::plot::LiveLayer for LiveSpectrumLayer {
+    fn watch(&self, view: EntityId, cx: &mut App) {
+        self.bins.watch(view, cx);
+        if let Some((pre, _)) = &self.pre {
+            pre.watch(view, cx);
+        }
+    }
+
+    fn unwatch(&self, view: EntityId, cx: &mut App) {
+        self.bins.unwatch(view, cx);
+        if let Some((pre, _)) = &self.pre {
+            pre.unwatch(view, cx);
+        }
+    }
+
+    fn paint(
+        &mut self,
+        frame: &crate::plot::LiveFrame<'_>,
+        window: &mut Window,
+        _: &mut App,
+    ) -> bool {
+        use crate::plot::frequency::x_to_hz;
+        let p = &frame.plot;
+        let (lo, hi) = (x_to_hz(p.x.start), x_to_hz(p.x.end()));
+        let view = self.view_options(lo, hi);
+        let options = self.options;
+        let mut moving = self.state.advance(&self.bins, &options, frame.dt);
+        let pre_options = options.peak_hold(None);
+        if let Some((ring, state)) = &mut self.pre {
+            moving |= state.advance(ring, &pre_options, frame.dt);
+        }
+        let width = p.x.width.max(0.) as usize;
+        let height = p.height as f32;
+        let mut colors = TraceColors::resolve(&options, frame.theme, frame.background);
+        let (levels, peaks) = self.state.fold(&view, width);
+        let fill = match &mut self.pre {
+            Some((_, state)) => {
+                if colors.fill.is_none() {
+                    let pre_fill = SpectrumFill {
+                        ink: options.peak_ink,
+                        ..SpectrumFill::default()
+                    };
+                    colors.fill = TraceColors::resolve(
+                        &options.fill(Some(pre_fill)),
+                        frame.theme,
+                        frame.background,
+                    )
+                    .fill;
+                }
+                state.fold(&view.peak_hold(None), width).0
+            }
+            None => levels,
+        };
+        paint_trace(
+            &options,
+            &colors,
+            frame.bounds.origin,
+            height,
+            TraceColumns {
+                fill,
+                levels,
+                peaks,
+            },
+            window,
+        );
+        moving
     }
 }
 
