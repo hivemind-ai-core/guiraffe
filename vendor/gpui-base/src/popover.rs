@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     Anchor, AnyElement, App, Context, DismissEvent, ElementId, EventEmitter, FocusHandle,
@@ -52,6 +52,11 @@ pub struct PopoverState {
     /// Registered on the trigger's dispatch node each frame, never focused: where the popover
     /// was opened from, so an enclosing overlay is found whatever holds focus.
     trigger_node: FocusHandle,
+    /// Whether focus was inside the open popover at its last render: what a host that
+    /// unmounts it while open must hand back (#284).
+    focus_inside: Rc<Cell<bool>>,
+    /// The release observer that restores focus when the popover is unmounted while open.
+    watching_release: bool,
 }
 
 impl PopoverState {
@@ -66,6 +71,8 @@ impl PopoverState {
             deferred_context: None,
             overlay: None,
             trigger_node: cx.focus_handle(),
+            focus_inside: Rc::default(),
+            watching_release: false,
         }
     }
 
@@ -115,6 +122,7 @@ impl PopoverState {
             return;
         }
         if opening {
+            self.watch_release(window, cx);
             self.previous_focus_handle = window.focused(cx);
             // Before it takes focus: its parent is the overlay the focus is in now. Its own
             // handle is the one its content tracks, so overlays opened inside it find it.
@@ -162,6 +170,26 @@ impl PopoverState {
             callback(&opening, window, cx);
         }
         cx.notify();
+    }
+
+    /// A controlled popover may be closed by its host simply not rendering it any more: its
+    /// state is then released while open. Hand focus back as a close would, if it was inside.
+    fn watch_release(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.watching_release {
+            return;
+        }
+        self.watching_release = true;
+        window
+            .observe_release(&cx.entity(), cx, |state: &mut PopoverState, window, cx| {
+                if !state.open || !state.focus_inside.get() {
+                    return;
+                }
+                match state.previous_focus_handle.take() {
+                    Some(previous) => previous.focus(window, cx),
+                    None => window.blur(cx),
+                }
+            })
+            .detach();
     }
 
     /// The focus the popover captured when it opened, which it restores when it closes. `None`
@@ -413,6 +441,11 @@ impl RenderOnce for Popover {
             return popup.into_any_element();
         }
 
+        // Against the last drawn frame: whether focus is in the popover, for a release while open.
+        {
+            let s = state.read(cx);
+            s.focus_inside.set(s.focus_handle.contains_focused(window, cx));
+        }
         let content = div()
             .id("content")
             // A popover surface is a non-modal dialog: it takes focus and is

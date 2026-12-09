@@ -139,3 +139,38 @@ fn a_press_outside_closes_it(cx: &mut TestAppContext) {
     assert!(!shown(vcx));
     assert_eq!(vcx.update(|_, cx| host.read(cx).closes), 1);
 }
+
+/// Issue 284: a controlled popover rendered only while open. The host closes it by no longer
+/// rendering it: focus still returns, the overlay stack empties, and it opens again.
+#[gpui_kit::test]
+fn a_controlled_popover_closed_by_unmounting_cleans_up_and_reopens(cx: &mut TestAppContext) {
+    let (host, vcx) = mount(cx);
+    for round in 0..2 {
+        open_at_point(&host, vcx);
+        assert!(shown(vcx), "round {round}: opens");
+        let inside = vcx.update(|window, cx| !host.read(cx).field.is_focused(window));
+        assert!(inside, "round {round}: the popover took focus");
+        vcx.update(|_, cx| {
+            host.update(cx, |h, cx| {
+                h.open = false;
+                cx.notify();
+            })
+        });
+        vcx.run_until_parked();
+        assert!(!shown(vcx), "round {round}: unmounted");
+        let (focused, overlays) = vcx.update(|window, cx| {
+            window.render_frame(cx);
+            (
+                host.read(cx).field.is_focused(window),
+                gpui_kit::base::OverlayNode::surfaces(window, cx).len(),
+            )
+        });
+        assert!(focused, "round {round}: focus returns to the field");
+        assert_eq!(overlays, 0, "round {round}: no overlay left open");
+    }
+    assert_eq!(
+        vcx.update(|_, cx| host.read(cx).closes),
+        0,
+        "the host closed it: on_open_change is not called back"
+    );
+}
