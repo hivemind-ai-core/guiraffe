@@ -729,3 +729,42 @@ fn a_spatial_index_serves_arrow_navigation(cx: &mut TestAppContext) {
     vcx.simulate_keystrokes("left left");
     assert_eq!(focused_item(&row, vcx), Some(2));
 }
+
+#[gpui_kit::test]
+fn a_keyboard_indicator_rings_only_after_keyboard_input(cx: &mut TestAppContext) {
+    let (row, _, vcx) = mount_row(cx, ItemNavigation::Tab, &[]);
+    let ring = |vcx: &mut VisualTestContext| {
+        vcx.update(|w, cx| row.read(cx).state.read(cx).focus_ring_visible(w))
+    };
+    // The default rings whenever an item is focused.
+    vcx.simulate_keystrokes("tab");
+    assert!(ring(vcx));
+    vcx.update(|_, cx| {
+        let state = row.read(cx).state.clone();
+        state.update(cx, |s, _| {
+            s.set_focus_indicator(guiraffe_core::FocusIndicator::Keyboard)
+        })
+    });
+    assert!(ring(vcx), "keyboard focus rings");
+    // A press (on the canvas at window x 20..220) moves the modality to the pointer.
+    vcx.simulate_mouse_down(
+        point(px(25.), px(5.)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    vcx.simulate_mouse_up(
+        point(px(25.), px(5.)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    assert!(!ring(vcx), "no ring after a pointer press");
+    vcx.simulate_keystrokes("tab");
+    assert!(ring(vcx), "a key brings it back");
+    vcx.update(|_, cx| {
+        let state = row.read(cx).state.clone();
+        state.update(cx, |s, _| {
+            s.set_focus_indicator(guiraffe_core::FocusIndicator::Never)
+        })
+    });
+    assert!(!ring(vcx));
+}
