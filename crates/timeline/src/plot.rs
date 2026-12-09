@@ -13,6 +13,7 @@ use guiraffe_geometry::{
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 mod cache;
+mod hsla;
 mod paths;
 pub use cache::PlotPaintStats;
 pub use paths::{
