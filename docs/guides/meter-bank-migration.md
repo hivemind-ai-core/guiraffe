@@ -39,3 +39,32 @@ bank's one view (a `Meter` repainted a bar view nested inside its own), and the 
 LUFS readouts are views of their own that the bank places and never renders again. The
 `meter-bars` debug selector is gone; `MeterBank::bars_bounds()` gives where the meters were
 painted.
+
+## Self-repainting meters for Passage (#283)
+
+To build a meter with your own look, compose it from the live blocks instead
+(`docs/guides/live-blocks.md`); `MeterBank` is the ready-made composition.
+
+A `MeterBank` (one meter is a bank of one) already repaints only itself: a write to its
+`LiveCell<MeterLevels>` repaints the bank's one view, each meter in its own paint layer,
+and never renders the host. Replace one render-only wrapper view per `LevelBar` with one
+bank per strip group (or `MeterBank::cells` to place its meters in your own strips):
+
+```rust
+let meters = MeterBank::keyed(track_ids, MeterOptions {
+    ballistics: Ballistics::default()
+        .with_times(0.01, 1.5)   // attack, release: seconds per 20 dB
+        .with_hold(1.0, 12.0),   // hold 1 s, then fall 12 dB/s
+    ..MeterOptions::stereo().fill()
+}, cx);
+meters.update(cx, |b, cx| b.set_readout(Some(Rc::new(|r: &MeterReadout| {
+    format!("{} dB", readout_db(r.level[0])).into()
+})), cx));
+cx.subscribe(&meters, |_, _, e: &ClipLatched, _| { /* e.key clipped */ }).detach();
+```
+
+- No dB scale: leave `MeterOptions::scale` unset; the hover readout (on by default,
+  `default_readout`) shows the value and peak, and follows it live without host renders.
+- The release animates without input and then the bank goes idle (`is_animating()`).
+- Clip: `ClipLatched { key }` when it lights; a click in its clip area,
+  `reset_clip(Some(key))` or the `reset_clip` bus action resets it (`ClipReset`).

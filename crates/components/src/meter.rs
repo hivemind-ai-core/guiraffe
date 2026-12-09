@@ -25,6 +25,17 @@
 //! fresh input to the ballistics, even a level equal to the last one. Without new writes
 //! the peak falls.
 //!
+//! Ballistics ([`Ballistics`]) are time-based: an attack and a release rate
+//! ([`Ballistics::with_times`]), a peak-hold tick with a hold time and decay
+//! ([`Ballistics::with_hold`]) and the clip threshold. Without new input the bank asks for
+//! its own frames while a release or hold tick moves, then goes idle
+//! ([`MeterBank::is_animating`]). Each meter paints in a paint layer of its own, so a repaint
+//! is patched into the last frame.
+//!
+//! Hovering a meter shows its value and peak in a tooltip that follows the value live
+//! ([`MeterBank::set_readout`] sets the formatter or turns it off). The clip light emits
+//! [`ClipLatched`] when it comes on and [`ClipReset`] when it is reset.
+//!
 //! The clip latch resets on a click in a meter's clip area (its top, or its right end when
 //! horizontal), or with the `reset_clip` bus action once the bank is registered
 //! ([`MeterBank::register`]), so shortcuts and scripts can reset it too.
@@ -38,6 +49,7 @@ use std::{cell::Cell, rc::Rc};
 use crate::level_bar::{
     LevelBarOptions, LevelColors, LevelReading, LevelScale, LevelZone, ScaleSide, paint_level_bar,
 };
+use crate::live_readout::{LiveReadout, Probe};
 use gpui_kit::{
     App, AppContext, Bounds, Context, Element, ElementId, Entity, EventEmitter, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, Length, MouseButton, ParentElement, Pixels, Render,
@@ -50,6 +62,7 @@ use guiraffe_core::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
         Source,
     },
+    signal,
     widget_value::Value,
 };
 
@@ -90,10 +103,18 @@ impl Default for Level {
     }
 }
 
-/// How the display follows the input.
+/// How the display follows the input: attack and release, peak hold and the clip threshold.
+///
+/// Every curve is a function of time anchored at the last input, so the display at time `t`
+/// depends only on the inputs and `t`, never on the frame rate. Without new input the bar
+/// releases on its own and, once it and the hold tick are at the floor, the meter goes idle
+/// (no further frames).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Ballistics {
-    /// How fast the peak bar falls, in dB per second.
+    /// How fast the bar rises to a louder input, in dB per second. Infinite (the default)
+    /// or not positive: at once.
+    pub attack_db_per_s: f32,
+    /// How fast the bar falls (releases), in dB per second.
     pub fall_db_per_s: f32,
     /// How long the peak-hold tick stays before it falls.
     pub hold_s: f32,
@@ -106,6 +127,7 @@ pub struct Ballistics {
 impl Default for Ballistics {
     fn default() -> Self {
         Self {
+            attack_db_per_s: f32::INFINITY,
             fall_db_per_s: 24.0,
             hold_s: 1.5,
             hold_fall_db_per_s: 12.0,
@@ -114,72 +136,109 @@ impl Default for Ballistics {
     }
 }
 
-/// A channel's displayed state. Values are anchored at a time and evaluated from it, so the
-/// display at time `t` depends only on the inputs and `t`, never on how often it was sampled.
+impl Ballistics {
+    /// The span [`Ballistics::with_times`] measures attack and release over, in dB.
+    pub const TIME_SPAN_DB: f32 = 20.0;
+
+    /// Attack and release as times: the seconds the bar takes to rise, and to fall,
+    /// [`Ballistics::TIME_SPAN_DB`] (20 dB). A time of zero or less is instant.
+    pub fn with_times(mut self, attack_s: f32, release_s: f32) -> Self {
+        let rate = |s: f32| {
+            if s > 0.0 {
+                Self::TIME_SPAN_DB / s
+            } else {
+                f32::INFINITY
+            }
+        };
+        self.attack_db_per_s = rate(attack_s);
+        self.fall_db_per_s = rate(release_s);
+        self
+    }
+
+    /// Peak hold: the tick stays `hold_s` seconds, then falls at `fall_db_per_s`.
+    pub fn with_hold(mut self, hold_s: f32, fall_db_per_s: f32) -> Self {
+        self.hold_s = hold_s;
+        self.hold_fall_db_per_s = fall_db_per_s;
+        self
+    }
+
+    /// The bar's ballistics as a [`signal::Ballistics`](guiraffe_core::signal::Ballistics).
+    pub fn envelope(&self) -> signal::Ballistics {
+        signal::Ballistics {
+            attack_per_s: self.attack_db_per_s,
+            release_per_s: self.fall_db_per_s,
+        }
+    }
+
+    /// The tick's hold as a [`signal::PeakHold`](guiraffe_core::signal::PeakHold).
+    pub fn peak_hold(&self) -> signal::PeakHold {
+        signal::PeakHold::new(self.hold_s, self.hold_fall_db_per_s)
+    }
+}
+
+/// A channel's displayed state, composed of the signal blocks: an
+/// [`Envelope`](signal::Envelope) for the bar, a [`Held`](signal::Held) peak tick and a
+/// [`ClipLatch`](signal::ClipLatch). The display at time `t` depends only on the inputs and
+/// `t`, never on how often it was sampled.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ChannelState {
-    peak: f32,
-    peak_at: f64,
-    hold: f32,
-    hold_at: f64,
+    bar: signal::Envelope,
+    held: signal::Held,
+    clip: signal::ClipLatch,
     pub rms: f32,
-    pub clipped: bool,
 }
 
 impl Default for ChannelState {
     fn default() -> Self {
         Self {
-            peak: f32::NEG_INFINITY,
-            peak_at: 0.0,
-            hold: f32::NEG_INFINITY,
-            hold_at: 0.0,
+            bar: signal::Envelope::default(),
+            held: signal::Held::default(),
+            clip: signal::ClipLatch::new(0.0),
             rms: f32::NEG_INFINITY,
-            clipped: false,
         }
     }
 }
 
 impl ChannelState {
-    /// The falling peak at time `now` (seconds), before any new input.
+    /// The displayed bar at time `now` (seconds), before any new input.
     pub fn peak_at(&self, now: f64, b: &Ballistics) -> f32 {
-        let dt = (now - self.peak_at).max(0.0) as f32;
-        self.peak - b.fall_db_per_s * dt
+        self.bar.value(now, &b.envelope())
     }
 
-    /// The peak-hold tick at time `now`: held for `hold_s`, then falling.
+    /// The peak-hold tick at time `now`: held for `hold_s`, then falling, never under the bar.
     pub fn hold_at(&self, now: f64, b: &Ballistics) -> f32 {
-        let released = self.hold_at + f64::from(b.hold_s);
-        let dt = (now - released).max(0.0) as f32;
-        (self.hold - b.hold_fall_db_per_s * dt).max(self.peak_at(now, b))
+        self.held
+            .value(now, &b.peak_hold())
+            .max(self.peak_at(now, b))
     }
 
-    /// Take `input` at time `now`. Pure: returns the next state.
-    pub fn advance(self, input: Level, now: f64, b: &Ballistics) -> Self {
+    /// Take `input` at time `now`. Pure: returns the next state (see [`signal::Envelope::feed`];
+    /// `floor` is the meter's rest level).
+    pub fn advance(self, input: Level, now: f64, floor: f32, b: &Ballistics) -> Self {
         let mut next = self;
-        if !input.peak.is_nan() && input.peak >= self.peak_at(now, b) {
-            next.peak = input.peak;
-            next.peak_at = now;
+        next.bar = self.bar.feed(input.peak, now, floor, &b.envelope());
+        next.held = self.held.feed(input.peak, now, &b.peak_hold());
+        if !input.rms.is_nan() {
+            next.rms = input.rms;
         }
-        if !input.peak.is_nan() && input.peak >= self.hold_at(now, b) {
-            next.hold = input.peak;
-            next.hold_at = now;
-        }
-        next.rms = if input.rms.is_nan() {
-            self.rms
-        } else {
-            input.rms
-        };
-        next.clipped |= input.peak >= b.clip_db;
+        next.clip.threshold = b.clip_db;
+        next.clip.feed(input.peak);
         next
     }
 
-    /// Whether anything would still move at `now` without new input.
+    /// Whether anything would still move at `now` without new input. False is idle.
     pub fn animating(&self, now: f64, floor: f32, b: &Ballistics) -> bool {
-        self.peak_at(now, b) > floor || self.hold_at(now, b) > floor
+        !self.bar.settled(now, floor, &b.envelope())
+            || !self.held.settled(now, floor, &b.peak_hold())
+    }
+
+    /// Whether the clip latch is lit.
+    pub fn clipped(&self) -> bool {
+        self.clip.is_lit()
     }
 
     pub fn reset_clip(&mut self) {
-        self.clipped = false;
+        self.clip.reset();
     }
 }
 
@@ -395,6 +454,127 @@ impl LiveValue for MeterLevels {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClipReset;
 
+/// Emitted when meter `key`'s clip latch lights (on the repaint that takes the input).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClipLatched {
+    pub key: MeterKey,
+}
+
+/// What a meter's hover readout shows: its levels as displayed at the last repaint, in dB.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MeterReadout {
+    pub key: MeterKey,
+    /// 1 or 2; only the first `channels` entries of each array mean anything.
+    pub channels: usize,
+    pub mode: MeterMode,
+    /// The bar per channel, after ballistics (in [`MeterMode::GainReduction`], the gain
+    /// reduction in `level[0]`).
+    pub level: [f32; 2],
+    pub rms: [f32; 2],
+    /// The peak-hold tick per channel.
+    pub peak: [f32; 2],
+    pub clipped: bool,
+}
+
+impl MeterReadout {
+    /// The readout at 0.1 dB: the formatter runs only when this changes.
+    fn quantised(mut self) -> Self {
+        let q = |v: &mut f32| {
+            *v = if v.is_finite() {
+                (*v * 10.0).round() / 10.0
+            } else {
+                f32::NEG_INFINITY
+            }
+        };
+        for v in self
+            .level
+            .iter_mut()
+            .chain(self.rms.iter_mut())
+            .chain(self.peak.iter_mut())
+        {
+            q(v);
+        }
+        self
+    }
+
+    fn from_frame(key: MeterKey, mode: MeterMode, frame: &Frame) -> Self {
+        let r = &frame.readings;
+        let or_silent = |v: Option<f32>| v.unwrap_or(f32::NEG_INFINITY);
+        Self {
+            key,
+            channels: frame.channels,
+            mode,
+            level: [r[0].value, r[1].value],
+            rms: [or_silent(r[0].secondary), or_silent(r[1].secondary)],
+            peak: [or_silent(r[0].marker), or_silent(r[1].marker)],
+            clipped: r[0].latched,
+        }
+    }
+}
+
+/// Formats a [`MeterReadout`] for the hover tooltip ([`MeterBank::set_readout`]). It runs
+/// only when the readout changes at 0.1 dB, not every frame.
+pub type ReadoutFormat = Rc<dyn Fn(&MeterReadout) -> SharedString>;
+
+/// The hovered meter's readout from the bank's last frames.
+fn hovered_readout(
+    shared: &BankShared,
+    frames: &std::cell::RefCell<Vec<Frame>>,
+) -> Option<MeterReadout> {
+    let (key, _) = shared.hover.get()?;
+    let index = shared.index_of(key)?;
+    let frames = frames.borrow();
+    Some(MeterReadout::from_frame(
+        key,
+        shared.options.mode,
+        frames.get(index)?,
+    ))
+}
+
+/// The readout's formatter, reading the bank's current [`ReadoutFormat`].
+fn readout_format(
+    format: Rc<std::cell::RefCell<Option<ReadoutFormat>>>,
+) -> impl Fn(&Option<MeterReadout>) -> SharedString + 'static {
+    move |r| match (r, format.borrow().as_ref()) {
+        (Some(r), Some(f)) => f(r),
+        _ => SharedString::default(),
+    }
+}
+
+/// A dB value for a readout: one decimal, `-inf` for silence.
+pub fn readout_db(db: f32) -> String {
+    if db.is_finite() && db > -200.0 {
+        format!("{db:.1}")
+    } else {
+        "-inf".to_owned()
+    }
+}
+
+/// The built-in readout: `-12.3 dB · peak -6.0` (mono), `L -12.3 R -10.1 dB · peak -6.0 /
+/// -4.0` (stereo), `GR 4.0 dB` (gain reduction), with `· clip` while the latch is lit.
+pub fn default_readout(r: &MeterReadout) -> SharedString {
+    let clip = if r.clipped { " · clip" } else { "" };
+    let text = match (r.mode, r.channels) {
+        (MeterMode::GainReduction { .. }, _) => format!("GR {} dB", readout_db(r.level[0])),
+        (MeterMode::Level, 2) => format!(
+            "L {} R {} dB · peak {} / {}{clip}",
+            readout_db(r.level[0]),
+            readout_db(r.level[1]),
+            readout_db(r.peak[0]),
+            readout_db(r.peak[1]),
+        ),
+        (MeterMode::Level, _) => format!(
+            "{} dB · peak {}{clip}",
+            readout_db(r.level[0]),
+            readout_db(r.peak[0]),
+        ),
+    };
+    text.into()
+}
+
+/// The hovered meter and where the pointer entered it.
+type Hover = Rc<Cell<Option<(MeterKey, gpui_kit::Point<Pixels>)>>>;
+
 /// What the bank paints for one meter this frame (copied; no allocation).
 #[derive(Clone, Copy)]
 struct Frame {
@@ -477,12 +657,12 @@ fn advance(
         } else {
             Level::new(f32::NEG_INFINITY, f32::NAN)
         };
-        let state = slot.advance(level, now, &b);
+        let state = slot.advance(level, now, options.floor_db, &b);
         *slot = state;
         frame.readings[i] = LevelReading::new(state.peak_at(now, &b))
             .secondary(state.rms)
             .marker(state.hold_at(now, &b));
-        clipped |= state.clipped;
+        clipped |= state.clipped();
         animating |= state.animating(now, options.floor_db, &b);
     }
     for reading in frame.readings.iter_mut().take(channels) {
@@ -587,6 +767,8 @@ struct BankShared {
     placed: std::cell::RefCell<Option<Fused>>,
     /// Time zero for the ballistics.
     epoch: std::time::Instant,
+    /// The meter under the pointer, set by the bank's and the cells' mouse listeners.
+    hover: Hover,
 }
 
 impl BankShared {
@@ -633,9 +815,16 @@ pub struct MeterBank {
     scale: Option<Entity<LevelScale>>,
     /// Where the bank draws its scale beside its meters, if at all.
     scale_side: Option<ScaleSide>,
+    /// The hover readout's formatter; `None` turns the readout off.
+    readout: Rc<std::cell::RefCell<Option<ReadoutFormat>>>,
+    /// The hover readout: a [`LiveReadout`] probing the hovered meter's displayed levels.
+    tip: LiveReadout<Option<MeterReadout>>,
+    /// Whether the last repaint asked for another frame (a release or hold still moving).
+    animating: bool,
 }
 
 impl EventEmitter<ClipReset> for MeterBank {}
+impl EventEmitter<ClipLatched> for MeterBank {}
 
 impl MeterBank {
     /// `count` meters keyed `0..count`, drawn with `options`.
@@ -671,16 +860,34 @@ impl MeterBank {
                 slots: std::cell::RefCell::new(slots),
                 placed: std::cell::RefCell::new(None),
                 epoch,
+                hover: Rc::new(Cell::new(None)),
             });
+            let frames = Rc::new(std::cell::RefCell::new(Vec::with_capacity(count)));
+            let readout: Rc<std::cell::RefCell<Option<ReadoutFormat>>> =
+                Rc::new(std::cell::RefCell::new(Some(Rc::new(default_readout))));
+            let tip = {
+                let (shared, frames) = (shared.clone(), frames.clone());
+                LiveReadout::new(
+                    move |_| Probe {
+                        value: hovered_readout(&shared, &frames).map(MeterReadout::quantised),
+                        moving: false,
+                    },
+                    readout_format(readout.clone()),
+                    cx,
+                )
+            };
             Self {
                 shared,
-                frames: Rc::new(std::cell::RefCell::new(Vec::with_capacity(count))),
+                frames,
                 colors: None,
                 bars_bounds: Rc::new(Cell::new(None)),
                 id: None,
                 _watch: None,
                 scale: None,
                 scale_side,
+                readout,
+                tip,
+                animating: false,
             }
         })
     }
@@ -821,6 +1028,7 @@ impl MeterBank {
                 options: bank.shared.options.clone(),
                 width: bank.shared.width(),
                 owner: cx.weak_entity(),
+                hover: bank.shared.hover.clone(),
             }
         })
     }
@@ -867,6 +1075,88 @@ impl MeterBank {
         Some(slots.get(index)?.lufs.as_ref()?.0.clone())
     }
 
+    /// Set the hover readout's formatter, or turn the readout off with `None`. On by
+    /// default with [`default_readout`]. Hovering a meter shows its readout in a
+    /// [`LiveReadout`] tooltip that follows the value live: a level write repaints the bank
+    /// and the tooltip, never the host. The formatter runs only when the readout changes at
+    /// 0.1 dB.
+    pub fn set_readout(&mut self, format: Option<ReadoutFormat>, cx: &mut Context<Self>) {
+        *self.readout.borrow_mut() = format;
+        self.tip
+            .set_format(readout_format(self.readout.clone()), cx);
+        cx.notify();
+    }
+
+    /// The meter under the pointer, if any.
+    pub fn hovered(&self) -> Option<MeterKey> {
+        self.shared.hover.get().map(|(key, _)| key)
+    }
+
+    /// Meter `key`'s levels as displayed at the last repaint.
+    pub fn readout(&self, key: MeterKey) -> Option<MeterReadout> {
+        let index = self.shared.index_of(key)?;
+        let frames = self.frames.borrow();
+        let frame = frames.get(index)?;
+        Some(MeterReadout::from_frame(
+            key,
+            self.shared.options.mode,
+            frame,
+        ))
+    }
+
+    /// The hover tooltip's text while a meter is hovered and the readout is on.
+    pub fn readout_text(view: &Entity<Self>, cx: &mut App) -> Option<SharedString> {
+        let bank = view.read(cx);
+        bank.hovered()?;
+        bank.readout.borrow().as_ref()?;
+        let tip = bank.tip.clone();
+        Some(tip.text(cx))
+    }
+
+    /// Whether the last repaint asked for another frame: a release or a hold tick still
+    /// moving. False once every meter is at rest (idle: no frames until new input).
+    pub fn is_animating(&self) -> bool {
+        self.animating
+    }
+
+    /// Point the hover at meter `key` (`None`: no meter); repaints the bank alone when it
+    /// changes.
+    fn set_hover(
+        &mut self,
+        hover: Option<(MeterKey, gpui_kit::Point<Pixels>)>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.hovered() != hover.map(|(key, _)| key) {
+            self.shared.hover.set(hover);
+            cx.notify();
+        }
+    }
+
+    /// Hover listeners' entry: points the bank's hover at `key` if it changed.
+    fn hover_from(
+        owner: &WeakEntity<Self>,
+        hover: &Hover,
+        key: Option<MeterKey>,
+        position: gpui_kit::Point<Pixels>,
+        cx: &mut App,
+    ) {
+        if hover.get().map(|(k, _)| k) == key {
+            return;
+        }
+        if let Some(bank) = owner.upgrade() {
+            bank.update(cx, |b, cx| b.set_hover(key.map(|k| (k, position)), cx));
+        }
+    }
+
+    /// While a meter is hovered, wake the readout (it formats only on change) and hand its
+    /// view to the bars to show.
+    fn update_readout(&mut self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyView> {
+        self.readout.borrow().as_ref()?;
+        self.hovered()?;
+        self.tip.wake(cx);
+        Some(self.tip.view())
+    }
+
     pub fn len(&self) -> usize {
         self.shared.len()
     }
@@ -884,7 +1174,7 @@ impl MeterBank {
     /// Whether meter `key`'s clip latch is set.
     pub fn clipped(&self, key: MeterKey) -> bool {
         self.channel_states(key)
-            .is_some_and(|s| s.iter().any(|c| c.clipped))
+            .is_some_and(|s| s.iter().any(|c| c.clipped()))
     }
 
     /// Reset meter `key`'s clip latch, or every meter's with `None` (a user action; emits
@@ -945,7 +1235,7 @@ fn reset_latches(states: &mut [[ChannelState; 2]], index: Option<usize>) -> bool
     for (i, channels) in states.iter_mut().enumerate() {
         if index.is_none_or(|n| n == i) {
             for s in channels.iter_mut() {
-                reset |= s.clipped;
+                reset |= s.clipped();
                 s.reset_clip();
             }
         }
@@ -1010,15 +1300,27 @@ impl Render for MeterBank {
             .saturating_duration_since(shared.epoch)
             .as_secs_f64();
         let mut animating = false;
+        // Allocates only on the frame a latch lights.
+        let mut latched: Vec<MeterKey> = Vec::new();
         {
             let mut frames = self.frames.borrow_mut();
             frames.clear();
-            for slot in shared.slots.borrow_mut().iter_mut() {
+            let keys = shared.keys.borrow();
+            for (slot, key) in shared.slots.borrow_mut().iter_mut().zip(keys.iter()) {
+                let was = slot.states.iter().any(|c| c.clipped());
                 let (frame, moving) = slot.advance(&shared.options, now);
+                if !was && slot.states.iter().any(|c| c.clipped()) {
+                    latched.push(*key);
+                }
                 frames.push(frame);
                 animating |= moving;
             }
         }
+        self.animating = animating;
+        for key in latched {
+            cx.emit(ClipLatched { key });
+        }
+        let tip = self.update_readout(cx);
         // Keep the decay moving after the engine stops writing.
         if animating && !cx.reduce_motion() {
             window.request_animation_frame();
@@ -1045,6 +1347,8 @@ impl Render for MeterBank {
             owner: cx.weak_entity(),
             placed,
             painted: self.bars_bounds.clone(),
+            hover: shared.hover.clone(),
+            tip,
         };
         if side.is_none() && !readouts {
             // The common case: the meters alone, no wrapper.
@@ -1107,30 +1411,59 @@ struct BankElement {
     placed: Option<Fused>,
     /// Where the meters were painted side by side.
     painted: Rc<Cell<Option<Bounds<Pixels>>>>,
+    hover: Hover,
+    /// The hover readout's tooltip, while a meter is hovered.
+    tip: Option<gpui_kit::AnyView>,
 }
 
 /// Depth of a meter's clip area from its top (vertical) or right end (horizontal).
 pub const CLIP_AREA: f32 = 12.0;
 
-/// The meter whose clip area holds the bank-local point `(x, y)`, if any. Pure.
-pub fn bank_clip_hit(
+/// The meter under the bank-local point `(x, y)`, and its distance from the meter's far
+/// end (its top, or its right end when horizontal). Pure.
+fn bank_meter_at(
     (x, y): (f32, f32),
     count: usize,
     width: f32,
     gap: f32,
     length: f32,
     orientation: Orientation,
-) -> Option<usize> {
+) -> Option<(usize, f32)> {
     let (across, along) = match orientation {
         Orientation::Vertical => (x, y),
         Orientation::Horizontal => (y, length - x),
     };
-    if !(0.0..=CLIP_AREA).contains(&along) || across < 0.0 {
+    if !(0.0..=length).contains(&along) || across < 0.0 {
         return None;
     }
     let step = width + gap;
     let index = (across / step) as usize;
-    (index < count && across - index as f32 * step <= width).then_some(index)
+    (index < count && across - index as f32 * step <= width).then_some((index, along))
+}
+
+/// The meter under the bank-local point `(x, y)` (the hover readout's target), if any. Pure.
+pub fn bank_meter_hit(
+    point: (f32, f32),
+    count: usize,
+    width: f32,
+    gap: f32,
+    length: f32,
+    orientation: Orientation,
+) -> Option<usize> {
+    bank_meter_at(point, count, width, gap, length, orientation).map(|(i, _)| i)
+}
+
+/// The meter whose clip area holds the bank-local point `(x, y)`, if any. Pure.
+pub fn bank_clip_hit(
+    point: (f32, f32),
+    count: usize,
+    width: f32,
+    gap: f32,
+    length: f32,
+    orientation: Orientation,
+) -> Option<usize> {
+    bank_meter_at(point, count, width, gap, length, orientation)
+        .and_then(|(i, along)| (along <= CLIP_AREA).then_some(i))
 }
 
 impl IntoElement for BankElement {
@@ -1187,9 +1520,18 @@ impl Element for BankElement {
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
         _: &mut (),
-        _: &mut Window,
+        window: &mut Window,
         _: &mut App,
     ) {
+        // The hover readout: a window tooltip over the hovered meter, repainted alone.
+        if let (Some(view), Some((_, mouse_position))) = (self.tip.take(), self.hover.get()) {
+            let hover = self.hover.clone();
+            window.set_tooltip(gpui_kit::AnyTooltip {
+                view,
+                mouse_position,
+                check_visible_and_update: Rc::new(move |_, _, _| hover.get().is_some()),
+            });
+        }
     }
     fn paint(
         &mut self,
@@ -1205,7 +1547,10 @@ impl Element for BankElement {
             let frames = self.frames.borrow();
             placed.paint_each(window, |i, bounds, window| {
                 let Some(frame) = frames.get(i) else { return };
-                paint_meter(bounds, &self.bar, &self.colors, frame, window);
+                // Each meter in a layer of its own, patched into last frame.
+                window.paint_layer(bounds, |window| {
+                    paint_meter(bounds, &self.bar, &self.colors, frame, window)
+                });
             });
             return;
         }
@@ -1224,13 +1569,10 @@ impl Element for BankElement {
             } else {
                 size(bounds.size.width, px(self.width))
             };
-            paint_meter(
-                Bounds::new(origin, extent),
-                &self.bar,
-                &self.colors,
-                frame,
-                window,
-            );
+            let meter = Bounds::new(origin, extent);
+            window.paint_layer(meter, |window| {
+                paint_meter(meter, &self.bar, &self.colors, frame, window)
+            });
         }
         // A click in a meter's clip area resets that meter (one listener for the bank).
         let owner = self.owner.clone();
@@ -1260,6 +1602,27 @@ impl Element for BankElement {
                 MeterBank::route_reset(&owner, key, window, cx);
             }
         });
+        // The hover readout follows the meter under the pointer.
+        let owner = self.owner.clone();
+        let hover = self.hover.clone();
+        window.on_mouse_event(move |e: &gpui_kit::MouseMoveEvent, phase, _, cx| {
+            if phase != gpui_kit::DispatchPhase::Bubble {
+                return;
+            }
+            let local = (
+                f32::from(e.position.x - bounds.origin.x),
+                f32::from(e.position.y - bounds.origin.y),
+            );
+            let index = bounds
+                .contains(&e.position)
+                .then(|| bank_meter_hit(local, count, width, gap, length, orientation))
+                .flatten();
+            let key = index.and_then(|i| {
+                let bank = owner.upgrade()?;
+                bank.read(cx).shared.keys.borrow().get(i).copied()
+            });
+            MeterBank::hover_from(&owner, &hover, key, e.position, cx);
+        });
     }
 }
 
@@ -1271,6 +1634,7 @@ pub struct MeterCells {
     options: Rc<MeterOptions>,
     width: f32,
     owner: WeakEntity<MeterBank>,
+    hover: Hover,
 }
 
 impl MeterCells {
@@ -1370,6 +1734,7 @@ impl Element for MeterBankCell {
         let Some(hitbox) = hitbox.take() else {
             return;
         };
+        let hover_box = hitbox.clone();
         // A click in the clip area resets this meter, through the bank.
         let owner = self.cells.owner.clone();
         let key = self.key;
@@ -1383,6 +1748,21 @@ impl Element for MeterBankCell {
             }
             if cell_clip_hit(bounds, (e.position.x, e.position.y), orientation) {
                 MeterBank::route_reset(&owner, key, window, cx);
+            }
+        });
+        // The hover readout: this cell takes the hover when the pointer is over it and
+        // gives it up when it leaves.
+        let owner = self.cells.owner.clone();
+        let hover = self.cells.hover.clone();
+        window.on_mouse_event(move |e: &gpui_kit::MouseMoveEvent, phase, window, cx| {
+            if phase != gpui_kit::DispatchPhase::Bubble {
+                return;
+            }
+            let current = hover.get().map(|(k, _)| k);
+            if hover_box.is_hovered(window) {
+                MeterBank::hover_from(&owner, &hover, Some(key), e.position, cx);
+            } else if current == Some(key) {
+                MeterBank::hover_from(&owner, &hover, None, e.position, cx);
             }
         });
     }
@@ -1504,26 +1884,26 @@ mod tests {
 
     #[test]
     fn the_peak_falls_at_its_rate_and_rises_at_once() {
-        let s = ChannelState::default().advance(Level::new(-6.0, -12.0), 0.0, &b());
+        let s = ChannelState::default().advance(Level::new(-6.0, -12.0), 0.0, -60.0, &b());
         assert_eq!(s.peak_at(0.0, &b()), -6.0);
         assert_eq!(s.peak_at(0.5, &b()), -18.0, "24 dB/s");
-        let s = s.advance(Level::new(-20.0, -30.0), 0.5, &b());
+        let s = s.advance(Level::new(-20.0, -30.0), 0.5, -60.0, &b());
         assert_eq!(
             s.peak_at(0.5, &b()),
             -18.0,
             "a lower input doesn't pull it down"
         );
-        let s = s.advance(Level::new(-3.0, -10.0), 0.6, &b());
+        let s = s.advance(Level::new(-3.0, -10.0), 0.6, -60.0, &b());
         assert_eq!(s.peak_at(0.6, &b()), -3.0);
         assert_eq!(s.rms, -10.0, "rms follows the input");
     }
 
     #[test]
     fn hold_stays_then_falls() {
-        let s = ChannelState::default().advance(Level::new(-6.0, -12.0), 0.0, &b());
+        let s = ChannelState::default().advance(Level::new(-6.0, -12.0), 0.0, -60.0, &b());
         assert_eq!(s.hold_at(1.0, &b()), -6.0, "held for 1.5 s");
         assert_eq!(s.hold_at(2.5, &b()), -18.0, "then 12 dB/s");
-        let s = s.advance(Level::new(-30.0, -40.0), 2.0, &b());
+        let s = s.advance(Level::new(-30.0, -40.0), 2.0, -60.0, &b());
         assert_eq!(
             s.hold_at(2.0, &b()),
             -12.0,
@@ -1547,7 +1927,7 @@ mod tests {
             let mut probes = Vec::new();
             for probe in [0.5, 1.0, 2.0, 3.0] {
                 while t < probe {
-                    s = s.advance(input(t), t, &b());
+                    s = s.advance(input(t), t, -60.0, &b());
                     t += 1.0 / hz;
                 }
                 probes.push((s.peak_at(probe, &b()), s.hold_at(probe, &b())));
@@ -1569,12 +1949,12 @@ mod tests {
 
     #[test]
     fn the_clip_latch_holds_until_reset() {
-        let mut s = ChannelState::default().advance(Level::new(0.5, -3.0), 0.0, &b());
-        assert!(s.clipped);
-        s = s.advance(Level::new(-30.0, -40.0), 5.0, &b());
-        assert!(s.clipped, "latched");
+        let mut s = ChannelState::default().advance(Level::new(0.5, -3.0), 0.0, -60.0, &b());
+        assert!(s.clipped());
+        s = s.advance(Level::new(-30.0, -40.0), 5.0, -60.0, &b());
+        assert!(s.clipped(), "latched");
         s.reset_clip();
-        assert!(!s.clipped);
+        assert!(!s.clipped());
     }
 
     #[test]
@@ -1602,6 +1982,139 @@ mod tests {
         let h = |x: f32, y: f32| cell_clip_hit(wide, (px(x), px(y)), Orientation::Horizontal);
         assert!(h(75., 3.), "the right end of a horizontal cell");
         assert!(!h(10., 3.));
+    }
+
+    #[test]
+    fn attack_rises_at_its_rate_then_releases() {
+        // 20 dB in 0.1 s up, 20 dB in 1 s down.
+        let b = Ballistics::default().with_times(0.1, 1.0);
+        assert_eq!((b.attack_db_per_s, b.fall_db_per_s), (200.0, 20.0));
+        let s = ChannelState::default().advance(Level::new(-20.0, -30.0), 0.0, -60.0, &b);
+        assert_eq!(s.peak_at(0.0, &b), -60.0, "a rise starts at the floor");
+        assert!((s.peak_at(0.1, &b) - -40.0).abs() < 1e-4, "200 dB/s");
+        assert!(
+            (s.peak_at(0.2, &b) - -20.0).abs() < 1e-4,
+            "reaches the input"
+        );
+        assert!(
+            (s.peak_at(0.7, &b) - -30.0).abs() < 1e-4,
+            "then releases at 20 dB/s"
+        );
+        assert_eq!(
+            s.hold_at(0.0, &b),
+            -20.0,
+            "the hold tick marks the peak at once"
+        );
+        // A louder input mid-rise rises on from where the bar is.
+        let s = s.advance(Level::new(-6.0, -10.0), 0.1, -60.0, &b);
+        assert!((s.peak_at(0.1, &b) - -40.0).abs() < 1e-4);
+        assert!((s.peak_at(0.27, &b) - -6.0).abs() < 1e-3);
+        // Zero times are instant.
+        let i = Ballistics::default().with_times(0.0, 0.0);
+        assert!(i.attack_db_per_s.is_infinite() && i.fall_db_per_s.is_infinite());
+    }
+
+    #[test]
+    fn attack_is_independent_of_frame_rate() {
+        let b = Ballistics::default().with_times(0.3, 1.5);
+        let run = |hz: f64| {
+            // A steady -12 dB tone for 0.5 s, then silence, sampled at `hz`.
+            let input = |t: f64| {
+                if t < 0.5 {
+                    Level::new(-12.0, -18.0)
+                } else {
+                    Level::SILENT
+                }
+            };
+            let mut s = ChannelState::default();
+            let mut t = 0.0;
+            let mut probes = Vec::new();
+            for probe in [0.1, 0.3, 0.45, 1.0, 2.0] {
+                while t <= probe {
+                    s = s.advance(input(t), t, -60.0, &b);
+                    t += 1.0 / hz;
+                }
+                probes.push(s.peak_at(probe, &b));
+            }
+            probes
+        };
+        let reference = run(240.0);
+        for hz in [30.0, 60.0, 144.0] {
+            for (p, r) in run(hz).iter().zip(&reference) {
+                assert!((p - r).abs() < 0.6, "{hz} Hz: {p} vs {r}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_release_ends_and_the_meter_goes_idle() {
+        let o = MeterOptions::default();
+        let b = o.ballistics;
+        let s = ChannelState::default().advance(Level::new(-6.0, -12.0), 0.0, o.floor_db, &b);
+        assert!(s.animating(0.5, o.floor_db, &b));
+        // The bar reaches -60 at 54/24 s; the tick holds 1.5 s then falls 54 dB at 12 dB/s.
+        assert!(
+            s.animating(5.9, o.floor_db, &b),
+            "the hold tick still falls"
+        );
+        assert!(!s.animating(6.01, o.floor_db, &b), "idle: nothing moves");
+        let mut states = [ChannelState::default(); 2];
+        let input = MeterLevels::mono(Level::new(-6.0, -12.0));
+        let (_, moving) = advance(input, true, &mut states, &o, 0.0);
+        assert!(moving);
+        let (_, moving) = advance(input, false, &mut states, &o, 7.0);
+        assert!(!moving, "no new input: the bank stops asking for frames");
+    }
+
+    #[test]
+    fn readouts_format_only_what_changed() {
+        let r = MeterReadout {
+            key: 0,
+            channels: 1,
+            mode: MeterMode::Level,
+            level: [-12.34, f32::NEG_INFINITY],
+            rms: [-20.0, f32::NEG_INFINITY],
+            peak: [-6.0, f32::NEG_INFINITY],
+            clipped: false,
+        };
+        assert_eq!(default_readout(&r).as_ref(), "-12.3 dB · peak -6.0");
+        let stereo = MeterReadout {
+            channels: 2,
+            level: [-12.0, f32::NEG_INFINITY],
+            peak: [-3.0, -9.5],
+            clipped: true,
+            ..r
+        };
+        assert_eq!(
+            default_readout(&stereo).as_ref(),
+            "L -12.0 R -inf dB · peak -3.0 / -9.5 · clip"
+        );
+        let gr = MeterReadout {
+            mode: MeterMode::GainReduction { range_db: 12.0 },
+            level: [4.0, 0.0],
+            ..r
+        };
+        assert_eq!(default_readout(&gr).as_ref(), "GR 4.0 dB");
+        let nudged = MeterReadout {
+            level: [-12.31, f32::NEG_INFINITY],
+            ..r
+        };
+        assert_eq!(
+            r.quantised(),
+            nudged.quantised(),
+            "0.01 dB doesn't reformat"
+        );
+    }
+
+    #[test]
+    fn hovering_hits_the_whole_meter() {
+        let hit = |p| bank_meter_hit(p, 4, 10.0, 6.0, 160.0, Orientation::Vertical);
+        assert_eq!(hit((5.0, 100.0)), Some(0));
+        assert_eq!(hit((20.0, 150.0)), Some(1));
+        assert_eq!(hit((13.0, 100.0)), None, "the gap");
+        assert_eq!(hit((5.0, 170.0)), None, "past the end");
+        let h = |p| bank_meter_hit(p, 2, 10.0, 6.0, 160.0, Orientation::Horizontal);
+        assert_eq!(h((20.0, 20.0)), Some(1));
     }
 
     #[test]

@@ -32,6 +32,8 @@ pub mod hit;
 pub mod icons;
 pub mod kbd;
 pub mod level_bar;
+pub mod live_layer;
+pub mod live_readout;
 pub mod loader;
 pub mod mapping;
 pub mod meter;
@@ -76,10 +78,13 @@ pub use level_bar::{
     LevelBar, LevelBarOptions, LevelColors, LevelReading, LevelScale, LevelZone, ScaleMark,
     ScaleSide, paint_level_bar, scale_label, scale_marks,
 };
+pub use live_layer::{LiveFrame, LiveLayer, LiveLayerExt, LiveSource};
+pub use live_readout::{LiveReadout, LiveReadoutExt, Probe};
 pub use loader::{Loader, LoaderType};
 pub use meter::{
-    Ballistics, ChannelState, ClipReset, Level, MeterBank, MeterBankCell, MeterCells, MeterKey,
-    MeterLevels, MeterMode, MeterOptions, Orientation,
+    Ballistics, ChannelState, ClipLatched, ClipReset, Level, MeterBank, MeterBankCell, MeterCells,
+    MeterKey, MeterLevels, MeterMode, MeterOptions, MeterReadout, Orientation, ReadoutFormat,
+    default_readout, readout_db,
 };
 pub use misc::{Blockquote, Indicator, IndicatorPosition, Pill};
 pub use overflow::{OverflowRow, OverflowSplit, OverflowState, overflow_split};

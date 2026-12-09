@@ -22,6 +22,7 @@ pub mod modifiers;
 pub mod orientation;
 pub mod palette;
 pub mod severity;
+pub mod signal;
 pub mod text_menu;
 pub mod theme;
 pub mod theme_scope;

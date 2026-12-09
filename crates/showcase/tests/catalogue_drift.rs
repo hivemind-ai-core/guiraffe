@@ -940,6 +940,30 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
     (
+        "components::MeterBank::event ClipLatched",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
+    ),
+    (
+        "components::MeterBank::hovered",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
+    ),
+    (
+        "components::MeterBank::is_animating",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
+    ),
+    (
+        "components::MeterBank::readout",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
+    ),
+    (
+        "components::MeterBank::readout_text",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
+    ),
+    (
+        "components::MeterBank::set_readout",
+        "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
+    ),
+    (
         "components::MeterOptions::field well",
         "Real-time audio meter fed by the host per frame through LiveCell<MeterLevels>; documents cannot feed levels.",
     ),
