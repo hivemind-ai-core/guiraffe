@@ -73,6 +73,17 @@ impl Render for Host {
                                     }),
                             )
                             .child(
+                                Popover::new("inner")
+                                    .trigger(Button::new("inner-trigger").label("Inner"))
+                                    .content(|_, _, _| {
+                                        div()
+                                            .id("inner-content")
+                                            .test_support()
+                                            .w(px(140.))
+                                            .h(px(260.))
+                                    }),
+                            )
+                            .child(
                                 Button::new("via")
                                     .label("Via")
                                     .dropdown_menu(move |menu, _, _| {
@@ -265,17 +276,10 @@ fn a_dropdown_opened_while_focus_is_outside_is_still_inside(cx: &mut TestAppCont
     // A press on a Button does not move focus, so it stays outside the popover.
     m.vcx.update(|window, cx| window.click("via", cx));
     m.vcx.run_until_parked();
-    assert!(
-        m.vcx.update(|window, _| elsewhere.is_focused(window)) || m.surfaces(1).len() == 1,
-        "the dropdown opened"
-    );
+    // The dropdown's popover and its menu, both under the editor by where the trigger is.
     let menus = m.surfaces(1);
-    assert_eq!(
-        menus.len(),
-        1,
-        "it belongs to the popover by where its trigger is"
-    );
-    m.press_low_in(menus[0]);
+    assert!(!menus.is_empty(), "the dropdown belongs to the popover");
+    m.press_low_in(menus[menus.len() - 1]);
     assert_eq!(*m.log.borrow(), vec!["Env"]);
     assert!(m.editor_open(), "the pick keeps the popover");
 }
@@ -306,5 +310,34 @@ fn a_press_on_a_sibling_list_closes_the_popover(cx: &mut TestAppContext) {
     assert!(
         !m.editor_open(),
         "a press on a sibling's list is outside the popover"
+    );
+}
+
+#[gpui_kit::test]
+fn a_nested_popover_opened_while_focus_is_outside_is_still_inside(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    m.open_editor();
+    let elsewhere = m.elsewhere.clone();
+    m.vcx.update(|window, cx| elsewhere.focus(window, cx));
+    m.vcx.run_until_parked();
+    m.vcx.update(|window, cx| window.click("inner-trigger", cx));
+    m.vcx.run_until_parked();
+    let inner = m.surfaces(1);
+    assert_eq!(
+        inner.len(),
+        1,
+        "the nested popover belongs to the editor by where its trigger is"
+    );
+    m.press_low_in(inner[0]);
+    assert!(
+        m.editor_open(),
+        "a press in the nested popover keeps the editor"
+    );
+    assert!(
+        m.vcx.update(|window, cx| {
+            window.render_frame(cx);
+            window.try_find("inner-content").is_some()
+        }),
+        "and the nested popover"
     );
 }

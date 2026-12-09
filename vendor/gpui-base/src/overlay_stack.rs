@@ -251,3 +251,81 @@ impl Element for OverlaySurface {
         child.paint(window, cx);
     }
 }
+
+/// Wraps an overlay's trigger and registers `handle` on its dispatch node each frame without
+/// focusing it, so [`OverlayNode::open`] can find the overlay the trigger lies in from it.
+pub(crate) struct TriggerNode {
+    handle: FocusHandle,
+    child: Option<AnyElement>,
+}
+
+impl TriggerNode {
+    pub(crate) fn new(handle: FocusHandle, child: impl IntoElement) -> Self {
+        Self {
+            handle,
+            child: Some(child.into_any_element()),
+        }
+    }
+}
+
+impl IntoElement for TriggerNode {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+impl Element for TriggerNode {
+    type RequestLayoutState = AnyElement;
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let mut child = self
+            .child
+            .take()
+            .unwrap_or_else(|| gpui::Empty.into_any_element());
+        let layout_id = child.request_layout(window, cx);
+        (layout_id, child)
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        child: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        window.set_focus_handle(&self.handle, cx);
+        child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        child: &mut Self::RequestLayoutState,
+        _: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        child.paint(window, cx);
+    }
+}

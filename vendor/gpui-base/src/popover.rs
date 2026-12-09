@@ -49,6 +49,9 @@ pub struct PopoverState {
     /// Its place in the window's overlay stack while open, so presses on overlays opened from
     /// its content (lists, menus, nested popovers) count as inside it.
     overlay: Option<crate::OverlayNode>,
+    /// Registered on the trigger's dispatch node each frame, never focused: where the popover
+    /// was opened from, so an enclosing overlay is found whatever holds focus.
+    trigger_node: FocusHandle,
 }
 
 impl PopoverState {
@@ -62,6 +65,7 @@ impl PopoverState {
             dismiss_subscription: None,
             deferred_context: None,
             overlay: None,
+            trigger_node: cx.focus_handle(),
         }
     }
 
@@ -116,7 +120,7 @@ impl PopoverState {
             // handle is the one its content tracks, so overlays opened inside it find it.
             self.overlay = Some(crate::OverlayNode::open(
                 &self.focus_handle,
-                None,
+                Some(&self.trigger_node),
                 window,
                 cx,
             ));
@@ -355,7 +359,11 @@ impl RenderOnce for Popover {
             return div().id("empty").into_any_element();
         };
         let parent_view_id = window.current_view();
-        let popup = Popup::new(self.id, trigger(open, window, cx))
+        let trigger_node = state.read(cx).trigger_node.clone();
+        let popup = Popup::new(
+            self.id,
+            crate::overlay_stack::TriggerNode::new(trigger_node, trigger(open, window, cx)),
+        )
             .refine_style(&self.style)
             .anchor(self.anchor)
             .offset(self.offset)

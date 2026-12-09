@@ -21,7 +21,7 @@ closing their popover; it is no longer needed.
 
 Each overlay registers a `gpui_kit::base::OverlayNode` when it opens and drops it when it
 closes. The parent is found once, at open: the deepest open overlay whose focus is, or contains,
-the focus it was opened from. Each frame the overlay's surface records its hitbox
+the focus it was opened from. Popovers and menus use a focus node on their trigger (registered each frame, never focused), so where the trigger lies decides, whatever holds focus. Each frame the overlay's surface records its hitbox
 (`OverlayNode::surface`: one hitbox and one cell write, no allocation). A popover's outside-press
 check asks `descendant_contains(position)`: does the press hit the surface of an overlay opened
 from it? Hit testing, not bounds, so an overlay hidden under another doesn't count. Nothing else
