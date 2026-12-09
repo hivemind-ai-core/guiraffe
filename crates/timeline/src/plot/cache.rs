@@ -27,6 +27,37 @@ pub struct PlotPaintStats {
     pub paths_reused: usize,
 }
 
+/// How often one layer was drawn since [`PlotSurface::mark_paints`](super::PlotSurface::mark_paints).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LayerPaints {
+    /// Times its primitives were asked for: a static layer's [`Layer::prepaint`](super::Layer::prepaint)
+    /// runs on every paint of the surface, a live layer's paint on every frame it is woken.
+    pub prepaints: u64,
+    /// Times it painted afresh.
+    pub painted: u64,
+    /// Times a static layer was copied from what it painted before (its primitives were equal).
+    pub replayed: u64,
+}
+
+/// Per-layer paint counts since a mark ([`PlotSurface::paints_since_mark`](super::PlotSurface::paints_since_mark)):
+/// static layers in stack order, then live layers in the order they were added.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PlotPaintCounts {
+    pub layers: Vec<LayerPaints>,
+    pub live: Vec<LayerPaints>,
+}
+
+impl PlotPaintCounts {
+    /// Prepaints of all static layers.
+    pub fn static_prepaints(&self) -> u64 {
+        self.layers.iter().map(|l| l.prepaints).sum()
+    }
+    /// Paints of all live layers.
+    pub fn live_paints(&self) -> u64 {
+        self.live.iter().map(|l| l.painted).sum()
+    }
+}
+
 /// A tessellated path, and where one of its world points sat (in window pixels) when it was
 /// built: under the same scale it is only moved.
 struct KeptPath {
@@ -74,6 +105,8 @@ pub(crate) struct PlotCache {
     scratch: Vec<Primitive>,
     theme: Option<GuiraffeTheme>,
     pub(crate) stats: PlotPaintStats,
+    /// Per layer, since the last mark.
+    pub(crate) counts: Vec<LayerPaints>,
 }
 
 /// Paints one frame of a plot's layers through the cache. `layer(i, out)` appends layer
@@ -100,23 +133,27 @@ impl PlotCache {
             self.theme = Some(frame.theme.clone());
         }
         self.layers.resize_with(layers, LayerPaint::default);
+        self.counts.resize(layers, LayerPaints::default());
         let stamp = Stamp {
             transform: frame.transform,
             bounds: frame.bounds,
             background: frame.background,
         };
-        for (i, slot) in self.layers.iter_mut().enumerate() {
+        for ((i, slot), count) in self.layers.iter_mut().enumerate().zip(&mut self.counts) {
             self.scratch.clear();
             layer(i, &mut self.scratch);
+            count.prepaints += 1;
             if theme_same
                 && slot.stamp.as_ref() == Some(&stamp)
                 && slot.primitives == self.scratch
                 && window.replay_paint(&slot.record)
             {
                 stats.layers_replayed += 1;
+                count.replayed += 1;
                 continue;
             }
             stats.layers_painted += 1;
+            count.painted += 1;
             let primitives = &self.scratch;
             let kept = &mut slot.kept;
             window.record_paint(&mut slot.record, |window| {

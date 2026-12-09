@@ -13,8 +13,12 @@ use guiraffe_geometry::{
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 mod cache;
+pub mod frequency;
+mod live;
 mod paths;
-pub use cache::PlotPaintStats;
+pub use cache::{LayerPaints, PlotPaintCounts, PlotPaintStats};
+pub use frequency::FrequencyGrid;
+pub use live::{LiveFrame, LiveHandle, LiveLayer};
 pub use paths::{
     Baseline, CHUNK, PathPoints, Stroke, StrokeWidth, Tint, chunk_changed, chunk_ranges,
 };
@@ -472,8 +476,13 @@ pub struct PlotSurface {
     /// The surface the plot is drawn on (it paints no background of its own). Inks are
     /// resolved against it, so grids and data stay readable on a sunken well.
     pub surface: SurfaceKind,
+    /// Fill the plot's width with this x range at every size (a frequency plot): each frame
+    /// fits the axis's start and scale to it. `None` (the default) keeps the axis's scale, so
+    /// a wider plot shows more (a timeline).
+    pub fit_x: Option<(f64, f64)>,
     layers: Rc<Vec<Rc<dyn Layer>>>,
     cache: Rc<RefCell<cache::PlotCache>>,
+    live: live::LiveLayers,
 }
 impl PlotSurface {
     pub fn new(axis: Axis) -> Self {
@@ -481,8 +490,10 @@ impl PlotSurface {
             axis,
             range: None,
             surface: SurfaceKind::Body,
+            fit_x: None,
             layers: Rc::new(Vec::new()),
             cache: Rc::default(),
+            live: Default::default(),
         }
     }
     pub fn timeline(axis: Axis, format: TimeFormat) -> Self {
@@ -517,6 +528,50 @@ impl PlotSurface {
         self.cache.borrow().stats
     }
 
+    /// Adds a layer fed by live data over the static layers: it is woken by the sources it
+    /// watches and repaints alone, with the static layers' [`PlotContext`] (see
+    /// [`LiveLayer`]). Live layers paint in the order added, over every static layer, and
+    /// are placed by [`PlotSurface::element`] (or [`PlotSurface::live_element`] beside a
+    /// canvas of your own). Add them once and keep the surface: each is a view.
+    pub fn add_live_layer<L: LiveLayer>(
+        &mut self,
+        layer: L,
+        cx: &mut gpui_kit::App,
+    ) -> LiveHandle<L> {
+        self.live.add(layer, cx)
+    }
+
+    /// The x axis a frame `width` pixels wide paints with: the axis, fitted to
+    /// [`PlotSurface::fit_x`] when set. Map pointer positions with it.
+    pub fn x_axis(&self, width: f64) -> Axis {
+        fit_axis(self.axis, self.fit_x, width)
+    }
+
+    /// Starts counting paints afresh (see [`PlotSurface::paints_since_mark`]).
+    pub fn mark_paints(&self) {
+        if let Ok(mut cache) = self.cache.try_borrow_mut() {
+            cache
+                .counts
+                .iter_mut()
+                .for_each(|c| *c = LayerPaints::default());
+        }
+        self.live.mark();
+    }
+
+    /// Per layer, how often it prepainted and painted since [`PlotSurface::mark_paints`] (or
+    /// since it was made): for render-locality tests ("a spectrum frame painted only the
+    /// spectrum").
+    pub fn paints_since_mark(&self) -> PlotPaintCounts {
+        PlotPaintCounts {
+            layers: self
+                .cache
+                .try_borrow()
+                .map(|c| c.counts.clone())
+                .unwrap_or_default(),
+            live: self.live.counts(),
+        }
+    }
+
     /// The context a frame of `bounds` gives the layers.
     fn context(
         &self,
@@ -525,21 +580,14 @@ impl PlotSurface {
         row_height: f64,
         row_offset: f64,
     ) -> PlotContext {
-        let mut x = self.axis;
-        x.set_width(f64::from(f32::from(bounds.size.width)));
-        let height = f64::from(f32::from(bounds.size.height));
-        let y = self.range.map(|mut y| {
-            y.height = height;
-            y
-        });
-        PlotContext {
-            x,
-            y,
-            height,
+        plot_context(
+            self.x_axis(f64::from(f32::from(bounds.size.width))),
+            self.range,
+            bounds,
+            header,
             row_height,
             row_offset,
-            header,
-        }
+        )
     }
 
     /// Paints the plot into `bounds` through its cache (see the [type docs](Self)). What
@@ -644,6 +692,7 @@ impl PlotSurface {
         row_offset: f64,
     ) -> AnyElement {
         let plot = self.clone();
+        let live = self.live_children(&theme, header, row_height, row_offset);
         div()
             .absolute()
             .size_full()
@@ -656,7 +705,84 @@ impl PlotSurface {
                 )
                 .size_full(),
             )
+            .children(live.into_iter().flatten())
             .into_any_element()
+    }
+
+    /// The live layers alone, filling their parent: place it over a canvas of your own that
+    /// calls [`PlotSurface::paint`] with the same arguments.
+    pub fn live_element(
+        &self,
+        theme: GuiraffeTheme,
+        header: bool,
+        row_height: f64,
+        row_offset: f64,
+    ) -> AnyElement {
+        div()
+            .absolute()
+            .size_full()
+            .children(
+                self.live_children(&theme, header, row_height, row_offset)
+                    .into_iter()
+                    .flatten(),
+            )
+            .into_any_element()
+    }
+
+    fn live_children(
+        &self,
+        theme: &GuiraffeTheme,
+        header: bool,
+        row_height: f64,
+        row_offset: f64,
+    ) -> Option<impl Iterator<Item = AnyElement> + use<>> {
+        (!self.live.is_empty()).then(|| {
+            self.live.children(live::LiveView {
+                axis: self.axis,
+                range: self.range,
+                fit_x: self.fit_x,
+                surface: self.surface,
+                theme: theme.clone(),
+                header,
+                row_height,
+                row_offset,
+            })
+        })
+    }
+}
+
+/// `axis` at `width` pixels, fitted to `fit` when given.
+pub(crate) fn fit_axis(mut axis: Axis, fit: Option<(f64, f64)>, width: f64) -> Axis {
+    axis.set_width(width);
+    if let Some((a, b)) = fit {
+        axis.fit(a, b, 0.0);
+    }
+    axis
+}
+
+/// The context a frame of `bounds` gives the layers of a plot over `axis` and `range`.
+pub(crate) fn plot_context(
+    axis: Axis,
+    range: Option<ValueRange>,
+    bounds: Bounds<Pixels>,
+    header: bool,
+    row_height: f64,
+    row_offset: f64,
+) -> PlotContext {
+    let mut x = axis;
+    x.set_width(f64::from(f32::from(bounds.size.width)));
+    let height = f64::from(f32::from(bounds.size.height));
+    let y = range.map(|mut y| {
+        y.height = height;
+        y
+    });
+    PlotContext {
+        x,
+        y,
+        height,
+        row_height,
+        row_offset,
+        header,
     }
 }
 

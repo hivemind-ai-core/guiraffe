@@ -142,8 +142,8 @@ mod visible_tests {
 
 pub mod plot;
 pub use plot::{
-    BackgroundBands, GridMarks, Gridlines, Layer, Markers, Playhead, PlotSurface, Ruler,
-    SelectionBox, Zebra,
+    BackgroundBands, FrequencyGrid, GridMarks, Gridlines, Layer, LiveFrame, LiveHandle, LiveLayer,
+    Markers, Playhead, PlotSurface, Ruler, SelectionBox, Zebra,
 };
 
 mod locks;
