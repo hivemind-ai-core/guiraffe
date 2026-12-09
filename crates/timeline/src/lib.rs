@@ -141,10 +141,12 @@ mod visible_tests {
 }
 
 pub mod plot;
+pub mod plot_handles;
 pub use plot::{
     BackgroundBands, GridMarks, Gridlines, Layer, Markers, Playhead, PlotSurface, Ruler,
     SelectionBox, Zebra,
 };
+pub use plot_handles::{PlotHandle, PlotHandleEvent, PlotHandlesState};
 
 mod locks;
 pub use locks::LockStyle;

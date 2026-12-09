@@ -112,6 +112,114 @@ fn kind(surface: &str) -> Option<&'static str> {
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
     (
+        "overlays::Popover::anchor_point",
+        "Point anchor for host-positioned popovers (a plot handle's typed-value popover); documents anchor popovers to their trigger.",
+    ),
+    (
+        "timeline::PlotHandlesState",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::anchor",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::cancel",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::canvas",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::drag",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event Begin",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event Cancel",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event ContextMenu",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event End",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event Focus",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event Move",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event Reset",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event Secondary",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event Step",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event TypeValue",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::event Wheel",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::focus",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::focus_ring",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::focused",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::handles",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::hovered",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::new",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::register",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::set_handles",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::set_plot",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::set_size",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
         "flow-core::Edge::field color",
         "The native palette override is outside the DataUi flow graph schema.",
     ),

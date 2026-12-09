@@ -137,7 +137,8 @@ render-only layer. CurveView covers breakpoint envelopes directly.
 
 **Now:** use `LogFrequency`, `frequency_ticks` and `pick_nearest` instead of
 `ui/shaping/plane.rs` (`freq_to_x`, `x_to_freq`, `nearest`, `freq_grid`). Keep each editor's
-response maths pure. **Wait:** for #243 before replacing `ui/shaping/mod.rs:180` (manual
+response maths pure. Replace the `div` handles and `HandleInput` with `PlotHandlesState` and the
+hand-built type-value panel with `Popover::anchor_point` ([plot-handles](blocks/plot-handles.md)). **Wait:** for #243 before replacing `ui/shaping/mod.rs:180` (manual
 `PathBuilder` grid, stroke, glow, fill) with `Primitive::Area`/`Polyline`. Don't add new manual
 paths.
 

@@ -130,6 +130,7 @@ branch, PLANNED).
 | Compositing (`PaintView`, `region`, `Fused`, `Decorate`, `Layers`) | #241 | IN PROGRESS (`danielytics/blk-compose`); `Layers` EXISTS (#225) | [compositing](blocks/compositing.md), [layers](layers.md) |
 | Virtualisation, scrollers (`Extents`, `ScrollSync`, `VirtualList`, `VirtualGrid`, `Overview`) | #242 | PLANNED (`RowLayout` EXISTS inside tracks) | [virtualisation](blocks/virtualisation.md) |
 | Plot paths (`Polyline`, `Polygon`, `Area`, `Bezier`) | #243 | PLANNED (`PlotSurface` EXISTS) | [plot-paths](blocks/plot-paths.md) |
+| Plot handles (`PlotHandlesState`), `Popover::anchor_point` | #280 | EXISTS (`plot-handles-280`) | [plot-handles](blocks/plot-handles.md) |
 | Live value (`LiveCell`, `LivePulse`, `LiveRing`, `LivePublisher`) | #244 | IN PROGRESS (`danielytics/blk-live-244`; five ad-hoc feeds EXIST) | [live-value](blocks/live-value.md) |
 | Viewport and axes (`Viewport`, `ViewTransform`, `Axis`, `ValueAxis`, `LogFrequency`) | #245 | IN PROGRESS (`danielytics/r2-vp`; moved to `guiraffe_geometry::axis`) | [viewport-axes](blocks/viewport-axes.md) |
 | Selection (`Selection`, `SelectOp`, `SelectModifiers`) | #246 | PLANNED | [selection](blocks/selection.md) |
