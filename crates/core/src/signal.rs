@@ -1,5 +1,16 @@
-//! Signal models (#283): ballistics, peak hold and a clip latch for anything that shows a
-//! live value (a meter, a gain-reduction bar, a modulation ring, a scope's peak line).
+//! Signal models (#283): smoothing, peak following, peak hold and a clip latch for anything
+//! that shows a live value (a meter, a gain-reduction bar, a modulation ring, a scope's peak
+//! line).
+//!
+//! - [`Smoother`] eases toward its target in both directions and settles on it: a value
+//!   display, a modulated knob, a fader following automation.
+//! - [`Envelope`] is a *peak follower*: it rises to a larger input at the attack rate and
+//!   otherwise falls at the release rate; a smaller input does not pull it down (a meter bar).
+//! - [`Held`] holds a peak, then decays it; [`ClipLatch`] latches at a threshold.
+//!
+//! Inputs that are not finite (NaN, ±infinity: a blown-up DSP sample) are ignored by the
+//! value models, so they always settle; [`ClipLatch`] still lights on +infinity. A floor that
+//! is not finite is taken as [`SILENCE`].
 //!
 //! Pure: no GPUI, no allocation, `Copy` state. Every model is anchored at the time of its
 //! last input and evaluated from it, so what it shows at time `now` (seconds, any epoch)
@@ -24,6 +35,14 @@
 //! let animate = !env.settled(now, floor, &b) || !peak.settled(now, floor, &hold);
 //! # let _ = (bar, tick, animate, lit_now);
 //! ```
+
+/// The rest level used for a floor that is not finite.
+pub const SILENCE: f32 = -200.0;
+
+/// `floor`, or [`SILENCE`] when it is not finite.
+fn finite_floor(floor: f32) -> f32 {
+    if floor.is_finite() { floor } else { SILENCE }
+}
 
 /// How a displayed value follows its input: it rises to a larger input at the attack rate
 /// and falls at the release rate. Infinite (or non-positive) rates are instant.
@@ -120,8 +139,9 @@ impl Envelope {
     /// is no input.
     #[must_use]
     pub fn feed(self, input: f32, now: f64, floor: f32, b: &Ballistics) -> Self {
+        let floor = finite_floor(floor);
         let shown = self.value(now, b);
-        if input.is_nan() || input < shown {
+        if !input.is_finite() || input < shown {
             return self;
         }
         Self {
@@ -138,7 +158,78 @@ impl Envelope {
 
     /// Whether it would not move without new input: at or under `floor` and not rising.
     pub fn settled(&self, now: f64, floor: f32, b: &Ballistics) -> bool {
-        !self.rising(now, b) && self.value(now, b) <= floor
+        !self.rising(now, b) && self.value(now, b) <= finite_floor(floor)
+    }
+}
+
+/// How a [`Smoother`] eases: exponentially toward its target with time constant `tau_s`
+/// (63% of the way in `tau_s` seconds), settling once within `epsilon` of it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Smoothing {
+    pub tau_s: f32,
+    pub epsilon: f32,
+}
+
+impl Smoothing {
+    pub const fn new(tau_s: f32, epsilon: f32) -> Self {
+        Self { tau_s, epsilon }
+    }
+}
+
+/// A value easing toward its target in both directions under [`Smoothing`], and settling on
+/// it. Anchored at the last retarget, so it is frame-rate independent.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Smoother {
+    from: f32,
+    target: f32,
+    at: f64,
+}
+
+impl Smoother {
+    /// At rest on `value`.
+    pub const fn at_rest(value: f32) -> Self {
+        Self {
+            from: value,
+            target: value,
+            at: 0.0,
+        }
+    }
+
+    /// The value at `now`: the target once settled.
+    pub fn value(&self, now: f64, s: &Smoothing) -> f32 {
+        let dt = (now - self.at).max(0.0) as f32;
+        if s.tau_s.is_nan() || s.tau_s <= 0.0 {
+            return self.target;
+        }
+        let v = self.target + (self.from - self.target) * (-dt / s.tau_s).exp();
+        if (v - self.target).abs() <= s.epsilon {
+            self.target
+        } else {
+            v
+        }
+    }
+
+    /// The target it eases toward.
+    pub fn target(&self) -> f32 {
+        self.target
+    }
+
+    /// Eases toward `target` from where it is at `now`. Non-finite targets are ignored.
+    #[must_use]
+    pub fn feed(self, target: f32, now: f64, s: &Smoothing) -> Self {
+        if !target.is_finite() || target == self.target {
+            return self;
+        }
+        Self {
+            from: self.value(now, s),
+            target,
+            at: now,
+        }
+    }
+
+    /// Whether it rests on its target at `now`.
+    pub fn settled(&self, now: f64, s: &Smoothing) -> bool {
+        self.value(now, s) == self.target
     }
 }
 
@@ -191,7 +282,7 @@ impl Held {
     /// Takes `input` at `now`: at or above the held value, it is the new peak, held anew.
     #[must_use]
     pub fn feed(self, input: f32, now: f64, h: &PeakHold) -> Self {
-        if input.is_nan() || input < self.value(now, h) {
+        if !input.is_finite() || input < self.value(now, h) {
             self
         } else {
             Self {
@@ -203,7 +294,7 @@ impl Held {
 
     /// Whether it would not move without new input: at or under `floor`.
     pub fn settled(&self, now: f64, floor: f32, h: &PeakHold) -> bool {
-        self.value(now, h) <= floor
+        self.value(now, h) <= finite_floor(floor)
     }
 }
 
@@ -289,6 +380,49 @@ mod tests {
                 assert!((p - r).abs() < 0.6, "{hz} Hz: {p} vs {r}");
             }
         }
+    }
+
+    #[test]
+    fn non_finite_input_is_ignored_and_everything_settles() {
+        let b = Ballistics::release(24.0);
+        let h = PeakHold::new(1.5, 12.0);
+        let e = Envelope::default().feed(-6.0, 0.0, -60.0, &b);
+        for bad in [f32::INFINITY, f32::NAN, f32::NEG_INFINITY] {
+            assert_eq!(e.feed(bad, 0.5, -60.0, &b), e, "{bad} ignored");
+        }
+        let e = Envelope::default().feed(f32::INFINITY, 0.0, -60.0, &b);
+        assert!(
+            e.settled(0.0, -60.0, &b),
+            "a +inf sample alone: idle at once"
+        );
+        let p = Held::default().feed(f32::INFINITY, 0.0, &h);
+        assert!(p.settled(0.0, -60.0, &h));
+        // A non-finite floor is SILENCE: it still settles.
+        let e = Envelope::default().feed(-6.0, 0.0, f32::NEG_INFINITY, &b);
+        assert!(!e.settled(1.0, f32::NEG_INFINITY, &b));
+        assert!(e.settled(9.0, f32::NEG_INFINITY, &b));
+        let mut c = ClipLatch::new(0.0);
+        assert!(c.feed(f32::INFINITY), "+inf still lights the clip");
+    }
+
+    #[test]
+    fn the_smoother_eases_both_ways_and_settles_on_its_target() {
+        let s = Smoothing::new(0.1, 0.01);
+        let m = Smoother::at_rest(0.0).feed(1.0, 0.0, &s);
+        assert!((m.value(0.1, &s) - 0.632).abs() < 1e-3, "63% in one tau");
+        assert!(!m.settled(0.3, &s));
+        assert!(
+            m.settled(0.5, &s) && m.value(0.5, &s) == 1.0,
+            "settles on the target"
+        );
+        // Down as well, from where it is.
+        let m = m.feed(0.0, 0.1, &s);
+        assert!((m.value(0.2, &s) - 0.632 * 0.368).abs() < 1e-3);
+        assert!(m.settled(0.7, &s) && m.value(0.7, &s) == 0.0);
+        assert_eq!(m.feed(f32::INFINITY, 1.0, &s), m, "non-finite ignored");
+        // Frame-rate independent: retargeting to the same target changes nothing.
+        let a = Smoother::at_rest(0.0).feed(1.0, 0.0, &s);
+        assert_eq!(a.feed(1.0, 0.05, &s), a);
     }
 
     #[test]
