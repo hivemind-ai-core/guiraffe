@@ -25,15 +25,47 @@
 //! paints. PlotSurface's live layers (`guiraffe_timeline::LiveLayer`) are the same idea with
 //! the plot's context; this is the general block.
 
-use gpui_kit::{App, Bounds, Entity, EntityId, ParentElement, Pixels, Styled, Window};
+use gpui_kit::{App, Bounds, Entity, EntityId, IntoElement, Pixels, Styled, Window};
 use guiraffe_core::live::{LiveCell, LivePublisher, LivePulse, LiveRing, LiveValue};
-use guiraffe_layout::{PaintView, Painter, Region, paint_view};
-use std::{cell::Cell, rc::Rc, time::Instant};
+use guiraffe_layout::{Decorate, Decorated, PaintView, Painter, Region, paint_view};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Instant,
+};
 
 /// A live source a layer or readout can watch: a write wakes the views watching it.
-pub trait LiveSource {
+pub trait LiveSource: 'static {
     fn watch(&self, view: EntityId, cx: &mut App);
     fn unwatch(&self, view: EntityId, cx: &mut App);
+    /// A boxed handle to the same source (kept to unwatch it when the watcher goes).
+    fn erased(&self) -> Box<dyn LiveSource>;
+}
+
+/// The sources a view watches, unwatched when the view is released (so a dropped layer or
+/// readout leaves no stale watcher in the live registry).
+#[derive(Clone, Default)]
+pub(crate) struct Watched(Rc<RefCell<Vec<Box<dyn LiveSource>>>>);
+
+impl Watched {
+    /// Watches nothing yet; unwatches everything it is given when `view` is released.
+    pub(crate) fn for_view<T: 'static>(view: &Entity<T>, cx: &mut App) -> Self {
+        let watched = Self::default();
+        let sources = watched.0.clone();
+        let id = view.entity_id();
+        cx.observe_release(view, move |_, cx| {
+            for source in sources.borrow_mut().drain(..) {
+                source.unwatch(id, cx);
+            }
+        })
+        .detach();
+        watched
+    }
+
+    pub(crate) fn add(&self, source: &impl LiveSource, view: EntityId, cx: &mut App) {
+        source.watch(view, cx);
+        self.0.borrow_mut().push(source.erased());
+    }
 }
 
 impl<T: LiveValue> LiveSource for LiveCell<T> {
@@ -42,6 +74,9 @@ impl<T: LiveValue> LiveSource for LiveCell<T> {
     }
     fn unwatch(&self, view: EntityId, cx: &mut App) {
         LiveCell::unwatch(self, view, cx)
+    }
+    fn erased(&self) -> Box<dyn LiveSource> {
+        Box::new(self.clone())
     }
 }
 
@@ -52,6 +87,9 @@ impl<T: LiveValue> LiveSource for LiveRing<T> {
     fn unwatch(&self, view: EntityId, cx: &mut App) {
         LiveRing::unwatch(self, view, cx)
     }
+    fn erased(&self) -> Box<dyn LiveSource> {
+        Box::new(self.clone())
+    }
 }
 
 impl LiveSource for LivePulse {
@@ -60,6 +98,9 @@ impl LiveSource for LivePulse {
     }
     fn unwatch(&self, view: EntityId, cx: &mut App) {
         LivePulse::unwatch(self, view, cx)
+    }
+    fn erased(&self) -> Box<dyn LiveSource> {
+        Box::new(self.clone())
     }
 }
 
@@ -116,6 +157,7 @@ pub struct LiveLayer {
     view: Entity<PaintView<LayerPainter>>,
     paints: Rc<Cell<usize>>,
     moving: Rc<Cell<bool>>,
+    watched: Watched,
 }
 
 impl LiveLayer {
@@ -137,17 +179,25 @@ impl LiveLayer {
             },
             cx,
         );
+        let watched = Watched::for_view(&view, cx);
         Self {
             view,
             paints,
             moving,
+            watched,
         }
     }
 
-    /// Repaint this layer whenever `source` is written.
+    /// Repaint this layer whenever `source` is written. The layer stops watching when its
+    /// view is released (every handle dropped and no longer drawn).
     pub fn watch(self, source: &impl LiveSource, cx: &mut App) -> Self {
-        source.watch(self.view.entity_id(), cx);
+        self.watch_more(source, cx);
         self
+    }
+
+    /// [`LiveLayer::watch`] through a reference (a source added later).
+    pub fn watch_more(&self, source: &impl LiveSource, cx: &mut App) {
+        self.watched.add(source, self.view.entity_id(), cx);
     }
 
     /// Stop watching `source`.
@@ -180,29 +230,25 @@ impl LiveLayer {
         self.view.read(cx).bounds()
     }
 
-    /// The layer as an element filling its parent (absolutely positioned); the parent must
-    /// be positioned (`relative()`), as [`LiveLayerExt`] makes it.
+    /// The layer as an element filling the element it decorates.
     pub fn region(&self) -> Region {
-        paint_view(&self.view)
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
+        paint_view(&self.view).size_full()
     }
 }
 
-/// Attach live layers to any styled parent element.
-pub trait LiveLayerExt: ParentElement + Styled + Sized {
-    /// Paint `layer` over the element's content (attach after its children).
-    fn overlay(self, layer: &LiveLayer) -> Self {
-        self.relative().child(layer.region())
+/// Attach live layers to any element, through [`Decorate`]'s underlay and overlay slots: drawn
+/// at the element's bounds, adding no box and no layout, whatever the call order.
+pub trait LiveLayerExt: IntoElement + Sized {
+    /// Paint `layer` over the element and its content.
+    fn overlay(self, layer: &LiveLayer) -> Decorated {
+        self.with_overlay(layer.region())
     }
 
-    /// Paint `layer` under the element's content: attach it *before* the element's other
-    /// children (children paint in order), over its background.
-    fn underlay(self, layer: &LiveLayer) -> Self {
-        self.relative().child(layer.region())
+    /// Paint `layer` under the element's content (over nothing the element paints itself:
+    /// put a background in the layer, or under it).
+    fn underlay(self, layer: &LiveLayer) -> Decorated {
+        self.with_underlay(layer.region())
     }
 }
 
-impl<E: ParentElement + Styled + Sized> LiveLayerExt for E {}
+impl<E: IntoElement + Sized> LiveLayerExt for E {}

@@ -359,3 +359,103 @@ fn a_meter_strip_composed_from_the_blocks() {
         assert_snapshot(name, &img, &cfg).unwrap_or_else(|e| panic!("{e:#}"));
     }
 }
+
+/// Paint order log: underlay, content, overlay, whatever order they were attached in.
+struct Ordered {
+    under: LiveLayer,
+    over: LiveLayer,
+    log: Rc<RefCell<Vec<&'static str>>>,
+}
+
+impl Render for Ordered {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let log = self.log.clone();
+        div().size_full().child(
+            div()
+                .w(px(40.))
+                .h(px(40.))
+                .child(
+                    gpui_kit::canvas(
+                        |_, _, _| (),
+                        move |_, _, _, _| log.borrow_mut().push("content"),
+                    )
+                    .size_full(),
+                )
+                // Overlay attached first, underlay last: the slots decide the order.
+                .overlay(&self.over)
+                .underlay(&self.under),
+        )
+    }
+}
+
+#[gpui_kit::test]
+fn underlay_paints_under_the_content_and_overlay_over_it(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let log: Rc<RefCell<Vec<&'static str>>> = Rc::default();
+    let (l1, l2, l3) = (log.clone(), log.clone(), log.clone());
+    let (view, vcx) = cx.add_window_view(move |_, cx| Ordered {
+        under: LiveLayer::new(
+            move |_, _, _| {
+                l1.borrow_mut().push("under");
+                false
+            },
+            cx,
+        ),
+        over: LiveLayer::new(
+            move |_, _, _| {
+                l2.borrow_mut().push("over");
+                false
+            },
+            cx,
+        ),
+        log: l3,
+    });
+    vcx.run_until_parked();
+    assert_eq!(*log.borrow(), vec!["under", "content", "over"]);
+    let under = vcx.update(|_, cx| view.read(cx).under.clone());
+    assert_eq!(
+        vcx.update(|_, cx| under.bounds(cx)).map(|b| b.size),
+        Some(size(px(40.), px(40.))),
+        "at the element's bounds"
+    );
+}
+
+#[gpui_kit::test]
+fn a_dropped_layer_or_readout_stops_watching(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let (_, vcx) = cx.add_window_view(|_, _| Counter);
+    let cell = vcx.update(|_, cx| LiveCell::new(0.0f32, cx));
+    let (layer, readout) = vcx.update(|_, cx| {
+        let layer = LiveLayer::new(|_, _, _| false, cx).watch(&cell, cx);
+        let readout = LiveReadout::cell(&cell, |v: f32| format!("{v}").into(), cx);
+        (layer, readout)
+    });
+    assert_eq!(vcx.update(|_, cx| cell.watchers(cx)), 2);
+    vcx.update(|_, _| drop(layer));
+    vcx.run_until_parked();
+    assert_eq!(
+        vcx.update(|_, cx| cell.watchers(cx)),
+        1,
+        "the layer unwatched"
+    );
+    vcx.update(|_, _| drop(readout));
+    vcx.run_until_parked();
+    assert_eq!(
+        vcx.update(|_, cx| cell.watchers(cx)),
+        0,
+        "the readout unwatched"
+    );
+    // Publishing notifies nobody.
+    vcx.update(|_, cx| {
+        cell.set(1.0);
+        LivePublisher::publish(cx);
+    });
+    vcx.run_until_parked();
+}
+
+struct Counter;
+impl Render for Counter {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}

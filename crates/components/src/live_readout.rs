@@ -13,7 +13,7 @@
 //!     .children(readout.when_focused(&focus, window));        // keyboard focus
 //! ```
 
-use crate::live_layer::LiveSource;
+use crate::live_layer::{LiveSource, Watched};
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext, Context, Entity, FocusHandle, InteractiveElement,
     IntoElement, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window,
@@ -77,12 +77,14 @@ impl<V: PartialEq + Clone + 'static> Render for ReadoutView<V> {
 /// A live value tooltip (see the [module docs](self)). Cheap to clone.
 pub struct LiveReadout<V: 'static> {
     view: Entity<ReadoutView<V>>,
+    watched: Watched,
 }
 
 impl<V> Clone for LiveReadout<V> {
     fn clone(&self) -> Self {
         Self {
             view: self.view.clone(),
+            watched: self.watched.clone(),
         }
     }
 }
@@ -100,12 +102,14 @@ impl<V: PartialEq + Clone + 'static> LiveReadout<V> {
             shown: None,
             text: SharedString::default(),
         });
-        Self { view }
+        let watched = Watched::for_view(&view, cx);
+        Self { view, watched }
     }
 
     /// Re-render when `source` is written (while shown).
+    /// Stops watching when the view is released.
     pub fn watch(self, source: &impl LiveSource, cx: &mut App) -> Self {
-        source.watch(self.view.entity_id(), cx);
+        self.watched.add(source, self.view.entity_id(), cx);
         self
     }
 

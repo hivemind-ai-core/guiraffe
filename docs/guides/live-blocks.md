@@ -3,11 +3,13 @@
 Three blocks show any live value: pure signal models, a live layer and a live readout. A
 meter is a composition of them; so is a gain-reduction bar, a modulation ring or a scope's
 peak line. `MeterBank` is the ready-made composition (its channels are these signal models,
-its hover tooltip is a `LiveReadout`); compose your own when you want another look.
+its meters are painted by one `LiveLayer`, its hover tooltip is a `LiveReadout`); compose
+your own when you want another look.
 
 | Block | Where | What it does |
 |---|---|---|
-| `Ballistics` + `Envelope` | `guiraffe_core::signal` | attack/release: rises at one rate, falls at another |
+| `Smoothing` + `Smoother` | `guiraffe_core::signal` | eases toward a target in both directions and settles on it (a value display, automation) |
+| `Ballistics` + `Envelope` | `guiraffe_core::signal` | peak follower: rises to a larger input at the attack rate, otherwise falls at the release rate |
 | `PeakHold` + `Held` | `guiraffe_core::signal` | a peak held `hold_s`, then decaying |
 | `ClipLatch` | `guiraffe_core::signal` | lights at a threshold, stays lit until `reset()` |
 | `LiveLayer` | `guiraffe_components::live_layer` | a paint closure over/under any element, woken by the live sources it watches, repainting alone |
@@ -15,13 +17,18 @@ its hover tooltip is a `LiveReadout`); compose your own when you want another lo
 
 The signal models are pure and `Copy`, anchored at the time of their last input: the
 display at `now` depends only on the inputs and `now`, never on the frame rate. Each says
-when it is `settled`; a layer whose closure returns `false` (nothing moving) stops asking
+when it is `settled`. Non-finite input (NaN, ±inf) is ignored, so a bad sample never keeps
+a meter animating (`ClipLatch` still lights on +inf), and a non-finite floor is taken as
+`signal::SILENCE`. A layer whose closure returns `false` (nothing moving) stops asking
 for frames and is idle until the next write.
 
 A `LiveLayer` is one render-only view: a write to a watched `LiveCell`/`LiveRing`/
 `LivePulse` repaints it alone, patched into last frame. The host does not render and
 nothing is laid out again. One layer can paint any number of meters, so a mixer needs one
-view per strip group, not one per meter.
+view per strip group, not one per meter. `.overlay(&layer)` and `.underlay(&layer)` use
+`guiraffe_layout::Decorate`'s slots: drawn at the element's bounds, under or over its
+content whatever the call order, adding no layout. A layer or readout stops watching its
+sources when its view is released.
 
 ## A meter strip from the blocks
 
