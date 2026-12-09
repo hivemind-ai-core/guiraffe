@@ -1,4 +1,4 @@
-use std::{cell::Cell, rc::Rc};
+use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
     Anchor, AnyElement, App, Context, DismissEvent, ElementId, EventEmitter, FocusHandle,
@@ -52,9 +52,9 @@ pub struct PopoverState {
     /// Registered on the trigger's dispatch node each frame, never focused: where the popover
     /// was opened from, so an enclosing overlay is found whatever holds focus.
     trigger_node: FocusHandle,
-    /// Whether focus was inside the open popover at its last render: what a host that
-    /// unmounts it while open must hand back (#284).
-    focus_inside: Rc<Cell<bool>>,
+    /// The focused handle when it was inside the open popover at its last render. A host that
+    /// unmounts the popover while open gets focus back only if it is still there (#284).
+    focus_inside: Rc<RefCell<Option<FocusHandle>>>,
     /// The release observer that restores focus when the popover is unmounted while open.
     watching_release: bool,
 }
@@ -181,7 +181,18 @@ impl PopoverState {
         self.watching_release = true;
         window
             .observe_release(&cx.entity(), cx, |state: &mut PopoverState, window, cx| {
-                if !state.open || !state.focus_inside.get() {
+                if !state.open {
+                    return;
+                }
+                // Live, as the close path checks: focus still in the popover (its last frame),
+                // or still on the element that had it inside at the last render. A host that
+                // moved focus elsewhere before unmounting keeps it there.
+                let focused = window.focused(cx);
+                let inside = state.focus_handle.contains_focused(window, cx)
+                    || focused
+                        .as_ref()
+                        .is_some_and(|f| state.focus_inside.borrow().as_ref() == Some(f));
+                if !inside {
                     return;
                 }
                 match state.previous_focus_handle.take() {
@@ -444,7 +455,12 @@ impl RenderOnce for Popover {
         // Against the last drawn frame: whether focus is in the popover, for a release while open.
         {
             let s = state.read(cx);
-            s.focus_inside.set(s.focus_handle.contains_focused(window, cx));
+            let inside = s
+                .focus_handle
+                .contains_focused(window, cx)
+                .then(|| window.focused(cx))
+                .flatten();
+            *s.focus_inside.borrow_mut() = inside;
         }
         let content = div()
             .id("content")

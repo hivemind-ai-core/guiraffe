@@ -285,6 +285,8 @@ impl WaveformView {
                 self.cancel_drag(cx);
             }
             GestureStep::None => {}
+            // A press that never became a drag: nothing to undo.
+            GestureStep::PressCancel(_) => {}
         }
     }
 

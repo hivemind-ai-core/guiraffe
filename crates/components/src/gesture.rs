@@ -98,6 +98,10 @@ pub enum GestureStep<H> {
     End(Drag<H>),
     /// Escape, a lost capture or the host cancelled a drag.
     Cancel(Drag<H>),
+    /// Escape, a lost capture or the host cancelled a press that had not become a drag: the
+    /// press ends with neither a click nor a drag. Every [`GestureStep::Press`] ends in
+    /// exactly one `Click`, `Begin`…`End`/`Cancel`, or `PressCancel`.
+    PressCancel(Press<H>),
     Click(Click<H>),
 }
 
@@ -117,6 +121,10 @@ impl<H> GestureStep<H> {
                 p.position += by;
                 Self::Press(p)
             }
+            Self::PressCancel(mut p) => {
+                p.position += by;
+                Self::PressCancel(p)
+            }
             Self::Begin(d) => Self::Begin(drag(d)),
             Self::Update(d) => Self::Update(drag(d)),
             Self::End(d) => Self::End(drag(d)),
@@ -132,7 +140,7 @@ impl<H> GestureStep<H> {
     pub fn position(&self) -> Option<Point<Pixels>> {
         match self {
             Self::None => None,
-            Self::Press(p) => Some(p.position),
+            Self::Press(p) | Self::PressCancel(p) => Some(p.position),
             Self::Begin(d) | Self::Update(d) | Self::End(d) | Self::Cancel(d) => Some(d.position),
             Self::Click(c) => Some(c.position),
         }
@@ -142,7 +150,7 @@ impl<H> GestureStep<H> {
     pub fn modifiers(&self) -> Option<Modifiers> {
         match self {
             Self::None => None,
-            Self::Press(p) => Some(p.modifiers),
+            Self::Press(p) | Self::PressCancel(p) => Some(p.modifiers),
             Self::Begin(d) | Self::Update(d) | Self::End(d) | Self::Cancel(d) => Some(d.modifiers),
             Self::Click(c) => Some(c.modifiers),
         }
@@ -337,12 +345,25 @@ impl<H: Clone> Gesture<H> {
         }
     }
 
-    /// Cancel whatever is in progress: a drag reports [`GestureStep::Cancel`], a press is
-    /// dropped silently (no click).
+    /// Cancel whatever is in progress: a drag reports [`GestureStep::Cancel`], a press that
+    /// has not become a drag [`GestureStep::PressCancel`] (no click).
     pub fn cancel(&mut self) -> GestureStep<H> {
         match std::mem::replace(&mut self.phase, Phase::Idle) {
             Phase::Dragging(drag) => GestureStep::Cancel(drag),
-            _ => GestureStep::None,
+            Phase::Pressed {
+                item,
+                button,
+                start,
+                start_modifiers,
+                click_count,
+            } => GestureStep::PressCancel(Press {
+                item,
+                button,
+                position: start,
+                modifiers: start_modifiers,
+                click_count,
+            }),
+            Phase::Idle => GestureStep::None,
         }
     }
 }
@@ -507,10 +528,17 @@ mod tests {
     }
 
     #[test]
-    fn cancel_reports_a_drag_and_drops_a_press() {
+    fn cancel_reports_a_drag_and_ends_a_press() {
         let mut g = Gesture::<u32>::new(2.);
         g.press(Some(3), MouseButton::Left, p(0., 0.), NONE, 1);
-        assert_eq!(g.cancel(), GestureStep::None, "a press is dropped");
+        assert!(
+            matches!(
+                g.cancel(),
+                GestureStep::PressCancel(Press { item: Some(3), .. })
+            ),
+            "a press ends in a PressCancel"
+        );
+        assert_eq!(g.cancel(), GestureStep::None, "once");
         assert_eq!(
             g.release(MouseButton::Left, p(0., 0.), NONE),
             GestureStep::None,

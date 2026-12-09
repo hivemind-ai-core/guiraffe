@@ -1482,7 +1482,7 @@ fn value_step(
                 drag_release(this, window, cx);
             }
         }
-        GestureStep::Cancel(_) => entity.update(cx, |c, cx| {
+        GestureStep::Cancel(_) | GestureStep::PressCancel(_) => entity.update(cx, |c, cx| {
             c.drag = None;
             c.preview = None;
             cx.notify();

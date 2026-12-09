@@ -929,3 +929,71 @@ fn a_locked_handle_moves_along_one_axis(cx: &mut TestAppContext) {
     });
     assert_eq!(steps, [(1, 0)]);
 }
+
+/// Every Press ends in exactly one terminal event (review of #284).
+fn terminals(log: &Log) -> Vec<&'static str> {
+    events(log, |e| match e {
+        PlotHandleEvent::Press { .. } => Some("press"),
+        PlotHandleEvent::Click { .. } => Some("click"),
+        PlotHandleEvent::PressCancel { .. } => Some("press-cancel"),
+        PlotHandleEvent::Begin { .. } => Some("begin"),
+        PlotHandleEvent::End { .. } => Some("end"),
+        PlotHandleEvent::Cancel { .. } => Some("cancel"),
+        PlotHandleEvent::AreaDrag { phase, .. } => match phase {
+            guiraffe_timeline::plot_handles::AreaDragPhase::Begin => Some("area-begin"),
+            guiraffe_timeline::plot_handles::AreaDragPhase::End => Some("area-end"),
+            guiraffe_timeline::plot_handles::AreaDragPhase::Cancel => Some("area-cancel"),
+            guiraffe_timeline::plot_handles::AreaDragPhase::Update => None,
+        },
+        _ => None,
+    })
+}
+
+#[gpui_kit::test]
+fn escape_before_the_threshold_sends_press_cancel(cx: &mut TestAppContext) {
+    let m = mount(cx);
+    let none = Modifiers::default();
+    m.vcx
+        .simulate_mouse_down(p(50., 50.), MouseButton::Left, none);
+    m.vcx.simulate_keystrokes("escape");
+    m.vcx
+        .simulate_mouse_up(p(50., 50.), MouseButton::Left, none);
+    assert_eq!(terminals(&m.log), ["press", "press-cancel"]);
+    assert!(m.log.borrow().contains(&PlotHandleEvent::PressCancel {
+        key: Some(1),
+        position: p(50., 50.),
+        button: MouseButton::Left
+    }));
+}
+
+#[gpui_kit::test]
+fn a_right_drag_on_a_handle_is_an_area_drag_that_ends(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    let none = Modifiers::default();
+    m.vcx
+        .simulate_mouse_down(p(50., 50.), MouseButton::Right, none);
+    m.vcx
+        .simulate_mouse_move(p(80., 40.), Some(MouseButton::Right), none);
+    m.vcx
+        .simulate_mouse_up(p(80., 40.), MouseButton::Right, none);
+    assert_eq!(terminals(&m.log), ["press", "area-begin", "area-end"]);
+    let keys = events(&m.log, |e| match e {
+        PlotHandleEvent::AreaDrag { key, .. } => Some(*key),
+        _ => None,
+    });
+    assert!(keys.iter().all(|k| *k == Some(1)), "{keys:?}");
+    assert!(
+        near(position(&mut m, 1), (25., 5.)),
+        "the handle did not move"
+    );
+    // Escape ends a right drag with an area cancel.
+    m.log.borrow_mut().clear();
+    m.vcx
+        .simulate_mouse_down(p(50., 50.), MouseButton::Right, none);
+    m.vcx
+        .simulate_mouse_move(p(80., 40.), Some(MouseButton::Right), none);
+    m.vcx.simulate_keystrokes("escape");
+    m.vcx
+        .simulate_mouse_up(p(80., 40.), MouseButton::Right, none);
+    assert_eq!(terminals(&m.log), ["press", "area-begin", "area-cancel"]);
+}

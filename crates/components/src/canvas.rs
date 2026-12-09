@@ -150,8 +150,12 @@ pub enum CanvasEvent<H> {
         item: Option<H>,
         position: Point<Pixels>,
     },
-    /// A button went down (on the press frame, before any click or drag it starts).
+    /// A button went down (on the press frame, before any click or drag it starts). Every
+    /// press ends in exactly one `Click`, `DragBegin`…`DragEnd`/`DragCancel`, or
+    /// `PressCancel`.
     Press(Press<H>),
+    /// Escape or a lost capture ended a press before it became a click or a drag.
+    PressCancel(Press<H>),
     Click(Click<H>),
     DragBegin(Drag<H>),
     DragUpdate(Drag<H>),
@@ -532,10 +536,13 @@ impl<H: Clone + PartialEq + 'static> CanvasState<H> {
         self.core.borrow().bounds
     }
 
-    /// Cancel a drag in progress (emits [`CanvasEvent::DragCancel`]).
+    /// Cancel a drag in progress (emits [`CanvasEvent::DragCancel`]) or a pending press
+    /// ([`CanvasEvent::PressCancel`]).
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
-        if let GestureStep::Cancel(drag) = self.gestures.cancel() {
-            cx.emit(CanvasEvent::DragCancel(drag));
+        match self.gestures.cancel() {
+            GestureStep::Cancel(drag) => cx.emit(CanvasEvent::DragCancel(drag)),
+            GestureStep::PressCancel(press) => cx.emit(CanvasEvent::PressCancel(press)),
+            _ => {}
         }
     }
 
@@ -919,6 +926,7 @@ fn step_event<H>(step: GestureStep<H>) -> Option<CanvasEvent<H>> {
     match step {
         GestureStep::None => None,
         GestureStep::Press(p) => Some(CanvasEvent::Press(p)),
+        GestureStep::PressCancel(p) => Some(CanvasEvent::PressCancel(p)),
         GestureStep::Begin(d) => Some(CanvasEvent::DragBegin(d)),
         GestureStep::Update(d) => Some(CanvasEvent::DragUpdate(d)),
         GestureStep::End(d) => Some(CanvasEvent::DragEnd(d)),
@@ -998,11 +1006,9 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
             move |e: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                 let key = e.keystroke.key.as_str();
                 if key == "escape" {
-                    if gestures.is_dragging() {
-                        gestures.escape(window, cx);
+                    // A drag or a pending press ends in its cancel event.
+                    if gestures.escape(window, cx) {
                         cx.stop_propagation();
-                    } else {
-                        gestures.cancel();
                     }
                     return;
                 }

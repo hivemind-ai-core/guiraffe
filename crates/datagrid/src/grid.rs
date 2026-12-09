@@ -2374,7 +2374,8 @@ impl Core {
                     self.notify_grid(cx);
                 }
             }
-            GestureStep::None => {}
+            // A press that never became a drag left nothing to undo.
+            GestureStep::None | GestureStep::PressCancel(_) => {}
         }
     }
 

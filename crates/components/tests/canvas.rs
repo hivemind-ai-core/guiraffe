@@ -802,3 +802,33 @@ fn jump_keys_off_leaves_home_and_end_to_the_host(cx: &mut TestAppContext) {
         "the item handler still hears them: {heard:?}"
     );
 }
+
+#[gpui_kit::test]
+fn escape_before_the_threshold_ends_the_press_with_a_press_cancel(cx: &mut TestAppContext) {
+    let (_, _, log, vcx) = mount(cx);
+    vcx.simulate_mouse_down(at(5., 5.), MouseButton::Left, Modifiers::default());
+    vcx.simulate_mouse_move(at(6., 5.), Some(MouseButton::Left), Modifiers::default());
+    vcx.simulate_keystrokes("escape");
+    vcx.simulate_mouse_up(at(6., 5.), MouseButton::Left, Modifiers::default());
+    let ends: Vec<&'static str> = log
+        .borrow()
+        .iter()
+        .filter_map(|e| match e {
+            CanvasEvent::Press(_) => Some("press"),
+            CanvasEvent::PressCancel(p) => {
+                assert_eq!(p.item, Some(0));
+                Some("press-cancel")
+            }
+            CanvasEvent::Click(_) => Some("click"),
+            CanvasEvent::DragBegin(_) | CanvasEvent::DragCancel(_) | CanvasEvent::DragEnd(_) => {
+                Some("drag")
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        ends,
+        ["press", "press-cancel"],
+        "exactly one terminal event"
+    );
+}

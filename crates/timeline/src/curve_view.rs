@@ -940,6 +940,8 @@ impl CurveView {
                 self.release();
             }
             GestureStep::None => {}
+            // A press that never became a drag: nothing to undo.
+            GestureStep::PressCancel(_) => {}
         }
     }
     fn local(&self, p: gpui_kit::Point<Pixels>) -> (f64, f64) {

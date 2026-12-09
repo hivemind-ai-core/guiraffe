@@ -36,8 +36,13 @@ block instead of positioning a `div` and a `FocusHandle` per handle.
   (`register(path)`).
 
 - Raw pointer events for a host's own behaviour: `Press` on the press frame (a handle or the
-  empty plot), `Click` at a release that did not drag, `AreaDrag { phase }` for drags on the
-  empty plot (Escape sends `Cancel`), `Hover { key }` when the hovered handle changes.
+  empty plot), `Click` at a release that did not drag, `AreaDrag { key, phase }` for every
+  drag that is not a left drag on an enabled handle (the empty plot, a right drag; Escape sends
+  `Cancel`), `PressCancel` when Escape ends a press below the drag threshold, `Hover { key }`
+  when the hovered handle changes.
+- **Every `Press` ends in exactly one terminal event:** `Click`, `Begin`…`End`/`Cancel`,
+  `AreaDrag` `Begin`…`End`/`Cancel`, or `PressCancel`. The same holds for `CanvasEvent`
+  (`Press` → `Click` | `DragBegin`…`DragEnd`/`DragCancel` | `PressCancel`) and `GestureStep`.
 - Per handle: `size(Size)`, `style(HandleStyle::Hollow)`, `tooltip(text)` (the kit tooltip
   above the hovered handle) and `lock(AxisLock::LockY)` (horizontal only) or `LockX`.
 - `set_fine(true)`: a persistent fine mode for drags, wheel and arrows. `set_wheel_line_px(px)`

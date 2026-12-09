@@ -877,6 +877,7 @@ impl guiraffe_timeline::DopeContentHandler for Claimer {
             S::End(_) => "end",
             S::Click(_) => "click",
             S::Cancel(_) => "cancel",
+            S::PressCancel(_) => "press-cancel",
             S::None => "none",
         };
         self.0.steps.borrow_mut().push((kind, *at));

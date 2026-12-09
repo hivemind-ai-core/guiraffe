@@ -167,9 +167,10 @@ impl PlotHandle {
 pub enum PlotHandleEvent {
     /// The pointer moved onto another handle (or off every handle): a hover readout.
     Hover { key: Option<ItemKey> },
-    /// A button went down, on the press frame (before the `Click`, `Begin` or `AreaDrag` it
-    /// starts): on a handle, or on the empty plot (`key: None`). Feedback that must not wait
-    /// for the drag threshold starts here.
+    /// A button went down, on the press frame: on a handle, or on the empty plot (`key:
+    /// None`). Feedback that must not wait for the drag threshold starts here. Every `Press`
+    /// ends in exactly one of: `Click`; `Begin`…`End` or `Cancel` (a left drag on an enabled
+    /// handle); `AreaDrag` `Begin`…`End` or `Cancel` (any other drag); or `PressCancel`.
     Press {
         key: Option<ItemKey>,
         position: Point<Pixels>,
@@ -187,9 +188,18 @@ pub enum PlotHandleEvent {
         modifiers: Modifiers,
         click_count: usize,
     },
-    /// A drag that started on the empty plot (a marquee, adding a point): `Begin`, `Update`s,
-    /// then `End`, or `Cancel` on Escape. Positions are local pixels.
+    /// Escape (or a lost capture) ended a press before it became a click or a drag.
+    PressCancel {
+        key: Option<ItemKey>,
+        position: Point<Pixels>,
+        button: MouseButton,
+    },
+    /// Any drag that is not a handle drag: one that started on the empty plot (a marquee,
+    /// adding a point; `key: None`), or with another button than the left (or on a disabled
+    /// handle; `key` is the enabled handle pressed, if any). `Begin`, `Update`s, then `End`,
+    /// or `Cancel` on Escape. Positions are local pixels.
     AreaDrag {
+        key: Option<ItemKey>,
         phase: AreaDragPhase,
         start: Point<Pixels>,
         position: Point<Pixels>,
@@ -607,8 +617,8 @@ pub struct PlotHandlesState {
     layout: Rc<RefCell<Layout>>,
     order: Vec<ItemKey>,
     drag: Option<HandleDrag>,
-    /// The empty-plot drag in progress (its button).
-    area_drag: Option<MouseButton>,
+    /// The area drag in progress, with the enabled handle it started on, if any.
+    area_drag: Option<Option<ItemKey>>,
     fine_lock: bool,
     wheel_line_px: f32,
     _subscription: Subscription,
@@ -903,17 +913,15 @@ impl PlotHandlesState {
                 cx.emit(event);
             }
             CanvasEvent::DragBegin(d) => {
-                let Some(key) = d.item.filter(|k| self.enabled(*k)) else {
-                    if d.item.is_none() {
-                        self.area_drag = Some(d.button);
-                        self.emit_area(AreaDragPhase::Begin, d, cx);
-                    }
-                    return;
-                };
-                if d.button != MouseButton::Left {
-                    return;
-                }
-                let Some((start, lock)) = self.handle(key).map(|h| (h.at, h.lock)) else {
+                // A left drag on an enabled handle moves it; every other drag is an area drag,
+                // so its press still ends in a terminal event.
+                let handle = d
+                    .item
+                    .filter(|k| self.enabled(*k) && d.button == MouseButton::Left)
+                    .and_then(|k| self.handle(k).map(|h| (k, h.at, h.lock)));
+                let Some((key, start, lock)) = handle else {
+                    self.area_drag = Some(d.item.filter(|k| self.enabled(*k)));
+                    self.emit_area(AreaDragPhase::Begin, d, cx);
                     return;
                 };
                 self.focus_from_pointer(key, cx);
@@ -955,8 +963,9 @@ impl PlotHandlesState {
                 self.emit_step(key, step, cx);
             }
             CanvasEvent::DragEnd(d) => {
-                if self.area_drag.take().is_some() {
+                if self.area_drag.is_some() {
                     self.emit_area(AreaDragPhase::End, d, cx);
+                    self.area_drag = None;
                 }
                 if let Some(drag) = self.drag.take() {
                     cx.emit(PlotHandleEvent::End { key: drag.key });
@@ -964,8 +973,9 @@ impl PlotHandlesState {
                 }
             }
             CanvasEvent::DragCancel(d) => {
-                if self.area_drag.take().is_some() {
+                if self.area_drag.is_some() {
                     self.emit_area(AreaDragPhase::Cancel, d, cx);
+                    self.area_drag = None;
                 }
                 if let Some(drag) = self.drag.take() {
                     cx.emit(PlotHandleEvent::Cancel {
@@ -974,6 +984,13 @@ impl PlotHandlesState {
                     });
                     cx.notify();
                 }
+            }
+            CanvasEvent::PressCancel(p) => {
+                cx.emit(PlotHandleEvent::PressCancel {
+                    key: p.item.filter(|k| self.enabled(*k)),
+                    position: p.position,
+                    button: p.button,
+                });
             }
         }
     }
@@ -985,6 +1002,7 @@ impl PlotHandlesState {
         cx: &mut Context<Self>,
     ) {
         cx.emit(PlotHandleEvent::AreaDrag {
+            key: self.area_drag.flatten(),
             phase,
             start: d.start,
             position: d.position,

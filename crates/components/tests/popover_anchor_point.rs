@@ -11,6 +11,8 @@ struct Host {
     open: bool,
     closes: usize,
     field: FocusHandle,
+    /// A second focus target, rendered when set.
+    other: Option<FocusHandle>,
 }
 
 impl Render for Host {
@@ -18,6 +20,17 @@ impl Render for Host {
         let host = cx.weak_entity();
         div()
             .size_full()
+            .when_some(self.other.clone(), |d, other| {
+                d.child(
+                    div()
+                        .id("other")
+                        .track_focus(&other)
+                        .absolute()
+                        .top(px(300.))
+                        .w(px(20.))
+                        .h(px(20.)),
+                )
+            })
             .child(
                 div()
                     .id("field")
@@ -82,6 +95,7 @@ fn mount(cx: &mut TestAppContext) -> (Entity<Host>, &mut VisualTestContext) {
         open: false,
         closes: 0,
         field: cx.focus_handle(),
+        other: None,
     });
     vcx.simulate_resize(size(px(600.), px(500.)));
     vcx.run_until_parked();
@@ -173,4 +187,36 @@ fn a_controlled_popover_closed_by_unmounting_cleans_up_and_reopens(cx: &mut Test
         0,
         "the host closed it: on_open_change is not called back"
     );
+}
+
+/// Issue 284 review: a host that moves focus elsewhere and unmounts the popover in the same
+/// update (Enter commits and moves on) keeps focus where it put it.
+#[gpui_kit::test]
+fn unmounting_after_the_host_moved_focus_keeps_the_hosts_focus(cx: &mut TestAppContext) {
+    let (host, vcx) = mount(cx);
+    let elsewhere = vcx.update(|_, cx| cx.focus_handle());
+    vcx.update(|_, cx| {
+        let e = elsewhere.clone();
+        host.update(cx, |h, _| h.other = Some(e));
+    });
+    open_at_point(&host, vcx);
+    assert!(shown(vcx));
+    vcx.update(|window, cx| {
+        elsewhere.focus(window, cx);
+        host.update(cx, |h, cx| {
+            h.open = false;
+            cx.notify();
+        });
+    });
+    vcx.run_until_parked();
+    vcx.update(|window, cx| window.render_frame(cx));
+    assert!(!shown(vcx));
+    let (theirs, field) = vcx.update(|window, cx| {
+        (
+            elsewhere.is_focused(window),
+            host.read(cx).field.is_focused(window),
+        )
+    });
+    assert!(theirs, "focus stays where the host put it");
+    assert!(!field);
 }

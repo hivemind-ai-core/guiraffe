@@ -181,7 +181,8 @@ impl SortableBoard {
                 drag.update(cx, |drag, cx| drag.released(origin + position, cx))
             }
             GestureStep::Cancel(_) => drag.update(cx, |drag, cx| drag.cancel(cx)),
-            GestureStep::None => {}
+            // A press that never became a drag left nothing to undo.
+            GestureStep::None | GestureStep::PressCancel(_) => {}
         }
     }
 

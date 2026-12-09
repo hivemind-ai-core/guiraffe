@@ -112,6 +112,14 @@ fn kind(surface: &str) -> Option<&'static str> {
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
     (
+        "components::CanvasState::event PressCancel",
+        "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
+    ),
+    (
+        "timeline::PlotHandlesState::event PressCancel",
+        "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
+    ),
+    (
         "components::CanvasState::event Press",
         "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
     ),
