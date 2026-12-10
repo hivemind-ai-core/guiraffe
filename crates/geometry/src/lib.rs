@@ -12,11 +12,13 @@ pub use modifiers::{Modifier, Modifiers};
 
 pub mod axis;
 pub mod extent;
+pub mod marker;
 pub mod select;
 pub mod snap;
 pub mod spatial;
 pub mod world;
 
+pub use marker::MarkerShape;
 pub use world::{PxRect, ViewTransform, WorldPoint, WorldRect};
 
 /// A point or vector in any coordinate space.

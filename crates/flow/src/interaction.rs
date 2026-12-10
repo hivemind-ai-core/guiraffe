@@ -207,7 +207,7 @@ impl Interaction {
                 origin: at,
                 size: Point::default(),
             }
-            .expand(radius),
+            .expand(guiraffe_flow_core::MarkerShape::largest_extent(radius)),
             &mut self.scratch,
         );
         self.scratch.sort_by_key(|id| self.editor.z_key(*id));
@@ -219,9 +219,11 @@ impl Interaction {
                 origin: self.preview(*id).unwrap_or(node.pos),
                 size: node.size,
             };
-            if let Some(h) = node.handles.iter().find(|h| {
-                h.kind == kind && h.connectable() && h.position(rect).distance(at) <= radius
-            }) {
+            if let Some(h) = node
+                .handles
+                .iter()
+                .find(|h| h.kind == kind && h.connectable() && h.hit(rect, radius, at))
+            {
                 return Some(Endpoint::new(*id, h.id.clone()));
             }
         }

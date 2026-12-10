@@ -1255,7 +1255,8 @@ mod tests {
                 (centre.y - node.rect().origin.y - node.rect().size.y * handle.offset).abs()
                     < 0.001
             );
-            let bounds = crate::node::handle_bounds(centre, zoom);
+            let bounds =
+                crate::node::handle_bounds(centre, guiraffe_flow_core::MarkerShape::Circle, zoom);
             assert!(bounds.center().distance(centre * zoom) < 0.001);
             assert!((bounds.size.x - 2. * crate::HANDLE_RADIUS * zoom).abs() < 0.001);
         }

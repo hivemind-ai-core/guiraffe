@@ -1,11 +1,16 @@
 //! Retained node entities, with GPUI paint reuse when layout and state match.
 use crate::NodeRenderer;
 use gpui_kit::{prelude::*, *};
+use guiraffe_components::{MarkerPaint, paint_marker};
 use guiraffe_core::GuiraffeTheme;
-use guiraffe_flow_core::{Node, NodeFrame, Point as WorldPoint, PortRing, Rect, Scene};
+use guiraffe_flow_core::{
+    MarkerShape, Node, NodeFrame, Point as WorldPoint, PortRing, Rect, Scene,
+};
 use std::rc::Rc;
-pub(crate) fn handle_bounds(centre: WorldPoint, zoom: f32) -> Rect {
-    let radius = crate::HANDLE_RADIUS * zoom;
+/// A port's box on screen, relative to its node: the marker's extent, so the hit area
+/// follows the shape.
+pub(crate) fn handle_bounds(centre: WorldPoint, shape: MarkerShape, zoom: f32) -> Rect {
+    let radius = shape.extent(crate::HANDLE_RADIUS) * zoom;
     let centre = centre * zoom;
     Rect::new(
         centre.x - radius,
@@ -112,6 +117,7 @@ pub(crate) fn render_card(
                 origin: WorldPoint::default(),
                 size: node.size,
             }),
+            handle.shape,
             zoom,
         );
         let id = match handle.id.as_str() {
@@ -124,34 +130,69 @@ pub(crate) fn render_card(
             .and_then(|palette| crate::ink::resolve(palette, handle.color))
             .unwrap_or(accent)
             .to_hsla();
-        // The dot is centred on the border of the node; a ring keeps the same hit target.
+        let connected = index < 64 && connected & (1 << index) != 0;
+        // The marker is centred on the border of the node; its box is the hit target.
         let port = div()
             .id(id)
             .test_support()
             .absolute()
             .left(px(bounds.origin.x))
             .top(px(bounds.origin.y))
-            .size(px(bounds.size.x))
-            .rounded_full();
-        let port = match handle.ring {
-            // Display-only: a hollow ring in the dimmed text colour, whatever its hue and
-            // ring, that does not fill on hover, since it takes no connections.
-            _ if handle.display_only => port
-                .border_1()
-                .border_color(surfaces.dimmed.to_hsla())
-                .bg(surfaces.surface.to_hsla()),
-            PortRing::Dot => port.bg(ink),
-            PortRing::Ring if index < 64 && connected & (1 << index) != 0 => port.bg(ink),
-            PortRing::Ring => {
-                let port = if zoom >= 1.25 {
-                    port.border_2()
-                } else {
-                    port.border_1()
-                };
-                port.bg(surfaces.surface.to_hsla())
-                    .border_color(ink)
-                    .hover(move |style| style.bg(ink))
+            .size(px(bounds.size.x));
+        let port = if handle.shape == MarkerShape::Circle {
+            let port = port.rounded_full();
+            match handle.ring {
+                // Display-only: a hollow ring in the dimmed text colour, whatever its hue
+                // and ring, that does not fill on hover, since it takes no connections.
+                _ if handle.display_only => port
+                    .border_1()
+                    .border_color(surfaces.dimmed.to_hsla())
+                    .bg(surfaces.surface.to_hsla()),
+                PortRing::Dot => port.bg(ink),
+                PortRing::Ring if connected => port.bg(ink),
+                PortRing::Ring => {
+                    let port = if zoom >= 1.25 {
+                        port.border_2()
+                    } else {
+                        port.border_1()
+                    };
+                    port.bg(surfaces.surface.to_hsla())
+                        .border_color(ink)
+                        .hover(move |style| style.bg(ink))
+                }
             }
+        } else {
+            // Other shapes through the shared marker painter, with the same rules.
+            let width = px(if zoom >= 1.25 { 2. } else { 1. });
+            let surface = surfaces.surface.to_hsla();
+            let (paint, fills_on_hover) = match handle.ring {
+                _ if handle.display_only => (
+                    MarkerPaint::hollow(surfaces.dimmed.to_hsla(), px(1.)).with_fill(surface),
+                    false,
+                ),
+                PortRing::Dot => (MarkerPaint::filled(ink), false),
+                PortRing::Ring if connected => (MarkerPaint::filled(ink), false),
+                PortRing::Ring => (MarkerPaint::hollow(ink, width).with_fill(surface), true),
+            };
+            let facing = handle.facing();
+            let paint = paint.facing(guiraffe_geometry::Point::new(facing.x, facing.y));
+            let shape = handle.shape;
+            let size = px(crate::HANDLE_RADIUS * zoom);
+            let mark = canvas(
+                |_, _, _| {},
+                move |b, _, window, _| {
+                    let paint = if fills_on_hover && b.contains(&window.mouse_position()) {
+                        MarkerPaint::filled(ink).facing(paint.facing)
+                    } else {
+                        paint
+                    };
+                    paint_marker(window, b.center(), size, shape, paint);
+                },
+            )
+            .size_full();
+            // The hover style asks for a repaint when the pointer enters or leaves.
+            port.when(fills_on_hover, |port| port.hover(|style| style))
+                .child(mark)
         };
         let port = match &handle.tooltip {
             Some(tip) => {

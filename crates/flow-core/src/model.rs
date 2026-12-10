@@ -1,5 +1,6 @@
 //! Serializable document. Validate untrusted/deserialized documents before use.
-use crate::{AxisLock, Point, Rect, StrokeStyle};
+use crate::{AxisLock, MarkerShape, Point, Rect, StrokeStyle};
+use guiraffe_geometry::Point as GeoPoint;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
@@ -295,9 +296,15 @@ pub struct Handle {
     /// A theme palette colour, shaded for the scheme; `None` uses the theme's accent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Hue>,
-    /// Dot or ring.
+    /// Filled ([`PortRing::Dot`]) or hollow until connected ([`PortRing::Ring`]), whatever
+    /// the [`Handle::shape`].
     #[serde(default, skip_serializing_if = "is_default")]
     pub ring: PortRing,
+    /// The marker's outline: a circle (the default), square, diamond or triangle, so a
+    /// port's kind reads by shape as well as colour. A triangle points the way the signal
+    /// flows: out of the node from a source, into it at a target. Picking follows the shape.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub shape: MarkerShape,
     /// Shown when the pointer rests on the port, such as its channel layout or range.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<Name>,
@@ -319,6 +326,7 @@ impl Handle {
             offset: 0.5,
             color: None,
             ring: PortRing::Dot,
+            shape: MarkerShape::Circle,
             tooltip: None,
             display_only: false,
         }
@@ -331,6 +339,31 @@ impl Handle {
     pub fn with_ring(mut self, ring: PortRing) -> Self {
         self.ring = ring;
         self
+    }
+    /// This port drawn as `shape` (see [`Handle::shape`]).
+    pub fn with_shape(mut self, shape: MarkerShape) -> Self {
+        self.shape = shape;
+        self
+    }
+    /// The way the port's signal flows, the direction a triangle points: outward from a
+    /// source, inward at a target.
+    pub fn facing(&self) -> Point {
+        let d = self.side.direction();
+        match self.kind {
+            HandleKind::Source => d,
+            HandleKind::Target => Point::new(-d.x, -d.y),
+        }
+    }
+    /// Whether world point `at` picks this port on a node at `rect`, the marker scaled to
+    /// nominal `size` (a circle's radius): the hit area follows the shape.
+    pub fn hit(&self, rect: Rect, size: f32, at: Point) -> bool {
+        let (centre, facing) = (self.position(rect), self.facing());
+        self.shape.contains(
+            GeoPoint::new(centre.x, centre.y),
+            size,
+            GeoPoint::new(facing.x, facing.y),
+            GeoPoint::new(at.x, at.y),
+        )
     }
     pub fn with_tooltip(mut self, tooltip: impl Into<Name>) -> Self {
         self.tooltip = Some(tooltip.into());
