@@ -3260,6 +3260,38 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Notify the native routing host when it needs fresh geometry for a background job.",
     ),
     (
+        "components::fn marker",
+        "A paint block (marker glyph element) for native widgets; documents use the controls that draw markers.",
+    ),
+    (
+        "flow::FlowOptions::field dimmed_node_opacity",
+        "Native styling of nodes faded by host emphasis; documents keep the default.",
+    ),
+    (
+        "flow::FlowState::node_emphasis",
+        "Read-only native view state (which nodes are faded).",
+    ),
+    (
+        "flow::FlowState::set_node_emphasis",
+        "Native view state set from host hover logic each frame; not a document or bus property.",
+    ),
+    (
+        "flow::FlowViewport::node_emphasis",
+        "Read-only native view state on the canvas leaf.",
+    ),
+    (
+        "flow::FlowViewport::set_node_emphasis",
+        "Native view state on the canvas leaf; not a document or bus property.",
+    ),
+    (
+        "flow::FlowState::set_live_tooltips",
+        "Rust closures returning live readouts; not expressible in a document.",
+    ),
+    (
+        "flow::FlowViewport::set_live_tooltips",
+        "Rust closures returning live readouts on the canvas leaf; not expressible in a document.",
+    ),
+    (
         "flow::FlowOptions::field overview_card_height",
         "A native level-of-detail threshold for large fitted graphs; documents keep the default.",
     ),
