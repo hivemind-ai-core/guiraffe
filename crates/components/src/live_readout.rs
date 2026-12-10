@@ -12,12 +12,17 @@
 //! div().id("gain").readout(&readout)                          // hover
 //!     .children(readout.when_focused(&focus, window));        // keyboard focus
 //! ```
+//!
+//! Targets that are not elements (an edge on a canvas, a region of a plot) use a hit zone:
+//! [`readout_zone`] places a transparent box over the region that shows the readout on
+//! hover. [`AnyReadout`] is a readout of any value type, for APIs that hold readouts of
+//! several types (a canvas asking its host for the tooltip of whatever is hovered).
 
 use crate::live_layer::{LiveSource, Watched};
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext, Context, Entity, FocusHandle, InteractiveElement,
-    IntoElement, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window,
-    anchored, deferred, div, px,
+    AnyElement, AnyView, App, AppContext, Bounds, Context, ElementId, Entity, FocusHandle,
+    InteractiveElement, IntoElement, ParentElement, Pixels, Render, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Window, anchored, deferred, div, px,
 };
 use guiraffe_core::{
     GuiraffeTheme,
@@ -171,12 +176,77 @@ impl<T: LiveValue + PartialEq> LiveReadout<T> {
     }
 }
 
+/// A [`LiveReadout`] of any value type (cheap to clone): what a component asks its host
+/// for when the host picks the readout per target.
+#[derive(Clone)]
+pub struct AnyReadout {
+    view: AnyView,
+}
+
+impl AnyReadout {
+    /// The tooltip view.
+    pub fn view(&self) -> AnyView {
+        self.view.clone()
+    }
+}
+
+impl<V: PartialEq + Clone + 'static> From<&LiveReadout<V>> for AnyReadout {
+    fn from(readout: &LiveReadout<V>) -> Self {
+        Self {
+            view: readout.view(),
+        }
+    }
+}
+
+impl<V: PartialEq + Clone + 'static> From<LiveReadout<V>> for AnyReadout {
+    fn from(readout: LiveReadout<V>) -> Self {
+        Self::from(&readout)
+    }
+}
+
+/// Anything shown as a live tooltip: a [`LiveReadout`] or an [`AnyReadout`].
+pub trait Readout {
+    fn readout_view(&self) -> AnyView;
+}
+
+impl<V: PartialEq + Clone + 'static> Readout for LiveReadout<V> {
+    fn readout_view(&self) -> AnyView {
+        self.view()
+    }
+}
+
+impl Readout for AnyReadout {
+    fn readout_view(&self) -> AnyView {
+        self.view()
+    }
+}
+
 /// Show a [`LiveReadout`] as the hover tooltip of any element with an id.
 pub trait LiveReadoutExt: StatefulInteractiveElement + Sized {
-    fn readout<V: PartialEq + Clone + 'static>(self, readout: &LiveReadout<V>) -> Self {
-        let view = readout.view();
+    fn readout(self, readout: &impl Readout) -> Self {
+        let view = readout.readout_view();
         self.tooltip(move |_, _| view.clone())
     }
+}
+
+/// A hit zone for a readout: a transparent box at `bounds` (relative to the positioned
+/// parent it is a child of) that shows `readout` on hover, for targets that are not
+/// elements (an edge or a region painted on a canvas). The parent still takes the pointer's
+/// clicks and drags. Place it where the pointer is over the target and move it as the
+/// target changes; the readout follows its value without rendering the parent.
+pub fn readout_zone(
+    id: impl Into<ElementId>,
+    bounds: Bounds<Pixels>,
+    readout: &impl Readout,
+) -> Stateful<gpui_kit::Div> {
+    div()
+        .id(id)
+        .absolute()
+        .left(bounds.origin.x)
+        .top(bounds.origin.y)
+        .w(bounds.size.width)
+        .h(bounds.size.height)
+        .readout(readout)
 }
 
 impl<E: StatefulInteractiveElement + Sized> LiveReadoutExt for E {}

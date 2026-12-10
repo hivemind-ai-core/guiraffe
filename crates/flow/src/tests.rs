@@ -1468,3 +1468,251 @@ fn patch_added_route_is_pickable_and_hidden_route_stays_hidden_under_camera(
     })
     .expect("preview and camera");
 }
+
+/// Fading nodes (#285) is view state: it re-renders only the cards whose fade changed, and
+/// touches no document, scene, layout or history.
+#[gpui_kit::test]
+fn node_emphasis_renders_only_the_changed_cards(cx: &mut TestAppContext) {
+    use guiraffe_flow_core::NodeEmphasis;
+    let (window, view) = open(cx);
+    let frame = |cx: &mut TestAppContext| {
+        window
+            .update(cx, |_, window, cx| window.draw(cx).clear(cx))
+            .expect("frame");
+    };
+    window
+        .update(cx, |_, window, cx| window.render_frame(cx))
+        .expect("first frame");
+    frame(cx);
+    let card_renders = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, cx| {
+            [1u64, 2].map(|id| v.nodes.get(&id).map_or(0, |c| c.read(cx).renders))
+        })
+    };
+    let before = card_renders(cx);
+    assert!(before.iter().all(|r| *r > 0), "both cards are entities");
+    let (scene, revisions) = view.read_with(cx, |v, _| {
+        let scene = v.interaction.editor.scene_shared();
+        let revisions = [1u64, 2].map(|id| scene.node_revision(id));
+        (scene, revisions)
+    });
+
+    // Focus node 1: node 2 fades.
+    let changed = view.update(cx, |v, cx| {
+        v.set_node_emphasis(NodeEmphasis::Focus([1].into()), cx)
+    });
+    assert!(changed);
+    frame(cx);
+    let after = card_renders(cx);
+    assert_eq!(after[0], before[0], "the bright card is reused");
+    assert_eq!(after[1], before[1] + 1, "the faded card renders once");
+    view.read_with(cx, |v, cx| {
+        assert!(v.nodes[&2].read(cx).dimmed.is_some());
+        assert!(v.nodes[&1].read(cx).dimmed.is_none());
+        let now = v.interaction.editor.scene_shared();
+        assert!(std::sync::Arc::ptr_eq(&scene, &now), "no new scene");
+        assert_eq!([1u64, 2].map(|id| now.node_revision(id)), revisions);
+        assert!(!v.interaction.editor.can_undo(), "no history");
+    });
+
+    // The same emphasis again is a no-op; an equivalent one renders no card.
+    assert!(!view.update(cx, |v, cx| {
+        v.set_node_emphasis(NodeEmphasis::Focus([1].into()), cx)
+    }));
+    view.update(cx, |v, cx| {
+        v.set_node_emphasis(NodeEmphasis::Dim([2].into()), cx)
+    });
+    frame(cx);
+    assert_eq!(card_renders(cx), after);
+
+    // Clearing it brings node 2 back with one more render.
+    view.update(cx, |v, cx| v.set_node_emphasis(NodeEmphasis::None, cx));
+    frame(cx);
+    assert_eq!(card_renders(cx), [after[0], after[1] + 1]);
+}
+
+/// Live tooltips (#285): a port's and an edge's tooltip come from the host's readouts and
+/// follow their live value with zero canvas and zero card renders.
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAppContext) {
+    use crate::TipTarget;
+    use gpui_kit::{Modifiers, VisualTestContext};
+    use guiraffe_components::{AnyReadout, LiveReadout};
+    use guiraffe_core::live::{LiveCell, LivePublisher};
+    use std::time::Duration;
+    cx.update(guiraffe_core::init);
+    let mut graph = fixture();
+    graph.edges.insert(1, crate::core::Edge::new(1, 1, 2));
+    let (view, vcx) = cx.add_window_view(|_, cx| {
+        Flow::new(graph, cx)
+            .expect("flow")
+            .options(crate::FlowOptions {
+                fit_on_init: false,
+                minimap: false,
+                controls: false,
+                toolbar: false,
+                ..Default::default()
+            })
+    });
+    let (cutoff, port_tip, edge_tip, asked) = vcx.update(|_, cx| {
+        let cutoff = LiveCell::new(1200f32, cx);
+        let port_tip = LiveReadout::cell(&cutoff, |hz: f32| format!("Cutoff · {hz} Hz").into(), cx);
+        let edge_tip = LiveReadout::cell(&cutoff, |hz: f32| format!("Signal · {hz} Hz").into(), cx);
+        (
+            cutoff,
+            port_tip,
+            edge_tip,
+            Rc::new(std::cell::RefCell::new(Vec::<TipTarget>::new())),
+        )
+    });
+    vcx.update(|_, cx| {
+        let (port_tip, edge_tip, asked) = (port_tip.clone(), edge_tip.clone(), asked.clone());
+        view.update(cx, |flow, cx| {
+            flow.set_live_tooltips(
+                Some(move |target: &TipTarget, _: &mut App| {
+                    asked.borrow_mut().push(target.clone());
+                    match target {
+                        TipTarget::Port(port) if port.node == 2 && port.handle == "in" => {
+                            Some(AnyReadout::from(&port_tip))
+                        }
+                        TipTarget::Edge(1) => Some(AnyReadout::from(&edge_tip)),
+                        _ => None,
+                    }
+                }),
+                cx,
+            )
+        });
+    });
+    vcx.update(|window, cx| window.render_frame(cx));
+    vcx.run_until_parked();
+    let publish = |vcx: &mut VisualTestContext, hz: f32| {
+        vcx.update(|_, cx| {
+            cutoff.set(hz);
+            LivePublisher::publish(cx);
+        });
+        vcx.run_until_parked();
+    };
+    let renders = |vcx: &mut VisualTestContext| {
+        vcx.update(|_, cx| {
+            let flow = view.read(cx);
+            let cards: usize = flow.nodes.values().map(|c| c.read(cx).renders).sum();
+            (flow.renders, cards)
+        })
+    };
+    let hover = |vcx: &mut VisualTestContext, at: gpui_kit::Point<gpui_kit::Pixels>| {
+        vcx.simulate_mouse_move(at, None, Modifiers::default());
+        vcx.executor().advance_clock(Duration::from_millis(800));
+        vcx.run_until_parked();
+    };
+
+    // The port: hover its marker.
+    let port = vcx.update(|_, cx| view.read(cx).port_anchor(2, "in").expect("anchor").position);
+    hover(vcx, port);
+    assert!(
+        vcx.debug_bounds("live-readout").is_some(),
+        "port tooltip shown"
+    );
+    assert_eq!(vcx.update(|_, cx| port_tip.text(cx)), "Cutoff · 1200 Hz");
+    let before = renders(vcx);
+    publish(vcx, 1250.);
+    assert_eq!(vcx.update(|_, cx| port_tip.text(cx)), "Cutoff · 1250 Hz");
+    assert!(vcx.debug_bounds("live-readout").is_some());
+    assert_eq!(
+        renders(vcx),
+        before,
+        "a live update renders no canvas or card"
+    );
+
+    // The edge: hover the middle of its straight run (both nodes share a row).
+    let (a, b) = vcx.update(|_, cx| {
+        let flow = view.read(cx);
+        (
+            flow.port_anchor(1, "out").expect("out").position,
+            flow.port_anchor(2, "in").expect("in").position,
+        )
+    });
+    let middle = point((a.x + b.x) / 2., (a.y + b.y) / 2.);
+    hover(vcx, point(middle.x, middle.y - px(40.)));
+    hover(vcx, middle);
+    // The zone appears under the pointer; the tooltip opens as the pointer moves on.
+    hover(vcx, point(middle.x + px(1.), middle.y));
+    assert_eq!(
+        vcx.update(|_, cx| view.read(cx).tip_edge.as_ref().map(|tip| tip.edge)),
+        Some(1),
+        "the edge under the pointer"
+    );
+    assert!(
+        vcx.debug_bounds("live-readout").is_some(),
+        "edge tooltip shown"
+    );
+    let before = renders(vcx);
+    publish(vcx, 1300.);
+    assert_eq!(vcx.update(|_, cx| edge_tip.text(cx)), "Signal · 1300 Hz");
+    assert_eq!(
+        renders(vcx),
+        before,
+        "a live update renders no canvas or card"
+    );
+    let edge_asks = |asked: &std::cell::RefCell<Vec<TipTarget>>| {
+        asked
+            .borrow()
+            .iter()
+            .filter(|t| **t == TipTarget::Edge(1))
+            .count()
+    };
+    assert_eq!(
+        edge_asks(&asked),
+        1,
+        "asked once when the pointer reached the edge"
+    );
+    // Moving along the edge, past the zone, moves the zone but does not ask again.
+    hover(vcx, point(middle.x + px(20.), middle.y));
+    hover(vcx, point(middle.x + px(21.), middle.y));
+    assert_eq!(edge_asks(&asked), 1, "not asked again for the same edge");
+
+    // The zone takes no clicks: the edge under it is still selected by one.
+    vcx.simulate_click(point(middle.x + px(1.), middle.y), Modifiers::default());
+    vcx.run_until_parked();
+    assert!(vcx.update(|_, cx| view.read(cx).selected_edges().contains(&1)));
+
+    // Leaving the edge drops the zone.
+    hover(vcx, point(middle.x, middle.y - px(40.)));
+    assert!(vcx.update(|_, cx| view.read(cx).tip_edge.is_none()));
+
+    // Back on the edge, then the edge is deleted with the pointer still: the zone and its
+    // tooltip go, and the host is never asked about the dead edge.
+    hover(vcx, middle);
+    hover(vcx, point(middle.x + px(1.), middle.y));
+    assert!(
+        vcx.debug_bounds("live-readout").is_some(),
+        "edge tooltip shown again"
+    );
+    let asks = asked.borrow().len();
+    view.update(vcx, |flow, cx| {
+        flow.edit(
+            |g| {
+                g.edges.remove(&1);
+                Ok(())
+            },
+            cx,
+        )
+    })
+    .expect("delete");
+    vcx.run_until_parked();
+    vcx.executor().advance_clock(Duration::from_millis(800));
+    vcx.run_until_parked();
+    assert!(
+        vcx.update(|_, cx| view.read(cx).tip_edge.is_none()),
+        "zone dropped"
+    );
+    assert!(vcx.debug_bounds("live-readout").is_none(), "no tooltip");
+    assert_eq!(
+        asked.borrow().len(),
+        asks,
+        "the provider is not asked about a dead edge"
+    );
+}

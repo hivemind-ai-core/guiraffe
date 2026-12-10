@@ -36,6 +36,7 @@ pub mod live_layer;
 pub mod live_readout;
 pub mod loader;
 pub mod mapping;
+pub mod marker;
 pub mod meter;
 pub mod misc;
 pub mod overflow;
@@ -79,8 +80,9 @@ pub use level_bar::{
     ScaleSide, paint_level_bar, scale_label, scale_marks,
 };
 pub use live_layer::{LiveFrame, LiveLayer, LiveLayerExt, LiveSource};
-pub use live_readout::{LiveReadout, LiveReadoutExt, Probe};
+pub use live_readout::{AnyReadout, LiveReadout, LiveReadoutExt, Probe, Readout, readout_zone};
 pub use loader::{Loader, LoaderType};
+pub use marker::{MarkerPaint, marker, paint_marker};
 pub use meter::{
     Ballistics, ChannelState, ClipLatched, ClipReset, Level, MeterBank, MeterBankCell, MeterCells,
     MeterKey, MeterLevels, MeterMode, MeterOptions, MeterReadout, Orientation, ReadoutFormat,

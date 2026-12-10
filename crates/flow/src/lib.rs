@@ -41,6 +41,35 @@ use std::{
 /// stop at the dot and not to run into the node.
 pub(crate) const HANDLE_RADIUS: f32 = 5.;
 
+/// What a live tooltip is asked for: a port, or the edge under the pointer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TipTarget {
+    Port(core::Endpoint),
+    Edge(core::EdgeId),
+}
+
+/// The host's live tooltips: the readout for a hovered target, or `None` for none (a port
+/// then shows its static [`core::Handle::tooltip`], if any).
+pub(crate) type LiveTips =
+    Rc<dyn Fn(&TipTarget, &mut App) -> Option<guiraffe_components::AnyReadout>>;
+
+/// The edge under the pointer, for its tooltip zone.
+struct TipEdge {
+    edge: core::EdgeId,
+    /// The window point the zone is centred on.
+    at: Point<Pixels>,
+    /// The host's readout, asked for once when the pointer reached this edge.
+    readout: Option<guiraffe_components::AnyReadout>,
+    /// The scene and camera it was picked in: if either changes, the edge may have moved
+    /// from under the pointer, so the zone goes until the pointer moves again.
+    scene: usize,
+    viewport: Viewport,
+}
+
+/// The side of the hit zone that carries an edge's tooltip, in pixels, centred on the
+/// pointer where it is over the edge.
+const EDGE_TIP_ZONE: f32 = 12.;
+
 /// Custom content is laid out within the node's scaled frame. Renderers receive
 /// zoom explicitly so they can scale typography and internal spacing too.
 pub trait NodeRenderer: 'static {
@@ -110,6 +139,8 @@ pub struct FlowOptions {
     /// shorter than this many pixels on screen, too small to read. `0.` keeps cards at any
     /// zoom. Graphs of 4,096 nodes or more also switch on density at zoom 0.10 or less.
     pub overview_card_height: f32,
+    /// The opacity of a node faded by [`FlowViewport::set_node_emphasis`], 0 to 1.
+    pub dimmed_node_opacity: f32,
 }
 /// Fewer visible nodes than this always draw as cards, however far out the camera is.
 pub const OVERVIEW_MIN_VISIBLE_NODES: usize = 256;
@@ -124,6 +155,7 @@ impl Default for FlowOptions {
             snap_grid: Some(20.),
             fit_on_init: true,
             overview_card_height: 16.,
+            dimmed_node_opacity: 0.3,
         }
     }
 }
@@ -153,6 +185,12 @@ pub struct FlowViewport {
     meshes: Rc<RefCell<paint::MeshCache>>,
     last_error: Option<FlowError>,
     nodes: BTreeMap<core::NodeId, Entity<node::NodeCard>>,
+    /// Which nodes are drawn faded (view state; see [`FlowViewport::set_node_emphasis`]).
+    emphasis: core::NodeEmphasis,
+    /// The host's live tooltips; `None` costs nothing (no edge hover tracking).
+    tips: Option<LiveTips>,
+    /// The edge under the pointer and the window point its tooltip zone is centred on.
+    tip_edge: Option<TipEdge>,
     /// Start of the animated-edge clock (app/executor time, so tests are deterministic).
     anim_epoch: Option<std::time::Instant>,
     model: Option<WeakEntity<FlowState>>,
@@ -343,6 +381,9 @@ impl FlowViewport {
             routed_picking: false,
             painted_routes: Rc::new(RefCell::new(None)),
             route_scratch: RefCell::default(),
+            emphasis: core::NodeEmphasis::None,
+            tips: None,
+            tip_edge: None,
             #[cfg(test)]
             renders: 0,
         }
@@ -811,6 +852,101 @@ impl FlowViewport {
             cx.notify();
         }
     }
+    /// The opacity `node` is drawn at, `None` when not faded.
+    fn dimmed(&self, node: core::NodeId) -> Option<f32> {
+        self.emphasis
+            .is_dimmed(node)
+            .then(|| self.options.dimmed_node_opacity.clamp(0., 1.))
+    }
+    /// Fades nodes, such as all but a hovered signal path ([`core::NodeEmphasis`]). Only
+    /// the cards whose fade changes render again; the document, scene, layout and history are
+    /// untouched. Returns whether it changed.
+    pub fn set_node_emphasis(
+        &mut self,
+        emphasis: core::NodeEmphasis,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.emphasis == emphasis {
+            return false;
+        }
+        self.emphasis = emphasis;
+        for (id, card) in &self.nodes {
+            let dimmed = self.dimmed(*id);
+            if card.read(cx).dimmed != dimmed {
+                card.update(cx, |card, cx| {
+                    card.dimmed = dimmed;
+                    cx.notify();
+                });
+            }
+        }
+        if self.nodes.is_empty() {
+            // Cards drawn inline (or none in view): the canvas draws them.
+            cx.notify();
+        }
+        true
+    }
+    /// Which nodes are faded.
+    pub fn node_emphasis(&self) -> &core::NodeEmphasis {
+        &self.emphasis
+    }
+    /// Live tooltips for ports and edges: `tips` returns the readout for the hovered
+    /// [`TipTarget`] (a [`guiraffe_components::LiveReadout`], converted), asked for when the
+    /// tooltip opens. The readout follows its live value without rendering the canvas; one
+    /// readout can serve every target (point its probe at the one asked for). A port the
+    /// host has no readout for shows its static tooltip. `None` turns them off.
+    pub fn set_live_tooltips(
+        &mut self,
+        tips: Option<
+            impl Fn(&TipTarget, &mut App) -> Option<guiraffe_components::AnyReadout> + 'static,
+        >,
+        cx: &mut Context<Self>,
+    ) {
+        self.tips = tips.map(|tips| Rc::new(tips) as LiveTips);
+        self.tip_edge = None;
+        for card in self.nodes.values() {
+            let tips = self.tips.clone();
+            card.update(cx, |card, cx| {
+                card.tips = tips;
+                cx.notify();
+            });
+        }
+        cx.notify();
+    }
+    /// Follow the pointer over edges for their tooltip zone. Renders only when the edge
+    /// under the pointer changes or the pointer leaves the zone.
+    fn track_tip_edge(&mut self, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        if self.tips.is_none() {
+            return;
+        }
+        let hit = at
+            .filter(|_| self.interaction.gesture.is_none())
+            .and_then(|at| Some((self.document_edge_at(at)?, at)));
+        let half = px(EDGE_TIP_ZONE / 2. - 1.);
+        match (&mut self.tip_edge, hit) {
+            (None, None) => {}
+            (Some(old), Some((edge, at))) if old.edge == edge => {
+                // The same edge: move the zone when the pointer leaves it, keep the readout.
+                if (at.x - old.at.x).abs() >= half || (at.y - old.at.y).abs() >= half {
+                    old.at = at;
+                    cx.notify();
+                }
+            }
+            (_, hit) => {
+                // A new edge (or none): ask the host once, here, not on every render.
+                self.tip_edge = hit.map(|(edge, at)| TipEdge {
+                    edge,
+                    at,
+                    readout: self
+                        .tips
+                        .clone()
+                        .and_then(|tips| tips(&TipTarget::Edge(edge), cx)),
+                    scene: std::sync::Arc::as_ptr(&self.display_scene()) as usize,
+                    viewport: self.viewport(),
+                });
+                cx.notify();
+            }
+        }
+    }
     fn refresh_cards(&mut self, cx: &mut Context<Self>) {
         for (id, card) in &self.nodes {
             let Some(node) = self.interaction.editor.graph().nodes.get(id) else {
@@ -820,11 +956,13 @@ impl FlowViewport {
             let selected = self.interaction.editor.is_selected(*id);
             let zoom = self.viewport().zoom;
             let connected = node::connected_ports(self.interaction.editor.scene(), node);
+            let dimmed = self.dimmed(*id);
             let old = card.read(cx);
             if old.revision != revision
                 || old.node.selected != selected
                 || old.zoom != zoom
                 || old.connected != connected
+                || old.dimmed != dimmed
             {
                 card.update(cx, |card, cx| {
                     if card.revision != revision {
@@ -832,6 +970,7 @@ impl FlowViewport {
                         card.revision = revision;
                     }
                     card.connected = connected;
+                    card.dimmed = dimmed;
                     card.node.selected = selected;
                     card.zoom = zoom;
                     cx.notify();
@@ -1282,7 +1421,11 @@ impl Render for FlowViewport {
                 nodes.push(
                     node::render_card(
                         &rendered,
-                        connected,
+                        node::CardLook {
+                            connected,
+                            dimmed: self.dimmed(*id),
+                            tips: self.tips.as_ref(),
+                        },
                         viewport.zoom,
                         self.renderer.as_ref(),
                         Some(style),
@@ -1293,6 +1436,7 @@ impl Render for FlowViewport {
                 );
                 continue;
             }
+            let dimmed = self.dimmed(*id);
             let card = self.nodes.entry(*id).or_insert_with(|| {
                 cx.new(|_| node::NodeCard {
                     node: {
@@ -1301,7 +1445,11 @@ impl Render for FlowViewport {
                         n
                     },
                     connected: node::connected_ports(self.interaction.editor.scene(), node),
+                    dimmed,
+                    tips: self.tips.clone(),
                     revision,
+                    #[cfg(test)]
+                    renders: 0,
                     zoom: viewport.zoom,
                     renderer: self.renderer.clone(),
                 })
@@ -1413,6 +1561,31 @@ impl Render for FlowViewport {
         ));
         let base_frame = frame.clone();
         let map_meshes = self.meshes.clone();
+        // The hovered edge's tooltip zone: asked for when the edge under the pointer changes.
+        // Dropped when its edge is gone or the scene or camera changed under the pointer.
+        let display_ptr = std::sync::Arc::as_ptr(&self.display_scene()) as usize;
+        if self.tip_edge.as_ref().is_some_and(|tip| {
+            tip.scene != display_ptr
+                || tip.viewport != self.viewport()
+                || !self.graph().edges.contains_key(&tip.edge)
+        }) {
+            self.tip_edge = None;
+        }
+        let edge_tip = self
+            .tip_edge
+            .as_ref()
+            .filter(|_| self.tips.is_some())
+            .and_then(|tip| {
+                let (readout, at) = (tip.readout.as_ref()?, tip.at);
+                let origin = self.bounds.get().origin;
+                let side = px(EDGE_TIP_ZONE);
+                let corner = point(at.x - origin.x - side / 2., at.y - origin.y - side / 2.);
+                Some(guiraffe_components::readout_zone(
+                    "flow-edge-tip",
+                    Bounds::new(corner, gpui_kit::size(side, side)),
+                    readout,
+                ))
+            });
         let mut root = div()
             .id("flow")
             .test_support()
@@ -1426,6 +1599,17 @@ impl Render for FlowViewport {
             .overflow_hidden()
             .bg(surfaces.body.to_hsla())
             .gestures(&self.gestures)
+            // Edge tooltips follow the pointer only when the host gives live tooltips.
+            .when(self.tips.is_some(), |root| {
+                root.on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
+                    this.track_tip_edge(Some(event.position), cx)
+                }))
+                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                    if !*hovered {
+                        this.track_tip_edge(None, cx);
+                    }
+                }))
+            })
             .child(
                 canvas(
                     move |b, _, cx| {
@@ -1485,6 +1669,7 @@ impl Render for FlowViewport {
                 .size_full(),
             )
             .child(self.gesture_view.clone())
+            .children(edge_tip)
             .children(labels)
             .children(nodes)
             .when(self.options.minimap, |root| {

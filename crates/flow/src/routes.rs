@@ -207,8 +207,10 @@ impl RouteFrame {
         let tolerance = 6. / zoom;
         let port_radius = (9. / zoom).max(crate::HANDLE_RADIUS);
         let cursor = Rect::between(world, world);
-        self.scene
-            .query_nodes(cursor.expand(port_radius), &mut scratch.extra);
+        self.scene.query_nodes(
+            cursor.expand(guiraffe_flow_core::MarkerShape::largest_extent(port_radius)),
+            &mut scratch.extra,
+        );
         if let Some(Gesture::Move { origins, .. }) = &self.gesture {
             scratch.extra.extend(origins.keys().copied());
         }
@@ -222,7 +224,7 @@ impl RouteFrame {
                     || node
                         .handles
                         .iter()
-                        .any(|handle| handle.position(rect).distance(world) <= port_radius)
+                        .any(|handle| handle.hit(rect, port_radius, world))
             })
         }) {
             return None;

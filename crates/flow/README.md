@@ -222,3 +222,49 @@ For small graphs the canvas shows interpolated positions before committing
 the final arrangement as one undoable edit. Pass a zero duration for an
 immediate transition. The canvas also skips preview frames under reduced motion
 or when the graph exceeds 150 nodes or 300 edges.
+
+### Port shapes, node dimming and live tooltips (#285)
+
+**Port shapes.** `Handle::shape` is a `MarkerShape` (`Circle` by default, `Square`,
+`Diamond`, `Triangle`); `Handle::ring` still chooses filled (`Dot`) or hollow until connected
+(`Ring`). A triangle points the way the signal flows: out of the node at a source, in at a
+target (`Handle::facing`). The port's box and the connection pick follow the shape
+(`MarkerShape::extent`, `Handle::hit`). The shape geometry lives in
+`guiraffe_geometry::marker` and the painter is `guiraffe_components::paint_marker` (or the
+`marker` element), so charts and custom widgets draw the same markers.
+
+```rust
+Handle::new("cv", HandleKind::Target, Side::Left)
+    .with_shape(MarkerShape::Diamond)
+    .with_ring(PortRing::Ring)
+    .with_color(Hue::Orange)
+```
+
+**Node dimming.** `FlowState::set_node_emphasis(NodeEmphasis::Focus(path), cx)` fades every
+node not on `path` (`Dim(nodes)` fades just those; `None` clears it) to
+`FlowOptions::dimmed_node_opacity`. It is view state: no edit, no undo step, no layout. Only
+the cards whose fade changes render again, so updating it on every hover is cheap. Edges are
+faded through their colour as before.
+
+**Live tooltips.** `FlowState::set_live_tooltips(Some(tips), cx)` gives ports and edges
+tooltips from `LiveReadout`s. `tips(&TipTarget, cx)` returns the readout for the hovered port
+or edge (`AnyReadout::from(&readout)`), or `None` (a port then shows its static
+`Handle::tooltip`). It is asked when a tooltip opens. While shown, the readout follows its
+live value with no canvas or card render. One readout can serve every target: point its
+probe at the target you were asked for. Edge hover tracking runs only when tooltips are set.
+
+```rust
+let tip = LiveReadout::new(
+    move |_| Probe { value: hovered_value(), moving: false },
+    |v: &Reading| format!("Signal · {} · {}", v.name, v.text).into(),
+    cx,
+)
+.watch(&engine_cell, cx);
+flow.set_live_tooltips(
+    Some(move |target: &TipTarget, _: &mut App| {
+        set_hovered(target);                  // the probe reads this target
+        Some(AnyReadout::from(&tip))
+    }),
+    cx,
+);
+```
