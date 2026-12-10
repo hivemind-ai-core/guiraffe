@@ -1468,3 +1468,65 @@ fn patch_added_route_is_pickable_and_hidden_route_stays_hidden_under_camera(
     })
     .expect("preview and camera");
 }
+
+/// Fading nodes (#285) is view state: it re-renders only the cards whose fade changed, and
+/// touches no document, scene, layout or history.
+#[gpui_kit::test]
+fn node_emphasis_renders_only_the_changed_cards(cx: &mut TestAppContext) {
+    use guiraffe_flow_core::NodeEmphasis;
+    let (window, view) = open(cx);
+    let frame = |cx: &mut TestAppContext| {
+        window
+            .update(cx, |_, window, cx| window.draw(cx).clear(cx))
+            .expect("frame");
+    };
+    window
+        .update(cx, |_, window, cx| window.render_frame(cx))
+        .expect("first frame");
+    frame(cx);
+    let card_renders = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, cx| {
+            [1u64, 2].map(|id| v.nodes.get(&id).map_or(0, |c| c.read(cx).renders))
+        })
+    };
+    let before = card_renders(cx);
+    assert!(before.iter().all(|r| *r > 0), "both cards are entities");
+    let (scene, revisions) = view.read_with(cx, |v, _| {
+        let scene = v.interaction.editor.scene_shared();
+        let revisions = [1u64, 2].map(|id| scene.node_revision(id));
+        (scene, revisions)
+    });
+
+    // Focus node 1: node 2 fades.
+    let changed = view.update(cx, |v, cx| {
+        v.set_node_emphasis(NodeEmphasis::Focus([1].into()), cx)
+    });
+    assert!(changed);
+    frame(cx);
+    let after = card_renders(cx);
+    assert_eq!(after[0], before[0], "the bright card is reused");
+    assert_eq!(after[1], before[1] + 1, "the faded card renders once");
+    view.read_with(cx, |v, cx| {
+        assert!(v.nodes[&2].read(cx).dimmed.is_some());
+        assert!(v.nodes[&1].read(cx).dimmed.is_none());
+        let now = v.interaction.editor.scene_shared();
+        assert!(std::sync::Arc::ptr_eq(&scene, &now), "no new scene");
+        assert_eq!([1u64, 2].map(|id| now.node_revision(id)), revisions);
+        assert!(!v.interaction.editor.can_undo(), "no history");
+    });
+
+    // The same emphasis again is a no-op; an equivalent one renders no card.
+    assert!(!view.update(cx, |v, cx| {
+        v.set_node_emphasis(NodeEmphasis::Focus([1].into()), cx)
+    }));
+    view.update(cx, |v, cx| {
+        v.set_node_emphasis(NodeEmphasis::Dim([2].into()), cx)
+    });
+    frame(cx);
+    assert_eq!(card_renders(cx), after);
+
+    // Clearing it brings node 2 back with one more render.
+    view.update(cx, |v, cx| v.set_node_emphasis(NodeEmphasis::None, cx));
+    frame(cx);
+    assert_eq!(card_renders(cx), [after[0], after[1] + 1]);
+}

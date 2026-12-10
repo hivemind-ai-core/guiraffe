@@ -50,15 +50,24 @@ pub(crate) struct NodeCard {
     pub node: Node,
     /// Connected ports, from [`connected_ports`].
     pub connected: u64,
+    /// The opacity when faded ([`crate::FlowViewport::set_node_emphasis`]).
+    pub dimmed: Option<f32>,
     pub revision: u64,
+    #[cfg(test)]
+    pub renders: usize,
     pub zoom: f32,
     pub renderer: Rc<dyn NodeRenderer>,
 }
 impl Render for NodeCard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(test)]
+        {
+            self.renders += 1;
+        }
         render_card(
             &self.node,
             self.connected,
+            self.dimmed,
             self.zoom,
             self.renderer.as_ref(),
             None,
@@ -71,6 +80,7 @@ impl Render for NodeCard {
 pub(crate) fn render_card(
     node: &Node,
     connected: u64,
+    dimmed: Option<f32>,
     zoom: f32,
     renderer: &dyn NodeRenderer,
     style: Option<StyleRefinement>,
@@ -88,6 +98,9 @@ pub(crate) fn render_card(
     let mut frame = div().id(("flow-node", node.id)).relative().size_full();
     if let Some(style) = style {
         *frame.style() = style;
+    }
+    if let Some(opacity) = dimmed {
+        frame = frame.opacity(opacity);
     }
     let body = div().size_full();
     let body = match node.frame {

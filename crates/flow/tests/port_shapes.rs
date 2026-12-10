@@ -5,7 +5,10 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext, point, px, size, test:
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowOptions, FlowState,
-    core::{Editor, Graph, Handle, HandleKind, MarkerShape, Node, Point, PortRing, Side},
+    core::{
+        Edge, Editor, Graph, Handle, HandleKind, MarkerShape, Node, NodeEmphasis, Point, PortRing,
+        Side,
+    },
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
@@ -121,8 +124,18 @@ fn the_connection_pick_follows_the_shape(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn port_shapes_golden() -> anyhow::Result<()> {
-    let editor = Editor::new(graph())?;
+fn port_shapes_and_dimmed_nodes_golden() -> anyhow::Result<()> {
+    // The shapes, an edge between the diamonds, and a third node faded by a focus on the
+    // other two (as a hovered signal path would).
+    let mut graph = graph();
+    let mut muted = Node::new(3, "Muted", Point::new(190., 230.));
+    muted.size = Point::new(140., 50.);
+    graph.nodes.insert(3, muted);
+    let mut edge = Edge::new(1, 1, 2);
+    edge.source.handle = "diamond".into();
+    edge.target.handle = "diamond".into();
+    graph.edges.insert(1, edge);
+    let editor = Editor::new(graph)?;
     let config = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
         .update_from_env();
     for (scheme, name) in [
@@ -141,9 +154,11 @@ fn port_shapes_golden() -> anyhow::Result<()> {
                     cx,
                 );
             })
-            .render(size(px(520.), px(240.)), move |_, cx| {
+            .render(size(px(520.), px(300.)), move |_, cx| {
                 gpui_kit::AppContext::new(cx, |cx| {
-                    FlowState::from_editor(editor, cx).options(options())
+                    let mut flow = FlowState::from_editor(editor, cx).options(options());
+                    flow.set_node_emphasis(NodeEmphasis::Focus([1, 2].into()), cx);
+                    flow
                 })
             })?;
         assert_snapshot(name, &image, &config)?;

@@ -110,6 +110,8 @@ pub struct FlowOptions {
     /// shorter than this many pixels on screen, too small to read. `0.` keeps cards at any
     /// zoom. Graphs of 4,096 nodes or more also switch on density at zoom 0.10 or less.
     pub overview_card_height: f32,
+    /// The opacity of a node faded by [`FlowViewport::set_node_emphasis`], 0 to 1.
+    pub dimmed_node_opacity: f32,
 }
 /// Fewer visible nodes than this always draw as cards, however far out the camera is.
 pub const OVERVIEW_MIN_VISIBLE_NODES: usize = 256;
@@ -124,6 +126,7 @@ impl Default for FlowOptions {
             snap_grid: Some(20.),
             fit_on_init: true,
             overview_card_height: 16.,
+            dimmed_node_opacity: 0.3,
         }
     }
 }
@@ -153,6 +156,8 @@ pub struct FlowViewport {
     meshes: Rc<RefCell<paint::MeshCache>>,
     last_error: Option<FlowError>,
     nodes: BTreeMap<core::NodeId, Entity<node::NodeCard>>,
+    /// Which nodes are drawn faded (view state; see [`FlowViewport::set_node_emphasis`]).
+    emphasis: core::NodeEmphasis,
     /// Start of the animated-edge clock (app/executor time, so tests are deterministic).
     anim_epoch: Option<std::time::Instant>,
     model: Option<WeakEntity<FlowState>>,
@@ -343,6 +348,7 @@ impl FlowViewport {
             routed_picking: false,
             painted_routes: Rc::new(RefCell::new(None)),
             route_scratch: RefCell::default(),
+            emphasis: core::NodeEmphasis::None,
             #[cfg(test)]
             renders: 0,
         }
@@ -811,6 +817,43 @@ impl FlowViewport {
             cx.notify();
         }
     }
+    /// The opacity `node` is drawn at, `None` when not faded.
+    fn dimmed(&self, node: core::NodeId) -> Option<f32> {
+        self.emphasis
+            .is_dimmed(node)
+            .then(|| self.options.dimmed_node_opacity.clamp(0., 1.))
+    }
+    /// Fades nodes, such as all but a hovered signal path ([`core::NodeEmphasis`]). Only
+    /// the cards whose fade changes render again; the document, scene, layout and history are
+    /// untouched. Returns whether it changed.
+    pub fn set_node_emphasis(
+        &mut self,
+        emphasis: core::NodeEmphasis,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.emphasis == emphasis {
+            return false;
+        }
+        self.emphasis = emphasis;
+        for (id, card) in &self.nodes {
+            let dimmed = self.dimmed(*id);
+            if card.read(cx).dimmed != dimmed {
+                card.update(cx, |card, cx| {
+                    card.dimmed = dimmed;
+                    cx.notify();
+                });
+            }
+        }
+        if self.nodes.is_empty() {
+            // Cards drawn inline (or none in view): the canvas draws them.
+            cx.notify();
+        }
+        true
+    }
+    /// Which nodes are faded.
+    pub fn node_emphasis(&self) -> &core::NodeEmphasis {
+        &self.emphasis
+    }
     fn refresh_cards(&mut self, cx: &mut Context<Self>) {
         for (id, card) in &self.nodes {
             let Some(node) = self.interaction.editor.graph().nodes.get(id) else {
@@ -820,11 +863,13 @@ impl FlowViewport {
             let selected = self.interaction.editor.is_selected(*id);
             let zoom = self.viewport().zoom;
             let connected = node::connected_ports(self.interaction.editor.scene(), node);
+            let dimmed = self.dimmed(*id);
             let old = card.read(cx);
             if old.revision != revision
                 || old.node.selected != selected
                 || old.zoom != zoom
                 || old.connected != connected
+                || old.dimmed != dimmed
             {
                 card.update(cx, |card, cx| {
                     if card.revision != revision {
@@ -832,6 +877,7 @@ impl FlowViewport {
                         card.revision = revision;
                     }
                     card.connected = connected;
+                    card.dimmed = dimmed;
                     card.node.selected = selected;
                     card.zoom = zoom;
                     cx.notify();
@@ -1283,6 +1329,7 @@ impl Render for FlowViewport {
                     node::render_card(
                         &rendered,
                         connected,
+                        self.dimmed(*id),
                         viewport.zoom,
                         self.renderer.as_ref(),
                         Some(style),
@@ -1293,6 +1340,7 @@ impl Render for FlowViewport {
                 );
                 continue;
             }
+            let dimmed = self.dimmed(*id);
             let card = self.nodes.entry(*id).or_insert_with(|| {
                 cx.new(|_| node::NodeCard {
                     node: {
@@ -1301,7 +1349,10 @@ impl Render for FlowViewport {
                         n
                     },
                     connected: node::connected_ports(self.interaction.editor.scene(), node),
+                    dimmed,
                     revision,
+                    #[cfg(test)]
+                    renders: 0,
                     zoom: viewport.zoom,
                     renderer: self.renderer.clone(),
                 })

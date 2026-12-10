@@ -406,6 +406,29 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "is_default")]
     pub frame: NodeFrame,
 }
+/// Which nodes a canvas draws faded, so a hovered signal path stays bright and the rest
+/// recede. View state: never in the document, the scene or the undo history, so changing it
+/// moves and lays out nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum NodeEmphasis {
+    /// Every node drawn normally.
+    #[default]
+    None,
+    /// These nodes fade; the rest are drawn normally.
+    Dim(BTreeSet<NodeId>),
+    /// Only these nodes stay bright; every other node fades.
+    Focus(BTreeSet<NodeId>),
+}
+impl NodeEmphasis {
+    /// Whether `node` is drawn faded.
+    pub fn is_dimmed(&self, node: NodeId) -> bool {
+        match self {
+            Self::None => false,
+            Self::Dim(nodes) => nodes.contains(&node),
+            Self::Focus(nodes) => !nodes.contains(&node),
+        }
+    }
+}
 /// The frame Flow draws around a node: a surface fill and a border (accent when selected).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
