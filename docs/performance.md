@@ -239,8 +239,14 @@ Querying an entity that is being updated (from inside its own `update` or render
 than aliasing it.
 
 `bench/tests/query_parent.rs` mounts this shape and scrolls 20 frames: with `query` the root
-renders 0 times; with `update` it renders on every other frame. A scroll frame allocates 19 times
-with `query` or `read` and 31 times with `update` (debug profile, the test's gate).
+renders 0 times; with `update` it renders on every other frame. Its allocation gate holds a
+queried scroll frame to no more allocations than one that reads the parent with `read`, and fewer
+than one that updates it.
+
+A limit that remains: the frame patch refuses a frame in which the header column's rows with
+listeners (hitboxes) move, or painted rows come into or go out of view, and draws the window in
+full, the root included, however the rows were built (`same_shape` in gpui-fast's
+`fast/patch.rs`). `query` removes the root render from every frame; these frames are the patch's.
 
 ## Allocations of a re-rendered view
 

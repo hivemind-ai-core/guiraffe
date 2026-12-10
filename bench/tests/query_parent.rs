@@ -1,8 +1,8 @@
 //! A child view building its content through its parent's context while it
 //! renders (#286), in the shape of Passage's arrangement: the root owns a
 //! header column view, the scroll lives in another entity, and the header
-//! column builds its rows through the root's [`Context`] (where the rows'
-//! listeners would come from).
+//! column builds its rows, with the root's click listeners, through the
+//! root's [`Context`].
 //!
 //! Built with [`Entity::query`], a scroll renders the header column alone;
 //! built with [`Entity::update`], it is a write to the root while the window
@@ -11,8 +11,10 @@
 //! with [`Entity::read`], and less than one that updates it.
 
 use gpui_kit::{
-    AnyView, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,
-    StyleRefinement, Styled, WeakEntity, Window, WindowHandle, div, px, size,
+    AnyView, AppContext, ClickEvent, Context, Entity, HeadlessAppContext, InteractiveElement,
+    IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement,
+    PlatformInput, Render, StatefulInteractiveElement, StyleRefinement, Styled, WeakEntity, Window,
+    WindowHandle, div, point, px, rgb, size,
 };
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use std::{cell::Cell, rc::Rc};
@@ -30,6 +32,11 @@ struct Arrangement {
     scroll: Entity<Scroll>,
     headers: Option<Entity<Headers>>,
     tracks: u32,
+    /// The track whose header was clicked last, and how many clicks.
+    selected: Option<u32>,
+    clicks: u32,
+    /// Whether the header rows carry the parent's click listeners.
+    clickable: bool,
     renders: Rc<Cell<u32>>,
 }
 
@@ -37,15 +44,43 @@ impl Arrangement {
     /// The header rows, shifted by the scroll. Takes the parent's context,
     /// as rows holding the parent's listeners do.
     fn header_rows(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
-        let _listeners_from = cx.entity_id();
-        self.rows(self.scroll.read(cx).y)
+        div()
+            .mt(px(-self.scroll.read(cx).y))
+            .children((0..self.tracks).map(|track| {
+                let row = div().h(px(20.)).w(px(80.));
+                if !self.clickable {
+                    // Unpainted rows: see the note on
+                    // `header_rows_built_inside_query_carry_the_parents_listeners`.
+                    return row.into_any_element();
+                }
+                let row = row.bg(self.row_color(track)).id(("track", track as usize));
+                row.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.selected = Some(track);
+                    this.clicks += 1;
+                    cx.notify();
+                }))
+                .into_any_element()
+            }))
+            .into_any_element()
     }
 
+    /// The same rows read without the parent's context, so without its
+    /// listeners.
     fn rows(&self, y: f32) -> gpui_kit::AnyElement {
         div()
             .mt(px(-y))
-            .children((0..self.tracks).map(|_| div().h(px(20.)).w(px(80.))))
+            .children(
+                (0..self.tracks).map(|track| div().h(px(20.)).w(px(80.)).bg(self.row_color(track))),
+            )
             .into_any_element()
+    }
+
+    fn row_color(&self, track: u32) -> gpui_kit::Rgba {
+        if self.selected == Some(track) {
+            rgb(0x3366ff)
+        } else {
+            rgb(0x222222)
+        }
     }
 }
 
@@ -116,7 +151,7 @@ fn app() -> HeadlessAppContext {
     HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets))
 }
 
-fn mount(app: &mut HeadlessAppContext, build: Build) -> Mounted {
+fn mount(app: &mut HeadlessAppContext, build: Build, clickable: bool) -> Mounted {
     let (root, headers, last_y) = (Rc::default(), Rc::default(), Rc::default());
     let scroll = app.update(|cx| cx.new(|_| Scroll { y: 0. }));
     let window = {
@@ -138,6 +173,9 @@ fn mount(app: &mut HeadlessAppContext, build: Build) -> Mounted {
                         last_y,
                     })),
                     tracks: 8,
+                    selected: None,
+                    clickable,
+                    clicks: 0,
                     renders: root,
                 }
             })
@@ -198,7 +236,7 @@ const FRAMES: u32 = 20;
 #[test]
 fn a_header_column_querying_its_parent_does_not_render_the_parent_on_scroll() {
     let mut app = app();
-    let mut mounted = mount(&mut app, Build::Query);
+    let mut mounted = mount(&mut app, Build::Query, false);
     let (root, headers) = mounted.scroll_frames(&mut app, FRAMES);
     assert_eq!(root, 0, "scrolling rendered the root {root} times");
     assert_eq!(headers, FRAMES, "the header column renders once per frame");
@@ -210,7 +248,7 @@ fn a_header_column_querying_its_parent_does_not_render_the_parent_on_scroll() {
 #[test]
 fn a_header_column_updating_its_parent_renders_the_parent_on_scroll() {
     let mut app = app();
-    let mut mounted = mount(&mut app, Build::Update);
+    let mut mounted = mount(&mut app, Build::Update, false);
     let (root, _) = mounted.scroll_frames(&mut app, FRAMES);
     // The write is seen when the next frame is drawn: every other frame.
     assert!(root >= FRAMES / 2, "rendered the root {root} times");
@@ -221,7 +259,7 @@ fn a_header_column_updating_its_parent_renders_the_parent_on_scroll() {
 #[test]
 fn a_header_column_querying_its_parent_follows_the_parent() {
     let mut app = app();
-    let mounted = mount(&mut app, Build::Query);
+    let mounted = mount(&mut app, Build::Query, false);
     let headers = mounted.headers.get();
     app.update_window(mounted.window.into(), |arrangement, _, cx| {
         let arrangement = arrangement.downcast::<Arrangement>().expect("root");
@@ -237,6 +275,124 @@ fn a_header_column_querying_its_parent_follows_the_parent() {
         "the header column did not render after its parent changed"
     );
     mounted.close(&mut app);
+}
+
+impl Mounted {
+    /// Clicks the header of `track`, where the scroll has put it, and draws.
+    fn click_track(&self, app: &mut HeadlessAppContext, track: u32) {
+        let y = track as f32 * 20. + 10. - self.frames as f32 * 7.;
+        let position = point(px(40.), px(y));
+        for event in [
+            PlatformInput::MouseDown(MouseDownEvent {
+                button: MouseButton::Left,
+                position,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+                first_mouse: false,
+            }),
+            PlatformInput::MouseUp(MouseUpEvent {
+                button: MouseButton::Left,
+                position,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+            }),
+        ] {
+            app.update_window(self.window.into(), |_, window, cx| {
+                window.dispatch_event(event, cx);
+            })
+            .expect("live window");
+            app.run_until_parked();
+        }
+        app.run_until_parked();
+    }
+
+    /// Notifies the header column alone and draws.
+    fn notify_headers(&self, app: &mut HeadlessAppContext) {
+        app.update_window(self.window.into(), |root, _, cx| {
+            let root = root.downcast::<Arrangement>().expect("root");
+            if let Some(headers) = root.read(cx).headers.clone() {
+                cx.notify(headers.entity_id());
+            }
+        })
+        .expect("live window");
+        app.run_until_parked();
+    }
+
+    /// The parent's selected track and click count.
+    fn selection(&self, app: &mut HeadlessAppContext) -> (Option<u32>, u32) {
+        app.update_window(self.window.into(), |root, _, cx| {
+            let root = root.downcast::<Arrangement>().expect("root");
+            let root = root.read(cx);
+            (root.selected, root.clicks)
+        })
+        .expect("live window")
+    }
+}
+
+/// Passage's shape in full: the header rows, built inside `query`, carry
+/// click handlers made with the parent's `cx.listener`. A click updates the
+/// parent and renders the header column again, and still lands after a
+/// frame that rendered the header column alone and after a scroll.
+///
+/// The scroll tests above use unpainted rows without listeners. Today the
+/// frame patch refuses a scroll that moves rows with hitboxes (any
+/// listener), or brings painted rows into or out of view, and draws the
+/// window in full, the root included, however the rows were built: a
+/// separate limit of the patch (`same_shape` in gpui-fast's
+/// `fast/patch.rs`), not of `query`.
+#[test]
+fn header_rows_built_inside_query_carry_the_parents_listeners() {
+    let mut app = app();
+    let mut mounted = mount(&mut app, Build::Query, true);
+
+    let headers = mounted.headers.get();
+    mounted.click_track(&mut app, 2);
+    assert_eq!(mounted.selection(&mut app), (Some(2), 1));
+    assert!(
+        mounted.headers.get() > headers,
+        "the header column did not render the selection"
+    );
+
+    // A frame that renders the header column alone, rebuilding the rows and
+    // their listeners through `query`.
+    let (root, headers) = (mounted.root.get(), mounted.headers.get());
+    mounted.notify_headers(&mut app);
+    assert_eq!(
+        mounted.root.get(),
+        root,
+        "notifying the header column rendered the root"
+    );
+    assert_eq!(mounted.headers.get(), headers + 1);
+
+    mounted.click_track(&mut app, 3);
+    assert_eq!(mounted.selection(&mut app), (Some(3), 2));
+
+    // After a scroll the listeners land on the rows where they moved to.
+    mounted.scroll_frames(&mut app, 3);
+    mounted.click_track(&mut app, 1);
+    assert_eq!(mounted.selection(&mut app), (Some(1), 3));
+    mounted.close(&mut app);
+}
+
+/// A view that queries itself from its own render, where it is being
+/// updated.
+struct SelfQuery;
+
+impl Render for SelfQuery {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let this = cx.entity();
+        this.query(cx, |_, _| ());
+        div()
+    }
+}
+
+/// Querying an entity from its own render panics, saying so.
+#[test]
+#[should_panic(expected = "cannot query")]
+fn querying_an_entity_from_its_own_render_panics() {
+    let mut app = app();
+    let _ = app.open_window(size(px(100.), px(100.)), |_, cx| cx.new(|_| SelfQuery));
+    app.run_until_parked();
 }
 
 /// Querying an entity while it is being updated would alias the update:
@@ -255,7 +411,7 @@ fn querying_an_entity_inside_its_own_update_panics() {
 
 /// Median allocations of a scroll frame with the header column built `build`.
 fn scroll_frame_allocations(app: &mut HeadlessAppContext, build: Build) -> u64 {
-    let mut mounted = mount(app, build);
+    let mut mounted = mount(app, build, false);
     for _ in 0..8 {
         mounted.scroll_frame(app);
     }
