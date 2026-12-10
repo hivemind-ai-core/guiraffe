@@ -121,6 +121,9 @@ fn the_connection_pick_follows_the_shape(cx: &mut TestAppContext) {
     );
     // The triangle points out of the node: its tip reaches further than its back.
     assert_eq!(connect(vcx, "triangle", 12.), 2, "the tip");
+    // Its back is flat 6.3 behind the centre at this pick size: a press 8 behind (which a
+    // circle of the same size would take) misses it and starts no connection.
+    assert_eq!(connect(vcx, "triangle", -8.), 2, "the back misses");
 }
 
 #[test]

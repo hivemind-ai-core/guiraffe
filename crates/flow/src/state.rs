@@ -198,7 +198,6 @@ impl FlowState {
     ) -> bool {
         self.canvas.read(cx).edge_centerline_is_current(sample)
     }
-    /// Whether there is an edit to undo. Selection is not an edit.
     /// Fades nodes, such as all but a hovered signal path; see
     /// [`FlowViewport::set_node_emphasis`]. View state: no edit, no undo step, no layout.
     pub fn set_node_emphasis(
@@ -224,6 +223,7 @@ impl FlowState {
     pub fn node_emphasis<'a>(&self, cx: &'a App) -> &'a core::NodeEmphasis {
         self.canvas.read(cx).node_emphasis()
     }
+    /// Whether there is an edit to undo. Selection is not an edit.
     pub fn can_undo(&self) -> bool {
         self.editor.can_undo()
     }

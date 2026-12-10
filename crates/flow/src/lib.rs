@@ -53,6 +53,19 @@ pub enum TipTarget {
 pub(crate) type LiveTips =
     Rc<dyn Fn(&TipTarget, &mut App) -> Option<guiraffe_components::AnyReadout>>;
 
+/// The edge under the pointer, for its tooltip zone.
+struct TipEdge {
+    edge: core::EdgeId,
+    /// The window point the zone is centred on.
+    at: Point<Pixels>,
+    /// The host's readout, asked for once when the pointer reached this edge.
+    readout: Option<guiraffe_components::AnyReadout>,
+    /// The scene and camera it was picked in: if either changes, the edge may have moved
+    /// from under the pointer, so the zone goes until the pointer moves again.
+    scene: usize,
+    viewport: Viewport,
+}
+
 /// The side of the hit zone that carries an edge's tooltip, in pixels, centred on the
 /// pointer where it is over the edge.
 const EDGE_TIP_ZONE: f32 = 12.;
@@ -177,7 +190,7 @@ pub struct FlowViewport {
     /// The host's live tooltips; `None` costs nothing (no edge hover tracking).
     tips: Option<LiveTips>,
     /// The edge under the pointer and the window point its tooltip zone is centred on.
-    tip_edge: Option<(core::EdgeId, Point<Pixels>)>,
+    tip_edge: Option<TipEdge>,
     /// Start of the animated-edge clock (app/executor time, so tests are deterministic).
     anim_epoch: Option<std::time::Instant>,
     model: Option<WeakEntity<FlowState>>,
@@ -908,17 +921,30 @@ impl FlowViewport {
         let hit = at
             .filter(|_| self.interaction.gesture.is_none())
             .and_then(|at| Some((self.document_edge_at(at)?, at)));
-        let keep = match (self.tip_edge, hit) {
-            (None, None) => true,
-            (Some((old, centre)), Some((edge, at))) => {
-                let half = px(EDGE_TIP_ZONE / 2. - 1.);
-                old == edge && (at.x - centre.x).abs() < half && (at.y - centre.y).abs() < half
+        let half = px(EDGE_TIP_ZONE / 2. - 1.);
+        match (&mut self.tip_edge, hit) {
+            (None, None) => {}
+            (Some(old), Some((edge, at))) if old.edge == edge => {
+                // The same edge: move the zone when the pointer leaves it, keep the readout.
+                if (at.x - old.at.x).abs() >= half || (at.y - old.at.y).abs() >= half {
+                    old.at = at;
+                    cx.notify();
+                }
             }
-            _ => false,
-        };
-        if !keep {
-            self.tip_edge = hit;
-            cx.notify();
+            (_, hit) => {
+                // A new edge (or none): ask the host once, here, not on every render.
+                self.tip_edge = hit.map(|(edge, at)| TipEdge {
+                    edge,
+                    at,
+                    readout: self
+                        .tips
+                        .clone()
+                        .and_then(|tips| tips(&TipTarget::Edge(edge), cx)),
+                    scene: std::sync::Arc::as_ptr(&self.display_scene()) as usize,
+                    viewport: self.viewport(),
+                });
+                cx.notify();
+            }
         }
     }
     fn refresh_cards(&mut self, cx: &mut Context<Self>) {
@@ -1536,18 +1562,28 @@ impl Render for FlowViewport {
         let base_frame = frame.clone();
         let map_meshes = self.meshes.clone();
         // The hovered edge's tooltip zone: asked for when the edge under the pointer changes.
+        // Dropped when its edge is gone or the scene or camera changed under the pointer.
+        let display_ptr = std::sync::Arc::as_ptr(&self.display_scene()) as usize;
+        if self.tip_edge.as_ref().is_some_and(|tip| {
+            tip.scene != display_ptr
+                || tip.viewport != self.viewport()
+                || !self.graph().edges.contains_key(&tip.edge)
+        }) {
+            self.tip_edge = None;
+        }
         let edge_tip = self
             .tip_edge
-            .zip(self.tips.clone())
-            .and_then(|((edge, at), tips)| {
-                let readout = tips(&TipTarget::Edge(edge), cx)?;
+            .as_ref()
+            .filter(|_| self.tips.is_some())
+            .and_then(|tip| {
+                let (readout, at) = (tip.readout.as_ref()?, tip.at);
                 let origin = self.bounds.get().origin;
                 let side = px(EDGE_TIP_ZONE);
                 let corner = point(at.x - origin.x - side / 2., at.y - origin.y - side / 2.);
                 Some(guiraffe_components::readout_zone(
                     "flow-edge-tip",
                     Bounds::new(corner, gpui_kit::size(side, side)),
-                    &readout,
+                    readout,
                 ))
             });
         let mut root = div()

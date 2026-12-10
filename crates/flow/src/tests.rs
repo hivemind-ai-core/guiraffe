@@ -1562,14 +1562,19 @@ fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAp
         let cutoff = LiveCell::new(1200f32, cx);
         let port_tip = LiveReadout::cell(&cutoff, |hz: f32| format!("Cutoff · {hz} Hz").into(), cx);
         let edge_tip = LiveReadout::cell(&cutoff, |hz: f32| format!("Signal · {hz} Hz").into(), cx);
-        (cutoff, port_tip, edge_tip, Rc::new(Cell::new(0usize)))
+        (
+            cutoff,
+            port_tip,
+            edge_tip,
+            Rc::new(std::cell::RefCell::new(Vec::<TipTarget>::new())),
+        )
     });
     vcx.update(|_, cx| {
         let (port_tip, edge_tip, asked) = (port_tip.clone(), edge_tip.clone(), asked.clone());
         view.update(cx, |flow, cx| {
             flow.set_live_tooltips(
                 Some(move |target: &TipTarget, _: &mut App| {
-                    asked.set(asked.get() + 1);
+                    asked.borrow_mut().push(target.clone());
                     match target {
                         TipTarget::Port(port) if port.node == 2 && port.handle == "in" => {
                             Some(AnyReadout::from(&port_tip))
@@ -1636,7 +1641,7 @@ fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAp
     // The zone appears under the pointer; the tooltip opens as the pointer moves on.
     hover(vcx, point(middle.x + px(1.), middle.y));
     assert_eq!(
-        vcx.update(|_, cx| view.read(cx).tip_edge.map(|(edge, _)| edge)),
+        vcx.update(|_, cx| view.read(cx).tip_edge.as_ref().map(|tip| tip.edge)),
         Some(1),
         "the edge under the pointer"
     );
@@ -1652,7 +1657,22 @@ fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAp
         before,
         "a live update renders no canvas or card"
     );
-    assert!(asked.get() >= 2, "the host was asked per target");
+    let edge_asks = |asked: &std::cell::RefCell<Vec<TipTarget>>| {
+        asked
+            .borrow()
+            .iter()
+            .filter(|t| **t == TipTarget::Edge(1))
+            .count()
+    };
+    assert_eq!(
+        edge_asks(&asked),
+        1,
+        "asked once when the pointer reached the edge"
+    );
+    // Moving along the edge, past the zone, moves the zone but does not ask again.
+    hover(vcx, point(middle.x + px(20.), middle.y));
+    hover(vcx, point(middle.x + px(21.), middle.y));
+    assert_eq!(edge_asks(&asked), 1, "not asked again for the same edge");
 
     // The zone takes no clicks: the edge under it is still selected by one.
     vcx.simulate_click(point(middle.x + px(1.), middle.y), Modifiers::default());
@@ -1662,4 +1682,37 @@ fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAp
     // Leaving the edge drops the zone.
     hover(vcx, point(middle.x, middle.y - px(40.)));
     assert!(vcx.update(|_, cx| view.read(cx).tip_edge.is_none()));
+
+    // Back on the edge, then the edge is deleted with the pointer still: the zone and its
+    // tooltip go, and the host is never asked about the dead edge.
+    hover(vcx, middle);
+    hover(vcx, point(middle.x + px(1.), middle.y));
+    assert!(
+        vcx.debug_bounds("live-readout").is_some(),
+        "edge tooltip shown again"
+    );
+    let asks = asked.borrow().len();
+    view.update(vcx, |flow, cx| {
+        flow.edit(
+            |g| {
+                g.edges.remove(&1);
+                Ok(())
+            },
+            cx,
+        )
+    })
+    .expect("delete");
+    vcx.run_until_parked();
+    vcx.executor().advance_clock(Duration::from_millis(800));
+    vcx.run_until_parked();
+    assert!(
+        vcx.update(|_, cx| view.read(cx).tip_edge.is_none()),
+        "zone dropped"
+    );
+    assert!(vcx.debug_bounds("live-readout").is_none(), "no tooltip");
+    assert_eq!(
+        asked.borrow().len(),
+        asks,
+        "the provider is not asked about a dead edge"
+    );
 }
