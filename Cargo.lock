@@ -3637,6 +3637,7 @@ dependencies = [
  "guiraffe-components",
  "guiraffe-core",
  "guiraffe-flow-core",
+ "guiraffe-geometry",
  "guiraffe-state",
  "guiraffe-test",
  "serde_json",

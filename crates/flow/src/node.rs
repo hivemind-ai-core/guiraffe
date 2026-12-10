@@ -68,9 +68,11 @@ impl Render for NodeCard {
         }
         render_card(
             &self.node,
-            self.connected,
-            self.dimmed,
-            self.tips.as_ref(),
+            CardLook {
+                connected: self.connected,
+                dimmed: self.dimmed,
+                tips: self.tips.as_ref(),
+            },
             self.zoom,
             self.renderer.as_ref(),
             None,
@@ -80,17 +82,29 @@ impl Render for NodeCard {
     }
 }
 
+/// How a card is drawn beyond its node: view state from the canvas.
+pub(crate) struct CardLook<'a> {
+    /// Connected ports, from [`connected_ports`].
+    pub connected: u64,
+    /// The opacity when faded.
+    pub dimmed: Option<f32>,
+    pub tips: Option<&'a crate::LiveTips>,
+}
+
 pub(crate) fn render_card(
     node: &Node,
-    connected: u64,
-    dimmed: Option<f32>,
-    tips: Option<&crate::LiveTips>,
+    look: CardLook<'_>,
     zoom: f32,
     renderer: &dyn NodeRenderer,
     style: Option<StyleRefinement>,
     window: &mut Window,
     cx: &mut App,
 ) -> impl IntoElement {
+    let CardLook {
+        connected,
+        dimmed,
+        tips,
+    } = look;
     let theme = GuiraffeTheme::global(cx);
     let surfaces = theme.surfaces();
     let accent = theme.primary_color();

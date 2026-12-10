@@ -1395,9 +1395,11 @@ impl Render for FlowViewport {
                 nodes.push(
                     node::render_card(
                         &rendered,
-                        connected,
-                        self.dimmed(*id),
-                        self.tips.as_ref(),
+                        node::CardLook {
+                            connected,
+                            dimmed: self.dimmed(*id),
+                            tips: self.tips.as_ref(),
+                        },
                         viewport.zoom,
                         self.renderer.as_ref(),
                         Some(style),
