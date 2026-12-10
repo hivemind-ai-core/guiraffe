@@ -52,6 +52,8 @@ pub(crate) struct NodeCard {
     pub connected: u64,
     /// The opacity when faded ([`crate::FlowViewport::set_node_emphasis`]).
     pub dimmed: Option<f32>,
+    /// The host's live tooltips ([`crate::FlowViewport::set_live_tooltips`]).
+    pub tips: Option<crate::LiveTips>,
     pub revision: u64,
     #[cfg(test)]
     pub renders: usize,
@@ -68,6 +70,7 @@ impl Render for NodeCard {
             &self.node,
             self.connected,
             self.dimmed,
+            self.tips.as_ref(),
             self.zoom,
             self.renderer.as_ref(),
             None,
@@ -81,6 +84,7 @@ pub(crate) fn render_card(
     node: &Node,
     connected: u64,
     dimmed: Option<f32>,
+    tips: Option<&crate::LiveTips>,
     zoom: f32,
     renderer: &dyn NodeRenderer,
     style: Option<StyleRefinement>,
@@ -207,15 +211,38 @@ pub(crate) fn render_card(
             port.when(fills_on_hover, |port| port.hover(|style| style))
                 .child(mark)
         };
-        let port = match &handle.tooltip {
-            Some(tip) => {
+        let port = match (tips, &handle.tooltip) {
+            // The host's live tooltip, asked for when the tooltip opens; the static text
+            // when it has none for this port.
+            (Some(tips), fallback) => {
+                let tips = tips.clone();
+                let target = crate::TipTarget::Port(guiraffe_flow_core::Endpoint::new(
+                    node.id,
+                    handle.id.clone(),
+                ));
+                let fallback = fallback
+                    .as_ref()
+                    .map(|tip| SharedString::from(tip.as_str().to_owned()));
+                port.tooltip(move |window, cx| {
+                    if let Some(readout) = tips(&target, cx) {
+                        return readout.view();
+                    }
+                    match &fallback {
+                        Some(tip) => gpui_kit::component::tooltip::Tooltip::new(tip.clone())
+                            .build(window, cx),
+                        None => cx.new(|_| EmptyView).into(),
+                    }
+                })
+                .into_any_element()
+            }
+            (None, Some(tip)) => {
                 let tip = SharedString::from(tip.as_str().to_owned());
                 port.tooltip(move |window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                 })
                 .into_any_element()
             }
-            None => port.into_any_element(),
+            (None, None) => port.into_any_element(),
         };
         frame = frame.child(port);
     }

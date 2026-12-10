@@ -41,6 +41,22 @@ use std::{
 /// stop at the dot and not to run into the node.
 pub(crate) const HANDLE_RADIUS: f32 = 5.;
 
+/// What a live tooltip is asked for: a port, or the edge under the pointer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TipTarget {
+    Port(core::Endpoint),
+    Edge(core::EdgeId),
+}
+
+/// The host's live tooltips: the readout for a hovered target, or `None` for none (a port
+/// then shows its static [`core::Handle::tooltip`], if any).
+pub(crate) type LiveTips =
+    Rc<dyn Fn(&TipTarget, &mut App) -> Option<guiraffe_components::AnyReadout>>;
+
+/// The side of the hit zone that carries an edge's tooltip, in pixels, centred on the
+/// pointer where it is over the edge.
+const EDGE_TIP_ZONE: f32 = 12.;
+
 /// Custom content is laid out within the node's scaled frame. Renderers receive
 /// zoom explicitly so they can scale typography and internal spacing too.
 pub trait NodeRenderer: 'static {
@@ -158,6 +174,10 @@ pub struct FlowViewport {
     nodes: BTreeMap<core::NodeId, Entity<node::NodeCard>>,
     /// Which nodes are drawn faded (view state; see [`FlowViewport::set_node_emphasis`]).
     emphasis: core::NodeEmphasis,
+    /// The host's live tooltips; `None` costs nothing (no edge hover tracking).
+    tips: Option<LiveTips>,
+    /// The edge under the pointer and the window point its tooltip zone is centred on.
+    tip_edge: Option<(core::EdgeId, Point<Pixels>)>,
     /// Start of the animated-edge clock (app/executor time, so tests are deterministic).
     anim_epoch: Option<std::time::Instant>,
     model: Option<WeakEntity<FlowState>>,
@@ -349,6 +369,8 @@ impl FlowViewport {
             painted_routes: Rc::new(RefCell::new(None)),
             route_scratch: RefCell::default(),
             emphasis: core::NodeEmphasis::None,
+            tips: None,
+            tip_edge: None,
             #[cfg(test)]
             renders: 0,
         }
@@ -854,6 +876,51 @@ impl FlowViewport {
     pub fn node_emphasis(&self) -> &core::NodeEmphasis {
         &self.emphasis
     }
+    /// Live tooltips for ports and edges: `tips` returns the readout for the hovered
+    /// [`TipTarget`] (a [`guiraffe_components::LiveReadout`], converted), asked for when the
+    /// tooltip opens. The readout follows its live value without rendering the canvas; one
+    /// readout can serve every target (point its probe at the one asked for). A port the
+    /// host has no readout for shows its static tooltip. `None` turns them off.
+    pub fn set_live_tooltips(
+        &mut self,
+        tips: Option<
+            impl Fn(&TipTarget, &mut App) -> Option<guiraffe_components::AnyReadout> + 'static,
+        >,
+        cx: &mut Context<Self>,
+    ) {
+        self.tips = tips.map(|tips| Rc::new(tips) as LiveTips);
+        self.tip_edge = None;
+        for card in self.nodes.values() {
+            let tips = self.tips.clone();
+            card.update(cx, |card, cx| {
+                card.tips = tips;
+                cx.notify();
+            });
+        }
+        cx.notify();
+    }
+    /// Follow the pointer over edges for their tooltip zone. Renders only when the edge
+    /// under the pointer changes or the pointer leaves the zone.
+    fn track_tip_edge(&mut self, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        if self.tips.is_none() {
+            return;
+        }
+        let hit = at
+            .filter(|_| self.interaction.gesture.is_none())
+            .and_then(|at| Some((self.document_edge_at(at)?, at)));
+        let keep = match (self.tip_edge, hit) {
+            (None, None) => true,
+            (Some((old, centre)), Some((edge, at))) => {
+                let half = px(EDGE_TIP_ZONE / 2. - 1.);
+                old == edge && (at.x - centre.x).abs() < half && (at.y - centre.y).abs() < half
+            }
+            _ => false,
+        };
+        if !keep {
+            self.tip_edge = hit;
+            cx.notify();
+        }
+    }
     fn refresh_cards(&mut self, cx: &mut Context<Self>) {
         for (id, card) in &self.nodes {
             let Some(node) = self.interaction.editor.graph().nodes.get(id) else {
@@ -1330,6 +1397,7 @@ impl Render for FlowViewport {
                         &rendered,
                         connected,
                         self.dimmed(*id),
+                        self.tips.as_ref(),
                         viewport.zoom,
                         self.renderer.as_ref(),
                         Some(style),
@@ -1350,6 +1418,7 @@ impl Render for FlowViewport {
                     },
                     connected: node::connected_ports(self.interaction.editor.scene(), node),
                     dimmed,
+                    tips: self.tips.clone(),
                     revision,
                     #[cfg(test)]
                     renders: 0,
@@ -1464,6 +1533,21 @@ impl Render for FlowViewport {
         ));
         let base_frame = frame.clone();
         let map_meshes = self.meshes.clone();
+        // The hovered edge's tooltip zone: asked for when the edge under the pointer changes.
+        let edge_tip = self
+            .tip_edge
+            .zip(self.tips.clone())
+            .and_then(|((edge, at), tips)| {
+                let readout = tips(&TipTarget::Edge(edge), cx)?;
+                let origin = self.bounds.get().origin;
+                let side = px(EDGE_TIP_ZONE);
+                let corner = point(at.x - origin.x - side / 2., at.y - origin.y - side / 2.);
+                Some(guiraffe_components::readout_zone(
+                    "flow-edge-tip",
+                    Bounds::new(corner, gpui_kit::size(side, side)),
+                    &readout,
+                ))
+            });
         let mut root = div()
             .id("flow")
             .test_support()
@@ -1477,6 +1561,17 @@ impl Render for FlowViewport {
             .overflow_hidden()
             .bg(surfaces.body.to_hsla())
             .gestures(&self.gestures)
+            // Edge tooltips follow the pointer only when the host gives live tooltips.
+            .when(self.tips.is_some(), |root| {
+                root.on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
+                    this.track_tip_edge(Some(event.position), cx)
+                }))
+                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                    if !*hovered {
+                        this.track_tip_edge(None, cx);
+                    }
+                }))
+            })
             .child(
                 canvas(
                     move |b, _, cx| {
@@ -1536,6 +1631,7 @@ impl Render for FlowViewport {
                 .size_full(),
             )
             .child(self.gesture_view.clone())
+            .children(edge_tip)
             .children(labels)
             .children(nodes)
             .when(self.options.minimap, |root| {

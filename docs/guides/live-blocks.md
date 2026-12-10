@@ -94,4 +94,11 @@ keyboard focus with `.children(readout.when_focused(&focus, window))`.
 Clip reset: keep the latches where your click handler can reach them (an
 `Rc<RefCell<..>>` shared with the painter), call `reset()`, then `layer.wake(cx)`.
 
+Targets that are not elements, such as an edge or a region painted on a canvas, use a hit
+zone: `readout_zone(id, bounds, &readout)` is a transparent box over the region that shows
+the readout on hover and lets clicks through to the parent. Place it where the pointer is
+over the target and move it as the target changes (Flow's edge tooltips do this). An API that
+asks its host for readouts of several value types takes `AnyReadout`
+(`AnyReadout::from(&readout)`); `.readout(..)` accepts either.
+
 `crates/components/tests/live_blocks.rs` is this recipe, tested and drawn as a golden.

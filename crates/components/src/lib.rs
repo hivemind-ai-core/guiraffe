@@ -80,7 +80,7 @@ pub use level_bar::{
     ScaleSide, paint_level_bar, scale_label, scale_marks,
 };
 pub use live_layer::{LiveFrame, LiveLayer, LiveLayerExt, LiveSource};
-pub use live_readout::{LiveReadout, LiveReadoutExt, Probe};
+pub use live_readout::{AnyReadout, LiveReadout, LiveReadoutExt, Probe, Readout, readout_zone};
 pub use loader::{Loader, LoaderType};
 pub use marker::{MarkerPaint, marker, paint_marker};
 pub use meter::{

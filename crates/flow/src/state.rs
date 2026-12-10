@@ -209,6 +209,17 @@ impl FlowState {
         self.canvas
             .update(cx, |leaf, cx| leaf.set_node_emphasis(emphasis, cx))
     }
+    /// Live tooltips for ports and edges; see [`FlowViewport::set_live_tooltips`].
+    pub fn set_live_tooltips(
+        &mut self,
+        tips: Option<
+            impl Fn(&crate::TipTarget, &mut App) -> Option<guiraffe_components::AnyReadout> + 'static,
+        >,
+        cx: &mut Context<Self>,
+    ) {
+        self.canvas
+            .update(cx, |leaf, cx| leaf.set_live_tooltips(tips, cx));
+    }
     /// Which nodes are faded.
     pub fn node_emphasis<'a>(&self, cx: &'a App) -> &'a core::NodeEmphasis {
         self.canvas.read(cx).node_emphasis()
