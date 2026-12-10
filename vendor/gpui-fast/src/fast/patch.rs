@@ -18,6 +18,15 @@
 //! the hitboxes, the tab order and the dispatch tree's indices stand as they
 //! are. What the frame costs is the view's, not the window's.
 //!
+//! Two looser shapes are patched too. Hitboxes may move, keeping their ids,
+//! order and behaviour, as long as none gained or lost the pointer: the
+//! pointer's hit test, hover and cursor come out as they were, and the new
+//! bounds are written in. And primitives that no longer line up slot for
+//! slot (rows scrolled into or out of view) have the scene put together
+//! again from last frame's paint operations with the view's in place
+//! ([`Shape::Scene`]): the window's primitives cost, but nothing around the
+//! view renders or lays out.
+//!
 //! Anything else falls back to drawing the frame as before: more than one
 //! view to build, a view that is not cached, a change in what anything else
 //! read, a moved pointer, focus, scroll, layer, drag, prompt, accessibility,
@@ -69,6 +78,9 @@ pub(crate) struct PatchState {
     /// Room to copy a stretch of the scene's slots into, kept from one patch
     /// to the next.
     slots: Vec<u32>,
+    /// Room for last frame's paint operations while a patch puts the scene
+    /// together again: see [`Shape::Scene`].
+    operations: Vec<PaintOperation>,
     pub(crate) stats: PatchStats,
 }
 
@@ -96,6 +108,7 @@ impl PatchState {
             rendering_since: FxHashMap::default(),
             render_writes: FxHashMap::default(),
             slots: Vec::new(),
+            operations: Vec::new(),
             stats: PatchStats::default(),
         }
     }
@@ -364,9 +377,14 @@ fn patch_gap(window: &mut Window, gap: usize, cx: &mut App) -> bool {
     window.resume_hitbox_ids(resume_hitbox_ids);
     window.invalidator.set_phase(DrawPhase::None);
 
-    let patched = built && same_shape(window, gap, &old);
+    let shape = if built {
+        same_shape(window, gap, &old)
+    } else {
+        Shape::Other
+    };
+    let patched = shape != Shape::Other;
     if patched {
-        commit(window, gap, &old, entity_updates, cx);
+        commit(window, gap, &old, shape, entity_updates, cx);
     }
     window
         .layout_engine
@@ -559,7 +577,33 @@ fn build_gap(window: &mut Window, gap: usize, old: &OldGap, cx: &mut App) -> boo
 /// Whether what was built into the next frame stands for what last frame
 /// drew of the view `old`, slot for slot: patched in where that lies, nothing
 /// around it would draw, hit-test, focus or dispatch differently.
-fn same_shape(window: &mut Window, gap: usize, old: &OldGap) -> bool {
+/// How what a patch built can take the place of what last frame drew.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Shape {
+    /// It cannot: the frame is drawn as before.
+    Other,
+    /// Slot for slot, primitives included.
+    Slots,
+    /// Slot for slot but for its primitives, which are another number or
+    /// kind, or meet what they did not: rows scrolled into or out of view.
+    /// The scene is put together again from last frame's paint operations
+    /// with the view's in place of its old ones, which costs the scene's
+    /// primitives but renders and lays out nothing. See [`rebuild_scene`].
+    Scene,
+}
+
+fn same_shape(window: &mut Window, gap: usize, old: &OldGap) -> Shape {
+    if !same_shape_but_primitives(window, gap, old) {
+        return Shape::Other;
+    }
+    if same_primitives(window, old) {
+        Shape::Slots
+    } else {
+        Shape::Scene
+    }
+}
+
+fn same_shape_but_primitives(window: &mut Window, gap: usize, old: &OldGap) -> bool {
     let new = &window.next_frame;
     let frame = &window.rendered_frame;
     let records = &new.retained.records;
@@ -599,16 +643,27 @@ fn same_shape(window: &mut Window, gap: usize, old: &OldGap) -> bool {
         return false;
     }
 
-    // Hitboxes: the same ids at the same bounds, so nothing hit-tests or
-    // hovers differently.
+    // Hitboxes: the same ids, in the same order, with the same behaviour. One
+    // may have moved, as rows a scroll moves do, as long as it holds the
+    // pointer exactly when it did: the hitboxes stay in order and those
+    // around the view stand still, so the pointer's hit test, and with it
+    // hover and the cursor, come out as they were. `commit` writes the new
+    // bounds in.
     let old_hitboxes =
         &frame.hitboxes[old.prepaint.start.hitboxes_index..old.prepaint.end.hitboxes_index];
+    let pointer = window.mouse_position;
+    let holds_pointer = |hitbox: &crate::window::Hitbox| {
+        hitbox
+            .bounds
+            .intersect(&hitbox.content_mask.bounds)
+            .contains(&pointer)
+    };
     if new.hitboxes.len() != old_hitboxes.len()
         || new.hitboxes.iter().zip(old_hitboxes).any(|(new, old)| {
             new.id != old.id
-                || new.bounds != old.bounds
-                || new.content_mask != old.content_mask
                 || new.behavior != old.behavior
+                || ((new.bounds != old.bounds || new.content_mask != old.content_mask)
+                    && holds_pointer(new) != holds_pointer(old))
         })
     {
         return false;
@@ -619,13 +674,9 @@ fn same_shape(window: &mut Window, gap: usize, old: &OldGap) -> bool {
     let old_cursors = &frame.cursor_styles
         [old.paint.start.cursor_styles_index..old.paint.end.cursor_styles_index];
     if new.cursor_styles.len() != old_cursors.len()
-        || new
-            .cursor_styles
-            .iter()
-            .zip(old_cursors)
-            .any(|(new, old)| {
-                new.hitbox_id != old.hitbox_id || new.style != old.style || new.custom != old.custom
-            })
+        || new.cursor_styles.iter().zip(old_cursors).any(|(new, old)| {
+            new.hitbox_id != old.hitbox_id || new.style != old.style || new.custom != old.custom
+        })
     {
         return false;
     }
@@ -686,7 +737,7 @@ fn same_shape(window: &mut Window, gap: usize, old: &OldGap) -> bool {
     {
         return false;
     }
-    same_primitives(window, old)
+    true
 }
 
 /// Whether the primitives built into the next frame can take the places of
@@ -771,52 +822,33 @@ fn same_primitives(window: &mut Window, old: &OldGap) -> bool {
 
 /// Puts what was built into the next frame where last frame drew the view
 /// `old`, which [`same_shape`] found it can take the place of.
-fn commit(window: &mut Window, gap: usize, old: &OldGap, entity_updates: u64, cx: &mut App) {
+fn commit(
+    window: &mut Window,
+    gap: usize,
+    old: &OldGap,
+    shape: Shape,
+    entity_updates: u64,
+    cx: &mut App,
+) {
     let writes_now = cx.entities.write_generation();
-    let new = &mut window.next_frame;
-    let frame = &mut window.rendered_frame;
-
-    // Primitives, each where its old one lies, at its old one's draw order.
+    // Where the view's paint operations begin, and how many more it has than
+    // it had (as `scene_index` counts them).
     let scene_start = old.paint.start.scene_index;
-    let mut slots = std::mem::take(&mut window.retained_state.patch.slots);
-    slots.clear();
-    if let Some((all, _)) = crate::fast::scene::SceneSlots::operations(&mut frame.scene) {
-        slots.extend_from_slice(&all[scene_start..old.paint.end.scene_index]);
+    let old_len = old.paint.end.scene_index - scene_start;
+    let new_len = window.next_frame.scene.paint_operations.len();
+    if shape == Shape::Scene {
+        rebuild_scene(window, old);
+    } else {
+        commit_primitives(window, old);
     }
-    for (offset, operation) in new.scene.paint_operations.drain(..).enumerate() {
-        let at = scene_start + offset;
-        if let PaintOperation::Quads(mut run) = operation {
-            if let PaintOperation::Quads(old_run) = &frame.scene.paint_operations[at] {
-                run.order = old_run.order;
-                let start = slots[offset] as usize;
-                if let Some(places) = frame.scene.quads.get_mut(start..start + run.quads.len()) {
-                    for (place, quad) in places.iter_mut().zip(run.quads.iter()) {
-                        *place = crate::Quad {
-                            order: run.order,
-                            ..*quad
-                        };
-                    }
-                }
-            }
-            frame.scene.paint_operations[at] = PaintOperation::Quads(run);
-            continue;
-        }
-        // A layer keeps its draw order where it moved: see `same_primitives`.
-        let PaintOperation::Primitive(mut primitive) = operation else {
-            frame.scene.paint_operations[at] = operation;
-            continue;
-        };
-        let PaintOperation::Primitive(old_primitive) = &frame.scene.paint_operations[at] else {
-            continue;
-        };
-        set_order(&mut primitive, order(old_primitive));
-        place(&mut frame.scene, slots[offset] as usize, &primitive);
-        frame.scene.paint_operations[at] = PaintOperation::Primitive(primitive);
-    }
-
-    window.retained_state.patch.slots = slots;
     let new = &mut window.next_frame;
     let frame = &mut window.rendered_frame;
+
+    // Hitboxes, at the bounds they moved to.
+    let hitboxes = old.prepaint.start.hitboxes_index;
+    for (offset, hitbox) in new.hitboxes.drain(..).enumerate() {
+        frame.hitboxes[hitboxes + offset] = hitbox;
+    }
 
     // Listeners and cursor styles take the old ones' places.
     let listeners = old.paint.start.mouse_listeners_index;
@@ -854,8 +886,14 @@ fn commit(window: &mut Window, gap: usize, old: &OldGap, entity_updates: u64, cx
     let mut line_slots: SmallVec<[Range<crate::text_system::LineLayoutIndex>; 2]> = SmallVec::new();
     for (offset, mut record) in new.retained.records.drain(..).enumerate() {
         let old_record = &mut frame.retained.records[first + offset];
+        let scene = record.paint_range.start.scene_index..record.paint_range.end.scene_index;
         record.prepaint_range = old_record.prepaint_range.clone();
         record.paint_range = old_record.paint_range.clone();
+        if shape == Shape::Scene {
+            // Its primitives are where the view's new ones put them.
+            record.paint_range.start.scene_index = scene_start + scene.start;
+            record.paint_range.end.scene_index = scene_start + scene.end;
+        }
         record.paint = PaintStatus::Painted { source: None };
         if offset == 0 {
             line_slots.push(
@@ -871,6 +909,31 @@ fn commit(window: &mut Window, gap: usize, old: &OldGap, entity_updates: u64, cx
     }
     window.text_system().finish_patched_frame(&line_slots);
 
+    // The records after the view, and those around it, see its paint
+    // operations take up `new_len` where they took `old_len`.
+    if new_len != old_len {
+        let old_end = scene_start + old_len;
+        let shift = |index: &mut usize| {
+            if *index >= old_end {
+                *index = *index + new_len - old_len;
+            }
+        };
+        let gap_records = first..first + old.nested + 1;
+        for (at, record) in window
+            .rendered_frame
+            .retained
+            .records
+            .iter_mut()
+            .enumerate()
+        {
+            if gap_records.contains(&at) {
+                continue;
+            }
+            shift(&mut record.paint_range.start.scene_index);
+            shift(&mut record.paint_range.end.scene_index);
+        }
+    }
+
     // The views around it are up to date with everything written and
     // updated so far: what changed in them is the view patched.
     let index = &window.retained_state.patch.index;
@@ -880,6 +943,87 @@ fn commit(window: &mut Window, gap: usize, old: &OldGap, entity_updates: u64, cx
         dependencies.updates = entity_updates;
         record.dependencies = dependencies;
     }
+}
+
+/// Puts the view's primitives where its old ones lie, at their draw orders:
+/// see [`Shape::Slots`].
+fn commit_primitives(window: &mut Window, old: &OldGap) {
+    let scene_start = old.paint.start.scene_index;
+    let new = &mut window.next_frame;
+    let frame = &mut window.rendered_frame;
+    let mut slots = std::mem::take(&mut window.retained_state.patch.slots);
+    slots.clear();
+    if let Some((all, _)) = crate::fast::scene::SceneSlots::operations(&mut frame.scene) {
+        slots.extend_from_slice(&all[scene_start..old.paint.end.scene_index]);
+    }
+    for (offset, operation) in new.scene.paint_operations.drain(..).enumerate() {
+        let at = scene_start + offset;
+        if let PaintOperation::Quads(mut run) = operation {
+            if let PaintOperation::Quads(old_run) = &frame.scene.paint_operations[at] {
+                run.order = old_run.order;
+                let start = slots[offset] as usize;
+                if let Some(places) = frame.scene.quads.get_mut(start..start + run.quads.len()) {
+                    for (place, quad) in places.iter_mut().zip(run.quads.iter()) {
+                        *place = crate::Quad {
+                            order: run.order,
+                            ..*quad
+                        };
+                    }
+                }
+            }
+            frame.scene.paint_operations[at] = PaintOperation::Quads(run);
+            continue;
+        }
+        // A layer keeps its draw order where it moved: see `same_primitives`.
+        let PaintOperation::Primitive(mut primitive) = operation else {
+            frame.scene.paint_operations[at] = operation;
+            continue;
+        };
+        let PaintOperation::Primitive(old_primitive) = &frame.scene.paint_operations[at] else {
+            continue;
+        };
+        set_order(&mut primitive, order(old_primitive));
+        place(&mut frame.scene, slots[offset] as usize, &primitive);
+        frame.scene.paint_operations[at] = PaintOperation::Primitive(primitive);
+    }
+
+    window.retained_state.patch.slots = slots;
+}
+
+/// Puts the scene together again from last frame's paint operations, with
+/// the view's new ones in place of its old ones, in drawing order: see
+/// [`Shape::Scene`]. What a frame drawn in full would make of them, as each
+/// view around the patched one paints what it painted. Moves the operations
+/// rather than copying them, into room kept from frame to frame.
+fn rebuild_scene(window: &mut Window, old: &OldGap) {
+    let range = old.paint.start.scene_index..old.paint.end.scene_index;
+    let scene = &mut window.rendered_frame.scene;
+    let mut operations = std::mem::take(&mut window.retained_state.patch.operations);
+    operations.clear();
+    std::mem::swap(&mut operations, &mut scene.paint_operations);
+    scene.clear();
+    let mut new = window.next_frame.scene.paint_operations.drain(..);
+    let mut last = operations.drain(..);
+    let insert = |scene: &mut crate::Scene, operation: PaintOperation| match operation {
+        PaintOperation::Primitive(primitive) => scene.insert_primitive(primitive),
+        PaintOperation::StartLayer(bounds) => scene.push_layer(bounds),
+        PaintOperation::EndLayer => scene.pop_layer(),
+        PaintOperation::FastRoundedClip(clip) => crate::fast::rounded_clip::record(scene, clip),
+        PaintOperation::Quads(run) => scene.insert_quads(run),
+    };
+    for operation in last.by_ref().take(range.start) {
+        insert(scene, operation);
+    }
+    for operation in new.by_ref() {
+        insert(scene, operation);
+    }
+    for operation in last.by_ref().skip(range.len()) {
+        insert(scene, operation);
+    }
+    drop(last);
+    drop(new);
+    scene.finish();
+    window.retained_state.patch.operations = operations;
 }
 
 fn order(primitive: &Primitive) -> crate::DrawOrder {

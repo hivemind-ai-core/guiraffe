@@ -580,8 +580,9 @@ fn row_label(window: &mut Mounted<'_>, store: &Store<State>, row: usize, label: 
 }
 
 /// A row edited to a label of the same length patches last frame in place
-/// on gpui-fast; one that shapes to another number of glyphs is drawn in
-/// full. Either way the frame is the one a full redraw draws.
+/// on gpui-fast; one that shapes to another number of glyphs is patched
+/// with the scene put together again. Either way the frame is the one a
+/// full redraw draws.
 #[test]
 fn patched_row_edits_match_a_full_redraw() {
     let mut app = app();
@@ -611,17 +612,17 @@ fn patched_row_edits_match_a_full_redraw() {
             "{label} as drawn in full"
         );
     }
-    // Another number of glyphs: drawn as before. On gpui-fast the row was
-    // built for the patch first, so it rendered twice.
+    // Another number of glyphs: patched with the scene put together again
+    // around the row's new primitives (#287), the row drawn once.
     let before = stats(&mut window);
     let renders = probe.rows[EDITED].get();
     row_label(&mut window, &store, EDITED, "Row 000004444");
-    assert_eq!(probe.rows[EDITED].get(), renders + 2);
+    assert_eq!(probe.rows[EDITED].get(), renders + 1);
     let drawn = window.update(|window, _| window.frame_fingerprint());
     assert_eq!(
         stats(&mut window).patched,
-        before.patched,
-        "a longer label is not patched"
+        before.patched + 1,
+        "a longer label is patched"
     );
     assert_eq!(drawn, redrawn_in_full(&mut window));
     close(window);

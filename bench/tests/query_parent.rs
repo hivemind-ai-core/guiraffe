@@ -12,9 +12,9 @@
 
 use gpui_kit::{
     AnyView, AppContext, ClickEvent, Context, Entity, HeadlessAppContext, InteractiveElement,
-    IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement,
-    PlatformInput, Render, StatefulInteractiveElement, StyleRefinement, Styled, WeakEntity, Window,
-    WindowHandle, div, point, px, rgb, size,
+    IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement, PlatformInput, Render, StatefulInteractiveElement, StyleRefinement, Styled,
+    WeakEntity, Window, WindowHandle, div, point, px, rgb, size,
 };
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use std::{cell::Cell, rc::Rc};
@@ -53,7 +53,10 @@ impl Arrangement {
                     // `header_rows_built_inside_query_carry_the_parents_listeners`.
                     return row.into_any_element();
                 }
-                let row = row.bg(self.row_color(track)).id(("track", track as usize));
+                let row = row
+                    .bg(self.row_color(track))
+                    .id(("track", track as usize))
+                    .child(format!("Track {track}"));
                 row.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     this.selected = Some(track);
                     this.clicks += 1;
@@ -172,7 +175,7 @@ fn mount(app: &mut HeadlessAppContext, build: Build, clickable: bool) -> Mounted
                         renders: headers,
                         last_y,
                     })),
-                    tracks: 8,
+                    tracks: 40,
                     selected: None,
                     clickable,
                     clicks: 0,
@@ -280,7 +283,11 @@ fn a_header_column_querying_its_parent_follows_the_parent() {
 impl Mounted {
     /// Clicks the header of `track`, where the scroll has put it, and draws.
     fn click_track(&self, app: &mut HeadlessAppContext, track: u32) {
-        let y = track as f32 * 20. + 10. - self.frames as f32 * 7.;
+        self.click_at(app, track as f32 * 20. + 10. - self.frames as f32 * 7.);
+    }
+
+    /// Clicks the header column `y` down, and draws.
+    fn click_at(&self, app: &mut HeadlessAppContext, y: f32) {
         let position = point(px(40.), px(y));
         for event in [
             PlatformInput::MouseDown(MouseDownEvent {
@@ -297,13 +304,36 @@ impl Mounted {
                 click_count: 1,
             }),
         ] {
-            app.update_window(self.window.into(), |_, window, cx| {
-                window.dispatch_event(event, cx);
-            })
-            .expect("live window");
-            app.run_until_parked();
+            self.input(app, event);
         }
+    }
+
+    /// Moves the pointer to `(x, y)`, and draws.
+    fn move_pointer(&self, app: &mut HeadlessAppContext, x: f32, y: f32) {
+        self.input(
+            app,
+            PlatformInput::MouseMove(MouseMoveEvent {
+                position: point(px(x), px(y)),
+                pressed_button: None,
+                modifiers: Modifiers::default(),
+            }),
+        );
+    }
+
+    fn input(&self, app: &mut HeadlessAppContext, event: PlatformInput) {
+        app.update_window(self.window.into(), |_, window, cx| {
+            window.dispatch_event(event, cx);
+        })
+        .expect("live window");
         app.run_until_parked();
+    }
+
+    /// Frames patched and refused so far.
+    fn patch_stats(&self, app: &mut HeadlessAppContext) -> gpui_kit::PatchStats {
+        app.update_window(self.window.into(), |_, window, _| {
+            window.frame_patch_stats()
+        })
+        .expect("live window")
     }
 
     /// Notifies the header column alone and draws.
@@ -329,17 +359,11 @@ impl Mounted {
     }
 }
 
-/// Passage's shape in full: the header rows, built inside `query`, carry
-/// click handlers made with the parent's `cx.listener`. A click updates the
-/// parent and renders the header column again, and still lands after a
-/// frame that rendered the header column alone and after a scroll.
-///
-/// The scroll tests above use unpainted rows without listeners. Today the
-/// frame patch refuses a scroll that moves rows with hitboxes (any
-/// listener), or brings painted rows into or out of view, and draws the
-/// window in full, the root included, however the rows were built: a
-/// separate limit of the patch (`same_shape` in gpui-fast's
-/// `fast/patch.rs`), not of `query`.
+/// Passage's shape in full: the header rows, painted and labelled, built
+/// inside `query`, carry click handlers made with the parent's
+/// `cx.listener`. A click updates the parent and renders the header column
+/// again, and still lands after a frame that rendered the header column
+/// alone and after a scroll.
 #[test]
 fn header_rows_built_inside_query_carry_the_parents_listeners() {
     let mut app = app();
@@ -371,6 +395,60 @@ fn header_rows_built_inside_query_carry_the_parents_listeners() {
     mounted.scroll_frames(&mut app, 3);
     mounted.click_track(&mut app, 1);
     assert_eq!(mounted.selection(&mut app), (Some(1), 3));
+    mounted.close(&mut app);
+}
+
+/// Passage's shape in full, scrolled 20 frames with the pointer elsewhere:
+/// the rows' hitboxes move and rows come into and go out of view, and the
+/// frame patch still draws the header column alone (#287).
+#[test]
+fn painted_clickable_header_rows_scroll_without_rendering_the_root() {
+    let mut app = app();
+    let mut mounted = mount(&mut app, Build::Query, true);
+    mounted.move_pointer(&mut app, 250., 90.);
+    let before = mounted.patch_stats(&mut app);
+    let (root, headers) = mounted.scroll_frames(&mut app, FRAMES);
+    let after = mounted.patch_stats(&mut app);
+    assert_eq!(root, 0, "scrolling rendered the root {root} times");
+    assert_eq!(headers, FRAMES);
+    assert_eq!(after.refused, before.refused, "{before:?} -> {after:?}");
+    // The first frame after the pointer moved is not tried as a patch (the
+    // pointer is part of what a patch compares against) and draws the
+    // header column through the splice; every other one is patched.
+    assert!(
+        after.patched - before.patched >= u64::from(FRAMES - 1),
+        "{before:?} -> {after:?}"
+    );
+
+    // Clicks land on the rows where the scroll put them, those that came
+    // into view among them.
+    mounted.click_track(&mut app, 8);
+    assert_eq!(mounted.selection(&mut app), (Some(8), 1));
+    mounted.click_track(&mut app, 11);
+    assert_eq!(mounted.selection(&mut app), (Some(11), 2));
+    mounted.close(&mut app);
+}
+
+/// With the pointer resting on the header column, rows the scroll moves
+/// under it take the hover from the one that moved away: a click without
+/// moving the pointer lands on the row now under it.
+#[test]
+fn a_click_after_rows_scrolled_under_a_resting_pointer_lands_on_the_row_under_it() {
+    let mut app = app();
+    let mut mounted = mount(&mut app, Build::Query, true);
+    mounted.move_pointer(&mut app, 40., 55.);
+    mounted.scroll_frames(&mut app, 10);
+    // 55 px down, scrolled by 70: track 6.
+    mounted.click_at(&mut app, 55.);
+    assert_eq!(mounted.selection(&mut app), (Some(6), 1));
+    mounted.scroll_frames(&mut app, 1);
+    // Scrolled by 77: still track 6.
+    mounted.click_at(&mut app, 55.);
+    assert_eq!(mounted.selection(&mut app), (Some(6), 2));
+    mounted.scroll_frames(&mut app, 2);
+    // Scrolled by 91: track 7.
+    mounted.click_at(&mut app, 55.);
+    assert_eq!(mounted.selection(&mut app), (Some(7), 3));
     mounted.close(&mut app);
 }
 
