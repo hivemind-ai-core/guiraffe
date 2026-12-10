@@ -9,11 +9,9 @@
 //! A [`MeterBank`] is N meters painted by one view. Each meter's input is a
 //! [`LiveCell<MeterLevels>`](guiraffe_core::live::LiveCell) the engine writes from any
 //! thread, the audio callback included (atomic stores; no `cx`, no lock, no allocation).
-//! The bank is built on the live blocks: its meters are painted by one
-//! [`LiveLayer`](crate::LiveLayer) over the bank's element, which watches every cell. The
-//! live publisher repaints that layer alone once per display frame in which a cell changed;
-//! the bank's view, the scale, the LUFS readouts and the host are not rendered, and the
-//! layer keeps animating a release on its own after the engine stops writing, then idles.
+//! GUIraffe's live publisher repaints the bank's one view once per display frame in which a
+//! cell changed; the scale, the LUFS readouts and the host's views are not rendered again,
+//! and the bars keep animating a decay on their own after the engine stops writing.
 //!
 //! ```ignore
 //! // One meter is a bank of one.
@@ -31,8 +29,7 @@
 //! ([`Ballistics::with_times`]), a peak-hold tick with a hold time and decay
 //! ([`Ballistics::with_hold`]) and the clip threshold. Without new input the bank asks for
 //! its own frames while a release or hold tick moves, then goes idle
-//! ([`MeterBank::is_animating`]). Each meter paints in a paint layer of its own, so a repaint
-//! is patched into the last frame.
+//! ([`MeterBank::is_animating`]).
 //!
 //! Hovering a meter shows its value and peak in a tooltip that follows the value live
 //! ([`MeterBank::set_readout`] sets the formatter or turns it off). The clip light emits
@@ -42,7 +39,7 @@
 //! horizontal), or with the `reset_clip` bus action once the bank is registered
 //! ([`MeterBank::register`]), so shortcuts and scripts can reset it too.
 
-use guiraffe_layout::{Decorate, Fused};
+use guiraffe_layout::Fused;
 
 /// A meter's stable key in a [`MeterBank`] (a track id, say); see [`MeterBank::set_cells`].
 pub type MeterKey = guiraffe_layout::FusedKey;
@@ -51,7 +48,6 @@ use std::{cell::Cell, rc::Rc};
 use crate::level_bar::{
     LevelBarOptions, LevelColors, LevelReading, LevelScale, LevelZone, ScaleSide, paint_level_bar,
 };
-use crate::live_layer::LiveLayer;
 use crate::live_readout::{LiveReadout, Probe};
 use gpui_kit::{
     App, AppContext, Bounds, Context, Element, ElementId, Entity, EventEmitter, GlobalElementId,
@@ -596,9 +592,10 @@ struct MeterSlot {
 }
 
 impl MeterSlot {
-    /// A silent meter (the bank's layer watches its levels cell).
-    fn new(options: &MeterOptions, cx: &mut App) -> Self {
+    /// A silent meter whose cells `bank` watches.
+    fn new(options: &MeterOptions, bank: gpui_kit::EntityId, cx: &mut App) -> Self {
         let levels = LiveCell::new(MeterLevels::SILENT, cx);
+        levels.watch(bank, cx);
         let lufs = options.lufs.then(|| {
             let cell = LiveCell::new(None, cx);
             let label = cx.new(|_| LufsLabel {
@@ -617,9 +614,9 @@ impl MeterSlot {
         }
     }
 
-    /// Stops repainting the bank's layer and the readout for this meter's cells.
-    fn release(&self, layer: &LiveLayer, cx: &mut App) {
-        layer.unwatch(&self.levels, cx);
+    /// Stops repainting `bank` and the readout for this meter's cells.
+    fn release(&self, bank: gpui_kit::EntityId, cx: &mut App) {
+        self.levels.unwatch(bank, cx);
         if let Some((cell, label)) = &self.lufs {
             cell.unwatch(label.entity_id(), cx);
         }
@@ -795,8 +792,8 @@ impl BankShared {
 /// (`MeterBank::new(1, options, cx)`).
 ///
 /// Each meter reads a [`LiveCell<MeterLevels>`] ([`MeterBank::level_cell`]) written from
-/// any thread. The bank's one live layer watches every cell, so any number of writes in a
-/// frame repaint that layer once, whatever N is; neither the bank's view nor its host renders. Meters sit
+/// any thread. The bank's view watches every cell, so any number of writes in a frame
+/// repaint the bank's one view once, whatever N is, and its host is not rendered. Meters sit
 /// side by side, or each in a container of the host's own through [`MeterBank::cells`].
 /// Options add a shared dB scale ([`MeterOptions::scale`], or [`MeterBank::set_scale`]) and
 /// a LUFS readout under each meter ([`MeterOptions::lufs`], fed by
@@ -804,11 +801,10 @@ impl BankShared {
 /// renders again.
 pub struct MeterBank {
     shared: Rc<BankShared>,
-    /// Reused every paint: no allocation per frame.
+    /// Reused every render: no allocation per frame.
     frames: Rc<std::cell::RefCell<Vec<Frame>>>,
-    /// The one live layer that advances and paints every meter: a level write repaints it
-    /// alone (not this view, not the host).
-    layer: LiveLayer,
+    /// The bars' colours resolved for the current theme.
+    colors: Option<(GuiraffeTheme, LevelColors)>,
     /// Where the bars were last painted (side by side), for tests and hosts.
     bars_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     id: Option<ControlId>,
@@ -822,6 +818,8 @@ pub struct MeterBank {
     readout: Rc<std::cell::RefCell<Option<ReadoutFormat>>>,
     /// The hover readout: a [`LiveReadout`] probing the hovered meter's displayed levels.
     tip: LiveReadout<Option<MeterReadout>>,
+    /// Whether the last repaint asked for another frame (a release or hold still moving).
+    animating: bool,
 }
 
 impl EventEmitter<ClipReset> for MeterBank {}
@@ -849,8 +847,11 @@ impl MeterBank {
         }
         let count = unique.len();
         cx.new(|cx| {
+            let bank = cx.entity_id();
             let scale_side = options.scale;
-            let slots: Vec<MeterSlot> = (0..count).map(|_| MeterSlot::new(&options, cx)).collect();
+            let slots = (0..count)
+                .map(|_| MeterSlot::new(&options, bank, cx))
+                .collect();
             let shared = Rc::new(BankShared {
                 bar: Rc::new(options.level_bar()),
                 options: Rc::new(options),
@@ -874,22 +875,10 @@ impl MeterBank {
                     cx,
                 )
             };
-            let mut painter = BankPainter {
-                shared: shared.clone(),
-                frames: frames.clone(),
-                colors: None,
-                owner: cx.weak_entity(),
-                tip: tip.clone(),
-                readout: readout.clone(),
-            };
-            let layer = LiveLayer::new(move |f, window, cx| painter.paint(f, window, cx), cx);
-            for slot in shared.slots.borrow().iter() {
-                layer.watch_more(&slot.levels, cx);
-            }
             Self {
                 shared,
                 frames,
-                layer,
+                colors: None,
                 bars_bounds: Rc::new(Cell::new(None)),
                 id: None,
                 _watch: None,
@@ -897,6 +886,7 @@ impl MeterBank {
                 scale_side,
                 readout,
                 tip,
+                animating: false,
             }
         })
     }
@@ -933,6 +923,7 @@ impl MeterBank {
         if keys_out == old_keys {
             return;
         }
+        let bank = cx.entity_id();
         let mut old: Vec<Option<MeterSlot>> = std::mem::take(&mut *shared.slots.borrow_mut())
             .into_iter()
             .map(Some)
@@ -943,14 +934,10 @@ impl MeterBank {
                 .iter()
                 .position(|k| k == key)
                 .and_then(|i| old.get_mut(i)?.take());
-            slots.push(survivor.unwrap_or_else(|| {
-                let slot = MeterSlot::new(&shared.options, cx);
-                self.layer.watch_more(&slot.levels, cx);
-                slot
-            }));
+            slots.push(survivor.unwrap_or_else(|| MeterSlot::new(&shared.options, bank, cx)));
         }
         for gone in old.into_iter().flatten() {
-            gone.release(&self.layer, cx);
+            gone.release(bank, cx);
         }
         if let Some(placed) = shared.placed.borrow().as_ref() {
             placed.set_keys(keys_out.iter().copied());
@@ -1128,12 +1115,7 @@ impl MeterBank {
     /// Whether the last repaint asked for another frame: a release or a hold tick still
     /// moving. False once every meter is at rest (idle: no frames until new input).
     pub fn is_animating(&self) -> bool {
-        self.layer.is_moving()
-    }
-
-    /// The live layer the meters paint in (its paint count, its view), for tests and budgets.
-    pub fn layer(&self) -> &LiveLayer {
-        &self.layer
+        self.animating
     }
 
     /// Point the hover at meter `key` (`None`: no meter); repaints the bank alone when it
@@ -1165,10 +1147,12 @@ impl MeterBank {
         }
     }
 
-    /// The readout's view while a meter is hovered and the readout is on.
-    fn hover_tip(&self) -> Option<gpui_kit::AnyView> {
+    /// While a meter is hovered, wake the readout (it formats only on change) and hand its
+    /// view to the bars to show.
+    fn update_readout(&mut self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyView> {
         self.readout.borrow().as_ref()?;
         self.hovered()?;
+        self.tip.wake(cx);
         Some(self.tip.view())
     }
 
@@ -1304,20 +1288,59 @@ impl Drive for MeterBank {
 }
 
 impl Render for MeterBank {
-    /// The meters' layout, input and scale; the per-frame work is the bank's live layer. The scale and LUFS
+    /// Per frame: advances every meter and paints them as one element. The scale and LUFS
     /// readouts are views of their own, placed here and never rendered again.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         LivePublisher::ensure_attached(window, cx);
         let shared = self.shared.clone();
-        // Rendering is rare (options, cells, placement, hover): repaint the layer with it.
-        self.layer.wake(cx);
-        let tip = self.hover_tip();
+        let now = cx
+            .background_executor()
+            .now()
+            .saturating_duration_since(shared.epoch)
+            .as_secs_f64();
+        let mut animating = false;
+        // Allocates only on the frame a latch lights.
+        let mut latched: Vec<MeterKey> = Vec::new();
+        {
+            let mut frames = self.frames.borrow_mut();
+            frames.clear();
+            let keys = shared.keys.borrow();
+            for (slot, key) in shared.slots.borrow_mut().iter_mut().zip(keys.iter()) {
+                let was = slot.states.iter().any(|c| c.clipped());
+                let (frame, moving) = slot.advance(&shared.options, now);
+                if !was && slot.states.iter().any(|c| c.clipped()) {
+                    latched.push(*key);
+                }
+                frames.push(frame);
+                animating |= moving;
+            }
+        }
+        self.animating = animating;
+        for key in latched {
+            cx.emit(ClipLatched { key });
+        }
+        let tip = self.update_readout(cx);
+        // Keep the decay moving after the engine stops writing.
+        if animating && !cx.reduce_motion() {
+            window.request_animation_frame();
+        }
+        let theme = GuiraffeTheme::global(cx);
+        let colors = match &self.colors {
+            Some((seen, colors)) if seen == theme => *colors,
+            _ => {
+                let colors = LevelColors::resolve(theme, &shared.bar);
+                self.colors = Some((theme.clone(), colors));
+                colors
+            }
+        };
         let placed = shared.placed.borrow().clone();
         let side = self.scale_side.filter(|_| placed.is_none());
         let readouts = shared.options.lufs && placed.is_none();
         let bank = BankElement {
             options: shared.options.clone(),
-            count: shared.len(),
+            bar: shared.bar.clone(),
+            frames: self.frames.clone(),
+            colors,
             width: shared.width(),
             gap: BANK_GAP,
             owner: cx.weak_entity(),
@@ -1325,8 +1348,7 @@ impl Render for MeterBank {
             painted: self.bars_bounds.clone(),
             hover: shared.hover.clone(),
             tip,
-        }
-        .with_overlay(self.layer.region());
+        };
         if side.is_none() && !readouts {
             // The common case: the meters alone, no wrapper.
             return bank.into_any_element();
@@ -1375,106 +1397,12 @@ impl Render for MeterBank {
     }
 }
 
-/// The bank's live layer: advances every meter at the frame's time and paints them, side by
-/// side in the layer's bounds or at their placed cells. One layer, whatever the count.
-struct BankPainter {
-    shared: Rc<BankShared>,
-    frames: Rc<std::cell::RefCell<Vec<Frame>>>,
-    /// The bars' colours resolved for the current theme.
-    colors: Option<(GuiraffeTheme, LevelColors)>,
-    owner: WeakEntity<MeterBank>,
-    tip: LiveReadout<Option<MeterReadout>>,
-    readout: Rc<std::cell::RefCell<Option<ReadoutFormat>>>,
-}
-
-impl BankPainter {
-    /// Returns whether a release or hold tick still moves (the layer then asks for frames).
-    fn paint(&mut self, f: &crate::LiveFrame<'_>, window: &mut Window, cx: &mut App) -> bool {
-        let shared = self.shared.clone();
-        let now = cx
-            .background_executor()
-            .now()
-            .saturating_duration_since(shared.epoch)
-            .as_secs_f64();
-        let mut animating = false;
-        // Allocates only on the frame a latch lights.
-        let mut latched: Vec<MeterKey> = Vec::new();
-        {
-            let mut frames = self.frames.borrow_mut();
-            frames.clear();
-            let keys = shared.keys.borrow();
-            for (slot, key) in shared.slots.borrow_mut().iter_mut().zip(keys.iter()) {
-                let was = slot.states.iter().any(|c| c.clipped());
-                let (frame, moving) = slot.advance(&shared.options, now);
-                if !was && slot.states.iter().any(|c| c.clipped()) {
-                    latched.push(*key);
-                }
-                frames.push(frame);
-                animating |= moving;
-            }
-        }
-        if !latched.is_empty()
-            && let Some(bank) = self.owner.upgrade()
-        {
-            bank.update(cx, |_, cx| {
-                for key in latched {
-                    cx.emit(ClipLatched { key });
-                }
-            });
-        }
-        if shared.hover.get().is_some() && self.readout.borrow().is_some() {
-            self.tip.wake(cx);
-        }
-        let theme = GuiraffeTheme::global(cx);
-        let colors = match &self.colors {
-            Some((seen, colors)) if seen == theme => *colors,
-            _ => {
-                let colors = LevelColors::resolve(theme, &shared.bar);
-                self.colors = Some((theme.clone(), colors));
-                colors
-            }
-        };
-        let frames = self.frames.borrow();
-        let bar = &*shared.bar;
-        if let Some(placed) = shared.placed.borrow().as_ref() {
-            placed.paint_each(window, |i, bounds, window| {
-                let Some(frame) = frames.get(i) else { return };
-                // Each meter in a paint layer of its own, patched into last frame.
-                window.paint_layer(bounds, |window| {
-                    paint_meter(bounds, bar, &colors, frame, window)
-                });
-            });
-            return animating;
-        }
-        let bounds = f.bounds;
-        let vertical = shared.options.orientation == Orientation::Vertical;
-        let width = shared.width();
-        let step = width + BANK_GAP;
-        for (i, frame) in frames.iter().enumerate() {
-            let offset = i as f32 * step;
-            let meter = if vertical {
-                Bounds::new(
-                    bounds.origin + point(px(offset), px(0.)),
-                    size(px(width), bounds.size.height),
-                )
-            } else {
-                Bounds::new(
-                    bounds.origin + point(px(0.), px(offset)),
-                    size(bounds.size.width, px(width)),
-                )
-            };
-            window.paint_layer(meter, |window| {
-                paint_meter(meter, bar, &colors, frame, window)
-            });
-        }
-        animating
-    }
-}
-
 /// All of a bank's meters as one element.
 struct BankElement {
     options: Rc<MeterOptions>,
-    count: usize,
+    bar: Rc<LevelBarOptions>,
+    frames: Rc<std::cell::RefCell<Vec<Frame>>>,
+    colors: LevelColors,
     width: f32,
     gap: f32,
     owner: WeakEntity<MeterBank>,
@@ -1568,7 +1496,7 @@ impl Element for BankElement {
             };
             return (window.request_layout(style, [], cx), ());
         }
-        let n = self.count as f32;
+        let n = self.frames.borrow().len() as f32;
         let extent = n * self.width + (n - 1.0).max(0.0) * self.gap;
         let length: Length = if self.options.fill {
             relative(1.).into()
@@ -1614,59 +1542,76 @@ impl Element for BankElement {
         window: &mut Window,
         _: &mut App,
     ) {
-        // The meters are painted by the bank's live layer, over this element.
-        if self.placed.is_some() {
+        if let Some(placed) = &self.placed {
+            let frames = self.frames.borrow();
+            placed.paint_each(window, |i, bounds, window| {
+                let Some(frame) = frames.get(i) else { return };
+                paint_meter(bounds, &self.bar, &self.colors, frame, window);
+            });
             return;
         }
         self.painted.set(Some(bounds));
-        // A click in a meter's clip area resets that meter (one listener for the bank).
+        let vertical = self.options.orientation == Orientation::Vertical;
+        let step = self.width + self.gap;
+        for (i, frame) in self.frames.borrow().iter().enumerate() {
+            let offset = i as f32 * step;
+            let origin = if vertical {
+                bounds.origin + point(px(offset), px(0.))
+            } else {
+                bounds.origin + point(px(0.), px(offset))
+            };
+            let extent = if vertical {
+                size(px(self.width), bounds.size.height)
+            } else {
+                size(bounds.size.width, px(self.width))
+            };
+            let meter = Bounds::new(origin, extent);
+            paint_meter(meter, &self.bar, &self.colors, frame, window);
+        }
+        // One listener for the bank (one allocation a frame, whatever N): a click in a
+        // meter's clip area resets that meter, and the hover readout follows the meter
+        // under the pointer.
         let owner = self.owner.clone();
-        let (count, width, gap) = (self.count, self.width, self.gap);
+        let hover = self.hover.clone();
+        let (count, width, gap) = (self.frames.borrow().len(), self.width, self.gap);
         // The laid-out length, which is the parent's when the bank fills it.
         let orientation = self.options.orientation;
         let length = f32::from(match orientation {
             Orientation::Vertical => bounds.size.height,
             Orientation::Horizontal => bounds.size.width,
         });
-        window.on_mouse_event(move |e: &gpui_kit::MouseDownEvent, phase, window, cx| {
-            if phase != gpui_kit::DispatchPhase::Bubble
-                || e.button != MouseButton::Left
-                || !bounds.contains(&e.position)
-            {
-                return;
-            }
-            let local = (
-                f32::from(e.position.x - bounds.origin.x),
-                f32::from(e.position.y - bounds.origin.y),
-            );
-            if let Some(index) = bank_clip_hit(local, count, width, gap, length, orientation)
-                && let Some(key) = owner
-                    .upgrade()
-                    .and_then(|bank| bank.read(cx).shared.keys.borrow().get(index).copied())
-            {
-                MeterBank::route_reset(&owner, key, window, cx);
-            }
-        });
-        // The hover readout follows the meter under the pointer.
-        let owner = self.owner.clone();
-        let hover = self.hover.clone();
-        window.on_mouse_event(move |e: &gpui_kit::MouseMoveEvent, phase, _, cx| {
+        let local = move |p: gpui_kit::Point<Pixels>| {
+            (
+                f32::from(p.x - bounds.origin.x),
+                f32::from(p.y - bounds.origin.y),
+            )
+        };
+        window.on_any_mouse_event(move |event, phase, window, cx| {
             if phase != gpui_kit::DispatchPhase::Bubble {
                 return;
             }
-            let local = (
-                f32::from(e.position.x - bounds.origin.x),
-                f32::from(e.position.y - bounds.origin.y),
-            );
-            let index = bounds
-                .contains(&e.position)
-                .then(|| bank_meter_hit(local, count, width, gap, length, orientation))
-                .flatten();
-            let key = index.and_then(|i| {
+            let key_at = |index: usize, cx: &App| {
                 let bank = owner.upgrade()?;
-                bank.read(cx).shared.keys.borrow().get(i).copied()
-            });
-            MeterBank::hover_from(&owner, &hover, key, e.position, cx);
+                bank.read(cx).shared.keys.borrow().get(index).copied()
+            };
+            if let Some(e) = event.downcast_ref::<gpui_kit::MouseDownEvent>() {
+                if e.button != MouseButton::Left || !bounds.contains(&e.position) {
+                    return;
+                }
+                let hit = bank_clip_hit(local(e.position), count, width, gap, length, orientation);
+                if let Some(key) = hit.and_then(|i| key_at(i, cx)) {
+                    MeterBank::route_reset(&owner, key, window, cx);
+                }
+            } else if let Some(e) = event.downcast_ref::<gpui_kit::MouseMoveEvent>() {
+                let index = bounds
+                    .contains(&e.position)
+                    .then(|| {
+                        bank_meter_hit(local(e.position), count, width, gap, length, orientation)
+                    })
+                    .flatten();
+                let key = index.and_then(|i| key_at(i, cx));
+                MeterBank::hover_from(&owner, &hover, key, e.position, cx);
+            }
         });
     }
 }

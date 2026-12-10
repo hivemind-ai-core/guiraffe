@@ -3,8 +3,18 @@
 Three blocks show any live value: pure signal models, a live layer and a live readout. A
 meter is a composition of them; so is a gain-reduction bar, a modulation ring or a scope's
 peak line. `MeterBank` is the ready-made composition (its channels are these signal models,
-its meters are painted by one `LiveLayer`, its hover tooltip is a `LiveReadout`); compose
-your own when you want another look.
+its hover tooltip is a `LiveReadout`); compose your own when you want another look.
+
+`MeterBank` paints its meters in its own view rather than in a `LiveLayer`, by measurement
+(`bench/tests/allocator.rs`). Both repaint alone, one view for N meters, without rendering
+the host. But a layer is a view nested in the bank's element (a decoration slot, its paint
+layer and a region): a fed bank of one cost 34 allocations a frame on a layer against 16
+as its own view, and many single meters are common (a meter per track header). A layer
+that comes out the same shape each frame is also patched into last frame, and gpui-fast's
+next idle draw then refuses a patch, so its cost alternates between frames. A bank that
+owns its view is the cheaper, steadier composition for meters; a `LiveLayer` is the block
+for a live paint on an element you do not own (a playhead over a list, a peak line over a
+plot).
 
 | Block | Where | What it does |
 |---|---|---|

@@ -124,6 +124,8 @@ pub struct LayerPainter {
     last: Option<Instant>,
     paints: Rc<Cell<usize>>,
     moving: Rc<Cell<bool>>,
+    /// The layer's own view: the one a moving layer wakes next frame.
+    view: Rc<Cell<Option<EntityId>>>,
 }
 
 impl Painter for LayerPainter {
@@ -145,8 +147,15 @@ impl Painter for LayerPainter {
         };
         let moving = (self.paint)(&frame, window, cx);
         self.moving.set(moving);
-        if moving && !cx.reduce_motion() {
-            window.request_animation_frame();
+        // Ask for the next frame for this layer's view alone. `request_animation_frame`
+        // would notify the view being drawn, which can be the host the layer is placed in
+        // (its paint view is painted inside the host's element): that would render the host
+        // on the next frame.
+        if moving
+            && !cx.reduce_motion()
+            && let Some(view) = self.view.get()
+        {
+            window.on_next_frame(move |_, cx| cx.notify(view));
         }
     }
 }
@@ -169,6 +178,7 @@ impl LiveLayer {
     ) -> Self {
         let paints = Rc::new(Cell::new(0));
         let moving = Rc::new(Cell::new(false));
+        let own = Rc::new(Cell::new(None));
         let view = PaintView::new(
             LayerPainter {
                 paint: Box::new(paint),
@@ -176,9 +186,11 @@ impl LiveLayer {
                 last: None,
                 paints: paints.clone(),
                 moving: moving.clone(),
+                view: own.clone(),
             },
             cx,
         );
+        own.set(Some(view.entity_id()));
         let watched = Watched::for_view(&view, cx);
         Self {
             view,
