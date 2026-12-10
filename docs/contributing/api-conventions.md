@@ -101,6 +101,9 @@ These rules make the most of it:
    **not** `entity.update(cx, |_, cx| cx.notify())`. On gpui-fast an `update` counts as a *write*, which invalidates every
    view that rendered that entity, including its ancestors. This was measured in `guiraffe-ui`: the root re-rendered on every patch until the fix.
    Use `update` only when you really mutate the entity.
+   The same goes for *reading* another entity in `render`: use `entity.read(cx)`, or `entity.query(cx, |state, cx| ..)`
+   when you also need that entity's `Context` (a child view whose content the parent builds, with the parent's listeners).
+   `query` records a read; `update` inside a render is a write to the parent and renders it on every frame the child draws (#286).
     Call `cx.notify()` only on the entity whose output changed, and only when it
    actually changed: compare before notifying, and skip it when an update is a no-op. Never notify inside `render`.
 3. **No fast-changing state in widely read globals.** Reading a global in `render` makes the view depend on it.

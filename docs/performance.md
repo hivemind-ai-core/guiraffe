@@ -215,6 +215,39 @@ and Mermaid, followed by the maximum dope-sheet frame time across four mixed rep
 cycles. It exits nonzero if either backend misses any budget. For a fresh checkout,
 follow the [build instructions](../bench/README.md#mounted-component-size-sweep).
 
+## A child view built from its parent
+
+A view that renders on its own, such as an arrangement's header column following a scroll, often
+builds its content through its parent: the rows hold the parent's listeners, so they need the
+parent's `Context`. Get it with `Entity::query` (or `WeakEntity::query`), never `update`:
+
+```rust
+impl Render for TrackHeaders {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let rows = self.parent.query(cx, |parent, cx| parent.header_rows(cx)).ok();
+        div().children(rows)
+    }
+}
+```
+
+`query` lends `&Parent` with `&mut Context<Parent>` and records a read of the parent: the header
+column renders again when the parent changes, and nothing that read the parent is disturbed. An
+`update` while the window draws is a write to the parent by another part of the tree, so every
+retained subtree that read the parent, the parent's own view included, is built again. Mount the
+child as `AnyView::from(child).cached(style)` as well, or notifying it renders its ancestors.
+Querying an entity that is being updated (from inside its own `update` or render) panics rather
+than aliasing it.
+
+`bench/tests/query_parent.rs` mounts this shape and scrolls 20 frames: with `query` the root
+renders 0 times; with `update` it renders on every other frame. Its allocation gate holds a
+queried scroll frame to no more allocations than one that reads the parent with `read`, and fewer
+than one that updates it.
+
+A limit that remains: the frame patch refuses a frame in which the header column's rows with
+listeners (hitboxes) move, or painted rows come into or go out of view, and draws the window in
+full, the root included, however the rows were built (`same_shape` in gpui-fast's
+`fast/patch.rs`). `query` removes the root render from every frame; these frames are the patch's.
+
 ## Allocations of a re-rendered view
 
 One cached view, notified and drawn again 400 times in a page of 40, on gpui-fast in the release

@@ -312,6 +312,11 @@ impl EntityMap {
         self.entities.get(entity_id).map(Box::as_ref)
     }
 
+    /// Whether `entity_id`, alive, is leased out to be updated.
+    pub(crate) fn is_leased(&self, entity_id: EntityId) -> bool {
+        !self.entities.contains_key(entity_id)
+    }
+
     #[inline(never)]
     fn lease_inner(&mut self, entity_id: EntityId) -> Option<Box<dyn Any>> {
         self.accessed_entities
@@ -600,6 +605,40 @@ impl<T: 'static> Entity<T> {
         update: impl FnOnce(&mut T, &mut Context<T>) -> R,
     ) -> R {
         cx.update_entity(self, update)
+    }
+
+    /// Borrows the entity's state, with its context, to build part of
+    /// another view from it while that view renders, without writing to it.
+    ///
+    /// A child view that builds its content through its parent (a header
+    /// column whose rows hold the parent's listeners) needs the parent's
+    /// [`Context`], which [`Entity::read`] does not give. Doing that with
+    /// [`Entity::update`] while the window draws counts as a write to the
+    /// parent by another part of the tree, so every retained subtree that
+    /// read the parent, the parent's own view among them, renders again on
+    /// every frame the child does. `query` records a read of the entity
+    /// instead: the calling view renders again when the entity changes, and
+    /// nothing that read the entity is disturbed.
+    ///
+    /// The state is shared, not mutable. Notifying the entity inside `query`
+    /// still counts as changing it, as it should.
+    ///
+    /// # Panics
+    ///
+    /// If the entity is being updated (from inside its own `update`, or its
+    /// own render), as borrowing it then would alias that update.
+    #[inline]
+    #[track_caller]
+    pub fn query<R>(&self, cx: &mut App, query: impl FnOnce(&T, &mut Context<T>) -> R) -> R {
+        if cx.entities.is_leased(self.entity_id()) {
+            panic!(
+                "cannot query {} while it is being updated: Entity::query borrows an entity \
+                 another part of the tree is not already updating (not from inside its own \
+                 update or render)",
+                std::any::type_name::<T>()
+            );
+        }
+        crate::fast::dependencies::query(self, cx, |state, cx| query(state, cx))
     }
 
     /// Updates the entity referenced by this handle with the given function.
@@ -929,6 +968,19 @@ impl<T: 'static> WeakEntity<T> {
             entity.update(app, |entity, cx| update(entity, window, cx))
         })
         .context("entity has no current window")
+    }
+
+    /// [`Entity::query`] if the referenced entity still exists. Returns an
+    /// error if the entity has been released.
+    #[inline]
+    #[track_caller]
+    pub fn query<R>(
+        &self,
+        cx: &mut App,
+        query: impl FnOnce(&T, &mut Context<T>) -> R,
+    ) -> Result<R> {
+        let entity = self.upgrade().context("entity released")?;
+        Ok(entity.query(cx, query))
     }
 
     /// Reads the entity referenced by this handle with the given function if
