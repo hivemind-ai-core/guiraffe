@@ -243,10 +243,13 @@ renders 0 times; with `update` it renders on every other frame. Its allocation g
 queried scroll frame to no more allocations than one that reads the parent with `read`, and fewer
 than one that updates it.
 
-A limit that remains: the frame patch refuses a frame in which the header column's rows with
-listeners (hitboxes) move, or painted rows come into or go out of view, and draws the window in
-full, the root included, however the rows were built (`same_shape` in gpui-fast's
-`fast/patch.rs`). `query` removes the root render from every frame; these frames are the patch's.
+Rows that move need no more than that (#287). The frame patch takes a rebuilt view whose hitboxes
+moved, as long as their ids and behaviour match and none of them gained or lost the pointer (the
+pointer's hit test, hover and cursor come out as they were; if one did, the frame is drawn in full).
+When its primitives no longer line up slot for slot with last frame's, as when painted rows scroll
+into or out of view, the patch puts the scene together again from last frame's paint operations with
+the view's new ones in place: the window's primitives are re-sorted, but nothing renders or lays out.
+With painted, labelled, clickable header rows, 20 scroll frames render the root 0 times (19 before).
 
 ## Allocations of a re-rendered view
 
