@@ -31,6 +31,7 @@ struct Scroll {
 struct Arrangement {
     scroll: Entity<Scroll>,
     headers: Option<Entity<Headers>>,
+    strip: Option<Entity<Strip>>,
     tracks: u32,
     /// The track whose header was clicked last, and how many clicks.
     selected: Option<u32>,
@@ -93,11 +94,28 @@ impl Render for Arrangement {
         div()
             .flex()
             .size_full()
+            // A view of its own drawn before the header column, and a
+            // painted sibling after it, around which a patch moves the
+            // scene's indices.
+            .children(self.strip.clone().map(|strip| {
+                AnyView::from(strip).cached(StyleRefinement::default().w(px(4.)).h(px(100.)))
+            }))
             .children(self.headers.clone().map(|headers| {
                 // A cached view: notifying it renders it alone.
                 AnyView::from(headers).cached(StyleRefinement::default().w(px(80.)).h(px(100.)))
             }))
-            .child(div().w(px(200.)).h(px(100.)))
+            .child(div().w(px(200.)).h(px(100.)).bg(rgb(0x101010)))
+    }
+}
+
+/// A painted strip drawn before the header column, as a view of its own.
+struct Strip {
+    color: u32,
+}
+
+impl Render for Strip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(4.)).h(px(100.)).bg(rgb(self.color))
     }
 }
 
@@ -155,6 +173,11 @@ fn app() -> HeadlessAppContext {
 }
 
 fn mount(app: &mut HeadlessAppContext, build: Build, clickable: bool) -> Mounted {
+    mount_with(app, build, clickable, true)
+}
+
+/// [`mount`], with or without the strip drawn before the header column.
+fn mount_with(app: &mut HeadlessAppContext, build: Build, clickable: bool, strip: bool) -> Mounted {
     let (root, headers, last_y) = (Rc::default(), Rc::default(), Rc::default());
     let scroll = app.update(|cx| cx.new(|_| Scroll { y: 0. }));
     let window = {
@@ -176,6 +199,7 @@ fn mount(app: &mut HeadlessAppContext, build: Build, clickable: bool) -> Mounted
                         last_y,
                     })),
                     tracks: 40,
+                    strip: strip.then(|| cx.new(|_| Strip { color: 0x404040 })),
                     selected: None,
                     clickable,
                     clicks: 0,
@@ -210,6 +234,35 @@ impl Mounted {
         })
         .expect("live window");
         app.run_until_parked();
+    }
+
+    /// Scrolls to `y` and draws the frame.
+    fn set_scroll(&mut self, app: &mut HeadlessAppContext, y: f32) {
+        let scroll = self.scroll.clone();
+        app.update_window(self.window.into(), |_, _, cx| {
+            scroll.update(cx, |scroll, cx| {
+                scroll.y = y;
+                cx.notify();
+            })
+        })
+        .expect("live window");
+        app.run_until_parked();
+    }
+
+    /// The rendered frame as text.
+    fn fingerprint(&self, app: &mut HeadlessAppContext) -> String {
+        app.update_window(self.window.into(), |_, window, _| {
+            window.frame_fingerprint()
+        })
+        .expect("live window")
+    }
+
+    /// The frame drawn again in full, as text.
+    fn redrawn_in_full(&self, app: &mut HeadlessAppContext) -> String {
+        app.update_window(self.window.into(), |_, window, _| window.refresh())
+            .expect("live window");
+        app.run_until_parked();
+        self.fingerprint(app)
     }
 
     /// Scrolls `frames` times; how many times the root and the header
@@ -449,6 +502,86 @@ fn a_click_after_rows_scrolled_under_a_resting_pointer_lands_on_the_row_under_it
     // Scrolled by 91: track 7.
     mounted.click_at(&mut app, 55.);
     assert_eq!(mounted.selection(&mut app), (Some(7), 3));
+    mounted.close(&mut app);
+}
+
+/// Scrolls every row of the header column out (it then draws nothing) and
+/// back in, which is patched with the scene put together again; returns the
+/// patched frame and the frame drawn again in full.
+fn scroll_rows_back_in(app: &mut HeadlessAppContext, mounted: &mut Mounted) -> (String, String) {
+    mounted.set_scroll(app, 2000.);
+    mounted.set_scroll(app, 2000.5);
+    let before = mounted.patch_stats(app);
+    let root = mounted.root.get();
+    mounted.set_scroll(app, 30.);
+    assert_eq!(mounted.patch_stats(app).patched, before.patched + 1);
+    assert_eq!(
+        mounted.root.get(),
+        root,
+        "scrolling rows in rendered the root"
+    );
+    (mounted.fingerprint(app), mounted.redrawn_in_full(app))
+}
+
+/// A header column that drew nothing begins where the view drawn before it
+/// ends: rows scrolled back in leave that view's primitives where they were.
+/// The patched frame is a full redraw's, and so is a later patch of the view
+/// before it, which finds its primitives by its own range.
+#[test]
+fn rows_scrolled_into_an_empty_column_leave_the_view_before_it_alone() {
+    let mut app = app();
+    let mut mounted = mount_with(&mut app, Build::Query, true, true);
+    mounted.move_pointer(&mut app, 250., 90.);
+    let (patched, full) = scroll_rows_back_in(&mut app, &mut mounted);
+    assert_eq!(patched, full);
+
+    // Again, then the view before the column changes on its own.
+    mounted.set_scroll(&mut app, 2000.);
+    mounted.set_scroll(&mut app, 2000.5);
+    mounted.set_scroll(&mut app, 30.);
+    let strip = app
+        .update_window(mounted.window.into(), |root, _, cx| {
+            let root = root.downcast::<Arrangement>().expect("root");
+            root.read(cx).strip.clone()
+        })
+        .expect("live window")
+        .expect("strip");
+    let before = mounted.patch_stats(&mut app);
+    app.update_window(mounted.window.into(), |_, _, cx| {
+        strip.update(cx, |strip, cx| {
+            strip.color = 0x808080;
+            cx.notify();
+        })
+    })
+    .expect("live window");
+    app.run_until_parked();
+    assert_eq!(mounted.patch_stats(&mut app).patched, before.patched + 1);
+    let patched = mounted.fingerprint(&mut app);
+    assert_eq!(patched, mounted.redrawn_in_full(&mut app));
+    mounted.close(&mut app);
+}
+
+/// A header column that drew nothing, first in its parent, begins where the
+/// parent begins: rows scrolled back in leave the parent's start alone. The
+/// patched frame is a full redraw's, and so is a later frame drawn through
+/// the splice, which reuses the parent's paint around the column.
+#[test]
+fn rows_scrolled_into_an_empty_column_leave_its_parents_start_alone() {
+    let mut app = app();
+    let mut mounted = mount_with(&mut app, Build::Query, true, false);
+    mounted.move_pointer(&mut app, 250., 90.);
+    let (patched, full) = scroll_rows_back_in(&mut app, &mut mounted);
+    assert_eq!(patched, full);
+
+    mounted.set_scroll(&mut app, 2000.);
+    mounted.set_scroll(&mut app, 2000.5);
+    mounted.set_scroll(&mut app, 30.);
+    // The pointer moved, which a patch does not take: drawn through the
+    // splice.
+    mounted.move_pointer(&mut app, 260., 95.);
+    mounted.set_scroll(&mut app, 31.);
+    let spliced = mounted.fingerprint(&mut app);
+    assert_eq!(spliced, mounted.redrawn_in_full(&mut app));
     mounted.close(&mut app);
 }
 

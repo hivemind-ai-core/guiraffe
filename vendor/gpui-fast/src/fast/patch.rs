@@ -910,25 +910,22 @@ fn commit(
     window.text_system().finish_patched_frame(&line_slots);
 
     // The records after the view, and those around it, see its paint
-    // operations take up `new_len` where they took `old_len`.
+    // operations take up `new_len` where they took `old_len`. Which records
+    // move is told by where they stand in record order, not by their scene
+    // indices: a view that drew nothing (`old_len == 0`) begins where a
+    // record before it ends and where one around it begins, and those stay.
     if new_len != old_len {
-        let old_end = scene_start + old_len;
-        let shift = |index: &mut usize| {
-            if *index >= old_end {
-                *index = *index + new_len - old_len;
-            }
-        };
-        let gap_records = first..first + old.nested + 1;
-        for (at, record) in window
-            .rendered_frame
-            .retained
-            .records
-            .iter_mut()
-            .enumerate()
-        {
-            if gap_records.contains(&at) {
-                continue;
-            }
+        let ancestors: SmallVec<[usize; 8]> =
+            window.retained_state.patch.index.ancestors(gap).collect();
+        let after = first + old.nested + 1;
+        let shift = |index: &mut usize| *index = *index + new_len - old_len;
+        let records = &mut window.rendered_frame.retained.records;
+        // The records around it end after its new primitives.
+        for &ancestor in &ancestors {
+            shift(&mut records[ancestor].paint_range.end.scene_index);
+        }
+        // Those after it begin and end after them.
+        for record in records.iter_mut().skip(after) {
             shift(&mut record.paint_range.start.scene_index);
             shift(&mut record.paint_range.end.scene_index);
         }
