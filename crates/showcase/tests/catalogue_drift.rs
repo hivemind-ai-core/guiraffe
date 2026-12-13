@@ -112,6 +112,26 @@ fn kind(surface: &str) -> Option<&'static str> {
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
     (
+        "timeline::PlotHandlesState::set_context_menu",
+        "Native menu builder for a Rust host's plot handles.",
+    ),
+    (
+        "timeline::PlotHandlesState::set_min_hit_diameter",
+        "Pointer geometry for host-owned handles. Documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::PlotHandlesState::set_snap",
+        "Drag policy for host-owned handles. Documents have no plot-editing surface.",
+    ),
+    (
+        "timeline::TracksView::cached_view",
+        "Rust mount helper for a fixed-size cached GPUI view.",
+    ),
+    (
+        "tree::TreeView::set_native_row_drag",
+        "The Rust host supplies typed payloads and a destination renderer.",
+    ),
+    (
         "components::CanvasState::event PressCancel",
         "Canvas control for Rust hosts: pointer gestures and virtual items come from host code, not documents.",
     ),
@@ -3711,6 +3731,7 @@ fn covered(surface: &str) -> bool {
         return true;
     }
     if let Some((kind, prop)) = match surface {
+        "tree::TreeView::set_highlight_query" => Some(("tree-list", "highlight-query")),
         "overlays::OverlayHost::close" | "overlays::OverlayHost::open" => Some(("modal", "open")),
         "overlays::OverlayHost::confirm" => Some(("modal", "ok-label")),
         "overlays::OverlayHost::open_context" => Some(("modal", "context")),

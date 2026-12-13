@@ -51,6 +51,7 @@ struct BarDocument {
     key: ElementId,
     bars: Bars,
     editable: bool,
+    value_labels: bool,
     focusable: Option<bool>,
     handler: Option<EventHandler>,
 }
@@ -74,6 +75,7 @@ impl BarDocument {
             },
             editable: node.prop(5).as_bool().unwrap_or(true),
             focusable: node.prop(6).as_bool(),
+            value_labels: node.prop(7).as_bool().unwrap_or(true),
             handler: node.handler(0),
         }
     }
@@ -148,6 +150,7 @@ impl RenderOnce for BarDocument {
                         view.set_model(model, cx);
                     }
                 }
+                view.set_value_labels(self.value_labels, cx);
                 if view.editable != self.editable {
                     view.set_editable(self.editable, cx);
                 }

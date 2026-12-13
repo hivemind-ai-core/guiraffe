@@ -187,6 +187,7 @@ pub static BAR_CURVE: WidgetSpec = WidgetSpec {
         prop("bipolar", "boolean", "false"),
         prop("editable", "boolean", "true"),
         prop("focusable", "boolean", "null"),
+        prop("value-labels", "boolean", "true"),
     ],
     accepts_children: false,
     events: &[EventSpec {

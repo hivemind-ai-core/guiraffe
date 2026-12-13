@@ -342,7 +342,17 @@ fn find_gap(window: &mut Window, cx: &App) -> Option<usize> {
     // through the trigger's ancestors. Only admit a view within that content.
     if !window.rendered_frame.deferred_draws.is_empty() {
         let view = view_entity(&records[gap].id)?;
-        let range = &records[gap].prepaint_range;
+        let record = &records[gap];
+        let range = &record.prepaint_range;
+        // A live paint leaf owns no nested cached controls. Speculatively
+        // rebuilding a container can take listeners out of the retained
+        // frame when a child is reused, even if the patch is later refused.
+        if record.nested != 0
+            || record.paint_range.start.mouse_listeners_index
+                != record.paint_range.end.mouse_listeners_index
+        {
+            return None;
+        }
         if !window.rendered_frame.deferred_draws.iter().any(|draw| {
             draw.prepaint_range.start.dispatch_tree_index <= range.start.dispatch_tree_index
                 && range.end.dispatch_tree_index <= draw.prepaint_range.end.dispatch_tree_index
@@ -491,7 +501,7 @@ impl OldGap {
             && paint.start.fast == paint.end.fast
             && frame.scene.paint_operations[paint.start.scene_index..paint.end.scene_index]
                 .iter()
-                .all(patchable);
+                .all(|op| patchable(op, !frame.deferred_draws.is_empty()));
         if !can {
             return None;
         }
@@ -512,9 +522,11 @@ impl OldGap {
 
 /// Operations a scene rebuild can replay. Paths get a fresh id from
 /// Scene::insert_primitive and cannot be written into a slot directly.
-fn patchable(operation: &PaintOperation) -> bool {
+fn patchable(operation: &PaintOperation, deferred: bool) -> bool {
     match operation {
-        PaintOperation::Primitive(primitive) => !matches!(primitive, Primitive::Surface(_)),
+        // Preserve the splice path for ordinary path-heavy canvases.
+        PaintOperation::Primitive(Primitive::Path(_)) => deferred,
+        PaintOperation::Primitive(primitive) => patchable_primitive(primitive),
         // A layer drawn at the bounds it had keeps its draw order, which the
         // primitives in it share.
         PaintOperation::StartLayer(_) | PaintOperation::EndLayer => true,

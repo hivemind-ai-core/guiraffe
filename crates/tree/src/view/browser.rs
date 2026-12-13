@@ -19,9 +19,10 @@ use crate::NodeId;
 pub type RowFilter = Rc<dyn Fn(NodeId) -> bool>;
 
 pub(super) type Row = gpui_kit::base::ObservedElement<Stateful<Div>>;
+type PressPosition = Rc<dyn Fn(&App) -> Option<Point<Pixels>>>;
 #[derive(Clone)]
 pub(super) struct NativeRow {
-    pub press: Rc<dyn Fn(&App) -> Option<Point<Pixels>>>,
+    pub press: PressPosition,
     pub render: Rc<dyn Fn(&mut App) -> gpui_kit::AnyElement>,
 }
 

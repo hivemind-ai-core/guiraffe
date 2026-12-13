@@ -262,6 +262,7 @@ struct DocumentTree<const P: bool> {
     editing: EditOptions,
     expanded: Option<BTreeSet<NodeId>>,
     focusable: bool,
+    highlight_query: Option<String>,
     inspector: InspectorOptions,
     handlers: [Option<EventHandler>; 6],
 }
@@ -273,6 +274,7 @@ impl<const P: bool> DocumentTree<P> {
             key: node.state_id(),
             rows: node.prop(0).clone(),
             focusable: flag(1),
+            highlight_query: node.prop(9).as_str().map(str::to_owned),
             row_style: RowStyle {
                 density: match node.prop(2).as_str() {
                     Some("compact") => RowDensity::Compact,
@@ -630,6 +632,12 @@ impl<const P: bool> RenderOnce for DocumentTree<P> {
                             .nodes
                             .iter()
                             .filter_map(|(id, row)| row.height.map(|height| (*id, height))),
+                        cx,
+                    );
+                }
+                if !P {
+                    tree.set_highlight_query(
+                        self.highlight_query.as_deref().unwrap_or_default(),
                         cx,
                     );
                 }
