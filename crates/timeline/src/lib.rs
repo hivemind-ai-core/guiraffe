@@ -146,7 +146,7 @@ pub mod plot;
 pub mod plot_handles;
 pub use plot::{
     BackgroundBands, FrequencyGrid, GridMarks, Gridlines, Layer, LiveFrame, LiveHandle, LiveLayer,
-    LivePlacement, Markers, Playhead, PlotSurface, Ruler, SelectionBox, Zebra,
+    LivePlacement, Markers, Playhead, PlotSurface, Ruler, SelectionBox, VRule, Zebra,
 };
 pub use plot_handles::{PlotHandle, PlotHandleEvent, PlotHandlesState};
 

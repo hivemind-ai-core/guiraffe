@@ -184,7 +184,10 @@ impl<T: 'static> DragSource<T> {
         })
     }
 
-    fn attach_with<E: StatefulInteractiveElement + Styled>(
+    /// Attach a custom preview that needs the shared payload and GPUI's
+    /// cursor offset at drag initiation. GPUI already subtracts that offset
+    /// from the pointer when positioning the preview.
+    pub fn attach_with<E: StatefulInteractiveElement + Styled>(
         self,
         element: E,
         preview: impl Fn(&Rc<T>, Point<Pixels>, &mut Window, &mut App) -> AnyView + 'static,

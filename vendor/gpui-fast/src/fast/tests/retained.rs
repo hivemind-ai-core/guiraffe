@@ -2965,6 +2965,7 @@ fn a_cached_view_is_built_again_unless_only_cached_views_in_it_changed() {
 }
 
 struct CountedDeferredHost {
+    cached: bool,
     flow: Entity<Tinted>,
     overlay: Entity<Tinted>,
     renders: Rc<Cell<usize>>,
@@ -2979,7 +2980,14 @@ impl Render for CountedDeferredHost {
             .child(crate::deferred(
                 crate::anchored()
                     .position(crate::point(px(10.), px(10.)))
-                    .child(div().w(px(200.)).h(px(40.)).child(self.overlay.clone())),
+                    .child(div().w(px(200.)).h(px(40.)).child(if self.cached {
+                        self.overlay
+                            .clone()
+                            .cached(StyleRefinement::default().w(px(50.)).h(px(20.)))
+                            .into_any_element()
+                    } else {
+                        self.overlay.clone().into_any_element()
+                    })),
             ))
     }
 }
@@ -2989,6 +2997,15 @@ impl Render for CountedDeferredHost {
 /// copied, and the frame matches a full render (#214).
 #[test]
 fn a_notified_view_beside_an_unchanged_deferred_draw_does_not_rebuild_its_host() {
+    check_deferred_repaint(false);
+}
+
+#[test]
+fn a_cached_view_inside_a_deferred_draw_repaints_alone() {
+    check_deferred_repaint(true);
+}
+
+fn check_deferred_repaint(cached: bool) {
     let mut cx = TestAppContext::single();
     let renders = Rc::new(Cell::new(0));
     let flow_builds = Rc::new(Cell::new(0));
@@ -3007,6 +3024,7 @@ fn a_notified_view_beside_an_unchanged_deferred_draw_does_not_rebuild_its_host()
         let (flow, overlay, renders) = (flow.clone(), overlay.clone(), renders.clone());
         move |cx| {
             cx.new(|_| CountedDeferredHost {
+                cached,
                 flow,
                 overlay,
                 renders,
@@ -3019,15 +3037,15 @@ fn a_notified_view_beside_an_unchanged_deferred_draw_does_not_rebuild_its_host()
     for tint in [1, 2, 3, 4] {
         let before = (renders.get(), flow_builds.get(), overlay_builds.get());
         cx.update(|cx| {
-            flow.update(cx, |view, cx| {
+            (if cached { &overlay } else { &flow }).update(cx, |view, cx| {
                 view.tint = tint;
                 cx.notify();
             })
         });
         let changed = describe_shell(&mut cx, window);
-        assert_eq!(flow_builds.get(), before.1 + 1, "the notified view rebuilt");
+        assert_eq!(flow_builds.get(), before.1 + usize::from(!cached));
         assert_eq!(renders.get(), before.0, "the host was not rendered again");
-        assert_eq!(overlay_builds.get(), before.2, "the overlay was copied");
+        assert_eq!(overlay_builds.get(), before.2 + usize::from(cached));
         cx.update_window(window.into(), |_, window, _| {
             window.set_view_retention(false)
         })

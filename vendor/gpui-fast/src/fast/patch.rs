@@ -261,7 +261,6 @@ fn eligible(window: &mut Window, cx: &App, last: LastFrame) -> bool {
         && !window.fast_layers.scrolls.any_scrolled()
         && window.retained_state.dirty_subtrees.is_empty()
         && window.retained_state.prebuilt.is_empty()
-        && frame.deferred_draws.is_empty()
         && frame.scene.layers.frames.is_empty()
         && crate::fast::composition::no_surfaces(window, frame, false)
         && frame.focus == window.focus
@@ -339,6 +338,24 @@ fn find_gap(window: &mut Window, cx: &App) -> Option<usize> {
         .filter_map(|ancestor| view_entity(&records[ancestor].id))
         .collect();
     around.extend(view_entity(&records[gap].id));
+    // Deferred content has its own record range, but is still dispatched
+    // through the trigger's ancestors. Only admit a view within that content.
+    if !window.rendered_frame.deferred_draws.is_empty() {
+        let view = view_entity(&records[gap].id)?;
+        let range = &records[gap].prepaint_range;
+        if !window.rendered_frame.deferred_draws.iter().any(|draw| {
+            draw.prepaint_range.start.dispatch_tree_index <= range.start.dispatch_tree_index
+                && range.end.dispatch_tree_index <= draw.prepaint_range.end.dispatch_tree_index
+                && drawn_views.get(&view).is_some_and(|node| {
+                    (draw.prepaint_range.start.dispatch_tree_index
+                        ..draw.prepaint_range.end.dispatch_tree_index)
+                        .contains(&node.0)
+                })
+        }) {
+            return None;
+        }
+        around.extend(window.rendered_frame.dispatch_tree.view_path_reversed(view));
+    }
     // Every dirty view is the gap, one around it, or not a view drawn here.
     window
         .dirty_views
@@ -382,7 +399,11 @@ fn patch_gap(window: &mut Window, gap: usize, cx: &mut App) -> bool {
     } else {
         Shape::Other
     };
-    let patched = shape != Shape::Other;
+    // Changing scene length would also require relocating deferred paint ranges.
+    let patched = shape != Shape::Other
+        && (window.rendered_frame.deferred_draws.is_empty()
+            || window.next_frame.scene.paint_operations.len()
+                == old.paint.end.scene_index - old.paint.start.scene_index);
     if patched {
         commit(window, gap, &old, shape, entity_updates, cx);
     }
@@ -489,11 +510,11 @@ impl OldGap {
     }
 }
 
-/// Whether a paint operation can be patched where it lies: a primitive, but
-/// not a path, whose id is its place, nor a surface; or a layer.
+/// Operations a scene rebuild can replay. Paths get a fresh id from
+/// Scene::insert_primitive and cannot be written into a slot directly.
 fn patchable(operation: &PaintOperation) -> bool {
     match operation {
-        PaintOperation::Primitive(primitive) => patchable_primitive(primitive),
+        PaintOperation::Primitive(primitive) => !matches!(primitive, Primitive::Surface(_)),
         // A layer drawn at the bounds it had keeps its draw order, which the
         // primitives in it share.
         PaintOperation::StartLayer(_) | PaintOperation::EndLayer => true,
@@ -502,7 +523,7 @@ fn patchable(operation: &PaintOperation) -> bool {
     }
 }
 
-/// See [`patchable`].
+/// Only primitives whose identity is independent of their scene slot.
 fn patchable_primitive(primitive: &Primitive) -> bool {
     !matches!(primitive, Primitive::Path(_) | Primitive::Surface(_))
 }

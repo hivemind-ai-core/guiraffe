@@ -78,6 +78,7 @@ pub struct BarCurveView {
     body: Rc<Cell<Bounds<Pixels>>>,
     columns: Rc<RefCell<BarColumns>>,
     drag: Option<(f64, f64)>,
+    value_labels: bool,
     editable: bool,
     focus: FocusHandle,
     focusable: Option<bool>,
@@ -104,6 +105,7 @@ impl BarCurveView {
             body: Rc::default(),
             columns: Rc::default(),
             drag: None,
+            value_labels: true,
             editable: true,
             focus: cx.focus_handle(),
             focusable: None,
@@ -127,6 +129,15 @@ impl BarCurveView {
         self.focusable = on;
         cx.notify();
     }
+    /// Hide the overlaid scale when the host supplies its own accessible
+    /// readout. All columns retain their full interactive width.
+    pub fn set_value_labels(&mut self, visible: bool, cx: &mut Context<Self>) {
+        if self.value_labels != visible {
+            self.value_labels = visible;
+            cx.notify();
+        }
+    }
+
     pub fn set_editable(&mut self, on: bool, cx: &mut Context<Self>) {
         self.editable = on;
         self.drag = None;
@@ -374,7 +385,7 @@ impl Render for BarCurveView {
                 .absolute()
                 .size_full(),
             )
-            .child(self.surface.value_labels(theme));
+            .children(self.value_labels.then(|| self.surface.value_labels(theme)));
         guiraffe_core::focus_ring(div().size_full().child(root), ring_on, px(0.), ring)
     }
 }

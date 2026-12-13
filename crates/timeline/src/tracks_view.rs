@@ -558,6 +558,10 @@ pub struct TracksView {
     store: Store<TracksModel>,
     model: Selected<TracksModel>,
     layout: Extents,
+    // Cheap Arc identity for the common drag-only frame. A changed allocation
+    // may still represent only a clip edit, so compare geometry before rebuilding.
+    layout_model: TracksModel,
+    layout_resize: Option<(usize, f32)>,
     length: f64,
     surface: crate::PlotSurface,
     lock_style: crate::LockStyle,
@@ -772,6 +776,8 @@ impl TracksView {
                 store,
                 model,
                 layout,
+                layout_model: state,
+                layout_resize: None,
                 length,
                 lock_style: crate::LockStyle::Badge,
                 global_lock_style: crate::LockStyle::None,
@@ -878,6 +884,13 @@ impl TracksView {
 
     pub fn track_height(&self, track: usize, cx: &App) -> f32 {
         self.model(cx).row(track).map_or(0.0, |r| r.height)
+    }
+
+    /// Mount in a fixed-size parent so transfer previews can repaint independently
+    /// of the host. Keep host reads of transient drag state outside its render.
+    pub fn cached_view(view: &Entity<Self>) -> impl IntoElement + use<> {
+        view.clone()
+            .cached(gpui_kit::StyleRefinement::default().size_full())
     }
 
     /// Row tops and heights as of the last render.
@@ -3155,16 +3168,25 @@ impl Render for TracksView {
             }
             _ => None,
         };
-        self.layout.rebuild(
-            model
+        if resizing != self.layout_resize || !model.same_rows(&self.layout_model) {
+            let heights = model
                 .rows()
                 .iter()
                 .enumerate()
                 .map(|(i, r)| match resizing {
                     Some((track, h)) if track == i => h,
                     _ => r.height,
-                }),
-        );
+                });
+            if self.layout.len() != heights.len()
+                || heights.clone().enumerate().any(|(i, h)| {
+                    self.layout.size(i) != h || self.layout_model.rows()[i].id != model.rows()[i].id
+                })
+            {
+                self.layout.rebuild(heights);
+            }
+            self.layout_model = model.clone();
+            self.layout_resize = resizing;
+        }
         self.scroll_y = self.clamp_scroll(self.scroll_y);
         let scroll = self.scroll_y;
         let body_h = self.body_height();

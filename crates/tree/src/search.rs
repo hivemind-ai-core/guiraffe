@@ -27,6 +27,20 @@ pub(crate) fn match_range(label: &str, needle: &str) -> Option<std::ops::Range<u
     })
 }
 
+/// Non-overlapping byte ranges in the original UTF-8 label.
+pub(crate) fn matches_in<'a>(
+    label: &'a str,
+    needle: &'a str,
+) -> impl Iterator<Item = std::ops::Range<usize>> + 'a {
+    let mut offset = 0;
+    std::iter::from_fn(move || {
+        let found = match_range(&label[offset..], needle)?;
+        let range = offset + found.start..offset + found.end;
+        offset = range.end;
+        Some(range)
+    })
+}
+
 /// One level of the depth-first walk: the branch being iterated (`None` for the roots), the
 /// next child index, and whether this branch is already queued for reveal.
 struct Frame {
@@ -161,6 +175,15 @@ impl SearchScan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn multiple_matches_keep_original_byte_offsets() {
+        assert_eq!(
+            super::matches_in("Été été", "été").collect::<Vec<_>>(),
+            [0..5, 6..11]
+        );
+        assert_eq!(super::matches_in("abc", "").next(), None);
+    }
 
     #[test]
     fn match_range_is_case_insensitive_and_on_char_boundaries() {

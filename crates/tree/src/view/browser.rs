@@ -4,8 +4,8 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    App, Context, Div, IntoElement, ParentElement, Pixels, Point, SharedString, Stateful, Styled,
-    div, px,
+    App, AppContext, Context, Div, IntoElement, ParentElement, Pixels, Point, SharedString,
+    Stateful, Styled, div, px,
 };
 use guiraffe_core::{GuiraffeTheme, protocol::Source};
 use guiraffe_dnd::{DragSource, GhostStatus, GhostStyle};
@@ -18,11 +18,49 @@ use crate::NodeId;
 /// stay listed as its path. It runs in bounded steps on the UI thread, so keep it cheap.
 pub type RowFilter = Rc<dyn Fn(NodeId) -> bool>;
 
-type Row = gpui_kit::base::ObservedElement<Stateful<Div>>;
-type AttachDrag = dyn Fn(Row, NodeId, SharedString, &App) -> Row;
+pub(super) type Row = gpui_kit::base::ObservedElement<Stateful<Div>>;
+#[derive(Clone)]
+pub(super) struct NativeRow {
+    pub press: Rc<dyn Fn(&App) -> Option<Point<Pixels>>>,
+    pub render: Rc<dyn Fn(&mut App) -> gpui_kit::AnyElement>,
+}
+
+struct Lift<T> {
+    payload: Rc<T>,
+    source: NativeRow,
+    destination: Destination<T>,
+    correction: Point<Pixels>,
+    offset: Point<Pixels>,
+}
+
+impl<T: 'static> gpui_kit::Render for Lift<T> {
+    fn render(
+        &mut self,
+        window: &mut gpui_kit::Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        if let Some(target) = (self.destination)(&self.payload, window, cx) {
+            return div()
+                .relative()
+                .left(self.offset.x)
+                .top(self.offset.y)
+                .child(target);
+        }
+        div()
+            .relative()
+            .left(self.correction.x)
+            .top(self.correction.y)
+            .shadow_lg()
+            .child((self.source.render)(cx))
+    }
+}
+type AttachDrag = dyn Fn(Row, NodeId, SharedString, Option<NativeRow>, &App) -> Row;
+type Destination<T> =
+    Rc<dyn Fn(&T, &mut gpui_kit::Window, &mut App) -> Option<gpui_kit::AnyElement>>;
 
 /// The erased row drag: attaches a `DragSource<T>` to a row element.
 pub(super) struct RowDrag {
+    pub(super) native: bool,
     pub(super) attach: Rc<AttachDrag>,
     status: GhostStatus,
 }
@@ -38,7 +76,7 @@ impl<const P: bool> TreeView<P> {
         mut self,
         payload: impl Fn(NodeId, &App) -> Option<T> + 'static,
     ) -> Self {
-        self.row_drag = Some(row_drag(payload));
+        self.row_drag = Some(row_drag(payload, None));
         self
     }
 
@@ -48,8 +86,31 @@ impl<const P: bool> TreeView<P> {
         payload: impl Fn(NodeId, &App) -> Option<T> + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.row_drag = Some(row_drag(payload));
+        self.row_drag = Some(row_drag(payload, None));
         cx.notify();
+    }
+
+    /// Drag the measured native row, keeping the pickup offset. Return a
+    /// replacement while over a compatible target and None to show the row.
+    pub fn set_native_row_drag<T: 'static>(
+        &mut self,
+        payload: impl Fn(NodeId, &App) -> Option<T> + 'static,
+        destination: impl Fn(&T, &mut gpui_kit::Window, &mut App) -> Option<gpui_kit::AnyElement>
+        + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.row_drag = Some(row_drag(payload, Some(Rc::new(destination))));
+        cx.notify();
+    }
+
+    /// Highlight a case-insensitive match independently of the filter predicate.
+    /// Empty text clears the override and restores built-in search highlighting.
+    pub fn set_highlight_query(&mut self, query: &str, cx: &mut Context<Self>) {
+        let next = (!query.is_empty()).then(|| query.to_lowercase());
+        if self.highlight_query != next {
+            self.highlight_query = next;
+            cx.notify();
+        }
     }
 
     /// Stop rows starting typed drags.
@@ -124,14 +185,39 @@ impl<const P: bool> TreeView<P> {
     }
 }
 
-fn row_drag<T: 'static>(payload: impl Fn(NodeId, &App) -> Option<T> + 'static) -> RowDrag {
+fn row_drag<T: 'static>(
+    payload: impl Fn(NodeId, &App) -> Option<T> + 'static,
+    destination: Option<Destination<T>>,
+) -> RowDrag {
     let status = GhostStatus::new();
     let ghost_status = status.clone();
     RowDrag {
-        attach: Rc::new(move |element, id, label, cx| {
+        native: destination.is_some(),
+        attach: Rc::new(move |element, id, label, native, cx| {
+            let destination = destination.clone();
             let Some(value) = payload(id, cx) else {
                 return element;
             };
+            if let (Some(source), Some(destination)) = (native, destination) {
+                return DragSource::new(value).attach_with(
+                    element,
+                    move |payload, offset, window, cx| {
+                        // GPUI measures its cursor offset at threshold crossing. Account
+                        // for motion since the original press, once, at drag start.
+                        let correction = (source.press)(cx)
+                            .map(|p| window.mouse_position() - p)
+                            .unwrap_or_default();
+                        cx.new(|_| Lift {
+                            payload: payload.clone(),
+                            source: source.clone(),
+                            destination: destination.clone(),
+                            correction,
+                            offset,
+                        })
+                        .into()
+                    },
+                );
+            }
             DragSource::new(value).attach_ghost(
                 element,
                 ghost_status.clone(),
@@ -191,6 +277,9 @@ mod tests {
         }
     }
     impl TreeData for Library {
+        fn icon(&self, id: NodeId) -> Option<&str> {
+            (id == 1).then_some("♪")
+        }
         fn trailing_element(&self, id: NodeId) -> Option<gpui_kit::AnyElement> {
             (id == 1).then(|| {
                 div()
@@ -204,6 +293,7 @@ mod tests {
 
     /// The tree beside a drop target that records dropped node IDs.
     struct Panel {
+        hover: guiraffe_dnd::DropHover,
         tree: Entity<TreeList>,
         dropped: Rc<RefCell<Vec<NodeId>>>,
     }
@@ -214,10 +304,12 @@ mod tests {
                 .flex()
                 .size_full()
                 .child(div().w(px(300.)).child(self.tree.clone()))
-                .child(DropTarget::attach::<NodeId, _>(
+                .child(DropTarget::attach_with_move::<NodeId, _>(
                     div().id("arrange").test_support().w(px(200.)).h(px(200.)),
+                    &self.hover,
                     |_, _, _| true,
                     |style, _, _| style,
+                    |_, _| {},
                     move |id, _, _, _| dropped.borrow_mut().push(*id),
                 ))
         }
@@ -255,6 +347,7 @@ mod tests {
             })
             .detach();
             let panel = cx.new(|_| Panel {
+                hover: guiraffe_dnd::DropHover::new(),
                 tree: view.clone(),
                 dropped: dropped.clone(),
             });
@@ -266,6 +359,54 @@ mod tests {
 
     fn row(window: &mut VisualTestContext, id: NodeId) -> Point<Pixels> {
         window.update(|window, _| window.find(("tree-row", id as usize)).bounds().center())
+    }
+
+    #[gpui_kit::test]
+    fn filtered_native_row_lifts_and_returns_after_leaving_target(cx: &mut TestAppContext) {
+        let (view, _, dropped, window) = open(cx, |tree| tree.focusable(true));
+        let target = window.update(|w, _| w.find("arrange").bounds());
+        view.update(window, |tree, cx| {
+            tree.set_filter(Some(Rc::new(|id| id == 1)), true, cx);
+            tree.set_highlight_query("KICK", cx);
+            tree.set_native_row_drag(
+                |id, _| (id == 1).then_some(id),
+                move |_, w, _| {
+                    target.contains(&w.mouse_position()).then(|| {
+                        div()
+                            .id("destination")
+                            .test_support()
+                            .size(px(30.))
+                            .into_any_element()
+                    })
+                },
+                cx,
+            );
+        });
+        settle(window);
+        let source = window.update(|w, _| w.find(("tree-row", 1usize)).bounds());
+        let grab = point(px(43.), px(10.));
+        let from = source.origin + grab;
+        let outside = from + point(px(30.), px(12.));
+        let left = MouseButton::Left;
+        window.simulate_mouse_down(from, left, Modifiers::default());
+        for pos in [outside, target.center(), outside] {
+            window.simulate_mouse_move(pos, Some(left), Modifiers::default());
+            settle(window);
+            window.update(|w, _| {
+                if pos == outside {
+                    let lifted = w.find("tree-lift").bounds();
+                    assert_eq!(lifted.size, source.size);
+                    assert_eq!(lifted.origin, pos - grab);
+                } else {
+                    assert!(w.try_find("destination").is_some());
+                    assert!(w.try_find("tree-lift").is_none());
+                }
+            });
+        }
+        window.simulate_mouse_move(target.center(), Some(left), Modifiers::default());
+        window.simulate_mouse_up(target.center(), left, Modifiers::default());
+        settle(window);
+        assert_eq!(*dropped.borrow(), [1]);
     }
 
     #[gpui_kit::test]

@@ -52,10 +52,11 @@ fn model(rows: usize) -> TracksModel {
     )
 }
 
-struct Root(Entity<TracksView>);
+struct Root(Entity<TracksView>, Rc<std::cell::Cell<usize>>);
 impl Render for Root {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(self.0.clone())
+        self.1.set(self.1.get() + 1);
+        div().size_full().child(TracksView::cached_view(&self.0))
     }
 }
 
@@ -98,6 +99,7 @@ impl Interceptor for Recorder {
 }
 
 struct Mounted<'a> {
+    renders: Rc<std::cell::Cell<usize>>,
     view: Entity<TracksView>,
     store: Store<TracksModel>,
     id: Option<ControlId>,
@@ -155,6 +157,7 @@ fn mount(cx: &mut TestAppContext, rows: usize, registered: bool) -> Mounted<'_> 
     });
     let log = Rc::new(Log::default());
     let events = Rc::new(RefCell::new(Vec::new()));
+    let renders = Rc::new(std::cell::Cell::new(0));
     let mut parts = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let store = tracks_store(model(rows), 50, cx);
@@ -168,12 +171,13 @@ fn mount(cx: &mut TestAppContext, rows: usize, registered: bool) -> Mounted<'_> 
         })
         .detach();
         parts = Some((view.clone(), store, id));
-        Root(view)
+        Root(view, renders.clone())
     });
     vcx.simulate_resize(size(px(1140.), px(260.)));
     vcx.run_until_parked();
     let (view, store, id) = parts.expect("mounted");
     Mounted {
+        renders,
         view,
         store,
         id,
@@ -238,6 +242,7 @@ fn mixed_heights_lay_out_hit_test_and_scroll(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_resize_drag_is_one_bus_batch_and_one_undo_step(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
+    let original = m.vcx.update(|_, cx| m.view.read(cx).layout().version());
     let a = m.at(4.0, 40.0);
     m.vcx
         .simulate_mouse_down(a, MouseButton::Left, Default::default());
@@ -251,6 +256,10 @@ fn a_resize_drag_is_one_bus_batch_and_one_undo_step(cx: &mut TestAppContext) {
         m.model().row(0).map(|r| r.height),
         Some(40.0),
         "a preview until release"
+    );
+    assert_ne!(
+        original,
+        m.vcx.update(|_, cx| m.view.read(cx).layout().version())
     );
     let b = m.at(4.0, 75.0);
     m.vcx
@@ -464,9 +473,14 @@ fn host_writes_never_echo_and_zoom_survives_track_updates(cx: &mut TestAppContex
         })
         .collect();
     let before = m.model();
+    let version = m.vcx.update(|_, cx| m.view.read(cx).layout().version());
     m.vcx.update(|_, cx| m.store.dispatch(SetTracks(rows), cx));
     m.vcx.run_until_parked();
     let after = m.model();
+    assert_eq!(
+        version,
+        m.vcx.update(|_, cx| m.view.read(cx).layout().version())
+    );
     assert!(
         m.log.actions.borrow().is_empty(),
         "host writes are not actions"
@@ -614,7 +628,7 @@ fn tracks_selection_light_and_dark() {
                         cx,
                     );
                 });
-                cx.new(|_| Root(view))
+                cx.new(|_| Root(view, Default::default()))
             })
             .unwrap_or_else(|e| panic!("{e:#}"))
         };
@@ -1437,11 +1451,29 @@ fn a_drop_filter_refuses_tracks_while_the_preview_follows_the_pointer(cx: &mut T
     let a = m.at(2.0, 20.0);
     m.vcx
         .simulate_mouse_down(a, MouseButton::Left, Default::default());
+    let version = m.vcx.update(|_, cx| m.view.read(cx).layout().version());
     let over_1 = m.at(8.0, 100.0);
     m.vcx
         .simulate_mouse_move(over_1, Some(MouseButton::Left), Default::default());
     m.vcx.run_until_parked();
+    assert_eq!(
+        m.vcx.update(|_, cx| m.view.read(cx).layout().version()),
+        version
+    );
     assert_eq!(preview(&mut m), (Some((TrackId(101), 7.0, false)), None));
+    let baseline = m.renders.get();
+    for x in [8.2, 8.4, 8.6] {
+        let over = m.at(x, 100.);
+        m.vcx
+            .simulate_mouse_move(over, Some(MouseButton::Left), Default::default());
+        m.vcx.run_until_parked();
+        assert_eq!(
+            m.vcx.update(|_, cx| m.view.read(cx).layout().version()),
+            version
+        );
+        assert!(preview(&mut m).0.is_some());
+    }
+    assert_eq!(m.renders.get(), baseline);
     let over_2 = m.at(8.0, 175.0);
     m.vcx
         .simulate_mouse_move(over_2, Some(MouseButton::Left), Default::default());

@@ -87,12 +87,16 @@ impl Render for Host {
 }
 
 fn mount(cx: &mut TestAppContext) -> (Entity<Host>, &mut VisualTestContext) {
+    mount_initial(cx, false)
+}
+
+fn mount_initial(cx: &mut TestAppContext, open: bool) -> (Entity<Host>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::component::init(cx);
         guiraffe_components::init(cx);
     });
     let (host, vcx) = cx.add_window_view(|_, cx| Host {
-        open: false,
+        open,
         closes: 0,
         field: cx.focus_handle(),
         other: None,
@@ -119,6 +123,17 @@ fn shown(vcx: &mut VisualTestContext) -> bool {
         window.render_frame(cx);
         window.try_find("point-content").is_some()
     })
+}
+
+#[gpui_kit::test]
+fn initially_open_takes_focus_and_dismisses(cx: &mut TestAppContext) {
+    let (host, vcx) = mount_initial(cx, true);
+    assert!(shown(vcx));
+    assert!(vcx.update(|window, cx| window.focused(cx).is_some()));
+    vcx.simulate_keystrokes("escape");
+    vcx.run_until_parked();
+    assert!(!shown(vcx));
+    assert_eq!(vcx.update(|_, cx| host.read(cx).closes), 1);
 }
 
 #[gpui_kit::test]

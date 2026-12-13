@@ -318,3 +318,69 @@ fn eq_plot_with_a_live_spectrum_light_and_dark() {
             .unwrap_or_else(|e| panic!("{e:#}"));
     }
 }
+
+struct OverlayHost(Host);
+impl Render for OverlayHost {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        *self.0.renders.borrow_mut() += 1;
+        let plot = self.0.plot.clone();
+        div().size_full().child(
+            gpui_kit::component::popover::Popover::new("live-popup")
+                .anchor_point(gpui_kit::point(px(10.), px(10.)))
+                .open(true)
+                .appearance(false)
+                .content(move |_, _, cx| {
+                    div().relative().w(px(400.)).h(px(200.)).child(plot.element(
+                        GuiraffeTheme::global(cx).clone(),
+                        false,
+                        1.,
+                        0.,
+                    ))
+                }),
+        )
+    }
+}
+
+#[gpui_kit::test]
+fn live_view_inside_popover_repaints_without_root(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::component::init(cx);
+        guiraffe_components::init(cx);
+        guiraffe_timeline::init(cx);
+    });
+    let renders = Rc::new(RefCell::new(0));
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let cell = cx.update(|cx| LiveCell::new(2., cx));
+    let mut plot = frequency_plot(20., 20_000., -12., 12.);
+    plot.add_layer(FrequencyGrid::default());
+    let _probe = cx.update(|cx| {
+        plot.add_live_layer(
+            Probe {
+                cell: cell.clone(),
+                seen: seen.clone(),
+            },
+            cx,
+        )
+    });
+    let (_, vcx) = cx.add_window_view(|_, _| {
+        OverlayHost(Host {
+            plot: plot.clone(),
+            renders: renders.clone(),
+        })
+    });
+    vcx.run_until_parked();
+    assert!(!seen.borrow().is_empty());
+    let before = *renders.borrow();
+    plot.mark_paints();
+    seen.borrow_mut().clear();
+    for x in [2.2, 2.4, 2.6, 2.8] {
+        cell.set(x);
+        vcx.update(|_, cx| {
+            LivePublisher::publish(cx);
+        });
+        vcx.run_until_parked();
+    }
+    assert_eq!(seen.borrow().len(), 4);
+    assert_eq!(*renders.borrow(), before);
+    assert_eq!(plot.paints_since_mark().static_prepaints(), 0);
+}

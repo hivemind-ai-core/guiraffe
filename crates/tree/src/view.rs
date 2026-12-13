@@ -284,6 +284,8 @@ pub struct TreeView<const PROPERTIES: bool> {
     collapse_motion: CollapseMotion,
     /// Typed drag of rows out to other views; see [`Self::set_row_drag`].
     row_drag: Option<browser::RowDrag>,
+    row_width: Rc<Cell<gpui_kit::Pixels>>,
+    highlight_query: Option<String>,
     /// The host's row filter; see [`Self::set_filter`].
     external_filter: Option<RowFilter>,
     /// The rows' window origin as of the last paint.
@@ -430,6 +432,8 @@ impl<const P: bool> TreeView<P> {
             edit_buttons: EditButtons::Hidden,
             collapse_motion: CollapseMotion::default(),
             row_drag: None,
+            row_width: Rc::default(),
+            highlight_query: None,
             external_filter: None,
             origin: Rc::default(),
             hovered: None,
@@ -1980,72 +1984,21 @@ impl<const P: bool> TreeView<P> {
     }
 }
 
-impl<const P: bool> Render for TreeView<P> {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl<const P: bool> TreeView<P> {
+    fn render_rows<'a>(
+        &'a self,
+        range: std::ops::Range<usize>,
+        preview: bool,
+        cx: &'a Context<Self>,
+    ) -> impl Iterator<Item = browser::Row> + 'a {
         let theme = GuiraffeTheme::global(cx);
         let colours = theme.press_colors(Variant::Light, None);
-        let range = self.window();
-        let row_height = self.row_style.density.height();
-        let offset = self.row_top(range.start) - self.scroll;
-        // Collapse motion: rows from the anchor on are painted shifted; while they
-        // are drawn higher than laid out, render enough extra rows to fill the viewport.
-        let shift = if self.filter.is_some() {
-            self.collapse_motion.reset();
-            None
-        } else {
-            let prefs = guiraffe_motion::MotionPrefs::global(cx);
-            self.collapse_motion
-                .sample(cx.background_executor().now(), &prefs)
-        };
-        let range = match shift {
-            Some(shift) if shift.offset < 0. => {
-                let extra = (f64::from(-shift.offset) / row_height).ceil() as usize;
-                range.start..(range.end + extra).min(self.row_count())
-            }
-            _ => range,
-        };
-        if shift.is_some_and(|shift| shift.moving) {
-            let entity = cx.entity_id();
-            window.on_next_frame(move |_, cx| cx.notify(entity));
-        }
         let surfaces = theme.surfaces();
         let border = surfaces.border.to_hsla();
         let alternate = surfaces.track.to_hsla();
         let dimmed = surfaces.dimmed.to_hsla();
         // Half the border over the body: distinct from alternate rows in both schemes.
         let group = surfaces.border.alpha(0.5).over(surfaces.body).to_hsla();
-        let sticky = self
-            .row_style
-            .sticky_headers
-            .then(|| {
-                if self.filter.is_some() {
-                    return None;
-                }
-                let first = self.model.row(range.start)?;
-                let header = if offset < 0. && self.model.expanded(first.id) {
-                    first
-                } else {
-                    let parent = self.model.row_index(first.parent?)?;
-                    self.model.row(parent)?
-                };
-                let next = range.clone().skip(1).find(|&rank| {
-                    self.model
-                        .row(rank)
-                        .is_some_and(|row| row.depth <= header.depth)
-                });
-                let top = next.map_or(0., |rank| {
-                    (self.row_top(rank) - self.scroll - row_height).min(0.)
-                });
-                Some((header.id, header.depth, top))
-            })
-            .flatten();
-        self.sticky = sticky.map(|(id, _, top)| (id, top));
-        // Rows, scroll and the sticky header are current now: whatever moved them (a scroll,
-        // expand or collapse, a filter, new data, a removal), the row under a still pointer
-        // is re-hit-tested here, once per render, and reported only if it changed.
-        if !P {
-            self.refresh_hover(cx);
-        }
         let needle = self
             .filter
             .as_ref()
@@ -2057,8 +2010,7 @@ impl<const P: bool> Render for TreeView<P> {
         };
         let hover_background = colours.hover.background.to_hsla();
         let selection_background = colours.selected.background.to_hsla();
-        let range_start = range.start;
-        let rows = range.filter_map(|index| {
+        range.filter_map(move |index| {
             let (row, siblings) = self.model.row_and_siblings(self.model_rank(index)?)?;
             let id = row.id;
             let height = (self.row_top(index + 1) - self.row_top(index)) as f32;
@@ -2091,7 +2043,14 @@ impl<const P: bool> Render for TreeView<P> {
                 cx.notify();
             });
             let mut element = div()
-                .id(("tree-row", id as usize))
+                .id((
+                    if preview {
+                        "tree-preview-row"
+                    } else {
+                        "tree-row"
+                    },
+                    id as usize,
+                ))
                 .test_support()
                 .role(Role::TreeItem)
                 .aria_label(label.clone())
@@ -2192,8 +2151,40 @@ impl<const P: bool> Render for TreeView<P> {
                             cx.stop_propagation();
                         }),
                     );
-                if let Some(drag) = &self.row_drag {
-                    element = (drag.attach)(element, id, label.clone(), cx);
+                if !preview && let Some(drag) = &self.row_drag {
+                    let native = drag.native.then(|| {
+                        let tree = cx.weak_entity();
+                        let width = self.row_width.clone();
+                        let pressed = tree.clone();
+                        browser::NativeRow {
+                            press: Rc::new(move |app| {
+                                pressed
+                                    .upgrade()?
+                                    .read(app)
+                                    .drag
+                                    .filter(|(node, _)| *node == id)
+                                    .map(|(_, p)| p)
+                            }),
+                            render: Rc::new(move |app: &mut gpui_kit::App| {
+                                let row = tree
+                                    .update(app, |tree, cx| {
+                                        let rank = tree.display_rank(id)?;
+                                        tree.render_rows(rank..rank + 1, true, cx).next()
+                                    })
+                                    .ok()
+                                    .flatten();
+                                div()
+                                    .id("tree-lift")
+                                    .test_support()
+                                    .w(width.get())
+                                    .h(px(height))
+                                    .bg(GuiraffeTheme::global(app).surfaces().raised.to_hsla())
+                                    .children(row)
+                                    .into_any_element()
+                            }),
+                        }
+                    });
+                    element = (drag.attach)(element, id, label.clone(), native, cx);
                 }
             }
             Some(
@@ -2244,6 +2235,19 @@ impl<const P: bool> Render for TreeView<P> {
                             .on_click(select)
                             .into_any_element()
                     } else {
+                        let query = self.highlight_query.as_deref().or(needle);
+                        let text = if let Some(query) = query {
+                            let mut ranges = crate::search::matches_in(&label, query).peekable();
+                            if ranges.peek().is_some() {
+                                gpui_kit::StyledText::new(label.clone())
+                                    .with_highlights(ranges.map(|range| (range, mark)))
+                                    .into_any_element()
+                            } else {
+                                label.clone().into_any_element()
+                            }
+                        } else {
+                            label.clone().into_any_element()
+                        };
                         div()
                             .flex_1()
                             .overflow_hidden()
@@ -2254,7 +2258,7 @@ impl<const P: bool> Render for TreeView<P> {
                                     .ghost()
                                     .justify_start()
                                     .accessibility_label(label.clone())
-                                    .child(div().w_full().text_left().child(label))
+                                    .child(div().w_full().text_left().child(text))
                                     .on_click(select),
                             )
                             .into_any_element()
@@ -2298,7 +2302,76 @@ impl<const P: bool> Render for TreeView<P> {
                         None
                     }),
             )
-        });
+        })
+    }
+}
+
+impl<const P: bool> Render for TreeView<P> {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = GuiraffeTheme::global(cx);
+        let colours = theme.press_colors(Variant::Light, None);
+        let range = self.window();
+        let row_height = self.row_style.density.height();
+        let offset = self.row_top(range.start) - self.scroll;
+        // Collapse motion: rows from the anchor on are painted shifted; while they
+        // are drawn higher than laid out, render enough extra rows to fill the viewport.
+        let shift = if self.filter.is_some() {
+            self.collapse_motion.reset();
+            None
+        } else {
+            let prefs = guiraffe_motion::MotionPrefs::global(cx);
+            self.collapse_motion
+                .sample(cx.background_executor().now(), &prefs)
+        };
+        let range = match shift {
+            Some(shift) if shift.offset < 0. => {
+                let extra = (f64::from(-shift.offset) / row_height).ceil() as usize;
+                range.start..(range.end + extra).min(self.row_count())
+            }
+            _ => range,
+        };
+        if shift.is_some_and(|shift| shift.moving) {
+            let entity = cx.entity_id();
+            window.on_next_frame(move |_, cx| cx.notify(entity));
+        }
+        let surfaces = theme.surfaces();
+        let border = surfaces.border.to_hsla();
+        // Half the border over the body: distinct from alternate rows in both schemes.
+        let group = surfaces.border.alpha(0.5).over(surfaces.body).to_hsla();
+        let sticky = self
+            .row_style
+            .sticky_headers
+            .then(|| {
+                if self.filter.is_some() {
+                    return None;
+                }
+                let first = self.model.row(range.start)?;
+                let header = if offset < 0. && self.model.expanded(first.id) {
+                    first
+                } else {
+                    let parent = self.model.row_index(first.parent?)?;
+                    self.model.row(parent)?
+                };
+                let next = range.clone().skip(1).find(|&rank| {
+                    self.model
+                        .row(rank)
+                        .is_some_and(|row| row.depth <= header.depth)
+                });
+                let top = next.map_or(0., |rank| {
+                    (self.row_top(rank) - self.scroll - row_height).min(0.)
+                });
+                Some((header.id, header.depth, top))
+            })
+            .flatten();
+        self.sticky = sticky.map(|(id, _, top)| (id, top));
+        // Rows, scroll and the sticky header are current now: whatever moved them (a scroll,
+        // expand or collapse, a filter, new data, a removal), the row under a still pointer
+        // is re-hit-tested here, once per render, and reported only if it changed.
+        if !P {
+            self.refresh_hover(cx);
+        }
+        let range_start = range.start;
+        let rows = self.render_rows(range, false, cx);
         let moving = cx.weak_entity();
         let dropped = moving.clone();
         let cancelled = moving.clone();
@@ -2437,9 +2510,13 @@ impl<const P: bool> Render for TreeView<P> {
         if !P {
             // Where the rows are in the window, for menus opened from the keyboard.
             let origin = self.origin.clone();
+            let width = self.row_width.clone();
             tree = tree.child(
                 gpui_kit::canvas(
-                    move |bounds, _, _| origin.set(bounds.origin),
+                    move |bounds, _, _| {
+                        origin.set(bounds.origin);
+                        width.set(bounds.size.width);
+                    },
                     |_, _, _, _| {},
                 )
                 .absolute()

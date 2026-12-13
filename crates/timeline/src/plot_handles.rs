@@ -47,8 +47,10 @@
 //! The pure part ([`HandleDrag`], [`handle_click`], [`handle_key`], [`reading_order`]) is
 //! plain values, unit-tested here.
 
+use guiraffe_geometry::snap::{FixedMeter, Snap2, SnapTargets};
 use std::{cell::RefCell, rc::Rc};
 
+use gpui_kit::component::menu::{ContextMenuExt, PopupMenu};
 use gpui_kit::{
     App, AppContext, Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, Hsla,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, Render, Role,
@@ -385,6 +387,7 @@ pub fn plot_transform(
 /// unclamped accumulator for the secondary axis.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HandleDrag {
+    snap: Snap2,
     pub key: ItemKey,
     /// The handle's world position when the drag began.
     pub start: (f64, f64),
@@ -452,6 +455,7 @@ impl HandleDrag {
             key,
             start,
             secondary,
+            snap: Snap2::default(),
             lock: AxisLock::Unlocked,
             fine_lock: false,
             press: (px, py),
@@ -503,6 +507,12 @@ impl HandleDrag {
         }
     }
 
+    /// Snap the reported position without quantising accumulated pointer travel.
+    pub fn with_snap(mut self, snap: Snap2) -> Self {
+        self.snap = snap;
+        self
+    }
+
     /// The step for the pointer at local `pointer` with `modifiers` held now.
     pub fn update(&mut self, pointer: (f32, f32), modifiers: &Modifiers) -> DragStep {
         let fine = self.fine_lock || Self::fine_for(self.secondary, modifiers);
@@ -518,6 +528,20 @@ impl HandleDrag {
         let ty = self.y.travel_at(py, fine, 1.0 / self.px.1);
         let lerp = |t: f64, (lo, hi): (f64, f64)| lo + t * (hi - lo);
         let at = (lerp(tx, self.span.0), lerp(ty, self.span.1));
+        let at = if self.snap.is_on() {
+            let scale = |px: f64, (lo, hi): (f64, f64)| px / (hi - lo).abs().max(f64::EPSILON);
+            let (x, y) = self.snap.snap(
+                at,
+                &FixedMeter::NONE,
+                &SnapTargets::EMPTY,
+                (scale(self.px.0, self.span.0), scale(self.px.1, self.span.1)),
+                modifiers,
+            );
+            let bound = |v: f64, (lo, hi): (f64, f64)| v.max(lo.min(hi)).min(lo.max(hi));
+            (bound(x.value, self.span.0), bound(y.value, self.span.1))
+        } else {
+            at
+        };
         let at = match self.lock {
             AxisLock::Unlocked => at,
             AxisLock::LockX => (self.start.0, at.1),
@@ -605,8 +629,15 @@ impl Layout {
 /// Pixels of a pixel-precise wheel per wheel line, by default.
 pub const DEFAULT_WHEEL_LINE_PX: f32 = 20.0;
 
+/// Native menu builder. The key is absent over empty plot space.
+pub type HandleMenu =
+    Rc<dyn Fn(Option<ItemKey>, PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
+
 /// The handles' state and view. See the [module docs](self).
 pub struct PlotHandlesState {
+    snap: Snap2,
+    min_hit: f32,
+    menu: Option<HandleMenu>,
     canvas: Entity<CanvasState<ItemKey>>,
     handles: Vec<PlotHandle>,
     axis: Axis,
@@ -657,6 +688,9 @@ impl PlotHandlesState {
             let subscription = cx.subscribe(&canvas, |this, _, e, cx| this.canvas_event(e, cx));
             Self {
                 canvas,
+                snap: Snap2::default(),
+                min_hit: 0.,
+                menu: None,
                 handles: Vec::new(),
                 axis: plot.axis,
                 fit_x: plot.fit_x,
@@ -712,6 +746,33 @@ impl PlotHandlesState {
     pub fn set_size(&mut self, size: Size, cx: &mut Context<Self>) {
         if self.size != size {
             self.size = size;
+            self.relayout(cx);
+        }
+    }
+
+    /// Build a native context menu on right press, before the click event.
+    /// The menu participates in the enclosing overlay stack.
+    pub fn set_context_menu(&mut self, menu: Option<HandleMenu>, cx: &mut Context<Self>) {
+        self.menu = menu;
+        cx.notify();
+    }
+
+    /// Grid for subsequent drags, in plot units. Use Snap::every on either axis.
+    /// Each axis honours its live bypass modifier. No meter or targets are supplied.
+    pub fn set_snap(&mut self, snap: Snap2) {
+        self.snap = snap;
+    }
+
+    /// Minimum pointer and accessibility diameter in logical pixels. Zero restores
+    /// the size token. The marker and tooltip keep their painted size.
+    pub fn set_min_hit_diameter(&mut self, diameter: f32, cx: &mut Context<Self>) {
+        let diameter = if diameter.is_finite() {
+            diameter.max(0.)
+        } else {
+            0.
+        };
+        if self.min_hit != diameter {
+            self.min_hit = diameter;
             self.relayout(cx);
         }
     }
@@ -828,7 +889,7 @@ impl PlotHandlesState {
                 key: hd.key,
                 at: point(px(x), px(y)),
                 disabled: hd.disabled,
-                radius: hd.size.unwrap_or(size).handle_hover() / 2.0,
+                radius: hd.size.unwrap_or(size).handle_hover().max(self.min_hit) / 2.0,
             }
         }));
     }
@@ -842,7 +903,7 @@ impl PlotHandlesState {
                 .filter_map(|k| self.handles.iter().find(|h| h.key == *k))
                 .map(|h| {
                     let c = layout.centre(h.key).unwrap_or_default();
-                    let side = px(h.size.unwrap_or(self.size).handle_hover());
+                    let side = px(h.size.unwrap_or(self.size).handle_hover().max(self.min_hit));
                     let bounds = Bounds::new(c - point(side / 2., side / 2.), size(side, side));
                     let mut item = VirtualItem::new(h.key, bounds, h.role, h.label.clone())
                         .disabled(h.disabled)
@@ -933,6 +994,7 @@ impl PlotHandlesState {
                     &d.start_modifiers,
                     &self.view(w, h),
                 )
+                .with_snap(self.snap)
                 .with_lock(lock)
                 .with_fine_lock(self.fine_lock);
                 cx.emit(PlotHandleEvent::Begin {
@@ -1168,7 +1230,7 @@ impl Render for PlotHandlesState {
                 )
                 .with_priority(1)
             });
-        div()
+        let plot = div()
             .relative()
             .size_full()
             .on_scroll(move |e, _, cx| {
@@ -1255,7 +1317,18 @@ impl Render for PlotHandlesState {
                         }
                     }),
             )
-            .children(tooltip)
+            .children(tooltip);
+        let Some(menu) = self.menu.clone() else {
+            return plot.into_any_element();
+        };
+        let canvas = self.canvas.clone();
+        let layout = self.layout.clone();
+        plot.context_menu(move |popup, window, cx| {
+            let at = window.mouse_position() - canvas.read(cx).bounds().origin;
+            let key = layout.borrow().hit(at);
+            menu(key, popup, window, cx)
+        })
+        .into_any_element()
     }
 }
 

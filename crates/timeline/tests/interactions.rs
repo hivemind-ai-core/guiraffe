@@ -475,7 +475,11 @@ fn dope_keyboard_is_opt_in_and_per_channel_locks_survive(cx: &mut TestAppContext
 #[gpui_kit::test]
 fn bar_sparse_pointer_path_draws_every_bar_and_lock_blocks(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, |cx| BarCurveView::new(BarCurve::new(32, 0., 1.), cx));
+    let before = vcx.debug_bounds("bar-curve").expect("bars");
+    vcx.update(|_, cx| view.update(cx, |v, cx| v.set_value_labels(false, cx)));
+    vcx.run_until_parked();
     let b = vcx.debug_bounds("bar-curve").expect("bars");
+    assert_eq!(b, before);
     let a = point(b.left() + b.size.width / 64., b.bottom() - px(1.));
     let end = point(b.right() - b.size.width / 64., b.top() + px(1.));
     drag(vcx, a, end);

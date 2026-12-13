@@ -383,6 +383,94 @@ fn escape_cancels_a_drag_and_restores_the_start(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn native_menu_resolves_the_pressed_handle_before_release(cx: &mut TestAppContext) {
+    let m = mount(cx);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let log = seen.clone();
+    m.vcx.update(|_, cx| {
+        m.handles.update(cx, |h, cx| {
+            h.set_context_menu(
+                Some(Rc::new(move |key, menu, _, _| {
+                    log.borrow_mut().push(key);
+                    menu.item(gpui_kit::component::menu::PopupMenuItem::new("Reset point"))
+                })),
+                cx,
+            )
+        })
+    });
+    m.vcx.run_until_parked();
+    m.vcx
+        .simulate_mouse_down(p(150., 20.), MouseButton::Right, Modifiers::default());
+    m.vcx.run_until_parked();
+    assert_eq!(&*seen.borrow(), &[Some(2)]);
+}
+
+#[gpui_kit::test]
+fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppContext) {
+    struct Editor(Entity<PlotHandlesState>);
+    impl Render for Editor {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let handles = self.0.clone();
+            div().size_full().child(
+                Popover::new("editor")
+                    .anchor_point(p(10., 10.))
+                    .default_open(true)
+                    .appearance(false)
+                    .content(move |_, _, _| {
+                        div()
+                            .id("nested-plot")
+                            .test_support()
+                            .w(px(200.))
+                            .h(px(100.))
+                            .child(handles.clone())
+                    }),
+            )
+        }
+    }
+    cx.update(|cx| {
+        gpui_kit::component::init(cx);
+        guiraffe_core::apply(Default::default(), cx);
+        guiraffe_components::init(cx);
+        guiraffe_timeline::init(cx);
+    });
+    let picked = Rc::new(std::cell::Cell::new(None));
+    let (_, vcx) = cx.add_window_view(|_, cx| {
+        let handles = PlotHandlesState::new(&plot(), cx);
+        let picked = picked.clone();
+        handles.update(cx, |h, cx| {
+            h.set_handles(handles_of(&start_positions()), cx);
+            h.set_context_menu(
+                Some(Rc::new(move |key, menu, _, _| {
+                    let picked = picked.clone();
+                    menu.item(
+                        gpui_kit::component::menu::PopupMenuItem::new("Reset point")
+                            .on_click(move |_, _, _| picked.set(key)),
+                    )
+                })),
+                cx,
+            );
+        });
+        Editor(handles)
+    });
+    vcx.run_until_parked();
+    let at = vcx.update(|w, _| w.find("nested-plot").bounds().origin) + p(150., 20.);
+    vcx.simulate_mouse_down(at, MouseButton::Right, Default::default());
+    vcx.simulate_mouse_up(at, MouseButton::Right, Default::default());
+    vcx.run_until_parked();
+    vcx.update(|w, cx| {
+        w.render_frame(cx);
+        let (_, bounds) = gpui_kit::base::OverlayNode::surfaces(w, cx)
+            .into_iter()
+            .find(|(depth, _)| *depth == 1)
+            .expect("nested menu");
+        w.drag(bounds.center(), bounds.center(), cx);
+    });
+    vcx.run_until_parked();
+    assert_eq!(picked.get(), Some(2));
+    assert!(vcx.update(|w, _| w.try_find("nested-plot").is_some()));
+}
+
+#[gpui_kit::test]
 fn wheel_right_click_and_keys_reach_the_host(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.vcx.simulate_event(gpui_kit::ScrollEvent {
@@ -996,4 +1084,70 @@ fn a_right_drag_on_a_handle_is_an_area_drag_that_ends(cx: &mut TestAppContext) {
     m.vcx
         .simulate_mouse_up(p(80., 40.), MouseButton::Right, none);
     assert_eq!(terminals(&m.log), ["press", "area-begin", "area-cancel"]);
+}
+
+#[gpui_kit::test]
+fn minimum_hit_diameter_changes_hits_and_virtual_bounds(cx: &mut TestAppContext) {
+    let mut m = mount(cx);
+    let side = |m: &mut Mounted<'_>| {
+        m.vcx.update(|_, cx| {
+            m.handles.read(cx).canvas().read(cx).items()[0]
+                .bounds
+                .size
+                .width
+        })
+    };
+    let original = side(&mut m);
+    assert!(original < px(24.));
+    m.vcx.update(|_, cx| {
+        m.handles
+            .update(cx, |h, cx| h.set_min_hit_diameter(24., cx))
+    });
+    m.vcx.run_until_parked();
+    assert_eq!(side(&mut m), px(24.));
+    for (x, key) in [(62.1, None), (61.9, Some(1))] {
+        m.vcx
+            .simulate_mouse_down(p(x, 50.), MouseButton::Left, Default::default());
+        assert!(
+            m.log.borrow().iter().rev().find_map(|e| match e {
+                PlotHandleEvent::Press { key, .. } => Some(*key),
+                _ => None,
+            }) == Some(key)
+        );
+        m.vcx
+            .simulate_mouse_up(p(x, 50.), MouseButton::Left, Default::default());
+    }
+    m.vcx
+        .update(|_, cx| m.handles.update(cx, |h, cx| h.set_min_hit_diameter(0., cx)));
+    assert_eq!(side(&mut m), original);
+}
+
+#[test]
+fn plot_grid_snaps_and_bypasses_without_losing_travel() {
+    use guiraffe_geometry::snap::{Snap, Snap2};
+    use guiraffe_timeline::plot_handles::{DragStep, plot_transform};
+    let view = plot_transform(
+        Axis::new(0., 100., 200.),
+        None,
+        Some(ValueRange::new(0., 10., 100.)),
+        200.,
+        100.,
+    );
+    let mut drag = HandleDrag::begin(1, (25., 5.), (50., 50.), &Default::default(), &view)
+        .with_snap(Snap2 {
+            x: Snap::every(10.),
+            y: Snap::every(2.),
+        });
+    for (shift, expected) in [(false, (30., 6.)), (true, (32., 5.6)), (false, (30., 6.))] {
+        let DragStep::Move { at, .. } = drag.update(
+            (64., 44.),
+            &guiraffe_core::Modifiers {
+                shift,
+                ..Default::default()
+            },
+        ) else {
+            panic!()
+        };
+        assert!(near(at, expected), "{at:?}");
+    }
 }

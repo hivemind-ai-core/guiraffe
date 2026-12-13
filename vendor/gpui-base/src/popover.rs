@@ -394,13 +394,22 @@ impl Styled for Popover {
 
 impl RenderOnce for Popover {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let mut mounted = false;
         let state = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
-            PopoverState::new(self.default_open, cx)
+            mounted = true;
+            PopoverState::new(false, cx)
         });
         state.update(cx, |state, cx| {
             state.track_focus(self.tracked_focus_handle);
             state.set_on_open_change(self.on_open_change);
-            if let Some(open) = self.open {
+            if mounted && self.open.unwrap_or(self.default_open) {
+                // The trigger has no dispatch node until this frame completes. Open
+                // against that frame so focus and overlay ancestry are both known.
+                let weak = cx.weak_entity();
+                window.defer(cx, move |window, cx| {
+                    let _ = weak.update(cx, |state, cx| state.sync_open(true, window, cx));
+                });
+            } else if let Some(open) = self.open {
                 state.sync_open(open, window, cx);
             }
         });

@@ -339,6 +339,31 @@ impl Layer for GridMarks {
         }
     }
 }
+/// Vertical line in logical pixels relative to the plot's top left.
+/// Convert a world coordinate with the plot axis before storing it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VRule {
+    pub x_px: f64,
+    pub top_px: f64,
+    pub bottom_px: f64,
+    pub ink: Ink,
+}
+
+impl Layer for VRule {
+    fn prepaint(&self, p: &PlotContext, out: &mut Vec<Primitive>) {
+        let x = self.x_px;
+        let bottom = self.bottom_px;
+        if !(0. ..=p.x.width).contains(&x) || !self.top_px.is_finite() || !bottom.is_finite() {
+            return;
+        }
+        let top = self.top_px.max(0.);
+        let bottom = bottom.min(p.height);
+        if top < bottom {
+            line(out, (x, top), (x, bottom), self.ink);
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Playhead {
     pub time: f64,
@@ -1005,6 +1030,23 @@ mod tests {
                 w: 100.,
                 ..
             })
+        ));
+        let mut lines = Vec::new();
+        let rule = VRule {
+            x_px: p.x.x(2.),
+            top_px: 4.,
+            bottom_px: 110.,
+            ink: Ink::Accent,
+        };
+        rule.prepaint(&p, &mut lines);
+        VRule { x_px: -1., ..rule }.prepaint(&p, &mut lines);
+        assert!(matches!(
+            lines.as_slice(),
+            [Primitive::Line {
+                from: (100., 4.),
+                to: (100., 100.),
+                ..
+            }]
         ));
         let anchor = surface.axis.t(125.);
         assert!(surface.navigate(125., 0., 100., true));
