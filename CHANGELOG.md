@@ -4,6 +4,19 @@
 
 ### Added
 
+- **Plot and timeline controls (#290, #291, #293, #294).** Use
+  `PlotHandlesState::set_context_menu` for a native menu on right press,
+  `set_min_hit_diameter` for larger pointer and accessibility targets, and
+  `set_snap` for per-axis grids with modifier bypass. `VRule` takes pixel coordinates.
+  `BarCurveView::set_value_labels(false)` hides the scale for hosts with their own readout.
+- **TreeList (#292, #296).** `set_highlight_query` marks matching text in native rows.
+  `set_native_row_drag` lifts the measured row under the pointer. The destination callback
+  returns a replacement preview or `None` to restore the row.
+- **Popover and track rendering (#288, #289, #295).** Popovers opened at mount acquire
+  focus after their trigger is registered. Cached paint leaves inside deferred content
+  can repaint independently with stable scene length. `TracksView` retains row extents
+  through transfers. Use `TracksView::cached_view` in a fixed-size parent to isolate them.
+
 - **Turned text (#262).** `Text::rotate(QuarterTurn::Ccw | Cw)` paints one line a quarter turn
   (-90° reads bottom to top, +90° top to bottom) in a box of the turned size, so layout, hits
   and tooltips follow it; `truncate(true)` ends it in an ellipsis along the turned axis; the
@@ -889,3 +902,4 @@ Catalogue 1.4.0 snapshot `3a0a8d98c2582322` adds the `ease-in`, `ease-out` and `
 Catalogue 1.4.0 snapshot `e4825f32bd6d242f` adds the `tabs` kind and the `preset` property on `segmented-control` (one SegmentedControl, #235).
 Catalogue 1.4.0 snapshot `47c157efb68ef5f2` adds the token-backed `rotate` property (`ccw` or `cw`) and its binding to `text` (#262).
 Catalogue 1.4.0 snapshot `590756710225ba2b` adds optional `stroke_width` to Flow graph edges (#271).
+Catalogue 1.4.0 snapshot `09871ccab6cbafcf` adds `highlight-query` to `tree-list` and `value-labels` to `bar-curve` (#292, #294).
