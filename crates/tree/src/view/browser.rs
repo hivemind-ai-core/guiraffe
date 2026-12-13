@@ -106,6 +106,7 @@ impl<const P: bool> TreeView<P> {
 
     /// Highlight a case-insensitive match independently of the filter predicate.
     /// Empty text clears the override and restores built-in search highlighting.
+    /// Valid [`crate::TreeData::label_highlight_ranges`] take precedence over either query.
     pub fn set_highlight_query(&mut self, query: &str, cx: &mut Context<Self>) {
         let next = (!query.is_empty()).then(|| query.to_lowercase());
         if self.highlight_query != next {
@@ -258,7 +259,8 @@ mod tests {
     /// 0 "Samples" ─┬─ 1 "kick.wav"
     ///              └─ 2 "snare.wav"
     /// 3 "Presets" ─── 4 "pad"
-    struct Library;
+    #[derive(Default)]
+    struct Library(Option<&'static [std::ops::Range<usize>]>);
     impl TreeSource for Library {
         fn roots(&self) -> &[NodeId] {
             &[0, 3]
@@ -278,6 +280,10 @@ mod tests {
         }
     }
     impl TreeData for Library {
+        fn label_highlight_ranges(&self, id: NodeId) -> Option<&[std::ops::Range<usize>]> {
+            if id == 1 { self.0 } else { None }
+        }
+
         fn icon(&self, id: NodeId) -> Option<&str> {
             (id == 1).then_some("♪")
         }
@@ -334,7 +340,7 @@ mod tests {
             guiraffe_dnd::init(cx);
         });
         let view = cx.new(|cx| {
-            let mut list = tree(TreeList::new(Rc::new(Library), cx));
+            let mut list = tree(TreeList::new(Rc::new(Library::default()), cx));
             list.set_expanded(0, true, cx);
             list.set_expanded(3, true, cx);
             list
@@ -392,6 +398,63 @@ mod tests {
         });
         assert_eq!(visible(&view, window), [0, 1, 3, 4]);
         assert_eq!(*events.borrow(), [TreeEvent::CursorMoved { node: 1 }]);
+    }
+
+    #[gpui_kit::test]
+    fn host_ranges_paint_discontiguous_label_spans(cx: &mut TestAppContext) {
+        let (view, _, _, window) = open(cx, |tree| tree);
+        let marks = |window: &mut VisualTestContext| {
+            settle(window);
+            window.update(|window, cx| {
+                let background =
+                    gpui_kit::Background::from(GuiraffeTheme::global(cx).surfaces().mark.to_hsla());
+                let mut marks = window
+                    .painted_quads()
+                    .into_iter()
+                    .filter(|quad| quad.background == background)
+                    .map(|quad| quad.bounds)
+                    .collect::<Vec<_>>();
+                marks.sort_by_key(|bounds| bounds.origin.x);
+                marks
+            })
+        };
+        view.update(window, |tree, cx| {
+            tree.set_filter(Some(Rc::new(|id| id == 1)), true, cx);
+            tree.set_highlight_query("KICK", cx);
+        });
+        let phrase = marks(window);
+        assert_eq!(phrase.len(), 1);
+        assert_eq!(visible(&view, window), [0, 1]);
+
+        view.update(window, |tree, cx| {
+            tree.set_highlight_query("kI wA", cx);
+        });
+        assert!(marks(window).is_empty());
+
+        view.update(window, |tree, cx| {
+            tree.replace_source(Rc::new(Library(Some(&[0..2, 5..7]))), cx);
+        });
+        let spans = marks(window);
+        assert_eq!(spans.len(), 2);
+        assert_eq!(spans[0].origin, phrase[0].origin);
+        assert!(spans[0].size.width < phrase[0].size.width);
+        assert!(spans[1].origin.x > phrase[0].right());
+        assert_eq!(visible(&view, window), [0, 1]);
+
+        view.update(window, |tree, cx| {
+            tree.set_highlight_query("KICK", cx);
+        });
+        assert_eq!(marks(window), spans);
+
+        view.update(window, |tree, cx| {
+            tree.replace_source(Rc::new(Library(Some(&[0..3, 2..4]))), cx);
+        });
+        assert_eq!(marks(window), phrase);
+
+        view.update(window, |tree, cx| {
+            tree.replace_source(Rc::new(Library(Some(&[]))), cx);
+        });
+        assert!(marks(window).is_empty());
     }
 
     #[gpui_kit::test]

@@ -3,10 +3,11 @@
 //! cancel. On completion it reveals matches by expanding their collapsed ancestors and returns
 //! the visible ranks of the matches and of their ancestors (the matched paths).
 use crate::{Children, NodeId, TreeModel, TreeSource};
+use std::ops::Range;
 
 /// Byte range of the first case-insensitive occurrence of `needle` (already lowercase) in
 /// `label`. Compares each char's lowercase expansion in place, so it allocates nothing.
-pub(crate) fn match_range(label: &str, needle: &str) -> Option<std::ops::Range<usize>> {
+pub(crate) fn match_range(label: &str, needle: &str) -> Option<Range<usize>> {
     if needle.is_empty() {
         return None;
     }
@@ -31,13 +32,26 @@ pub(crate) fn match_range(label: &str, needle: &str) -> Option<std::ops::Range<u
 pub(crate) fn matches_in<'a>(
     label: &'a str,
     needle: &'a str,
-) -> impl Iterator<Item = std::ops::Range<usize>> + 'a {
+) -> impl Iterator<Item = Range<usize>> + 'a {
     let mut offset = 0;
     std::iter::from_fn(move || {
         let found = match_range(&label[offset..], needle)?;
         let range = offset + found.start..offset + found.end;
         offset = range.end;
         Some(range)
+    })
+}
+
+/// StyledText consumes ranges in order and requires UTF-8 boundaries.
+pub(crate) fn valid_highlight_ranges(label: &str, ranges: &[Range<usize>]) -> bool {
+    let mut previous_end = 0;
+    ranges.iter().all(|range| {
+        let valid = previous_end <= range.start
+            && range.start < range.end
+            && label.is_char_boundary(range.start)
+            && label.is_char_boundary(range.end);
+        previous_end = range.end;
+        valid
     })
 }
 
@@ -175,6 +189,26 @@ impl SearchScan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validates_host_highlight_ranges() {
+        let label = "Écho Hall";
+        assert!(valid_highlight_ranges(label, &[]));
+        assert!(valid_highlight_ranges(label, &[0..2, 6..10]));
+        assert!(valid_highlight_ranges(label, &[0..2, 2..5]));
+        for invalid in [
+            [6..10, 0..2],
+            [0..4, 2..5],
+            [0..2, 0..2],
+            [0..2, 6..11],
+            [0..1, 6..10],
+            [1..2, 6..10],
+            [0..2, 6..6],
+            [0..2, std::ops::Range { start: 8, end: 6 }],
+        ] {
+            assert!(!valid_highlight_ranges(label, &invalid), "{invalid:?}");
+        }
+    }
 
     #[test]
     fn multiple_matches_keep_original_byte_offsets() {

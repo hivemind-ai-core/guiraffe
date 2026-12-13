@@ -1,6 +1,6 @@
 use crate::collapse_motion::CollapseMotion;
 use crate::geometry::RowGeometry;
-use crate::search::{SearchScan, match_range};
+use crate::search::{SearchScan, match_range, valid_highlight_ranges};
 use crate::{
     Children, Navigation, NodeId, Property, PropertyOptions, TreeModel, TreeSource, Value,
 };
@@ -29,7 +29,7 @@ use guiraffe_core::{
     control::{focus_ring, ring_visible},
     protocol::Source,
 };
-use std::{cell::Cell, rc::Rc, time::Instant};
+use std::{cell::Cell, ops::Range, rc::Rc, time::Instant};
 
 const ROW: f64 = 36.;
 /// Nodes visited per search step before yielding to the UI thread.
@@ -66,6 +66,16 @@ pub struct RowStyle {
 }
 
 pub trait TreeData: TreeSource {
+    /// Optional highlights for the native TreeList label from [`TreeSource::label`].
+    /// Byte ranges must be nonempty, ordered by start, non-overlapping, and within the
+    /// label on UTF-8 character boundaries. `None` or an invalid slice uses the built-in
+    /// phrase highlight. `Some(&[])` explicitly clears the marks for this row.
+    ///
+    /// Called while rendering visible labels. These ranges affect painting only.
+    fn label_highlight_ranges(&self, _: NodeId) -> Option<&[Range<usize>]> {
+        None
+    }
+
     fn icon(&self, _: NodeId) -> Option<&str> {
         None
     }
@@ -2247,7 +2257,21 @@ impl<const P: bool> TreeView<P> {
                             .into_any_element()
                     } else {
                         let query = self.highlight_query.as_deref().or(needle);
-                        let text = if let Some(query) = query {
+                        let host_ranges = self
+                            .source
+                            .label_highlight_ranges(id)
+                            .filter(|ranges| valid_highlight_ranges(&label, ranges));
+                        let text = if let Some(ranges) = host_ranges {
+                            if ranges.is_empty() {
+                                label.clone().into_any_element()
+                            } else {
+                                gpui_kit::StyledText::new(label.clone())
+                                    .with_highlights(
+                                        ranges.iter().cloned().map(|range| (range, mark)),
+                                    )
+                                    .into_any_element()
+                            }
+                        } else if let Some(query) = query {
                             let mut ranges = crate::search::matches_in(&label, query).peekable();
                             if ranges.peek().is_some() {
                                 gpui_kit::StyledText::new(label.clone())
