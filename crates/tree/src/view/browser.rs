@@ -363,6 +363,38 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn filtered_label_click_focuses_tree_and_arrows_keep_selection(cx: &mut TestAppContext) {
+        let (view, events, _, window) = open(cx, |tree| tree.focusable(true));
+        view.update(window, |tree, cx| {
+            tree.set_filter(Some(Rc::new(|id| matches!(id, 1 | 4))), true, cx);
+        });
+        window.update(|window, cx| window.blur(cx));
+        settle(window);
+        assert_eq!(visible(&view, window), [0, 1, 3, 4]);
+
+        let label = row(window, 3);
+        window.simulate_click(label, Modifiers::default());
+        settle(window);
+        window.update(|window, cx| {
+            let tree = view.read(cx);
+            assert!(tree.focus.is_focused(window));
+            assert_eq!(tree.cursor(), Some(3));
+            assert!(tree.model.selected(3));
+        });
+        events.borrow_mut().clear();
+
+        window.simulate_keystrokes("up");
+        settle(window);
+        view.read_with(window, |tree, _| {
+            assert_eq!(tree.cursor(), Some(1));
+            assert!(tree.model.selected(3));
+            assert!(!tree.model.selected(1));
+        });
+        assert_eq!(visible(&view, window), [0, 1, 3, 4]);
+        assert_eq!(*events.borrow(), [TreeEvent::CursorMoved { node: 1 }]);
+    }
+
+    #[gpui_kit::test]
     fn filtered_native_row_lifts_and_returns_after_leaving_target(cx: &mut TestAppContext) {
         let (view, _, dropped, window) = open(cx, |tree| tree.focusable(true));
         let target = window.update(|w, _| w.find("arrange").bounds());

@@ -197,6 +197,10 @@ impl TreeModel {
         }
     }
 
+    pub(crate) fn set_cursor(&mut self, id: NodeId) {
+        self.cursor = Some(id);
+    }
+
     pub fn navigate(&mut self, direction: Navigation, source: &dyn TreeSource) -> Option<NodeId> {
         self.navigate_shown(direction, source, |_| true)
     }

@@ -495,6 +495,8 @@ impl<const P: bool> TreeView<P> {
         }
     }
 
+    /// Add the view to the tab order. Clicking a TreeList label also focuses the view
+    /// when enabled.
     pub fn focusable(mut self, enabled: bool) -> Self {
         self.tab_stop = enabled;
         self
@@ -1063,7 +1065,11 @@ impl<const P: bool> TreeView<P> {
                 }
                 .min(self.row_count().saturating_sub(1));
                 if let Some(row) = self.model_rank(next).and_then(|rank| self.model.row(rank)) {
-                    self.model.select(row.id, false);
+                    if P {
+                        self.model.select(row.id, false);
+                    } else {
+                        self.model.set_cursor(row.id);
+                    }
                 }
             } else {
                 if matches!(direction, Navigation::Left | Navigation::Right) {
@@ -2027,7 +2033,12 @@ impl<const P: bool> TreeView<P> {
             let selected = self.model.selected(id);
             let active = self.model.cursor() == Some(id);
             let label = SharedString::from(self.source.label(id).to_owned());
-            let select = cx.listener(move |this, event: &gpui_kit::ClickEvent, _, cx| {
+            let select = cx.listener(move |this, event: &gpui_kit::ClickEvent, window, cx| {
+                if !P && !preview && this.tab_stop {
+                    // The label button suppresses default mouse focus. Transfer focus on
+                    // click so a press that becomes a drag leaves focus alone.
+                    window.focus(&this.focus, cx);
+                }
                 let extend = event.modifiers().control || event.modifiers().platform;
                 // The second click of a double-click keeps the row selected.
                 if event.click_count() < 2 || !this.model.selected(id) {
@@ -3272,7 +3283,6 @@ mod tests {
             })
         };
         assert_eq!(selected(window), (true, false));
-        window.update(|window, cx| view.read(cx).focus.clone().focus(window, cx));
         events.borrow_mut().clear();
 
         window.simulate_keystrokes("down");
