@@ -350,6 +350,7 @@ pub struct DopeSheet {
     model: DopeModel,
     strip: Rc<RefCell<strip::DiamondStrip>>,
     surface: PlotSurface,
+    foreground: PlotSurface,
     format: TimeFormat,
     drag: Option<Edit>,
     body: Rc<Cell<Bounds<Pixels>>>,
@@ -752,6 +753,7 @@ impl DopeSheet {
     ) -> Entity<Self> {
         cx.new(|cx| {
             let doc = store.select(cx, |d: &DopeDoc| d.clone());
+            let axis = Axis::new(0., length.max(1e-3), 800.);
             let mut sheet = Self {
                 strip: {
                     let strip = Rc::new(RefCell::new(strip::DiamondStrip::default()));
@@ -764,11 +766,8 @@ impl DopeSheet {
                 doc,
                 derived: Derived::default(),
                 model: DopeModel::from_flat(Vec::new()),
-                surface: PlotSurface::timeline_with_ruler(
-                    Axis::new(0., length.max(1e-3), 800.),
-                    format,
-                    ruler,
-                ),
+                surface: PlotSurface::timeline_with_ruler(axis, format, ruler),
+                foreground: PlotSurface::new(axis),
                 format,
                 drag: None,
                 body: Rc::default(),
@@ -1292,6 +1291,12 @@ impl DopeSheet {
         self.surface.add_layer(layer);
         cx.notify();
     }
+    /// Paint a host layer over expanded curves, below the playhead.
+    pub fn add_foreground_layer(&mut self, layer: impl crate::Layer, cx: &mut Context<Self>) {
+        self.foreground.add_layer(layer);
+        cx.notify();
+    }
+
     pub fn set_focusable(&mut self, on: bool, cx: &mut Context<Self>) {
         self.focusable = Some(on);
         cx.notify();
@@ -3414,7 +3419,8 @@ impl DopeSheet {
                 },
             );
         }
-        let mut foreground = PlotSurface::new(self.surface.axis);
+        let mut foreground = self.foreground.clone();
+        foreground.axis = self.surface.axis;
         foreground.add_layer(Playhead {
             time: self.doc.get(cx).playhead,
             format: self.format,
