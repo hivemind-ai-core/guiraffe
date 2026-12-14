@@ -21,8 +21,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, Theme, tooltip::Tooltip};
 use gpui_kit::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Role, Styled, TestSupportExt,
-    Window, canvas, div, prelude::*, px,
+    MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Role, SharedString, Styled,
+    TestSupportExt, Window, canvas, div, prelude::*, px,
 };
 use guiraffe_components::gesture::{
     Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures, Modifiers,
@@ -351,6 +351,7 @@ pub struct DopeSheet {
     strip: Rc<RefCell<strip::DiamondStrip>>,
     surface: PlotSurface,
     foreground: PlotSurface,
+    playhead_label: Option<Rc<dyn Fn(f64) -> SharedString>>,
     format: TimeFormat,
     drag: Option<Edit>,
     body: Rc<Cell<Bounds<Pixels>>>,
@@ -768,6 +769,7 @@ impl DopeSheet {
                 model: DopeModel::from_flat(Vec::new()),
                 surface: PlotSurface::timeline_with_ruler(axis, format, ruler),
                 foreground: PlotSurface::new(axis),
+                playhead_label: None,
                 format,
                 drag: None,
                 body: Rc::default(),
@@ -1294,6 +1296,16 @@ impl DopeSheet {
     /// Paint a host layer over expanded curves, below the playhead.
     pub fn add_foreground_layer(&mut self, layer: impl crate::Layer, cx: &mut Context<Self>) {
         self.foreground.add_layer(layer);
+        cx.notify();
+    }
+
+    /// Format the badge on the ruler without changing snapping or seeking.
+    pub fn set_playhead_label(
+        &mut self,
+        label: impl Fn(f64) -> SharedString + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.playhead_label = Some(Rc::new(label));
         cx.notify();
     }
 
@@ -3421,10 +3433,15 @@ impl DopeSheet {
         }
         let mut foreground = self.foreground.clone();
         foreground.axis = self.surface.axis;
-        foreground.add_layer(Playhead {
+        let playhead = Playhead {
             time: self.doc.get(cx).playhead,
             format: self.format,
-        });
+        };
+        if let Some(label) = &self.playhead_label {
+            foreground.add_layer(playhead.with_label(label(playhead.time)));
+        } else {
+            foreground.add_layer(playhead);
+        }
         if let Some(Edit::Box { start, end, .. }) = &self.drag {
             let (start, end) = (*start, *end);
             foreground.add_layer(SelectionBox {
