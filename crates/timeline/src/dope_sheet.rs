@@ -21,8 +21,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, Theme, tooltip::Tooltip};
 use gpui_kit::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Role, Styled, TestSupportExt,
-    Window, canvas, div, prelude::*, px,
+    MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Role, SharedString, Styled,
+    TestSupportExt, Window, canvas, div, prelude::*, px,
 };
 use guiraffe_components::gesture::{
     Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures, Modifiers,
@@ -350,6 +350,8 @@ pub struct DopeSheet {
     model: DopeModel,
     strip: Rc<RefCell<strip::DiamondStrip>>,
     surface: PlotSurface,
+    foreground: PlotSurface,
+    playhead_label: Option<Rc<dyn Fn(f64) -> SharedString>>,
     format: TimeFormat,
     drag: Option<Edit>,
     body: Rc<Cell<Bounds<Pixels>>>,
@@ -738,8 +740,21 @@ impl DopeSheet {
         length: f64,
         cx: &mut App,
     ) -> Entity<Self> {
+        Self::with_store_and_ruler(store, format, length, crate::plot::Ruler(format), cx)
+    }
+
+    /// A sheet with a host-painted time ruler, for example a project's musical
+    /// positions. The format still owns snapping and grid resolution.
+    pub fn with_store_and_ruler(
+        store: Store<DopeDoc>,
+        format: TimeFormat,
+        length: f64,
+        ruler: impl crate::Layer,
+        cx: &mut App,
+    ) -> Entity<Self> {
         cx.new(|cx| {
             let doc = store.select(cx, |d: &DopeDoc| d.clone());
+            let axis = Axis::new(0., length.max(1e-3), 800.);
             let mut sheet = Self {
                 strip: {
                     let strip = Rc::new(RefCell::new(strip::DiamondStrip::default()));
@@ -752,7 +767,9 @@ impl DopeSheet {
                 doc,
                 derived: Derived::default(),
                 model: DopeModel::from_flat(Vec::new()),
-                surface: PlotSurface::timeline(Axis::new(0., length.max(1e-3), 800.), format),
+                surface: PlotSurface::timeline_with_ruler(axis, format, ruler),
+                foreground: PlotSurface::new(axis),
+                playhead_label: None,
                 format,
                 drag: None,
                 body: Rc::default(),
@@ -1276,6 +1293,22 @@ impl DopeSheet {
         self.surface.add_layer(layer);
         cx.notify();
     }
+    /// Paint a host layer over expanded curves, below the playhead.
+    pub fn add_foreground_layer(&mut self, layer: impl crate::Layer, cx: &mut Context<Self>) {
+        self.foreground.add_layer(layer);
+        cx.notify();
+    }
+
+    /// Format the badge on the ruler without changing snapping or seeking.
+    pub fn set_playhead_label(
+        &mut self,
+        label: impl Fn(f64) -> SharedString + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.playhead_label = Some(Rc::new(label));
+        cx.notify();
+    }
+
     pub fn set_focusable(&mut self, on: bool, cx: &mut Context<Self>) {
         self.focusable = Some(on);
         cx.notify();
@@ -3398,11 +3431,17 @@ impl DopeSheet {
                 },
             );
         }
-        let mut foreground = PlotSurface::new(self.surface.axis);
-        foreground.add_layer(Playhead {
+        let mut foreground = self.foreground.clone();
+        foreground.axis = self.surface.axis;
+        let playhead = Playhead {
             time: self.doc.get(cx).playhead,
             format: self.format,
-        });
+        };
+        if let Some(label) = &self.playhead_label {
+            foreground.add_layer(playhead.with_label(label(playhead.time)));
+        } else {
+            foreground.add_layer(playhead);
+        }
         if let Some(Edit::Box { start, end, .. }) = &self.drag {
             let (start, end) = (*start, *end);
             foreground.add_layer(SelectionBox {

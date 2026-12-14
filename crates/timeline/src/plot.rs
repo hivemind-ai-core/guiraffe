@@ -371,13 +371,31 @@ pub struct Playhead {
 }
 impl Layer for Playhead {
     fn prepaint(&self, p: &PlotContext, o: &mut Vec<Primitive>) {
+        self.paint(p, o, || crate::axis::label(self.time, self.format).into());
+    }
+}
+
+struct LabelledPlayhead(Playhead, SharedString);
+
+impl Layer for LabelledPlayhead {
+    fn prepaint(&self, p: &PlotContext, o: &mut Vec<Primitive>) {
+        self.0.paint(p, o, || self.1.clone());
+    }
+}
+
+impl Playhead {
+    pub(crate) fn with_label(self, label: SharedString) -> impl Layer {
+        LabelledPlayhead(self, label)
+    }
+
+    fn paint(&self, p: &PlotContext, o: &mut Vec<Primitive>, label: impl FnOnce() -> SharedString) {
         let x = p.x.x(self.time);
         if !(0. ..=p.x.width).contains(&x) {
             return;
         }
         line(o, (x, 0.), (x, p.height), Ink::Accent);
         if p.header {
-            let text = crate::axis::label(self.time, self.format);
+            let text = label();
             let width = (text.len() as f64 * 8. + 8.)
                 .clamp(24., 150.)
                 .min(p.x.width);
@@ -392,7 +410,7 @@ impl Layer for Playhead {
             o.push(Primitive::Text {
                 x: left + 4.,
                 y: 4.,
-                text: text.into(),
+                text,
                 ink: Ink::SelectionText,
             });
         }
@@ -523,8 +541,12 @@ impl PlotSurface {
         }
     }
     pub fn timeline(axis: Axis, format: TimeFormat) -> Self {
+        Self::timeline_with_ruler(axis, format, Ruler(format))
+    }
+
+    pub(crate) fn timeline_with_ruler(axis: Axis, format: TimeFormat, ruler: impl Layer) -> Self {
         let mut s = Self::new(axis);
-        s.add_layer(Ruler(format));
+        s.add_layer(ruler);
         s.add_layer(GridMarks(format));
         s.add_layer(Gridlines {
             format,
