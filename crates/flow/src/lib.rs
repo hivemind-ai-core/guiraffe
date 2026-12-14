@@ -13,6 +13,7 @@ mod routes;
 mod state;
 pub use bus::{FlowAction, FlowOutcome, action_names};
 pub use gesture::FlowGesture;
+pub use node::node_card;
 pub use state::{FlowCanvas, FlowState};
 /// Compatibility name for the state/view host. New compositions can use FlowCanvas.
 pub type Flow = FlowState;
@@ -141,6 +142,8 @@ pub struct FlowOptions {
     pub overview_card_height: f32,
     /// The opacity of a node faded by [`FlowViewport::set_node_emphasis`], 0 to 1.
     pub dimmed_node_opacity: f32,
+    /// The opacity of ghost nodes ([`FlowViewport::set_ghost_nodes`]), 0 to 1.
+    pub ghost_node_opacity: f32,
 }
 /// Fewer visible nodes than this always draw as cards, however far out the camera is.
 pub const OVERVIEW_MIN_VISIBLE_NODES: usize = 256;
@@ -156,6 +159,7 @@ impl Default for FlowOptions {
             fit_on_init: true,
             overview_card_height: 16.,
             dimmed_node_opacity: 0.3,
+            ghost_node_opacity: 1.0,
         }
     }
 }
@@ -185,6 +189,8 @@ pub struct FlowViewport {
     meshes: Rc<RefCell<paint::MeshCache>>,
     last_error: Option<FlowError>,
     nodes: BTreeMap<core::NodeId, Entity<node::NodeCard>>,
+    /// Presentation-only nodes drawn above the graph (see [`FlowViewport::set_ghost_nodes`]).
+    ghosts: Vec<Node>,
     /// Which nodes are drawn faded (view state; see [`FlowViewport::set_node_emphasis`]).
     emphasis: core::NodeEmphasis,
     /// The host's live tooltips; `None` costs nothing (no edge hover tracking).
@@ -367,6 +373,7 @@ impl FlowViewport {
             ordered_ids: Vec::new(),
             layout_preview: None,
             patch_preview: None,
+            ghosts: Vec::new(),
             order_scene: None,
             order_selection: None,
             last_query_ids: Vec::new(),
@@ -885,6 +892,30 @@ impl FlowViewport {
         }
         true
     }
+    /// Draws `nodes` as ghosts: the cards and typed ports they would have once added, at
+    /// their own `pos` and `size` in graph space, so they pan, zoom and clip with the canvas
+    /// and sit above the graph. For drag ghosts, paste previews, palettes and templates; the
+    /// host owns where they land and when they go. Ghosts are view state: the document,
+    /// selection and history are untouched, their ids need not be free, and they are inert
+    /// (no hit testing, focus or keyboard; see [`node_card`]). An empty list draws and costs
+    /// nothing. Returns whether it changed.
+    pub fn set_ghost_nodes(
+        &mut self,
+        nodes: impl IntoIterator<Item = Node>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let nodes: Vec<Node> = nodes.into_iter().collect();
+        if nodes == self.ghosts {
+            return false;
+        }
+        self.ghosts = nodes;
+        cx.notify();
+        true
+    }
+    /// The ghost nodes drawn ([`FlowViewport::set_ghost_nodes`]).
+    pub fn ghost_nodes(&self) -> &[Node] {
+        &self.ghosts
+    }
     /// Which nodes are faded.
     pub fn node_emphasis(&self) -> &core::NodeEmphasis {
         &self.emphasis
@@ -1233,6 +1264,45 @@ impl Focusable for FlowViewport {
         self.focus.clone()
     }
 }
+impl FlowViewport {
+    /// The ghost cards in `area` (graph space), placed on screen by `viewport`.
+    fn render_ghosts(
+        &self,
+        viewport: Viewport,
+        area: core::Rect,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<AnyElement> {
+        if self.ghosts.is_empty() {
+            return Vec::new();
+        }
+        let opacity = self.options.ghost_node_opacity.clamp(0., 1.);
+        self.ghosts
+            .iter()
+            .filter(|node| {
+                core::Rect::new(node.pos.x, node.pos.y, node.size.x, node.size.y).intersects(area)
+            })
+            .map(|node| {
+                let at = viewport.screen(node.pos);
+                div()
+                    .absolute()
+                    .left(px(at.x))
+                    .top(px(at.y))
+                    .w(px(node.size.x * viewport.zoom))
+                    .h(px(node.size.y * viewport.zoom))
+                    .when(opacity < 1., |ghost| ghost.opacity(opacity))
+                    .child(node::node_card(
+                        node,
+                        viewport.zoom,
+                        self.renderer.as_ref(),
+                        window,
+                        cx,
+                    ))
+                    .into_any_element()
+            })
+            .collect()
+    }
+}
 impl Render for FlowViewport {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(test)]
@@ -1425,6 +1495,7 @@ impl Render for FlowViewport {
                             connected,
                             dimmed: self.dimmed(*id),
                             tips: self.tips.as_ref(),
+                            inert: false,
                         },
                         viewport.zoom,
                         self.renderer.as_ref(),
@@ -1506,6 +1577,7 @@ impl Render for FlowViewport {
                 )
             })
             .collect();
+        let ghosts = self.render_ghosts(viewport, area, window, cx);
         let bounds = self.bounds.clone();
         let weak = cx.entity().downgrade();
         let first_fit = self.first_fit.clone();
@@ -1672,6 +1744,7 @@ impl Render for FlowViewport {
             .children(edge_tip)
             .children(labels)
             .children(nodes)
+            .children(ghosts)
             .when(self.options.minimap, |root| {
                 let map = paint::minimap_rect(self.size());
                 root.child(
