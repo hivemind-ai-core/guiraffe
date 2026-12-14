@@ -144,6 +144,9 @@ pub use fast::layers::scene::{
 #[cfg(any(test, feature = "test-support"))]
 pub use fast::patch::PatchStats;
 pub use fast::paint_record::PaintRecord;
+pub use fast::reuse_diagnostics::{
+    ChangedDependency, ContextChange, ReusePhase, ReuseRejection, ReuseRejectionRecord,
+};
 pub use fast::quad_batch::{QuadBatch, QuadBatchBuilder};
 pub use fast::quarter_turn::QuarterTurn;
 pub use fast::stats::LayoutStats;

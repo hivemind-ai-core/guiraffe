@@ -26,6 +26,7 @@ use crate::fast::retained::{EnclosingRetained, OpenPaint};
 use crate::fast::retained::{
     PaintStatus, RetainedLayout, RetainedSubtree, ViewLayoutState, ViewPrepaint, ViewPrepaintState,
 };
+use crate::fast::reuse_diagnostics::ReuseRejection;
 use crate::fast::text_style::TextStyleStack;
 use crate::key_dispatch::{DispatchNodeId, DispatchTree};
 use crate::window::DeferredDraw;
@@ -378,33 +379,39 @@ impl Window {
     /// it was laid out last frame, with those views built again at their own
     /// nodes, if it can be: nothing it read itself changed, it is hovered as
     /// it was, and the nested views ask for the layout they had.
-    pub(crate) fn splice_layout(&mut self, id: &GlobalElementId, cx: &mut App) -> Option<Splice> {
-        if self.refreshing
-            || cx.has_active_drag()
-            || crate::fast::a11y::stale(&self.a11y)
-            || self.is_inspector_picking(cx)
-            || self.retained_state.dirty_subtrees.contains(id)
-            || self.next_frame.retained.by_id.contains_key(id)
-            || crate::fast::layers::paint::inside_layer(self)
-        {
-            return None;
+    pub(crate) fn splice_layout(
+        &mut self,
+        id: &GlobalElementId,
+        cx: &mut App,
+    ) -> Result<Splice, ReuseRejection> {
+        if let Some(rejection) = self.frame_reuse_rejection(id, cx) {
+            return Err(rejection);
         }
-        let entity = view_entity(id)?;
+        let entity = view_entity(id).ok_or(ReuseRejection::NoRecord)?;
         if self.retained_state.notified_entities.contains(&entity) {
-            return None;
+            return Err(ReuseRejection::Notified);
         }
-        let previous = self.rendered_frame.retained.find(id)?;
+        let previous = self
+            .rendered_frame
+            .retained
+            .find(id)
+            .ok_or(ReuseRejection::NoRecord)?;
         let records = &self.rendered_frame.retained.records;
         let record = &records[previous];
-        let layout = record.layout.as_ref()?;
+        let layout = record.layout.as_ref().ok_or(ReuseRejection::NoLayout)?;
         if layout.rem_size != self.rem_size()
             || layout.text_style != self.text_style()
             || layout.inherited != crate::inherited::capture()
-            || cx.dependencies_changed(&record.own_dependencies, self.inside_notified_view())
-            || crate::fast::layers::invalidate::offset_read_changed(self, &record.own_dependencies)
-            || !self.hovers_unchanged(&record.own_hovers)
         {
-            return None;
+            return Err(ReuseRejection::LayoutContextChanged);
+        }
+        if cx.dependencies_changed(&record.own_dependencies, self.inside_notified_view())
+            || crate::fast::layers::invalidate::offset_read_changed(self, &record.own_dependencies)
+        {
+            return Err(ReuseRejection::OwnDependenciesChanged);
+        }
+        if !self.hovers_unchanged(&record.own_hovers) {
+            return Err(ReuseRejection::OwnHoverChanged);
         }
 
         // The outermost dirty views nested in it are the gaps. Every view
@@ -414,12 +421,14 @@ impl Window {
         let mut index = previous + 1;
         while index <= previous + record.nested {
             let nested = &records[index];
-            if view_entity(&nested.id).is_some_and(|entity| self.dirty_views.contains(&entity)) {
+            if let Some(entity) = view_entity(&nested.id)
+                && self.dirty_views.contains(&entity)
+            {
                 if nested.rebuild.is_none()
                     || nested.layout.is_none()
                     || !matches!(nested.paint, PaintStatus::Painted { .. })
                 {
-                    return None;
+                    return Err(ReuseRejection::NestedNotRebuildable(entity));
                 }
                 // A splice skips the ancestor's prepaint. If that prepaint
                 // places a separate layout root (an overlay laid out at an
@@ -440,7 +449,7 @@ impl Window {
             index += nested.nested + 1;
         }
         if gaps.is_empty() {
-            return None;
+            return Err(ReuseRejection::NoDirtyNested);
         }
 
         // Deferred views are prepainted after their ancestors have closed
@@ -450,7 +459,7 @@ impl Window {
         // frame, so it must not read anything dirty or changed since; deferred
         // draws inside a gap are safe because that gap rebuilds them.
         if !self.deferred_outside_gaps_unchanged(previous, &gaps, cx) {
-            return None;
+            return Err(ReuseRejection::DeferredChanged);
         }
 
         let mut kept = kept_keys(
@@ -477,7 +486,7 @@ impl Window {
         let engine = self.layout_engine.as_mut().unwrap();
         let transient_before = engine.transient_count();
         if !engine.try_keep_retained(&kept) {
-            return None;
+            return Err(ReuseRejection::LayoutNotKept);
         }
 
         // A gap laid out differently from last frame, at the node it had,
@@ -486,32 +495,38 @@ impl Window {
         // computed. A gap at another node changes the view's own tree.
         let mut built = Vec::with_capacity(gaps.len());
         let mut unchanged = true;
-        let mut same_roots = true;
+        let mut rejection = None;
         for gap in gaps {
             let is_detached = detached.contains(&gap);
-            let (gap, gap_layout) = self.lay_out_gap(gap, cx)?;
+            let Some(gap_entity) = view_entity(&self.rendered_frame.retained.records[gap].id)
+            else {
+                return Err(ReuseRejection::NoRecord);
+            };
+            let (gap, gap_layout) = self
+                .lay_out_gap(gap, cx)
+                .ok_or(ReuseRejection::NestedNotRebuildable(gap_entity))?;
             built.push(gap);
             match gap_layout {
                 GapLayout::Unchanged => {}
                 // A detached gap laid out differently needs the ancestor's
                 // prepaint to lay out its root again: build the ancestor.
                 GapLayout::Changed if is_detached => {
-                    same_roots = false;
+                    rejection = Some(ReuseRejection::DetachedNestedChanged(gap_entity));
                     break;
                 }
                 GapLayout::Changed => unchanged = false,
                 GapLayout::NewRoot => {
-                    same_roots = false;
+                    rejection = Some(ReuseRejection::NestedNewRoot(gap_entity));
                     break;
                 }
             }
         }
-        if !same_roots {
+        if let Some(rejection) = rejection {
             // The view around them is built after all; the views built so
             // far are taken over by their elements there, not built twice.
             self.layout_engine.as_mut().unwrap().release_kept(&kept);
             self.stash_gaps(built);
-            return None;
+            return Err(rejection);
         }
 
         self.next_frame
@@ -547,7 +562,7 @@ impl Window {
                     })
                 }
             });
-        Some(Splice {
+        Ok(Splice {
             previous,
             entity_updates,
             gaps: built,
@@ -569,66 +584,76 @@ impl Window {
         bounds: Bounds<Pixels>,
         layout: Option<Rc<crate::fast::retained::RetainedLayout>>,
         cx: &mut App,
-    ) -> Option<Splice> {
-        if self.refreshing
-            || cx.has_active_drag()
-            || crate::fast::a11y::stale(&self.a11y)
-            || self.is_inspector_picking(cx)
-            || self.retained_state.dirty_subtrees.contains(id)
-            || self.next_frame.retained.by_id.contains_key(id)
-            || crate::fast::layers::paint::inside_layer(self)
-        {
-            return None;
+    ) -> Result<Splice, ReuseRejection> {
+        if let Some(rejection) = self.frame_reuse_rejection(id, cx) {
+            return Err(rejection);
         }
-        let entity = view_entity(id)?;
+        let entity = view_entity(id).ok_or(ReuseRejection::NoRecord)?;
         if self.retained_state.notified_entities.contains(&entity) {
-            return None;
+            return Err(ReuseRejection::Notified);
         }
-        let previous = self.rendered_frame.retained.find(id)?;
-        if !self.retained_context_matches(previous, bounds) {
-            return None;
+        let previous = self
+            .rendered_frame
+            .retained
+            .find(id)
+            .ok_or(ReuseRejection::NoRecord)?;
+        if let Some(change) = self.retained_context_change(previous, bounds) {
+            return Err(ReuseRejection::ContextChanged(change));
         }
         let records = &self.rendered_frame.retained.records;
         let record = &records[previous];
         if cx.notified_dependencies_changed(&record.own_dependencies)
             || crate::fast::layers::invalidate::offset_read_changed(self, &record.own_dependencies)
-            || !self.hovers_unchanged(&record.own_hovers)
         {
-            return None;
+            return Err(ReuseRejection::OwnDependenciesChanged);
+        }
+        if !self.hovers_unchanged(&record.own_hovers) {
+            return Err(ReuseRejection::OwnHoverChanged);
         }
 
         let mut gaps = Vec::new();
         let mut index = previous + 1;
         while index <= previous + record.nested {
             let nested = &records[index];
-            if view_entity(&nested.id).is_some_and(|entity| self.dirty_views.contains(&entity)) {
+            if let Some(entity) = view_entity(&nested.id)
+                && self.dirty_views.contains(&entity)
+            {
                 if !nested
                     .rebuild
                     .as_ref()
                     .is_some_and(|rebuild| rebuild.is_cached())
                     || !matches!(nested.paint, PaintStatus::Painted { .. })
                 {
-                    return None;
+                    return Err(ReuseRejection::NestedNotRebuildable(entity));
                 }
                 gaps.push(index);
             }
             index += nested.nested + 1;
         }
         if gaps.is_empty() {
-            return None;
+            return Err(ReuseRejection::NoDirtyNested);
         }
         // As in `splice_layout`: deferred draws outside the gaps are copied,
         // so they must not read anything dirty or changed.
         if !self.deferred_outside_gaps_unchanged(previous, &gaps, cx) {
-            return None;
+            return Err(ReuseRejection::DeferredChanged);
         }
 
         let entity_updates = cx.entities.access_log.update_generation();
-        let gaps = gaps
-            .into_iter()
-            .map(|gap| self.cached_gap(gap, cx))
-            .collect::<Option<Vec<_>>>()?;
-        Some(Splice {
+        let mut built = Vec::with_capacity(gaps.len());
+        for gap in gaps {
+            let gap_entity = view_entity(&self.rendered_frame.retained.records[gap].id);
+            match self.cached_gap(gap, cx) {
+                Some(gap) => built.push(gap),
+                None => {
+                    return Err(ReuseRejection::NestedNotRebuildable(
+                        gap_entity.unwrap_or(entity),
+                    ));
+                }
+            }
+        }
+        let gaps = built;
+        Ok(Splice {
             previous,
             entity_updates,
             gaps,

@@ -18,6 +18,7 @@
 //! on its own later, when what is around it has to be built.
 
 use crate::fast::dependencies::{DependencyRecording, RecordedDependencies, RenderDependencies};
+use crate::fast::reuse_diagnostics::{ReusePhase, ReuseRejection};
 use crate::fast::splice::{Prebuilt, Rebuild, Splice, SplicedPrepaint};
 use crate::window::{PaintIndex, PrepaintStateIndex};
 use crate::{
@@ -37,6 +38,7 @@ pub(crate) fn begin_frame(window: &mut Window, cx: &App) {
     window.fast_layout.phase_times.begin();
     crate::fast::a11y::new_frame(window);
     window.mark_changed_retained_views_dirty(cx);
+    crate::fast::reuse_diagnostics::begin_frame(window);
 }
 
 /// Prepares `window` for an element drawn outside of its frames, as
@@ -303,6 +305,8 @@ pub(crate) struct RetainedState {
     /// The stacks the last splice gap was drawn with, for the next to be
     /// drawn with rather than allocate. See [`Window::enter_gap`].
     pub(crate) gap_spares: GapSpares,
+    /// See [`crate::fast::reuse_diagnostics`].
+    pub(crate) reuse_diagnostics: crate::fast::reuse_diagnostics::ReuseDiagnostics,
 }
 
 impl RetainedState {
@@ -324,6 +328,7 @@ impl RetainedState {
             installed_input_focus: None,
             patch: crate::fast::patch::PatchState::new(),
             gap_spares: GapSpares::default(),
+            reuse_diagnostics: Default::default(),
         }
     }
 
@@ -621,7 +626,11 @@ impl Window {
     ///
     /// Where it is drawn is not checked here; see
     /// [`Window::retained_context_matches`].
-    pub(crate) fn reusable_retained(&self, id: &GlobalElementId, cx: &App) -> Option<usize> {
+    pub(crate) fn reusable_retained(
+        &self,
+        id: &GlobalElementId,
+        cx: &App,
+    ) -> Result<usize, ReuseRejection> {
         self.reusable_record(id, cx, false)
     }
 
@@ -630,22 +639,28 @@ impl Window {
     /// finds it, but for what it read updated without being notified, which
     /// does not draw a cached view again (see
     /// [`App::notified_dependencies_changed`]).
-    pub(crate) fn reusable_cached(&self, id: &GlobalElementId, cx: &App) -> Option<usize> {
+    pub(crate) fn reusable_cached(
+        &self,
+        id: &GlobalElementId,
+        cx: &App,
+    ) -> Result<usize, ReuseRejection> {
         self.reusable_record(id, cx, true)
     }
 
-    fn reusable_record(&self, id: &GlobalElementId, cx: &App, cached: bool) -> Option<usize> {
-        if self.refreshing
-            || cx.has_active_drag()
-            || crate::fast::a11y::stale(&self.a11y)
-            || self.is_inspector_picking(cx)
-            || self.retained_state.dirty_subtrees.contains(id)
-            || self.next_frame.retained.by_id.contains_key(id)
-            || crate::fast::layers::paint::inside_layer(self)
-        {
-            return None;
+    fn reusable_record(
+        &self,
+        id: &GlobalElementId,
+        cx: &App,
+        cached: bool,
+    ) -> Result<usize, ReuseRejection> {
+        if let Some(rejection) = self.frame_reuse_rejection(id, cx) {
+            return Err(rejection);
         }
-        let index = self.rendered_frame.retained.find(id)?;
+        let index = self
+            .rendered_frame
+            .retained
+            .find(id)
+            .ok_or(ReuseRejection::NoRecord)?;
         let record = &self.rendered_frame.retained.records[index];
         let changed = if cached {
             cx.notified_dependencies_changed(&record.dependencies)
@@ -654,11 +669,13 @@ impl Window {
         };
         if changed
             || crate::fast::layers::invalidate::offset_read_changed(self, &record.dependencies)
-            || !self.hovers_unchanged(&record.hover_dependencies)
         {
-            return None;
+            return Err(ReuseRejection::DependenciesChanged);
         }
-        Some(index)
+        if !self.hovers_unchanged(&record.hover_dependencies) {
+            return Err(ReuseRejection::HoverChanged);
+        }
+        Ok(index)
     }
 
     /// Whether the subtree last frame's record `previous` stands for would be
@@ -681,14 +698,14 @@ impl Window {
         &mut self,
         previous: usize,
         cx: &mut App,
-    ) -> Option<LayoutId> {
+    ) -> Result<LayoutId, ReuseRejection> {
         let record = &self.rendered_frame.retained.records[previous];
-        let layout = record.layout.as_ref()?;
+        let layout = record.layout.as_ref().ok_or(ReuseRejection::NoLayout)?;
         if layout.rem_size != self.rem_size()
             || layout.text_style != self.text_style()
             || layout.inherited != crate::inherited::capture()
         {
-            return None;
+            return Err(ReuseRejection::LayoutContextChanged);
         }
         if !self
             .layout_engine
@@ -696,14 +713,14 @@ impl Window {
             .unwrap()
             .try_keep_retained(&layout.keys)
         {
-            return None;
+            return Err(ReuseRejection::LayoutNotKept);
         }
         self.next_frame
             .accessed_element_states
             .extend(layout.element_states.iter().cloned());
         let root = layout.root;
         cx.replay_dependencies(&record.dependencies);
-        Some(root)
+        Ok(root)
     }
 
     /// Gives back the layout nodes [`Window::reuse_retained_layout`] kept, for
@@ -924,7 +941,10 @@ impl Window {
         let end = self.paint_index();
         // Drawn from a moved copy, clipped anew: its scene may differ in length.
         let copied_whole = !is_moved && end == source.end.shifted(&source.start, &start);
-        debug_assert!(copied_whole || is_moved, "a reused paint range changed length");
+        debug_assert!(
+            copied_whole || is_moved,
+            "a reused paint range changed length"
+        );
         if copied_whole {
             crate::fast::layers::reuse::follow_paint(self, &source, &start);
         }
@@ -1609,13 +1629,24 @@ impl<V: View> ViewElement<V> {
                         if let Some((prebuilt, layout_id)) = window.take_prebuilt(global_id, cx) {
                             return (layout_id, ViewLayout::Prebuilt(Box::new(prebuilt)));
                         }
-                        if !window.dirty_views.contains(&entity_id)
-                            && let Some(previous) = window.reusable_retained(global_id, cx)
-                            && let Some(layout_id) = window.reuse_retained_layout(previous, cx)
-                        {
-                            return (layout_id, ViewLayout::Retained { previous });
-                        }
-                        if !window.dirty_views.contains(&entity_id)
+                        let dirty = window.dirty_views.contains(&entity_id);
+                        let rejection = if !dirty {
+                            match window
+                                .reusable_retained(global_id, cx)
+                                .and_then(|previous| {
+                                    window
+                                        .reuse_retained_layout(previous, cx)
+                                        .map(|layout_id| (previous, layout_id))
+                                }) {
+                                Ok((previous, layout_id)) => {
+                                    return (layout_id, ViewLayout::Retained { previous });
+                                }
+                                Err(rejection) => rejection,
+                            }
+                        } else {
+                            ReuseRejection::NoRecord
+                        };
+                        if !dirty
                             && let Some((layout_id, kept)) =
                                 crate::fast::layers::reuse::reuse_kept_layout(
                                     window, global_id, entity_id, cx,
@@ -1623,11 +1654,28 @@ impl<V: View> ViewElement<V> {
                         {
                             return (layout_id, ViewLayout::Kept(kept));
                         }
-                        if window.dirty_views.contains(&entity_id)
-                            && let Some(splice) = window.splice_layout(global_id, cx)
-                            && let Some(root) = window.retained_layout_root(splice.previous())
-                        {
-                            return (root, ViewLayout::Spliced(splice));
+                        let rejection = if dirty {
+                            match window.splice_layout(global_id, cx) {
+                                Ok(splice) => {
+                                    match window.retained_layout_root(splice.previous()) {
+                                        Some(root) => return (root, ViewLayout::Spliced(splice)),
+                                        None => ReuseRejection::NoLayout,
+                                    }
+                                }
+                                Err(rejection) => rejection,
+                            }
+                        } else {
+                            rejection
+                        };
+                        if window.reuse_diagnostics_active() {
+                            window.note_reuse_rejection(
+                                global_id,
+                                crate::fast::reuse_diagnostics::view_type_name(self.view.as_ref()),
+                                false,
+                                ReusePhase::Layout,
+                                rejection,
+                                cx,
+                            );
                         }
                         let start = note_rendering(window, cx, entity_id);
                         let mut recording = window.begin_retained_layout(cx);
@@ -1746,6 +1794,18 @@ impl<V: View> ViewElement<V> {
                             window.reuse_retained_prepaint(previous, true, cx),
                         );
                     }
+                    if window.reuse_diagnostics_active()
+                        && let Some(change) = window.retained_context_change(previous, bounds)
+                    {
+                        window.note_reuse_rejection(
+                            global_id,
+                            crate::fast::reuse_diagnostics::view_type_name(self.view.as_ref()),
+                            false,
+                            ReusePhase::Prepaint,
+                            ReuseRejection::ContextChanged(change),
+                            cx,
+                        );
+                    }
                     self.build_at_retained_layout(previous, global_id, bounds, window, cx)
                 }
                 ViewLayout::Kept(layout) => {
@@ -1776,6 +1836,21 @@ impl<V: View> ViewElement<V> {
                     {
                         return window.splice_prepaint(global_id, splice, cx);
                     }
+                    if window.reuse_diagnostics_active() {
+                        let reason = window
+                            .retained_context_change(previous, bounds)
+                            .map_or(ReuseRejection::SpliceLayoutChanged, |change| {
+                                ReuseRejection::ContextChanged(change)
+                            });
+                        window.note_reuse_rejection(
+                            global_id,
+                            crate::fast::reuse_diagnostics::view_type_name(self.view.as_ref()),
+                            false,
+                            ReusePhase::Prepaint,
+                            reason,
+                            cx,
+                        );
+                    }
                     window.abandon_splice(splice);
                     self.build_at_retained_layout(previous, global_id, bounds, window, cx)
                 }
@@ -1784,25 +1859,39 @@ impl<V: View> ViewElement<V> {
                 } => {
                     // Dirty only because cached views nested in it are: drawn
                     // from last frame around them.
-                    if window.dirty_views.contains(&entity_id)
-                        && let Some(splice) =
-                            window.splice_cached(global_id, bounds, layout.clone(), cx)
-                    {
-                        let rebuild = window.rebuild_here(
-                            &self.rebuild,
-                            self.cached_style.as_ref(),
-                            layout.as_ref().and_then(|layout| layout.parent_layout_key),
-                            crate::fast::splice::inherited_at(layout.as_deref()),
-                        );
-                        let prepaint = window.splice_prepaint(global_id, splice, cx);
-                        if let ViewPrepaint::Spliced(spliced) = &prepaint {
-                            window.next_frame.retained.records[spliced.index()].rebuild =
-                                rebuild.map(Rc::new);
+                    let dirty = window.dirty_views.contains(&entity_id);
+                    let mut rejection = ReuseRejection::NoRecord;
+                    if dirty {
+                        match window.splice_cached(global_id, bounds, layout.clone(), cx) {
+                            Ok(splice) => {
+                                let rebuild = window.rebuild_here(
+                                    &self.rebuild,
+                                    self.cached_style.as_ref(),
+                                    layout.as_ref().and_then(|layout| layout.parent_layout_key),
+                                    crate::fast::splice::inherited_at(layout.as_deref()),
+                                );
+                                let prepaint = window.splice_prepaint(global_id, splice, cx);
+                                if let ViewPrepaint::Spliced(spliced) = &prepaint {
+                                    window.next_frame.retained.records[spliced.index()].rebuild =
+                                        rebuild.map(Rc::new);
+                                }
+                                return prepaint;
+                            }
+                            Err(splice_rejection) => rejection = splice_rejection,
                         }
-                        return prepaint;
                     }
-                    if !window.dirty_views.contains(&entity_id)
-                        && let Some(previous) = window.reusable_cached(global_id, cx)
+                    let reusable = if dirty {
+                        None
+                    } else {
+                        match window.reusable_cached(global_id, cx) {
+                            Ok(previous) => Some(previous),
+                            Err(reusable_rejection) => {
+                                rejection = reusable_rejection;
+                                None
+                            }
+                        }
+                    };
+                    if let Some(previous) = reusable
                         && window.retained_context_matches(previous, bounds)
                     {
                         let rebuild = window.rebuild_here(
@@ -1822,8 +1911,7 @@ impl<V: View> ViewElement<V> {
                         return ViewPrepaint::Reused(index);
                     }
                     if self.movable
-                        && !window.dirty_views.contains(&entity_id)
-                        && let Some(previous) = window.reusable_cached(global_id, cx)
+                        && let Some(previous) = reusable
                         && let Some(index) = window.reuse_moved(previous, bounds, cx)
                     {
                         // Moved within the same parent: the copied way to
@@ -1850,6 +1938,21 @@ impl<V: View> ViewElement<V> {
                         window.next_frame.retained.records[index].layout = layout;
                         return ViewPrepaint::Reused(index);
                     }
+                    if window.reuse_diagnostics_active() {
+                        if let Some(previous) = reusable
+                            && let Some(change) = window.retained_context_change(previous, bounds)
+                        {
+                            rejection = ReuseRejection::ContextChanged(change);
+                        }
+                        window.note_reuse_rejection(
+                            global_id,
+                            crate::fast::reuse_diagnostics::view_type_name(self.view.as_ref()),
+                            true,
+                            ReusePhase::Prepaint,
+                            rejection,
+                            cx,
+                        );
+                    }
                     // A movable view is built under an unbounded mask, its
                     // hitboxes clipped to the real one after: it keeps its
                     // own clips to be moved with. See `crate::fast::moved`.
@@ -1860,7 +1963,9 @@ impl<V: View> ViewElement<V> {
                     let hitboxes_start = window.next_frame.hitboxes.len();
                     let deferred_start = window.next_frame.deferred_draws.len();
                     if movable {
-                        window.content_mask_stack.push(crate::fast::moved::unbounded());
+                        window
+                            .content_mask_stack
+                            .push(crate::fast::moved::unbounded());
                     }
                     let start = note_rendering(window, cx, entity_id);
                     let recording = window.begin_retained(global_id, cx);
