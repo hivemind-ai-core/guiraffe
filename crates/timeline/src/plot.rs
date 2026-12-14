@@ -523,8 +523,12 @@ impl PlotSurface {
         }
     }
     pub fn timeline(axis: Axis, format: TimeFormat) -> Self {
+        Self::timeline_with_ruler(axis, format, Ruler(format))
+    }
+
+    pub(crate) fn timeline_with_ruler(axis: Axis, format: TimeFormat, ruler: impl Layer) -> Self {
         let mut s = Self::new(axis);
-        s.add_layer(Ruler(format));
+        s.add_layer(ruler);
         s.add_layer(GridMarks(format));
         s.add_layer(Gridlines {
             format,

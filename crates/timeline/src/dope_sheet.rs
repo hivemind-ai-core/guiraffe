@@ -738,6 +738,18 @@ impl DopeSheet {
         length: f64,
         cx: &mut App,
     ) -> Entity<Self> {
+        Self::with_store_and_ruler(store, format, length, crate::plot::Ruler(format), cx)
+    }
+
+    /// A sheet with a host-painted time ruler, for example a project's musical
+    /// positions. The format still owns snapping and grid resolution.
+    pub fn with_store_and_ruler(
+        store: Store<DopeDoc>,
+        format: TimeFormat,
+        length: f64,
+        ruler: impl crate::Layer,
+        cx: &mut App,
+    ) -> Entity<Self> {
         cx.new(|cx| {
             let doc = store.select(cx, |d: &DopeDoc| d.clone());
             let mut sheet = Self {
@@ -752,7 +764,11 @@ impl DopeSheet {
                 doc,
                 derived: Derived::default(),
                 model: DopeModel::from_flat(Vec::new()),
-                surface: PlotSurface::timeline(Axis::new(0., length.max(1e-3), 800.), format),
+                surface: PlotSurface::timeline_with_ruler(
+                    Axis::new(0., length.max(1e-3), 800.),
+                    format,
+                    ruler,
+                ),
                 format,
                 drag: None,
                 body: Rc::default(),
