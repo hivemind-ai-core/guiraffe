@@ -42,6 +42,7 @@ pub(crate) mod quarter_turn;
 pub(crate) mod paint_record;
 pub(crate) mod path_cache;
 pub(crate) mod retained;
+pub(crate) mod reuse_diagnostics;
 pub(crate) mod rounded_clip;
 pub(crate) mod rounded_clip_scene;
 pub(crate) mod scene;

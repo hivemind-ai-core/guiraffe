@@ -567,6 +567,58 @@ impl App {
             || self.globals_or_states_changed(dependencies)
     }
 
+    /// The first thing in `dependencies` found changed, as
+    /// [`App::dependencies_changed`] finds it, for
+    /// [`crate::fast::reuse_diagnostics`]. Scroll offsets are not looked at.
+    pub(crate) fn first_changed_dependency(
+        &self,
+        dependencies: &RenderDependencies,
+        inside_notified: bool,
+    ) -> Option<crate::fast::reuse_diagnostics::ChangedDependency> {
+        use crate::fast::reuse_diagnostics::ChangedDependency;
+        let log = &self.entities.access_log;
+        let generation = dependencies.updates;
+        let after = |stamps: &FxHashMap<EntityId, u64>, entity: &EntityId| {
+            stamps.get(entity).is_some_and(|at| *at > generation)
+        };
+        if generation != log.update_generation
+            && let Some(entity) = dependencies.entities.iter().find(|entity| {
+                after(&log.changed_at, entity)
+                    || (inside_notified && after(&log.updated_at, entity))
+            })
+        {
+            return Some(ChangedDependency::Entity(*entity));
+        }
+        if log.write_generation.get() != dependencies.writes.to
+            && let Some(entity) = dependencies.entities.iter().find(|entity| {
+                log.written_at
+                    .get(entity)
+                    .is_some_and(|written_at| dependencies.writes.is_foreign(*written_at))
+            })
+        {
+            return Some(ChangedDependency::EntityWritten(*entity));
+        }
+        if let Some(global) = dependencies.globals.iter().find(|global| {
+            self.dependencies
+                .global_changed_at
+                .get(*global)
+                .is_some_and(|changed_at| *changed_at > dependencies.generation)
+        }) {
+            return Some(if *global == TypeId::of::<ambient::Pointer>() {
+                ChangedDependency::Pointer
+            } else if *global == TypeId::of::<ambient::Keys>() {
+                ChangedDependency::Keys
+            } else {
+                ChangedDependency::Global(*global)
+            });
+        }
+        dependencies
+            .states
+            .iter()
+            .any(|(version, read_at)| version.get() != *read_at)
+            .then_some(ChangedDependency::State)
+    }
+
     fn globals_or_states_changed(&self, dependencies: &RenderDependencies) -> bool {
         dependencies.globals.iter().any(|global| {
             self.dependencies
