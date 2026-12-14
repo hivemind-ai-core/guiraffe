@@ -344,6 +344,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "A curve lane carries a Rust evaluator and value axis; it is a Rust host extension.",
     ),
     (
+        "timeline::DopeSheet::add_foreground_layer",
+        "A host plot layer is a Rust trait object; documents have no host painter.",
+    ),
+    (
+        "timeline::DopeSheet::set_playhead_label",
+        "The badge formatter is a Rust closure; documents use the sheet's time format.",
+    ),
+    (
+        "timeline::DopeSheet::with_store_and_ruler",
+        "A host-painted ruler is a Rust trait object; documents use the format's ruler.",
+    ),
+    (
         "timeline::DopeSheet::set_curve_lane",
         "A curve lane carries a Rust evaluator and value axis; it is a Rust host extension.",
     ),
