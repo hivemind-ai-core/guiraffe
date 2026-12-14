@@ -72,6 +72,7 @@ impl Render for NodeCard {
                 connected: self.connected,
                 dimmed: self.dimmed,
                 tips: self.tips.as_ref(),
+                inert: false,
             },
             self.zoom,
             self.renderer.as_ref(),
@@ -89,6 +90,40 @@ pub(crate) struct CardLook<'a> {
     /// The opacity when faded.
     pub dimmed: Option<f32>,
     pub tips: Option<&'a crate::LiveTips>,
+    /// A presentation only ([`node_card`]): no port hover, tooltips or connection state,
+    /// so it takes no part in hit testing, and its id is `("flow-ghost", id)` so it never
+    /// shares state with the committed node of the same id.
+    pub inert: bool,
+}
+
+/// The card Flow draws for `node` (frame, the host's `renderer` content and its typed
+/// ports) at `zoom`, for a node that need not be in any graph: palettes, paste previews,
+/// drag ghosts, templates. It fills its parent, which the caller sizes to
+/// `node.size * zoom`. Inert: its ports take no hover or tooltips, so it adds no hitboxes;
+/// content from `renderer` stays the renderer's own. For one placed on a canvas, at graph
+/// coordinates, see [`crate::FlowViewport::set_ghost_nodes`].
+pub fn node_card(
+    node: &Node,
+    zoom: f32,
+    renderer: &dyn NodeRenderer,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    render_card(
+        node,
+        CardLook {
+            connected: 0,
+            dimmed: None,
+            tips: None,
+            inert: true,
+        },
+        zoom,
+        renderer,
+        None,
+        window,
+        cx,
+    )
+    .into_any_element()
 }
 
 pub(crate) fn render_card(
@@ -104,6 +139,7 @@ pub(crate) fn render_card(
         connected,
         dimmed,
         tips,
+        inert,
     } = look;
     let theme = GuiraffeTheme::global(cx);
     let surfaces = theme.surfaces();
@@ -113,7 +149,8 @@ pub(crate) fn render_card(
     // The border of a node is painted over the children of the node, so
     // the handles are children of a frame around the border: the handles
     // are then painted above the border and sit whole on it.
-    let mut frame = div().id(("flow-node", node.id)).relative().size_full();
+    let frame_id = if inert { "flow-ghost" } else { "flow-node" };
+    let mut frame = div().id((frame_id, node.id)).relative().size_full();
     if let Some(style) = style {
         *frame.style() = style;
     }
@@ -181,6 +218,11 @@ pub(crate) fn render_card(
                     .bg(surfaces.surface.to_hsla()),
                 PortRing::Dot => port.bg(ink),
                 PortRing::Ring if connected => port.bg(ink),
+                PortRing::Ring if inert => port
+                    .when(zoom >= 1.25, |port| port.border_2())
+                    .when(zoom < 1.25, |port| port.border_1())
+                    .bg(surfaces.surface.to_hsla())
+                    .border_color(ink),
                 PortRing::Ring => {
                     let port = if zoom >= 1.25 {
                         port.border_2()
@@ -203,7 +245,7 @@ pub(crate) fn render_card(
                 ),
                 PortRing::Dot => (MarkerPaint::filled(ink), false),
                 PortRing::Ring if connected => (MarkerPaint::filled(ink), false),
-                PortRing::Ring => (MarkerPaint::hollow(ink, width).with_fill(surface), true),
+                PortRing::Ring => (MarkerPaint::hollow(ink, width).with_fill(surface), !inert),
             };
             let facing = handle.facing();
             let paint = paint.facing(guiraffe_geometry::Point::new(facing.x, facing.y));
@@ -225,6 +267,10 @@ pub(crate) fn render_card(
             port.when(fills_on_hover, |port| port.hover(|style| style))
                 .child(mark)
         };
+        if inert {
+            frame = frame.child(port);
+            continue;
+        }
         let port = match (tips, &handle.tooltip) {
             // The host's live tooltip, asked for when the tooltip opens; the static text
             // when it has none for this port.

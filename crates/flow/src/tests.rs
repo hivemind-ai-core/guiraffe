@@ -1716,3 +1716,148 @@ fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAp
         "the provider is not asked about a dead edge"
     );
 }
+
+/// Ghost nodes (#297): a node absent from the graph draws the same card and ports as the
+/// committed node, at the canvas's zoom and its own graph position.
+#[gpui_kit::test]
+fn ghost_node_matches_committed_card_geometry_at_zoom(cx: &mut TestAppContext) {
+    let (w, view) = open(cx);
+    let zoom = 1.7;
+    let offset = WorldPoint::new(0., 160.);
+    view.update(cx, |view, cx| {
+        view.set_viewport(
+            Viewport {
+                pan: WorldPoint::new(-40., -60.),
+                zoom,
+            },
+            cx,
+        )
+        .expect("viewport");
+        let mut ghost = view.graph().nodes[&1].clone();
+        ghost.pos = ghost.pos + offset;
+        // Not in the graph: the id is the ghost's own business.
+        ghost.id = 77;
+        assert!(view.set_ghost_nodes([ghost.clone()], cx));
+        assert!(!view.set_ghost_nodes([ghost], cx), "unchanged");
+    });
+    w.update(cx, |_, window, cx| {
+        window.render_frame(cx);
+        let shift = point(px(offset.x * zoom), px(offset.y * zoom));
+        let node = window.find(("flow-node", 1u64)).bounds();
+        let ghost = window.find(("flow-ghost", 77u64)).bounds();
+        let close = |a: gpui_kit::Bounds<gpui_kit::Pixels>,
+                     b: gpui_kit::Bounds<gpui_kit::Pixels>| {
+            (a.origin.x - b.origin.x).abs() < px(0.01)
+                && (a.origin.y - b.origin.y).abs() < px(0.01)
+                && (a.size.width - b.size.width).abs() < px(0.01)
+                && (a.size.height - b.size.height).abs() < px(0.01)
+        };
+        let moved =
+            |b: gpui_kit::Bounds<gpui_kit::Pixels>| gpui_kit::Bounds::new(b.origin + shift, b.size);
+        assert!(close(moved(node), ghost), "{node:?} {ghost:?}");
+        for handle in ["handle-in", "handle-out"] {
+            let committed = window.within(("flow-node", 1u64)).find(handle).bounds();
+            let ghosted = window.within(("flow-ghost", 77u64)).find(handle).bounds();
+            assert!(
+                close(moved(committed), ghosted),
+                "{handle}: {committed:?} {ghosted:?}"
+            );
+        }
+    })
+    .expect("frame");
+    // Cleared: nothing drawn.
+    view.update(cx, |view, cx| view.set_ghost_nodes([], cx));
+    w.update(cx, |_, window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find(("flow-ghost", 77u64)).is_none());
+    })
+    .expect("frame");
+}
+
+/// A ghost over a node takes no input: clicks select the node beneath, port tooltips beneath
+/// still open, and the graph, selection and history are untouched by the ghost itself.
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
+fn ghost_node_is_inert_and_leaves_document_untouched(cx: &mut TestAppContext) {
+    use crate::TipTarget;
+    use gpui_kit::Modifiers;
+    use guiraffe_components::{AnyReadout, LiveReadout};
+    use guiraffe_core::live::LiveCell;
+    use std::time::Duration;
+    cx.update(guiraffe_core::init);
+    let (view, vcx) = cx.add_window_view(|_, cx| {
+        Flow::new(fixture(), cx)
+            .expect("flow")
+            .options(crate::FlowOptions {
+                fit_on_init: false,
+                minimap: false,
+                controls: false,
+                toolbar: false,
+                ghost_node_opacity: 0.5,
+                ..Default::default()
+            })
+    });
+    let tip = vcx.update(|_, cx| {
+        let cell = LiveCell::new(1f32, cx);
+        LiveReadout::cell(&cell, |v: f32| format!("{v}").into(), cx)
+    });
+    let graph = vcx.update(|_, cx| {
+        let tip = tip.clone();
+        view.update(cx, |flow, cx| {
+            flow.set_live_tooltips(
+                Some(move |target: &TipTarget, _: &mut App| match target {
+                    TipTarget::Port(port) if port.node == 2 => Some(AnyReadout::from(&tip)),
+                    _ => None,
+                }),
+                cx,
+            );
+            // A ghost of node 2 exactly over node 2, same id.
+            let ghost = flow.graph().nodes[&2].clone();
+            flow.set_ghost_nodes([ghost], cx);
+            flow.graph().clone()
+        })
+    });
+    vcx.update(|window, cx| window.render_frame(cx));
+    vcx.run_until_parked();
+    // Hover the port beneath the ghost's port: its tooltip opens.
+    let port = vcx.update(|_, cx| view.read(cx).port_anchor(2, "in").expect("anchor").position);
+    vcx.simulate_mouse_move(port, None, Modifiers::default());
+    vcx.executor().advance_clock(Duration::from_millis(800));
+    vcx.run_until_parked();
+    assert!(
+        vcx.debug_bounds("live-readout").is_some(),
+        "port beneath the ghost takes hover"
+    );
+    vcx.simulate_mouse_move(point(px(2.), px(2.)), None, Modifiers::default());
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let flow = view.read(cx);
+        assert_eq!(flow.graph(), &graph);
+        assert!(flow.selected_nodes().is_empty());
+        assert!(!flow.interaction.editor.can_undo());
+    });
+    // Click the card body beneath the ghost: the node beneath is selected.
+    let centre = vcx.update(|_, cx| view.read(cx).node_bounds(2).expect("bounds").center());
+    vcx.simulate_click(centre, Modifiers::default());
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let flow = view.read(cx);
+        assert_eq!(
+            flow.selected_nodes().iter().copied().collect::<Vec<_>>(),
+            [2]
+        );
+        assert_eq!(
+            flow.graph().nodes.len(),
+            2,
+            "the ghost never joins the graph"
+        );
+        assert!(
+            !flow.interaction.editor.can_undo(),
+            "no history from the ghost"
+        );
+        assert_eq!(flow.ghost_nodes().len(), 1);
+    });
+}

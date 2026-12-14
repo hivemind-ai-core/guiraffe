@@ -3300,6 +3300,22 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Native view state on the canvas leaf; not a document or bus property.",
     ),
     (
+        "flow::FlowOptions::field ghost_node_opacity",
+        "Native styling of host ghost nodes; documents keep the default.",
+    ),
+    (
+        "flow::FlowViewport::set_ghost_nodes",
+        "Transient host view state (drag and paste previews); not a document or bus property.",
+    ),
+    (
+        "flow::FlowViewport::ghost_nodes",
+        "Read-only transient host view state on the canvas leaf.",
+    ),
+    (
+        "flow::fn node_card",
+        "A presentation block (a node card for any node) for native widgets; documents use the Flow control.",
+    ),
+    (
         "flow::FlowState::set_live_tooltips",
         "Rust closures returning live readouts; not expressible in a document.",
     ),
