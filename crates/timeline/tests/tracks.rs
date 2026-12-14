@@ -2376,6 +2376,60 @@ fn the_lane_painter_runs_for_visible_rows_only(cx: &mut TestAppContext) {
     ignore = "GPUI records debug bounds in debug builds"
 )]
 #[gpui_kit::test]
+fn allow_commits_free_crossings_but_clamp_stops_at_neighbours(cx: &mut TestAppContext) {
+    use guiraffe_timeline::OverlapPolicy;
+    let mut m = mount(cx, 4, true);
+    show_ten_seconds(&mut m);
+    let initial = [(1, 1.), (2, 5.)];
+    let (a, b) = (m.at(2., 20.), m.at(7., 20.));
+    m.drag(a, b);
+    assert_eq!(starts(&mut m, 0), [(1, 3.), (2, 5.)]);
+    m.vcx.update(|_, cx| {
+        m.store.dispatch_now(guiraffe_state::UndoEvent, cx);
+        m.view.update(cx, |v, cx| {
+            v.set_overlap_policy(OverlapPolicy::Allow, cx);
+            v.set_snap(guiraffe_geometry::snap::Snap::every(0.5));
+        });
+    });
+    for (from, to, start, expected) in [
+        (2., 7., 6., [(2, 5.), (1, 6.)]),
+        (5.5, 0.5, 0., [(2, 0.), (1, 1.)]),
+    ] {
+        assert_eq!(starts(&mut m, 0), initial);
+        m.events.borrow_mut().clear();
+        let (a, b) = (m.at(from, 20.), m.at(to, 20.));
+        m.vcx
+            .simulate_mouse_down(a, MouseButton::Left, Default::default());
+        m.vcx
+            .simulate_mouse_move(b, Some(MouseButton::Left), Default::default());
+        m.vcx.run_until_parked();
+        m.vcx.update(|_, cx| {
+            let v = m.view.read(cx);
+            assert_eq!(single_transfer(v), Some((TrackId(100), start, false)));
+            assert!(v.overlap_preview().is_empty());
+        });
+        m.vcx
+            .simulate_mouse_up(b, MouseButton::Left, Default::default());
+        m.vcx.run_until_parked();
+        assert_eq!(starts(&mut m, 0), expected);
+        assert!(
+            m.events
+                .borrow()
+                .iter()
+                .any(|e| matches!(e, TracksEvent::ClipsTransferred { copy: false, .. }))
+        );
+        m.vcx
+            .update(|_, cx| m.store.dispatch_now(guiraffe_state::UndoEvent, cx));
+        m.vcx.run_until_parked();
+        assert_eq!(starts(&mut m, 0), initial);
+    }
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[gpui_kit::test]
 fn allow_overlap_previews_and_reports_what_a_drag_covers(cx: &mut TestAppContext) {
     use guiraffe_timeline::{OverlapPolicy, tracks_model::Overlap};
     let mut m = mount(cx, 4, true);

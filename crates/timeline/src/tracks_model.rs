@@ -582,8 +582,19 @@ impl TracksModel {
         copy: bool,
     ) -> Option<TracksChange> {
         if let ([clip], 0, false) = (clips, rows, copy) {
-            let start = self.clip(*clip)?.start + dt;
-            return self.apply(TracksAction::MoveClip { clip: *clip, start });
+            let track = &self.row_by_id(clip.track)?.track;
+            let current = track.clip(clip.clip)?.start;
+            let start = (current + dt).max(self.time_floor().min(current));
+            let bounded = track.moved(clip.clip, start)?;
+            // Allow previews a transfer beyond the original neighbours. Only
+            // bypass the bounded move when the entire landing is free.
+            if bounded.start != start {
+                let mut plan = Vec::new();
+                if self.plan_transfer(clips, rows, dt, copy, &mut plan) {
+                    return self.shift_in_place(&plan);
+                }
+            }
+            return self.set_clip(*clip, bounded, ClipEdit::Move);
         }
         let mut plan = Vec::with_capacity(clips.len());
         if !self.plan_transfer(clips, rows, dt, copy, &mut plan) {
@@ -792,7 +803,8 @@ pub enum TracksAction {
     /// leave the rows or overlap a clip that stays is refused whole. The new clips become the
     /// selection, the first listed clip's copy the primary. A move by 0 rows without `copy`
     /// is a move in place: every clip keeps its id (`to == from`) and the selection stays;
-    /// one such clip is a [`TracksAction::MoveClip`] (clamped by its neighbours). `dt` is
+    /// one such clip uses [`TracksAction::MoveClip`] unless it lands entirely
+    /// beyond a neighbour in free space, which is an in-place transfer. `dt` is
     /// clamped so the earliest clip stops at [`TracksModel::time_floor`] (0, or the minimum
     /// time), keeping offsets.
     TransferClips {
@@ -1619,6 +1631,41 @@ mod tests {
             [4.0, 8.0]
         );
         assert!(m.apply(xfer(&a, 0, 4.0, false)).is_some());
+    }
+
+    #[test]
+    fn single_transfer_crosses_only_to_free_spans_and_keeps_identity() {
+        for (id, dt, start) in [(1, 5., 6.), (2, -5., 0.)] {
+            let mut m = model();
+            let key = ClipRef::new(10, id);
+            m.replace_selection([key]);
+            let original = *m.clip(key).unwrap();
+            let expected = Clip { start, ..original };
+            assert_eq!(
+                m.apply(xfer(&[key], 0, dt, false)),
+                Some(TracksChange::ClipsTransferred {
+                    clips: [ClipTransfer {
+                        from: key,
+                        to: key,
+                        span: expected
+                    }]
+                    .into(),
+                    copy: false,
+                })
+            );
+            assert_eq!(m.clip(key), Some(&expected));
+            assert_eq!(m.selection, Some(key));
+            assert!(m.rows().iter().all(|row| row.track.is_valid()));
+        }
+        let mut m = model();
+        let key = ClipRef::new(10, 1);
+        // 4..6 overlaps the second clip at 5..6. A direct transfer
+        // still falls back to the bounded move, stopping at 3..5.
+        assert!(matches!(
+            m.apply(xfer(&[key], 0, 3., false)),
+            Some(TracksChange::ClipChanged { .. })
+        ));
+        assert_eq!(m.clip(key).unwrap().start, 3.);
     }
 
     #[test]
