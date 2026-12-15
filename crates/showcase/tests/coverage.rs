@@ -11,7 +11,9 @@ use std::{collections::BTreeSet, fs, path::Path};
 const EXTERNAL_SECTIONS: &[&str] = &["kit", "kit-charts"];
 
 /// Crates that are tools or harnesses, not component libraries.
-const NOT_COMPONENT_CRATES: &[&str] = &["showcase", "test", "bench", "cli", "mocket", "goldens"];
+const NOT_COMPONENT_CRATES: &[&str] = &[
+    "showcase", "test", "bench", "cli", "mocket", "goldens", "guiraffe",
+];
 
 fn ident_after<'a>(line: &'a str, kw: &str) -> Option<&'a str> {
     let rest = &line[line.find(kw)? + kw.len()..];
@@ -62,7 +64,9 @@ fn every_public_component_has_a_showcase_entry() {
     let mut found = BTreeSet::new();
     for e in fs::read_dir(&crates_dir).into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().to_string();
-        if !NOT_COMPONENT_CRATES.contains(&name.as_str()) {
+        let forked =
+            name.starts_with("gpui") || matches!(name.as_str(), "taffy" | "mermaid-renderer");
+        if !forked && !NOT_COMPONENT_CRATES.contains(&name.as_str()) {
             scan(&e.path().join("src"), &name, &mut found);
         }
     }

@@ -176,7 +176,10 @@ mod fork_tests {
         for pkg in packages {
             let name = pkg["name"].as_str().unwrap_or_default();
             assert!(
-                !matches!(name, "gpui-fast" | "gpui-kit" | "gpui-pre" | "gpui-base" | "gpui-component"),
+                !matches!(
+                    name,
+                    "gpui-fast" | "gpui-kit" | "gpui-pre" | "gpui-base" | "gpui-component"
+                ),
                 "upstream {name} in the app's graph"
             );
             if !name.starts_with("guiraffe-gpui") {

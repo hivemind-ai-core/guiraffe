@@ -16,13 +16,12 @@ umbrella used to give.
 | `crates/gpui` | `guiraffe-gpui` (`guiraffe_gpui`) | `gpui-kit` 0.9.1 | The facade; GPUI Fast is the only backend |
 | `crates/gpui-core` | `guiraffe-gpui-core` (`gpui`) | `gpui-fast` 0.1.15 | The local changes below |
 | `crates/gpui-macros` | `guiraffe-gpui-macros` (`gpui_macros`) | `gpui-fast-macros` 0.1.15 | Rewrites `gpui::` paths to the facade (the rewrite `gpui-pre-macros` 0.3.12 carried for `gpui-kit`) |
-| `crates/gpui-platform` | `guiraffe-gpui-platform` (`gpui_platform`) | `gpui-fast-platform` 0.1.15 | Depends on the forked core; no iOS backend (it needed `gpui-pre-ios`) |
+| `crates/gpui-platform` | `guiraffe-gpui-platform` (`gpui_platform`) | `gpui-fast-platform` 0.1.15 | Depends on the forked core; Linux, macOS and Windows only (no iOS, which needed `gpui-pre-ios`, and no web) |
 | `crates/gpui-linux` | `guiraffe-gpui-linux` (`gpui_linux`) | `gpui-fast-linux` 0.1.15 | Wayland pacing, presentation trace, power listener, custom cursors (below) |
 | `crates/gpui-wgpu` | `guiraffe-gpui-wgpu` (`gpui_wgpu`) | `gpui-fast-wgpu` 0.1.15 | Depends on the forked core |
 | `crates/gpui-macos` | `guiraffe-gpui-macos` (`gpui_macos`) | `gpui-fast-macos` 0.1.15 | Depends on the forked core |
 | `crates/gpui-apple` | `guiraffe-gpui-apple` (`gpui_apple`) | `gpui-fast-apple` 0.1.15 | Depends on the forked core |
 | `crates/gpui-windows` | `guiraffe-gpui-windows` (`gpui_windows`) | `gpui-fast-windows` 0.1.15 | Depends on the forked core |
-| `crates/gpui-web` | `guiraffe-gpui-web` (`gpui_web`) | `gpui-fast-web` 0.1.15 | Depends on the forked core |
 | `crates/gpui-base` | `guiraffe-gpui-base` (`gpui_base`) | `gpui-base` 0.9.1 | Local changes below; built on the forked core only |
 | `crates/gpui-component` | `guiraffe-gpui-component` (`gpui_component`) | `gpui-component` 0.9.1 | Local changes below; built on the forked core only |
 | `crates/gpui-component-macros` | `guiraffe-gpui-component-macros` | `gpui-component-macros` 0.9.1 | Looks up the new package names |
@@ -37,7 +36,11 @@ change. All are version 0.1.0; the description names the upstream crate and vers
 Unmodified dependencies from crates.io, pinned with `=`: Zed's utility crates
 `gpui-pre-collections`, `-util`, `-sum-tree`, `-scheduler`, `-refineable`, `-shared-string`,
 `-http-client`, `-bench-metrics` (0.3.12, which GPUI Fast itself uses; Kit base and component use
-the same `sum-tree`), and `gpui-pre-reqwest` 0.12.15 (the web assets loader).
+the same `sum-tree`).
+
+The browser backend (`gpui-fast-web`) and wasm support are dropped: the platform crate, the facade
+and the assets crate have no wasm code or wasm-only dependencies. Kit base and component still
+contain upstream `cfg(target_family = "wasm")` branches, which are never compiled.
 
 `gpui-pre` (upstream GPUI) is gone. Kit 0.9.1 compiled it into every build because `gpui-base`,
 `gpui-component`, `gpui-kit-assets` and `gpui-kit` depended on it unconditionally; the

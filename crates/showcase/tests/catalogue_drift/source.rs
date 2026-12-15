@@ -10,18 +10,23 @@ use syn::{
 };
 
 /// Crates outside GUIraffe's public surface: tools.
-const TOOL_CRATES: &[&str] = &["bench", "cli", "mocket", "showcase", "test"];
+const TOOL_CRATES: &[&str] = &["bench", "cli", "mocket", "showcase", "test", "guiraffe"];
+
+/// The forked GPUI, Kit, Taffy and Mermaid crates (docs/gpui-fork.md): not GUIraffe's own surface.
+pub fn is_forked_crate(name: &str) -> bool {
+    name.starts_with("gpui") || matches!(name, "taffy" | "mermaid-renderer")
+}
 
 pub fn public_surface(crates: &Path) -> BTreeSet<String> {
     let mut result = BTreeSet::new();
-    let kit_components = crates.join("../vendor/gpui-component/src");
+    let kit_components = crates.join("gpui-component/src");
     let mut kit_modules = BTreeMap::new();
     for dir in fs::read_dir(crates).expect("workspace crates") {
         let dir = dir.expect("crate directory entry");
         let name = dir.file_name();
         let name = name.to_str().expect("UTF-8 crate directory");
         let src = dir.path().join("src");
-        if TOOL_CRATES.contains(&name) || !src.is_dir() {
+        if TOOL_CRATES.contains(&name) || is_forked_crate(name) || !src.is_dir() {
             continue;
         }
         let mut inventory = Inventory::default();

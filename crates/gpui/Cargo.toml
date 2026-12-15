@@ -164,11 +164,6 @@ package = "guiraffe-gpui-platform"
 path = "../gpui-platform"
 
 
-[target.'cfg(target_family = "wasm")'.dependencies.gpui_web]
-version = "0.1.0"
-package = "guiraffe-gpui-web"
-path = "../gpui-web"
-
 [lints.clippy]
 almost_complete_range = "allow"
 arc_with_non_send_sync = "allow"

@@ -14,7 +14,7 @@
   allocation, instruction or scaling count.
 - Every changed screenshot has been looked at.
 - Library code has no `unwrap`, `expect` or panics on bad input.
-- A change to vendored code is listed in [docs/gpui-fork.md](docs/gpui-fork.md).
+- A change to a forked GPUI, Kit, Taffy or Mermaid crate is listed in [docs/gpui-fork.md](docs/gpui-fork.md).
 - A change to the DataUi catalogue records its fingerprint in the changelog. The CLI test prints
   it. Bump the catalogue major version for breaking changes.
 

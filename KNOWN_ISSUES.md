@@ -23,11 +23,16 @@ The forked GPUI, Kit, Taffy and Mermaid crates allow the clippy style, complexit
 
 ## Dependency advisories
 
-`cargo deny` excepts two advisories that have no fixed release. Any other advisory fails CI.
+`cargo deny` excepts these advisories, which have no fixed release. Any other advisory fails CI.
 
 - [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543) and
   [RUSTSEC-2026-0555](https://rustsec.org/advisories/RUSTSEC-2026-0555): `chrono` and `chrono-tz`,
   used by the calendar and date inputs, are unmaintained.
+- [RUSTSEC-2024-0384](https://rustsec.org/advisories/RUSTSEC-2024-0384),
+  [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436) and
+  [RUSTSEC-2026-0192](https://rustsec.org/advisories/RUSTSEC-2026-0192): `instant`, `paste` and
+  `ttf-parser` are unmaintained. The forked GPUI core and Kit crates depend on them directly, so
+  cargo-deny reports them now that those crates are workspace members (docs/gpui-fork.md).
 
 Miri passes on the focused tests of every `imbl` consumer. A full Miri run is not clean yet:
 `guiraffe-core` reports leaks after its assertions pass, the sheet proptests call `getcwd` under

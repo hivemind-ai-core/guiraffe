@@ -26,21 +26,9 @@ pub use icon::{IconName, IconNamed};
 ///   - This significantly reduces WASM bundle size
 ///   - Icons are downloaded on-demand when first used
 ///   - Downloaded icons are cached in memory
-#[cfg(not(target_family = "wasm"))]
 mod native_assets;
 
-#[cfg(target_family = "wasm")]
-mod wasm_assets;
-
-#[cfg(not(target_family = "wasm"))]
 pub use native_assets::{AllAssets, Assets};
-
-#[cfg(target_family = "wasm")]
-pub use wasm_assets::Assets;
-
-/// On WASM, the complete catalog uses the same on-demand CDN source.
-#[cfg(target_family = "wasm")]
-pub use wasm_assets::Assets as AllAssets;
 
 // Public only so exported macros can resolve dependencies in downstream crates,
 // including applications that depend solely on the gpui-kit umbrella crate.

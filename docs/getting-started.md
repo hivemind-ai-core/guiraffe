@@ -165,12 +165,12 @@ kind of app, rebuilds and relaunches it.
 [01_hello.rs](../examples/getting-started/examples/01_hello.rs)
 
 ```rust
+use guiraffe_components::{Text, Title};
+use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::{
     App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions,
     div, px,
 };
-use guiraffe_components::{Text, Title};
-use guiraffe_core::GuiraffeTheme;
 
 /// A view: a struct that implements `Render`. GPUI keeps it alive in an `Entity`.
 struct Hello;

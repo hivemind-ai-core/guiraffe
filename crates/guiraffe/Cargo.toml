@@ -1,0 +1,66 @@
+[package]
+name = "guiraffe"
+description = "GUIraffe: fast, composable desktop UI on GPUI. One dependency for GPUI and the GUIraffe crates."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Every optional crate except devtools.
+calendar = ["dep:guiraffe-calendar"]
+charts = ["dep:guiraffe-charts"]
+chat = ["dep:guiraffe-chat"]
+code = ["dep:guiraffe-code"]
+commands = ["dep:guiraffe-commands"]
+datagrid = ["dep:guiraffe-datagrid"]
+dnd = ["dep:guiraffe-dnd"]
+flamegraph = ["dep:guiraffe-flamegraph"]
+flow = ["dep:guiraffe-flow"]
+markdown = ["dep:guiraffe-markdown"]
+mermaid = ["dep:guiraffe-mermaid"]
+sheet = ["dep:guiraffe-sheet"]
+timeline = ["dep:guiraffe-timeline"]
+tree = ["dep:guiraffe-tree"]
+tray = ["dep:guiraffe-tray"]
+devtools = ["dep:guiraffe-devtools", "guiraffe-devtools/devtools"]
+full = ["calendar", "charts", "chat", "code", "commands", "datagrid", "dnd", "flamegraph", "flow", "markdown", "mermaid", "sheet", "timeline", "tree", "tray"]
+
+[dependencies]
+guiraffe-gpui.workspace = true
+guiraffe-core.workspace = true
+guiraffe-layout.workspace = true
+guiraffe-components.workspace = true
+guiraffe-inputs.workspace = true
+guiraffe-overlays.workspace = true
+guiraffe-state.workspace = true
+guiraffe-ui.workspace = true
+guiraffe-motion.workspace = true
+guiraffe-router.workspace = true
+guiraffe-windows.workspace = true
+guiraffe-icons.workspace = true
+guiraffe-calendar = { workspace = true, optional = true }
+guiraffe-charts = { workspace = true, optional = true }
+guiraffe-chat = { workspace = true, optional = true }
+guiraffe-code = { workspace = true, optional = true }
+guiraffe-commands = { workspace = true, optional = true }
+guiraffe-datagrid = { workspace = true, optional = true }
+guiraffe-dnd = { workspace = true, optional = true }
+guiraffe-flamegraph = { workspace = true, optional = true }
+guiraffe-flow = { workspace = true, optional = true }
+guiraffe-markdown = { workspace = true, optional = true }
+guiraffe-mermaid = { workspace = true, optional = true }
+guiraffe-sheet = { workspace = true, optional = true }
+guiraffe-timeline = { workspace = true, optional = true }
+guiraffe-tree = { workspace = true, optional = true }
+guiraffe-tray = { workspace = true, optional = true }
+guiraffe-devtools = { workspace = true, optional = true }

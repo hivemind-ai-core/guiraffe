@@ -14,7 +14,6 @@ guiraffe-gpui-wgpu
 guiraffe-gpui-linux
 guiraffe-gpui-apple
 guiraffe-gpui-macos
-guiraffe-gpui-web
 guiraffe-gpui-windows
 guiraffe-gpui-platform
 guiraffe-gpui

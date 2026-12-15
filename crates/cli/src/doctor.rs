@@ -10,7 +10,13 @@ use std::{path::Path, process::Command};
 pub const MIN_RUST: (u32, u32) = (1, 97);
 /// Upstream GPUI and GPUI Kit packages. GUIraffe builds on its own fork (`guiraffe-gpui`,
 /// docs/gpui-fork.md); an app that also pulls one of these gets a second, incompatible GPUI.
-pub const UPSTREAM_GPUI: [&str; 5] = ["gpui-kit", "gpui-fast", "gpui-pre", "gpui-base", "gpui-component"];
+pub const UPSTREAM_GPUI: [&str; 5] = [
+    "gpui-kit",
+    "gpui-fast",
+    "gpui-pre",
+    "gpui-base",
+    "gpui-component",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
@@ -283,7 +289,8 @@ mod tests {
 
     #[test]
     fn manifest_dependencies() {
-        let good = "[dependencies]\nguiraffe-gpui = { path = \"x\" }\nguiraffe-core = { path = \"y\" }\n";
+        let good =
+            "[dependencies]\nguiraffe-gpui = { path = \"x\" }\nguiraffe-core = { path = \"y\" }\n";
         assert!(check_manifest(good).is_some_and(|c| c.iter().all(|c| c.status == Status::Ok)));
         let mixed = "guiraffe-gpui = \"0.1\"\ngpui-kit = \"0.9\"\ngpui-fast.workspace = true\nguiraffe-core = \"0.1\"\n";
         let c = check_manifest(mixed).unwrap_or_default();
@@ -304,8 +311,9 @@ mod tests {
     fn lock_has_no_upstream_gpui() {
         let c = check_lock("[[package]]\nname = \"gpui-fast\"\nversion = \"0.1.16\"\n");
         assert!(
-            c.as_ref()
-                .is_some_and(|c| c.status == Status::Fail && c.fix.contains("cargo tree -i gpui-fast")),
+            c.as_ref().is_some_and(
+                |c| c.status == Status::Fail && c.fix.contains("cargo tree -i gpui-fast")
+            ),
             "{c:?}"
         );
         assert!(

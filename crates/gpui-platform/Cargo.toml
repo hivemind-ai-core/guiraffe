@@ -33,10 +33,9 @@ bench-support = [
     "gpui_macos/bench-support",
     "gpui_wgpu/bench-support",
 ]
-default = ["multithreaded"]
+default = []
 font-kit = ["gpui_macos/font-kit"]
 inspector = ["gpui/inspector"]
-multithreaded = ["gpui_web/multithreaded"]
 runtime_shaders = ["gpui_macos/runtime_shaders"]
 screen-capture = [
     "gpui/screen-capture",
@@ -72,15 +71,6 @@ version = "0.1.0"
 default-features = false
 package = "guiraffe-gpui-linux"
 path = "../gpui-linux"
-
-[target.'cfg(target_family = "wasm")'.dependencies.console_error_panic_hook]
-version = "0.1.7"
-
-[target.'cfg(target_family = "wasm")'.dependencies.gpui_web]
-version = "0.1.0"
-default-features = false
-package = "guiraffe-gpui-web"
-path = "../gpui-web"
 
 [target.'cfg(target_os = "linux")'.dependencies.gpui_wgpu]
 version = "0.1.0"

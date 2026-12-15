@@ -159,7 +159,7 @@ features = ["webgl"]
 default-features = false
 
 [dev-dependencies]
-gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["bench-support"] }
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core" }
 [dev-dependencies.image]
 version = "0.25.1"
 

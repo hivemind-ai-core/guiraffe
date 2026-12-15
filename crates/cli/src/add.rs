@@ -132,7 +132,10 @@ mod tests {
             checkout_of(app),
             Some(std::path::PathBuf::from("/src/guiraffe"))
         );
-        assert_eq!(checkout_of("[dependencies]\nguiraffe-gpui = \"0.1.0\"\n"), None);
+        assert_eq!(
+            checkout_of("[dependencies]\nguiraffe-gpui = \"0.1.0\"\n"),
+            None
+        );
     }
 
     #[test]

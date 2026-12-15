@@ -6,12 +6,12 @@
 //! | Path              | Crate                     | Feature          |
 //! | ----------------- | ------------------------- | ---------------- |
 //! | `guiraffe_gpui::*`| `guiraffe-gpui-core`      | always           |
-//! | `platform`        | `guiraffe-gpui-platform`  | desktop / web    |
+//! | `platform`        | `guiraffe-gpui-platform`  | desktop          |
 //! | [`base`]          | `guiraffe-gpui-base`      | always           |
 //! | [`component`]     | `guiraffe-gpui-component` | `component` (on) |
 //! | [`assets`]        | `guiraffe-gpui-assets`    | `assets` (on)    |
 //!
-//! On desktop and web, `application` opens the platform. Mobile applications
+//! On desktop, `application` opens the platform. Mobile applications
 //! supply their backend to `Application::with_platform`. [`init`] initializes the enabled
 //! layers:
 //!
@@ -116,8 +116,6 @@ pub mod test;
 pub use ::gpui_base as base;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub use ::gpui_platform as platform;
-#[cfg(target_family = "wasm")]
-pub use ::gpui_web as web;
 pub use gpui_base::is_mobile;
 
 /// The styled component library.
