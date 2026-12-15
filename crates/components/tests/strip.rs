@@ -1,6 +1,6 @@
 //! Strip (#248): keyboard stepping follows the layout (Left/Right in a row, Up/Down in a
 //! column, around a ring), skipping disabled items.
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px,
 };
@@ -53,7 +53,7 @@ fn focused(focus: &[FocusHandle], vcx: &mut VisualTestContext) -> Option<usize> 
     vcx.update(|window, _| focus.iter().position(|f| f.is_focused(window)))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_column_steps_with_up_and_down(cx: &mut TestAppContext) {
     let (focus, mut vcx) = mount(cx, StripLayout::Line(Orientation::Vertical));
     assert_eq!(focused(&focus, &mut vcx), Some(0));
@@ -77,7 +77,7 @@ fn a_column_steps_with_up_and_down(cx: &mut TestAppContext) {
     assert_eq!(focused(&focus, &mut vcx), Some(0));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_row_steps_with_left_and_right(cx: &mut TestAppContext) {
     let (focus, mut vcx) = mount(cx, StripLayout::Line(Orientation::Horizontal));
     vcx.simulate_keystrokes("down");
@@ -88,7 +88,7 @@ fn a_row_steps_with_left_and_right(cx: &mut TestAppContext) {
     assert_eq!(focused(&focus, &mut vcx), Some(1));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_ring_steps_around_and_wraps(cx: &mut TestAppContext) {
     let (focus, mut vcx) = mount(cx, StripLayout::Ring(Ring::FULL));
     vcx.simulate_keystrokes("left");

@@ -1,6 +1,6 @@
 //! The GUIraffe theme global and its bridge into GPUI Controls' theme.
 
-use gpui_kit::{App, Global, Hsla, px};
+use guiraffe_gpui::{App, Global, Hsla, px};
 
 use crate::{
     color::Rgb,
@@ -538,7 +538,7 @@ static DEFAULT: GuiraffeTheme = GuiraffeTheme {
 /// Install `theme` and push its primary color, radius and scheme into Controls' theme so
 /// stock gpui-component widgets match GUIraffe widgets.
 pub fn apply(theme: GuiraffeTheme, cx: &mut App) {
-    use gpui_kit::component::theme::{Theme, ThemeMode};
+    use guiraffe_gpui::component::theme::{Theme, ThemeMode};
     let mode = match theme.scheme {
         Scheme::Light => ThemeMode::Light,
         Scheme::Dark => ThemeMode::Dark,
@@ -551,7 +551,7 @@ pub fn apply(theme: GuiraffeTheme, cx: &mut App) {
     }
     // One highlight for the active item of every menu, dropdown and select list.
     let (fill, text) = theme.menu_highlight();
-    cx.set_global(gpui_kit::component::menu::MenuHighlight {
+    cx.set_global(guiraffe_gpui::component::menu::MenuHighlight {
         background: fill.to_hsla(),
         foreground: text.to_hsla(),
     });
@@ -561,7 +561,7 @@ pub fn apply(theme: GuiraffeTheme, cx: &mut App) {
 
 /// Writes the Kit (GPUI Controls) theme colours `theme` owns into `t`: what [`apply`] does
 /// to the global Kit theme, and what a [`crate::theme_scope`] does to its own copy.
-pub fn project_kit(theme: &GuiraffeTheme, t: &mut gpui_kit::component::theme::Theme) {
+pub fn project_kit(theme: &GuiraffeTheme, t: &mut guiraffe_gpui::component::theme::Theme) {
     let k = crate::kit_bridge::KitColors::from_theme(theme);
     // Kit inputs and selects draw the same ring as GUIraffe controls and app rings.
     let ring = theme.focus_ring().to_hsla();

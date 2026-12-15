@@ -3,7 +3,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, DispatchPhase, Element, ElementId, EntityId, FocusHandle, GlobalElementId, Hitbox,
     HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement, LayoutId,
     ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent,
@@ -46,10 +46,10 @@ struct Inner<H: 'static> {
     hovered: bool,
     /// The view that last painted the element, notified on a press.
     view: Option<EntityId>,
-    window: Option<gpui_kit::WindowId>,
+    window: Option<guiraffe_gpui::WindowId>,
     live_modifiers: bool,
     /// Escape, anywhere in the window while a button is down (made at the first press).
-    escape: Option<gpui_kit::Subscription>,
+    escape: Option<guiraffe_gpui::Subscription>,
 }
 
 /// A [`Gesture`] machine shared between a view and the element it is attached to

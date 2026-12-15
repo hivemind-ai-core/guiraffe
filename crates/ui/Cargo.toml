@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-gpui-kit.workspace = true
+guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-macros.workspace = true
 guiraffe-components.workspace = true
@@ -40,11 +40,11 @@ guiraffe-timeline.workspace = true
 guiraffe-test = { workspace = true, features = ["render"] }
 guiraffe-ui = { path = ".", features = ["test-support"] }
 serde_json.workspace = true
-gpui-kit = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { workspace = true, features = ["test-support"] }
 
 [features]
 # Exposes document ids as debug selectors for interaction/e2e tests.
-test-support = ["gpui-kit/test-support"]
+test-support = ["guiraffe-gpui/test-support"]
 
 [build-dependencies]
 serde_json.workspace = true

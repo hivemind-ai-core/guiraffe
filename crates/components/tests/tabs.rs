@@ -2,7 +2,7 @@
 //! predictably; host writes don't echo; goldens in both themes.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, Modifiers, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, assets::IconName, div, px, size,
     test::TestWindowExt,
@@ -106,7 +106,7 @@ fn mount_with(cx: &mut TestAppContext, options: SegmentedStyle) -> Mounted<'_> {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn click_key_and_bus_select_alike(cx: &mut TestAppContext) {
     // Every size and variant behaves the same: the look never changes the keyboard or the bus.
     for options in [
@@ -130,7 +130,7 @@ fn click_key_and_bus_select_alike(cx: &mut TestAppContext) {
         let key = {
             let m = mount_with(cx, options);
             m.vcx.update(|window, cx| {
-                let handle = gpui_kit::Focusable::focus_handle(m.tabs.read(cx), cx);
+                let handle = guiraffe_gpui::Focusable::focus_handle(m.tabs.read(cx), cx);
                 handle.focus(window, cx);
             });
             m.vcx.simulate_keystrokes("right right enter");
@@ -156,7 +156,7 @@ fn click_key_and_bus_select_alike(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn size_and_variant_setters_restyle_without_events_or_redundant_notifies(cx: &mut TestAppContext) {
     let m = mount(cx);
     let notified = Rc::new(std::cell::Cell::new(0));
@@ -203,7 +203,7 @@ fn size_and_variant_setters_restyle_without_events_or_redundant_notifies(cx: &mu
     assert!(m.events.borrow().is_empty(), "host writes never echo");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn closing_moves_the_selection_predictably(cx: &mut TestAppContext) {
     let m = mount(cx);
     m.vcx
@@ -227,7 +227,7 @@ fn closing_moves_the_selection_predictably(cx: &mut TestAppContext) {
     );
     // Ctrl+W closes the focused closable tab.
     m.vcx.update(|window, cx| {
-        let handle = gpui_kit::Focusable::focus_handle(m.tabs.read(cx), cx);
+        let handle = guiraffe_gpui::Focusable::focus_handle(m.tabs.read(cx), cx);
         handle.focus(window, cx);
     });
     m.vcx.simulate_keystrokes("ctrl-w");
@@ -241,7 +241,7 @@ fn closing_moves_the_selection_predictably(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn host_writes_never_echo(cx: &mut TestAppContext) {
     let m = mount(cx);
     m.vcx.update(|_, cx| {
@@ -354,7 +354,7 @@ fn tab_sizes_and_variants_light_and_dark() {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vertical_strip_stacks_tabs_and_moves_with_up_and_down(cx: &mut TestAppContext) {
     let m = mount_with(
         cx,
@@ -377,7 +377,7 @@ fn vertical_strip_stacks_tabs_and_moves_with_up_and_down(cx: &mut TestAppContext
         "a long label ellipsizes inside the fixed strip"
     );
     m.vcx.update(|window, cx| {
-        let handle = gpui_kit::Focusable::focus_handle(m.tabs.read(cx), cx);
+        let handle = guiraffe_gpui::Focusable::focus_handle(m.tabs.read(cx), cx);
         handle.focus(window, cx);
     });
     // Left/Right belong to the host in a strip; Down Down Enter selects the third tab.
@@ -453,7 +453,7 @@ fn vertical_tabs_light_and_dark() {
                     },
                     cx,
                 );
-                let strip = |look, cx: &mut gpui_kit::App| {
+                let strip = |look, cx: &mut guiraffe_gpui::App| {
                     let store = tabs_store(
                         TabsDoc::new(vec![
                             TabItem::keyed(1, "Instrument").icon(IconName::Settings),
@@ -486,7 +486,7 @@ fn vertical_tabs_light_and_dark() {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn reselect_is_opt_in_and_carries_its_source(cx: &mut TestAppContext) {
     // Off by default: clicking the selected tab does nothing.
     let m = mount(cx);
@@ -511,7 +511,7 @@ fn reselect_is_opt_in_and_carries_its_source(cx: &mut TestAppContext) {
         }]
     );
     m.vcx.update(|window, cx| {
-        let handle = gpui_kit::Focusable::focus_handle(m.tabs.read(cx), cx);
+        let handle = guiraffe_gpui::Focusable::focus_handle(m.tabs.read(cx), cx);
         handle.focus(window, cx);
     });
     m.vcx.simulate_keystrokes("enter");
@@ -545,7 +545,7 @@ fn reselect_is_opt_in_and_carries_its_source(cx: &mut TestAppContext) {
     assert_eq!(selected, Some(TabId(2)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn accessibility_label_names_the_tab_instead_of_its_visible_label(cx: &mut TestAppContext) {
     let m = mount(cx);
     let store = m.store.clone();

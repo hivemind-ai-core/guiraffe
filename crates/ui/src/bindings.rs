@@ -2,7 +2,7 @@
 //!
 //! ```
 //! use guiraffe_ui::{Bindings, Document, Node, Registry, Template, Slot, PatchBuf, SlotTable};
-//! use gpui_kit::SharedString;
+//! use guiraffe_gpui::SharedString;
 //! let template = Template::compile(&Document::new(Node::new("text").bind("text", "title")), &Registry::with_builtins())?;
 //! let mut bindings = Bindings::new(template.names());
 //! let title: Slot<SharedString> = bindings.slot("title");
@@ -14,7 +14,7 @@
 //! # Ok::<(), guiraffe_ui::CompileError>(())
 //! ```
 use crate::{Diagnostic, EventId, Names, Severity, SlotId, SlotTable, Value};
-use gpui_kit::SharedString;
+use guiraffe_gpui::SharedString;
 use std::marker::PhantomData;
 
 pub trait SlotValue: Sized {

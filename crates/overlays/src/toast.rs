@@ -41,8 +41,8 @@ pub struct Toast {
 /// (a path on the window's action bus) with `Source::Pointer`, then dismisses the toast.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToastAction {
-    pub label: gpui_kit::SharedString,
-    pub control: gpui_kit::SharedString,
+    pub label: guiraffe_gpui::SharedString,
+    pub control: guiraffe_gpui::SharedString,
     pub action: guiraffe_core::protocol::Action,
 }
 impl Toast {
@@ -65,8 +65,8 @@ impl Toast {
     /// Add an action button, for example Undo on a "Deleted 3 rows" toast.
     pub fn action(
         mut self,
-        label: impl Into<gpui_kit::SharedString>,
-        control: impl Into<gpui_kit::SharedString>,
+        label: impl Into<guiraffe_gpui::SharedString>,
+        control: impl Into<guiraffe_gpui::SharedString>,
         action: guiraffe_core::protocol::Action,
     ) -> Self {
         self.action = Some(ToastAction {

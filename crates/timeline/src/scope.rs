@@ -24,7 +24,7 @@ use crate::{
     Axis,
     plot::{Ink, Layer, PlotContext, PlotSurface, Primitive},
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
     IntoElement, MouseButton, ParentElement, Render, SharedString, Styled, WeakEntity, Window, div,
     point, prelude::FluentBuilder, px, size,
@@ -474,7 +474,7 @@ impl Render for ScopeTrace {
         let channels = self.channels.clone();
         let columns = self.columns.clone();
         FillPaint::new(
-            move |bounds: gpui_kit::Bounds<gpui_kit::Pixels>, window: &mut Window, _: &mut App| {
+            move |bounds: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>, window: &mut Window, _: &mut App| {
                 let Ok(mut columns) = columns.try_borrow_mut() else {
                     return;
                 };
@@ -482,8 +482,8 @@ impl Render for ScopeTrace {
                 columns.update(&channels, &options, width, !shared.frozen.get());
                 let origin = bounds.origin;
                 columns.runs(&options, f32::from(bounds.size.height), |c, top, height| {
-                    window.paint_quad(gpui_kit::fill(
-                        gpui_kit::Bounds::new(
+                    window.paint_quad(guiraffe_gpui::fill(
+                        guiraffe_gpui::Bounds::new(
                             point(origin.x + px(c as f32), origin.y + px(top)),
                             size(px(1.0), px(height)),
                         ),
@@ -530,7 +530,7 @@ impl Scope {
                 ring.watch(trace_id, cx);
             }
             let rings = channels.clone();
-            gpui_kit::App::observe_release(cx, &trace, move |_, cx| {
+            guiraffe_gpui::App::observe_release(cx, &trace, move |_, cx| {
                 for ring in rings.iter() {
                     ring.unwatch(trace_id, cx);
                 }
@@ -578,7 +578,7 @@ impl Scope {
     /// Host write: freeze or unfreeze, without an event. Needs no window.
     pub fn set_frozen(&mut self, frozen: bool, cx: &mut Context<Self>) {
         if self.shared.frozen.replace(frozen) != frozen {
-            gpui_kit::App::notify(cx, self.trace.entity_id());
+            guiraffe_gpui::App::notify(cx, self.trace.entity_id());
         }
     }
 
@@ -589,7 +589,7 @@ impl Scope {
         if old == options {
             return;
         }
-        gpui_kit::App::notify(cx, self.trace.entity_id());
+        guiraffe_gpui::App::notify(cx, self.trace.entity_id());
         if (
             old.channels,
             old.range,

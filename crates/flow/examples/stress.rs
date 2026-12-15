@@ -1,6 +1,6 @@
 //! Headless GPUI render/paint CPU benchmark, including culling, meshes and minimap.
 //! This does not measure GPU presentation or establish desktop refresh rate.
-use gpui_kit::{AppContext, TestAppContext, TestDispatcher, WindowOptions, test::TestWindowExt};
+use guiraffe_gpui::{AppContext, TestAppContext, TestDispatcher, WindowOptions, test::TestWindowExt};
 use guiraffe_flow::{
     Flow, FlowOptions,
     core::{Edge, Graph, Node, Point, Viewport},
@@ -27,7 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_stress"));
     let (window, view) = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(graph, cx)
                     .expect("validated stress graph")

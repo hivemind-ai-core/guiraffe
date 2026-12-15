@@ -2,8 +2,8 @@
 //! and a registered control's physical input passes through the bus.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::component::IconName;
-use gpui_kit::{
+use guiraffe_gpui::component::IconName;
+use guiraffe_gpui::{
     AnyView, App, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, component::select::SelectEvent, div, px,
     test::TestWindowExt,
@@ -119,14 +119,14 @@ fn snapshot(vcx: &mut VisualTestContext, path: &str) -> Option<ControlSnapshot> 
 fn click<T: 'static>(
     vcx: &mut VisualTestContext,
     entity: &Entity<T>,
-    id: impl Fn(&T) -> gpui_kit::ElementId,
+    id: impl Fn(&T) -> guiraffe_gpui::ElementId,
 ) {
     let id = vcx.update(|_, cx| id(entity.read(cx)));
     vcx.update(|window, cx| window.click(id, cx));
     vcx.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn button_pointer_and_bus_activate_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = ButtonControl::new().label("Save");
@@ -199,7 +199,7 @@ fn toggle_case<T>(
     assert_eq!(logs[2].borrow().len(), 1);
 }
 
-fn element_of<T: 'static>(entity: &Entity<T>, cx: &App) -> gpui_kit::ElementId {
+fn element_of<T: 'static>(entity: &Entity<T>, cx: &App) -> guiraffe_gpui::ElementId {
     let any = entity.clone().into_any();
     if let Ok(c) = any.downcast::<ToggleControl>() {
         return c.read(cx).element_id();
@@ -207,7 +207,7 @@ fn element_of<T: 'static>(entity: &Entity<T>, cx: &App) -> gpui_kit::ElementId {
     unreachable!("not a toggle control")
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn checkbox_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     toggle_case(cx, |path, window, cx| {
         let b = ToggleControl::new(ToggleStyle::CHECKBOX).label("Dark");
@@ -219,7 +219,7 @@ fn checkbox_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn switch_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     toggle_case(cx, |path, window, cx| {
         let b = ToggleControl::new(ToggleStyle::SWITCH).label("Wi-Fi");
@@ -231,7 +231,7 @@ fn switch_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vetoed_pointer_input_leaves_state_unchanged(cx: &mut TestAppContext) {
     let ((_, physical, _), vcx) = mount(cx, |path, window, cx| {
         let b = ToggleControl::new(ToggleStyle::CHECKBOX);
@@ -250,16 +250,16 @@ fn vetoed_pointer_input_leaves_state_unchanged(cx: &mut TestAppContext) {
 }
 
 /// One arrow-key press on a focused control, as a user sends it.
-fn key_step<T: gpui_kit::Focusable>(vcx: &mut VisualTestContext, entity: &Entity<T>, key: &str) {
+fn key_step<T: guiraffe_gpui::Focusable>(vcx: &mut VisualTestContext, entity: &Entity<T>, key: &str) {
     vcx.update(|window, cx| {
-        let focus = gpui_kit::Focusable::focus_handle(entity.read(cx), cx);
+        let focus = guiraffe_gpui::Focusable::focus_handle(entity.read(cx), cx);
         window.focus(&focus, cx);
     });
     vcx.simulate_keystrokes(key);
     vcx.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn slider_keyboard_step_and_bus_increment_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = ValueControl::new()
@@ -298,7 +298,7 @@ fn slider_keyboard_step_and_bus_increment_identically(cx: &mut TestAppContext) {
     assert!(bus(vcx, "test/bus", names::SET_VALUE, Value::Str("x".into())).is_err());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vetoed_slider_input_changes_nothing(cx: &mut TestAppContext) {
     let ((_, physical, _), vcx) = mount(cx, |path, window, cx| {
         let b = ValueControl::new()
@@ -319,7 +319,7 @@ fn vetoed_slider_input_changes_nothing(cx: &mut TestAppContext) {
     assert!(log.borrow().is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn text_input_typing_and_bus_set_value_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = TextInputControl::new().placeholder("Name");
@@ -373,7 +373,7 @@ fn text_input_typing_and_bus_set_value_identically(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn select_confirm_and_bus_select_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = SelectControl::new()
@@ -420,7 +420,7 @@ fn select_confirm_and_bus_select_identically(cx: &mut TestAppContext) {
 
 /// The tab row (the segmented control with the tabs preset; it replaced `TabsControl`):
 /// a click and a bus `select` give the same event, and `set_value` selects by index.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tabs_click_and_bus_select_identically(cx: &mut TestAppContext) {
     use guiraffe_components::{
         SegmentId, SegmentedControl, SegmentedEvent, SegmentedStyle, segmented::tab_element_id,
@@ -444,8 +444,8 @@ fn tabs_click_and_bus_select_identically(cx: &mut TestAppContext) {
         let bounds =
             vcx.update(|window, _| window.find_all(tab_element_id(SegmentId(1)))[row].bounds());
         let at = bounds.center();
-        vcx.simulate_mouse_down(at, gpui_kit::MouseButton::Left, Default::default());
-        vcx.simulate_mouse_up(at, gpui_kit::MouseButton::Left, Default::default());
+        vcx.simulate_mouse_down(at, guiraffe_gpui::MouseButton::Left, Default::default());
+        vcx.simulate_mouse_up(at, guiraffe_gpui::MouseButton::Left, Default::default());
         vcx.run_until_parked();
     }
     assert!(bus(vcx, "test/bus", names::SELECT, Value::Num(1.0)).is_ok());
@@ -477,7 +477,7 @@ fn tabs_click_and_bus_select_identically(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn menu_click_and_bus_activate_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = MenuControl::new()
@@ -516,7 +516,7 @@ fn menu_click_and_bus_activate_identically(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_, vcx) = cx.add_window_view(|window, cx| {
@@ -543,7 +543,7 @@ fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
@@ -602,7 +602,7 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
     });
     assert_eq!(slider_value, 7.0);
     assert_eq!(kit_input.as_ref(), "typed by host");
-    assert_eq!(kit_select, Some(gpui_kit::component::IndexPath::new(1)));
+    assert_eq!(kit_select, Some(guiraffe_gpui::component::IndexPath::new(1)));
     assert!(slider_log.borrow().is_empty());
     assert!(input_log.borrow().is_empty());
     assert!(select_log.borrow().is_empty());
@@ -630,7 +630,7 @@ enum Theme {
     System,
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn typed_select_binds_values_by_pointer_and_bus(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = SelectControl::typed([
@@ -686,7 +686,7 @@ fn typed_select_binds_values_by_pointer_and_bus(cx: &mut TestAppContext) {
     assert_eq!(vcx.update(|_, cx| bus_side.read(cx).selected()), Some(2));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn one_way_disabled_blocks_pointer_and_bus(cx: &mut TestAppContext) {
     let ((_, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = ButtonControl::new().label("Go");
@@ -724,7 +724,7 @@ fn one_way_disabled_blocks_pointer_and_bus(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn events_carry_the_dispatch_source(cx: &mut TestAppContext) {
     use guiraffe_core::protocol::Drive;
     let ((plain, _, bus_side), vcx) = mount(cx, |path, window, cx| {
@@ -769,7 +769,7 @@ fn events_carry_the_dispatch_source(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn button_variants_survive_host_writes(cx: &mut TestAppContext) {
     let ((_, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = ButtonControl::new()
@@ -805,7 +805,7 @@ fn button_variants_survive_host_writes(cx: &mut TestAppContext) {
     assert_eq!((a, b), (ButtonVariant::Danger, ButtonVariant::Primary));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn latched_button_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = ToggleControl::new(ToggleStyle {
@@ -866,7 +866,7 @@ fn latched_button_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     assert!(vcx.update(|_, cx| bus_side.read(cx).checked()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn toggle_chip_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = ToggleControl::new(ToggleStyle::CHIP)
@@ -908,7 +908,7 @@ fn toggle_chip_pointer_and_bus_toggle_identically(cx: &mut TestAppContext) {
     assert!(!vcx.update(|_, cx| bus_side.read(cx).checked()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vertical_slider_steps_and_bus_like_horizontal(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
         let b = ValueControl::new()
@@ -954,9 +954,9 @@ fn vertical_slider_steps_and_bus_like_horizontal(cx: &mut TestAppContext) {
     assert_eq!(h, 120.0, "the fader's length is the track's");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cycle_routes_pointer_keyboard_and_bus_through_the_same_transition(cx: &mut TestAppContext) {
-    use gpui_kit::{Modifiers, MouseButton, point};
+    use guiraffe_gpui::{Modifiers, MouseButton, point};
     cx.update(guiraffe_components::init);
     let cycle = cx.update(|cx| {
         CycleControl::new()
@@ -977,13 +977,13 @@ fn cycle_routes_pointer_keyboard_and_bus_through_the_same_transition(cx: &mut Te
         assert!(window.focused(cx).is_some());
         window.draw(cx).clear(cx);
     });
-    let key = gpui_kit::Keystroke::parse("space").expect("space key");
-    vcx.simulate_event(gpui_kit::KeyDownEvent {
+    let key = guiraffe_gpui::Keystroke::parse("space").expect("space key");
+    vcx.simulate_event(guiraffe_gpui::KeyDownEvent {
         keystroke: key.clone(),
         is_held: false,
         prefer_character_input: false,
     });
-    vcx.simulate_event(gpui_kit::KeyUpEvent { keystroke: key });
+    vcx.simulate_event(guiraffe_gpui::KeyUpEvent { keystroke: key });
     let path = "grid/resolution";
     assert_eq!(
         bus(vcx, path, names::PREVIOUS, Value::Null),
@@ -1021,11 +1021,11 @@ fn cycle_routes_pointer_keyboard_and_bus_through_the_same_transition(cx: &mut Te
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cycle_toolbar_labels_meet_contrast_in_both_schemes(cx: &mut TestAppContext) {
-    use gpui_kit::component::ActiveTheme;
+    use guiraffe_gpui::component::ActiveTheme;
     use guiraffe_core::{GuiraffeTheme, Rgb, Scheme};
-    fn rgb(color: gpui_kit::Hsla) -> Rgb {
+    fn rgb(color: guiraffe_gpui::Hsla) -> Rgb {
         let c = color.to_rgb();
         Rgb {
             r: (255. * c.r).round() as u8,
@@ -1055,7 +1055,7 @@ fn cycle_toolbar_labels_meet_contrast_in_both_schemes(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn one_toggle_restyled_keeps_its_state_and_events(cx: &mut TestAppContext) {
     let ((_, physical, _), vcx) = mount(cx, |path, window, cx| {
         let b = ToggleControl::new(ToggleStyle::CHIP)

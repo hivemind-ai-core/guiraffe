@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Entity, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window,
     div, px,
 };
@@ -47,7 +47,7 @@ struct Shell {
 }
 
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .child(div().w(px(120.)).child("static sidebar"))
@@ -94,7 +94,7 @@ fn median(values: &[u64]) -> u64 {
 /// widget's own render on top. See docs/performance.md.
 const DOC_BUDGET: u64 = 200;
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn warm_document_repaint_stays_within_budget_and_does_not_grow(cx: &mut TestAppContext) {
     let (vcx, _ui) = mount(cx);
     warm_draw(vcx);

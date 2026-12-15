@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, component::button::Button, div,
 };
@@ -49,7 +49,7 @@ pub fn entries() -> Vec<Entry> {
     ]
 }
 
-fn row(children: impl IntoIterator<Item = Button>) -> gpui_kit::Div {
+fn row(children: impl IntoIterator<Item = Button>) -> guiraffe_gpui::Div {
     div().flex().flex_wrap().gap_2().children(children)
 }
 
@@ -211,7 +211,7 @@ impl Render for WindowsDemo {
             example(
                 "The card itself (usable in-app too)",
                 div()
-                    .w(gpui_kit::px(360.))
+                    .w(guiraffe_gpui::px(360.))
                     .flex()
                     .flex_col()
                     .gap_2()

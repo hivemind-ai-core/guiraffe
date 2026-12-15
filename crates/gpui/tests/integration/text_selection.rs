@@ -1,6 +1,6 @@
 use crate::common;
-use gpui_kit::base::text::{TextView, TextViewState};
-use gpui_kit::{
+use guiraffe_gpui::base::text::{TextView, TextViewState};
+use guiraffe_gpui::{
     AppContext as _, Bounds, Context, Entity, Modifiers, MouseButton, Pixels, Render,
     TestAppContext, VisualTestContext, Window,
     base::{SelectableText, TextSelection},
@@ -18,7 +18,7 @@ struct CompatibleSelectionView {
     text_view: Entity<TextViewState>,
     width: Pixels,
     top_padding: Pixels,
-    style: gpui_kit::base::TextViewStyle,
+    style: guiraffe_gpui::base::TextViewStyle,
     heading_font_size: Pixels,
     extensions: component::text::MarkdownExtensions,
     show_plain_text: bool,
@@ -30,8 +30,8 @@ impl CompatibleSelectionView {
     fn new(cx: &mut Context<Self>) -> Self {
         let source = format!("# `{COMPATIBLE_SELECTION_CODE}`");
         let style =
-            gpui_kit::base::TextViewStyle::default().with_inline_code(gpui_kit::HighlightStyle {
-                background_color: Some(gpui_kit::rgb(COMPATIBLE_SELECTION_COLOR).into()),
+            guiraffe_gpui::base::TextViewStyle::default().with_inline_code(guiraffe_gpui::HighlightStyle {
+                background_color: Some(guiraffe_gpui::rgb(COMPATIBLE_SELECTION_COLOR).into()),
                 ..Default::default()
             });
         Self {
@@ -67,15 +67,15 @@ impl Render for CompatibleSelectionView {
                         .selectable(true)
                         .style(self.style.clone().with_heading({
                             let font_size = self.heading_font_size;
-                            move |_| gpui_kit::StyleRefinement::default().text_size(font_size)
+                            move |_| guiraffe_gpui::StyleRefinement::default().text_size(font_size)
                         }))
                         .markdown_extensions(self.extensions.clone())
                         .when_some(self.highlighter_color, |this, color| {
                             this.code_block_highlighter(move |block| {
                                 vec![(
                                     0..block.code().len(),
-                                    gpui_kit::HighlightStyle {
-                                        background_color: Some(gpui_kit::rgb(color).into()),
+                                    guiraffe_gpui::HighlightStyle {
+                                        background_color: Some(guiraffe_gpui::rgb(color).into()),
                                         ..Default::default()
                                     },
                                 )]
@@ -89,7 +89,7 @@ impl Render for CompatibleSelectionView {
 fn setup_compatible_selection(
     cx: &mut TestAppContext,
 ) -> (Entity<CompatibleSelectionView>, VisualTestContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (window, view) =
         common::open_window(cx, None, |_, cx| cx.new(CompatibleSelectionView::new));
     let mut cx = VisualTestContext::from_window(window.into(), cx);
@@ -100,7 +100,7 @@ fn setup_compatible_selection(
 
 fn painted_background_bounds(color: u32, cx: &mut VisualTestContext) -> Vec<Bounds<Pixels>> {
     cx.update(|window, _| {
-        let background: gpui_kit::Background = gpui_kit::rgb(color).into();
+        let background: guiraffe_gpui::Background = guiraffe_gpui::rgb(color).into();
         let scale_factor = window.scale_factor();
         window
             .painted_quads()
@@ -115,7 +115,7 @@ fn copy_selection(cx: &mut VisualTestContext) -> String {
     // TestAppContext's platform owns this clipboard. Poison it for every
     // dispatch so an unhandled Copy cannot pass using a previous payload.
     cx.update(|window, cx| {
-        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(COPY_SENTINEL.into()));
+        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(COPY_SENTINEL.into()));
         window.dispatch_action(Box::new(component::input::Copy), cx);
     });
     cx.run_until_parked();
@@ -130,8 +130,8 @@ fn select_compatible_partial(
     view: &Entity<CompatibleSelectionView>,
     cx: &mut VisualTestContext,
 ) -> (
-    gpui_kit::Point<Pixels>,
-    gpui_kit::Point<Pixels>,
+    guiraffe_gpui::Point<Pixels>,
+    guiraffe_gpui::Point<Pixels>,
     String,
     std::ops::Range<usize>,
 ) {
@@ -156,7 +156,7 @@ fn select_compatible_partial(
     (start, end, selected, range)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn color_style_change_keeps_finished_partial_selection_and_copy(cx: &mut TestAppContext) {
     const NEW_COLOR: u32 = 0xf020b0;
     const REPLACEMENT: &str = "omega zulu sigma tango upsilon kilo rho bravo echo victor yankee pi";
@@ -170,8 +170,8 @@ fn color_style_change_keeps_finished_partial_selection_and_copy(cx: &mut TestApp
         view.style = view
             .style
             .clone()
-            .with_inline_code(gpui_kit::HighlightStyle {
-                background_color: Some(gpui_kit::rgb(NEW_COLOR).into()),
+            .with_inline_code(guiraffe_gpui::HighlightStyle {
+                background_color: Some(guiraffe_gpui::rgb(NEW_COLOR).into()),
                 ..view.style.inline_code()
             });
         cx.notify();
@@ -217,7 +217,7 @@ fn color_style_change_keeps_finished_partial_selection_and_copy(cx: &mut TestApp
     assert_eq!(copy_selection(cx), replacement_selection.trim());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn width_only_narrowing_keeps_finished_partial_selection_and_copy(cx: &mut TestAppContext) {
     let (view, mut test_cx) = setup_compatible_selection(cx);
     let cx = &mut test_cx;
@@ -274,7 +274,7 @@ fn width_only_narrowing_keeps_finished_partial_selection_and_copy(cx: &mut TestA
     assert_eq!(copy_selection(cx), new_selection.trim());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn font_and_width_reflow_then_outer_origin_shift_keeps_logical_partial_selection(
     cx: &mut TestAppContext,
 ) {
@@ -363,7 +363,7 @@ fn font_and_width_reflow_then_outer_origin_shift_keeps_logical_partial_selection
     assert_eq!(copy_selection(cx), reprojected.trim());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn inherited_font_and_zoom_changes_keep_completed_selection(cx: &mut TestAppContext) {
     let (view, mut test_cx) = setup_compatible_selection(cx);
     let cx = &mut test_cx;
@@ -417,7 +417,7 @@ fn inherited_font_and_zoom_changes_keep_completed_selection(cx: &mut TestAppCont
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn completed_cross_block_selection_survives_reflow_and_clear(cx: &mut TestAppContext) {
     let (view, mut test_cx) = setup_compatible_selection(cx);
     let cx = &mut test_cx;
@@ -459,7 +459,7 @@ fn completed_cross_block_selection_survives_reflow_and_clear(cx: &mut TestAppCon
     assert_eq!(copy_selection(cx), COPY_SENTINEL);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn completed_cross_renderer_selection_survives_rich_text_reflow(cx: &mut TestAppContext) {
     let (view, mut test_cx) = setup_compatible_selection(cx);
     let cx = &mut test_cx;
@@ -492,7 +492,7 @@ fn completed_cross_renderer_selection_survives_rich_text_reflow(cx: &mut TestApp
     assert!(painted_background_bounds(COMPATIBLE_SELECTION_COLOR, cx).len() > 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn highlighter_change_preserves_selection_but_parser_change_clears_it(cx: &mut TestAppContext) {
     const HIGHLIGHT: u32 = 0x12abcd;
     let (view, mut test_cx) = setup_compatible_selection(cx);
@@ -539,7 +539,7 @@ fn window_selected_text(cx: &mut VisualTestContext) -> String {
     cx.update(|window, cx| TextSelection::selected_text(window, cx))
 }
 
-fn drag(cx: &mut VisualTestContext, from: gpui_kit::Point<Pixels>, to: gpui_kit::Point<Pixels>) {
+fn drag(cx: &mut VisualTestContext, from: guiraffe_gpui::Point<Pixels>, to: guiraffe_gpui::Point<Pixels>) {
     cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.simulate_mouse_move(to, Some(MouseButton::Left), Modifiers::default());

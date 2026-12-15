@@ -15,7 +15,7 @@ use std::{
     },
 };
 
-use gpui_kit::{DevicePixels, ParsedSvg, RenderImage, Size, SvgRenderer, SvgSize};
+use guiraffe_gpui::{DevicePixels, ParsedSvg, RenderImage, Size, SvgRenderer, SvgSize};
 use mermaid_rs_renderer::{
     DiagramKind, Layout, LayoutConfig, Theme, compute_flowchart_staged, compute_layout,
     measure_svg_dimensions, parse_mermaid_strict, render_flowchart_overview_svg, render_svg,

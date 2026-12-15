@@ -1,5 +1,5 @@
 //! Throwaway real GPUI app for the Linux visual/e2e spike.
-use gpui_kit::{prelude::*, *};
+use guiraffe_gpui::{prelude::*, *};
 use guiraffe_test::e2e::{Config, Probe, Registry, Target};
 use serde_json::json;
 use std::{collections::BTreeMap, path::PathBuf};
@@ -93,7 +93,7 @@ fn main() -> anyhow::Result<()> {
         },
         registry.clone(),
     )?;
-    gpui_kit::application().run(move |cx| {
+    guiraffe_gpui::application().run(move |cx| {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                 point(px(0.), px(0.)),

@@ -1,8 +1,8 @@
 //! Layout assertions for the widgets in this crate.
 
-use gpui_kit::Entity;
-use gpui_kit::prelude::*;
-use gpui_kit::{Context, Render, TestAppContext, Window, div, px};
+use guiraffe_gpui::Entity;
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{Context, Render, TestAppContext, Window, div, px};
 use guiraffe_layout::{
     AppShell, AppShellState, AspectRatio, Breakpoint, Center, Col, Container, ContainerWidth,
     ContainerWidthState, Divider, Flex, FlexDirection, Grid, Group, LabelPosition, Responsive,
@@ -40,7 +40,7 @@ impl Render for StackHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_stack_puts_its_children_one_below_the_other(cx: &mut TestAppContext) {
     let cx = harness!(cx, StackHarness);
 
@@ -75,7 +75,7 @@ impl Render for GroupHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_group_puts_its_children_side_by_side(cx: &mut TestAppContext) {
     let cx = harness!(cx, GroupHarness);
 
@@ -111,7 +111,7 @@ impl Render for FlexHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_flex_can_run_downwards(cx: &mut TestAppContext) {
     let cx = harness!(cx, FlexHarness);
 
@@ -135,7 +135,7 @@ impl Render for GridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_grid_splits_its_columns_between_its_children(cx: &mut TestAppContext) {
     let cx = harness!(cx, GridHarness);
 
@@ -169,7 +169,7 @@ impl Render for OffsetGridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_offset_leaves_the_room_after_the_previous_column_empty(cx: &mut TestAppContext) {
     let cx = harness!(cx, OffsetGridHarness);
 
@@ -206,7 +206,7 @@ impl Render for ResponsiveGridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_column_changes_its_span_with_the_width_it_is_given(cx: &mut TestAppContext) {
     let cx = harness!(cx, ResponsiveGridHarness);
 
@@ -234,7 +234,7 @@ impl Render for WideResponsiveGridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_wide_container_halves_the_span(cx: &mut TestAppContext) {
     let cx = harness!(cx, WideResponsiveGridHarness);
 
@@ -255,7 +255,7 @@ impl Render for WrappingGridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_column_that_does_not_fit_moves_to_the_next_row(cx: &mut TestAppContext) {
     let cx = harness!(cx, WrappingGridHarness);
 
@@ -288,7 +288,7 @@ impl Render for DefaultSpanGridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_column_without_a_span_fills_the_grid(cx: &mut TestAppContext) {
     let cx = harness!(cx, DefaultSpanGridHarness);
 
@@ -314,7 +314,7 @@ impl Render for GrowingGroupHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_growing_group_spreads_its_children_over_the_width(cx: &mut TestAppContext) {
     let cx = harness!(cx, GrowingGroupHarness);
 
@@ -345,7 +345,7 @@ impl Render for GrowingGridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_grid_that_does_not_grow_leaves_its_last_row_short(cx: &mut TestAppContext) {
     let cx = harness!(cx, GrowingGridHarness { grow: false });
     let a = cx.debug_bounds("a").expect("a");
@@ -354,7 +354,7 @@ fn a_grid_that_does_not_grow_leaves_its_last_row_short(cx: &mut TestAppContext) 
     assert_eq!(b.size.width, px(80.));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_growing_grid_spreads_its_last_row_over_the_width(cx: &mut TestAppContext) {
     let cx = harness!(cx, GrowingGridHarness { grow: true });
     let full = cx.debug_bounds("full").expect("full");
@@ -401,14 +401,14 @@ fn flex(grow: bool, wrap: bool, direction: FlexDirection) -> GrowingFlexHarness 
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_flex_that_does_not_grow_keeps_its_children_at_their_size(cx: &mut TestAppContext) {
     let cx = harness!(cx, flex(false, true, FlexDirection::Row));
     assert_eq!(cx.debug_bounds("a").expect("a").size.width, px(100.));
     assert_eq!(cx.debug_bounds("d").expect("d").size.width, px(100.));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_growing_flex_row_shares_the_width(cx: &mut TestAppContext) {
     let harness = GrowingFlexHarness {
         min: 50.,
@@ -421,7 +421,7 @@ fn a_growing_flex_row_shares_the_width(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_growing_wrapping_flex_shares_each_line(cx: &mut TestAppContext) {
     let cx = harness!(cx, flex(true, true, FlexDirection::Row));
     // Three fit on the first line, the fourth wraps and takes its whole line.
@@ -437,7 +437,7 @@ fn a_growing_wrapping_flex_shares_each_line(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_growing_flex_column_shares_the_height(cx: &mut TestAppContext) {
     let cx = harness!(cx, flex(true, false, FlexDirection::Column));
     for name in ["a", "b", "c", "d"] {
@@ -467,7 +467,7 @@ impl Render for MeasuredGridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_grid_follows_the_container_it_is_in_and_not_the_window(cx: &mut TestAppContext) {
     let cx = harness!(cx, MeasuredGridHarness);
     // The measurement happens while the grid is painted, so the grid answers
@@ -509,7 +509,7 @@ impl Render for MeasuredSimpleGridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_simple_grid_counts_its_cells_against_the_container_it_is_in(cx: &mut TestAppContext) {
     let cx = harness!(cx, MeasuredSimpleGridHarness);
     cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -569,7 +569,7 @@ impl Render for SharedWidthHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 #[should_panic(expected = "one measurement belongs to one widget")]
 fn a_measurement_that_is_shared_by_two_widgets_is_noticed(cx: &mut TestAppContext) {
     let width = cx.update(ContainerWidthState::new);
@@ -592,7 +592,7 @@ impl Render for SimpleGridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_simple_grid_splits_its_cells_evenly(cx: &mut TestAppContext) {
     let cx = harness!(cx, SimpleGridHarness);
 
@@ -617,7 +617,7 @@ impl Render for ContainerHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_container_is_centered_and_never_wider_than_its_size(cx: &mut TestAppContext) {
     let cx = harness!(cx, ContainerHarness);
 
@@ -638,7 +638,7 @@ impl Render for NarrowContainerHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_container_fits_the_space_it_is_given(cx: &mut TestAppContext) {
     let cx = harness!(cx, NarrowContainerHarness);
 
@@ -666,7 +666,7 @@ impl Render for CenterHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_center_puts_its_content_in_the_middle(cx: &mut TestAppContext) {
     let cx = harness!(cx, CenterHarness);
 
@@ -685,7 +685,7 @@ impl Render for AspectRatioHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_aspect_ratio_keeps_the_shape_of_its_box(cx: &mut TestAppContext) {
     let cx = harness!(cx, AspectRatioHarness);
 
@@ -713,7 +713,7 @@ impl Render for SpaceHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_space_pushes_what_follows_it_along(cx: &mut TestAppContext) {
     let cx = harness!(cx, SpaceHarness);
 
@@ -758,7 +758,7 @@ fn shell_state(cx: &mut TestAppContext) -> Entity<AppShellState> {
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_app_shell_keeps_its_parts_where_they_belong(cx: &mut TestAppContext) {
     let state = shell_state(cx);
     let main = cx.update(|cx| cx.new(|_| MainContent));
@@ -795,7 +795,7 @@ impl Render for CollapsedShellHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_collapsed_navbar_takes_no_room_but_stays_where_it_is(cx: &mut TestAppContext) {
     let state = cx.update(|cx| {
         let state = AppShellState::new(cx);
@@ -833,7 +833,7 @@ impl Render for DividerHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_divider_keeps_its_label(cx: &mut TestAppContext) {
     let cx = harness!(cx, DividerHarness);
 
@@ -853,7 +853,7 @@ impl Render for ScrollHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_scroll_area_keeps_its_content_in_one_place(cx: &mut TestAppContext) {
     let cx = harness!(cx, ScrollHarness);
 
@@ -886,7 +886,7 @@ impl Render for PaneGridHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_grid_in_a_pane_follows_the_pane_and_not_the_window(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(SplitterState::new);
@@ -900,19 +900,19 @@ fn a_grid_in_a_pane_follows_the_pane_and_not_the_window(cx: &mut TestAppContext)
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scroll_area_scrolls_inside_a_height_constrained_host(cx: &mut TestAppContext) {
     let cx = harness!(cx, ScrollHarness);
     let before = cx.debug_bounds("content").expect("content before scroll");
     cx.update(|window, cx| {
-        use gpui_kit::InputEvent;
+        use guiraffe_gpui::InputEvent;
         window.dispatch_event(
-            gpui_kit::ScrollEvent {
-                position: gpui_kit::point(px(25.), px(25.)),
-                delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(0.), px(-100.))),
+            guiraffe_gpui::ScrollEvent {
+                position: guiraffe_gpui::point(px(25.), px(25.)),
+                delta: guiraffe_gpui::ScrollDelta::Pixels(guiraffe_gpui::point(px(0.), px(-100.))),
                 modifiers: Default::default(),
-                touch_phase: gpui_kit::TouchPhase::Moved,
-                source: gpui_kit::ScrollSource::Pointer,
+                touch_phase: guiraffe_gpui::TouchPhase::Moved,
+                source: guiraffe_gpui::ScrollSource::Pointer,
             }
             .to_platform_input(),
             cx,

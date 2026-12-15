@@ -4,7 +4,7 @@ use crate::{
     edge_scroll,
     sortable::{SortDrag, SortEvent, Sortable},
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, CursorStyle, Entity, EntityId, EventEmitter, FocusHandle,
     FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, Render,
     Role, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window,
@@ -738,7 +738,7 @@ impl Render for SortableBoard {
             .unwrap_or_default();
         let columns = self.lists().iter().enumerate().map(|(list, cards)| {
             let measure_card =
-                |row: gpui_kit::base::ObservedElement<gpui_kit::Stateful<gpui_kit::Div>>, index| {
+                |row: guiraffe_gpui::base::ObservedElement<guiraffe_gpui::Stateful<guiraffe_gpui::Div>>, index| {
                     let targets = targets.clone();
                     row.on_prepaint(move |bounds, _, _| {
                         targets.borrow_mut().cards.insert((list, index), bounds);
@@ -801,14 +801,14 @@ impl Render for SortableBoard {
                     })
                     .child(div().min_w_0().truncate().child(label.clone()))
                     .on_key_down(cx.listener(
-                        move |this, event: &gpui_kit::KeyDownEvent, _, cx| {
+                        move |this, event: &guiraffe_gpui::KeyDownEvent, _, cx| {
                             if this.key(&event.keystroke.key, list, index, cx) {
                                 cx.stop_propagation();
                             }
                         },
                     ));
                 let row = focus_ring(row, ring_visible(focus, window), corner, ring);
-                let row = measure_card(row.cursor(gpui_kit::CursorStyle::OpenHand), index);
+                let row = measure_card(row.cursor(guiraffe_gpui::CursorStyle::OpenHand), index);
                 let y =
                     px((index / usize::from(self.cards_per_row)) as f32 * (CARD_HEIGHT + CARD_GAP));
                 let position = spring((("card", id), "sortable-position"), y, motion, window, cx);
@@ -919,10 +919,10 @@ impl Render for SortableBoard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::{TestAppContext, test::TestWindowExt};
+    use guiraffe_gpui::{TestAppContext, test::TestWindowExt};
     use std::{cell::RefCell, rc::Rc};
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn mouse_and_keyboard_transfer_emit_events(cx: &mut TestAppContext) {
         let events = Rc::new(RefCell::new(Vec::new()));
         let log = events.clone();
@@ -971,13 +971,13 @@ mod tests {
         board.read_with(window, |board, _| assert_eq!(board.lists()[0][0].id, 1));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn pointer_drag_move_preserves_cached_host(cx: &mut TestAppContext) {
-        use gpui_kit::{MouseButton, StyleRefinement, point};
+        use guiraffe_gpui::{MouseButton, StyleRefinement, point};
         use std::cell::Cell;
 
         struct CachedHost {
-            board: gpui_kit::Entity<SortableBoard>,
+            board: guiraffe_gpui::Entity<SortableBoard>,
             renders: Rc<Cell<usize>>,
         }
 
@@ -1148,7 +1148,7 @@ mod tests {
     }
 
     fn pointer_drag(
-        window: &mut gpui_kit::VisualTestContext,
+        window: &mut guiraffe_gpui::VisualTestContext,
         from: Point<Pixels>,
         to: Point<Pixels>,
         release: bool,
@@ -1177,7 +1177,7 @@ mod tests {
     }
 
     /// Let the cards' position springs finish so hit tests see final positions.
-    fn settle(window: &mut gpui_kit::VisualTestContext) {
+    fn settle(window: &mut guiraffe_gpui::VisualTestContext) {
         for _ in 0..60 {
             window
                 .executor()
@@ -1188,7 +1188,7 @@ mod tests {
     }
 
     fn element_bounds(
-        window: &mut gpui_kit::VisualTestContext,
+        window: &mut guiraffe_gpui::VisualTestContext,
         id: (&'static str, usize),
     ) -> Bounds<Pixels> {
         settle(window);
@@ -1198,7 +1198,7 @@ mod tests {
         })
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn columns_are_the_drop_targets(cx: &mut TestAppContext) {
         let board = cx.update(|cx| {
             guiraffe_core::init(cx);
@@ -1248,7 +1248,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn drop_feedback_shows_only_while_dragging(cx: &mut TestAppContext) {
         let board = cx.update(|cx| {
             guiraffe_core::init(cx);
@@ -1259,7 +1259,7 @@ mod tests {
         let from = element_bounds(window, ("card", 1)).center();
         let done = element_bounds(window, ("column", 1));
         let second = element_bounds(window, ("card", 2));
-        let indicators = |window: &mut gpui_kit::VisualTestContext| {
+        let indicators = |window: &mut guiraffe_gpui::VisualTestContext| {
             window.update(|_, cx| {
                 let overlay = board.read(cx).drag.clone();
                 let outline = overlay.read(cx).outline.clone();
@@ -1314,7 +1314,7 @@ mod tests {
         });
     }
 
-    struct TestHost(gpui_kit::Entity<SortableBoard>);
+    struct TestHost(guiraffe_gpui::Entity<SortableBoard>);
 
     impl Render for TestHost {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

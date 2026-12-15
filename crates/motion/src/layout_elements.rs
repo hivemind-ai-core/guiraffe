@@ -5,7 +5,7 @@
 //! animation frame for the view that renders it only while something moves. Disabled, or under
 //! reduced motion, each one is a plain pass-through layout that touches no state.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, ParentElement, Pixels, Style, Styled, Window, div,
     px, relative, size,
@@ -449,8 +449,8 @@ impl Element for AnimatedList {
             .map(|c| c.request_layout(window, cx))
             .collect();
         let mut style = Style {
-            display: gpui_kit::Display::Flex,
-            flex_direction: gpui_kit::FlexDirection::Column,
+            display: guiraffe_gpui::Display::Flex,
+            flex_direction: guiraffe_gpui::FlexDirection::Column,
             ..Default::default()
         };
         style.gap.height = self.gap.into();

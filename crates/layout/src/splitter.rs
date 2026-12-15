@@ -4,9 +4,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui_kit::component::ResizableState;
-use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
-use gpui_kit::{
+use guiraffe_gpui::component::ResizableState;
+use guiraffe_gpui::component::resizable::{h_resizable, resizable_panel, v_resizable};
+use guiraffe_gpui::{
     AnyElement, App, AppContext as _, Context, ElementId, Entity, EventEmitter, Global,
     InteractiveElement as _, ParentElement as _, Pixels, RenderOnce, StyleRefinement, Styled as _,
     Window, div, px,
@@ -22,7 +22,7 @@ use guiraffe_core::Orientation;
 ///
 /// ```
 /// use guiraffe_layout::SplitterSizes;
-/// use gpui_kit::px;
+/// use guiraffe_gpui::px;
 ///
 /// let sizes = SplitterSizes::from_pixels(&[px(200.), px(300.)]);
 /// assert_eq!(sizes.get(0), Some(200.));
@@ -71,7 +71,7 @@ impl SplitterSizes {
     ///
     /// ```
     /// use guiraffe_layout::SplitterSizes;
-    /// use gpui_kit::px;
+    /// use guiraffe_gpui::px;
     ///
     /// let sizes = SplitterSizes::from_pixels(&[px(100.), px(300.)]);
     /// assert_eq!(sizes.usable(2, 800.), vec![200., 600.]);
@@ -155,7 +155,7 @@ pub enum SplitterEvent {
 /// ```
 /// use guiraffe_layout::SplitterState;
 ///
-/// # fn build(cx: &mut gpui_kit::App) {
+/// # fn build(cx: &mut guiraffe_gpui::App) {
 /// let state = SplitterState::new(cx);
 /// let splitter = guiraffe_layout::Splitter::new(&state).first("sidebar").second("content");
 /// # }
@@ -409,7 +409,7 @@ fn load_sizes(key: &str, cx: &App) -> Option<SplitterSizes> {
 /// ```
 /// use guiraffe_layout::Splitter;
 ///
-/// # fn build(state: &gpui_kit::Entity<guiraffe_layout::SplitterState>) {
+/// # fn build(state: &guiraffe_gpui::Entity<guiraffe_layout::SplitterState>) {
 /// let splitter = Splitter::new(state).first("sidebar").second("content");
 /// # }
 /// ```
@@ -460,26 +460,26 @@ impl Splitter {
     }
 
     /// Adds a pane.
-    pub fn pane(mut self, pane: impl gpui_kit::IntoElement) -> Self {
+    pub fn pane(mut self, pane: impl guiraffe_gpui::IntoElement) -> Self {
         self.panes.push(pane.into_any_element());
         self
     }
 
     /// Adds several panes.
-    pub fn panes(mut self, panes: impl IntoIterator<Item = impl gpui_kit::IntoElement>) -> Self {
+    pub fn panes(mut self, panes: impl IntoIterator<Item = impl guiraffe_gpui::IntoElement>) -> Self {
         self.panes
             .extend(panes.into_iter().map(|pane| pane.into_any_element()));
         self
     }
 
     /// The first pane.
-    pub fn first(mut self, pane: impl gpui_kit::IntoElement) -> Self {
+    pub fn first(mut self, pane: impl guiraffe_gpui::IntoElement) -> Self {
         self.set_pane(0, pane.into_any_element());
         self
     }
 
     /// The second pane.
-    pub fn second(mut self, pane: impl gpui_kit::IntoElement) -> Self {
+    pub fn second(mut self, pane: impl guiraffe_gpui::IntoElement) -> Self {
         self.set_pane(1, pane.into_any_element());
         self
     }
@@ -531,9 +531,9 @@ impl Splitter {
     ///
     /// ```
     /// use guiraffe_layout::{Splitter, Orientation};
-    /// use gpui_kit::px;
+    /// use guiraffe_gpui::px;
     ///
-    /// # fn build(state: &gpui_kit::Entity<guiraffe_layout::SplitterState>) {
+    /// # fn build(state: &guiraffe_gpui::Entity<guiraffe_layout::SplitterState>) {
     /// // The editor keeps 250px; the mixer below it gives way first.
     /// let splitter = Splitter::new(state)
     ///     .orientation(Orientation::Vertical)
@@ -622,14 +622,14 @@ fn size_range(min: Pixels, max: Option<Pixels>) -> std::ops::Range<Pixels> {
     min..max.max(min)
 }
 
-impl gpui_kit::Styled for Splitter {
+impl guiraffe_gpui::Styled for Splitter {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
 impl RenderOnce for Splitter {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl gpui_kit::IntoElement {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl guiraffe_gpui::IntoElement {
         let mut group = match self.orientation {
             Orientation::Horizontal => h_resizable(self.id.clone()),
             Orientation::Vertical => v_resizable(self.id.clone()),
@@ -722,7 +722,7 @@ impl RenderOnce for Splitter {
         state.update(cx, |state, _| state.begin(&sizes));
 
         let element = div().id(self.id.clone()).size_full().child(group);
-        gpui_kit::base::StyledExt::refine_style(element, &self.style)
+        guiraffe_gpui::base::StyledExt::refine_style(element, &self.style)
     }
 }
 
@@ -732,7 +732,7 @@ mod tests {
         LayoutPersist, LayoutStore, MemoryPersist, Orientation, Splitter, SplitterSizes,
         SplitterState, size_range,
     };
-    use gpui_kit::{Pixels, px};
+    use guiraffe_gpui::{Pixels, px};
 
     #[test]
     fn sizes_survive_a_round_trip_through_plain_numbers() {
@@ -798,7 +798,7 @@ mod tests {
 
     #[test]
     fn a_new_splitter_is_a_horizontal_split_with_two_empty_panes() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let state = cx.update(SplitterState::new);
         let splitter = Splitter::new(&state);
         assert_eq!(splitter.orientation, Orientation::Horizontal);
@@ -813,7 +813,7 @@ mod tests {
 
     #[test]
     fn the_orientation_can_be_changed() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let state = cx.update(SplitterState::new);
         assert_eq!(
             Splitter::new(&state)
@@ -825,7 +825,7 @@ mod tests {
 
     #[test]
     fn a_splitter_can_hold_any_number_of_panes() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let state = cx.update(SplitterState::new);
         let splitter = Splitter::new(&state).pane("one").pane("two").pane("three");
         assert_eq!(splitter.panes.len(), 3);
@@ -855,7 +855,7 @@ mod tests {
 
     #[test]
     fn an_application_without_a_store_has_none() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         cx.update(|cx| {
             assert!(super::layout_store(cx).is_none());
         });
@@ -863,7 +863,7 @@ mod tests {
 
     #[test]
     fn a_store_can_be_installed_by_the_application() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         cx.update(|cx| {
             cx.set_global(LayoutStore::new(Box::new(MemoryPersist::new())));
         });

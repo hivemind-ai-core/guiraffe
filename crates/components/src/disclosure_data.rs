@@ -1,6 +1,6 @@
 //! Structured document input for native disclosure bodies.
 
-use gpui_kit::{IntoElement, SharedString};
+use guiraffe_gpui::{IntoElement, SharedString};
 use guiraffe_core::widget_value::Value;
 
 use crate::DisclosureItem;

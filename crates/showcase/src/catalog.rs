@@ -4,7 +4,7 @@
 //! (`tests/coverage.rs`) scans every crate for public `Render`/`RenderOnce` types and fails
 //! when one is neither covered here nor listed in [`INTERNAL`] with a reason.
 
-use gpui_kit::{AnyElement, AnyView, App, AppContext, Context, IntoElement, Render, Window};
+use guiraffe_gpui::{AnyElement, AnyView, App, AppContext, Context, IntoElement, Render, Window};
 
 /// Builds an entry's live demo.
 pub type DemoFn = fn(&mut Window, &mut App) -> AnyView;

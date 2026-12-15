@@ -46,8 +46,8 @@ impl Page {
         }
     }
 
-    pub fn icon(self) -> gpui_kit::assets::IconName {
-        use gpui_kit::assets::IconName as I;
+    pub fn icon(self) -> guiraffe_gpui::assets::IconName {
+        use guiraffe_gpui::assets::IconName as I;
         match self {
             Page::Overview => I::LayoutDashboard,
             Page::Components => I::Palette,
@@ -62,7 +62,7 @@ impl Page {
 }
 
 /// Initialize every crate the gallery uses (idempotent).
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     guiraffe_components::init(cx);
     guiraffe_chat::init(cx);
     guiraffe_overlays::init(cx);

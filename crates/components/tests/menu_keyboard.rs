@@ -1,14 +1,14 @@
 //! Keyboard navigation in a menu with section labels skips the labels (issue 149).
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, Entity, Focusable, IntoElement, ParentElement, Render, TestAppContext, Window,
     component::menu::PopupMenu, component::menu::PopupMenuItem, div, px,
 };
 
 type Log = Rc<RefCell<Vec<&'static str>>>;
 
-fn menu(window: &mut Window, cx: &mut gpui_kit::App, log: Log) -> Entity<PopupMenu> {
+fn menu(window: &mut Window, cx: &mut guiraffe_gpui::App, log: Log) -> Entity<PopupMenu> {
     PopupMenu::build(window, cx, move |menu, _, _| {
         let item = |label: &'static str| {
             let log = log.clone();
@@ -34,7 +34,7 @@ impl Render for Host {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_navigation_skips_section_labels(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let log = Log::default();
@@ -55,9 +55,9 @@ fn keyboard_navigation_skips_section_labels(cx: &mut TestAppContext) {
 
 /// Issue 156: the item under the pointer is the highlighted item, the same one the arrow keys
 /// move, so Enter picks what the pointer shows.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_pointer_moves_the_one_highlight(cx: &mut TestAppContext) {
-    use gpui_kit::{ElementId, test::TestWindowExt};
+    use guiraffe_gpui::{ElementId, test::TestWindowExt};
     cx.update(guiraffe_components::init);
     let log = Log::default();
     let l = log.clone();

@@ -281,7 +281,7 @@ impl StoreDef {
         let store_fn = quote! {
             impl #name {
                 /// A store holding the default state.
-                #vis fn store(cx: &mut ::gpui_kit::App) -> ::guiraffe_state::Store<#name> {
+                #vis fn store(cx: &mut ::guiraffe_gpui::App) -> ::guiraffe_state::Store<#name> {
                     ::guiraffe_state::Store::new(<#name as ::core::default::Default>::default(), cx)
                 }
             }

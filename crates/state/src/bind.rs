@@ -10,7 +10,7 @@
 
 use std::{any::Any, fmt, panic::Location, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, ElementId, IntoElement, Render, RenderOnce,
     WeakEntity, Window,
 };
@@ -465,7 +465,7 @@ type BodyProps<S, B> = Option<Rc<Body<S, B>>>;
 /// write while drawing builds the readers again in the same frame, and the parent depends only
 /// on this holder, never on the view the Store notifies, so a store edit never rebuilds it.
 pub(crate) struct Holder<V, P> {
-    pub(crate) view: gpui_kit::Entity<V>,
+    pub(crate) view: guiraffe_gpui::Entity<V>,
     pub(crate) props: P,
 }
 
@@ -523,7 +523,7 @@ impl<S: Clone + PartialEq + 'static, B: Bindings<S>> Render for BoundView<S, B> 
             .and_then(|holder| holder.read(cx).props.clone());
         match body {
             Some(body) => body(&self.bindings, &self.store, window, cx),
-            None => gpui_kit::Empty.into_any_element(),
+            None => guiraffe_gpui::Empty.into_any_element(),
         }
     }
 }
@@ -615,9 +615,9 @@ where
 }
 
 impl<S: Clone + PartialEq + 'static, L: Lenses<S>> IntoElement for Bound<S, L> {
-    type Element = gpui_kit::ViewElement<Self>;
+    type Element = guiraffe_gpui::ViewElement<Self>;
     fn into_element(self) -> Self::Element {
-        gpui_kit::ViewElement::new(self)
+        guiraffe_gpui::ViewElement::new(self)
     }
 }
 

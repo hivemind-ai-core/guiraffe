@@ -19,7 +19,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail};
-use gpui_kit::{App, Entity, HeadlessAppContext, Pixels, Render, Size, Window};
+use guiraffe_gpui::{App, Entity, HeadlessAppContext, Pixels, Render, Size, Window};
 use image::RgbaImage;
 
 use crate::diff::{DiffReport, Tolerance, diff, diff_image};
@@ -28,7 +28,7 @@ type Setup = Box<dyn Fn(&mut App)>;
 
 pub struct Snapshotter {
     setup: Option<Setup>,
-    assets: Arc<dyn gpui_kit::AssetSource>,
+    assets: Arc<dyn guiraffe_gpui::AssetSource>,
 }
 
 impl Snapshotter {
@@ -41,7 +41,7 @@ impl Snapshotter {
     }
 
     /// Use a custom asset source (e.g. the app's own icons and images).
-    pub fn with_assets(mut self, assets: impl gpui_kit::AssetSource) -> Self {
+    pub fn with_assets(mut self, assets: impl guiraffe_gpui::AssetSource) -> Self {
         self.assets = Arc::new(assets);
         self
     }
@@ -71,11 +71,11 @@ impl Snapshotter {
         interact: impl FnOnce(&mut Window, &mut App),
     ) -> Result<RgbaImage> {
         let mut interact = Some(interact);
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
             self.assets.clone(),
-            gpui_kit::platform::current_headless_renderer,
+            guiraffe_gpui::platform::current_headless_renderer,
         );
         if let Some(setup) = &self.setup {
             cx.update(|cx| setup(cx));

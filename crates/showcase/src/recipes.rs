@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{AnyView, App};
+use guiraffe_gpui::{AnyView, App};
 use guiraffe_ui::{DataUi, Document, NoLogic, Registry};
 
 use crate::catalog::Entry;

@@ -1,6 +1,6 @@
 //! guiraffe-timeline: Gantt, DAW tracks, dope sheet, curve editor on one shared time axis.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     div, px,
 };
@@ -8,7 +8,7 @@ use guiraffe_core::live::LiveRing;
 use guiraffe_geometry::axis::{Axis, LogAxis, TimeFormat, ValueAxis};
 use guiraffe_timeline::*;
 
-use gpui_kit::component::button::Button;
+use guiraffe_gpui::component::button::Button;
 use guiraffe_components::{SegmentedControl, SegmentedEvent, Text};
 use guiraffe_core::{ColorName, Size};
 
@@ -129,7 +129,7 @@ struct SignalDemo<V: 'static> {
     view: Entity<V>,
     label: &'static str,
     log: Entity<EventLog>,
-    _task: gpui_kit::Task<()>,
+    _task: guiraffe_gpui::Task<()>,
 }
 
 impl<V: Render> Render for SignalDemo<V> {
@@ -329,7 +329,7 @@ struct EditOptions<V: 'static> {
     grid: Entity<SegmentedControl>,
     log: Entity<EventLog>,
     note: &'static str,
-    _subs: [gpui_kit::Subscription; 4],
+    _subs: [guiraffe_gpui::Subscription; 4],
 }
 
 const LOCK_STYLES: [LockStyle; 4] = [
@@ -678,7 +678,7 @@ struct DopeDemo {
     lock: Entity<SegmentedControl>,
     style: Entity<SegmentedControl>,
     log: Entity<EventLog>,
-    _sub: [gpui_kit::Subscription; 2],
+    _sub: [guiraffe_gpui::Subscription; 2],
 }
 impl Render for DopeDemo {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -789,7 +789,7 @@ struct CurvesDemo {
     tools: Entity<SegmentedControl>,
     active: Entity<SegmentedControl>,
     log: Entity<EventLog>,
-    _sub: [gpui_kit::Subscription; 2],
+    _sub: [guiraffe_gpui::Subscription; 2],
 }
 impl Render for CurvesDemo {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -887,7 +887,7 @@ struct CurveDemo {
     interp: Entity<SegmentedControl>,
     tangent: Entity<SegmentedControl>,
     log: Entity<EventLog>,
-    _subs: [gpui_kit::Subscription; 2],
+    _subs: [guiraffe_gpui::Subscription; 2],
 }
 impl Render for CurveDemo {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -1139,7 +1139,7 @@ struct WaveformDemo {
     view: Entity<WaveformView>,
     slices: Entity<SliceList>,
     log: Entity<EventLog>,
-    _edits: gpui_kit::Subscription,
+    _edits: guiraffe_gpui::Subscription,
 }
 
 impl Render for WaveformDemo {
@@ -1265,7 +1265,7 @@ fn waveform(_: &mut Window, cx: &mut App) -> AnyView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::{
+    use guiraffe_gpui::{
         Focusable, TestAppContext,
         test::{TestQueryExt, TestWindowExt},
     };
@@ -1278,14 +1278,14 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn gantt_bar_click_and_live_grid_knob_control_arrow_step(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let options = cx.update(gantt_options);
         let (_, window) = cx.add_window_view(|_, _| GanttDemo(options.clone()));
         window.update(|w, cx| w.render_frame(cx));
         let gantt = options.read_with(window, |opts, _| opts.view.clone());
-        let start = |window: &mut gpui_kit::VisualTestContext| {
+        let start = |window: &mut guiraffe_gpui::VisualTestContext| {
             gantt.read_with(window, |view, _| {
                 view.schedule().as_ref().expect("schedule")[&1].early_start
             })

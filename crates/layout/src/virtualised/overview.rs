@@ -3,8 +3,8 @@
 
 use super::sync::{ScrollChange, ScrollSync, Source};
 use crate::compose::region;
-use gpui_kit::Refineable as _;
-use gpui_kit::{
+use guiraffe_gpui::Refineable as _;
+use guiraffe_gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, ElementId, Entity, Hsla, IntoElement,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Render,
     RenderOnce, StyleRefinement, Styled, Subscription, Window, canvas, div, fill, outline, point,
@@ -91,7 +91,7 @@ type ZoomFn = Rc<dyn Fn(Range<f64>, &mut Window, &mut App)>;
 /// The miniature is the caller's (a cached canvas, a `PaintView`); it is
 /// laid out once and is not rendered for a scroll. The window is drawn by a
 /// small view of its own that re-renders alone when the axis moves.
-#[derive(gpui_kit::IntoElement)]
+#[derive(guiraffe_gpui::IntoElement)]
 pub struct Overview {
     id: ElementId,
     sync: ScrollSync,
@@ -159,7 +159,7 @@ impl OverviewWindow {
     }
 }
 
-fn along(orientation: Orientation, p: gpui_kit::Point<Pixels>, b: Bounds<Pixels>) -> (f64, f64) {
+fn along(orientation: Orientation, p: guiraffe_gpui::Point<Pixels>, b: Bounds<Pixels>) -> (f64, f64) {
     match orientation {
         Orientation::Horizontal => (f64::from(p.x - b.origin.x), f64::from(b.size.width)),
         Orientation::Vertical => (f64::from(p.y - b.origin.y), f64::from(b.size.height)),
@@ -195,7 +195,7 @@ impl Render for OverviewWindow {
                     ),
                 };
                 window.paint_quad(fill(thumb, Hsla { a: 0.18, ..accent }));
-                window.paint_quad(outline(thumb, accent, gpui_kit::BorderStyle::Solid));
+                window.paint_quad(outline(thumb, accent, guiraffe_gpui::BorderStyle::Solid));
 
                 let down = (sync.clone(), zoom.clone(), grab.clone());
                 window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {

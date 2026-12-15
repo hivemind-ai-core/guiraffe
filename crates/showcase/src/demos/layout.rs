@@ -1,7 +1,7 @@
 //! guiraffe-layout: placement primitives. Spacing comes from Size tokens and context, never
 //! from per-child margins.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     div, prelude::*, px,
 };
@@ -13,7 +13,7 @@ use super::{column, example, tile};
 use crate::catalog::{Entry, stateless};
 use crate::events::EventLog;
 use crate::knobs::{Knob, KnobValues, SIZE_NAMES, with_knobs};
-use gpui_kit::AnyElement;
+use guiraffe_gpui::AnyElement;
 
 const ALIGNS: [Align; 4] = [Align::Start, Align::Center, Align::End, Align::Stretch];
 const ALIGN_NAMES: &[&str] = &["start", "center", "end", "stretch"];
@@ -573,7 +573,7 @@ struct AppShellDemo {
     log: Entity<EventLog>,
 }
 
-fn link(id: &'static str, label: &'static str) -> gpui_kit::Stateful<gpui_kit::Div> {
+fn link(id: &'static str, label: &'static str) -> guiraffe_gpui::Stateful<guiraffe_gpui::Div> {
     div()
         .id(id)
         .cursor_pointer()

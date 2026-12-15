@@ -3,7 +3,7 @@
 //! commands service allocates exactly as one without them.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window,
     div,
 };
@@ -98,7 +98,7 @@ fn warm_frame(cx: &mut TestAppContext, registered: bool) -> guiraffe_test::alloc
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn registered_controls_add_no_idle_command_work(cx: &mut TestAppContext) {
     let baseline = warm_frame(cx, false);
     let registered = warm_frame(cx, true);

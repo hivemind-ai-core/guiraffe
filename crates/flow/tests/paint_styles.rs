@@ -1,7 +1,7 @@
 //! Flow paint styles (#160): coloured edges, typed port rings (hollow until connected),
 //! node frames (rounded, pill, none), a themed grid and no markers, in both schemes; and ports keep their hit targets and anchors.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, px, size, test::TestWindowExt,
 };
@@ -156,7 +156,7 @@ fn typed_ports_and_coloured_edges_in_both_schemes() -> anyhow::Result<()> {
     Ok(())
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn styled_ports_keep_their_hit_targets_and_anchors(cx: &mut TestAppContext) {
     cx.update(guiraffe_core::init);
     let open = |cx: &mut TestAppContext, graph: Graph| {

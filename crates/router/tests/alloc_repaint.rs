@@ -1,7 +1,7 @@
 //! Warm-repaint allocation gate: a mounted `Router` view that has not navigated
 //! must not allocate more on each repaint.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window,
     div, px,
 };
@@ -51,7 +51,7 @@ fn count_repaint(vcx: &mut VisualTestContext) -> guiraffe_test::alloc::Counts {
     counts
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn warm_router_view_repaint_stays_within_budget_and_does_not_grow(cx: &mut TestAppContext) {
     let router = cx.update(|cx| Router::new(AppRoute::Home, cx));
     let r = router.clone();

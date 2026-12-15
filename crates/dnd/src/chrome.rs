@@ -1,7 +1,7 @@
 //! Shared drag feedback: the pointer preview and the drop indicator. Every color, radius and
 //! shadow comes from the theme (API conventions §12.1).
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, BoxShadow, Context, CursorStyle, IntoElement, ParentElement, Pixels, Point,
     Render, SharedString, Styled, Window, canvas, div, point, px,
 };
@@ -126,7 +126,7 @@ impl Render for DropOutline {
 
 /// Update `outline` only when the indicators actually change (pointer moves stay cheap).
 pub(crate) fn set_indicators(
-    outline: &gpui_kit::Entity<DropOutline>,
+    outline: &guiraffe_gpui::Entity<DropOutline>,
     indicators: Vec<Indicator>,
     cursor: Option<CursorStyle>,
     cx: &mut App,

@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     component::{Sizable, button::Button, checkbox::Checkbox},
     div, px,

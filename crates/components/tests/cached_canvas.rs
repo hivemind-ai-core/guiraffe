@@ -1,6 +1,6 @@
 //! CachedCanvas (#240): one changed item repaints one bucket whatever the item count,
 //! scrolling and zooming rebuild nothing, unchanged frames copy every bucket.
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext,
     Window, div, hsla, px,
 };
@@ -94,7 +94,7 @@ fn one_change_among(count: u64, cx: &mut TestAppContext) -> PaintStats {
     stats(&state, cx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn one_changed_item_among_10_000_repaints_one_bucket(cx: &mut TestAppContext) {
     let s = one_change_among(10_000, cx);
     assert_eq!(s.buckets_painted, 1, "{s:?}");
@@ -113,14 +113,14 @@ fn one_changed_item_among_10_000_repaints_one_bucket(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn one_changed_item_among_10_costs_the_same(cx: &mut TestAppContext) {
     let s = one_change_among(10, cx);
     assert_eq!(s.buckets_painted, 1, "{s:?}");
     assert_eq!(s.lines_shaped, 1, "{s:?}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_equal_item_repaints_nothing(cx: &mut TestAppContext) {
     let (state, _, renders, cx) = mount(cx, 1000);
     let before = renders.get();
@@ -129,7 +129,7 @@ fn an_equal_item_repaints_nothing(cx: &mut TestAppContext) {
     assert_eq!(renders.get(), before, "no change, no render");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_unchanged_canvas_replays_every_visible_bucket(cx: &mut TestAppContext) {
     let (state, host, _, cx) = mount(cx, 10_000);
     let first = stats(&state, cx);
@@ -144,7 +144,7 @@ fn an_unchanged_canvas_replays_every_visible_bucket(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scrolling_and_zooming_rebuild_no_items(cx: &mut TestAppContext) {
     let (state, _, _, cx) = mount(cx, 10_000);
     let first = stats(&state, cx);
@@ -179,7 +179,7 @@ fn scrolling_and_zooming_rebuild_no_items(cx: &mut TestAppContext) {
     assert_eq!(state.read_with(cx, |s, _| s.len()), 10_000);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn removing_and_clearing_items(cx: &mut TestAppContext) {
     let (state, _, _, cx) = mount(cx, 100);
     state.update(cx, |s, cx| s.remove_item(3, cx));
@@ -207,7 +207,7 @@ fn curve(i: u64) -> Sketch {
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn panning_moves_paths_and_zooming_tessellates_only_visible_ones(cx: &mut TestAppContext) {
     let (state, _, _, cx) = mount(cx, 0);
     state.update(cx, |s, cx| {
@@ -248,7 +248,7 @@ fn panning_moves_paths_and_zooming_tessellates_only_visible_ones(cx: &mut TestAp
     assert!(zoomed.paths_built < 10_000 / 4, "{zoomed:?}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_pan_by_whole_pixels_moves_buckets_without_painting_items(cx: &mut TestAppContext) {
     let (state, _, _, cx) = mount(cx, 10_000);
     // 1 px across, 3 px down; back and forth, always within the overscan.

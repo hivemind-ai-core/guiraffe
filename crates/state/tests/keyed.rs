@@ -3,7 +3,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{Context, IntoElement, Render, TestAppContext, Window, div};
+use guiraffe_gpui::{Context, IntoElement, Render, TestAppContext, Window, div};
 use guiraffe_state::{Event, Fx, Selected, Store};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -64,12 +64,12 @@ impl Render for View {
 
 struct Fixture {
     store: Store<Rows>,
-    view: gpui_kit::Entity<View>,
+    view: guiraffe_gpui::Entity<View>,
     calls: Vec<Rc<Cell<usize>>>,
     all_calls: Rc<Cell<usize>>,
 }
 
-fn fixture(cx: &mut TestAppContext, n: usize) -> (Fixture, &mut gpui_kit::VisualTestContext) {
+fn fixture(cx: &mut TestAppContext, n: usize) -> (Fixture, &mut guiraffe_gpui::VisualTestContext) {
     let store = cx.update(|cx| {
         Store::new(
             Rows {
@@ -114,7 +114,7 @@ fn reset(f: &Fixture) {
     f.all_calls.set(0);
 }
 
-fn values(f: &Fixture, cx: &mut gpui_kit::VisualTestContext) -> (Vec<u32>, u32) {
+fn values(f: &Fixture, cx: &mut guiraffe_gpui::VisualTestContext) -> (Vec<u32>, u32) {
     cx.update(|_, cx| {
         let view = f.view.read(cx);
         (
@@ -124,7 +124,7 @@ fn values(f: &Fixture, cx: &mut gpui_kit::VisualTestContext) -> (Vec<u32>, u32) 
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_keyed_write_refreshes_only_its_key_and_unkeyed_selections(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx, 100);
     reset(&f);
@@ -142,7 +142,7 @@ fn a_keyed_write_refreshes_only_its_key_and_unkeyed_selections(cx: &mut TestAppC
     assert_eq!(all, 5);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_equal_keyed_write_refreshes_nothing(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx, 10);
     reset(&f);
@@ -152,7 +152,7 @@ fn an_equal_keyed_write_refreshes_nothing(cx: &mut TestAppContext) {
     assert_eq!(f.all_calls.get(), 0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_unkeyed_write_refreshes_every_keyed_selection(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx, 10);
     reset(&f);
@@ -162,7 +162,7 @@ fn an_unkeyed_write_refreshes_every_keyed_selection(cx: &mut TestAppContext) {
     assert_eq!(values(&f, vcx), (vec![2; 10], 20));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn undo_of_a_keyed_write_refreshes_keyed_selections(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx, 10);
     vcx.update(|_, cx| f.store.enable_undo(16, cx));
@@ -174,7 +174,7 @@ fn undo_of_a_keyed_write_refreshes_keyed_selections(cx: &mut TestAppContext) {
     assert_eq!(values(&f, vcx), (vec![0; 10], 0));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyed_writes_in_one_batch_refresh_each_key(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx, 10);
     reset(&f);
@@ -190,7 +190,7 @@ fn keyed_writes_in_one_batch_refresh_each_key(cx: &mut TestAppContext) {
     assert_eq!((rows[1], rows[8], all), (3, 8, 11));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyed_selections_released_leave_no_group_behind(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx, 10);
     assert_eq!(vcx.update(|_, cx| f.store.stats(cx).selections), 11);

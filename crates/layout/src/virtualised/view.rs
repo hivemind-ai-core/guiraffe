@@ -4,7 +4,7 @@
 
 use super::sync::{ScrollChange, ScrollSync, Source};
 use crate::compose::region;
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, InteractiveElement as _,
     IntoElement, ParentElement as _, Pixels, Render, Styled as _, Subscription, Window, canvas,
     div, px, relative,
@@ -40,7 +40,7 @@ struct Stamp {
     cols: Option<u64>,
     frozen: (usize, usize),
     overscan: usize,
-    sync: gpui_kit::EntityId,
+    sync: guiraffe_gpui::EntityId,
 }
 
 impl Config {

@@ -1,7 +1,7 @@
 //! Coloured edges cost no more per frame than plain ones (#160): edges batch by colour, so
 //! an unchanged frame of one-colour edges allocates no more than a frame of plain edges does.
 
-use gpui_kit::{AppContext, TestAppContext, WindowOptions, test::TestWindowExt};
+use guiraffe_gpui::{AppContext, TestAppContext, WindowOptions, test::TestWindowExt};
 use guiraffe_flow::{
     Flow,
     core::{Edge, Graph, Hue, Node, Point},
@@ -30,7 +30,7 @@ fn graph(color: Option<Hue>) -> Graph {
 fn still_frame(cx: &mut TestAppContext, color: Option<Hue>) -> u64 {
     let (window, flow) = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| Flow::new(graph(color), cx).unwrap_or_else(|e| panic!("{e:?}")))
         })
         .unwrap_or_else(|e| panic!("{e:?}"))
@@ -55,7 +55,7 @@ fn still_frame(cx: &mut TestAppContext, color: Option<Hue>) -> u64 {
     counts[counts.len() / 2]
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn coloured_edges_allocate_as_plain_ones(cx: &mut TestAppContext) {
     // A window opened after another measures a little lower, so compare coloured edges
     // with plain ones measured after them too.

@@ -90,7 +90,7 @@ On upstream, notifying a child re-renders its ancestors and their uncached child
 views with a definite size. gpui-fast records what each view read and reuses everything else.
 
 **Backend policy:** GUIraffe has one backend, its own GPUI (gpui-fast), enabled by the workspace
-`gpui-kit` dependency. Crates have no backend feature and no `gpui_kit::GPUI_FAST` branches.
+`gpui-kit` dependency. Crates have no backend feature and no `guiraffe_gpui::GPUI_FAST` branches.
 
 These rules make the most of it:
 

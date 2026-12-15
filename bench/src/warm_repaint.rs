@@ -7,7 +7,7 @@
 //! measures: a warm repaint of an unchanged view must not grow.
 
 use anyhow::{Context as _, Result};
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render, Styled,
     Window, WindowHandle, div, px, size,
 };
@@ -109,9 +109,9 @@ pub(crate) struct Warm {
 
 impl Warm {
     pub(crate) fn new(family: Family) -> Result<Self> {
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut app =
-            HeadlessAppContext::with_platform(text, Arc::new(gpui_kit::assets::Assets), || {
+            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui::assets::Assets), || {
                 Ok(None)
             });
         let mut host = None;
@@ -177,7 +177,7 @@ impl Warm {
 }
 
 /// A fixed week of timed, overlapping and all-day events with an injected now.
-fn calendar_state(cx: &mut gpui_kit::App) -> Entity<guiraffe_calendar::CalendarState> {
+fn calendar_state(cx: &mut guiraffe_gpui::App) -> Entity<guiraffe_calendar::CalendarState> {
     use chrono::{Duration, NaiveDate, TimeZone, Utc};
     use guiraffe_calendar::{
         CalendarItem, CalendarModel, CalendarSource, CalendarState, CalendarViewKind, CalendarZone,

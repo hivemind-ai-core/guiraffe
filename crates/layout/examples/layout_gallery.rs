@@ -2,8 +2,8 @@
 //!
 //! Run it with `cargo run -p guiraffe-layout --example layout_gallery`.
 
-use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, Entity, Render, ScrollHandle, Window, WindowOptions, div, px, rgb};
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{Context, Div, Entity, Render, ScrollHandle, Window, WindowOptions, div, px, rgb};
 use guiraffe_layout::{
     AppShell, AppShellState, AspectRatio, Breakpoint, Center, Col, Container, ContainerWidth,
     Divider, Flex, FlexDirection, Grid, Group, Justify, LabelPosition, Responsive, ScrollArea,
@@ -28,19 +28,19 @@ fn card() -> Div {
         .rounded_lg()
 }
 
-fn heading(text: impl Into<gpui_kit::SharedString>) -> Div {
+fn heading(text: impl Into<guiraffe_gpui::SharedString>) -> Div {
     div()
         .text_sm()
-        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+        .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD)
         .text_color(rgb(INK))
         .child(text.into())
 }
 
-fn muted(text: impl Into<gpui_kit::SharedString>) -> Div {
+fn muted(text: impl Into<guiraffe_gpui::SharedString>) -> Div {
     div().text_xs().text_color(rgb(MUTED)).child(text.into())
 }
 
-fn pill(text: impl Into<gpui_kit::SharedString>) -> Div {
+fn pill(text: impl Into<guiraffe_gpui::SharedString>) -> Div {
     div()
         .px_2()
         .py_1()
@@ -106,7 +106,7 @@ impl Render for Gallery {
                         pill(*name)
                             .id(("section", i))
                             .cursor_pointer()
-                            .when(active, |el| el.bg(rgb(GREEN)).text_color(gpui_kit::white()))
+                            .when(active, |el| el.bg(rgb(GREEN)).text_color(guiraffe_gpui::white()))
                             .hover(|st| st.opacity(0.8))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.active = Some(i);
@@ -253,9 +253,9 @@ fn shell(splitter: &Entity<SplitterState>) -> Div {
 }
 
 fn main() {
-    gpui_kit::application().run(|cx| {
+    guiraffe_gpui::application().run(|cx| {
         guiraffe_layout::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             let splitter = SplitterState::new(cx);
             let shell = AppShellState::new(cx);
             let main = cx.new(|_| GalleryMain {

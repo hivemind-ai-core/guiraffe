@@ -2,7 +2,7 @@
 //! paths registers them again without a panic or manual cleanup, the bus resolves to the
 //! new controls, a dropped pad releases its axis paths, and `ActionBus::release` ends them
 //! while the host keeps the entity.
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window, div,
 };
 use guiraffe_components::controls::*;
@@ -41,7 +41,7 @@ fn value_at(path: &str, window: &Window, cx: &App) -> Result<Option<String>, Act
     ActionBus::query(id, window, cx).map(|s| s.value.map(|v| format!("{v:?}")))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_rebuilt_card_takes_its_paths_over(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (card, vcx) = cx.add_window_view(|window, cx| Card::build(0, window, cx));
@@ -83,10 +83,10 @@ fn a_rebuilt_card_takes_its_paths_over(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_dropped_pad_releases_its_axis_paths(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
-    let (_, vcx) = cx.add_window_view(|_, _| gpui_kit::Empty);
+    let (_, vcx) = cx.add_window_view(|_, _| guiraffe_gpui::Empty);
     let pad = vcx.update(|window, cx| XyPadControl::new().path("solo/pad").build(window, cx));
     vcx.update(|window, cx| assert_eq!(ActionBus::controls(window, cx).count(), 3));
     drop(pad);
@@ -101,10 +101,10 @@ fn a_dropped_pad_releases_its_axis_paths(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn release_ends_a_kept_pads_paths(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
-    let (_, vcx) = cx.add_window_view(|_, _| gpui_kit::Empty);
+    let (_, vcx) = cx.add_window_view(|_, _| guiraffe_gpui::Empty);
     let pad = vcx.update(|window, cx| XyPadControl::new().path("kept/pad").build(window, cx));
     vcx.update(|window, cx| {
         assert_eq!(ActionBus::release(&pad, cx), 3);
@@ -116,10 +116,10 @@ fn release_ends_a_kept_pads_paths(cx: &mut TestAppContext) {
     drop(pad);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_pad_without_derived_axes_registers_alone(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
-    let (_, vcx) = cx.add_window_view(|_, _| gpui_kit::Empty);
+    let (_, vcx) = cx.add_window_view(|_, _| guiraffe_gpui::Empty);
     vcx.update(|window, cx| {
         let pad = XyPadControl::new()
             .path("whole/pad")
@@ -131,11 +131,11 @@ fn a_pad_without_derived_axes_registers_alone(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 #[should_panic(expected = "duplicate control card/knob")]
 fn two_live_knobs_on_one_path_are_a_duplicate(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
-    let (_, vcx) = cx.add_window_view(|_, _| gpui_kit::Empty);
+    let (_, vcx) = cx.add_window_view(|_, _| guiraffe_gpui::Empty);
     let _kept = vcx.update(|window, cx| {
         let a = ValueControl::new().path("card/knob").build(window, cx);
         let b = ValueControl::new().path("card/knob").build(window, cx);

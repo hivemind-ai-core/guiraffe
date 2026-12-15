@@ -4,7 +4,7 @@
 //! scheme instead of carrying literals (conventions §5). An explicit `Rgb` is an escape hatch for
 //! app-defined colours.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
     StyleRefinement, Styled, TestSupportExt, Window, div, prelude::*, px,
 };
@@ -165,7 +165,7 @@ impl RenderOnce for ColorSwatch {
             .border_color(if selected == SwatchSelected::Ring {
                 ring
             } else {
-                gpui_kit::transparent_black()
+                guiraffe_gpui::transparent_black()
             })
             .p(gap)
             .child(chip);

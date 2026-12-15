@@ -1,6 +1,6 @@
 //! Shared, chart-independent plot composition. Layers see only visible coordinates.
 use crate::{Axis, TimeFormat, ValueRange};
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, Bounds, IntoElement, ParentElement, Pixels, SharedString, Styled, canvas, div,
 };
 use guiraffe_core::{
@@ -584,7 +584,7 @@ impl PlotSurface {
     pub fn add_live_layer<L: LiveLayer>(
         &mut self,
         layer: L,
-        cx: &mut gpui_kit::App,
+        cx: &mut guiraffe_gpui::App,
     ) -> LiveHandle<L> {
         self.live.add(layer, LivePlacement::Over, cx)
     }
@@ -596,7 +596,7 @@ impl PlotSurface {
         &mut self,
         layer: L,
         placement: LivePlacement,
-        cx: &mut gpui_kit::App,
+        cx: &mut guiraffe_gpui::App,
     ) -> LiveHandle<L> {
         self.live.add(layer, placement, cx)
     }
@@ -661,8 +661,8 @@ impl PlotSurface {
         row_height: f64,
         row_offset: f64,
         theme: &GuiraffeTheme,
-        window: &mut gpui_kit::Window,
-        cx: &mut gpui_kit::App,
+        window: &mut guiraffe_gpui::Window,
+        cx: &mut guiraffe_gpui::App,
     ) {
         self.paint_layers(
             bounds,
@@ -686,8 +686,8 @@ impl PlotSurface {
         row_height: f64,
         row_offset: f64,
         theme: &GuiraffeTheme,
-        window: &mut gpui_kit::Window,
-        cx: &mut gpui_kit::App,
+        window: &mut guiraffe_gpui::Window,
+        cx: &mut guiraffe_gpui::App,
     ) {
         let context = self.context(bounds, header, row_height, row_offset);
         let Ok(mut cache) = self.cache.try_borrow_mut() else {
@@ -906,8 +906,8 @@ pub fn paint(
     transform: ViewTransform,
     theme: &GuiraffeTheme,
     background: Rgb,
-    window: &mut gpui_kit::Window,
-    cx: &mut gpui_kit::App,
+    window: &mut guiraffe_gpui::Window,
+    cx: &mut guiraffe_gpui::App,
 ) {
     let frame = cache::Frame {
         bounds,
@@ -928,10 +928,10 @@ pub fn paint(
 // Append both triangles and extend the bounds once per diamond. GPUI's
 // general-purpose triangle method extends the bounds once per vertex.
 pub(crate) fn append_diamond(
-    mesh: &mut gpui_kit::Path<Pixels>,
-    [top, right, bottom, left]: [gpui_kit::Point<Pixels>; 4],
+    mesh: &mut guiraffe_gpui::Path<Pixels>,
+    [top, right, bottom, left]: [guiraffe_gpui::Point<Pixels>; 4],
 ) {
-    use gpui_kit::{PathVertex, point, size};
+    use guiraffe_gpui::{PathVertex, point, size};
 
     mesh.bounds = mesh.bounds.union(&Bounds::new(
         point(left.x, top.y),

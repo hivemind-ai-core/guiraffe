@@ -1,6 +1,6 @@
 //! A toolbar button for cycling through a short ordered list.
 use super::*;
-use gpui_kit::ClickEvent;
+use guiraffe_gpui::ClickEvent;
 
 /// A stable wire value, its visible label, and its accessible description.
 #[derive(Clone)]

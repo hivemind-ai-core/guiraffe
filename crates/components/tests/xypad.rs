@@ -4,7 +4,7 @@
 use guiraffe_core::live::LivePublisher;
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render,
     TestAppContext, VisualTestContext, Window, div, point, px,
 };
@@ -106,7 +106,7 @@ fn close(a: (f64, f64), b: (f64, f64)) -> bool {
     (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drag_jumps_previews_and_commits_one_batch(cx: &mut TestAppContext) {
     let (pad, seen, log, vcx) = mount_with(cx, None);
     let none = Modifiers::default();
@@ -139,7 +139,7 @@ fn a_drag_jumps_previews_and_commits_one_batch(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shift_drags_fine_from_the_puck(cx: &mut TestAppContext) {
     let (pad, _, _, vcx) = mount_with(cx, None);
     let shift = Modifiers {
@@ -156,7 +156,7 @@ fn shift_drags_fine_from_the_puck(cx: &mut TestAppContext) {
     assert!(close(v, (0.55, 0.0)), "{v:?}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn grid_snaps_drags_and_nudges(cx: &mut TestAppContext) {
     let (pad, _, _, vcx) = mount_with(cx, Some(XyGrid::new(4, 4)));
     let none = Modifiers::default();
@@ -165,7 +165,7 @@ fn grid_snaps_drags_and_nudges(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     // (0.3, 0.7) travel snaps to (0.25, 0.75).
     assert!(close(value(vcx, &pad), (0.25, 0.5)));
-    vcx.update(|window, cx| window.focus(&gpui_kit::Focusable::focus_handle(pad.read(cx), cx), cx));
+    vcx.update(|window, cx| window.focus(&guiraffe_gpui::Focusable::focus_handle(pad.read(cx), cx), cx));
     vcx.simulate_keystrokes("right up");
     assert!(close(value(vcx, &pad), (0.5, 1.0)));
     vcx.simulate_keystrokes("shift-left");
@@ -175,10 +175,10 @@ fn grid_snaps_drags_and_nudges(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_and_bus_agree_and_double_click_resets(cx: &mut TestAppContext) {
     let (pad, seen, _, vcx) = mount_with(cx, None);
-    vcx.update(|window, cx| window.focus(&gpui_kit::Focusable::focus_handle(pad.read(cx), cx), cx));
+    vcx.update(|window, cx| window.focus(&guiraffe_gpui::Focusable::focus_handle(pad.read(cx), cx), cx));
     vcx.simulate_keystrokes("right down");
     let by_key = value(vcx, &pad);
     assert!(by_key.0 > 0.5 && by_key.1 < 0.0, "{by_key:?}");
@@ -207,7 +207,7 @@ fn keyboard_and_bus_agree_and_double_click_resets(cx: &mut TestAppContext) {
             Source::Mcp
         ]
     );
-    vcx.simulate_event(gpui_kit::MouseDownEvent {
+    vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
         position: point(px(10.), px(10.)),
         modifiers: Modifiers::default(),
         button: MouseButton::Left,
@@ -218,7 +218,7 @@ fn keyboard_and_bus_agree_and_double_click_resets(cx: &mut TestAppContext) {
     assert!(close(value(vcx, &pad), (0.5, 0.0)), "back to the defaults");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn axes_are_bind_targets_and_host_writes_never_emit(cx: &mut TestAppContext) {
     let (pad, seen, _, vcx) = mount_with(cx, None);
     bus(vcx, "synth/mix/x", names::SET_VALUE, Value::Num(0.2));
@@ -249,7 +249,7 @@ fn axes_are_bind_targets_and_host_writes_never_emit(cx: &mut TestAppContext) {
     assert!(close(value(vcx, &pad), (1.0, -0.25)), "disabled: no edits");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_live_overlay_updates_without_a_pad_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
@@ -282,7 +282,7 @@ fn the_live_overlay_updates_without_a_pad_render(cx: &mut TestAppContext) {
     assert!(vcx.update(|_, cx| pad.read(cx).live_trail(cx)).is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_pad_built_later_mounts_its_axes(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let pad = cx.update(|cx| XyPadControl::new().path("later/pad").build_later(cx));

@@ -11,8 +11,8 @@
 
 use std::sync::Arc;
 
-use gpui_kit::component::text::{TextView, TextViewState};
-use gpui_kit::{
+use guiraffe_gpui::component::text::{TextView, TextViewState};
+use guiraffe_gpui::{
     App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Pixels, Render,
     RenderOnce, SharedString, Styled as _, Window, div,
 };
@@ -67,7 +67,7 @@ pub struct MarkdownState {
     /// Markdown extensions, built once so a re-parse never happens because a
     /// host rebuilt the element.
     #[cfg(feature = "mermaid")]
-    extensions: gpui_kit::component::text::MarkdownExtensions,
+    extensions: guiraffe_gpui::component::text::MarkdownExtensions,
 }
 
 /// What a clicked link does. It runs on the UI thread with the app, and is
@@ -83,7 +83,7 @@ pub type TaskToggleHandler =
 #[cfg(feature = "mermaid")]
 pub const EMBEDDED_DIAGRAM_HEIGHT: f32 = 260.0;
 #[cfg(feature = "mermaid")]
-use gpui_kit::px;
+use guiraffe_gpui::px;
 
 /// Name of the custom block node a Mermaid fence becomes.
 #[cfg(feature = "mermaid")]
@@ -100,12 +100,12 @@ impl MarkdownState {
         let share_initial_parse =
             source.len() > 32 * 1024 && pushed == source.len() && !source.contains('$');
         let (text, initial_analysis) = if share_initial_parse {
-            let (sender, receiver) = gpui_kit::base::async_util::unbounded();
+            let (sender, receiver) = guiraffe_gpui::base::async_util::unbounded();
             let mut analysis = DocumentAnalysis::default();
             let text = cx.new(|cx| {
                 TextViewState::markdown_with_initial_sections(
                     &source,
-                    gpui_kit::px(28.),
+                    guiraffe_gpui::px(28.),
                     move |source, section| {
                         if let Some(section) = section {
                             analysis.visit(source, section);
@@ -123,7 +123,7 @@ impl MarkdownState {
             let text = cx.new(|cx| {
                 TextViewState::markdown_with_estimated_block_height(
                     &source[..pushed],
-                    gpui_kit::px(28.),
+                    guiraffe_gpui::px(28.),
                     cx,
                 )
             });
@@ -349,8 +349,8 @@ impl MarkdownState {
     /// Markdown extensions, exposed so a test can drive a bare `TextView` with
     /// the same registry the view uses.
     #[cfg(feature = "mermaid")]
-    pub fn extensions() -> gpui_kit::component::text::MarkdownExtensions {
-        use gpui_kit::component::text::{MarkdownExtensions, MarkdownNode};
+    pub fn extensions() -> guiraffe_gpui::component::text::MarkdownExtensions {
+        use guiraffe_gpui::component::text::{MarkdownExtensions, MarkdownNode};
 
         MarkdownExtensions::default()
             .block_parser(|node, _| {
@@ -390,7 +390,7 @@ impl Render for MarkdownState {
 /// The Markdown viewer element.
 ///
 /// ```no_run
-/// # use gpui_kit::*;
+/// # use guiraffe_gpui::*;
 /// # use guiraffe_markdown::{MarkdownView, MarkdownState};
 /// fn reply(cx: &mut App) -> impl IntoElement {
 ///     let state = cx.new(|cx| MarkdownState::new("# Hello", cx));
@@ -398,7 +398,7 @@ impl Render for MarkdownState {
 /// }
 /// ```
 /// The least height of a scrollable [`MarkdownView`] unless the host names one.
-pub const DEFAULT_SCROLL_MIN_HEIGHT: Pixels = gpui_kit::px(200.);
+pub const DEFAULT_SCROLL_MIN_HEIGHT: Pixels = guiraffe_gpui::px(200.);
 
 #[derive(IntoElement)]
 pub struct MarkdownView {
@@ -515,7 +515,7 @@ impl RenderOnce for MarkdownView {
             None => {
                 let initial = source.clone().unwrap_or_default();
                 window.use_keyed_state(
-                    gpui_kit::ElementId::Name(SharedString::from(format!(
+                    guiraffe_gpui::ElementId::Name(SharedString::from(format!(
                         "guiraffe-markdown/{id}"
                     ))),
                     cx,
@@ -586,9 +586,9 @@ impl RenderOnce for MarkdownView {
 }
 
 /// The copy affordance shown under a code block.
-fn copy_button(code: &gpui_kit::base::text::CodeBlock) -> gpui_kit::AnyElement {
-    use gpui_kit::component::Sizable as _;
-    use gpui_kit::component::clipboard::Clipboard;
+fn copy_button(code: &guiraffe_gpui::base::text::CodeBlock) -> guiraffe_gpui::AnyElement {
+    use guiraffe_gpui::component::Sizable as _;
+    use guiraffe_gpui::component::clipboard::Clipboard;
 
     // Identical blocks share an id, which only shares the “copied” checkmark.
     let id = format!(

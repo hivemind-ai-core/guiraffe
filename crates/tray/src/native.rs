@@ -7,7 +7,7 @@
 //! the platform event loop those APIs need.
 use std::sync::{Mutex, OnceLock};
 
-use gpui_kit::{App, Task};
+use guiraffe_gpui::{App, Task};
 use tray_icon::{
     Icon, MouseButton, MouseButtonState, TrayIcon as NativeTray, TrayIconBuilder, TrayIconEvent,
     menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu},

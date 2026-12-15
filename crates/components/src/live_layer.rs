@@ -25,7 +25,7 @@
 //! paints. PlotSurface's live layers (`guiraffe_timeline::LiveLayer`) are the same idea with
 //! the plot's context; this is the general block.
 
-use gpui_kit::{App, Bounds, Entity, EntityId, IntoElement, Pixels, Styled, Window};
+use guiraffe_gpui::{App, Bounds, Entity, EntityId, IntoElement, Pixels, Styled, Window};
 use guiraffe_core::live::{LiveCell, LivePublisher, LivePulse, LiveRing, LiveValue};
 use guiraffe_layout::{Decorate, Decorated, PaintView, Painter, Region, paint_view};
 use std::{

@@ -71,7 +71,7 @@ pub use gesture::{
     Click, DRAG_THRESHOLD, Drag, Gesture, GestureExt, GestureHit, GestureStep, Gestures, Press,
     Wheel,
 };
-pub use gpui_kit::QuarterTurn;
+pub use guiraffe_gpui::QuarterTurn;
 pub use highlight::{Highlight, Mark, highlight_ranges};
 pub use icons::{ActionIcon, ThemeIcon, close_button};
 pub use kbd::{KbdGroup, KbdSeparator};
@@ -110,7 +110,7 @@ pub use strip::{
 pub use typography::{Text, Title};
 
 /// Initialize dependencies (theme, motion). Idempotent.
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     guiraffe_core::init(cx);
     guiraffe_motion::init(cx);
     segmented::init(cx);

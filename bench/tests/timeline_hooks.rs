@@ -1,7 +1,7 @@
 //! Extendable bases cost nothing they don't use: a ruler stack whose playhead moves renders
 //! no ruler row, a TracksView lane painter adds no frame allocation, and hovering host clip
 //! zones renders no ancestor and allocates nothing per move.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, IntoElement, Modifiers, MouseMoveEvent,
     ParentElement, PlatformInput, Render, Styled, Window, WindowHandle, div, point, px, size,
 };
@@ -20,9 +20,9 @@ use std::rc::Rc;
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_layout::init);
     app
 }
@@ -91,7 +91,7 @@ fn a_moving_playhead_renders_no_ruler_row() {
         })
         .expect("window");
     let frame = |app: &mut HeadlessAppContext| {
-        let any: gpui_kit::AnyWindowHandle = handle.into();
+        let any: guiraffe_gpui::AnyWindowHandle = handle.into();
         any.update(app, |_, window, cx| {
             window.reset_layout_stats();
             let ((), c) = count_allocations(|| {
@@ -154,12 +154,12 @@ impl guiraffe_timeline::LanePainter for Lanes {
         &self,
         lane: &guiraffe_timeline::LanePaint<'_>,
         window: &mut Window,
-        _: &mut gpui_kit::App,
+        _: &mut guiraffe_gpui::App,
     ) {
         let b = lane.bounds;
-        window.paint_quad(gpui_kit::fill(
-            gpui_kit::Bounds::new(b.origin, size(b.size.width, px(1.))),
-            gpui_kit::rgb(0x33_66_cc),
+        window.paint_quad(guiraffe_gpui::fill(
+            guiraffe_gpui::Bounds::new(b.origin, size(b.size.width, px(1.))),
+            guiraffe_gpui::rgb(0x33_66_cc),
         ));
     }
 }
@@ -170,7 +170,7 @@ impl guiraffe_timeline::ClipZones for Handles {
     fn zone_at(
         &self,
         clip: &guiraffe_timeline::ZoneQuery<'_>,
-        local: gpui_kit::Point<gpui_kit::Pixels>,
+        local: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
     ) -> Option<guiraffe_timeline::ClipZone> {
         use guiraffe_timeline::{ClipZone, ZoneTarget};
         let w = clip.size.width;
@@ -185,7 +185,7 @@ impl guiraffe_timeline::ClipZones for Handles {
         };
         Some(ClipZone {
             kind,
-            cursor: gpui_kit::CursorStyle::ResizeUpDown.into(),
+            cursor: guiraffe_gpui::CursorStyle::ResizeUpDown.into(),
             target: ZoneTarget::Host,
         })
     }

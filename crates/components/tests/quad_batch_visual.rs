@@ -8,7 +8,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, BorderStyle, Bounds, ContentMask, Context, IntoElement, PaintQuad, ParentElement,
     Pixels, Render, Styled, Window, canvas, div, fill, hsla, point, px, quad, size,
 };
@@ -144,7 +144,7 @@ fn quad_batch_between_content_below_and_above() {
 }
 
 struct CanvasScene {
-    state: gpui_kit::Entity<guiraffe_components::CachedCanvasState>,
+    state: guiraffe_gpui::Entity<guiraffe_components::CachedCanvasState>,
 }
 
 impl Render for CanvasScene {

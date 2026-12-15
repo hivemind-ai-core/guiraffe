@@ -132,16 +132,16 @@ pub(crate) fn expand(function: ItemFn, stateful: bool) -> Result<TokenStream> {
             #private fn __guiraffe_render(#render_params) -> #output #where_clause #block
         }
 
-        impl #impl_generics ::gpui_kit::RenderOnce for #name #type_generics #render_where {
-            fn render(self, _: &mut ::gpui_kit::Window, _: &mut ::gpui_kit::App) -> impl ::gpui_kit::IntoElement {
+        impl #impl_generics ::guiraffe_gpui::RenderOnce for #name #type_generics #render_where {
+            fn render(self, _: &mut ::guiraffe_gpui::Window, _: &mut ::guiraffe_gpui::App) -> impl ::guiraffe_gpui::IntoElement {
                 Self::__guiraffe_render(#(self.#fields),*)
             }
         }
 
-        impl #impl_generics ::gpui_kit::IntoElement for #name #type_generics #render_where {
-            type Element = ::gpui_kit::ViewElement<Self>;
+        impl #impl_generics ::guiraffe_gpui::IntoElement for #name #type_generics #render_where {
+            type Element = ::guiraffe_gpui::ViewElement<Self>;
             fn into_element(self) -> Self::Element {
-                ::gpui_kit::ViewElement::new(self)
+                ::guiraffe_gpui::ViewElement::new(self)
             }
         }
     })
@@ -340,7 +340,7 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
             }
             #vis fn #callback(
                 mut self,
-                callback: impl ::core::ops::Fn(&#t, &mut ::gpui_kit::Window, &mut ::gpui_kit::App) + 'static,
+                callback: impl ::core::ops::Fn(&#t, &mut ::guiraffe_gpui::Window, &mut ::guiraffe_gpui::App) + 'static,
             ) -> Self {
                 self.controlled.#callback = ::core::option::Option::Some(::std::rc::Rc::new(callback));
                 self
@@ -364,7 +364,7 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
         #[derive(Clone, Default)]
         #vis struct #controls {
             #(#state_names: ::core::option::Option<#state_types>,)*
-            #(#callbacks: ::core::option::Option<::std::rc::Rc<dyn ::core::ops::Fn(&#state_types, &mut ::gpui_kit::Window, &mut ::gpui_kit::App)>>,)*
+            #(#callbacks: ::core::option::Option<::std::rc::Rc<dyn ::core::ops::Fn(&#state_types, &mut ::guiraffe_gpui::Window, &mut ::guiraffe_gpui::App)>>,)*
         }
 
         #(#attrs)*
@@ -414,8 +414,8 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
             fn commit(
                 &mut self,
                 next: #fields,
-                window: &mut ::gpui_kit::Window,
-                cx: &mut ::gpui_kit::Context<Self>,
+                window: &mut ::guiraffe_gpui::Window,
+                cx: &mut ::guiraffe_gpui::Context<Self>,
             ) {
                 let mut changed = false;
                 #(#commit)*
@@ -425,18 +425,18 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
             }
         }
 
-        impl ::gpui_kit::Render for #state_ty {
+        impl ::guiraffe_gpui::Render for #state_ty {
             fn render(
                 &mut self,
-                _: &mut ::gpui_kit::Window,
-                cx: &mut ::gpui_kit::Context<Self>,
-            ) -> impl ::gpui_kit::IntoElement {
+                _: &mut ::guiraffe_gpui::Window,
+                cx: &mut ::guiraffe_gpui::Context<Self>,
+            ) -> impl ::guiraffe_gpui::IntoElement {
                 let ::core::option::Option::Some(props) = ::core::clone::Clone::clone(&self.props) else {
-                    return ::gpui_kit::IntoElement::into_any_element(::gpui_kit::Empty);
+                    return ::guiraffe_gpui::IntoElement::into_any_element(::guiraffe_gpui::Empty);
                 };
                 let #fields { #(#state_names,)* } = ::core::clone::Clone::clone(&self.fields);
                 let #props_ty { #(#prop_names,)* } = props;
-                ::gpui_kit::IntoElement::into_any_element(
+                ::guiraffe_gpui::IntoElement::into_any_element(
                     #name::__guiraffe_render(#m::StateHandle::new(cx.weak_entity()), #(#state_names,)* #(#prop_names),*)
                 )
             }
@@ -444,7 +444,7 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
 
         impl #m::Observe for #state_ty {
             type Snapshot = #m::ControlSnapshot;
-            fn snapshot(&self, _: &::gpui_kit::App) -> #m::ControlSnapshot {
+            fn snapshot(&self, _: &::guiraffe_gpui::App) -> #m::ControlSnapshot {
                 #m::ControlSnapshot {
                     value: ::core::option::Option::Some(#snapshot),
                     ..::core::default::Default::default()
@@ -465,8 +465,8 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
             fn apply(
                 &mut self,
                 action: #m::Value,
-                window: &mut ::gpui_kit::Window,
-                cx: &mut ::gpui_kit::Context<Self>,
+                window: &mut ::guiraffe_gpui::Window,
+                cx: &mut ::guiraffe_gpui::Context<Self>,
             ) -> ::core::result::Result<(), #m::ActionError> {
                 let mut next = ::core::clone::Clone::clone(&self.fields);
                 #decode
@@ -475,11 +475,11 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
             }
         }
 
-        impl ::gpui_kit::RenderOnce for #name {
-            fn render(self, window: &mut ::gpui_kit::Window, cx: &mut ::gpui_kit::App) -> impl ::gpui_kit::IntoElement {
+        impl ::guiraffe_gpui::RenderOnce for #name {
+            fn render(self, window: &mut ::guiraffe_gpui::Window, cx: &mut ::guiraffe_gpui::App) -> impl ::guiraffe_gpui::IntoElement {
                 let Self { id, props, initial, controlled } = self;
                 let entity = window.use_keyed_state(
-                    ::gpui_kit::ElementId::Name(::core::clone::Clone::clone(&id)),
+                    ::guiraffe_gpui::ElementId::Name(::core::clone::Clone::clone(&id)),
                     cx,
                     move |_, _| #state_ty {
                         fields: initial,
@@ -497,14 +497,14 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
                 if register {
                     #m::ActionBus::register(&id, &entity, #kind, #m::Capabilities::SET_VALUE, window, cx);
                 }
-                ::gpui_kit::AnyView::from(entity)
+                ::guiraffe_gpui::AnyView::from(entity)
             }
         }
 
-        impl ::gpui_kit::IntoElement for #name {
-            type Element = ::gpui_kit::ViewElement<Self>;
+        impl ::guiraffe_gpui::IntoElement for #name {
+            type Element = ::guiraffe_gpui::ViewElement<Self>;
             fn into_element(self) -> Self::Element {
-                ::gpui_kit::ViewElement::new(self)
+                ::guiraffe_gpui::ViewElement::new(self)
             }
         }
     })

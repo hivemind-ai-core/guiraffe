@@ -22,7 +22,7 @@ pub use route::Route;
 pub use router::{Guard, GuardId, GuardOutcome, Nav, Router, RouterState};
 
 /// Idempotent init (conventions §4); the router keeps no globals.
-pub fn init(_cx: &mut gpui_kit::App) {}
+pub fn init(_cx: &mut guiraffe_gpui::App) {}
 
 #[cfg(test)]
 mod tests;

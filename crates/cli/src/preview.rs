@@ -8,7 +8,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
 use guiraffe_ui::{DataUi, Document, NoLogic, Registry};
@@ -173,7 +173,7 @@ impl Render for Preview {
     }
 }
 
-use gpui_kit::prelude::FluentBuilder as _;
+use guiraffe_gpui::prelude::FluentBuilder as _;
 
 /// Runs the preview and serves the API on the socket.
 ///
@@ -183,13 +183,13 @@ use gpui_kit::prelude::FluentBuilder as _;
 pub fn run_inspect(path: PathBuf, screen: Option<String>, socket: &Path) -> Result<()> {
     let stamp = Stamp::of(&path);
     let doc = load(&path, screen.as_deref())?;
-    let mut cx = gpui_kit::HeadlessAppContext::with_platform(
-        gpui_kit::platform::current_platform(true).text_system(),
+    let mut cx = guiraffe_gpui::HeadlessAppContext::with_platform(
+        guiraffe_gpui::platform::current_platform(true).text_system(),
         std::sync::Arc::new(guiraffe_icons::GuiraffeAssets::default()),
-        gpui_kit::platform::current_headless_renderer,
+        guiraffe_gpui::platform::current_headless_renderer,
     );
     let window = cx.open_window(
-        gpui_kit::size(gpui_kit::px(1280.), gpui_kit::px(800.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(1280.), guiraffe_gpui::px(800.)),
         move |window, app| {
             init_document_widgets(app);
             let view = app.new(|cx| {
@@ -254,14 +254,14 @@ pub fn run(path: PathBuf, screen: Option<String>) -> Result<()> {
     // Fail fast on an unreadable file before opening a window.
     let stamp = Stamp::of(&path);
     let doc = load(&path, screen.as_deref())?;
-    gpui_kit::application()
+    guiraffe_gpui::application()
         .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(move |cx: &mut App| {
             init_document_widgets(cx);
             let title = format!("GUIraffe preview — {}", path.display());
             let opened = cx.open_window(
-                gpui_kit::WindowOptions {
-                    titlebar: Some(gpui_kit::TitlebarOptions {
+                guiraffe_gpui::WindowOptions {
+                    titlebar: Some(guiraffe_gpui::TitlebarOptions {
                         title: Some(title.into()),
                         ..Default::default()
                     }),
@@ -357,8 +357,8 @@ mod reload_tests {
     use super::*;
     use guiraffe_ui::{Node, Value};
 
-    #[gpui_kit::test]
-    fn reload_preserves_live_slots_and_last_good_document(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn reload_preserves_live_slots_and_last_good_document(cx: &mut guiraffe_gpui::TestAppContext) {
         cx.update(guiraffe_components::init);
         let doc = Document::new(
             Node::new("text")

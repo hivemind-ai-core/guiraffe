@@ -1,4 +1,4 @@
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, rgb, size,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, SnapshotOutcome, Snapshotter, assert_snapshot};

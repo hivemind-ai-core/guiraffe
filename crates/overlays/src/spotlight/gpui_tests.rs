@@ -1,8 +1,8 @@
 //! Interaction tests for the command bar (API conventions §12).
 use super::*;
 use crate::gpui_tests::{open as open_window, open_with_content};
-use gpui_kit::test::{TestQueryExt, TestWindowExt};
-use gpui_kit::{Entity, FocusHandle, Focusable, TestAppContext, WindowHandle};
+use guiraffe_gpui::test::{TestQueryExt, TestWindowExt};
+use guiraffe_gpui::{Entity, FocusHandle, Focusable, TestAppContext, WindowHandle};
 use std::cell::RefCell;
 
 type Log = Rc<RefCell<Vec<String>>>;
@@ -56,7 +56,7 @@ fn input_focus(state: &Entity<SpotlightState>, cx: &App) -> FocusHandle {
     state.read(cx).input().read(cx).focus_handle(cx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn open_type_enter_runs_once_and_restores_focus(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let handle = open_window(cx);
@@ -97,7 +97,7 @@ fn open_type_enter_runs_once_and_restores_focus(cx: &mut TestAppContext) {
     assert!(log.iter().any(|e| e == "query cl"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_closes_and_restores_focus_without_running(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let handle = open_window(cx);
@@ -131,7 +131,7 @@ fn escape_closes_and_restores_focus_without_running(cx: &mut TestAppContext) {
     assert_eq!(log.iter().filter(|e| *e == "closed").count(), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn arrows_skip_disabled_tab_cycles_groups(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let handle = open_window(cx);
@@ -174,7 +174,7 @@ fn arrows_skip_disabled_tab_cycles_groups(cx: &mut TestAppContext) {
     assert!(log.borrow().iter().any(|e| e == "select close"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn rows_expose_listbox_semantics(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let handle = open_window(cx);
@@ -182,7 +182,7 @@ fn rows_expose_listbox_semantics(cx: &mut TestAppContext) {
         let state = palette(window, cx, &Log::default());
         SpotlightState::open(&state, window, cx).expect("open");
         window.render_frame(cx);
-        let options = window.find_all_by_role(gpui_kit::Role::ListBoxOption);
+        let options = window.find_all_by_role(guiraffe_gpui::Role::ListBoxOption);
         assert_eq!(options.len(), 5);
         // Rows: 0 "File" header, 1 open, 2 close, 3 archived, 4 "Git", 5 commit, 6 push.
         let row = |window: &Window, i: usize| window.find(("spotlight-row", i));
@@ -196,7 +196,7 @@ fn rows_expose_listbox_semantics(cx: &mut TestAppContext) {
         );
         assert_eq!(
             window.find("spotlight-results").role(),
-            Some(gpui_kit::Role::ListBox)
+            Some(guiraffe_gpui::Role::ListBox)
         );
         window.press("down", cx);
         assert_eq!(row(window, 1).selected(), Some(false));
@@ -205,7 +205,7 @@ fn rows_expose_listbox_semantics(cx: &mut TestAppContext) {
     .expect("window");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pointer_hover_and_click_keep_input_focus(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let handle = open_window(cx);
@@ -254,12 +254,12 @@ impl Render for Inline {
 fn open_inline(
     cx: &mut TestAppContext,
     build: impl FnOnce(SpotlightState) -> SpotlightState + 'static,
-) -> (WindowHandle<gpui_kit::base::Root>, Entity<SpotlightState>) {
+) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<SpotlightState>) {
     cx.update(crate::init);
     let mut slot = None;
     let handle = cx
         .update(|cx| {
-            cx.open_window(gpui_kit::WindowOptions::default(), |window, cx| {
+            cx.open_window(guiraffe_gpui::WindowOptions::default(), |window, cx| {
                 let state = cx.new(|cx| build(SpotlightState::new(window, cx)));
                 slot = Some(state.clone());
                 let view = cx.new(|cx| Inline {
@@ -273,7 +273,7 @@ fn open_inline(
     (handle, slot.expect("state"))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn inline_click_runs_without_moving_focus(cx: &mut TestAppContext) {
     let log = Log::default();
     let ran = log.clone();
@@ -298,7 +298,7 @@ fn inline_click_runs_without_moving_focus(cx: &mut TestAppContext) {
     assert_eq!(*log.borrow(), ["commit", "commit"]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn inline_tab_moves_focus_instead_of_trapping_it(cx: &mut TestAppContext) {
     let (handle, state) = open_inline(cx, |s| s.actions(actions()));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -313,7 +313,7 @@ fn inline_tab_moves_focus_instead_of_trapping_it(cx: &mut TestAppContext) {
     .expect("window");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn empty_no_results_and_loading_states(cx: &mut TestAppContext) {
     let (handle, state) = open_inline(cx, |s| s);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -347,7 +347,7 @@ fn empty_no_results_and_loading_states(cx: &mut TestAppContext) {
     .expect("window");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn typing_prepares_nothing_and_submit_does_not_rescore(cx: &mut TestAppContext) {
     let (handle, state) = open_inline(cx, |s| s.actions(actions()));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -366,7 +366,7 @@ fn typing_prepares_nothing_and_submit_does_not_rescore(cx: &mut TestAppContext) 
     assert_eq!(state.read_with(cx, |s, _| s.model().scored), scored);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn searching_rerenders_only_the_palette(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let (handle, content) = open_with_content(cx);
@@ -403,7 +403,7 @@ fn searching_rerenders_only_the_palette(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_navigation_scrolls_the_virtualised_list(cx: &mut TestAppContext) {
     let many: Vec<_> = (0..500)
         .map(|i| SpotlightAction::new(format!("a{i}"), format!("Action {i:03}")))
@@ -412,7 +412,7 @@ fn keyboard_navigation_scrolls_the_virtualised_list(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, window, cx| {
         input_focus(&state, cx).focus(window, cx);
         window.render_frame(cx);
-        let rendered = window.find_all_by_role(gpui_kit::Role::ListBoxOption).len();
+        let rendered = window.find_all_by_role(guiraffe_gpui::Role::ListBoxOption).len();
         assert!(
             rendered < 60,
             "only rows near the viewport mount: {rendered}"
@@ -469,10 +469,10 @@ fn popover_window(cx: &mut TestAppContext, log: &Log) -> (WindowHandle<PopHost>,
     let handle = cx
         .update(|cx| {
             cx.open_window(
-                gpui_kit::WindowOptions {
-                    window_bounds: Some(gpui_kit::WindowBounds::Windowed(gpui_kit::Bounds::new(
+                guiraffe_gpui::WindowOptions {
+                    window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds::new(
                         point(px(0.), px(0.)),
-                        gpui_kit::size(px(1000.), px(700.)),
+                        guiraffe_gpui::size(px(1000.), px(700.)),
                     ))),
                     ..Default::default()
                 },
@@ -502,7 +502,7 @@ fn popover_window(cx: &mut TestAppContext, log: &Log) -> (WindowHandle<PopHost>,
     (handle, dropped)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn anchored_popover_is_non_modal_and_restores_focus(cx: &mut TestAppContext) {
     let log = Log::default();
     let (handle, _) = popover_window(cx, &log);
@@ -542,7 +542,7 @@ fn anchored_popover_is_non_modal_and_restores_focus(cx: &mut TestAppContext) {
     assert!(log.iter().any(|e| e == "run open"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn draggable_rows_drag_out_with_their_id(cx: &mut TestAppContext) {
     let log = Log::default();
     let (handle, dropped) = popover_window(cx, &log);
@@ -566,7 +566,7 @@ fn draggable_rows_drag_out_with_their_id(cx: &mut TestAppContext) {
 /// Hovers `row`, waits past the tooltip delay and reports whether a row tooltip shows.
 fn hover_shows_tooltip(
     cx: &mut TestAppContext,
-    handle: gpui_kit::AnyWindowHandle,
+    handle: guiraffe_gpui::AnyWindowHandle,
     row: usize,
 ) -> bool {
     cx.update_window(handle, |_, window, cx| {
@@ -583,7 +583,7 @@ fn hover_shows_tooltip(
     .expect("window")
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hovering_a_row_shows_its_tooltip_even_when_disabled(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let handle = open_window(cx);
@@ -608,7 +608,7 @@ fn hovering_a_row_shows_its_tooltip_even_when_disabled(cx: &mut TestAppContext) 
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn popover_rows_show_their_tooltip(cx: &mut TestAppContext) {
     let log = Log::default();
     let (handle, _) = popover_window(cx, &log);
@@ -657,7 +657,7 @@ fn presented(
     let mut slot = None;
     let handle = cx
         .update(|cx| {
-            cx.open_window(gpui_kit::WindowOptions::default(), |window, cx| {
+            cx.open_window(guiraffe_gpui::WindowOptions::default(), |window, cx| {
                 let state = palette(window, cx, &log);
                 slot = Some(state.clone());
                 cx.new(|_| Presented {
@@ -670,7 +670,7 @@ fn presented(
     (handle, slot.expect("state"))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn presentation_picks_where_the_panel_renders(cx: &mut TestAppContext) {
     let (inline, _) = presented(cx, SpotlightPresentation::Inline);
     cx.update_window(inline.into(), |_, window, cx| {

@@ -5,10 +5,10 @@
 use super::{column, example};
 use crate::catalog::Entry;
 use crate::knobs::{Knob, KnobValues, Preview, playground_with_update};
-use gpui_kit::component::Disableable;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::text::{MarkdownExtensions, TextView, TextViewState};
-use gpui_kit::{
+use guiraffe_gpui::component::Disableable;
+use guiraffe_gpui::component::button::Button;
+use guiraffe_gpui::component::text::{MarkdownExtensions, TextView, TextViewState};
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render,
     Styled, Window, div, px,
 };
@@ -638,7 +638,7 @@ fn rich_annotations(window: &mut Window, cx: &mut App) -> AnyView {
                                             .label("Copy")
                                             .on_click(move |_, _, cx| {
                                                 cx.write_to_clipboard(
-                                                    gpui_kit::ClipboardItem::new_string(
+                                                    guiraffe_gpui::ClipboardItem::new_string(
                                                         comment.to_string(),
                                                     ),
                                                 )

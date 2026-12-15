@@ -2,7 +2,7 @@
 //! geometry, the modifier and key maps, and copy/paste.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
@@ -70,7 +70,7 @@ impl Interceptor for Recorder {
         a: &Action,
         s: Source,
         _: &Window,
-        _: &gpui_kit::App,
+        _: &guiraffe_gpui::App,
     ) -> Result<(), ActionError> {
         self.0.actions.borrow_mut().push((s, a.name.to_string()));
         Ok(())
@@ -82,10 +82,10 @@ impl Interceptor for Recorder {
         _: Source,
         _: &Result<Outcome, ActionError>,
         _: &Window,
-        _: &gpui_kit::App,
+        _: &guiraffe_gpui::App,
     ) {
     }
-    fn begin_group(&self, _: Group, _: &Window, _: &gpui_kit::App) {
+    fn begin_group(&self, _: Group, _: &Window, _: &guiraffe_gpui::App) {
         *self.0.groups.borrow_mut() += 1;
     }
 }
@@ -100,7 +100,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
@@ -199,7 +199,7 @@ impl Mounted<'_> {
     }
     fn focus(&mut self) {
         self.vcx.update(|window, cx| {
-            let handle = gpui_kit::Focusable::focus_handle(self.sheet.read(cx), cx);
+            let handle = guiraffe_gpui::Focusable::focus_handle(self.sheet.read(cx), cx);
             handle.focus(window, cx);
         });
     }
@@ -227,7 +227,7 @@ fn k(c: u64, key: u64) -> KeyRef {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clicking_a_segment_selects_it_and_a_drag_from_it_is_a_box(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     // A key is selected first: a plain segment click replaces it.
@@ -284,7 +284,7 @@ fn clicking_a_segment_selects_it_and_a_drag_from_it_is_a_box(cx: &mut TestAppCon
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hover_follows_keys_and_segments_without_edits(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let hovered = |m: &mut Mounted| m.vcx.update(|_, cx| m.sheet.read(cx).hovered());
@@ -308,7 +308,7 @@ fn hover_follows_keys_and_segments_without_edits(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_transform_box_previews_and_commits_one_scale_within_bounds(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.vcx.update(|_, cx| {
@@ -351,7 +351,7 @@ fn the_transform_box_previews_and_commits_one_scale_within_bounds(cx: &mut TestA
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn row_rects_are_in_body_coordinates(cx: &mut TestAppContext) {
     let m = mount(cx);
     let (rect, offset, width) = m.vcx.update(|_, cx| {
@@ -373,7 +373,7 @@ fn row_rects_are_in_body_coordinates(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_duplicate_modifier_drag_drops_copies_and_keeps_the_originals(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.update(|s, cx| {
@@ -413,7 +413,7 @@ fn a_duplicate_modifier_drag_drops_copies_and_keeps_the_originals(cx: &mut TestA
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_key_map_rebinds_unbinds_and_works_without_a_tab_stop(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     // Not a tab stop (never set_focusable): a host focuses it.
@@ -451,7 +451,7 @@ fn the_key_map_rebinds_unbinds_and_works_without_a_tab_stop(cx: &mut TestAppCont
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn copy_and_paste_keep_relative_timing(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.focus();
@@ -506,7 +506,7 @@ fn copy_and_paste_keep_relative_timing(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn gestures_keep_their_moves_and_release_outside_the_body(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let body = m.body();
@@ -543,7 +543,7 @@ fn gestures_keep_their_moves_and_release_outside_the_body(cx: &mut TestAppContex
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_transform_box_snaps_scaled_keys_to_frames(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.vcx.update(|_, cx| {
@@ -580,7 +580,7 @@ fn the_transform_box_snaps_scaled_keys_to_frames(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_cancelled_drag_restores_the_keys_and_commits_nothing(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.vcx.update(|_, cx| {
@@ -608,7 +608,7 @@ fn a_cancelled_drag_restores_the_keys_and_commits_nothing(cx: &mut TestAppContex
 
     // A box selection, cancelled with Escape.
     m.vcx.update(|window, cx| {
-        let focus = gpui_kit::Focusable::focus_handle(m.sheet.read(cx), cx);
+        let focus = guiraffe_gpui::Focusable::focus_handle(m.sheet.read(cx), cx);
         window.focus(&focus, cx);
     });
     let (a, b) = (m.at(0.6, 0, 0.), m.at(1.2, 0, 0.));
@@ -627,7 +627,7 @@ fn a_cancelled_drag_restores_the_keys_and_commits_nothing(cx: &mut TestAppContex
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let ctrl = Modifiers {
@@ -668,7 +668,7 @@ fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut Tes
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_host_sets_the_row_scroll_clamped_to_the_rows(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.vcx.simulate_resize(size(px(1000.), px(80.)));

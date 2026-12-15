@@ -2,7 +2,7 @@
 //! painting the panned view afresh.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, hsla, px,
     size,
 };

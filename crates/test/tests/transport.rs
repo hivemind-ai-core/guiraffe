@@ -1,7 +1,7 @@
 //! The transport: the API over a local socket and as MCP tools.
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     Context, FocusHandle, IntoElement, Render, Role, TestAppContext, TestSupportExt, Window, div,
 };
 use guiraffe_test::drive::{Action, Driver};
@@ -32,7 +32,7 @@ impl Render for App {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_call_answers_with_what_the_app_says(cx: &mut TestAppContext) {
     let events = EventSink::new();
     let host_events = events.clone();
@@ -57,7 +57,7 @@ fn a_call_answers_with_what_the_app_says(cx: &mut TestAppContext) {
     assert!(style.style.expect("the style").radius > 0.0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drive_call_answers_with_what_it_changed(cx: &mut TestAppContext) {
     let events = EventSink::new();
     let host_events = events.clone();
@@ -78,7 +78,7 @@ fn a_drive_call_answers_with_what_it_changed(cx: &mut TestAppContext) {
     assert_eq!(result.events[0].name, "save.clicked");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_mcp_server_answers_the_handshake_and_lists_its_tools(cx: &mut TestAppContext) {
     let events = EventSink::new();
     let host_events = events.clone();
@@ -112,7 +112,7 @@ fn the_mcp_server_answers_the_handshake_and_lists_its_tools(cx: &mut TestAppCont
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_mcp_server_runs_a_tool(cx: &mut TestAppContext) {
     let events = EventSink::new();
     let host_events = events.clone();
@@ -130,7 +130,7 @@ fn the_mcp_server_runs_a_tool(cx: &mut TestAppContext) {
     assert!(answer.contains("save.clicked"), "{answer}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_mcp_server_says_when_it_does_not_know_a_method(cx: &mut TestAppContext) {
     let events = EventSink::new();
     let host_events = events.clone();

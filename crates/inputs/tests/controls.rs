@@ -1,7 +1,7 @@
 //! API conventions §12 / §12.2 interaction tests: ChipGroup, TagsInput remove, RangeSlider, Dropzone.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
     ParentElement, Render, Role, Styled, TestAppContext, VisualTestContext, Window,
     component::input::{Input, InputState},
@@ -92,7 +92,7 @@ fn keyboard_focus_next(vcx: &mut VisualTestContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pointer_never_takes_focus_and_layout_is_stable(cx: &mut TestAppContext) {
     let (host, vcx, input) = mount(cx);
     let base = capture(vcx, &SELS);
@@ -112,7 +112,7 @@ fn pointer_never_takes_focus_and_layout_is_stable(cx: &mut TestAppContext) {
     assert_same_bounds(vcx, &SELS, &base, "a chip has keyboard focus");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_inside_scope_toggles_chips_moves_range_and_browses(cx: &mut TestAppContext) {
     let (host, vcx, _) = mount(cx);
     let (chips, range, drop) = host.read_with(vcx, |h, _| {
@@ -143,7 +143,7 @@ fn keyboard_inside_scope_toggles_chips_moves_range_and_browses(cx: &mut TestAppC
     assert_eq!(*events.borrow(), vec![DropEvent::BrowseRequested]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn disabled_suppresses_everything(cx: &mut TestAppContext) {
     let (host, vcx, _) = mount(cx);
     let (chips, range, drop) = host.read_with(vcx, |h, _| {
@@ -169,7 +169,7 @@ fn disabled_suppresses_everything(cx: &mut TestAppContext) {
     vcx.update(|_, cx| drop.update(cx, |d, cx| d.receive(&["a.png".into()], cx)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn accessibility_roles_and_values(cx: &mut TestAppContext) {
     let (host, vcx, input) = mount(cx);
     vcx.update(|window, cx| {
@@ -193,13 +193,13 @@ fn accessibility_roles_and_values(cx: &mut TestAppContext) {
     assert!(tags.read_with(vcx, |t, _| t.tags().is_empty()));
 }
 
-fn remove_id() -> gpui_kit::ElementId {
-    (gpui_kit::ElementId::from(("tag", 0usize)), "remove").into()
+fn remove_id() -> guiraffe_gpui::ElementId {
+    (guiraffe_gpui::ElementId::from(("tag", 0usize)), "remove").into()
 }
 
 /// gpui-fast re-renders a clicked control's view on its own, without the `focus_scope`
 /// around it; the control must still read the scope's context and stay a tab stop.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn controls_stay_tab_stops_after_isolated_rerenders(cx: &mut TestAppContext) {
     let (host, vcx, input) = mount(cx);
     let (chips, range) = host.read_with(vcx, |h, _| (h.chips.clone(), h.range.clone()));

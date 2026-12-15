@@ -2,7 +2,7 @@
 //! bounds, with no wrapper box and no state entity. See
 //! `docs/design/compositing.md`.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, Pixels, Window,
 };
@@ -33,7 +33,7 @@ pub struct Decorated {
 /// Adds an underlay or overlay to any element.
 ///
 /// ```
-/// use gpui_kit::{IntoElement, Styled, div, px};
+/// use guiraffe_gpui::{IntoElement, Styled, div, px};
 /// use guiraffe_layout::Decorate;
 ///
 /// fn row() -> impl IntoElement {

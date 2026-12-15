@@ -28,8 +28,8 @@ fn snapshot() {
         )
         .child(
             match tab {
-                Tab::A => ::gpui_kit::IntoElement::into_any_element(Text::new("A")),
-                Tab::B => ::gpui_kit::IntoElement::into_any_element(div().child("B")),
+                Tab::A => ::guiraffe_gpui::IntoElement::into_any_element(Text::new("A")),
+                Tab::B => ::guiraffe_gpui::IntoElement::into_any_element(div().child("B")),
             },
         )
         .children(

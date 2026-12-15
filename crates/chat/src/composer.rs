@@ -2,8 +2,8 @@ use crate::{
     Attachment, ChatEvent,
     commands::{self, TriggerKind},
 };
-use gpui_kit::base::TestSupportExt;
-use gpui_kit::{
+use guiraffe_gpui::base::TestSupportExt;
+use guiraffe_gpui::{
     component::{
         Disableable,
         input::{InputEvent, Textarea, TextareaState},
@@ -156,7 +156,7 @@ impl Composer {
                 .count() as u32;
             input.set_value(text, window, cx);
             input.set_cursor_position(
-                gpui_kit::base::input::Position::new(line, column),
+                guiraffe_gpui::base::input::Position::new(line, column),
                 window,
                 cx,
             );

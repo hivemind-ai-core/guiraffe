@@ -1,7 +1,7 @@
 //! Layers gate (#225): notifying the overlay of a `Layers` allocates no more
 //! than notifying the same view cached on its own.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement, Render,
     Styled, Window, WindowHandle, div, px, size,
 };
@@ -12,9 +12,9 @@ use guiraffe_layout::{LayerSlot, Layers, LayersState, layer_view};
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_layout::init);
     app
 }
@@ -71,7 +71,7 @@ impl Render for Root {
 fn open(app: &mut HeadlessAppContext, layers: Option<LayerSlot>) -> WindowHandle<Root> {
     let handle = app
         .open_window(size(px(300.), px(200.)), move |window, cx| {
-            let curves = |cx: &mut gpui_kit::App| cx.new(|_| Curves { tint: 0.5 });
+            let curves = |cx: &mut guiraffe_gpui::App| cx.new(|_| Curves { tint: 0.5 });
             let overlay = curves(cx);
             let shape = match layers {
                 Some(active) => {

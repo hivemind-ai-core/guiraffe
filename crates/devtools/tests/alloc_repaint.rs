@@ -3,7 +3,7 @@
 //! rather than a zero-allocation target; the gate is that it stays inside that
 //! budget and does not grow frame over frame.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, px,
 };
@@ -76,7 +76,7 @@ fn median(values: &[u64]) -> u64 {
     sorted[sorted.len() / 2]
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn warm_devtools_repaint_stays_within_budget_and_does_not_grow(cx: &mut TestAppContext) {
     let closed = mount(cx, false);
     count_repaint(closed);

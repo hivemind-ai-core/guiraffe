@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, FixedOffset, NaiveDate, SecondsFormat, Utc, Weekday};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window,
 };
 use guiraffe_core::{
@@ -556,8 +556,8 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
-    fn changing_one_prop_keeps_user_state_and_echoes_no_events(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn changing_one_prop_keeps_user_state_and_echoes_no_events(cx: &mut guiraffe_gpui::TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| {
             CalendarState::state(

@@ -1,5 +1,5 @@
 //! Lock admission and appearance are independent.
-use gpui_kit::{Div, InteractiveElement, ParentElement, Styled, div, px};
+use guiraffe_gpui::{Div, InteractiveElement, ParentElement, Styled, div, px};
 use guiraffe_core::{GuiraffeTheme, StateKind, Variant};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LockStyle {
@@ -35,7 +35,7 @@ impl LockStyle {
                         .top_0()
                         .text_size(px(10.))
                         .child(
-                            gpui_kit::component::Icon::new(gpui_kit::assets::IconName::Lock)
+                            guiraffe_gpui::component::Icon::new(guiraffe_gpui::assets::IconName::Lock)
                                 .size(px(10.)),
                         ),
                 ),
@@ -56,19 +56,19 @@ impl LockStyle {
                     .foreground
                     .to_hsla();
                 element.overflow_hidden().child(
-                    gpui_kit::canvas(
+                    guiraffe_gpui::canvas(
                         |_, _, _| (),
                         move |b, _, window, _| {
                             let width = f32::from(b.size.width);
                             let height = f32::from(b.size.height);
-                            let mut path = gpui_kit::PathBuilder::stroke(px(1.));
+                            let mut path = guiraffe_gpui::PathBuilder::stroke(px(1.));
                             let mut x = -height;
                             while x < width {
-                                path.move_to(gpui_kit::point(
+                                path.move_to(guiraffe_gpui::point(
                                     b.origin.x + px(x.max(0.)),
                                     b.origin.y + px((height + x.min(0.)).max(0.)),
                                 ));
-                                path.line_to(gpui_kit::point(
+                                path.line_to(guiraffe_gpui::point(
                                     b.origin.x + px((x + height).min(width)),
                                     b.origin.y + px((x + height - width).max(0.)),
                                 ));
@@ -90,7 +90,7 @@ impl LockStyle {
 pub(crate) fn probe(
     kind: &'static str,
     index: usize,
-    button: gpui_kit::component::button::Button,
+    button: guiraffe_gpui::component::button::Button,
 ) -> Div {
     div()
         .debug_selector(move || format!("{kind}-{index}"))

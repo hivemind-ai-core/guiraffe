@@ -2,7 +2,7 @@
 
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window,
     component::{
         button::Button,
@@ -335,7 +335,7 @@ struct DocumentTray {
     toasts: Value,
     limit: Option<usize>,
     error: Option<EventHandler>,
-    children: Vec<gpui_kit::AnyElement>,
+    children: Vec<guiraffe_gpui::AnyElement>,
 }
 
 #[derive(Default)]

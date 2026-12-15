@@ -3,8 +3,8 @@
 //! rendering them, and builds only the items that came into view. Allocation
 //! gates are in `bench/tests/virtualised.rs`.
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     AnyElement, App, Context, Hsla, Modifiers, MouseButton, Render, ScrollDelta, ScrollEvent,
     TestAppContext, TouchPhase, VisualTestContext, Window, div, point, px,
 };
@@ -90,8 +90,8 @@ fn frame(cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
 }
 
-fn lists(cx: &mut TestAppContext) -> (gpui_kit::Entity<Lists>, &mut VisualTestContext) {
-    cx.update(gpui_kit::init);
+fn lists(cx: &mut TestAppContext) -> (guiraffe_gpui::Entity<Lists>, &mut VisualTestContext) {
+    cx.update(guiraffe_gpui::init);
     let sync = cx.update(ScrollSync::new);
     // Variable sizes: every tenth row is taller.
     let rows = Rc::new(Extents::new(
@@ -110,7 +110,7 @@ fn lists(cx: &mut TestAppContext) -> (gpui_kit::Entity<Lists>, &mut VisualTestCo
     (view, cx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_scroll_renders_neither_the_host_nor_built_items(cx: &mut TestAppContext) {
     let (view, cx) = lists(cx);
     let (sync, host, headers, lanes) = cx.update(|_, cx| {
@@ -138,7 +138,7 @@ fn a_scroll_renders_neither_the_host_nor_built_items(cx: &mut TestAppContext) {
     let (lanes0, lane_built0) = (lanes.get().renders, lanes.get().items_built);
     let items0 = item_renders();
     for _ in 0..10 {
-        cx.update(|_, cx| sync.scroll_by(0.0, 1.0, gpui_kit_source(), cx));
+        cx.update(|_, cx| sync.scroll_by(0.0, 1.0, guiraffe_gpui_source(), cx));
         frame(cx);
     }
     assert_eq!(host.get(), host0, "a scroll re-rendered the host");
@@ -158,7 +158,7 @@ fn a_scroll_renders_neither_the_host_nor_built_items(cx: &mut TestAppContext) {
 
     // One screen: builds at most visible + 2 * overscan, all far from item count.
     let built = headers.get().items_built;
-    cx.update(|_, cx| sync.scroll_by(0.0, f64::from(VIEW), gpui_kit_source(), cx));
+    cx.update(|_, cx| sync.scroll_by(0.0, f64::from(VIEW), guiraffe_gpui_source(), cx));
     frame(cx);
     let new = headers.get().items_built - built;
     assert!(
@@ -169,7 +169,7 @@ fn a_scroll_renders_neither_the_host_nor_built_items(cx: &mut TestAppContext) {
 
     // A jump to the end of 100k rows builds one screen too.
     let built = headers.get().items_built;
-    cx.update(|_, cx| sync.scroll_to(None, Some(f64::MAX), gpui_kit_source(), cx));
+    cx.update(|_, cx| sync.scroll_to(None, Some(f64::MAX), guiraffe_gpui_source(), cx));
     frame(cx);
     assert!((headers.get().items_built - built) as usize <= visible + 4);
     assert!(headers.get().items_live <= visible + 4);
@@ -177,16 +177,16 @@ fn a_scroll_renders_neither_the_host_nor_built_items(cx: &mut TestAppContext) {
 
     // A small scroll again: rows drawn from their copies draw what a full
     // redraw draws.
-    cx.update(|_, cx| sync.scroll_by(0.0, -3.0, gpui_kit_source(), cx));
+    cx.update(|_, cx| sync.scroll_by(0.0, -3.0, guiraffe_gpui_source(), cx));
     frame(cx);
     assert_frame_is_full_redraw(cx);
 }
 
-fn gpui_kit_source() -> guiraffe_layout::ScrollSource {
+fn guiraffe_gpui_source() -> guiraffe_layout::ScrollSource {
     guiraffe_layout::ScrollSource::Program
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_new_revision_rebuilds_built_items(cx: &mut TestAppContext) {
     let (view, cx) = lists(cx);
     let headers = cx.update(|_, cx| view.read(cx).headers.clone());
@@ -199,7 +199,7 @@ fn a_new_revision_rebuilds_built_items(cx: &mut TestAppContext) {
     assert_eq!(headers.get().items_built, built + live as u64);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_wheel_scrolls_both_panes(cx: &mut TestAppContext) {
     let (view, cx) = lists(cx);
     let sync = cx.update(|_, cx| view.read(cx).sync.clone());
@@ -208,7 +208,7 @@ fn the_wheel_scrolls_both_panes(cx: &mut TestAppContext) {
         delta: ScrollDelta::Pixels(point(px(0.), px(-35.))),
         modifiers: Modifiers::default(),
         touch_phase: TouchPhase::Moved,
-        source: gpui_kit::ScrollSource::Pointer,
+        source: guiraffe_gpui::ScrollSource::Pointer,
     });
     assert_eq!(cx.update(|_, cx| sync.y(cx)).offset, 35.0);
     assert_eq!(
@@ -242,9 +242,9 @@ impl Render for GridHost {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_grid_scrolls_both_axes_without_rendering_its_host(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let sync = cx.update(ScrollSync::new);
     let (view, cx) = cx.add_window_view(|_, _| GridHost {
         renders: RenderCounter::new(),
@@ -259,7 +259,7 @@ fn a_grid_scrolls_both_axes_without_rendering_its_host(cx: &mut TestAppContext) 
     assert!(live > 0 && live < 300, "only cells in view: {live}");
     let host0 = host.get();
     let built = probe.get().items_built;
-    cx.update(|_, cx| sync.scroll_by(3.0, 3.0, gpui_kit_source(), cx));
+    cx.update(|_, cx| sync.scroll_by(3.0, 3.0, guiraffe_gpui_source(), cx));
     frame(cx);
     assert_eq!(host.get(), host0);
     assert_eq!(
@@ -267,7 +267,7 @@ fn a_grid_scrolls_both_axes_without_rendering_its_host(cx: &mut TestAppContext) 
         built,
         "a small scroll builds nothing"
     );
-    cx.update(|_, cx| sync.scroll_by(1000.0, 50_000.0, gpui_kit_source(), cx));
+    cx.update(|_, cx| sync.scroll_by(1000.0, 50_000.0, guiraffe_gpui_source(), cx));
     frame(cx);
     assert_eq!(host.get(), host0);
     assert!(
@@ -300,9 +300,9 @@ impl Render for OverviewHost {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_overview_jumps_and_pans(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let sync = cx.update(ScrollSync::new);
     let (_, cx) = cx.add_window_view(|_, _| OverviewHost {
         sync: sync.clone(),

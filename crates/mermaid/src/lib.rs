@@ -11,7 +11,7 @@
 //!   wheel zoom and fit. Rendering never runs on the UI thread.
 //!
 //! ```no_run
-//! use gpui_kit::*;
+//! use guiraffe_gpui::*;
 //! use guiraffe_mermaid::MermaidView;
 //!
 //! fn diagram() -> impl IntoElement {
@@ -49,11 +49,11 @@ use guiraffe_core::widget_spec;
 mod widget_specs;
 
 /// Register MermaidView for document authoring.
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_core::init(cx);
     }
-    use gpui_kit::IntoElement;
+    use guiraffe_gpui::IntoElement;
     use guiraffe_core::widget_catalog::{WidgetRegistration, WidgetRegistry};
 
     WidgetRegistry::install(

@@ -13,7 +13,7 @@
 //! per frame are bounded and do not grow. The writer thread asserts its writes
 //! allocate nothing and never block. Run with `--nocapture` for the numbers.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement,
     Pixels, Render, Styled, Task, Window, WindowHandle, canvas, div, fill, point, px, size,
 };
@@ -39,9 +39,9 @@ const METERS_PER_FRAME: usize = 4;
 const SPARKS_PER_FRAME: usize = 2;
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_layout::init);
     app
 }
@@ -126,11 +126,11 @@ impl Painter for Sparks {
 
 /// A view placed like `region`, for a list of differently typed views.
 struct Placed {
-    view: gpui_kit::AnyView,
-    style: gpui_kit::StyleRefinement,
+    view: guiraffe_gpui::AnyView,
+    style: guiraffe_gpui::StyleRefinement,
 }
 
-fn placed(view: &gpui_kit::AnyView) -> Placed {
+fn placed(view: &guiraffe_gpui::AnyView) -> Placed {
     Placed {
         view: view.clone(),
         style: Default::default(),
@@ -138,14 +138,14 @@ fn placed(view: &gpui_kit::AnyView) -> Placed {
 }
 
 impl Styled for Placed {
-    fn style(&mut self) -> &mut gpui_kit::StyleRefinement {
+    fn style(&mut self) -> &mut guiraffe_gpui::StyleRefinement {
         &mut self.style
     }
 }
 
 impl IntoElement for Placed {
-    type Element = gpui_kit::AnyElement;
-    fn into_element(self) -> gpui_kit::AnyElement {
+    type Element = guiraffe_gpui::AnyElement;
+    fn into_element(self) -> guiraffe_gpui::AnyElement {
         self.view.cached(self.style).into_any_element()
     }
 }
@@ -153,9 +153,9 @@ impl IntoElement for Placed {
 struct Root {
     counts: Counts,
     notes: Entity<Notes>,
-    playhead: gpui_kit::AnyView,
-    meters: Vec<gpui_kit::AnyView>,
-    triggers: Vec<gpui_kit::AnyView>,
+    playhead: guiraffe_gpui::AnyView,
+    meters: Vec<guiraffe_gpui::AnyView>,
+    triggers: Vec<guiraffe_gpui::AnyView>,
     fused: Fused,
     sparks: Entity<PaintView<Sparks>>,
     _fused_watch: Task<()>,
@@ -340,7 +340,7 @@ struct Frame {
 fn frame(app: &mut HeadlessAppContext, handle: &WindowHandle<Root>, counts: &Counts) -> Frame {
     let before = snapshot(counts);
     let mut out = Frame::default();
-    let any: gpui_kit::AnyWindowHandle = (*handle).into();
+    let any: guiraffe_gpui::AnyWindowHandle = (*handle).into();
     any.update(app, |_, window, cx| {
         window.reset_layout_stats();
         let start = Instant::now();
@@ -557,9 +557,9 @@ fn a_playing_workstation_paints_only_what_moved() {
 /// The render-only overlays of a piano roll: each moves over cached content.
 struct Roll {
     notes: Entity<Notes>,
-    playhead: gpui_kit::AnyView,
-    highlight: gpui_kit::AnyView,
-    trigger: gpui_kit::AnyView,
+    playhead: guiraffe_gpui::AnyView,
+    highlight: guiraffe_gpui::AnyView,
+    trigger: guiraffe_gpui::AnyView,
     caret: Entity<Caret>,
 }
 
@@ -710,7 +710,7 @@ fn a_moving_overlay_over_cached_content_is_patched_and_built_once() {
     let caret = handle
         .update(&mut app, |roll, _, _| roll.caret.clone())
         .expect("caret");
-    let any: gpui_kit::AnyWindowHandle = handle.into();
+    let any: guiraffe_gpui::AnyWindowHandle = handle.into();
     // `caret_x` moves the caret inside the frame's update, as an app's event handler
     // would, so the headless app does not draw it before the frame does.
     let draw = |app: &mut HeadlessAppContext, caret_x: Option<f32>| {

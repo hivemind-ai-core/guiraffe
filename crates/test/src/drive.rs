@@ -3,8 +3,8 @@
 //! Every action answers with what it changed: the events the app emitted, the
 //! focus that moved and the nodes that were laid out again.
 
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{App, ScrollDelta, Window, px};
+use guiraffe_gpui::test::TestWindowExt;
+use guiraffe_gpui::{App, ScrollDelta, Window, px};
 use serde::{Deserialize, Serialize};
 
 use crate::inspect::{EventSink, InspectTarget, NodeId, NodeIndex, RecordedEvent};
@@ -97,7 +97,7 @@ pub struct DriveResult {
 }
 
 /// A hook the app under inspection lets the driver use.
-pub type Hook = Box<dyn FnMut(&str, &mut gpui_kit::App) -> bool>;
+pub type Hook = Box<dyn FnMut(&str, &mut guiraffe_gpui::App) -> bool>;
 
 /// The driver: performs actions on a running app.
 pub struct Driver<'a, T> {
@@ -227,7 +227,7 @@ impl<'a, T: InspectTarget> Driver<'a, T> {
             Action::Focus { id } => self.focus_node(id)?,
             Action::Scroll { id, dx, dy } => {
                 let id = self.require(id)?;
-                let delta = ScrollDelta::Pixels(gpui_kit::Point {
+                let delta = ScrollDelta::Pixels(guiraffe_gpui::Point {
                     x: px(*dx),
                     y: px(*dy),
                 });
@@ -243,7 +243,7 @@ impl<'a, T: InspectTarget> Driver<'a, T> {
                 });
             }
             Action::Resize { width, height } => {
-                let size = gpui_kit::Size {
+                let size = guiraffe_gpui::Size {
                     width: px(*width),
                     height: px(*height),
                 };
@@ -300,7 +300,7 @@ impl<'a, T: InspectTarget> Driver<'a, T> {
     }
 
     /// The element id of a node, when the node is there.
-    fn require(&mut self, id: &NodeId) -> Result<gpui_kit::ElementId, String> {
+    fn require(&mut self, id: &NodeId) -> Result<guiraffe_gpui::ElementId, String> {
         let index = self.nodes();
         if index.node(id).is_none() {
             return Err(format!("there is no node {id}"));

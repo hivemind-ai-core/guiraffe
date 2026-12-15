@@ -1,6 +1,6 @@
 //! Headless draw and process RSS check for the two scale fixtures.
 use anyhow::{Context as _, Result, bail, ensure};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, HeadlessAppContext, IntoElement, Render, Window, div, px, size,
 };
 use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer, Position, SourceRange};
@@ -117,11 +117,11 @@ fn main() -> Result<()> {
 }
 
 fn run(component: &str, nightly: bool, renderer: bool) -> Result<()> {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_platform(text, Arc::new(gpui_kit::assets::Assets), move || {
+        HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui::assets::Assets), move || {
             if renderer {
-                gpui_kit::platform::current_headless_renderer()
+                guiraffe_gpui::platform::current_headless_renderer()
             } else {
                 Ok(None)
             }

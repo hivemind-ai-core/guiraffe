@@ -1,6 +1,6 @@
 use crate::Position;
 use crate::{surface::Shared, *};
-use gpui_kit::*;
+use guiraffe_gpui::*;
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, StyleContext};
 use std::{
     collections::{HashMap, VecDeque},
@@ -306,7 +306,7 @@ pub(crate) fn prepare(
     };
     let font_size = token_size.font_size() * scale;
     let family = cx
-        .global::<gpui_kit::component::Theme>()
+        .global::<guiraffe_gpui::component::Theme>()
         .mono_font_family
         .clone();
     let font = font(family.clone());
@@ -1253,7 +1253,7 @@ mod tests {
         MAX_SHAPE_CACHE_ENTRIES, MAX_SHAPE_CACHE_TEXT_BYTES, MAX_SHAPED_LINE_BYTES, RowMap,
         ShapeCache,
     };
-    use gpui_kit::{ShapedLine, SharedString};
+    use guiraffe_gpui::{ShapedLine, SharedString};
     use std::rc::Rc;
 
     #[test]

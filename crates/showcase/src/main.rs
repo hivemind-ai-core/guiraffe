@@ -1,14 +1,14 @@
 //! `cargo run -p guiraffe-showcase [-- <entry name>]`
-use gpui_kit::WindowOptions;
+use guiraffe_gpui::WindowOptions;
 
 fn main() {
     let start = std::env::args().nth(1);
-    gpui_kit::application()
+    guiraffe_gpui::application()
         .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(move |cx| {
             guiraffe_showcase::init(cx);
             let opts = WindowOptions {
-                titlebar: Some(gpui_kit::TitlebarOptions {
+                titlebar: Some(guiraffe_gpui::TitlebarOptions {
                     title: Some("GUIraffe showcase".into()),
                     ..Default::default()
                 }),

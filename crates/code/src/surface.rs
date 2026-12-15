@@ -1,7 +1,7 @@
 use crate::paint::ShapeCache;
 use crate::*;
 use crate::{Decorations, Position};
-use gpui_kit::*;
+use guiraffe_gpui::*;
 use guiraffe_core::{GuiraffeTheme, Scheme, Size, StyleContext};
 use guiraffe_markdown::{MarkdownState, MarkdownView};
 use std::{
@@ -725,7 +725,7 @@ impl CodeHandle {
     /// (used while dragging, so the pointer may leave the minimap).
     pub fn minimap_line_at(
         &self,
-        position: gpui_kit::Point<gpui_kit::Pixels>,
+        position: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
         clamp: bool,
     ) -> Option<usize> {
         let g = self.shared.geometry.borrow();
@@ -1361,7 +1361,7 @@ impl Render for OverlayLayer {
         self.shared.stats.set(stats);
         let shared = self.shared.clone();
         // The preceding text layer publishes this frame's geometry in prepaint.
-        gpui_kit::container_query(move |_, window, cx| Self::content(&shared, window, cx))
+        guiraffe_gpui::container_query(move |_, window, cx| Self::content(&shared, window, cx))
             .absolute()
             .top_0()
             .left_0()
@@ -1369,7 +1369,7 @@ impl Render for OverlayLayer {
 }
 
 impl OverlayLayer {
-    fn content(shared: &Rc<Shared>, window: &mut Window, cx: &mut App) -> gpui_kit::Div {
+    fn content(shared: &Rc<Shared>, window: &mut Window, cx: &mut App) -> guiraffe_gpui::Div {
         let s = GuiraffeTheme::global(cx).surfaces();
         let paint_shared = shared.clone();
         let g = shared.geometry.borrow();
@@ -1689,7 +1689,7 @@ impl OverlayLayer {
 }
 /// Read-only viewer embeddable anywhere, including a host's Markdown custom-fence factory.
 /// Construct the handle once, then rebuild this cheap element as needed.
-#[derive(gpui_kit::IntoElement)]
+#[derive(guiraffe_gpui::IntoElement)]
 pub struct CodeViewer {
     handle: CodeHandle,
     style: StyleRefinement,
@@ -1958,7 +1958,7 @@ mod review_tests {
         Anchor, Annotation, AnnotationKind, CodeDocument, CodeHandle, Fold, Position,
         PreparedAnalysis, SourceRange, Trace,
     };
-    use gpui_kit::TestAppContext;
+    use guiraffe_gpui::TestAppContext;
     use std::sync::Arc;
     fn annotation() -> Annotation {
         Annotation {
@@ -1969,12 +1969,12 @@ mod review_tests {
             color: guiraffe_core::ColorName::Blue,
         }
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn block_widgets_measure_their_content_once_and_mount_only_when_visible(
         cx: &mut TestAppContext,
     ) {
         use crate::{AnchorBias, DecorationInput, DecorationStyle, Decorations};
-        use gpui_kit::{
+        use guiraffe_gpui::{
             Context, IntoElement, Render, Styled, Window, div, px, test::TestWindowExt,
         };
         use std::{cell::RefCell, rc::Rc};
@@ -2044,7 +2044,7 @@ mod review_tests {
         assert_eq!(code.shared.block_layout.borrow().measured.len(), 2);
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn layered_review_opens_only_for_its_hover_target(cx: &mut TestAppContext) {
         use crate::{AnchorBias, DecorationInput, DecorationStyle, Decorations};
 
@@ -2083,7 +2083,7 @@ mod review_tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn layered_diagnostics_navigate_emit_hover_and_reject_other_revisions(cx: &mut TestAppContext) {
         use crate::{
             AnchorBias, DecorationAction, DecorationInput, DecorationStyle, Decorations, Severity,
@@ -2155,9 +2155,9 @@ mod review_tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn accessible_line_nodes_expose_a_bounded_near_end_viewport(cx: &mut TestAppContext) {
-        use gpui_kit::{
+        use guiraffe_gpui::{
             Context, IntoElement, Render, Role, Window,
             test::{TestQueryExt, TestWindowExt},
         };
@@ -2196,9 +2196,9 @@ mod review_tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn bubble_cache_evicts_cards_when_they_leave_the_viewport(cx: &mut TestAppContext) {
-        use gpui_kit::{Context, IntoElement, Render, Window, test::TestWindowExt};
+        use guiraffe_gpui::{Context, IntoElement, Render, Window, test::TestWindowExt};
 
         struct Fixture(CodeHandle);
         impl Render for Fixture {
@@ -2245,7 +2245,7 @@ mod review_tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn changing_provider_refreshes_an_existing_hover(cx: &mut TestAppContext) {
         let code = cx.update(|cx| {
             CodeHandle::new(
@@ -2289,7 +2289,7 @@ mod review_tests {
             "second"
         );
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn pending_source_keeps_latest_annotations_folds_and_traces(cx: &mut TestAppContext) {
         let code = cx.update(|cx| {
             CodeHandle::new(1, Arc::new(CodeDocument::new(Arc::<str>::from("old"))), cx)
@@ -2358,7 +2358,7 @@ mod review_tests {
         assert_eq!(layer.options().z_index, -2);
         assert!(layer.options().merge_identical);
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn pending_prepared_analysis_is_tied_to_its_source(cx: &mut TestAppContext) {
         let code = cx.update(|cx| {
             CodeHandle::new(1, Arc::new(CodeDocument::new(Arc::<str>::from("old"))), cx)

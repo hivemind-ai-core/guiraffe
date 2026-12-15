@@ -2,11 +2,11 @@ use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_core::live::{LivePublisher, LiveRing};
 
 /// A headless app, for live sources (they register with the app's publisher).
-fn live_app() -> gpui_kit::HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    gpui_kit::HeadlessAppContext::with_platform(
+fn live_app() -> guiraffe_gpui::HeadlessAppContext {
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     )
 }
@@ -256,7 +256,7 @@ fn warmed_flow_queries_reuse_storage() -> anyhow::Result<()> {
 
 #[test]
 fn flow_default_short_label_uses_only_the_element_allocation() -> anyhow::Result<()> {
-    use gpui_kit::{AppContext, EmptyView, TestAppContext, TestDispatcher, WindowOptions};
+    use guiraffe_gpui::{AppContext, EmptyView, TestAppContext, TestDispatcher, WindowOptions};
     use guiraffe_flow::{
         DefaultNodeRenderer, NodeRenderer,
         core::{Node, Point},
@@ -265,7 +265,7 @@ fn flow_default_short_label_uses_only_the_element_allocation() -> anyhow::Result
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_default_label"));
     let (window, _) = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| EmptyView))
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| EmptyView))
     })?;
     let node = Node::new(1, "Flow node", Point::default());
     let (_, counts) = window.update(&mut cx, |_, window, cx| {
@@ -557,13 +557,13 @@ fn ui_macro_matches_builder_allocations_for_a_thousand_nodes() -> anyhow::Result
 // Charts
 
 #[inline(never)]
-fn draw_cached_chart(window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
+fn draw_cached_chart(window: &mut guiraffe_gpui::Window, cx: &mut guiraffe_gpui::App) {
     window.draw(cx).clear(cx);
 }
 
-#[gpui_kit::test]
-fn warmed_chart_replays_cached_ink(cx: &mut gpui_kit::TestAppContext) {
-    use gpui_kit::{Context, Entity, IntoElement, Render, StyleRefinement, Styled, Window, px};
+#[guiraffe_gpui::test]
+fn warmed_chart_replays_cached_ink(cx: &mut guiraffe_gpui::TestAppContext) {
+    use guiraffe_gpui::{Context, Entity, IntoElement, Render, StyleRefinement, Styled, Window, px};
     use guiraffe_charts::{Channels, ChartOptions, ChartSpec, ChartView, Layer, Mark};
 
     struct CachedChart(Entity<ChartView>);
@@ -576,8 +576,8 @@ fn warmed_chart_replays_cached_ink(cx: &mut gpui_kit::TestAppContext) {
     }
 
     cx.update(|cx| {
-        gpui_kit::base::init(cx);
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::base::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let (root, window) = cx.add_window_view(|_, cx| {
@@ -620,7 +620,7 @@ fn warmed_chart_replays_cached_ink(cx: &mut gpui_kit::TestAppContext) {
 
 #[test]
 fn mermaid_warm_repaint_allocation_traffic_is_independent_of_node_count() -> anyhow::Result<()> {
-    use gpui_kit::{
+    use guiraffe_gpui::{
         AppContext, Context, Entity, HeadlessAppContext, IntoElement, Render, Window, px, size,
     };
     use guiraffe_bench::allocator::Counts;
@@ -642,9 +642,9 @@ fn mermaid_warm_repaint_allocation_traffic_is_independent_of_node_count() -> any
         for i in (0..nodes).step_by(2) {
             writeln!(source, "  n{i} --> n{}", i + 1)?;
         }
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut app =
-            HeadlessAppContext::with_platform(text, Arc::new(gpui_kit::assets::Assets), || {
+            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui::assets::Assets), || {
                 Ok(None)
             });
         app.update(guiraffe_core::init);
@@ -746,9 +746,9 @@ fn layered_code_viewport_queries_allocate_nothing_at_both_scales() -> anyhow::Re
     Ok(())
 }
 
-#[gpui_kit::test]
-fn cached_annotated_code_viewer_reuses_its_render(cx: &mut gpui_kit::TestAppContext) {
-    use gpui_kit::{
+#[guiraffe_gpui::test]
+fn cached_annotated_code_viewer_reuses_its_render(cx: &mut guiraffe_gpui::TestAppContext) {
+    use guiraffe_gpui::{
         App, AppContext, Context, Entity, IntoElement, Render, StyleRefinement, Styled, Window, px,
     };
     use guiraffe_code::{
@@ -827,11 +827,11 @@ fn cached_annotated_code_viewer_reuses_its_render(cx: &mut gpui_kit::TestAppCont
     assert_eq!(plain, annotated);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn unchanged_list_draw_allocations_are_independent_of_list_length(
-    cx: &mut gpui_kit::TestAppContext,
+    cx: &mut guiraffe_gpui::TestAppContext,
 ) {
-    use gpui_kit::{
+    use guiraffe_gpui::{
         Context, IntoElement, ListAlignment, ListState, Render, Styled, Window, div, list, px,
     };
     use std::{cell::Cell, rc::Rc};
@@ -965,10 +965,10 @@ fn disabled_undo_history_allocates_nothing_on_the_push_path() -> anyhow::Result<
 #[test]
 fn store_writes_outside_a_batch_allocate_nothing_extra() -> anyhow::Result<()> {
     use guiraffe_state::Store;
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     );
     app.update(|cx| -> anyhow::Result<()> {
@@ -988,7 +988,7 @@ fn store_writes_outside_a_batch_allocate_nothing_extra() -> anyhow::Result<()> {
 /// Any global, so the app's global map is non-empty like a real app's.
 #[derive(Default)]
 struct Marker;
-impl gpui_kit::Global for Marker {}
+impl guiraffe_gpui::Global for Marker {}
 
 #[test]
 fn control_host_setters_allocate_nothing() -> anyhow::Result<()> {
@@ -1005,54 +1005,54 @@ impl guiraffe_timeline::ClipPainter for Notes {
     fn paint(
         &self,
         clip: &guiraffe_timeline::ClipPaint<'_>,
-        window: &mut gpui_kit::Window,
-        _: &mut gpui_kit::App,
+        window: &mut guiraffe_gpui::Window,
+        _: &mut guiraffe_gpui::App,
     ) {
         let b = clip.bounds;
         for k in 0..16 {
-            window.paint_quad(gpui_kit::fill(
-                gpui_kit::Bounds::new(
+            window.paint_quad(guiraffe_gpui::fill(
+                guiraffe_gpui::Bounds::new(
                     b.origin
-                        + gpui_kit::point(
-                            gpui_kit::px(k as f32 * 3.),
-                            gpui_kit::px((k % 12) as f32),
+                        + guiraffe_gpui::point(
+                            guiraffe_gpui::px(k as f32 * 3.),
+                            guiraffe_gpui::px((k % 12) as f32),
                         ),
-                    gpui_kit::size(gpui_kit::px(2.), gpui_kit::px(1.)),
+                    guiraffe_gpui::size(guiraffe_gpui::px(2.), guiraffe_gpui::px(1.)),
                 ),
-                gpui_kit::rgb(0x33_66_cc),
+                guiraffe_gpui::rgb(0x33_66_cc),
             ));
         }
     }
 }
 
-struct TracksRoot(gpui_kit::Entity<guiraffe_timeline::TracksView>);
-impl gpui_kit::Render for TracksRoot {
+struct TracksRoot(guiraffe_gpui::Entity<guiraffe_timeline::TracksView>);
+impl guiraffe_gpui::Render for TracksRoot {
     fn render(
         &mut self,
-        _: &mut gpui_kit::Window,
-        _: &mut gpui_kit::Context<Self>,
-    ) -> impl gpui_kit::IntoElement {
-        use gpui_kit::{ParentElement, Styled};
-        gpui_kit::div().size_full().child(self.0.clone())
+        _: &mut guiraffe_gpui::Window,
+        _: &mut guiraffe_gpui::Context<Self>,
+    ) -> impl guiraffe_gpui::IntoElement {
+        use guiraffe_gpui::{ParentElement, Styled};
+        guiraffe_gpui::div().size_full().child(self.0.clone())
     }
 }
 
 /// Allocations of one repaint of a 64 x 200 TracksView after a notify.
 fn tracks_repaint(painter: bool, mixed: bool) -> anyhow::Result<guiraffe_bench::allocator::Counts> {
-    use gpui_kit::AppContext;
+    use guiraffe_gpui::AppContext;
     use guiraffe_timeline::{
         Track, TracksView,
         tracks_model::{ClipRef, SetSelection, TrackRow, TracksModel, tracks_store},
     };
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     );
     let mut handle = None;
     let window = app.open_window(
-        gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(800.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(1200.), guiraffe_gpui::px(800.)),
         |_, cx| {
             guiraffe_timeline::init(cx);
             let rows = (0..64)
@@ -1079,7 +1079,7 @@ fn tracks_repaint(painter: bool, mixed: bool) -> anyhow::Result<guiraffe_bench::
         },
     )?;
     let view = handle.ok_or_else(|| anyhow::anyhow!("no view"))?;
-    let frame = |app: &mut gpui_kit::HeadlessAppContext| {
+    let frame = |app: &mut guiraffe_gpui::HeadlessAppContext| {
         app.update_window(window.into(), |_, w, cx| {
             view.update(cx, |_, cx| cx.notify());
             w.draw(cx).clear(cx)
@@ -1119,20 +1119,20 @@ fn tracks_transfer_frame() -> anyhow::Result<(
     i64,
     guiraffe_bench::allocator::Counts,
 )> {
-    use gpui_kit::AppContext;
+    use guiraffe_gpui::AppContext;
     use guiraffe_timeline::{
         Track, TracksView,
         tracks_model::{ClipRef, SetSelectionMany, TrackRow, TracksModel, tracks_store},
     };
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     );
     let mut handle = None;
     let window = app.open_window(
-        gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(800.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(1200.), guiraffe_gpui::px(800.)),
         |_, cx| {
             guiraffe_timeline::init(cx);
             // 20 rows of 15 clips at 0, 2, 4, ... s: the selection is all 300.
@@ -1169,7 +1169,7 @@ fn tracks_transfer_frame() -> anyhow::Result<(
         },
     )?;
     let view = handle.ok_or_else(|| anyhow::anyhow!("no view"))?;
-    let frame = |app: &mut gpui_kit::HeadlessAppContext| {
+    let frame = |app: &mut guiraffe_gpui::HeadlessAppContext| {
         app.update_window(window.into(), |_, w, cx| {
             view.update(cx, |_, cx| cx.notify());
             w.draw(cx).clear(cx)
@@ -1184,7 +1184,7 @@ fn tracks_transfer_frame() -> anyhow::Result<(
     // Grab the first clip of row 0 and carry the selection along its row, so every clip
     // stays in range: 0.5 s later on even moves, 0.25 s on odd ones.
     let x = |v: &TracksView, t: f64| v.axis().x(t);
-    let step = |app: &mut gpui_kit::HeadlessAppContext, k: u32| {
+    let step = |app: &mut guiraffe_gpui::HeadlessAppContext, k: u32| {
         app.update_window(window.into(), |_, _, cx| {
             view.update(cx, |v, cx| {
                 let t = 0.5 + [0.5, 0.25][k as usize % 2];
@@ -1245,34 +1245,34 @@ fn a_300_clip_transfer_preview_with_300_snap_targets_allocates_nothing_extra() -
 
 // DopeSheet 0.3.1: value and toggle segments
 
-struct DopeRoot(gpui_kit::Entity<guiraffe_timeline::DopeSheet>);
-impl gpui_kit::Render for DopeRoot {
+struct DopeRoot(guiraffe_gpui::Entity<guiraffe_timeline::DopeSheet>);
+impl guiraffe_gpui::Render for DopeRoot {
     fn render(
         &mut self,
-        _: &mut gpui_kit::Window,
-        _: &mut gpui_kit::Context<Self>,
-    ) -> impl gpui_kit::IntoElement {
-        use gpui_kit::{ParentElement, Styled};
-        gpui_kit::div().size_full().child(self.0.clone())
+        _: &mut guiraffe_gpui::Window,
+        _: &mut guiraffe_gpui::Context<Self>,
+    ) -> impl guiraffe_gpui::IntoElement {
+        use guiraffe_gpui::{ParentElement, Styled};
+        guiraffe_gpui::div().size_full().child(self.0.clone())
     }
 }
 
 /// Allocations of one repaint of 40 value and 40 toggle channels (200 keys each).
 fn dope_repaint(segments: bool) -> anyhow::Result<guiraffe_bench::allocator::Counts> {
-    use gpui_kit::AppContext;
+    use guiraffe_gpui::AppContext;
     use guiraffe_timeline::{
         Interp,
         dope_store::{DopeChannel, DopeDoc, DopeKey, KeyId, ValueBounds, dope_store},
     };
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     );
     let mut handle = None;
     let window = app.open_window(
-        gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(800.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(1200.), guiraffe_gpui::px(800.)),
         |_, cx| {
             guiraffe_timeline::init(cx);
             let interps = [
@@ -1317,7 +1317,7 @@ fn dope_repaint(segments: bool) -> anyhow::Result<guiraffe_bench::allocator::Cou
         },
     )?;
     let view = handle.ok_or_else(|| anyhow::anyhow!("no view"))?;
-    let frame = |app: &mut gpui_kit::HeadlessAppContext| {
+    let frame = |app: &mut guiraffe_gpui::HeadlessAppContext| {
         app.update_window(window.into(), |_, w, cx| {
             view.update(cx, |_, cx| cx.notify());
             w.draw(cx).clear(cx)
@@ -1347,18 +1347,18 @@ fn dope_segments_add_no_frame_allocations() -> anyhow::Result<()> {
 // Meter (0.3.1 #4): fed every frame, only the bars repaint
 
 struct MeterWall {
-    children: Vec<gpui_kit::AnyView>,
+    children: Vec<guiraffe_gpui::AnyView>,
     renders: std::rc::Rc<std::cell::Cell<usize>>,
 }
-impl gpui_kit::Render for MeterWall {
+impl guiraffe_gpui::Render for MeterWall {
     fn render(
         &mut self,
-        _: &mut gpui_kit::Window,
-        _: &mut gpui_kit::Context<Self>,
-    ) -> impl gpui_kit::IntoElement {
-        use gpui_kit::{ParentElement, Styled};
+        _: &mut guiraffe_gpui::Window,
+        _: &mut guiraffe_gpui::Context<Self>,
+    ) -> impl guiraffe_gpui::IntoElement {
+        use guiraffe_gpui::{ParentElement, Styled};
         self.renders.set(self.renders.get() + 1);
-        gpui_kit::div()
+        guiraffe_gpui::div()
             .flex()
             .flex_wrap()
             .children(self.children.iter().cloned())
@@ -1385,22 +1385,22 @@ fn meter_frames_with(
     bank: bool,
     scale: bool,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
-    use gpui_kit::AppContext;
+    use guiraffe_gpui::AppContext;
     use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions};
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     );
     let renders = std::rc::Rc::new(std::cell::Cell::new(0));
     let mut feeds = Vec::new();
     let counter = renders.clone();
     let window = app.open_window(
-        gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(900.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(1600.), guiraffe_gpui::px(900.)),
         |_, cx| {
             guiraffe_components::init(cx);
-            let children: Vec<gpui_kit::AnyView> = if bank {
+            let children: Vec<guiraffe_gpui::AnyView> = if bank {
                 let view = MeterBank::new(n, MeterOptions::stereo(), cx);
                 if scale {
                     view.update(cx, |b, cx| {
@@ -1431,7 +1431,7 @@ fn meter_frames_with(
         },
     )?;
     let mut tick = 0u32;
-    let mut frame = |app: &mut gpui_kit::HeadlessAppContext, feed: bool| {
+    let mut frame = |app: &mut guiraffe_gpui::HeadlessAppContext, feed: bool| {
         tick += 1;
         app.update_window(window.into(), |_, w, cx| {
             if feed {
@@ -1556,15 +1556,15 @@ struct CellHost {
     indices: std::ops::Range<usize>,
     renders: std::rc::Rc<std::cell::Cell<usize>>,
 }
-impl gpui_kit::Render for CellHost {
+impl guiraffe_gpui::Render for CellHost {
     fn render(
         &mut self,
-        _: &mut gpui_kit::Window,
-        _: &mut gpui_kit::Context<Self>,
-    ) -> impl gpui_kit::IntoElement {
-        use gpui_kit::{IntoElement, ParentElement, Styled, px};
+        _: &mut guiraffe_gpui::Window,
+        _: &mut guiraffe_gpui::Context<Self>,
+    ) -> impl guiraffe_gpui::IntoElement {
+        use guiraffe_gpui::{IntoElement, ParentElement, Styled, px};
         self.renders.set(self.renders.get() + 1);
-        gpui_kit::div()
+        guiraffe_gpui::div()
             .flex()
             .gap(px(4.))
             .p(px(4.))
@@ -1573,7 +1573,7 @@ impl gpui_kit::Render for CellHost {
                     Some(cells) => cells
                         .cell(i as guiraffe_components::MeterKey)
                         .into_any_element(),
-                    None => gpui_kit::div().w(px(8.)).h(px(60.)).into_any_element(),
+                    None => guiraffe_gpui::div().w(px(8.)).h(px(60.)).into_any_element(),
                 }
             }))
     }
@@ -1587,19 +1587,19 @@ fn placed_meter_frames(
     hosts: usize,
     placed: bool,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
-    use gpui_kit::AppContext;
+    use guiraffe_gpui::AppContext;
     use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions};
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     );
     let renders = std::rc::Rc::new(std::cell::Cell::new(0));
     let mut feeds = Vec::new();
     let counter = renders.clone();
     let window = app.open_window(
-        gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(900.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(1600.), guiraffe_gpui::px(900.)),
         |_, cx| {
             guiraffe_components::init(cx);
             let options = MeterOptions {
@@ -1611,7 +1611,7 @@ fn placed_meter_frames(
             feeds = MeterBank::level_cells(&bank, cx);
             let cells = placed.then(|| MeterBank::cells(&bank, cx));
             let per = n / hosts;
-            let mut children: Vec<gpui_kit::AnyView> = (0..hosts)
+            let mut children: Vec<guiraffe_gpui::AnyView> = (0..hosts)
                 .map(|h| {
                     let (cells, renders) = (cells.clone(), counter.clone());
                     cx.new(|_| CellHost {
@@ -1630,7 +1630,7 @@ fn placed_meter_frames(
         },
     )?;
     let mut tick = 0u32;
-    let mut frame = |app: &mut gpui_kit::HeadlessAppContext, feed: bool| {
+    let mut frame = |app: &mut guiraffe_gpui::HeadlessAppContext, feed: bool| {
         tick += 1;
         app.update_window(window.into(), |_, w, cx| {
             if feed {
@@ -1691,39 +1691,39 @@ fn meter_bank_cells_in_many_hosts_cost_one_view_and_never_render_the_hosts() -> 
 
 // Tabs (0.3.1 #10): an unchanged repaint allocates nothing
 
-struct TabsRoot(gpui_kit::Entity<guiraffe_components::SegmentedControl>);
-impl gpui_kit::Render for TabsRoot {
+struct TabsRoot(guiraffe_gpui::Entity<guiraffe_components::SegmentedControl>);
+impl guiraffe_gpui::Render for TabsRoot {
     fn render(
         &mut self,
-        _: &mut gpui_kit::Window,
-        _: &mut gpui_kit::Context<Self>,
-    ) -> impl gpui_kit::IntoElement {
-        use gpui_kit::{ParentElement, Styled};
-        gpui_kit::div().size_full().child(self.0.clone())
+        _: &mut guiraffe_gpui::Window,
+        _: &mut guiraffe_gpui::Context<Self>,
+    ) -> impl guiraffe_gpui::IntoElement {
+        use guiraffe_gpui::{ParentElement, Styled};
+        guiraffe_gpui::div().size_full().child(self.0.clone())
     }
 }
 
 #[test]
 fn tabs_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
-    use gpui_kit::AppContext;
+    use guiraffe_gpui::AppContext;
     use guiraffe_components::{
         SegmentedControl, SegmentedDoc, SegmentedItem, SegmentedStyle, segmented_store,
     };
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     );
     let window = app.open_window(
-        gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(200.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(1200.), guiraffe_gpui::px(200.)),
         |_, cx| {
             guiraffe_components::init(cx);
             let tabs: Vec<SegmentedItem> = (0..12u64)
                 .map(|i| {
                     let t = SegmentedItem::keyed(i, format!("Tab {i}")).badge("3");
                     if i % 2 == 0 {
-                        t.closable().icon(gpui_kit::assets::IconName::File)
+                        t.closable().icon(guiraffe_gpui::assets::IconName::File)
                     } else {
                         t
                     }
@@ -1734,7 +1734,7 @@ fn tabs_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
             cx.new(|_| TabsRoot(view))
         },
     )?;
-    let frame = |app: &mut gpui_kit::HeadlessAppContext| {
+    let frame = |app: &mut guiraffe_gpui::HeadlessAppContext| {
         app.update_window(window.into(), |_, w, cx| w.draw(cx).clear(cx))
     };
     for _ in 0..6 {
@@ -1754,30 +1754,30 @@ fn tabs_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
 // Menu section labels (0.3.1 #149): an unchanged repaint of a menu with sections allocates
 // nothing
 
-struct MenuRoot(gpui_kit::Entity<gpui_kit::component::menu::PopupMenu>);
-impl gpui_kit::Render for MenuRoot {
+struct MenuRoot(guiraffe_gpui::Entity<guiraffe_gpui::component::menu::PopupMenu>);
+impl guiraffe_gpui::Render for MenuRoot {
     fn render(
         &mut self,
-        _: &mut gpui_kit::Window,
-        _: &mut gpui_kit::Context<Self>,
-    ) -> impl gpui_kit::IntoElement {
-        use gpui_kit::{ParentElement, Styled};
-        gpui_kit::div().size_full().child(self.0.clone())
+        _: &mut guiraffe_gpui::Window,
+        _: &mut guiraffe_gpui::Context<Self>,
+    ) -> impl guiraffe_gpui::IntoElement {
+        use guiraffe_gpui::{ParentElement, Styled};
+        guiraffe_gpui::div().size_full().child(self.0.clone())
     }
 }
 
 #[test]
 fn menu_sections_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
-    use gpui_kit::AppContext;
-    use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+    use guiraffe_gpui::AppContext;
+    use guiraffe_gpui::component::menu::{PopupMenu, PopupMenuItem};
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     );
     let window = app.open_window(
-        gpui_kit::size(gpui_kit::px(400.), gpui_kit::px(600.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(400.), guiraffe_gpui::px(600.)),
         |window, cx| {
             guiraffe_components::init(cx);
             let menu = PopupMenu::build(window, cx, |mut menu, _, _| {
@@ -1792,7 +1792,7 @@ fn menu_sections_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
             cx.new(|_| MenuRoot(menu))
         },
     )?;
-    let frame = |app: &mut gpui_kit::HeadlessAppContext| {
+    let frame = |app: &mut guiraffe_gpui::HeadlessAppContext| {
         app.update_window(window.into(), |_, w, cx| w.draw(cx).clear(cx))
     };
     for _ in 0..6 {
@@ -1812,15 +1812,15 @@ fn menu_sections_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
 // Flow cable styles (0.3.1 #150): an unchanged repaint of dashed or dotted edges allocates
 // no more than the same graph with solid edges
 
-struct FlowRoot(gpui_kit::Entity<guiraffe_flow::FlowState>);
-impl gpui_kit::Render for FlowRoot {
+struct FlowRoot(guiraffe_gpui::Entity<guiraffe_flow::FlowState>);
+impl guiraffe_gpui::Render for FlowRoot {
     fn render(
         &mut self,
-        _: &mut gpui_kit::Window,
-        _: &mut gpui_kit::Context<Self>,
-    ) -> impl gpui_kit::IntoElement {
-        use gpui_kit::{ParentElement, Styled};
-        gpui_kit::div()
+        _: &mut guiraffe_gpui::Window,
+        _: &mut guiraffe_gpui::Context<Self>,
+    ) -> impl guiraffe_gpui::IntoElement {
+        use guiraffe_gpui::{ParentElement, Styled};
+        guiraffe_gpui::div()
             .size_full()
             .child(guiraffe_flow::FlowCanvas::new(&self.0))
     }
@@ -1829,12 +1829,12 @@ impl gpui_kit::Render for FlowRoot {
 fn flow_repaint_counts(
     style: guiraffe_flow::core::StrokeStyle,
 ) -> anyhow::Result<guiraffe_bench::allocator::Counts> {
-    use gpui_kit::AppContext;
+    use guiraffe_gpui::AppContext;
     use guiraffe_flow::core::{Edge, Graph, Node, Point};
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     );
     let nodes = (0..40u64).map(|i| {
@@ -1848,7 +1848,7 @@ fn flow_repaint_counts(
     let mut graph = Graph::from_parts(nodes, edges).map_err(|e| anyhow::anyhow!("{e:?}"))?;
     graph.edge_stroke = style;
     let window = app.open_window(
-        gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(700.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(1200.), guiraffe_gpui::px(700.)),
         move |_, cx| {
             guiraffe_core::init(cx);
             let state = cx.new(|cx| {
@@ -1862,7 +1862,7 @@ fn flow_repaint_counts(
             cx.new(|_| FlowRoot(state))
         },
     )?;
-    let frame = |app: &mut gpui_kit::HeadlessAppContext| {
+    let frame = |app: &mut guiraffe_gpui::HeadlessAppContext| {
         app.update_window(window.into(), |_, w, cx| w.draw(cx).clear(cx))
     };
     for _ in 0..6 {
@@ -1929,20 +1929,20 @@ fn scope_and_spectrum_reductions_allocate_nothing_per_frame() -> anyhow::Result<
 }
 
 struct SignalWall {
-    child: gpui_kit::AnyView,
+    child: guiraffe_gpui::AnyView,
     renders: std::rc::Rc<std::cell::Cell<usize>>,
 }
-impl gpui_kit::Render for SignalWall {
+impl guiraffe_gpui::Render for SignalWall {
     fn render(
         &mut self,
-        _: &mut gpui_kit::Window,
-        _: &mut gpui_kit::Context<Self>,
-    ) -> impl gpui_kit::IntoElement {
-        use gpui_kit::{ParentElement, Styled};
+        _: &mut guiraffe_gpui::Window,
+        _: &mut guiraffe_gpui::Context<Self>,
+    ) -> impl guiraffe_gpui::IntoElement {
+        use guiraffe_gpui::{ParentElement, Styled};
         self.renders.set(self.renders.get() + 1);
-        gpui_kit::div()
-            .w(gpui_kit::px(600.))
-            .h(gpui_kit::px(160.))
+        guiraffe_gpui::div()
+            .w(guiraffe_gpui::px(600.))
+            .h(guiraffe_gpui::px(160.))
             .child(self.child.clone())
     }
 }
@@ -1965,13 +1965,13 @@ const METER_BEFORE_234: u64 = 53;
 fn signal_frames(
     signal: Signal,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
-    use gpui_kit::AppContext;
+    use guiraffe_gpui::AppContext;
     use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions};
     use guiraffe_timeline::{Scope, ScopeOptions, Spectrum, SpectrumOptions};
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    let mut app = gpui_kit::HeadlessAppContext::with_platform(
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
-        std::sync::Arc::new(gpui_kit::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
         || Ok(None),
     );
     let renders = std::rc::Rc::new(std::cell::Cell::new(0));
@@ -1979,11 +1979,11 @@ fn signal_frames(
     let mut buffer: Option<LiveRing<f32>> = None;
     let mut meter = None;
     let window = app.open_window(
-        gpui_kit::size(gpui_kit::px(800.), gpui_kit::px(400.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(800.), guiraffe_gpui::px(400.)),
         |_, cx| {
             guiraffe_timeline::init(cx);
             guiraffe_components::init(cx);
-            let child: gpui_kit::AnyView = match signal {
+            let child: guiraffe_gpui::AnyView = match signal {
                 Signal::Scope(window) => {
                     let b = LiveRing::new(window * 2, cx);
                     let view = Scope::new(
@@ -2018,7 +2018,7 @@ fn signal_frames(
         _ => Vec::new(),
     };
     let mut tick = 0u32;
-    let mut frame = |app: &mut gpui_kit::HeadlessAppContext, feed: bool| {
+    let mut frame = |app: &mut guiraffe_gpui::HeadlessAppContext, feed: bool| {
         tick += 1;
         app.update_window(window.into(), |_, w, cx| {
             if feed {

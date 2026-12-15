@@ -2,7 +2,7 @@
 //!
 //! ```
 //! use guiraffe_timeline::{EventModel, EventTimeline, EventTimelineState};
-//! use gpui_kit::{App, AppContext, IntoElement};
+//! use guiraffe_gpui::{App, AppContext, IntoElement};
 //!
 //! fn timeline(cx: &mut App) -> Result<impl IntoElement, guiraffe_timeline::EventModelError> {
 //!     let model = EventModel::new(vec![], vec![], vec![])?;
@@ -13,7 +13,7 @@
 
 use std::{collections::HashSet, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
     KeyBinding, ParentElement, PathBuilder, Pixels, Point, Render, RenderOnce, Role, ScrollEvent,
     SharedString, StyleRefinement, Styled, TestSupportExt, Window, canvas, div, point, prelude::*,
@@ -56,7 +56,7 @@ pub enum EventTimelineEvent {
     Activated(u64),
 }
 
-gpui_kit::actions!(
+guiraffe_gpui::actions!(
     event_timeline,
     [Left, Right, Up, Down, First, Last, Activate]
 );
@@ -397,7 +397,7 @@ fn stroke(
     window: &mut Window,
     points: impl IntoIterator<Item = Point<Pixels>>,
     width: Pixels,
-    color: gpui_kit::Hsla,
+    color: guiraffe_gpui::Hsla,
 ) {
     let mut points = points.into_iter();
     let Some(first) = points.next() else { return };
@@ -417,9 +417,9 @@ fn paint_caption(
     bounds: Bounds<Pixels>,
     text: SharedString,
     font_size: Pixels,
-    style: &gpui_kit::TextStyle,
+    style: &guiraffe_gpui::TextStyle,
 ) {
-    use gpui_kit::{TextAlign, TruncateFrom};
+    use guiraffe_gpui::{TextAlign, TruncateFrom};
 
     let text = if text.contains(['\n', '\r']) {
         text.replace(['\n', '\r'], " ").into()
@@ -444,10 +444,10 @@ fn paint_caption(
 
 #[derive(Clone, Copy)]
 struct TrackColors {
-    dot: gpui_kit::Hsla,
-    rail: gpui_kit::Hsla,
-    badge_background: gpui_kit::Hsla,
-    badge_text: gpui_kit::Hsla,
+    dot: guiraffe_gpui::Hsla,
+    rail: guiraffe_gpui::Hsla,
+    badge_background: guiraffe_gpui::Hsla,
+    badge_text: guiraffe_gpui::Hsla,
     press: PressColors,
 }
 
@@ -582,7 +582,7 @@ impl Render for EventTimelineState {
                         .child(
                             div()
                                 .truncate()
-                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD)
                                 .child(lane.label.clone()),
                         ),
                 )
@@ -646,9 +646,9 @@ impl Render for EventTimelineState {
                         let _ = listener.update(cx, |this, cx| this.select(placement, cx));
                     });
                 let weight = if chosen {
-                    gpui_kit::FontWeight::BOLD
+                    guiraffe_gpui::FontWeight::BOLD
                 } else {
-                    gpui_kit::FontWeight::SEMIBOLD
+                    guiraffe_gpui::FontWeight::SEMIBOLD
                 };
                 let width = px(w as f32) - left - px(spacing * 1.15);
                 if self.content.is_none() && item.tags.is_empty() {
@@ -680,7 +680,7 @@ impl Render for EventTimelineState {
                                             &style,
                                         );
                                         if let Some(detail) = &detail {
-                                            style.font_weight = gpui_kit::FontWeight::NORMAL;
+                                            style.font_weight = guiraffe_gpui::FontWeight::NORMAL;
                                             style.color = dimmed;
                                             let origin = bounds.origin
                                                 + point(px(0.0), line_height + px(spacing / 5.0));
@@ -937,7 +937,7 @@ impl Render for EventTimelineState {
                                     }
                                 });
                                 let dot = px(spacing * 0.55);
-                                let dot_size = gpui_kit::size(dot, dot);
+                                let dot_size = guiraffe_gpui::size(dot, dot);
                                 let half = dot / 2.0;
                                 for track in paint_lanes.clone() {
                                     let (Some(lane), Some(track_data)) = (
@@ -966,7 +966,7 @@ impl Render for EventTimelineState {
                                             size: dot_size,
                                         };
                                         window.paint_quad(
-                                            gpui_kit::fill(bounds, color).corner_radii(half),
+                                            guiraffe_gpui::fill(bounds, color).corner_radii(half),
                                         );
                                     }
                                 }
@@ -1002,7 +1002,7 @@ impl Render for EventTimelineState {
             );
         *root.style() = {
             let mut style = root.style().clone();
-            use gpui_kit::Refineable;
+            use guiraffe_gpui::Refineable;
             style.refine(&self.style);
             style
         };

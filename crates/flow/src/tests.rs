@@ -1,9 +1,9 @@
 use crate::{FlowError, FlowViewport as Flow, Graph, Node, NodeRenderer, Viewport, WorldPoint};
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyWindowHandle, App, AppContext, Entity, IntoElement, ParentElement, ScrollDelta,
     Window, WindowOptions, div, point, px,
 };
-use gpui_kit::{TestAppContext, test::TestWindowExt};
+use guiraffe_gpui::{TestAppContext, test::TestWindowExt};
 use std::{cell::Cell, rc::Rc};
 fn fixture() -> Graph {
     Graph::from_parts(
@@ -15,11 +15,11 @@ fn fixture() -> Graph {
     )
     .expect("fixture")
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn canvas_mounts_and_controls_change_viewport(cx: &mut TestAppContext) {
     let (window, view) = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -47,7 +47,7 @@ fn canvas_mounts_and_controls_change_viewport(cx: &mut TestAppContext) {
 pub(super) fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Flow>) {
     let result = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -68,7 +68,7 @@ pub(super) fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Flow>) {
         .expect("frame");
     result
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn real_pointer_drag_snaps_and_keyboard_undo_redo(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     w.update(cx, |_, w, cx| {
@@ -94,7 +94,7 @@ fn real_pointer_drag_snaps_and_keyboard_undo_redo(cx: &mut TestAppContext) {
         WorldPoint::new(140., 160.)
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn real_handle_drag_creates_edge_and_duplicate_emits_error(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     for _ in 0..2 {
@@ -109,7 +109,7 @@ fn real_handle_drag_creates_edge_and_duplicate_emits_error(cx: &mut TestAppConte
         Some(FlowError::DuplicateConnection)
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_selection_delete_and_controls_restore_document(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     w.update(cx, |_, w, cx| {
@@ -123,7 +123,7 @@ fn keyboard_selection_delete_and_controls_restore_document(cx: &mut TestAppConte
         .expect("undo");
     assert_eq!(v.read_with(cx, |v, _| v.graph().nodes.len()), 2);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn wheel_pans_and_keyboard_zoom_preserves_center(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     w.update(cx, |_, w, cx| {
@@ -140,7 +140,7 @@ fn wheel_pans_and_keyboard_zoom_preserves_center(cx: &mut TestAppContext) {
     let after = v.read_with(cx, |v, _| v.viewport().world(v.size() * 0.5));
     assert!(before.distance(after) < 0.001);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn culling_unmounts_distant_nodes_and_custom_renderer_is_called(cx: &mut TestAppContext) {
     struct Renderer(Rc<Cell<usize>>);
     impl NodeRenderer for Renderer {
@@ -153,7 +153,7 @@ fn culling_unmounts_distant_nodes_and_custom_renderer_is_called(cx: &mut TestApp
     let observed = count.clone();
     let (w, v) = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -189,9 +189,9 @@ fn culling_unmounts_distant_nodes_and_custom_renderer_is_called(cx: &mut TestApp
     })
     .expect("cull");
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_pinch_preserves_world_point_under_pointer(cx: &mut TestAppContext) {
-    use gpui_kit::{InputEvent, PinchEvent};
+    use guiraffe_gpui::{InputEvent, PinchEvent};
     let (w, v) = open(cx);
     let at = WorldPoint::new(330., 270.);
     let before = v.read_with(cx, |v, _| v.viewport().world(at));
@@ -215,7 +215,7 @@ fn native_pinch_preserves_world_point_under_pointer(cx: &mut TestAppContext) {
     );
     assert!(v.read_with(cx, |v, _| v.viewport().zoom) > 1.);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pan_updates_observed_node_bounds(cx: &mut TestAppContext) {
     struct Renderer(Rc<Cell<usize>>);
     impl NodeRenderer for Renderer {
@@ -228,7 +228,7 @@ fn pan_updates_observed_node_bounds(cx: &mut TestAppContext) {
     let observed = count.clone();
     let (w, v) = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -268,7 +268,7 @@ fn pan_updates_observed_node_bounds(cx: &mut TestAppContext) {
     assert_eq!(after, before + point(px(10.), px(20.)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review_1_render_tolerates_deleted_drag_nodes(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     v.update(cx, |v, cx| {
@@ -280,9 +280,9 @@ fn review_1_render_tolerates_deleted_drag_nodes(cx: &mut TestAppContext) {
     });
     w.update(cx, |_, w, cx| w.render_frame(cx)).expect("render");
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review_16_empty_minimap_and_extreme_pinch_remain_valid(cx: &mut TestAppContext) {
-    use gpui_kit::{InputEvent, PinchEvent};
+    use guiraffe_gpui::{InputEvent, PinchEvent};
     let (w, v) = open(cx);
     v.update(cx, |v, cx| {
         v.edit(
@@ -315,7 +315,7 @@ fn review_16_empty_minimap_and_extreme_pinch_remain_valid(cx: &mut TestAppContex
     assert!(v.read_with(cx, |v, _| v.viewport().valid()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review_1_toolbar_delete_cancels_drag(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     v.update(cx, |v, cx| {
@@ -338,7 +338,7 @@ fn review_1_toolbar_delete_cancels_drag(cx: &mut TestAppContext) {
     assert!(v.read_with(cx, |v, _| v.interaction.gesture.is_none()));
     assert!(!v.read_with(cx, |v, _| v.graph().nodes.contains_key(&1)));
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review_8_real_edge_click_and_keyboard_delete(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     v.update(cx, |v, cx| {
@@ -360,7 +360,7 @@ fn review_8_real_edge_click_and_keyboard_delete(cx: &mut TestAppContext) {
     assert!(v.read_with(cx, |v, _| v.graph().edges.is_empty()));
     assert_eq!(v.read_with(cx, |v, _| v.graph().nodes.len()), 2);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review_3_child_paints_and_picks_above_higher_id_parent(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     v.update(cx, |v, cx| {
@@ -385,7 +385,7 @@ fn review_3_child_paints_and_picks_above_higher_id_parent(cx: &mut TestAppContex
     assert!(!v.read_with(cx, |v, _| v.interaction.editor.is_selected(2)));
     assert_eq!(v.read_with(cx, |v, _| v.ordered_ids.clone()), vec![2, 1]);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review_12_retained_node_and_edge_buffer_survive_camera_frame(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     let before = v.read_with(cx, |v, cx| {
@@ -413,9 +413,9 @@ fn review_12_retained_node_and_edge_buffer_survive_camera_frame(cx: &mut TestApp
     });
     assert_eq!(before, after);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review_16_control_wheel_clamps_extreme_deltas(cx: &mut TestAppContext) {
-    use gpui_kit::{InputEvent, Modifiers, ScrollEvent};
+    use guiraffe_gpui::{InputEvent, Modifiers, ScrollEvent};
     let (w, v) = open(cx);
     for (delta, expected) in [
         (100000., Viewport::MAX_ZOOM),
@@ -441,7 +441,7 @@ fn review_16_control_wheel_clamps_extreme_deltas(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review_12_unrelated_node_edit_does_not_render_retained_node(cx: &mut TestAppContext) {
     struct Renderer(Rc<Cell<usize>>);
     impl NodeRenderer for Renderer {
@@ -456,7 +456,7 @@ fn review_12_unrelated_node_edit_does_not_render_retained_node(cx: &mut TestAppC
     let observed = count.clone();
     let (w, v) = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -492,11 +492,11 @@ fn review_12_unrelated_node_edit_does_not_render_retained_node(cx: &mut TestAppC
     assert_eq!(count.get(), before);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review_16_real_self_loop_with_allow_self(cx: &mut TestAppContext) {
     let (w, v) = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -527,7 +527,7 @@ fn review_16_real_self_loop_with_allow_self(cx: &mut TestAppContext) {
         (1, 1)
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review_2_real_parent_drag_moves_child_once(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     v.update(cx, |v, cx| {
@@ -558,7 +558,7 @@ fn review_2_real_parent_drag_moves_child_once(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review2_1_noop_edit_and_idle_release_emit_no_events_or_notify(cx: &mut TestAppContext) {
     let (w, v) = open(cx);
     let events = Rc::new(Cell::new(0));
@@ -575,7 +575,7 @@ fn review2_1_noop_edit_and_idle_release_emit_no_events_or_notify(cx: &mut TestAp
     assert_eq!(events.get(), 0);
     assert_eq!(notifies.get(), 0);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review2_first_layout_fits_all_nodes(cx: &mut TestAppContext) {
     let graph = Graph::from_parts(
         [
@@ -587,7 +587,7 @@ fn review2_first_layout_fits_all_nodes(cx: &mut TestAppContext) {
     .expect("graph");
     let (w, v) = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| Flow::new(graph, cx).expect("flow"))
         })
         .expect("window")
@@ -606,9 +606,9 @@ fn review2_first_layout_fits_all_nodes(cx: &mut TestAppContext) {
     }));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn review2_portable_host_isolation(cx: &mut TestAppContext) {
-    use gpui_kit::{Context, InputEvent, Render, ScrollEvent, Styled};
+    use guiraffe_gpui::{Context, InputEvent, Render, ScrollEvent, Styled};
     struct Sibling(Rc<Cell<usize>>);
     impl Render for Sibling {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -636,7 +636,7 @@ fn review2_portable_host_isolation(cx: &mut TestAppContext) {
     let (w, flow) = cx.update(|cx| {
         guiraffe_core::init(cx);
         let flow = cx.new(|cx| crate::Flow::new(fixture(), cx).expect("flow"));
-        let (w, _) = gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        let (w, _) = guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             let sibling = cx.new(|_| Sibling(b.clone()));
             cx.new(|_| Host {
                 flow: flow.clone(),
@@ -680,7 +680,7 @@ fn review2_portable_host_isolation(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn handle_centers_match_world_endpoints_at_every_zoom(cx: &mut TestAppContext) {
     let (w, view) = open(cx);
     for zoom in [0.6, 1.0, 2.0] {
@@ -722,7 +722,7 @@ fn handle_centers_match_world_endpoints_at_every_zoom(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn minimap_drag_continuously_updates_camera_without_moving_nodes(cx: &mut TestAppContext) {
     let (w, view) = open(cx);
     let old_graph = view.read_with(cx, |v, _| v.graph().clone());
@@ -754,19 +754,19 @@ fn minimap_drag_continuously_updates_camera_without_moving_nodes(cx: &mut TestAp
 }
 /// API conventions §12: toolbar buttons are named, not tab stops outside a focus scope, and the
 /// canvas is exposed as a named Canvas.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn toolbar_and_canvas_accessibility(cx: &mut TestAppContext) {
-    use gpui_kit::test::TestQueryExt;
+    use guiraffe_gpui::test::TestQueryExt;
     let (window, _) = open(cx);
     window
         .update(cx, |_, window, cx| {
             window.render_frame(cx);
-            assert_eq!(window.find("flow").role(), Some(gpui_kit::Role::Canvas));
+            assert_eq!(window.find("flow").role(), Some(guiraffe_gpui::Role::Canvas));
             assert_eq!(window.find("flow").label(), Some("Flow diagram"));
             for label in ["Zoom in", "Zoom out", "Fit to view", "Undo", "Redo"] {
                 assert_eq!(
                     window.find_by_label(label).role(),
-                    Some(gpui_kit::Role::Button),
+                    Some(guiraffe_gpui::Role::Button),
                     "{label}"
                 );
             }
@@ -786,7 +786,7 @@ fn toolbar_and_canvas_accessibility(cx: &mut TestAppContext) {
         .expect("update");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn background_layout_previews_then_commits_one_undoable_edit(cx: &mut TestAppContext) {
     use crate::core::{AutoLayout, LayoutOptions};
     use std::time::Duration;
@@ -827,7 +827,7 @@ fn background_layout_previews_then_commits_one_undoable_edit(cx: &mut TestAppCon
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cancelling_background_layout_keeps_the_document(cx: &mut TestAppContext) {
     use crate::core::{AutoLayout, LayoutOptions};
     use std::time::Duration;
@@ -856,7 +856,7 @@ fn cancelling_background_layout_keeps_the_document(cx: &mut TestAppContext) {
 }
 
 /// Port anchors are where the ports are painted, at any pan and zoom (#151).
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn port_anchors_match_the_painted_ports_at_every_pan_and_zoom(cx: &mut TestAppContext) {
     let (w, view) = open(cx);
     for (pan, zoom) in [
@@ -932,7 +932,7 @@ fn port_anchors_match_the_painted_ports_at_every_pan_and_zoom(cx: &mut TestAppCo
 
 /// `AnchorsMoved` fires once per frame on a pan, a zoom, a node move and a layout change,
 /// and not on a repaint that moves nothing (#151).
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn anchors_moved_fires_on_pan_zoom_move_and_layout_only(cx: &mut TestAppContext) {
     let (w, view) = open(cx);
     let fired = Rc::new(Cell::new(0usize));
@@ -1036,7 +1036,7 @@ fn anchors_moved_fires_on_pan_zoom_move_and_layout_only(cx: &mut TestAppContext)
     expect(cx, "the same locked drag", 6);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_host_preview_shifts_hides_and_adds_without_history_or_cancelling_a_drag(
     cx: &mut TestAppContext,
 ) {
@@ -1148,7 +1148,7 @@ pub(crate) fn gutter_route(
     .expect("host route")
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn committed_gutter_is_painted_and_picked_and_can_be_reset(cx: &mut TestAppContext) {
     use crate::core::{Edge, Marker, StrokeStyle};
 
@@ -1238,7 +1238,7 @@ fn committed_gutter_is_painted_and_picked_and_can_be_reset(cx: &mut TestAppConte
     .expect("reset frame");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn routed_preview_replaces_pick_geometry_and_clears_on_cancel(cx: &mut TestAppContext) {
     use crate::{EdgeRouteUpdate, core::Edge};
 
@@ -1337,7 +1337,7 @@ fn routed_preview_replaces_pick_geometry_and_clears_on_cancel(cx: &mut TestAppCo
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn patch_added_route_is_pickable_and_hidden_route_stays_hidden_under_camera(
     cx: &mut TestAppContext,
 ) {
@@ -1471,7 +1471,7 @@ fn patch_added_route_is_pickable_and_hidden_route_stays_hidden_under_camera(
 
 /// Fading nodes (#285) is view state: it re-renders only the cards whose fade changed, and
 /// touches no document, scene, layout or history.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn node_emphasis_renders_only_the_changed_cards(cx: &mut TestAppContext) {
     use guiraffe_flow_core::NodeEmphasis;
     let (window, view) = open(cx);
@@ -1537,10 +1537,10 @@ fn node_emphasis_renders_only_the_changed_cards(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAppContext) {
     use crate::TipTarget;
-    use gpui_kit::{Modifiers, VisualTestContext};
+    use guiraffe_gpui::{Modifiers, VisualTestContext};
     use guiraffe_components::{AnyReadout, LiveReadout};
     use guiraffe_core::live::{LiveCell, LivePublisher};
     use std::time::Duration;
@@ -1603,7 +1603,7 @@ fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAp
             (flow.renders, cards)
         })
     };
-    let hover = |vcx: &mut VisualTestContext, at: gpui_kit::Point<gpui_kit::Pixels>| {
+    let hover = |vcx: &mut VisualTestContext, at: guiraffe_gpui::Point<guiraffe_gpui::Pixels>| {
         vcx.simulate_mouse_move(at, None, Modifiers::default());
         vcx.executor().advance_clock(Duration::from_millis(800));
         vcx.run_until_parked();
@@ -1719,7 +1719,7 @@ fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAp
 
 /// Ghost nodes (#297): a node absent from the graph draws the same card and ports as the
 /// committed node, at the canvas's zoom and its own graph position.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn ghost_node_matches_committed_card_geometry_at_zoom(cx: &mut TestAppContext) {
     let (w, view) = open(cx);
     let zoom = 1.7;
@@ -1745,15 +1745,15 @@ fn ghost_node_matches_committed_card_geometry_at_zoom(cx: &mut TestAppContext) {
         let shift = point(px(offset.x * zoom), px(offset.y * zoom));
         let node = window.find(("flow-node", 1u64)).bounds();
         let ghost = window.find(("flow-ghost", 77u64)).bounds();
-        let close = |a: gpui_kit::Bounds<gpui_kit::Pixels>,
-                     b: gpui_kit::Bounds<gpui_kit::Pixels>| {
+        let close = |a: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
+                     b: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>| {
             (a.origin.x - b.origin.x).abs() < px(0.01)
                 && (a.origin.y - b.origin.y).abs() < px(0.01)
                 && (a.size.width - b.size.width).abs() < px(0.01)
                 && (a.size.height - b.size.height).abs() < px(0.01)
         };
         let moved =
-            |b: gpui_kit::Bounds<gpui_kit::Pixels>| gpui_kit::Bounds::new(b.origin + shift, b.size);
+            |b: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>| guiraffe_gpui::Bounds::new(b.origin + shift, b.size);
         assert!(close(moved(node), ghost), "{node:?} {ghost:?}");
         for handle in ["handle-in", "handle-out"] {
             let committed = window.within(("flow-node", 1u64)).find(handle).bounds();
@@ -1780,10 +1780,10 @@ fn ghost_node_matches_committed_card_geometry_at_zoom(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn ghost_node_is_inert_and_leaves_document_untouched(cx: &mut TestAppContext) {
     use crate::TipTarget;
-    use gpui_kit::Modifiers;
+    use guiraffe_gpui::Modifiers;
     use guiraffe_components::{AnyReadout, LiveReadout};
     use guiraffe_core::live::LiveCell;
     use std::time::Duration;

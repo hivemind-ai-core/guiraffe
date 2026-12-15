@@ -22,7 +22,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, Axis, Bounds, ContentMask, Context, Element, ElementId, GlobalElementId,
     InspectorElementId, InteractiveElement, IntoElement, LayoutId, ParentElement, Pixels, Point,
     Refineable, SharedString, Style, StyleRefinement, Styled, Window,
@@ -318,7 +318,7 @@ impl OverflowRow {
         self
     }
 
-    fn main(&self, size: gpui_kit::Size<Pixels>) -> f32 {
+    fn main(&self, size: guiraffe_gpui::Size<Pixels>) -> f32 {
         f32::from(match self.axis {
             Axis::Horizontal => size.width,
             Axis::Vertical => size.height,
@@ -372,7 +372,7 @@ impl Element for OverflowRow {
         let fill = self.fill;
         let vertical = self.axis == Axis::Vertical;
         for item in &mut self.items {
-            let slot = std::mem::replace(item, gpui_kit::Empty.into_any_element());
+            let slot = std::mem::replace(item, guiraffe_gpui::Empty.into_any_element());
             *item = div()
                 .flex_shrink_0()
                 .when(fill, |d| d.flex_grow(1.))
@@ -408,11 +408,11 @@ impl Element for OverflowRow {
         let mut style = Style::default();
         style.refine(&self.style);
         style.flex_direction = if vertical {
-            gpui_kit::FlexDirection::Column
+            guiraffe_gpui::FlexDirection::Column
         } else {
-            gpui_kit::FlexDirection::Row
+            guiraffe_gpui::FlexDirection::Row
         };
-        style.gap = gpui_kit::Size {
+        style.gap = guiraffe_gpui::Size {
             width: px(self.gap).into(),
             height: px(self.gap).into(),
         };
@@ -584,10 +584,10 @@ pub fn more_button(
         .tooltip(label)
         .selected(false)
         .when_some(extent, |b, e| b.w(px(e)).h(px(e)))
-        .on_mouse_down(gpui_kit::MouseButton::Left, |_, window, _| {
+        .on_mouse_down(guiraffe_gpui::MouseButton::Left, |_, window, _| {
             window.prevent_default()
         })
-        .dropdown_menu_with_anchor(gpui_kit::Anchor::TopRight, menu)
+        .dropdown_menu_with_anchor(guiraffe_gpui::Anchor::TopRight, menu)
 }
 
 #[cfg(test)]

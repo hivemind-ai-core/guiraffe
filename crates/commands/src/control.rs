@@ -6,7 +6,7 @@
 //! opens; a shortcut binds one with [`crate::Commands::control_command`]. Nothing is
 //! enumerated or allocated for controls until a palette opens or a binding is made.
 use crate::{Command, CommandId, Commands, Error, Handler};
-use gpui_kit::{App, SharedString, Window};
+use guiraffe_gpui::{App, SharedString, Window};
 use guiraffe_core::{
     protocol::{Action, ActionBus, ActionError, ControlId, Source},
     widget_value::Value,

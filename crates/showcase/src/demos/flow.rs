@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement,
     SharedString, Styled, Window, div, px,
 };
@@ -295,7 +295,7 @@ mod tests {
             (2., Point::new(-120., -60.), "detail"),
         ] {
             let graph = graph()?;
-            let image = snapshotter.render(gpui_kit::size(px(560.), px(360.)), move |_, cx| {
+            let image = snapshotter.render(guiraffe_gpui::size(px(560.), px(360.)), move |_, cx| {
                 let state = cx.new(|cx| {
                     FlowState::new(graph, cx)
                         .expect("valid node graph")

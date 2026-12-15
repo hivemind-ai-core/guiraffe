@@ -4,7 +4,7 @@
 //! trigger that is gone by the time the menu closes leaves focus with the window.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, FocusHandle, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
     Render, Styled, TestAppContext, VisualTestContext, Window, component::button::Button,
     component::menu::DropdownMenu, component::menu::PopupMenuItem, div, point, px,
@@ -84,7 +84,7 @@ trait WhenTrigger {
     fn when_trigger(self, show: bool, trigger: impl IntoElement) -> Self;
 }
 
-impl WhenTrigger for gpui_kit::Div {
+impl WhenTrigger for guiraffe_gpui::Div {
     fn when_trigger(self, show: bool, trigger: impl IntoElement) -> Self {
         if show { self.child(trigger) } else { self }
     }
@@ -92,7 +92,7 @@ impl WhenTrigger for gpui_kit::Div {
 
 struct Mounted<'a> {
     vcx: &'a mut VisualTestContext,
-    view: gpui_kit::Entity<Toolbar>,
+    view: guiraffe_gpui::Entity<Toolbar>,
     trigger: FocusHandle,
     other: FocusHandle,
     log: Log,
@@ -100,7 +100,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_components::init(cx);
     });
     let log = Log::default();
@@ -169,7 +169,7 @@ impl Mounted<'_> {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_returns_focus_to_the_trigger(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_by_keyboard();
@@ -185,7 +185,7 @@ fn escape_returns_focus_to_the_trigger(cx: &mut TestAppContext) {
     assert!(m.menu_open(), "the trigger reopens the menu");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn choosing_an_item_returns_focus_to_the_trigger(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_by_keyboard();
@@ -200,7 +200,7 @@ fn choosing_an_item_returns_focus_to_the_trigger(cx: &mut TestAppContext) {
 
 /// A press does not focus a Button, so a menu opened with the pointer returns focus to what had
 /// it before the press (no focus ring appears on the trigger after a mouse pick).
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_mouse_opened_menu_returns_focus_to_where_it_was(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let other = m.other.clone();
@@ -217,7 +217,7 @@ fn a_mouse_opened_menu_returns_focus_to_where_it_was(cx: &mut TestAppContext) {
     assert!(m.focused(&other), "a pick returns focus to where it was");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_action_that_moves_focus_keeps_it(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_by_keyboard();
@@ -230,7 +230,7 @@ fn an_action_that_moves_focus_keeps_it(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_click_outside_leaves_focus_with_what_was_clicked(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_by_keyboard();
@@ -242,7 +242,7 @@ fn a_click_outside_leaves_focus_with_what_was_clicked(cx: &mut TestAppContext) {
     assert!(!m.menu_open(), "the menu closed");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_click_on_nothing_focusable_returns_focus_to_the_trigger(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_by_keyboard();
@@ -258,7 +258,7 @@ fn a_click_on_nothing_focusable_returns_focus_to_the_trigger(cx: &mut TestAppCon
 /// owner still holds even while nothing draws it (the window's focus path is empty and its
 /// focus-lost listeners run), so focus is the app's to move, and returns if it draws the
 /// trigger again.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_removed_trigger_with_an_app_handle_leaves_focus_to_the_app(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_by_keyboard();
@@ -322,11 +322,11 @@ impl Render for Removable {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_removed_trigger_with_its_own_handle_leaves_the_window_without_focus(cx: &mut TestAppContext) {
-    use gpui_kit::test::TestWindowExt;
+    use guiraffe_gpui::test::TestWindowExt;
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_components::init(cx);
     });
     let (view, vcx) = cx.add_window_view(|_, _| Removable { show: true });
@@ -379,11 +379,11 @@ impl Render for OwnHandle {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_button_with_its_own_focus_handle_gets_focus_back(cx: &mut TestAppContext) {
-    use gpui_kit::test::TestWindowExt;
+    use guiraffe_gpui::test::TestWindowExt;
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_components::init(cx);
     });
     let (_, vcx) = cx.add_window_view(|_, _| OwnHandle);
@@ -423,28 +423,28 @@ fn a_button_with_its_own_focus_handle_gets_focus_back(cx: &mut TestAppContext) {
 
 /// Select keeps the same contract: Escape and a pick return focus to the select's trigger.
 struct SelectHost {
-    select: gpui_kit::Entity<gpui_kit::component::select::SelectState<Vec<&'static str>>>,
+    select: guiraffe_gpui::Entity<guiraffe_gpui::component::select::SelectState<Vec<&'static str>>>,
 }
 
 impl Render for SelectHost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
             .size_full()
-            .child(gpui_kit::component::select::Select::new(&self.select).w(px(160.)))
+            .child(guiraffe_gpui::component::select::Select::new(&self.select).w(px(160.)))
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn select_returns_focus_to_its_trigger(cx: &mut TestAppContext) {
-    use gpui_kit::{AppContext as _, Focusable as _};
+    use guiraffe_gpui::{AppContext as _, Focusable as _};
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_components::init(cx);
     });
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let select = cx.new(|cx| {
-            gpui_kit::component::select::SelectState::new(vec!["Apple", "Banana"], None, window, cx)
+            guiraffe_gpui::component::select::SelectState::new(vec!["Apple", "Banana"], None, window, cx)
         });
         built = Some(select.clone());
         SelectHost { select }

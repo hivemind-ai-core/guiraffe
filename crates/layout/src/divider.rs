@@ -2,7 +2,7 @@
 
 use crate::gpui::IntoElement;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Hsla, ParentElement as _, RenderOnce, SharedString, StyleRefinement, Styled as _, Window,
     div, px,
 };
@@ -96,14 +96,14 @@ impl Divider {
     }
 }
 
-impl gpui_kit::Styled for Divider {
+impl guiraffe_gpui::Styled for Divider {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
 impl RenderOnce for Divider {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl gpui_kit::IntoElement {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl guiraffe_gpui::IntoElement {
         let color = self.color.unwrap_or_else(|| crate::theme::hairline(cx));
         let label = self.label.clone();
         let thickness = self.thickness;
@@ -149,7 +149,7 @@ impl RenderOnce for Divider {
             }
         }
 
-        gpui_kit::base::StyledExt::refine_style(element, &self.style)
+        guiraffe_gpui::base::StyledExt::refine_style(element, &self.style)
     }
 }
 

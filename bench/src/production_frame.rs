@@ -1,6 +1,6 @@
 //! Warmed, measured viewport updates for the production-scale controls.
 use anyhow::{Context as _, Result};
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, HeadlessAppContext, IntoElement, Render, Window, WindowHandle, px, size,
 };
 use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer};
@@ -18,7 +18,7 @@ pub(crate) enum Component {
 enum Host {
     Grid(GridHandle),
     Code(CodeHandle),
-    Calendar(gpui_kit::Entity<guiraffe_calendar::CalendarState>),
+    Calendar(guiraffe_gpui::Entity<guiraffe_calendar::CalendarState>),
 }
 
 impl Render for Host {
@@ -49,9 +49,9 @@ impl Frame {
             Component::Calendar => Some(calendar_model(rows)?),
             _ => None,
         };
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut app =
-            HeadlessAppContext::with_platform(text, Arc::new(gpui_kit::assets::Assets), || {
+            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui::assets::Assets), || {
                 Ok(None)
             });
         let mut host = None;

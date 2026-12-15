@@ -1,11 +1,11 @@
 //! Managed modal surfaces reuse Base focus/action handling and Controls content parts.
 use crate::{OverlayHost, stack::OverlayId};
-use gpui_kit::base::{Dialog as BaseDialog, TestSupportExt};
-use gpui_kit::component::{
+use guiraffe_gpui::base::{Dialog as BaseDialog, TestSupportExt};
+use guiraffe_gpui::component::{
     StyledExt,
     dialog::{DialogClose, DialogContent, DialogTitle},
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Render, StyleRefinement, Styled, Window, div, prelude::FluentBuilder, px,
 };
@@ -30,9 +30,9 @@ pub struct Modal {
     outside: bool,
     overlay: bool,
     close_button: bool,
-    width: gpui_kit::Pixels,
-    top: Option<gpui_kit::Pixels>,
-    label: Option<gpui_kit::SharedString>,
+    width: guiraffe_gpui::Pixels,
+    top: Option<guiraffe_gpui::Pixels>,
+    label: Option<guiraffe_gpui::SharedString>,
     on_ok: Decision,
     on_cancel: Decision,
     on_close: Closed,
@@ -94,21 +94,21 @@ impl Modal {
         self.close_button = enabled;
         self
     }
-    pub fn width(mut self, width: impl Into<gpui_kit::Pixels>) -> Self {
+    pub fn width(mut self, width: impl Into<guiraffe_gpui::Pixels>) -> Self {
         self.width = width.into();
         self
     }
-    pub fn w(self, width: impl Into<gpui_kit::Pixels>) -> Self {
+    pub fn w(self, width: impl Into<guiraffe_gpui::Pixels>) -> Self {
         self.width(width)
     }
     /// Anchor the surface this far below the top of the window instead of centering it
     /// (command bars sit in the upper third so results grow downward).
-    pub fn offset_top(mut self, top: impl Into<gpui_kit::Pixels>) -> Self {
+    pub fn offset_top(mut self, top: impl Into<guiraffe_gpui::Pixels>) -> Self {
         self.top = Some(top.into());
         self
     }
     /// Accessible name of the dialog (a visible title is preferred when there is one).
-    pub fn accessibility_label(mut self, label: impl Into<gpui_kit::SharedString>) -> Self {
+    pub fn accessibility_label(mut self, label: impl Into<guiraffe_gpui::SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
@@ -147,7 +147,7 @@ impl Styled for Modal {
 pub(crate) struct ManagedModal {
     pub focus: FocusHandle,
     id: OverlayId,
-    host: gpui_kit::WeakEntity<OverlayHost>,
+    host: guiraffe_gpui::WeakEntity<OverlayHost>,
     build: Builder,
     presence: Presence,
     transition: Transition,
@@ -156,7 +156,7 @@ pub(crate) struct ManagedModal {
 impl ManagedModal {
     pub fn new(
         id: OverlayId,
-        host: gpui_kit::WeakEntity<OverlayHost>,
+        host: guiraffe_gpui::WeakEntity<OverlayHost>,
         build: Builder,
         kind: TransitionKind,
         window: &mut Window,

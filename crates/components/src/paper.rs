@@ -1,6 +1,6 @@
 //! Paper (a themed surface) and Card (Paper with full-bleed sections).
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, StyleRefinement, Window, div,
     prelude::*, px,
 };

@@ -1,7 +1,7 @@
 //! GPUI Controls (gpui-kit's `component` layer), themed by GUIraffe's bridge
 //! (`guiraffe_core::apply`). These are Kit types, so the coverage scanner skips `kit` entries.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,
     Render, SharedString, Styled, Window,
     assets::IconName,
@@ -135,7 +135,7 @@ pub fn entries() -> Vec<Entry> {
     ]
 }
 
-fn row() -> gpui_kit::Div {
+fn row() -> guiraffe_gpui::Div {
     div().flex().flex_wrap().items_center().gap(px(10.))
 }
 

@@ -11,7 +11,7 @@
 
 use super::{Ink, PlotContext, Primitive, Tint, cache::LayerPaints};
 use crate::{Axis, ValueRange};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, Element, ElementId, Entity, EntityId, GlobalElementId, Hsla, InspectorElementId,
     IntoElement, LayoutId, Pixels, Position, Style, Window,
 };
@@ -285,7 +285,7 @@ impl LiveLayers {
     }
 
     /// The step that hands the live layers the host's view: place it before every region.
-    pub(crate) fn sync(&self, view: LiveView) -> gpui_kit::AnyElement {
+    pub(crate) fn sync(&self, view: LiveView) -> guiraffe_gpui::AnyElement {
         LiveSync {
             live: self.clone(),
             view: Some(view),
@@ -295,8 +295,8 @@ impl LiveLayers {
 
     /// The regions of the live layers under static layer `split` (in a stack of `layers`), in
     /// the order added; every region when `split` is `None`.
-    pub(crate) fn regions(&self, layers: usize, split: Option<usize>) -> Vec<gpui_kit::AnyElement> {
-        use gpui_kit::Styled as _;
+    pub(crate) fn regions(&self, layers: usize, split: Option<usize>) -> Vec<guiraffe_gpui::AnyElement> {
+        use guiraffe_gpui::Styled as _;
         self.slots
             .borrow()
             .iter()

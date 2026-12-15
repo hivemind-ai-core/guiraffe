@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use chrono::{DateTime, Days, Duration, NaiveDate, Timelike, Utc};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, ScrollHandle, SharedString, Task,
     actions,
 };
@@ -35,7 +35,7 @@ actions!(
 pub const KEY_CONTEXT: &str = "GrCalendar";
 
 pub fn register_keys(cx: &mut App) {
-    use gpui_kit::KeyBinding;
+    use guiraffe_gpui::KeyBinding;
     let context = Some(KEY_CONTEXT);
     cx.bind_keys([
         KeyBinding::new("shift-left", CalendarShiftLeft, context),
@@ -298,7 +298,7 @@ impl CalendarState {
         })
         .detach();
         let scroll = ScrollHandle::new();
-        scroll.set_offset(gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(-480.)));
+        scroll.set_offset(guiraffe_gpui::point(guiraffe_gpui::px(0.), guiraffe_gpui::px(-480.)));
         let clock: fn() -> DateTime<Utc> = Utc::now;
         let now = clock();
         let mut state = Self {
@@ -685,9 +685,9 @@ impl CalendarState {
             return;
         }
         self.scroll_minutes = minutes;
-        self.scroll.set_offset(gpui_kit::point(
-            gpui_kit::px(0.),
-            gpui_kit::px(-(minutes as f32)),
+        self.scroll.set_offset(guiraffe_gpui::point(
+            guiraffe_gpui::px(0.),
+            guiraffe_gpui::px(-(minutes as f32)),
         ));
         cx.notify();
         self.reconcile_now_timer(cx);

@@ -5,7 +5,7 @@
 //! a Controls `PopupMenu` at the pointer (or at a keyboard anchor for Shift+F10 / the Menu
 //! key). Escape and an outside click dismiss it through the popup's own handling; focus
 //! returns to the surface's focus handle.
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, DismissEvent, Entity, EntityId, FocusHandle, Focusable, IntoElement,
     KeyDownEvent, ParentElement, Pixels, Point, SharedString, Subscription, Window, anchored,
     component::menu::PopupMenu, component::menu::PopupMenuItem, deferred, px,
@@ -140,7 +140,7 @@ struct Inner {
     open: Option<Open>,
     /// The element id of this view's menu layer, built once: the view renders
     /// it again on every frame, and the id never changes.
-    layer_id: Option<gpui_kit::ElementId>,
+    layer_id: Option<guiraffe_gpui::ElementId>,
     /// The scoped section style where the owner last rendered the menu layer. A menu opens
     /// from an event handler, outside the owner's style scope, so the scope is noted here.
     scope: Option<crate::MenuSectionId>,
@@ -297,15 +297,15 @@ pub struct TextMenuLayer {
     pub menu: TextMenu,
 }
 
-impl gpui_kit::Render for TextMenuLayer {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
-        gpui_kit::div().children(self.menu.element())
+impl guiraffe_gpui::Render for TextMenuLayer {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
+        guiraffe_gpui::div().children(self.menu.element())
     }
 }
 
 /// The standard spec for a Controls `TextView`: Copy the rendered selection, Select all.
 pub fn text_view_spec(
-    state: &Entity<gpui_kit::component::text::TextViewState>,
+    state: &Entity<guiraffe_gpui::component::text::TextViewState>,
     cx: &App,
 ) -> TextMenuSpec {
     let selected = !state.read(cx).selected_text().is_empty();
@@ -315,7 +315,7 @@ pub fn text_view_spec(
         move |_, cx| {
             let text = copy.read(cx).selected_text();
             if !text.is_empty() {
-                cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(text));
+                cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(text));
             }
         },
         move |_, cx| all.update(cx, |s, cx| s.select_all(cx)),
@@ -327,22 +327,22 @@ pub fn text_view_spec(
 /// text is focused. `key` must be unique and stable per view; `menu` is the view's handle
 /// (keep it in the view's state so hosts and tests can inspect it); `extra` adds entries.
 pub fn text_view_menu(
-    element: gpui_kit::Div,
+    element: guiraffe_gpui::Div,
     key: impl Into<SharedString>,
     menu: &TextMenu,
-    state: &Entity<gpui_kit::component::text::TextViewState>,
+    state: &Entity<guiraffe_gpui::component::text::TextViewState>,
     extra: ExtraItems,
     window: &mut Window,
     cx: &mut App,
-) -> gpui_kit::Div {
-    use gpui_kit::{InteractiveElement, MouseButton, MouseDownEvent, Styled};
+) -> guiraffe_gpui::Div {
+    use guiraffe_gpui::{InteractiveElement, MouseButton, MouseDownEvent, Styled};
     let key: SharedString = key.into();
     let layer_id = {
         let mut inner = menu.inner.borrow_mut();
         match inner.layer_id.clone() {
             Some(id) => id,
             None => {
-                let id = gpui_kit::ElementId::Name(format!("guiraffe-text-menu/{key}").into());
+                let id = guiraffe_gpui::ElementId::Name(format!("guiraffe-text-menu/{key}").into());
                 inner.layer_id = Some(id.clone());
                 id
             }
@@ -374,7 +374,7 @@ pub fn text_view_menu(
         .on_key_down(move |e: &KeyDownEvent, window, cx| {
             if is_menu_key(e) {
                 let origin = bounds_of.read(cx).bounds().origin;
-                keys(origin + gpui_kit::point(px(8.), px(8.)), window, cx);
+                keys(origin + guiraffe_gpui::point(px(8.), px(8.)), window, cx);
                 cx.stop_propagation();
             }
         })

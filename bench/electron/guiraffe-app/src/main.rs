@@ -5,7 +5,7 @@
 
 use guiraffe_compare::{bench, data, shell};
 
-use gpui_kit::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};
+use guiraffe_gpui::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};
 
 #[derive(Clone, Copy)]
 struct StartupTrace(Option<std::time::Instant>);
@@ -63,7 +63,7 @@ fn main() {
                 .find(|(p, _)| guiraffe_router::Route::to_path(p) == r)
         })
         .map_or(shell::Page::Dashboard, |(p, _)| *p);
-    let application = gpui_kit::application();
+    let application = guiraffe_gpui::application();
     trace.mark("platform-created");
     application
         .with_assets(guiraffe_icons::GuiraffeAssets::default())
@@ -77,12 +77,12 @@ fn main() {
                 // open_window initializes the renderer.
                 let text_system = cx.text_system().clone();
                 let family = cx
-                    .global::<gpui_kit::component::Theme>()
+                    .global::<guiraffe_gpui::component::Theme>()
                     .font_family
                     .clone();
                 cx.background_executor()
                     .spawn(async move {
-                        use gpui_kit::{FontWeight, font};
+                        use guiraffe_gpui::{FontWeight, font};
 
                         let normal = font(family);
                         let mut bold = normal.clone();
@@ -93,7 +93,7 @@ fn main() {
                     .detach();
             }
             let opts = WindowOptions {
-                titlebar: Some(gpui_kit::TitlebarOptions {
+                titlebar: Some(guiraffe_gpui::TitlebarOptions {
                     title: Some("Compare: GUIraffe".into()),
                     ..Default::default()
                 }),

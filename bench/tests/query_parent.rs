@@ -10,7 +10,7 @@
 //! queried scroll frame allocates no more than one that reads the parent
 //! with [`Entity::read`], and less than one that updates it.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, AppContext, ClickEvent, Context, Entity, HeadlessAppContext, InteractiveElement,
     IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     ParentElement, PlatformInput, Render, StatefulInteractiveElement, StyleRefinement, Styled,
@@ -44,7 +44,7 @@ struct Arrangement {
 impl Arrangement {
     /// The header rows, shifted by the scroll. Takes the parent's context,
     /// as rows holding the parent's listeners do.
-    fn header_rows(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+    fn header_rows(&self, cx: &mut Context<Self>) -> guiraffe_gpui::AnyElement {
         div()
             .mt(px(-self.scroll.read(cx).y))
             .children((0..self.tracks).map(|track| {
@@ -70,7 +70,7 @@ impl Arrangement {
 
     /// The same rows read without the parent's context, so without its
     /// listeners.
-    fn rows(&self, y: f32) -> gpui_kit::AnyElement {
+    fn rows(&self, y: f32) -> guiraffe_gpui::AnyElement {
         div()
             .mt(px(-y))
             .children(
@@ -79,7 +79,7 @@ impl Arrangement {
             .into_any_element()
     }
 
-    fn row_color(&self, track: u32) -> gpui_kit::Rgba {
+    fn row_color(&self, track: u32) -> guiraffe_gpui::Rgba {
         if self.selected == Some(track) {
             rgb(0x3366ff)
         } else {
@@ -168,8 +168,8 @@ struct Mounted {
 }
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
-    HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets))
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
+    HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets))
 }
 
 fn mount(app: &mut HeadlessAppContext, build: Build, clickable: bool) -> Mounted {
@@ -382,7 +382,7 @@ impl Mounted {
     }
 
     /// Frames patched and refused so far.
-    fn patch_stats(&self, app: &mut HeadlessAppContext) -> gpui_kit::PatchStats {
+    fn patch_stats(&self, app: &mut HeadlessAppContext) -> guiraffe_gpui::PatchStats {
         app.update_window(self.window.into(), |_, window, _| {
             window.frame_patch_stats()
         })

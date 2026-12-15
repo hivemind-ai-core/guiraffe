@@ -2,7 +2,7 @@
 //! both the countdowns and the animations).
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use gpui_kit::{Modifiers, TestAppContext, VisualTestContext, point, px};
+use guiraffe_gpui::{Modifiers, TestAppContext, VisualTestContext, point, px};
 
 use super::*;
 
@@ -12,12 +12,12 @@ fn setup(
 ) -> (
     NotificationWindows,
     Rc<RefCell<Vec<WindowNotificationEvent>>>,
-    gpui_kit::Subscription,
+    guiraffe_gpui::Subscription,
 ) {
     let log = Rc::new(RefCell::new(Vec::new()));
     let sink = log.clone();
     let (service, sub) = cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         let service = init(config, cx);
         let sub = service.subscribe(cx, move |e, _| sink.borrow_mut().push(e.clone()));
         (service, sub)
@@ -51,7 +51,7 @@ fn reduced(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_reduce_motion(true));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn overflow_notifications_release_callbacks_and_payloads_on_dismiss_and_clear(
     cx: &mut TestAppContext,
 ) {
@@ -97,7 +97,7 @@ fn overflow_notifications_release_callbacks_and_payloads_on_dismiss_and_clear(
     assert!(cx.update(|cx| service.entity().read(cx).model().is_empty()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn show_opens_a_surface_sized_to_the_stack(cx: &mut TestAppContext) {
     let (service, log, _sub) = setup(cx, Default::default());
     assert!(cx.update(|cx| service.entity().read(cx).window()).is_none());
@@ -133,7 +133,7 @@ fn show_opens_a_surface_sized_to_the_stack(cx: &mut TestAppContext) {
     assert!(vcx.debug_bounds("notification-1-close").is_some());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn auto_dismiss_after_timeout_then_surface_closes(cx: &mut TestAppContext) {
     let (service, log, _sub) = setup(cx, Default::default());
     let id = cx.update(|cx| {
@@ -164,7 +164,7 @@ fn auto_dismiss_after_timeout_then_surface_closes(cx: &mut TestAppContext) {
     assert!(cx.windows().is_empty(), "no window left behind");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hover_pauses_the_countdown(cx: &mut TestAppContext) {
     reduced(cx);
     let (service, log, _sub) = setup(cx, Default::default());
@@ -195,7 +195,7 @@ fn hover_pauses_the_countdown(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clicks_actions_and_close_emit_typed_events(cx: &mut TestAppContext) {
     reduced(cx);
     let (service, log, _sub) = setup(cx, Default::default());
@@ -265,7 +265,7 @@ fn clicks_actions_and_close_emit_typed_events(cx: &mut TestAppContext) {
     assert!(cx.update(|cx| service.entity().read(cx).window()).is_none());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn update_in_place_and_queue_limit(cx: &mut TestAppContext) {
     reduced(cx);
     let config = NotificationWindowsConfig {
@@ -310,7 +310,7 @@ fn update_in_place_and_queue_limit(cx: &mut TestAppContext) {
     assert!(!cx.update(|cx| service.dismiss(ids[0], cx)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bottom_corner_stacks_newest_at_the_bottom(cx: &mut TestAppContext) {
     reduced(cx);
     let config = NotificationWindowsConfig {
@@ -336,18 +336,18 @@ fn bottom_corner_stacks_newest_at_the_bottom(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn surface_does_not_keep_the_app_alive(cx: &mut TestAppContext) {
     reduced(cx);
     let (service, _log, _sub) = setup(cx, Default::default());
     struct Main;
-    impl gpui_kit::Render for Main {
+    impl guiraffe_gpui::Render for Main {
         fn render(
             &mut self,
-            _: &mut gpui_kit::Window,
-            _: &mut gpui_kit::Context<Self>,
-        ) -> impl gpui_kit::IntoElement {
-            gpui_kit::div()
+            _: &mut guiraffe_gpui::Window,
+            _: &mut guiraffe_gpui::Context<Self>,
+        ) -> impl guiraffe_gpui::IntoElement {
+            guiraffe_gpui::div()
         }
     }
     let main = cx.update(|cx| {
@@ -356,7 +356,7 @@ fn surface_does_not_keep_the_app_alive(cx: &mut TestAppContext) {
             crate::WindowKey::kind("main"),
             crate::OpenMode::Reuse,
             Default::default(),
-            |_, cx| gpui_kit::AppContext::new(cx, |_| Main),
+            |_, cx| guiraffe_gpui::AppContext::new(cx, |_| Main),
             cx,
         )
         .expect("open")
@@ -364,11 +364,11 @@ fn surface_does_not_keep_the_app_alive(cx: &mut TestAppContext) {
     cx.update(|cx| service.show(WindowNotification::new("still here").sticky(), cx));
     cx.run_until_parked();
     assert_eq!(cx.windows().len(), 2);
-    let surface: gpui_kit::AnyWindowHandle = cx
+    let surface: guiraffe_gpui::AnyWindowHandle = cx
         .update(|cx| service.entity().read(cx).window())
         .expect("surface")
         .into();
-    let main_id = gpui_kit::AnyWindowHandle::from(main).window_id();
+    let main_id = guiraffe_gpui::AnyWindowHandle::from(main).window_id();
     let open = [main_id, surface.window_id()];
     let auxiliary = std::collections::HashSet::from([surface.window_id()]);
     assert!(

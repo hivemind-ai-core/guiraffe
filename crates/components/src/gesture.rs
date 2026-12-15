@@ -21,7 +21,7 @@ mod attach;
 
 pub use attach::{GestureExt, GestureHit, Gestures, Wheel};
 
-use gpui_kit::{MouseButton, Pixels, Point};
+use guiraffe_gpui::{MouseButton, Pixels, Point};
 pub use guiraffe_core::{Modifier, Modifiers};
 
 /// The default distance (in pixels) a press must travel before it is a drag.
@@ -414,7 +414,7 @@ pub fn local(position: Point<Pixels>, origin: Point<Pixels>) -> Point<Pixels> {
 mod tests {
     #[test]
     fn offset_moves_every_position_of_a_step() {
-        use gpui_kit::{point, px};
+        use guiraffe_gpui::{point, px};
         let by = point(px(-10.), px(5.));
         let mut g = Gesture::<u8>::new(0.);
         let p = g.press(
@@ -442,7 +442,7 @@ mod tests {
     }
 
     use super::*;
-    use gpui_kit::px;
+    use guiraffe_gpui::px;
 
     fn p(x: f32, y: f32) -> Point<Pixels> {
         Point::new(px(x), px(y))

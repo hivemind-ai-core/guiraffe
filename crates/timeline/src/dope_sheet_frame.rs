@@ -1,6 +1,6 @@
 //! Host framing calls on the sheet (#184): frame keys (F) and a time range (Home).
 
-use gpui_kit::{App, Context};
+use guiraffe_gpui::{App, Context};
 
 use super::{DopeSheet, KeyRef};
 use crate::{

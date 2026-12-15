@@ -9,7 +9,7 @@ fn main() {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod rendering {
-    use gpui_kit::{
+    use guiraffe_gpui::{
         App, AppContext, AssetSource, Bounds, Context, Entity, Focusable as _, HeadlessAppContext,
         MouseButton, Pixels, Render, Result, Rgba, SharedString, Window,
         assets::Assets,
@@ -50,11 +50,11 @@ mod rendering {
 
     fn context(assets: Arc<dyn AssetSource>) -> HeadlessAppContext {
         let mut cx = HeadlessAppContext::with_platform(
-            gpui_kit::platform::current_platform(true).text_system(),
+            guiraffe_gpui::platform::current_platform(true).text_system(),
             assets,
-            gpui_kit::platform::current_headless_renderer,
+            guiraffe_gpui::platform::current_headless_renderer,
         );
-        cx.update(gpui_kit::init);
+        cx.update(guiraffe_gpui::init);
         cx
     }
 
@@ -74,9 +74,9 @@ mod rendering {
         let mut cx = context(assets);
         let (handle, _) = cx
             .update(|cx| {
-                gpui_kit::open_window(
-                    gpui_kit::WindowOptions {
-                        window_bounds: Some(gpui_kit::WindowBounds::Windowed(gpui_kit::Bounds {
+                guiraffe_gpui::open_window(
+                    guiraffe_gpui::WindowOptions {
+                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds {
                             origin: Default::default(),
                             size: size(px(80.), px(60.)),
                         })),
@@ -245,9 +245,9 @@ mod rendering {
         let mut cx = context(Arc::new(Assets));
         let (handle, _) = cx
             .update(|cx| {
-                gpui_kit::open_window(
-                    gpui_kit::WindowOptions {
-                        window_bounds: Some(gpui_kit::WindowBounds::Windowed(gpui_kit::Bounds {
+                guiraffe_gpui::open_window(
+                    guiraffe_gpui::WindowOptions {
+                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds {
                             origin: Default::default(),
                             size: size(px(240.), px(70.)),
                         })),
@@ -326,9 +326,9 @@ mod rendering {
         let window_width = width + WRAP_PAD * 2. + 60.;
         let (handle, _) = cx
             .update(|cx| {
-                gpui_kit::open_window(
-                    gpui_kit::WindowOptions {
-                        window_bounds: Some(gpui_kit::WindowBounds::Windowed(gpui_kit::Bounds {
+                guiraffe_gpui::open_window(
+                    guiraffe_gpui::WindowOptions {
+                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds {
                             origin: Default::default(),
                             size: size(px(window_width), px(260.)),
                         })),
@@ -457,16 +457,16 @@ mod rendering {
 
     const BUTTONS_SIZE: (f32, f32) = (320., 64.);
 
-    fn buttons_window(cx: &mut HeadlessAppContext, mode: ThemeMode) -> gpui_kit::AnyWindowHandle {
+    fn buttons_window(cx: &mut HeadlessAppContext, mode: ThemeMode) -> guiraffe_gpui::AnyWindowHandle {
         cx.update(|cx| {
             Theme::change(mode, None, cx);
             Theme::update(cx, |theme| theme.focus_ring = false);
         });
         let (handle, _) = cx
             .update(|cx| {
-                gpui_kit::open_window(
-                    gpui_kit::WindowOptions {
-                        window_bounds: Some(gpui_kit::WindowBounds::Windowed(gpui_kit::Bounds {
+                guiraffe_gpui::open_window(
+                    guiraffe_gpui::WindowOptions {
+                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds {
                             origin: Default::default(),
                             size: size(px(BUTTONS_SIZE.0), px(BUTTONS_SIZE.1)),
                         })),
@@ -492,7 +492,7 @@ mod rendering {
         raw: Vec<u8>,
     }
     impl Capture {
-        fn take(cx: &mut HeadlessAppContext, handle: gpui_kit::AnyWindowHandle) -> Self {
+        fn take(cx: &mut HeadlessAppContext, handle: guiraffe_gpui::AnyWindowHandle) -> Self {
             let scale = cx
                 .update_window(handle, |_, window, _| window.scale_factor())
                 .unwrap();
@@ -674,12 +674,12 @@ mod rendering {
         cx: &mut HeadlessAppContext,
         window_size: (f32, f32),
         build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
-    ) -> gpui_kit::AnyWindowHandle {
+    ) -> guiraffe_gpui::AnyWindowHandle {
         let (handle, _) = cx
             .update(|cx| {
-                gpui_kit::open_window(
-                    gpui_kit::WindowOptions {
-                        window_bounds: Some(gpui_kit::WindowBounds::Windowed(gpui_kit::Bounds {
+                guiraffe_gpui::open_window(
+                    guiraffe_gpui::WindowOptions {
+                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds {
                             origin: Default::default(),
                             size: size(px(window_size.0), px(window_size.1)),
                         })),
@@ -923,7 +923,7 @@ mod rendering {
         }
     }
 
-    fn table_window(cx: &mut HeadlessAppContext, focus_ring: bool) -> gpui_kit::AnyWindowHandle {
+    fn table_window(cx: &mut HeadlessAppContext, focus_ring: bool) -> guiraffe_gpui::AnyWindowHandle {
         cx.update(|cx| {
             Theme::change(ThemeMode::Light, None, cx);
             Theme::update(cx, |theme| theme.focus_ring = focus_ring);
@@ -935,7 +935,7 @@ mod rendering {
 
     fn table_bounds(
         cx: &mut HeadlessAppContext,
-        handle: gpui_kit::AnyWindowHandle,
+        handle: guiraffe_gpui::AnyWindowHandle,
     ) -> Bounds<Pixels> {
         cx.update_window(handle, |_, window, _| window.find("table").bounds())
             .unwrap()
@@ -980,7 +980,7 @@ mod rendering {
         let mut cx = context(Arc::new(Assets));
         let handle = table_window(&mut cx, focus_ring);
         let bounds = table_bounds(&mut cx, handle);
-        let offset = gpui_kit::point(px(40.), bounds.size.height - px(20.));
+        let offset = guiraffe_gpui::point(px(40.), bounds.size.height - px(20.));
         cx.update_window(handle, |_, window, cx| {
             window.render_frame(cx);
             window.hover("table", cx);

@@ -1,5 +1,5 @@
 //! A simulated provider: the widget owns no transport or model-specific knowledge.
-use gpui_kit::{AppContext, Context, Entity, IntoElement, Render, Subscription, Window};
+use guiraffe_gpui::{AppContext, Context, Entity, IntoElement, Render, Subscription, Window};
 use guiraffe_chat::{
     Attachment, Chat, ChatEvent, ChatState, Message, MessageId, Role, ToolCall, ToolStatus,
     stream::PushError,

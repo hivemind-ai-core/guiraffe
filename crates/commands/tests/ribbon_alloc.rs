@@ -2,7 +2,7 @@
 //! of the same window without the ribbon (the leader is a once-per-window keystroke
 //! interceptor, not a per-frame listener). An open, unchanged ribbon
 //! stays within budget and does not grow.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render, Styled,
     TestAppContext, Window, WindowBounds, WindowHandle, WindowOptions, base::Root, div, point, px,
     size,
@@ -23,7 +23,7 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 /// 3 categories x 6 rows open (18 Kit buttons); measured 2 120 upstream on 2026-11-25.
 const OPEN_BUDGET: u64 = 2_500;
 
-fn noop(_: &Payload, _: &mut Window, _: &mut gpui_kit::App) {}
+fn noop(_: &Payload, _: &mut Window, _: &mut guiraffe_gpui::App) {}
 
 struct Host {
     ribbon: Option<Entity<RibbonState>>,
@@ -147,7 +147,7 @@ fn series(cx: &mut TestAppContext, window: WindowHandle<Root>) -> Vec<u64> {
     (0..6).map(|_| repaint(cx, window)).collect()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_closed_ribbon_costs_nothing_per_frame(cx: &mut TestAppContext) {
     let (baseline, _) = mount(cx, false, false);
     let (closed, _) = mount(cx, true, false);
@@ -162,7 +162,7 @@ fn a_closed_ribbon_costs_nothing_per_frame(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_open_unchanged_ribbon_stays_within_budget_and_does_not_grow(cx: &mut TestAppContext) {
     let (window, ribbon) = mount(cx, true, true);
     let ribbon = ribbon.expect("ribbon");

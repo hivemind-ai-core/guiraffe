@@ -147,9 +147,9 @@ for feature combinations and comparison commands.
 ### Basic Example
 
 ```rs
-use gpui_kit::component::button::*;
-use gpui_kit::component::*;
-use gpui_kit::*;
+use guiraffe_gpui::component::button::*;
+use guiraffe_gpui::component::*;
+use guiraffe_gpui::*;
 
 pub struct HelloWorld;
 impl Render for HelloWorld {
@@ -171,11 +171,11 @@ impl Render for HelloWorld {
 }
 
 fn main() {
-    gpui_kit::application().run(move |cx| {
+    guiraffe_gpui::application().run(move |cx| {
         // This must be called before using any GPUI Component features.
-        gpui_kit::init(cx);
+        guiraffe_gpui::init(cx);
 
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|_| HelloWorld)
         })
         .expect("Failed to open window");
@@ -183,13 +183,13 @@ fn main() {
 }
 ```
 
-`gpui_kit::open_window` is the application window entry point and always mounts a Base `Root`. Component initialization registers styled window facilities; Cargo features do not select a different root type.
+`guiraffe_gpui::open_window` is the application window entry point and always mounts a Base `Root`. Component initialization registers styled window facilities; Cargo features do not select a different root type.
 
 ### Icons
 
 The default `assets` feature bundles the [Lucide](https://lucide.dev) icon set
 as `gpui-kit-assets`; pass it to the application with
-`gpui_kit::application().with_assets(gpui_kit::assets::Assets)`. To ship your
+`guiraffe_gpui::application().with_assets(guiraffe_gpui::assets::Assets)`. To ship your
 own icons instead, leave that feature out and name the SVG files as defined in
 [IconName](https://github.com/longbridge/gpui-kit/blob/main/crates/component/src/icon.rs#L86).
 

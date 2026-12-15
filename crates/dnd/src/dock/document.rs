@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable, Global,
     IntoElement, ParentElement, Render, RenderOnce, SharedString, StyleRefinement, Styled,
     Subscription, Window,

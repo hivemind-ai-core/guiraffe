@@ -1,9 +1,9 @@
 use crate::common;
 
-use gpui_kit::base::Slider as BaseSlider;
-use gpui_kit::component::slider::{Slider, SliderEvent, SliderState, SliderValue};
-use gpui_kit::test::{TestEventExt, TestQueryExt, TestWindowExt};
-use gpui_kit::{
+use guiraffe_gpui::base::Slider as BaseSlider;
+use guiraffe_gpui::component::slider::{Slider, SliderEvent, SliderState, SliderValue};
+use guiraffe_gpui::test::{TestEventExt, TestQueryExt, TestWindowExt};
+use guiraffe_gpui::{
     AppContext, Context, Entity, MouseButton, Role, Subscription, TestAppContext, Window, div,
     point, prelude::*, px, size,
 };
@@ -39,9 +39,9 @@ fn record(state: &Entity<SliderState>, cx: &mut TestAppContext) -> (Events, Subs
     (events, subscription)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn slider_track_changes_before_release_and_releases_only_once(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let state = cx.new(|_| SliderState::new().step(10.).default_value(10.));
     let (events, _subscription) = record(&state, cx);
     let (handle, _) = common::open_window(cx, Some(size(px(400.), px(240.))), |_, cx| {
@@ -79,9 +79,9 @@ fn slider_track_changes_before_release_and_releases_only_once(cx: &mut TestAppCo
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn slider_thumb_drag_updates_live_and_stops_after_release(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let state = cx.new(|_| SliderState::new().step(10.).default_value(20.));
     let (events, _subscription) = record(&state, cx);
     let (handle, _) = common::open_window(cx, Some(size(px(400.), px(240.))), |_, cx| {
@@ -125,9 +125,9 @@ fn slider_thumb_drag_updates_live_and_stops_after_release(cx: &mut TestAppContex
     assert_eq!(&*events.borrow(), &[("release", SliderValue::Single(80.))]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn disabled_slider_gesture_neither_changes_value_nor_emits_events(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let state = cx.new(|_| SliderState::new().default_value(20.));
     let (events, _subscription) = record(&state, cx);
     let (handle, _) = common::open_window(cx, Some(size(px(400.), px(240.))), |_, cx| {
@@ -155,7 +155,7 @@ fn disabled_slider_gesture_neither_changes_value_nor_emits_events(cx: &mut TestA
     assert!(events.borrow().is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn slider_accessibility_labels_follow_the_existing_nodes(cx: &mut TestAppContext) {
     struct LabeledSliders {
         base: Entity<SliderState>,
@@ -186,7 +186,7 @@ fn slider_accessibility_labels_follow_the_existing_nodes(cx: &mut TestAppContext
         }
     }
 
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let base = cx.new(|_| SliderState::new().default_value(20.));
     let component = cx.new(|_| SliderState::new().default_value(40.));
     let (handle, content) = common::open_window(cx, Some(size(px(400.), px(240.))), |_, cx| {

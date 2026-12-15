@@ -11,7 +11,7 @@ workspace = true
 
 [dependencies]
 guiraffe-chat.workspace = true
-gpui-kit.workspace = true
+guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-components.workspace = true
 guiraffe-motion.workspace = true
@@ -25,7 +25,7 @@ anyhow.workspace = true
 guiraffe-devtools = { workspace = true, optional = true, features = ["devtools"] }
 
 [dev-dependencies]
-gpui-kit = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { workspace = true, features = ["test-support"] }
 guiraffe-test = { workspace = true, features = ["snapshot", "render"] }
 
 [features]

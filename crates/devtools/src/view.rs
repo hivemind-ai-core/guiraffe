@@ -1,7 +1,7 @@
 use crate::{FrameLog, FrameSample, InspectStore};
-use gpui_kit::component::{Sizable, button::Button};
-use gpui_kit::profiler::{FrameEvent, FrameTimingCollector};
-use gpui_kit::{
+use guiraffe_gpui::component::{Sizable, button::Button};
+use guiraffe_gpui::profiler::{FrameEvent, FrameTimingCollector};
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, BorderStyle, Bounds, Context, Element, ElementId, Entity,
     Global, GlobalElementId, InspectorElementId, KeyBinding, LayoutId, Pixels, Render,
     SharedString, Window, canvas, div, outline, prelude::*, px,
@@ -40,7 +40,7 @@ pub fn older_offset(offset: usize, longest: usize) -> usize {
     if next < longest { next } else { offset }
 }
 
-gpui_kit::actions!(guiraffe_devtools, [ToggleDevtools]);
+guiraffe_gpui::actions!(guiraffe_devtools, [ToggleDevtools]);
 struct Initialized;
 impl Global for Initialized {}
 
@@ -81,7 +81,7 @@ struct Shared {
     /// Mirrors `open`; read by `track` on every app render, so the closed path is one
     /// relaxed atomic load and no map access.
     tracking: AtomicBool,
-    focus: gpui_kit::FocusHandle,
+    focus: guiraffe_gpui::FocusHandle,
     trace: RefCell<Option<TraceGuard>>,
     collection_epoch: Cell<u64>,
     highlight: Cell<bool>,
@@ -97,7 +97,7 @@ struct Shared {
 /// Per-window handle. Changes notify the tools leaf directly and never write app entities.
 ///
 /// ```no_run
-/// use gpui_kit::{App, Entity, Render, Window};
+/// use guiraffe_gpui::{App, Entity, Render, Window};
 /// use guiraffe_devtools::{Devtools, DevtoolsRoot, root};
 /// fn attach<V: Render + 'static>(view: Entity<V>, window: &mut Window, cx: &mut App) -> Entity<DevtoolsRoot> {
 ///     let tools = Devtools::new(cx);
@@ -228,7 +228,7 @@ impl Devtools {
     }
 
     /// Smallest tracked view beneath a screen-space pointer (not a GPUI entity read).
-    pub fn inspect_at(&self, point: gpui_kit::Point<Pixels>) -> Option<ViewInfo> {
+    pub fn inspect_at(&self, point: guiraffe_gpui::Point<Pixels>) -> Option<ViewInfo> {
         inspect_at(&self.shared.views.borrow(), point)
     }
     /// Copy the rolling profiler samples for diagnostics. Avoid calling from an inspected
@@ -321,7 +321,7 @@ impl Element for Tracked {
         let mut child = self
             .child
             .take()
-            .unwrap_or_else(|| gpui_kit::Empty.into_any_element());
+            .unwrap_or_else(|| guiraffe_gpui::Empty.into_any_element());
         (child.request_layout(window, cx), child)
     }
     fn prepaint(
@@ -382,7 +382,7 @@ pub struct DevtoolsPanel {
     collector: FrameTimingCollector,
     collection_epoch: u64,
     /// Periodic refresh while open and unpaused; dropped (cancelled) otherwise.
-    ticker: Option<gpui_kit::Task<()>>,
+    ticker: Option<guiraffe_gpui::Task<()>>,
 }
 impl DevtoolsPanel {
     fn button(
@@ -395,7 +395,7 @@ impl DevtoolsPanel {
         let shared = self.shared.clone();
         let target = cx.entity_id();
         div().debug_selector(move || id.to_owned()).child(
-            gpui_kit::component::button::Button::new(id)
+            guiraffe_gpui::component::button::Button::new(id)
                 .label(text.into())
                 .on_click(move |_, _, cx| {
                     action(&shared, cx);
@@ -725,7 +725,7 @@ impl Render for DevtoolsPanel {
 
 fn inspect_at(
     views: &BTreeMap<SharedString, ViewInfo>,
-    point: gpui_kit::Point<Pixels>,
+    point: guiraffe_gpui::Point<Pixels>,
 ) -> Option<ViewInfo> {
     views
         .values()
@@ -748,8 +748,8 @@ impl TraceGuard {
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         if users.0 == 0 {
-            users.1 = gpui_kit::profiler::trace_enabled();
-            gpui_kit::profiler::set_trace_enabled(true);
+            users.1 = guiraffe_gpui::profiler::trace_enabled();
+            guiraffe_gpui::profiler::set_trace_enabled(true);
         }
         users.0 += 1;
         Self
@@ -762,7 +762,7 @@ impl Drop for TraceGuard {
             .unwrap_or_else(|error| error.into_inner());
         users.0 = users.0.saturating_sub(1);
         if users.0 == 0 {
-            gpui_kit::profiler::set_trace_enabled(users.1);
+            guiraffe_gpui::profiler::set_trace_enabled(users.1);
         }
     }
 }
@@ -813,7 +813,7 @@ mod tests {
                     );
                 });
             let image = snap
-                .render(gpui_kit::size(px(900.), px(850.)), |_, cx| {
+                .render(guiraffe_gpui::size(px(900.), px(850.)), |_, cx| {
                     let tools = Devtools::new(cx);
                     tools.set_open(true, cx);
                     tools.set_paused(true, cx);
@@ -876,8 +876,8 @@ mod tests {
         assert_eq!(older_offset(8, 9), 8);
     }
 
-    #[gpui_kit::test]
-    fn closed_tools_skip_tracking_and_opening_registers_views(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn closed_tools_skip_tracking_and_opening_registers_views(cx: &mut guiraffe_gpui::TestAppContext) {
         struct App2 {
             tools: Devtools,
         }
@@ -909,8 +909,8 @@ mod tests {
         assert!(views[0].bounds.size.width > px(0.));
     }
 
-    #[gpui_kit::test]
-    fn disconnected_stores_release_adapters_under_churn(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn disconnected_stores_release_adapters_under_churn(cx: &mut guiraffe_gpui::TestAppContext) {
         cx.update(|cx| {
             let tools = Devtools::new(cx);
             let mut adapters = Vec::new();
@@ -927,8 +927,8 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
-    fn paused_panel_refreshes_when_a_store_records(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn paused_panel_refreshes_when_a_store_records(cx: &mut guiraffe_gpui::TestAppContext) {
         #[derive(Debug)]
         struct Add;
         impl guiraffe_state::Event<u32> for Add {
@@ -944,7 +944,7 @@ mod tests {
         }
         let mut handle = None;
         let (_, vcx) = cx.add_window_view(|window, cx| {
-            window.resize(gpui_kit::size(px(1000.), px(900.)));
+            window.resize(guiraffe_gpui::size(px(1000.), px(900.)));
             guiraffe_core::init(cx);
             let tools = Devtools::new(cx);
             let store = guiraffe_state::Store::new(0u32, cx);

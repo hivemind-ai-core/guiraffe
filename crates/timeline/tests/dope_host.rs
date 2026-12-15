@@ -2,7 +2,7 @@
 //! scrubbing and time bounds.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
@@ -80,7 +80,7 @@ impl guiraffe_core::protocol::Interceptor for Recorder {
         a: &guiraffe_core::protocol::Action,
         s: Source,
         _: &Window,
-        _: &gpui_kit::App,
+        _: &guiraffe_gpui::App,
     ) -> Result<(), guiraffe_core::protocol::ActionError> {
         self.0.borrow_mut().push((s, a.name.to_string()));
         Ok(())
@@ -92,14 +92,14 @@ impl guiraffe_core::protocol::Interceptor for Recorder {
         _: Source,
         _: &Result<guiraffe_core::protocol::Outcome, guiraffe_core::protocol::ActionError>,
         _: &Window,
-        _: &gpui_kit::App,
+        _: &guiraffe_gpui::App,
     ) {
     }
 }
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
@@ -175,7 +175,7 @@ fn close(a: f64, b: f64) -> bool {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_host_sets_the_view_and_follow_pages_with_the_playhead(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.update(|s, cx| s.set_view(10., 20., cx));
@@ -206,7 +206,7 @@ fn the_host_sets_the_view_and_follow_pages_with_the_playhead(cx: &mut TestAppCon
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn focus_channel_expands_scrolls_moves_the_cursor_and_focuses(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     assert!(!m.update_ret(|s, cx| s.focus_channel(ChannelId(999), cx)));
@@ -222,7 +222,7 @@ fn focus_channel_expands_scrolls_moves_the_cursor_and_focuses(cx: &mut TestAppCo
         (
             s.cursor_row(),
             s.offset(),
-            gpui_kit::Focusable::focus_handle(s, cx).is_focused(window),
+            guiraffe_gpui::Focusable::focus_handle(s, cx).is_focused(window),
         )
     });
     assert_eq!(cursor, 29);
@@ -247,7 +247,7 @@ fn focus_channel_expands_scrolls_moves_the_cursor_and_focuses(cx: &mut TestAppCo
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_ruler_drag_scrubs_until_release(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let (a, b) = (m.ruler(1.0), m.ruler(2.0));
@@ -297,7 +297,7 @@ fn a_ruler_drag_scrubs_until_release(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn time_bounds_hold_drags_and_inserts_inside_the_range(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.update(|s, cx| s.set_time_bounds(Some((0.5, 3.0)), cx));
@@ -374,7 +374,7 @@ impl Mounted<'_> {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_time_scrollbar_pans_and_zooms_and_reports_the_view(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.update(|s, cx| {
@@ -441,7 +441,7 @@ impl guiraffe_timeline::DopeKeyPainter for Bars {
         &self,
         key: &guiraffe_timeline::DopeKeyPaint,
         window: &mut Window,
-        _: &gpui_kit::App,
+        _: &guiraffe_gpui::App,
     ) -> bool {
         self.0
             .borrow_mut()
@@ -449,7 +449,7 @@ impl guiraffe_timeline::DopeKeyPainter for Bars {
         if key.channel != ChannelId(10) {
             return false;
         }
-        window.paint_quad(gpui_kit::fill(
+        window.paint_quad(guiraffe_gpui::fill(
             Bounds::new(
                 key.center - point(px(1.), key.radius),
                 size(px(2.), key.radius * 2.),
@@ -462,14 +462,14 @@ impl guiraffe_timeline::DopeKeyPainter for Bars {
 
 struct Strips(Rc<RefCell<Vec<(ChannelId, bool, Pixels)>>>);
 impl guiraffe_timeline::DopeRowPainter for Strips {
-    fn paint(&self, row: &guiraffe_timeline::DopeRowPaint<'_>, _: &mut Window, _: &gpui_kit::App) {
+    fn paint(&self, row: &guiraffe_timeline::DopeRowPaint<'_>, _: &mut Window, _: &guiraffe_gpui::App) {
         self.0
             .borrow_mut()
             .push((row.channel, row.summary, row.bounds.size.height));
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn key_and_row_painters_see_each_visible_key_and_row(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let keys = Rc::new(RefCell::new(Vec::new()));

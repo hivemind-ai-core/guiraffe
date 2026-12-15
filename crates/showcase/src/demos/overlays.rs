@@ -3,9 +3,9 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::TestSupportExt;
-use gpui_kit::{
+use guiraffe_gpui::assets::IconName;
+use guiraffe_gpui::base::TestSupportExt;
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Bounds, Context, Entity, InteractiveElement, IntoElement,
     ParentElement, Pixels, Render, StatefulInteractiveElement, Styled, Window, canvas,
     component::button::Button, div, px,
@@ -912,7 +912,7 @@ fn affix(window: &mut Window, cx: &mut App) -> AnyView {
     )
 }
 
-fn chip(label: &'static str, color: ColorName, cx: &App) -> gpui_kit::Div {
+fn chip(label: &'static str, color: ColorName, cx: &App) -> guiraffe_gpui::Div {
     let v = GuiraffeTheme::global(cx).variant(Some(color), Variant::Filled);
     div()
         .px(px(Size::Sm.spacing()))
@@ -1006,10 +1006,10 @@ impl Render for SpotlightPopoverDemo {
 #[cfg(test)]
 mod tooltip_tests {
     use super::*;
-    use gpui_kit::test::TestWindowExt;
-    use gpui_kit::{TestAppContext, point};
+    use guiraffe_gpui::test::TestWindowExt;
+    use guiraffe_gpui::{TestAppContext, point};
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn showcase_tooltips_follow_hover_and_disappear_on_leave(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let (view, vcx) = cx.add_window_view(|_, _| FloatingDemo::new());

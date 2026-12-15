@@ -1,4 +1,4 @@
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, point, px,
 };
@@ -86,7 +86,7 @@ fn click(vcx: &mut VisualTestContext, selector: &'static str, left: bool) {
     } else {
         bounds.center()
     };
-    vcx.simulate_click(position, gpui_kit::Modifiers::default());
+    vcx.simulate_click(position, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
 }
 fn rows(h: &DataUiHandle) -> Value {
@@ -99,7 +99,7 @@ fn field(h: &DataUiHandle, index: usize, name: &str) -> Value {
         .field(&[name.to_owned().into()])
         .clone()
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn per_row_checkbox_and_delete_target_only_the_live_item(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(Vec::new()));
     let (_, h, vcx) = mount(
@@ -135,7 +135,7 @@ fn per_row_checkbox_and_delete_target_only_the_live_item(cx: &mut TestAppContext
         Some(0)
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn row_typing_normalisation_and_veto_persist_through_reorder(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(Vec::new()));
     let (ui, h, vcx) = mount(
@@ -193,7 +193,7 @@ fn row_typing_normalisation_and_veto_persist_through_reorder(cx: &mut TestAppCon
         "native editor also rolled back"
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn unknown_input_event_is_inert_before_optimistic_write(cx: &mut TestAppContext) {
     let d = Document::new(
         Node::new("checkbox")
@@ -220,7 +220,7 @@ fn unknown_input_event_is_inert_before_optimistic_write(cx: &mut TestAppContext)
     assert_eq!(vcx.update(|_, cx| ui.read(cx).events_handled()), 0);
     assert_eq!(vcx.update(|_, cx| ui.read(cx).host_renders()), before);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_layout_neutral_event_does_not_write_the_host(cx: &mut TestAppContext) {
     let d = Document::new(
         Node::new("stack")
@@ -364,7 +364,7 @@ fn row_layout(single: bool) -> Document {
             }),
     )
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn short_lists_use_content_height_and_complex_rows_are_not_clipped(cx: &mut TestAppContext) {
     let (_, _, vcx) = mount(cx, row_layout(false), LayoutLogic { count: 2 });
     let full = vcx.debug_bounds("after-list").expect("after").top();
@@ -375,14 +375,14 @@ fn short_lists_use_content_height_and_complex_rows_are_not_clipped(cx: &mut Test
         "no fixed eight-row viewport for a short list"
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn short_equal_height_list_has_no_eight_row_minimum(cx: &mut TestAppContext) {
     let (_, _, vcx) = mount(cx, row_layout(true), LayoutLogic { count: 1 });
     let top = vcx.debug_bounds("after-list").expect("after").top();
     assert!(top < px(guiraffe_core::Size::Xl.control_height() * 3.));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_deleted_items_delayed_field_patch_cannot_write_its_successor(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(Vec::new()));
     let (_, h, vcx) = mount(
@@ -430,7 +430,7 @@ impl Logic for DeleteThenNormalise {
         );
     }
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn item_patches_rebase_after_preceding_structural_edits_in_the_same_response(
     cx: &mut TestAppContext,
 ) {
@@ -499,9 +499,9 @@ fn overriding_a_builtin_name_does_not_inherit_its_uniform_height_proof() {
     let template = Template::compile(&doc, &registry).expect("template");
     assert!(!template.node(0).expect("root").uniform_rows);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn custom_value_change_handlers_get_scoped_implied_writeback(cx: &mut TestAppContext) {
-    use gpui_kit::InteractiveElement;
+    use guiraffe_gpui::InteractiveElement;
     static CUSTOM: Schema = Schema {
         props: &["value"],
         events: &["change"],
@@ -515,7 +515,7 @@ fn custom_value_change_handlers_get_scoped_implied_writeback(cx: &mut TestAppCon
             div()
                 .debug_selector(|| "custom-change".to_owned())
                 .child(
-                    gpui_kit::component::button::Button::new(node.element_id())
+                    guiraffe_gpui::component::button::Button::new(node.element_id())
                         .label("Toggle")
                         .on_click(move |_, window, cx| {
                             if let Some(handler) = &handler {
@@ -554,7 +554,7 @@ fn custom_value_change_handlers_get_scoped_implied_writeback(cx: &mut TestAppCon
     assert_eq!(vcx.update(|_, cx| ui.read(cx).events_handled()), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn live_identity_with_a_mismatched_key_cannot_write_a_row(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(Vec::new()));
     let (_, handle, vcx) = mount(
@@ -580,7 +580,7 @@ fn live_identity_with_a_mismatched_key_cannot_write_a_row(cx: &mut TestAppContex
     assert_eq!(rows(&handle), before);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn uniform_repeat_height_uses_window_or_configured_limit(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut registry = Registry::with_builtins();
@@ -617,7 +617,7 @@ fn uniform_repeat_height_uses_window_or_configured_limit(cx: &mut TestAppContext
         host = Some(ui.clone());
         Scene { ui }
     });
-    vcx.simulate_resize(gpui_kit::size(px(800.), px(600.)));
+    vcx.simulate_resize(guiraffe_gpui::size(px(800.), px(600.)));
     vcx.run_until_parked();
     let ui = host.expect("host");
     let handle = vcx.update(|_, cx| ui.read(cx).handle());
@@ -654,7 +654,7 @@ fn uniform_repeat_height_uses_window_or_configured_limit(cx: &mut TestAppContext
     vcx.run_until_parked();
     assert_eq!(height(vcx), px(600.));
     for window_height in [300., 600.] {
-        vcx.simulate_resize(gpui_kit::size(px(800.), px(window_height)));
+        vcx.simulate_resize(guiraffe_gpui::size(px(800.), px(window_height)));
         vcx.run_until_parked();
         assert_eq!(height(vcx), px(window_height));
     }

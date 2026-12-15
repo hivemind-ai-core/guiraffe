@@ -1,6 +1,6 @@
 use crate::common;
-use gpui_kit::test::{TestQueryExt, TestSupportExt, TestWindowExt};
-use gpui_kit::{AppContext, Context, Role, TestAppContext, Window, div, prelude::*, px, size};
+use guiraffe_gpui::test::{TestQueryExt, TestSupportExt, TestWindowExt};
+use guiraffe_gpui::{AppContext, Context, Role, TestAppContext, Window, div, prelude::*, px, size};
 
 struct AccessibleScopes;
 impl Render for AccessibleScopes {
@@ -35,7 +35,7 @@ impl Render for AccessibleScopes {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn accessible_queries_are_exact_scoped_and_ordered(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, Some(size(px(300.), px(200.))), |_, cx| {
         cx.new(|_| AccessibleScopes)
@@ -67,7 +67,7 @@ fn accessible_queries_are_exact_scoped_and_ordered(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 #[should_panic(expected = "Matching paths:")]
 fn duplicate_accessible_labels_require_a_scope(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| AccessibleScopes));
@@ -78,7 +78,7 @@ fn duplicate_accessible_labels_require_a_scope(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 #[should_panic(expected = "Registered paths:")]
 fn missing_accessible_labels_explain_the_registered_frame(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| AccessibleScopes));
@@ -103,7 +103,7 @@ impl Render for ChangingLabel {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn accessible_queries_refresh_while_owned_snapshots_remain_unchanged(cx: &mut TestAppContext) {
     let (handle, content) =
         common::open_window(cx, None, |_, cx| cx.new(|_| ChangingLabel { saved: false }));
@@ -145,7 +145,7 @@ impl Render for HiddenTargets {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn invisible_queries_include_registrations_and_order_equal_origins_by_path(
     cx: &mut TestAppContext,
 ) {

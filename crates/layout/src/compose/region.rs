@@ -1,7 +1,7 @@
 //! Decoupled regions (#241): a view whose notifies stay inside it. See
 //! `docs/design/compositing.md`.
 
-use gpui_kit::{AnyElement, AnyView, Entity, IntoElement, Render, StyleRefinement, Styled};
+use guiraffe_gpui::{AnyElement, AnyView, Entity, IntoElement, Render, StyleRefinement, Styled};
 
 /// A view placed as a decoupled region ([`region`]): sized by its host like
 /// any element (it is `Styled`), drawn by the view itself.

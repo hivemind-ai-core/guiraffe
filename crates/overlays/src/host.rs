@@ -6,15 +6,15 @@ use crate::{
     stack::{Dismiss, OverlayId, OverlayKind, OverlayStack, Policy},
     toast::{Toast, ToastId, ToastPosition, ToastQueue},
 };
-use gpui_kit::StatefulInteractiveElement;
-use gpui_kit::base::{Root, RootPlugin, TestSupportExt};
-use gpui_kit::component::{
+use guiraffe_gpui::StatefulInteractiveElement;
+use guiraffe_gpui::base::{Root, RootPlugin, TestSupportExt};
+use guiraffe_gpui::component::{
     WindowExt,
     notification::{Notification, NotificationType},
     progress::Progress,
 };
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{
+use guiraffe_gpui::prelude::FluentBuilder;
+use guiraffe_gpui::{
     Anchor, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     Render, Styled, Task, Window, div, px,
 };
@@ -34,7 +34,7 @@ struct ToastCard {
     auto_close: Option<Duration>,
     generation: u64,
 }
-gpui_kit::actions!(guiraffe_overlays, [IgnoreEscape]);
+guiraffe_gpui::actions!(guiraffe_overlays, [IgnoreEscape]);
 /// Prefer WeakEntity captures. Window-close cleanup releases even accidentally strong Root captures.
 pub type ContextBuilder = Rc<dyn Fn(Dialog, &mut Window, &mut App) -> Dialog>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,10 +58,10 @@ pub struct OverlayHost {
     dialogs: HashMap<OverlayId, Entity<ManagedModal>>,
     dialog_order: Vec<OverlayId>,
     native_restore_pending: bool,
-    native_restore_previous: Option<gpui_kit::WeakFocusHandle>,
-    root_scope: Option<gpui_kit::FocusHandle>,
-    root_focus: Option<gpui_kit::FocusHandle>,
-    focus_chain: HashMap<OverlayId, (gpui_kit::FocusHandle, Option<gpui_kit::WeakFocusHandle>)>,
+    native_restore_previous: Option<guiraffe_gpui::WeakFocusHandle>,
+    root_scope: Option<guiraffe_gpui::FocusHandle>,
+    root_focus: Option<guiraffe_gpui::FocusHandle>,
+    focus_chain: HashMap<OverlayId, (guiraffe_gpui::FocusHandle, Option<guiraffe_gpui::WeakFocusHandle>)>,
     contexts: HashMap<String, ContextBuilder>,
     toasts: ToastQueue,
     cards: HashMap<ToastId, ToastCard>,
@@ -69,16 +69,16 @@ pub struct OverlayHost {
     next_generation: u64,
     next_document_toast: u64,
     requested_toast_limit: Option<usize>,
-    owned_notes: HashSet<gpui_kit::EntityId>,
-    native_snapshot: Vec<gpui_kit::EntityId>,
+    owned_notes: HashSet<guiraffe_gpui::EntityId>,
+    native_snapshot: Vec<guiraffe_gpui::EntityId>,
     native_cap: usize,
     reconcile_pending: bool,
-    _window_closed: Option<gpui_kit::Subscription>,
+    _window_closed: Option<guiraffe_gpui::Subscription>,
 }
 impl RootPlugin for OverlayHost {
     fn decorate(
         &self,
-        surface: gpui_kit::AnyElement,
+        surface: guiraffe_gpui::AnyElement,
         _: &Root,
         _: &mut Window,
         _: &mut App,
@@ -249,9 +249,9 @@ impl OverlayHost {
     }
     fn restore_target(
         &self,
-        previous: Option<gpui_kit::WeakFocusHandle>,
+        previous: Option<guiraffe_gpui::WeakFocusHandle>,
         window: &Window,
-    ) -> Option<gpui_kit::FocusHandle> {
+    ) -> Option<guiraffe_gpui::FocusHandle> {
         let outer = self
             .stack
             .top()
@@ -367,8 +367,8 @@ impl OverlayHost {
     pub fn confirm(
         window: &mut Window,
         cx: &mut App,
-        title: impl Into<gpui_kit::SharedString>,
-        message: impl Into<gpui_kit::SharedString>,
+        title: impl Into<guiraffe_gpui::SharedString>,
+        message: impl Into<guiraffe_gpui::SharedString>,
     ) -> Result<(OverlayId, ConfirmResult), OverlayError> {
         let (sender, result) = confirm::channel();
         let identity = Rc::new(std::cell::Cell::new(None));
@@ -393,13 +393,13 @@ impl OverlayHost {
                             move |content, _, _| content.child(message.clone())
                         })
                         .footer(
-                            gpui_kit::component::dialog::DialogFooter::new()
+                            guiraffe_gpui::component::dialog::DialogFooter::new()
                                 .child(
-                                    gpui_kit::component::dialog::DialogClose::new()
+                                    guiraffe_gpui::component::dialog::DialogClose::new()
                                         .trigger(|button| button.label("Cancel")),
                                 )
-                                .child(gpui_kit::component::dialog::DialogAction::new().child(
-                                    gpui_kit::component::button::Button::new("ok").label("OK"),
+                                .child(guiraffe_gpui::component::dialog::DialogAction::new().child(
+                                    guiraffe_gpui::component::button::Button::new("ok").label("OK"),
                                 )),
                         )
                         .on_ok({
@@ -569,7 +569,7 @@ impl OverlayHost {
             .iter()
             .filter(|n| !self.owned_notes.contains(&n.entity_id()))
             .count();
-        let cap = gpui_kit::component::theme::Theme::global(cx)
+        let cap = guiraffe_gpui::component::theme::Theme::global(cx)
             .notification
             .max_items;
         self.toasts.set_limit(
@@ -655,11 +655,11 @@ impl OverlayHost {
 struct ManagedToast;
 fn notification(
     toast: &Toast,
-    host: gpui_kit::WeakEntity<OverlayHost>,
+    host: guiraffe_gpui::WeakEntity<OverlayHost>,
     generation: u64,
 ) -> Notification {
     let id = toast.id;
-    let message: gpui_kit::SharedString = toast.message.clone().into();
+    let message: guiraffe_gpui::SharedString = toast.message.clone().into();
     let action = toast.action.clone().map(std::rc::Rc::new);
     let closed = host.clone();
     let pressed = host.clone();
@@ -673,7 +673,7 @@ fn notification(
         .when_some(notification_type(severity), |note, kind| {
             note.with_type(kind)
         })
-        .delivery(gpui_kit::component::notification::NotificationDelivery::InApp)
+        .delivery(guiraffe_gpui::component::notification::NotificationDelivery::InApp)
         .placement(anchor(toast.position))
         .on_close(move |window, cx| {
             let closed = closed.clone();
@@ -706,7 +706,7 @@ fn notification(
                 .test_support()
                 .w_full()
                 .role(severity.role())
-                .aria_label(gpui_kit::SharedString::from(format!(
+                .aria_label(guiraffe_gpui::SharedString::from(format!(
                     "{}: {}",
                     severity.label(),
                     message
@@ -728,7 +728,7 @@ fn notification(
                         div()
                             .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
                             .child(
-                                gpui_kit::component::button::Button::new((
+                                guiraffe_gpui::component::button::Button::new((
                                     "guiraffe-toast-action",
                                     id.0,
                                 ))
@@ -757,7 +757,7 @@ fn notification(
 /// Dispatch a toast's action on the bus, then dismiss the toast (it did its job).
 fn run_toast_action(
     toast_action: &crate::toast::ToastAction,
-    host: &gpui_kit::WeakEntity<OverlayHost>,
+    host: &guiraffe_gpui::WeakEntity<OverlayHost>,
     id: ToastId,
     generation: u64,
     window: &mut Window,
@@ -811,7 +811,7 @@ impl Render for OverlayHost {
                 .zip(&self.native_snapshot)
                 .any(|(n, id)| n.entity_id() != *id)
             || self.native_cap
-                != gpui_kit::component::theme::Theme::global(cx)
+                != guiraffe_gpui::component::theme::Theme::global(cx)
                     .notification
                     .max_items;
         if changed && !self.reconcile_pending {
@@ -852,20 +852,20 @@ impl Render for OverlayHost {
 }
 /// Initialize Kit, theme and the window-local overlay plugin before opening windows.
 struct Initialized;
-impl gpui_kit::Global for Initialized {}
+impl guiraffe_gpui::Global for Initialized {}
 pub fn init(cx: &mut App) {
     if cx.has_global::<Initialized>() {
         return;
     }
     let theme = cx.try_global::<GuiraffeTheme>().cloned();
-    gpui_kit::init(cx);
+    guiraffe_gpui::init(cx);
     if let Some(theme) = theme {
         guiraffe_core::apply(theme, cx);
     } else {
         guiraffe_core::init(cx);
     }
     Root::register_plugin::<OverlayHost>(cx, OverlayHost::new);
-    cx.bind_keys([gpui_kit::KeyBinding::new(
+    cx.bind_keys([guiraffe_gpui::KeyBinding::new(
         "escape",
         IgnoreEscape,
         Some("GrModalEscapeDisabled > Sheet"),
@@ -879,7 +879,7 @@ pub fn init(cx: &mut App) {
     cx.set_global(Initialized);
 }
 /// Build this Root inside `WindowManager::open` to keep its typed window handle.
-pub fn root(view: impl Into<gpui_kit::AnyView>, window: &mut Window, cx: &mut App) -> Entity<Root> {
+pub fn root(view: impl Into<guiraffe_gpui::AnyView>, window: &mut Window, cx: &mut App) -> Entity<Root> {
     match view.into().downcast::<Root>() {
         Ok(root) => root,
         Err(view) => {
@@ -890,13 +890,13 @@ pub fn root(view: impl Into<gpui_kit::AnyView>, window: &mut Window, cx: &mut Ap
 }
 
 struct CachedContent {
-    view: gpui_kit::AnyView,
+    view: guiraffe_gpui::AnyView,
 }
 impl Render for CachedContent {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         self.view
             .clone()
-            .cached(gpui_kit::StyleRefinement::default().size_full())
+            .cached(guiraffe_gpui::StyleRefinement::default().size_full())
     }
 }
 /// Four-sided Controls sheet with GUIraffe sizing. Controls permits one sheet per window.
@@ -940,10 +940,10 @@ impl Drawer {
         window: &mut Window,
         cx: &mut App,
         build: impl Fn(
-            gpui_kit::component::sheet::Sheet,
+            guiraffe_gpui::component::sheet::Sheet,
             &mut Window,
             &mut App,
-        ) -> gpui_kit::component::sheet::Sheet
+        ) -> guiraffe_gpui::component::sheet::Sheet
         + 'static,
     ) -> Result<OverlayId, OverlayError> {
         self.open_with_close(window, cx, build, |_, _| {})
@@ -954,10 +954,10 @@ impl Drawer {
         window: &mut Window,
         cx: &mut App,
         build: impl Fn(
-            gpui_kit::component::sheet::Sheet,
+            guiraffe_gpui::component::sheet::Sheet,
             &mut Window,
             &mut App,
-        ) -> gpui_kit::component::sheet::Sheet
+        ) -> guiraffe_gpui::component::sheet::Sheet
         + 'static,
         close: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Result<OverlayId, OverlayError> {
@@ -971,10 +971,10 @@ impl Drawer {
             id
         });
         let placement = match self.side {
-            crate::position::Side::Top => gpui_kit::component::Placement::Top,
-            crate::position::Side::Bottom => gpui_kit::component::Placement::Bottom,
-            crate::position::Side::Left => gpui_kit::component::Placement::Left,
-            crate::position::Side::Right => gpui_kit::component::Placement::Right,
+            crate::position::Side::Top => guiraffe_gpui::component::Placement::Top,
+            crate::position::Side::Bottom => guiraffe_gpui::component::Placement::Bottom,
+            crate::position::Side::Left => guiraffe_gpui::component::Placement::Left,
+            crate::position::Side::Right => guiraffe_gpui::component::Placement::Right,
         };
         let previous = window.focused(cx).map(|focus| focus.downgrade());
         let close = std::rc::Rc::new(close);
@@ -1010,9 +1010,9 @@ impl Drawer {
 #[cfg(test)]
 mod review_tests {
     use super::*;
-    use gpui_kit::TestAppContext;
+    use guiraffe_gpui::TestAppContext;
     use std::cell::Cell;
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn review_6_paused_toasts_stop_timer(cx: &mut TestAppContext) {
         cx.update(init);
         let handle = crate::gpui_tests::open(cx);
@@ -1031,7 +1031,7 @@ mod review_tests {
         })
         .expect("window");
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn review_7_clean_notifies_observers(cx: &mut TestAppContext) {
         cx.update(init);
         let handle = crate::gpui_tests::open(cx);
@@ -1054,7 +1054,7 @@ mod review_tests {
         );
         drop(subscription);
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn removed_contexts_release_builders_under_churn(cx: &mut TestAppContext) {
         cx.update(init);
         let handle = crate::gpui_tests::open(cx);
@@ -1078,7 +1078,7 @@ mod review_tests {
         .expect("test window");
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn window_close_releases_toasts_even_when_host_handle_survives(cx: &mut TestAppContext) {
         cx.update(init);
         let handle = crate::gpui_tests::open(cx);
@@ -1105,7 +1105,7 @@ mod review_tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn review_12_window_close_breaks_context_root_cycle(cx: &mut TestAppContext) {
         cx.update(init);
         let handle = crate::gpui_tests::open(cx);
@@ -1138,8 +1138,8 @@ mod review_tests {
 #[cfg(test)]
 mod admission_failure_tests {
     use super::*;
-    #[gpui_kit::test]
-    fn review_1_failed_admission_promotes_persistent_successor(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn review_1_failed_admission_promotes_persistent_successor(cx: &mut guiraffe_gpui::TestAppContext) {
         cx.update(init);
         let handle = crate::gpui_tests::open(cx);
         cx.update_window(handle.into(), |_, window, cx| {

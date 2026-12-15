@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use gpui_kit::component::{Sizable, button::Button};
-use gpui_kit::{
+use guiraffe_gpui::component::{Sizable, button::Button};
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, div, px,
 };

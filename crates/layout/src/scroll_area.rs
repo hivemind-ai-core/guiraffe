@@ -2,7 +2,7 @@
 
 use crate::gpui::IntoElement;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, ParentElement as _, RenderOnce,
     ScrollHandle, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Window, div,
 };
@@ -69,7 +69,7 @@ impl ScrollArea {
     }
 
     /// Adds a child.
-    pub fn child(mut self, child: impl gpui_kit::IntoElement) -> Self {
+    pub fn child(mut self, child: impl guiraffe_gpui::IntoElement) -> Self {
         self.children.push(child.into_any_element());
         self
     }
@@ -77,7 +77,7 @@ impl ScrollArea {
     /// Adds several children.
     pub fn children(
         mut self,
-        children: impl IntoIterator<Item = impl gpui_kit::IntoElement>,
+        children: impl IntoIterator<Item = impl guiraffe_gpui::IntoElement>,
     ) -> Self {
         self.children
             .extend(children.into_iter().map(|child| child.into_any_element()));
@@ -85,14 +85,14 @@ impl ScrollArea {
     }
 }
 
-impl gpui_kit::Styled for ScrollArea {
+impl guiraffe_gpui::Styled for ScrollArea {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
 impl RenderOnce for ScrollArea {
-    fn render(self, _: &mut Window, _: &mut App) -> impl gpui_kit::IntoElement {
+    fn render(self, _: &mut Window, _: &mut App) -> impl guiraffe_gpui::IntoElement {
         let mut element = div().id(self.id).size_full().min_w_0().min_h_0();
         if self.scroll_x {
             element = element.overflow_x_scroll();
@@ -103,7 +103,7 @@ impl RenderOnce for ScrollArea {
         if let Some(handle) = &self.handle {
             element = element.track_scroll(handle);
         }
-        element = gpui_kit::base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::base::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }

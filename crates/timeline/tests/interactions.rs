@@ -1,6 +1,6 @@
 //! Real native gestures and shell invalidation, on either GPUI backend.
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{
+use guiraffe_gpui::test::TestWindowExt;
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, Focusable, IntoElement, Modifiers, MouseButton,
     ParentElement, Render, Role, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
 };
@@ -17,7 +17,7 @@ impl<V: Render> Render for Shell<V> {
         div().size_full().child(
             self.view
                 .clone()
-                .cached(gpui_kit::StyleRefinement::default().size_full()),
+                .cached(guiraffe_gpui::StyleRefinement::default().size_full()),
         )
     }
 }
@@ -29,7 +29,7 @@ impl<V: Render> Render for WindowRoot<V> {
         div().size_full().child(
             self.shell
                 .clone()
-                .cached(gpui_kit::StyleRefinement::default().size_full()),
+                .cached(guiraffe_gpui::StyleRefinement::default().size_full()),
         )
     }
 }
@@ -38,7 +38,7 @@ fn mount<V: Render>(
     build: impl FnOnce(&mut App) -> Entity<V>,
 ) -> (Entity<V>, Rc<Cell<usize>>, &mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let mut editor = None;
@@ -56,7 +56,7 @@ fn mount<V: Render>(
     vcx.run_until_parked();
     (editor.expect("editor"), renders, vcx)
 }
-fn click(vcx: &mut VisualTestContext, p: gpui_kit::Point<gpui_kit::Pixels>, shift: bool) {
+fn click(vcx: &mut VisualTestContext, p: guiraffe_gpui::Point<guiraffe_gpui::Pixels>, shift: bool) {
     vcx.simulate_click(
         p,
         Modifiers {
@@ -68,15 +68,15 @@ fn click(vcx: &mut VisualTestContext, p: gpui_kit::Point<gpui_kit::Pixels>, shif
 }
 fn drag(
     vcx: &mut VisualTestContext,
-    a: gpui_kit::Point<gpui_kit::Pixels>,
-    b: gpui_kit::Point<gpui_kit::Pixels>,
+    a: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
+    b: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
 ) {
     vcx.simulate_mouse_down(a, MouseButton::Left, Default::default());
     vcx.simulate_mouse_move(b, Some(MouseButton::Left), Default::default());
     vcx.simulate_mouse_up(b, MouseButton::Left, Default::default());
     vcx.run_until_parked();
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn ruler_drags_commit_one_undo_step(cx: &mut TestAppContext) {
     use guiraffe_state::UndoEvent;
     use guiraffe_timeline::ruler_model::*;
@@ -154,7 +154,7 @@ fn ruler_drags_commit_one_undo_step(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn host_owned_ruler_history_replays_event_undo_and_redo(cx: &mut TestAppContext) {
     use guiraffe_timeline::ruler_model::*;
     let store = cx.update(|cx| {
@@ -208,7 +208,7 @@ fn host_owned_ruler_history_replays_event_undo_and_redo(cx: &mut TestAppContext)
     assert_eq!(events.borrow().len(), 2);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn ruler_loop_toggle_flips_the_loop_from_the_pointer(cx: &mut TestAppContext) {
     use guiraffe_timeline::ruler_model::*;
     let store = cx.update(|cx| ruler_store(RulerModel::new(0.0..16., TimeFormat::Seconds), 8, cx));
@@ -253,7 +253,7 @@ fn ruler_loop_toggle_flips_the_loop_from_the_pointer(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn ruler_locators_report_context_menus_double_clicks_and_hover(cx: &mut TestAppContext) {
     use guiraffe_timeline::ruler_model::*;
     let store = cx.update(|cx| {
@@ -300,7 +300,7 @@ fn ruler_locators_report_context_menus_double_clicks_and_hover(cx: &mut TestAppC
     vcx.simulate_mouse_move(on_label, None, Default::default());
     vcx.update(|_, cx| assert_eq!(ruler.read(cx).hovered_locator(), Some(LocatorId(4))));
     vcx.simulate_click(on_label, Default::default());
-    vcx.simulate_event(gpui_kit::MouseDownEvent {
+    vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
         button: MouseButton::Left,
         position: on_label,
         modifiers: Default::default(),
@@ -341,7 +341,7 @@ fn dope_at(
     vcx: &mut VisualTestContext,
     row: usize,
     time: f64,
-) -> gpui_kit::Point<gpui_kit::Pixels> {
+) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
     let b = vcx.debug_bounds("dope-body").expect("body");
     let x = vcx.update(|_, cx| v.read(cx).axis().x(time));
     point(
@@ -353,7 +353,7 @@ fn dope_at(
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dope_pointer_multiselect_moves_together_and_keeps_shell(cx: &mut TestAppContext) {
     let (view, _renders, vcx) = mount(cx, dope);
     let a = dope_at(&view, vcx, 1, 0.5);
@@ -374,7 +374,7 @@ fn dope_pointer_multiselect_moves_together_and_keeps_shell(cx: &mut TestAppConte
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dope_box_selection_channel_controls_and_global_lock(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, dope);
     let a = dope_at(&view, vcx, 1, 0.2);
@@ -419,7 +419,7 @@ fn dope_box_selection_channel_controls_and_global_lock(cx: &mut TestAppContext) 
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dope_keyboard_is_opt_in_and_per_channel_locks_survive(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, dope);
     let a = dope_at(&view, vcx, 1, 0.5);
@@ -472,7 +472,7 @@ fn dope_keyboard_is_opt_in_and_per_channel_locks_survive(cx: &mut TestAppContext
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bar_sparse_pointer_path_draws_every_bar_and_lock_blocks(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, |cx| BarCurveView::new(BarCurve::new(32, 0., 1.), cx));
     let before = vcx.debug_bounds("bar-curve").expect("bars");
@@ -511,7 +511,7 @@ fn curve_at(
     vcx: &mut VisualTestContext,
     t: f64,
     value: f64,
-) -> gpui_kit::Point<gpui_kit::Pixels> {
+) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
     let b = vcx.debug_bounds("curve-body").expect("curve");
     let (x, y) = vcx.update(|_, cx| {
         let v = v.read(cx);
@@ -523,7 +523,7 @@ fn curve_at(
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn curve_key_and_tangent_pointer_edits_keep_shell(cx: &mut TestAppContext) {
     let (view, _renders, vcx) = mount(cx, curves);
     let a = curve_at(&view, vcx, 0.5, 0.5);
@@ -541,7 +541,7 @@ fn curve_key_and_tangent_pointer_edits_keep_shell(cx: &mut TestAppContext) {
     assert!((key.t - 0.6).abs() < 0.02);
     assert!((key.v - 0.4).abs() < 0.02);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn external_curve_api_multi_visibility_and_segment_edits(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, curves);
     vcx.update(|_, cx| {
@@ -565,7 +565,7 @@ fn external_curve_api_multi_visibility_and_segment_edits(cx: &mut TestAppContext
     assert_eq!(vcx.update(|_, cx| view.read(cx).curve().keys().len()), 2);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn editing_apis_invalidate_only_the_editor(cx: &mut TestAppContext) {
     {
         let (view, renders, vcx) = mount(cx, dope);
@@ -612,7 +612,7 @@ fn editing_apis_invalidate_only_the_editor(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn gantt_and_tracks_row_lock_buttons_toggle_admission(cx: &mut TestAppContext) {
     {
         let (view, _, vcx) = mount(cx, |cx| {
@@ -670,7 +670,7 @@ fn gantt_and_tracks_row_lock_buttons_toggle_admission(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dense_tracks_select_a_clip_by_canvas_position(cx: &mut TestAppContext) {
     for (count, target) in [(64, 27), (10_000, 4_321)] {
         let mut track = Track::default();
@@ -699,7 +699,7 @@ fn dense_tracks_select_a_clip_by_canvas_position(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn gantt_virtual_rows_scroll_and_hit_test_content_coordinates(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, |cx| {
         GanttView::new(
@@ -719,9 +719,9 @@ fn gantt_virtual_rows_scroll_and_hit_test_content_coordinates(cx: &mut TestAppCo
     assert!(vcx.debug_bounds("task-lock-0").is_some());
     assert!(vcx.debug_bounds("task-lock-9999").is_none());
     let body = vcx.debug_bounds("gantt-body").expect("Gantt body");
-    vcx.simulate_event(gpui_kit::ScrollEvent {
+    vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: body.center(),
-        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.0), px(-320_000.0))),
+        delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(0.0), px(-320_000.0))),
         ..Default::default()
     });
     vcx.run_until_parked();
@@ -735,7 +735,7 @@ fn gantt_virtual_rows_scroll_and_hit_test_content_coordinates(cx: &mut TestAppCo
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dope_virtual_rows_scroll_without_instantiating_offscreen_controls(cx: &mut TestAppContext) {
     let (_, _, vcx) = mount(cx, |cx| {
         DopeSheet::new(
@@ -750,9 +750,9 @@ fn dope_virtual_rows_scroll_without_instantiating_offscreen_controls(cx: &mut Te
     assert!(vcx.debug_bounds("channel-lock-0").is_some());
     assert!(vcx.debug_bounds("channel-lock-9999").is_none());
     let p = vcx.debug_bounds("dope-body").expect("body").center();
-    vcx.simulate_event(gpui_kit::ScrollEvent {
+    vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: p,
-        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-300_000.))),
+        delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(0.), px(-300_000.))),
         ..Default::default()
     });
     vcx.run_until_parked();
@@ -763,7 +763,7 @@ fn dope_virtual_rows_scroll_without_instantiating_offscreen_controls(cx: &mut Te
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn additive_box_selection_can_shrink_without_leaving_trailing_keys(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, dope);
     let b = dope_at(&view, vcx, 2, 1.3);
@@ -793,7 +793,7 @@ fn additive_box_selection_can_shrink_without_leaving_trailing_keys(cx: &mut Test
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn new_surfaces_have_roles_opt_in_focus_and_shared_ring(cx: &mut TestAppContext) {
     {
         let (view, _, vcx) = mount(cx, dope);
@@ -863,7 +863,7 @@ fn new_surfaces_have_roles_opt_in_focus_and_shared_ring(cx: &mut TestAppContext)
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dope_grab_offset_does_not_jump_on_first_move(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, |cx| {
         DopeSheet::new(
@@ -888,7 +888,7 @@ fn dope_grab_offset_does_not_jump_on_first_move(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn box_anchor_stays_on_original_content_row_during_scroll(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, |cx| {
         DopeSheet::new(
@@ -903,9 +903,9 @@ fn box_anchor_stays_on_original_content_row_during_scroll(cx: &mut TestAppContex
     let a = dope_at(&view, vcx, 0, 0.1);
     let end = dope_at(&view, vcx, 1, 0.8);
     vcx.simulate_mouse_down(a, MouseButton::Left, Default::default());
-    vcx.simulate_event(gpui_kit::ScrollEvent {
+    vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: a,
-        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-56.))),
+        delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(0.), px(-56.))),
         ..Default::default()
     });
     vcx.simulate_mouse_move(end, Some(MouseButton::Left), Default::default());
@@ -921,7 +921,7 @@ fn box_anchor_stays_on_original_content_row_during_scroll(cx: &mut TestAppContex
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn curve_pointer_drag_snaps_while_dragging_and_shift_bypasses(cx: &mut TestAppContext) {
     let (view, _, vcx) = mount(cx, curves);
     vcx.update(|_, cx| {
@@ -937,19 +937,19 @@ fn curve_pointer_drag_snaps_while_dragging_and_shift_bypasses(cx: &mut TestAppCo
     });
     let key = |vcx: &mut VisualTestContext| vcx.update(|_, cx| view.read(cx).curve().keys()[1]);
     let mid = curve_at(&view, vcx, 1.36, 0.42);
-    let none = gpui_kit::Modifiers::default();
-    let shift = gpui_kit::Modifiers::shift();
+    let none = guiraffe_gpui::Modifiers::default();
+    let shift = guiraffe_gpui::Modifiers::shift();
     // Pointer events carry the bypass while the view is unfocused.
     let a = curve_at(&view, vcx, 1.5, 0.8);
     let to = curve_at(&view, vcx, 1.36, 0.42);
-    vcx.simulate_mouse_down(a, gpui_kit::MouseButton::Left, none);
-    vcx.simulate_mouse_move(to, Some(gpui_kit::MouseButton::Left), shift);
+    vcx.simulate_mouse_down(a, guiraffe_gpui::MouseButton::Left, none);
+    vcx.simulate_mouse_move(to, Some(guiraffe_gpui::MouseButton::Left), shift);
     let k = key(vcx);
     assert!(
         (k.t - 1.36).abs() < 0.02 && (k.v - 0.42).abs() < 0.02,
         "shift on the move frees: {k:?}"
     );
-    vcx.simulate_mouse_up(to, gpui_kit::MouseButton::Left, shift);
+    vcx.simulate_mouse_up(to, guiraffe_gpui::MouseButton::Left, shift);
     vcx.update(|_, cx| {
         view.update(cx, |v, cx| {
             let mut c = v.curve().clone();
@@ -960,8 +960,8 @@ fn curve_pointer_drag_snaps_while_dragging_and_shift_bypasses(cx: &mut TestAppCo
     });
     // A bypass toggled without moving needs focus (modifier events follow focus).
     vcx.update(|w, cx| view.read(cx).focus_handle(cx).focus(w, cx));
-    vcx.simulate_mouse_down(a, gpui_kit::MouseButton::Left, none);
-    vcx.simulate_mouse_move(mid, Some(gpui_kit::MouseButton::Left), none);
+    vcx.simulate_mouse_down(a, guiraffe_gpui::MouseButton::Left, none);
+    vcx.simulate_mouse_move(mid, Some(guiraffe_gpui::MouseButton::Left), none);
     let k = key(vcx);
     assert_eq!((k.t, k.v), (1.25, 0.5), "preview snaps mid-drag");
     vcx.simulate_modifiers_change(shift);
@@ -977,7 +977,7 @@ fn curve_pointer_drag_snaps_while_dragging_and_shift_bypasses(cx: &mut TestAppCo
         "releasing shift re-snaps"
     );
     let preview = key(vcx);
-    vcx.simulate_mouse_up(mid, gpui_kit::MouseButton::Left, none);
+    vcx.simulate_mouse_up(mid, guiraffe_gpui::MouseButton::Left, none);
     assert_eq!(key(vcx), preview, "the committed edit is the last preview");
 }
 
@@ -1012,10 +1012,10 @@ fn bars_with_events(
 }
 
 fn held_key(vcx: &mut VisualTestContext, key: &'static str) {
-    let keystroke = gpui_kit::Keystroke::parse(key).unwrap_or_else(|_| panic!("a key"));
+    let keystroke = guiraffe_gpui::Keystroke::parse(key).unwrap_or_else(|_| panic!("a key"));
     vcx.update(move |w, cx| {
         w.dispatch_event(
-            gpui_kit::PlatformInput::KeyDown(gpui_kit::KeyDownEvent {
+            guiraffe_gpui::PlatformInput::KeyDown(guiraffe_gpui::KeyDownEvent {
                 keystroke,
                 is_held: true,
                 prefer_character_input: false,
@@ -1025,7 +1025,7 @@ fn held_key(vcx: &mut VisualTestContext, key: &'static str) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bar_keys_move_along_the_row_and_home_end_jump(cx: &mut TestAppContext) {
     let (view, events, vcx) = bars_with_events(cx, None);
     let focused = |vcx: &mut VisualTestContext| vcx.update(|_, cx| view.read(cx).focused_bar());
@@ -1046,7 +1046,7 @@ fn bar_keys_move_along_the_row_and_home_end_jump(cx: &mut TestAppContext) {
     assert!(events.borrow().is_empty(), "navigation changes nothing");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bar_nudges_are_one_change_per_press_and_per_repeat(cx: &mut TestAppContext) {
     let (view, events, vcx) = bars_with_events(cx, Some(8));
     vcx.simulate_keystrokes("right right up");

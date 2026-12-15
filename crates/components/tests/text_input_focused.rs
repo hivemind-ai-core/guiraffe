@@ -1,7 +1,7 @@
 //! `Window::text_input_focused` (#260): true while a text entry holds focus (a text input,
 //! including during IME composition; a number field's typed entry; Unified typed entry on a
 //! knob and an XY pad), false once focus leaves (blur, Escape, Enter).
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, Context, Entity, EntityInputHandler as _, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px,
 };
@@ -62,7 +62,7 @@ fn focused(vcx: &mut VisualTestContext) -> bool {
     vcx.update(|window, _| window.text_input_focused())
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn text_input_focus_flips_the_query(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx);
     assert!(!focused(vcx), "nothing focused yet");
@@ -96,12 +96,12 @@ fn text_input_focus_flips_the_query(cx: &mut TestAppContext) {
     assert!(!focused(vcx));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn number_field_typing_mode_flips_the_query(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx);
     // The field focused but not typing is not a text entry.
     vcx.update(|window, cx| {
-        window.focus(&gpui_kit::Focusable::focus_handle(m.field.read(cx), cx), cx)
+        window.focus(&guiraffe_gpui::Focusable::focus_handle(m.field.read(cx), cx), cx)
     });
     vcx.run_until_parked();
     assert!(!focused(vcx), "a field outside typed entry");
@@ -124,7 +124,7 @@ fn number_field_typing_mode_flips_the_query(cx: &mut TestAppContext) {
     assert!(!focused(vcx), "after Enter");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn unified_typed_entry_counts(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx);
     vcx.update(|window, cx| m.knob.update(cx, |k, cx| k.begin_entry(window, cx)));
@@ -142,7 +142,7 @@ fn unified_typed_entry_counts(cx: &mut TestAppContext) {
     assert!(!focused(vcx));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_key_handler_sees_focus_gained_in_the_same_turn(cx: &mut TestAppContext) {
     // Key dispatch draws a dirty window first, so a keystroke right after focusing (no
     // frame in between) already sees the text entry.

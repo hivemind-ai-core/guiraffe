@@ -4,7 +4,7 @@
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement, Point, Render,
     Role, ScrollDelta, ScrollEvent, Styled, TestAppContext, TouchPhase, VisualTestContext, Window,
     div, point, px, size,
@@ -46,7 +46,7 @@ type Events = Rc<RefCell<Vec<GridEvent>>>;
 
 fn mount(
     cx: &mut TestAppContext,
-    make: impl FnOnce(&mut gpui_kit::App) -> GridHandle,
+    make: impl FnOnce(&mut guiraffe_gpui::App) -> GridHandle,
 ) -> (GridHandle, RenderCounter, Events, &mut VisualTestContext) {
     let renders = RenderCounter::new();
     let r = renders.clone();
@@ -70,7 +70,7 @@ fn mount(
 
 fn mount_with_cells(
     cx: &mut TestAppContext,
-    make: impl FnOnce(&mut gpui_kit::App) -> GridHandle,
+    make: impl FnOnce(&mut guiraffe_gpui::App) -> GridHandle,
 ) -> (GridHandle, RenderCounter, Events, &mut VisualTestContext) {
     mount(cx, |cx| {
         let grid = make(cx);
@@ -80,7 +80,7 @@ fn mount_with_cells(
 }
 
 /// Window position of the center of (view row, display col); header when `row` is None.
-fn at(grid: &GridHandle, row: Option<usize>, col: usize) -> Point<gpui_kit::Pixels> {
+fn at(grid: &GridHandle, row: Option<usize>, col: usize) -> Point<guiraffe_gpui::Pixels> {
     let b = grid.bounds();
     let h = grid.row_height();
     let (sx, sy) = grid.scroll_offset();
@@ -94,7 +94,7 @@ fn at(grid: &GridHandle, row: Option<usize>, col: usize) -> Point<gpui_kit::Pixe
     b.origin + point(px(x), px(y))
 }
 
-fn click(vcx: &mut VisualTestContext, p: Point<gpui_kit::Pixels>, m: Modifiers) {
+fn click(vcx: &mut VisualTestContext, p: Point<guiraffe_gpui::Pixels>, m: Modifiers) {
     vcx.simulate_click(p, m);
     vcx.run_until_parked();
 }
@@ -106,7 +106,7 @@ fn shift() -> Modifiers {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vertical_scroll_reuses_the_header_but_horizontal_scroll_refreshes_it(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount(cx, |cx| GridHandle::new(million(), columns(30), cx));
     let header_renders = grid.stats().header_renders;
@@ -121,7 +121,7 @@ fn vertical_scroll_reuses_the_header_but_horizontal_scroll_refreshes_it(cx: &mut
     assert!(grid.stats().header_renders > header_renders);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn viewport_jump_work_does_not_grow_with_source_size(cx: &mut TestAppContext) {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -162,7 +162,7 @@ fn viewport_jump_work_does_not_grow_with_source_size(cx: &mut TestAppContext) {
     assert!(larger.3 < 100);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scrolling_ten_million_rows_shows_the_right_rows(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount_with_cells(cx, |cx| {
         GridHandle::new(
@@ -216,7 +216,7 @@ fn scrolling_ten_million_rows_shows_the_right_rows(cx: &mut TestAppContext) {
     vcx.update(|w, _| assert!(w.try_find_by_label(&label).is_some(), "{label} visible"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn palette_is_shared_across_row_recycling_and_refreshes_on_theme_change(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount(cx, |cx| GridHandle::new(million(), columns(12), cx));
     vcx.update(|window, cx| {
@@ -242,7 +242,7 @@ fn palette_is_shared_across_row_recycling_and_refreshes_on_theme_change(cx: &mut
     vcx.update(|window, _| assert!(grid.focus_handle().is_focused(window)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn materialised_million_rows_keep_viewport_sized_slots(cx: &mut TestAppContext) {
     let rows = (0..1_000_000_i64).collect();
     let source = VecSource::new(rows).column(|&value| CellRef::Int(value));
@@ -258,7 +258,7 @@ fn materialised_million_rows_keep_viewport_sized_slots(cx: &mut TestAppContext) 
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn long_multilingual_cells_have_bounded_labels_and_full_copy(cx: &mut TestAppContext) {
     let value = "א界🙂".repeat(112_000);
     let source = VecSource::new(vec![value.clone()]).column(|value| CellRef::Text(value));
@@ -285,7 +285,7 @@ fn long_multilingual_cells_have_bounded_labels_and_full_copy(cx: &mut TestAppCon
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn click_shift_click_and_ctrl_click_select_rows(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, |cx| {
         let g = GridHandle::new(million(), columns(5), cx);
@@ -329,7 +329,7 @@ fn click_shift_click_and_ctrl_click_select_rows(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_navigation_select_all_and_copy(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount(cx, |cx| {
         let g = GridHandle::new(million(), columns(4), cx);
@@ -371,7 +371,7 @@ fn keyboard_navigation_select_all_and_copy(cx: &mut TestAppContext) {
     assert_eq!(grid.selection().rect(), Some((0..1_000_000, 0..4)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dragging_a_header_edge_resizes_and_header_drag_reorders(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, |cx| GridHandle::new(million(), columns(4), cx));
     let b = grid.bounds();
@@ -445,7 +445,7 @@ fn people_columns() -> Vec<ColumnDef> {
     ]
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn header_click_sorts_shift_click_adds_keys(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, |cx| GridHandle::new(people(), people_columns(), cx));
     click(vcx, at(&grid, None, 1), Modifiers::default());
@@ -482,7 +482,7 @@ fn header_click_sorts_shift_click_adds_keys(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn large_sort_runs_in_the_background(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount(cx, |cx| {
         let g = GridHandle::new(
@@ -521,20 +521,20 @@ fn large_sort_runs_in_the_background(cx: &mut TestAppContext) {
     assert_eq!(grid.source_row(5), Some(5));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn edit_commit_cancel_and_veto(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) =
         mount_with_cells(cx, |cx| GridHandle::new(people(), people_columns(), cx));
     // Double-click opens the Kit Input.
     let cell = at(&grid, Some(2), 1);
-    vcx.simulate_event(gpui_kit::MouseDownEvent {
+    vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
         button: MouseButton::Left,
         position: cell,
         modifiers: Modifiers::default(),
         click_count: 2,
         first_mouse: false,
     });
-    vcx.simulate_event(gpui_kit::MouseUpEvent {
+    vcx.simulate_event(guiraffe_gpui::MouseUpEvent {
         button: MouseButton::Left,
         position: cell,
         modifiers: Modifiers::default(),
@@ -592,7 +592,7 @@ fn edit_commit_cancel_and_veto(cx: &mut TestAppContext) {
     vcx.simulate_keystrokes("escape");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn enter_activates_non_editable_rows(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, |cx| {
         let g = GridHandle::new(million(), columns(3), cx);
@@ -615,7 +615,7 @@ fn enter_activates_non_editable_rows(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn render_isolation(cx: &mut TestAppContext) {
     let (grid, host, _, vcx) = mount_with_cells(cx, |cx| {
         let g = GridHandle::new(people(), people_columns(), cx);
@@ -672,7 +672,7 @@ fn render_isolation(cx: &mut TestAppContext) {
     vcx.update(|w, _| assert!(w.try_find_by_label("Erin").is_some()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scrolling_is_o_viewport_and_never_renders_the_host(cx: &mut TestAppContext) {
     let (grid, host, _, vcx) = mount(cx, |cx| GridHandle::new(million(), columns(8), cx));
     let pool = grid.stats().pool as u64;
@@ -698,7 +698,7 @@ fn scrolling_is_o_viewport_and_never_renders_the_host(cx: &mut TestAppContext) {
     assert_eq!(grid.stats(), before);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn focus_policy_and_stable_layout(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount(cx, |cx| GridHandle::new(million(), columns(3), cx));
     click(vcx, at(&grid, Some(0), 0), Modifiers::default());
@@ -709,7 +709,7 @@ fn focus_policy_and_stable_layout(cx: &mut TestAppContext) {
     guiraffe_test::layout::assert_same_bounds(vcx, &["grid"], &base, "focused");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn canvas_cells_remain_pointer_and_keyboard_targets(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount(cx, |cx| {
         let grid = GridHandle::new(million(), columns(4), cx);
@@ -731,7 +731,7 @@ fn canvas_cells_remain_pointer_and_keyboard_targets(cx: &mut TestAppContext) {
     assert_eq!(grid.selection().cursor, Some(CellPos::new(1, 2)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn accessibility_roles_and_indices(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount_with_cells(cx, |cx| {
         let mut cols = columns(4);
@@ -762,7 +762,7 @@ fn accessibility_roles_and_indices(cx: &mut TestAppContext) {
     assert_eq!(grid.layout().display(0).map(|(_, p)| p.def), Some(3));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shared_source_reports_busy_on_edit(cx: &mut TestAppContext) {
     let src: Arc<dyn GridSource> = Arc::new(people());
     let keep = src.clone();
@@ -786,7 +786,7 @@ fn has(events: &Events, f: impl Fn(&GridEvent) -> bool) -> bool {
     events.borrow().iter().any(f)
 }
 
-fn multi_people(cx: &mut gpui_kit::App) -> GridHandle {
+fn multi_people(cx: &mut guiraffe_gpui::App) -> GridHandle {
     let g = GridHandle::new(people(), people_columns(), cx);
     g.set_options(
         GridOptions {
@@ -799,7 +799,7 @@ fn multi_people(cx: &mut gpui_kit::App) -> GridHandle {
     g
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn selection_follows_source_rows_through_sort_and_filter(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, multi_people);
     // View row 0 is Carol (source 0).
@@ -848,7 +848,7 @@ fn selection_follows_source_rows_through_sort_and_filter(cx: &mut TestAppContext
     )));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn select_all_stays_compact_through_background_filter(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount(cx, |cx| {
         let grid = GridHandle::new(
@@ -886,7 +886,7 @@ fn select_all_stays_compact_through_background_filter(cx: &mut TestAppContext) {
     assert_eq!(grid.selection().cursor, Some(CellPos::new(1, 0)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn open_edit_survives_a_sort(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, multi_people);
     vcx.update(|w, cx| assert!(grid.begin_edit(0, 0, w, cx)));
@@ -910,7 +910,7 @@ fn open_edit_survives_a_sort(cx: &mut TestAppContext) {
     vcx.update(|w, _| assert!(grid.focus_handle().is_focused(w), "focus back on the grid"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn edit_on_a_filtered_out_row_is_cancelled_and_focus_returns(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, multi_people);
     vcx.update(|w, cx| assert!(grid.begin_edit(0, 0, w, cx)));
@@ -939,7 +939,7 @@ fn edit_on_a_filtered_out_row_is_cancelled_and_focus_returns(cx: &mut TestAppCon
     assert!(grid.selection().cursor.is_some());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn commit_during_a_background_sort_is_queued_not_rejected(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, |cx| {
         let src = VecSource::new((0..120_000i64).collect::<Vec<_>>()).editable_column(
@@ -981,7 +981,7 @@ fn commit_during_a_background_sort_is_queued_not_rejected(cx: &mut TestAppContex
     )));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn editor_follows_its_column_and_closes_when_hidden(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, multi_people);
     // Edit Age (definition 1, display 1).
@@ -1010,7 +1010,7 @@ fn editor_follows_its_column_and_closes_when_hidden(cx: &mut TestAppContext) {
     )));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_new_edit_cancels_the_open_one_and_rerenders_its_row(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, multi_people);
     vcx.update(|w, cx| assert!(grid.begin_edit(0, 0, w, cx)));
@@ -1027,7 +1027,7 @@ fn a_new_edit_cancels_the_open_one_and_rerenders_its_row(cx: &mut TestAppContext
     assert_eq!(grid.editing_cell(), Some(CellPos::new(2, 0)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn recycled_slots_show_their_new_rows(cx: &mut TestAppContext) {
     // Scrolling by exactly `pool` rows puts row r + pool in row r's slot at the *same*
     // bounds, so gpui-fast would replay the old row unless the slot is notified.
@@ -1066,7 +1066,7 @@ fn recycled_slots_show_their_new_rows(cx: &mut TestAppContext) {
     assert!(!old.is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn copy_reports_truncation_and_runs_big_copies_off_thread(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, |cx| {
         let g = GridHandle::new(million(), columns(3), cx);
@@ -1132,7 +1132,7 @@ fn copy_reports_truncation_and_runs_big_copies_off_thread(cx: &mut TestAppContex
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn header_drop_across_bands_is_ignored(cx: &mut TestAppContext) {
     let (grid, _, events, vcx) = mount(cx, |cx| {
         let mut cols = columns(4);
@@ -1159,7 +1159,7 @@ fn header_drop_across_bands_is_ignored(cx: &mut TestAppContext) {
     assert_eq!(grid.column_order(), vec![0, 2, 1, 3]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn rows_expose_their_aria_row_index(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount(cx, |cx| {
         let grid = GridHandle::new(
@@ -1211,7 +1211,7 @@ fn rows_expose_their_aria_row_index(cx: &mut TestAppContext) {
 /// The horizontal scrollbar is driven by real pointer input at the thumb's
 /// painted position, so a thumb outside the grid's hit area or under another
 /// element fails here.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dragging_the_horizontal_thumb_scrolls_the_center_band(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount(cx, |cx| {
         let mut cols = columns(30);
@@ -1278,7 +1278,7 @@ fn dragging_the_horizontal_thumb_scrolls_the_center_band(cx: &mut TestAppContext
 /// The grid builds the rows the viewport shows and no more: a row outside it
 /// is clipped, and the rows that scroll in are built in the frame they are
 /// needed. The extra slot is the row that is coming into view.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_grid_builds_only_the_rows_the_viewport_shows(cx: &mut TestAppContext) {
     let (grid, _, _, vcx) = mount(cx, |cx| GridHandle::new(million(), columns(8), cx));
     let visible = grid.visible_rows().len();

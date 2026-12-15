@@ -3,7 +3,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{AnyElement, AnyView, App, IntoElement, ParentElement, Styled, Window, div, px};
+use guiraffe_gpui::{AnyElement, AnyView, App, IntoElement, ParentElement, Styled, Window, div, px};
 use guiraffe_components::*;
 use guiraffe_core::{ColorName, Size};
 

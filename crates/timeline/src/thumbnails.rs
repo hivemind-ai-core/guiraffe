@@ -15,7 +15,7 @@
 
 use std::{ops::Range, sync::Arc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, IntoElement, ParentElement, Refineable, RenderOnce, StyleRefinement, Styled,
     Window, canvas, div, fill, point, px, size,
 };
@@ -95,7 +95,7 @@ pub fn note_rects(
 }
 
 /// The ink colour: the given family (else primary), readable on the body surface.
-fn ink(color: Option<ColorName>, cx: &App) -> gpui_kit::Hsla {
+fn ink(color: Option<ColorName>, cx: &App) -> guiraffe_gpui::Hsla {
     let theme = GuiraffeTheme::global(cx);
     let preferred = theme.resolve_ctx().filled_shade();
     let color = color.unwrap_or(theme.primary);
@@ -140,7 +140,7 @@ impl RenderOnce for WaveformThumbnail {
         let mut root = div().flex_none().w(px(WIDTH)).h(px(HEIGHT)).child(
             canvas(
                 |_, _, _| (),
-                move |bounds: Bounds<gpui_kit::Pixels>, _, window, _| {
+                move |bounds: Bounds<guiraffe_gpui::Pixels>, _, window, _| {
                     let width = f32::from(bounds.size.width).floor().max(0.0) as usize;
                     let half = f32::from(bounds.size.height) / 2.0;
                     let mid = bounds.origin.y + px(half);
@@ -207,7 +207,7 @@ impl RenderOnce for NoteThumbnail {
         let mut root = div().flex_none().w(px(WIDTH)).h(px(HEIGHT)).child(
             canvas(
                 |_, _, _| (),
-                move |bounds: Bounds<gpui_kit::Pixels>, _, window, _| {
+                move |bounds: Bounds<guiraffe_gpui::Pixels>, _, window, _| {
                     let Some((span, pitches)) = frame.clone() else {
                         return;
                     };

@@ -4,7 +4,7 @@
 //! test app (no installed fonts) must not be the one that resolves it here.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     component::menu::PopupMenu, component::menu::PopupMenuItem, div, px, rgb, size,
 };
@@ -16,7 +16,7 @@ use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 type Log = Rc<RefCell<Vec<&'static str>>>;
 
-fn menu(window: &mut Window, cx: &mut gpui_kit::App, log: Log) -> Entity<PopupMenu> {
+fn menu(window: &mut Window, cx: &mut guiraffe_gpui::App, log: Log) -> Entity<PopupMenu> {
     PopupMenu::build(window, cx, move |menu, _, _| {
         let item = |label: &'static str| {
             let log = log.clone();

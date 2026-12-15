@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-gpui-kit.workspace = true
+guiraffe-gpui.workspace = true
 guiraffe-commands.workspace = true
 guiraffe-windows.workspace = true
 serde.workspace = true
@@ -24,7 +24,7 @@ ksni = { version = "0.3.7", optional = true, default-features = false, features 
 tray-icon = { version = "0.26", optional = true, default-features = false }
 
 [dev-dependencies]
-gpui-kit = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { workspace = true, features = ["test-support"] }
 
 [features]
 default = []

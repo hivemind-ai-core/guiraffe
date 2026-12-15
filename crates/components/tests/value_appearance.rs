@@ -4,9 +4,9 @@
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use guiraffe_gpui::test::{TestQueryExt as _, TestWindowExt as _};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render,
     Styled, TestAppContext, VisualTestContext, Window, div, point, px,
 };
@@ -72,13 +72,13 @@ fn knob(appearance: ValueAppearance) -> ValueStyle {
 fn centre(
     vcx: &mut VisualTestContext,
     c: &Entity<ValueControl>,
-) -> gpui_kit::Point<gpui_kit::Pixels> {
+) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
     vcx.update(|_, cx| c.read(cx).painted_bounds())
         .unwrap()
         .center()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn only_an_interactive_arc_rerenders_on_hover(cx: &mut TestAppContext) {
     for (policy, expected) in [(ValueArc::Always, 0), (ValueArc::Interactive, 2)] {
         let style = knob(ValueAppearance {
@@ -102,7 +102,7 @@ fn only_an_interactive_arc_rerenders_on_hover(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_interactive_arc_stays_through_a_drag_released_outside(cx: &mut TestAppContext) {
     let style = knob(ValueAppearance {
         value_arc: ValueArc::Interactive,
@@ -130,7 +130,7 @@ fn an_interactive_arc_stays_through_a_drag_released_outside(cx: &mut TestAppCont
     assert!(!shown(vcx), "hidden after the release outside");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn no_readout_hides_a_compact_drag_readout(cx: &mut TestAppContext) {
     for readout in [true, false] {
         let style = ValueStyle {
@@ -151,7 +151,7 @@ fn no_readout_hides_a_compact_drag_readout(cx: &mut TestAppContext) {
         let floating = vcx.update(|window, cx| {
             window.render_frame(cx);
             window
-                .try_find(gpui_kit::SharedString::from("knob-drag-readout"))
+                .try_find(guiraffe_gpui::SharedString::from("knob-drag-readout"))
                 .is_some()
         });
         assert_eq!(floating, readout, "readout: {readout}");
@@ -160,7 +160,7 @@ fn no_readout_hides_a_compact_drag_readout(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_hidden_readout_keeps_the_accessible_name_and_value(cx: &mut TestAppContext) {
     let style = knob(ValueAppearance {
         caption: ValueCaption::Below,
@@ -184,7 +184,7 @@ fn a_hidden_readout_keeps_the_accessible_name_and_value(cx: &mut TestAppContext)
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_live_dot_on_a_ring_paints_without_a_knob_render(cx: &mut TestAppContext) {
     let style = knob(ValueAppearance {
         mod_width: Some(2.0),
@@ -192,7 +192,7 @@ fn a_live_dot_on_a_ring_paints_without_a_knob_render(cx: &mut TestAppContext) {
         live_ring: LiveRing::Modulation(0),
         ..ValueAppearance::DEFAULT
     });
-    let arcs = vec![ModArc::new(0.2, 0.8, gpui_kit::red())];
+    let arcs = vec![ModArc::new(0.2, 0.8, guiraffe_gpui::red())];
     let (c, vcx) = mount(cx, "a/live", style, arcs);
     let live = vcx.update(|_, cx| c.update(cx, |k, cx| k.live_cell(cx)));
     vcx.run_until_parked();
@@ -224,7 +224,7 @@ fn a_live_dot_on_a_ring_paints_without_a_knob_render(cx: &mut TestAppContext) {
     assert_eq!(vcx.update(|_, cx: &mut App| LivePublisher::publish(cx)), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn rail_and_thumb_styling_keep_the_hit_geometry(cx: &mut TestAppContext) {
     let mut values = Vec::new();
     for appearance in [

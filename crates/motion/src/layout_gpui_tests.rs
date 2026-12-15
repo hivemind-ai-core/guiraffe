@@ -2,7 +2,7 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext,
     Window, canvas, div, px,
 };
@@ -125,7 +125,7 @@ fn enable_globally(cx: &mut TestAppContext, reduced: bool) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn size_starts_at_old_and_ends_at_new_then_idles(cx: &mut TestAppContext) {
     cx.update(init);
     let (f, vcx) = host(cx, 2, Some(true));
@@ -163,7 +163,7 @@ fn size_starts_at_old_and_ends_at_new_then_idles(cx: &mut TestAppContext) {
     assert_eq!(f.renders.get(), renders, "zero cost at rest");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn retargets_mid_flight_from_the_current_size(cx: &mut TestAppContext) {
     cx.update(init);
     let (f, vcx) = host(cx, 0, Some(true));
@@ -185,7 +185,7 @@ fn retargets_mid_flight_from_the_current_size(cx: &mut TestAppContext) {
     assert_eq!(f.probe.get(), 0.0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn disabled_container_is_a_plain_pass_through(cx: &mut TestAppContext) {
     enable_globally(cx, false);
     let (f, vcx) = host(cx, 2, Some(false));
@@ -194,7 +194,7 @@ fn disabled_container_is_a_plain_pass_through(cx: &mut TestAppContext) {
     assert_eq!(frame(vcx, 16), 0, "no frames requested");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn reduced_motion_is_instant(cx: &mut TestAppContext) {
     enable_globally(cx, true);
     let (f, vcx) = host(cx, 2, Some(true));
@@ -203,7 +203,7 @@ fn reduced_motion_is_instant(cx: &mut TestAppContext) {
     assert_eq!(frame(vcx, 16), 0, "no frames requested");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn global_setting_is_opt_in(cx: &mut TestAppContext) {
     cx.update(init);
     let (f, vcx) = host(cx, 2, None);
@@ -211,7 +211,7 @@ fn global_setting_is_opt_in(cx: &mut TestAppContext) {
     assert_eq!(f.probe.get(), 5.0 * ROW, "off by default");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn global_opt_in_animates(cx: &mut TestAppContext) {
     enable_globally(cx, false);
     let (f, vcx) = host(cx, 2, None);
@@ -255,7 +255,7 @@ impl Render for ListHost {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn flip_reorder_starts_at_old_positions_and_ends_at_new(cx: &mut TestAppContext) {
     cx.update(init);
     let ys: Rc<[Cell<f32>; 3]> = Rc::new([Cell::new(-1.), Cell::new(-1.), Cell::new(-1.)]);
@@ -290,7 +290,7 @@ fn flip_reorder_starts_at_old_positions_and_ends_at_new(cx: &mut TestAppContext)
     assert_eq!(frame(vcx, 100), 0, "idle again");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn flip_removal_slides_neighbours_up(cx: &mut TestAppContext) {
     cx.update(init);
     let ys: Rc<[Cell<f32>; 3]> = Rc::new([Cell::new(-1.), Cell::new(-1.), Cell::new(-1.)]);

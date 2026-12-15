@@ -4,7 +4,7 @@
 //! layout.
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
     ParentElement, Render, Role, Styled, TestAppContext, VisualTestContext, Window,
     component::input::{Input, InputState},
@@ -120,7 +120,7 @@ const BURGER: &str = "gr-burger:gr-burger";
 const COPY: &str = "gr-copy-button:cargo add guiraffe";
 const SPOILER: &str = "gr-spoiler-toggle:gr-spoiler";
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pointer_presses_never_take_focus(cx: &mut TestAppContext) {
     let (vcx, host, input) = setup(cx);
     vcx.update(|window, cx| {
@@ -142,7 +142,7 @@ fn pointer_presses_never_take_focus(cx: &mut TestAppContext) {
     assert_eq!((steps, swatches), (1, 1));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_reaches_each_control_and_enter_activates_it(cx: &mut TestAppContext) {
     let (vcx, host, _) = setup(cx);
     vcx.update(|window, cx| {
@@ -167,7 +167,7 @@ fn tab_reaches_each_control_and_enter_activates_it(cx: &mut TestAppContext) {
     assert_eq!(steps, 1, "Enter clicks a step");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn controls_outside_a_focus_scope_are_not_tab_stops(cx: &mut TestAppContext) {
     struct V(Entity<Burger>);
     impl Render for V {
@@ -185,7 +185,7 @@ fn controls_outside_a_focus_scope_are_not_tab_stops(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn roles_names_and_states_are_exposed(cx: &mut TestAppContext) {
     let (vcx, host, _) = setup(cx);
     vcx.update(|window, cx| {
@@ -229,7 +229,7 @@ fn roles_names_and_states_are_exposed(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn swatch_selection_never_moves_layout(cx: &mut TestAppContext) {
     let (vcx, host, _) = setup(cx);
     let sels = ["swatch-a", "swatch-b"];
@@ -243,7 +243,7 @@ fn swatch_selection_never_moves_layout(cx: &mut TestAppContext) {
     assert_same_bounds(vcx, &sels, &base, "selected with a ring");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn focus_rings_never_move_layout(cx: &mut TestAppContext) {
     let (vcx, _, _) = setup(cx);
     let sels = [BURGER, COPY];
@@ -259,7 +259,7 @@ fn focus_rings_never_move_layout(cx: &mut TestAppContext) {
     assert_same_bounds(vcx, &sels, &base, "focused via Tab");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn avatar_group_more_replaces_the_count_and_names_everyone(cx: &mut TestAppContext) {
     use guiraffe_components::{AvatarGroup, Person};
     struct V;

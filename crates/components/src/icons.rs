@@ -1,8 +1,8 @@
 //! ThemeIcon, ActionIcon and CloseButton.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::{
+use guiraffe_gpui::assets::IconName;
+use guiraffe_gpui::component::tooltip::Tooltip;
+use guiraffe_gpui::{
     AnyElement, App, AppContext as _, ClickEvent, ElementId, IntoElement, ParentElement,
     RenderOnce, SharedString, StyleRefinement, Styled, TestSupportExt, Window, div, prelude::*, px,
     svg,
@@ -305,9 +305,9 @@ impl RenderOnce for ActionIcon {
             .border_1()
             .text_size(px(size.icon_size()))
             .when(loading, |el| {
-                el.child(gpui_kit::component::Sizable::with_size(
-                    gpui_kit::component::spinner::Spinner::new(),
-                    gpui_kit::component::Size::Small,
+                el.child(guiraffe_gpui::component::Sizable::with_size(
+                    guiraffe_gpui::component::spinner::Spinner::new(),
+                    guiraffe_gpui::component::Size::Small,
                 ))
             })
             .when(!loading, |el| el.child(self.icon.into_element()))
@@ -326,10 +326,10 @@ impl RenderOnce for ActionIcon {
 }
 
 /// Hosts the Kit tooltip under a stable debug selector, so tests can see it appear.
-struct TooltipHost(gpui_kit::AnyView);
+struct TooltipHost(guiraffe_gpui::AnyView);
 
-impl gpui_kit::Render for TooltipHost {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+impl guiraffe_gpui::Render for TooltipHost {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         div()
             .debug_selector(|| "action-icon-tooltip".into())
             .child(self.0.clone())

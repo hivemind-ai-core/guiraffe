@@ -1,7 +1,7 @@
 //! Compact inputs and live item addresses. Scoped callbacks resolve their address at dispatch,
 //! so a cached handler keeps targeting its item after insertion or reorder.
 use crate::{SlotId, Value};
-use gpui_kit::SharedString;
+use guiraffe_gpui::SharedString;
 use std::sync::Arc;
 #[derive(Debug, Clone, PartialEq)]
 pub struct ItemContext {

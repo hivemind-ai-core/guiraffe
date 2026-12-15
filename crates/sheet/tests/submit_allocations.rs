@@ -1,6 +1,6 @@
 use std::{io, sync::Arc, time::Instant};
 
-use gpui_kit::{TestAppContext, px, size};
+use guiraffe_gpui::{TestAppContext, px, size};
 use guiraffe_sheet::{BuiltinEngine, Cell, CellPos, Recalculator, SheetModel, SheetState};
 use guiraffe_test::alloc::{CountingAllocator, Counts, count_allocations};
 
@@ -36,7 +36,7 @@ fn initial_submit_allocations_are_independent_of_batch_size() -> io::Result<()> 
     Ok(())
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 #[ignore = "release-mode scale probe, run with --ignored --nocapture"]
 fn sheet_submission_and_mount_probe(cx: &mut TestAppContext) {
     let (counts, submit) = submit_formula_chain(FORMULAS, true).expect("submit formula chain");

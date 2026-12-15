@@ -2,8 +2,8 @@
 //! snapped drop position, the host's drop filter, and a clean end on drop, leave and Escape.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window, div, point, px,
     size,
@@ -45,7 +45,7 @@ type Dropped = Rc<RefCell<Vec<(TrackId, f64, f64)>>>;
 
 fn mount(cx: &mut TestAppContext) -> (Entity<TracksView>, Dropped, &mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
         guiraffe_dnd::init(cx);
@@ -94,7 +94,7 @@ fn at(view: &Entity<TracksView>, vcx: &mut VisualTestContext, t: f64, y: f32) ->
 
 fn start_drag(vcx: &mut VisualTestContext) {
     let from = vcx.update(|window, _| {
-        use gpui_kit::test::TestWindowExt;
+        use guiraffe_gpui::test::TestWindowExt;
         window.find("sample").bounds().center()
     });
     vcx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
@@ -118,7 +118,7 @@ fn preview(view: &Entity<TracksView>, vcx: &mut VisualTestContext) -> Option<Ext
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_external_payload_shows_a_snapped_ghost_and_drops_through_the_filter(cx: &mut TestAppContext) {
     let (view, dropped, vcx) = mount(cx);
     start_drag(vcx);
@@ -160,7 +160,7 @@ fn an_external_payload_shows_a_snapped_ghost_and_drops_through_the_filter(cx: &m
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_over_the_lanes_clears_the_ghost(cx: &mut TestAppContext) {
     let (view, dropped, vcx) = mount(cx);
     start_drag(vcx);

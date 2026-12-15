@@ -40,8 +40,8 @@ pub use view::{
 /// window's action bus, one submenu per control (keys 1–9, a–z in path order). Merge the
 /// returned menus into a layout and reference them from a category.
 pub fn control_menus(
-    window: &gpui_kit::Window,
-    cx: &gpui_kit::App,
+    window: &guiraffe_gpui::Window,
+    cx: &guiraffe_gpui::App,
 ) -> Vec<(RibbonEntry, RibbonMenu)> {
     use guiraffe_core::protocol::{ActionBus, names};
     const NEEDS_PAYLOAD: &[&str] = &[names::SET_VALUE, names::SELECT, names::SCROLL_TO];

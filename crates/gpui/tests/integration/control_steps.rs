@@ -1,8 +1,8 @@
 use crate::common;
 
-use gpui_kit::component::{Disableable, button::Button, checkbox::Checkbox, switch::Switch};
-use gpui_kit::test::{TestEventExt, TestQueryExt, TestWindowExt};
-use gpui_kit::{
+use guiraffe_gpui::component::{Disableable, button::Button, checkbox::Checkbox, switch::Switch};
+use guiraffe_gpui::test::{TestEventExt, TestQueryExt, TestWindowExt};
+use guiraffe_gpui::{
     AppContext, Context, MouseButton, Role, TestAppContext, Window, div, prelude::*, px, size,
 };
 
@@ -55,11 +55,11 @@ impl Render for Controls {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn button_pointer_release_outside_cancels_activation_and_next_click_recovers(
     cx: &mut TestAppContext,
 ) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, content) = common::open_window(cx, Some(size(px(400.), px(300.))), |_, cx| {
         cx.new(|_| Controls::default())
     });
@@ -84,9 +84,9 @@ fn button_pointer_release_outside_cancels_activation_and_next_click_recovers(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn checkbox_space_repeat_changes_controlled_value_once_on_release(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, content) = common::open_window(cx, None, |_, cx| cx.new(|_| Controls::default()));
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
@@ -132,9 +132,9 @@ fn checkbox_space_repeat_changes_controlled_value_once_on_release(cx: &mut TestA
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn switch_disabled_before_keyboard_release_cannot_request_a_value(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, content) = common::open_window(cx, None, |_, cx| cx.new(|_| Controls::default()));
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);

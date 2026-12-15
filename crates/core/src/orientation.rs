@@ -1,7 +1,7 @@
 //! [`Orientation`]: the one direction type every orientation-generic control takes
 //! (meters, segmented controls, progress rails, dividers, splitters, toolbars, strips).
 
-use gpui_kit::Axis;
+use guiraffe_gpui::Axis;
 
 /// Which way a control runs: a row (left to right) or a column (top to bottom).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]

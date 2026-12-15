@@ -1,5 +1,5 @@
 //! Check rendered diagram ink in the viewport, not only a Ready state or allocated raster.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
@@ -13,7 +13,7 @@ struct Standalone {
     state: Entity<MermaidViewState>,
     ready: Rc<Cell<bool>>,
     height: Rc<Cell<f32>>,
-    _observe: gpui_kit::Subscription,
+    _observe: guiraffe_gpui::Subscription,
 }
 impl Render for Standalone {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

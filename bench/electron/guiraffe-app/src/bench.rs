@@ -14,7 +14,7 @@ use std::{
 };
 
 use futures::channel::oneshot;
-use gpui_kit::{App, AsyncWindowContext, Entity, Window, px, size};
+use guiraffe_gpui::{App, AsyncWindowContext, Entity, Window, px, size};
 use guiraffe_datagrid::{GridHandle, SortDir, SortKey};
 use serde_json::{Value, json};
 

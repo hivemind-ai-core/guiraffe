@@ -1,6 +1,6 @@
 //! guiraffe-datagrid: a million computed rows with live knobs, plus a small editable grid.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, div, px,
 };

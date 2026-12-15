@@ -6,7 +6,7 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext as _, ElementId, Entity, IntoElement, ParentElement, RenderOnce, Styled,
     Subscription, Window, div, px,
 };
@@ -157,7 +157,7 @@ fn make_sheet(
     dimensions: (usize, usize),
     cells: &Data,
     window: &mut Window,
-    cx: &mut gpui_kit::Context<SheetDocumentState>,
+    cx: &mut guiraffe_gpui::Context<SheetDocumentState>,
 ) -> (Entity<SheetState>, Subscription) {
     let model = SheetModel::from_cells(dimensions.0, dimensions.1, parse_cells(cells));
     let sheet = cx.new(|cx| SheetState::new(model, cx));

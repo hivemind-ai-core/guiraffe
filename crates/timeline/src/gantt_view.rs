@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, Hsla, IntoElement,
     MouseButton, MouseMoveEvent, ParentElement, PathBuilder, Pixels, Point, Render, Role,
     ScrollEvent, StyleRefinement, Styled, TestSupportExt, WeakEntity, Window, canvas, div, point,
@@ -57,7 +57,7 @@ struct Geometry {
 
 struct Row {
     id: u32,
-    name: gpui_kit::SharedString,
+    name: guiraffe_gpui::SharedString,
 }
 
 fn geometry(tasks: &[Task]) -> Rc<Geometry> {
@@ -82,7 +82,7 @@ struct BarLabel {
     row: usize,
     start: u64,
     finish: u64,
-    text: gpui_kit::SharedString,
+    text: guiraffe_gpui::SharedString,
 }
 
 #[derive(Default)]
@@ -95,7 +95,7 @@ impl BarLabels {
         name: &str,
         scheduled: Scheduled,
         format: TimeFormat,
-    ) -> gpui_kit::SharedString {
+    ) -> guiraffe_gpui::SharedString {
         if self.0.is_empty() {
             self.0.resize_with(BAR_LABEL_CACHE_SIZE, || None);
         }
@@ -107,7 +107,7 @@ impl BarLabels {
         {
             return hit.text.clone();
         }
-        let text: gpui_kit::SharedString = format!(
+        let text: guiraffe_gpui::SharedString = format!(
             "{name}: {} – {}",
             label(scheduled.early_start, format),
             label(scheduled.early_finish, format)
@@ -702,32 +702,32 @@ fn paint_bar(
     border: Hsla,
     selection: Option<Hsla>,
 ) {
-    let corners = gpui_kit::Corners::all(px(4.0)).clamp_radii_for_quad_size(bounds.size);
-    let border_style = gpui_kit::BorderStyle::Solid;
-    window.paint_quad(gpui_kit::quad(
+    let corners = guiraffe_gpui::Corners::all(px(4.0)).clamp_radii_for_quad_size(bounds.size);
+    let border_style = guiraffe_gpui::BorderStyle::Solid;
+    window.paint_quad(guiraffe_gpui::quad(
         bounds,
         corners,
         fill,
-        gpui_kit::Edges::default(),
-        gpui_kit::transparent_black(),
+        guiraffe_gpui::Edges::default(),
+        guiraffe_gpui::transparent_black(),
         border_style,
     ));
     // Match the styled bar: draw the selection overlay inside the bar's outline.
     if let Some(selection) = selection {
-        window.paint_quad(gpui_kit::quad(
+        window.paint_quad(guiraffe_gpui::quad(
             bounds,
             corners,
-            gpui_kit::transparent_black(),
-            gpui_kit::Edges::all(px(2.0)),
+            guiraffe_gpui::transparent_black(),
+            guiraffe_gpui::Edges::all(px(2.0)),
             selection,
             border_style,
         ));
     }
-    window.paint_quad(gpui_kit::quad(
+    window.paint_quad(guiraffe_gpui::quad(
         bounds,
         corners,
-        gpui_kit::transparent_black(),
-        gpui_kit::Edges::all(px(1.0)),
+        guiraffe_gpui::transparent_black(),
+        guiraffe_gpui::Edges::all(px(1.0)),
         border,
         border_style,
     ));
@@ -760,7 +760,7 @@ fn paint_arrows(
             // Submit triangles directly so coincident heads retain their fill.
             let solid = point(0.0, 1.0);
             heads
-                .get_or_insert_with(|| gpui_kit::Path::new(to))
+                .get_or_insert_with(|| guiraffe_gpui::Path::new(to))
                 .push_triangle(
                     (
                         to,
@@ -830,11 +830,11 @@ impl Render for GanttHeader {
                     .child(crate::locks::probe(
                         "task-lock",
                         i,
-                        gpui_kit::component::button::Button::new(("task-lock", i))
-                            .icon(gpui_kit::component::Icon::new(if locked {
-                                gpui_kit::assets::IconName::Lock
+                        guiraffe_gpui::component::button::Button::new(("task-lock", i))
+                            .icon(guiraffe_gpui::component::Icon::new(if locked {
+                                guiraffe_gpui::assets::IconName::Lock
                             } else {
-                                gpui_kit::assets::IconName::LockOpen
+                                guiraffe_gpui::assets::IconName::LockOpen
                             }))
                             .tab_stop(false)
                             .tooltip("Toggle task lock")
@@ -1061,7 +1061,7 @@ impl Render for GanttView {
                                                         px(x),
                                                         px((row_top(i) - scroll_y) as f32 + 6.0),
                                                     ),
-                                                size: gpui_kit::size(px(width), px(ROW_H - 12.0)),
+                                                size: guiraffe_gpui::size(px(width), px(ROW_H - 12.0)),
                                             };
                                             let colors =
                                                 if sc.critical() { critical } else { normal };
@@ -1162,8 +1162,8 @@ impl Render for GanttView {
 mod tests {
     use super::*;
 
-    #[gpui_kit::test]
-    fn header_is_retained_across_horizontal_navigation(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn header_is_retained_across_horizontal_navigation(cx: &mut guiraffe_gpui::TestAppContext) {
         struct Host(Entity<GanttView>);
 
         impl Render for Host {
@@ -1173,7 +1173,7 @@ mod tests {
         }
 
         cx.update(|cx| {
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let gantt = cx.update(|cx| GanttView::new(tasks(), TimeFormat::Seconds, cx));
@@ -1316,7 +1316,7 @@ mod tests {
 
     #[test]
     fn rescheduling_moves_dependents_and_emits() {
-        let mut cx = gpui_kit::TestAppContext::single();
+        let mut cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| GanttView::new(tasks(), TimeFormat::Seconds, cx));
         let events = Rc::new(std::cell::RefCell::new(Vec::new()));
         let ev = events.clone();
@@ -1350,14 +1350,14 @@ mod tests {
     fn cycles_surface_as_errors_not_panics() {
         let mut t = tasks();
         t[0].after = vec![2];
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| GanttView::new(t, TimeFormat::Seconds, cx));
         assert!(view.read_with(&cx, |v, _| v.schedule().is_err()));
     }
 
     #[test]
     fn press_only_grabs_on_the_bar() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| GanttView::new(tasks(), TimeFormat::Seconds, cx));
         view.update(&mut cx.clone(), |v, _| {
             let a = *v.axis();
@@ -1369,7 +1369,7 @@ mod tests {
 
     #[test]
     fn dragging_a_pinned_task_left_neither_drifts_nor_emits() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| GanttView::new(tasks(), TimeFormat::Seconds, cx));
         let events = Rc::new(std::cell::RefCell::new(0));
         let ev = events.clone();
@@ -1391,7 +1391,7 @@ mod tests {
 
     #[test]
     fn edges_resize_and_locks_block_edits() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| GanttView::new(tasks(), TimeFormat::Seconds, cx));
         let events = Rc::new(std::cell::RefCell::new(Vec::new()));
         let ev = events.clone();

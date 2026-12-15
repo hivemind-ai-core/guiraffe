@@ -1,6 +1,6 @@
 //! Appearance uses fully redrawn headless frames; render isolation is gated
 //! separately in GPUI interaction tests with ordinary retained frames.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, IntoElement, Render, Window, px, size,
 };
 use guiraffe_chat::{Attachment, ChatState, Message, MessageId, Role, ToolCall, ToolStatus};
@@ -14,7 +14,7 @@ impl Render for Scene {
         guiraffe_chat::Chat::new(&self.0)
     }
 }
-fn scene(window: &mut Window, cx: &mut gpui_kit::App) -> Entity<Scene> {
+fn scene(window: &mut Window, cx: &mut guiraffe_gpui::App) -> Entity<Scene> {
     let chat=cx.new(|cx| {
         let mut chat=ChatState::new(window,cx);
         let mut hello=Message::new(MessageId(1),Role::Assistant,"Ready when you are. What are we building today?");
@@ -44,11 +44,11 @@ fn chat_light_and_dark() {
         // Snapshotter currently drops its configured assets and draws only two
         // frames. Keep this crate-local driver until the shared helper can draw
         // forced asset-settled frames.
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
-            Arc::new(gpui_kit::assets::Assets),
-            gpui_kit::platform::current_headless_renderer,
+            Arc::new(guiraffe_gpui::assets::Assets),
+            guiraffe_gpui::platform::current_headless_renderer,
         );
         cx.update(|cx| {
             guiraffe_chat::init(cx);

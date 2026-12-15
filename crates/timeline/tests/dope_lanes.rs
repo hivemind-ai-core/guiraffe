@@ -3,7 +3,7 @@
 //! the host's units, and samples the curve only when it changes.
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
@@ -123,7 +123,7 @@ fn mount(cx: &mut TestAppContext, lane: CurveLane) -> Mounted<'_> {
 
 fn mount_with(cx: &mut TestAppContext, lane: CurveLane, expand: bool) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
@@ -173,7 +173,7 @@ fn a_lane_window_defaults_to_the_channel_bounds() {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_custom_ease_is_what_the_lane_evaluates_and_hit_tests(cx: &mut TestAppContext) {
     let host = Rc::new(Quartic::default());
     let mut m = mount(cx, CurveLane::default().with_segments(host.clone()));
@@ -207,7 +207,7 @@ fn a_custom_ease_is_what_the_lane_evaluates_and_hit_tests(cx: &mut TestAppContex
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drag_previews_through_the_host_curve_and_samples_only_on_edit(cx: &mut TestAppContext) {
     let host = Rc::new(Quartic::default());
     // Padded so the dragged key (at the top of the bounds) is inside the lane.
@@ -267,7 +267,7 @@ fn a_drag_previews_through_the_host_curve_and_samples_only_on_edit(cx: &mut Test
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_host_axis_sets_the_window_and_labels_in_its_units(cx: &mut TestAppContext) {
     let mut m = mount(cx, CurveLane::default());
     let lane = m.lane();
@@ -318,7 +318,7 @@ fn a_custom_eased_lane_with_unit_labels() {
         .update_from_env();
     let mut s = Snapshotter::new()
         .unwrap_or_else(|e| panic!("{e}"))
-        .with_setup(gpui_kit::component::init);
+        .with_setup(guiraffe_gpui::component::init);
     let width = 640.0;
     let length = 3.0;
     let keys = [
@@ -410,7 +410,7 @@ fn a_custom_eased_lane_with_unit_labels() {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_collapsed_row_draws_through_the_host_and_samples_only_on_edit(cx: &mut TestAppContext) {
     let host = Rc::new(Quartic::default());
     let m = mount_with(cx, CurveLane::default().with_segments(host.clone()), false);

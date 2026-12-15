@@ -1,4 +1,4 @@
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, MouseButton, ParentElement, Render, Role,
     StyleRefinement, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
     test::{TestQueryExt, TestWindowExt},
@@ -67,9 +67,9 @@ struct TestChart {
 
 fn mount(cx: &mut TestAppContext) -> (TestChart, &mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_kit::base::init(cx);
+        guiraffe_gpui::base::init(cx);
         guiraffe_charts::init(cx);
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let host_renders = Rc::new(Cell::new(0));
@@ -99,7 +99,7 @@ fn mount(cx: &mut TestAppContext) -> (TestChart, &mut VisualTestContext) {
             }),
             unrelated: cx.new(|_| Unrelated(unrelated_renders.clone())),
         });
-        gpui_kit::base::Root::new(content, window, cx)
+        guiraffe_gpui::base::Root::new(content, window, cx)
     });
     window.run_until_parked();
     (
@@ -113,7 +113,7 @@ fn mount(cx: &mut TestAppContext) -> (TestChart, &mut VisualTestContext) {
     )
 }
 
-fn mouse_at(window: &mut VisualTestContext, x: f32, y: f32) -> gpui_kit::Point<gpui_kit::Pixels> {
+fn mouse_at(window: &mut VisualTestContext, x: f32, y: f32) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
     window.update(|window, _| {
         let bounds = window.find("chart-canvas").bounds();
         let width = f32::from(bounds.size.width) - 95.;
@@ -122,7 +122,7 @@ fn mouse_at(window: &mut VisualTestContext, x: f32, y: f32) -> gpui_kit::Point<g
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_hover_tooltip_selection_and_render_counts(cx: &mut TestAppContext) {
     let (chart, window) = mount(cx);
     let builds = chart
@@ -182,7 +182,7 @@ fn native_hover_tooltip_selection_and_render_counts(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_hover_across_points_keeps_host_cached(cx: &mut TestAppContext) {
     let (chart, window) = mount(cx);
     // Draw the root overlay registration and deliver the initial pointer event.
@@ -211,7 +211,7 @@ fn native_hover_across_points_keeps_host_cached(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn legend_and_data_table_buttons_are_operable(cx: &mut TestAppContext) {
     let (chart, window) = mount(cx);
     let legend = window.update(|window, _| window.find_by_label("Revenue").bounds());
@@ -260,7 +260,7 @@ fn legend_and_data_table_buttons_are_operable(cx: &mut TestAppContext) {
         .update(|window, _| assert_eq!(window.find("chart-data-table").role(), Some(Role::Table)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn brush_emits_domain_and_wheel_navigation_keeps_anchor(cx: &mut TestAppContext) {
     let (chart, window) = mount(cx);
     let from = mouse_at(window, 0.2, 0.5);
@@ -274,12 +274,12 @@ fn brush_emits_domain_and_wheel_navigation_keeps_anchor(cx: &mut TestAppContext)
     assert!((domain.max() - 7.).abs() < 1e-5);
     assert!(chart.events.borrow().contains(&ChartEvent::Brushed(domain)));
     let mid = mouse_at(window, 0.5, 0.5);
-    window.simulate_event(gpui_kit::ScrollEvent {
+    window.simulate_event(guiraffe_gpui::ScrollEvent {
         position: mid,
-        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.), px(60.))),
+        delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(0.), px(60.))),
         modifiers: Default::default(),
-        touch_phase: gpui_kit::TouchPhase::Moved,
-        source: gpui_kit::ScrollSource::Pointer,
+        touch_phase: guiraffe_gpui::TouchPhase::Moved,
+        source: guiraffe_gpui::ScrollSource::Pointer,
     });
     window.run_until_parked();
     let zoom = chart.view.read_with(window, |view, _| view.viewport());
@@ -287,7 +287,7 @@ fn brush_emits_domain_and_wheel_navigation_keeps_anchor(cx: &mut TestAppContext)
     assert!((zoom.min() + zoom.max() - domain.min() - domain.max()).abs() < 1e-6);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn deferred_source_publishes_and_replacement_supersedes_pending_work(cx: &mut TestAppContext) {
     let (_, window) = mount(cx);
     let spec = || {
@@ -322,7 +322,7 @@ fn deferred_source_publishes_and_replacement_supersedes_pending_work(cx: &mut Te
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn superseded_stream_batch_keeps_previous_plot_until_latest_spec_is_ready(cx: &mut TestAppContext) {
     use guiraffe_charts::Stream;
 
@@ -357,7 +357,7 @@ fn superseded_stream_batch_keeps_previous_plot_until_latest_spec_is_ready(cx: &m
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dense_scatter_paints_batches_and_picks_unsampled_source_points(cx: &mut TestAppContext) {
     let (chart, window) = mount(cx);
     let mut spec = ChartSpec::new("Dense scatter").layer(Layer::new(

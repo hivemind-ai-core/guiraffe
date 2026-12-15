@@ -8,7 +8,7 @@ use std::{
     sync::Arc,
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Context, IntoElement, ParentElement, Render, RenderOnce, SharedString, Styled,
     TestAppContext, VisualTestContext, Window, div, px,
 };
@@ -128,7 +128,7 @@ fn page(cx: &mut TestAppContext) -> (Store<Mixer>, Rc<Cell<usize>>, &mut VisualT
     (store, renders, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn two_way_binding_round_trips_and_isolates_renders(cx: &mut TestAppContext) {
     let (store, page_renders, vcx) = page(cx);
     let (page, gain, pan) = (page_renders.get(), renders("gain"), renders("pan"));
@@ -174,7 +174,7 @@ fn two_way_binding_round_trips_and_isolates_renders(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_parent_render_and_a_store_write_in_one_tick_show_together(cx: &mut TestAppContext) {
     let (store, page_renders, vcx) = page(cx);
     let page = page_renders.get();
@@ -195,7 +195,7 @@ fn a_parent_render_and_a_store_write_in_one_tick_show_together(cx: &mut TestAppC
     assert_eq!(LABELS.with(|l| l.borrow().clone()), ["dB 77"]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn notifications_coalesce_to_one_render_per_frame(cx: &mut TestAppContext) {
     let (store, _, vcx) = page(cx);
     let gain = renders("gain");
@@ -213,7 +213,7 @@ fn notifications_coalesce_to_one_render_per_frame(cx: &mut TestAppContext) {
     vcx.update(|_, cx| assert_eq!(store.state(cx).gain, 4));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn undo_restores_bound_controls(cx: &mut TestAppContext) {
     let (store, _, vcx) = page(cx);
     vcx.update(|_, cx| store.enable_undo(8, cx));
@@ -273,7 +273,7 @@ impl Interceptor<Clicks> for Sources {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn stateful_components_are_observed_and_driven_over_the_bus(cx: &mut TestAppContext) {
     let sources = Rc::new(RefCell::new(Vec::new()));
     let store = cx.update(|cx| {
@@ -373,7 +373,7 @@ fn row_renders() -> usize {
     ROW_RENDERS.with(|r| r.borrow().values().sum())
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bound_lists_virtualize_and_edit_one_row(cx: &mut TestAppContext) {
     let n = 10_000u32;
     let store = cx.update(|cx| {
@@ -390,7 +390,7 @@ fn bound_lists_virtualize_and_edit_one_row(cx: &mut TestAppContext) {
         let renders = renders.clone();
         move |_, _| Sequencer { store, renders }
     });
-    vcx.simulate_resize(gpui_kit::size(px(200.), px(400.)));
+    vcx.simulate_resize(guiraffe_gpui::size(px(200.), px(400.)));
     vcx.run_until_parked();
     let mounted = ROW_RENDERS.with(|r| r.borrow().len());
     assert!(
@@ -475,7 +475,7 @@ impl Render for PrefsPage {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn control_entities_bind_through_their_events_and_host_setters(cx: &mut TestAppContext) {
     let sources = Rc::new(RefCell::new(Vec::new()));
     let store = cx.update(|cx| {
@@ -626,12 +626,12 @@ fn inbox(
         let note = note.clone();
         move |_, _| InboxPage { store, note }
     });
-    vcx.simulate_resize(gpui_kit::size(px(300.), px(400.)));
+    vcx.simulate_resize(guiraffe_gpui::size(px(300.), px(400.)));
     vcx.run_until_parked();
     (store, note, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn ui_built_controls_expose_handles_and_focus(cx: &mut TestAppContext) {
     let (store, note, vcx) = inbox(cx);
     vcx.update(|window, cx| {
@@ -639,7 +639,7 @@ fn ui_built_controls_expose_handles_and_focus(cx: &mut TestAppContext) {
         // Both the path and the element id name the control.
         assert_eq!(
             control.read(cx).element_id(),
-            gpui_kit::ElementId::Name("inbox-note".into())
+            guiraffe_gpui::ElementId::Name("inbox-note".into())
         );
         assert!(ControlId::lookup("inbox/note", cx).is_some());
         let focus = note.focus_handle(cx).expect("a text input takes focus");
@@ -670,7 +670,7 @@ impl Interceptor<Inbox> for InboxSources {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn derived_values_notify_only_when_the_result_changes(cx: &mut TestAppContext) {
     let (store, _, vcx) = inbox(cx);
     PARITY.with(|p| p.borrow_mut().clear());
@@ -696,7 +696,7 @@ fn derived_values_notify_only_when_the_result_changes(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn rows_read_the_selection_and_only_two_rows_render(cx: &mut TestAppContext) {
     let (store, _, vcx) = inbox(cx);
     vcx.update(|_, cx| store.set(Inbox::count, 2, cx));
@@ -713,7 +713,7 @@ fn rows_read_the_selection_and_only_two_rows_render(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn derived_over_several_lenses_recomputes_on_any_input_only(cx: &mut TestAppContext) {
     let (store, _, vcx) = inbox(cx);
     SUMS.with(|p| p.borrow_mut().clear());

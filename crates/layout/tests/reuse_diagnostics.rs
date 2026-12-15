@@ -2,8 +2,8 @@
 //! reports, for each retained view it built, the first predicate that ruled
 //! out drawing it from last frame or splicing it.
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     ChangedDependency, Context, ContextChange, Entity, EntityId, Hsla, MouseButton, Render,
     ReusePhase, ReuseRejection, ReuseRejectionRecord, TestAppContext, VisualTestContext, Window,
     div, point, px,
@@ -91,7 +91,7 @@ struct Scene<'a> {
 }
 
 fn open(cx: &mut TestAppContext, reads: Reads) -> Scene<'_> {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let root_renders = RenderCounter::new();
     let leaf = cx.new(|_| Leaf {
         renders: RenderCounter::new(),
@@ -147,7 +147,7 @@ fn record_for(records: &[ReuseRejectionRecord], entity: EntityId) -> &ReuseRejec
     record
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn disarmed_captures_nothing(cx: &mut TestAppContext) {
     let scene = open(cx, Reads::default());
     notify(scene.cx, &scene.root);
@@ -156,7 +156,7 @@ fn disarmed_captures_nothing(cx: &mut TestAppContext) {
     assert!(take(scene.cx).is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn capture_stops_after_the_frames_armed_for(cx: &mut TestAppContext) {
     let scene = open(cx, Reads::default());
     arm(scene.cx, 1);
@@ -168,7 +168,7 @@ fn capture_stops_after_the_frames_armed_for(cx: &mut TestAppContext) {
     assert!(take(scene.cx).is_empty(), "only one frame was armed");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_notified_view_reports_it(cx: &mut TestAppContext) {
     let scene = open(cx, Reads::default());
     arm(scene.cx, 1);
@@ -182,7 +182,7 @@ fn a_notified_view_reports_it(cx: &mut TestAppContext) {
     assert!(!record.cached);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_spliced_ancestor_reports_nothing(cx: &mut TestAppContext) {
     let scene = open(cx, Reads::default());
     let before = scene.root_renders.get();
@@ -202,7 +202,7 @@ fn a_spliced_ancestor_reports_nothing(cx: &mut TestAppContext) {
     assert_eq!(record.reason, ReuseRejection::Notified);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_ancestor_reading_the_pointer_reports_it(cx: &mut TestAppContext) {
     let scene = open(
         cx,
@@ -223,7 +223,7 @@ fn an_ancestor_reading_the_pointer_reports_it(cx: &mut TestAppContext) {
     assert_eq!(record.changed, Some(ChangedDependency::Pointer));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_ancestor_reading_a_changed_entity_reports_it(cx: &mut TestAppContext) {
     let scene = open(cx, Reads::default());
     arm(scene.cx, 1);
@@ -243,7 +243,7 @@ fn an_ancestor_reading_a_changed_entity_reports_it(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_ancestor_whose_own_hover_style_changed_reports_the_interaction(cx: &mut TestAppContext) {
     let scene = open(
         cx,
@@ -273,7 +273,7 @@ fn an_ancestor_whose_own_hover_style_changed_reports_the_interaction(cx: &mut Te
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_view_drawn_at_other_bounds_reports_it(cx: &mut TestAppContext) {
     let scene = open(cx, Reads::default());
     arm(scene.cx, 1);
@@ -308,7 +308,7 @@ fn start_drag(cx: &mut VisualTestContext) {
 
 /// A drag that has not changed since last frame does not rule out reuse: a
 /// notification of one leaf leaves its ancestors spliced.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_active_drag_still_splices_an_unchanged_ancestor(cx: &mut TestAppContext) {
     let scene = open(
         cx,
@@ -327,7 +327,7 @@ fn an_active_drag_still_splices_an_unchanged_ancestor(cx: &mut TestAppContext) {
 
 /// Hovering an element inside a nested view, whose hover style changes only
 /// that view, should leave the views around it spliced, not rendered.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hovering_inside_a_nested_view_leaves_its_ancestor_alone(cx: &mut TestAppContext) {
     let scene = open(
         cx,

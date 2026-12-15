@@ -1,7 +1,7 @@
 //! Native host workloads. TLS fixture setup and initial rendering are warmed before timing.
 //! Instantiation creates a real DataUi entity from a compiled template (lazy first render
 //! excluded). Patch/splice exercise mounted hosts and targeted invalidation, excluding draw.
-use gpui_kit::{Entity, HeadlessAppContext, WindowHandle, px, size};
+use guiraffe_gpui::{Entity, HeadlessAppContext, WindowHandle, px, size};
 use guiraffe_ui::{
     DataUi, DataUiHandle, Document, Logic, Names, NoLogic, Node, PatchBuf, Registry, Template,
     Value,
@@ -64,11 +64,11 @@ impl Fixture {
                 ),
         );
         let template = Arc::new(Template::compile(&doc, &registry)?);
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
-            Arc::new(gpui_kit::assets::Assets),
-            gpui_kit::platform::current_headless_renderer,
+            Arc::new(guiraffe_gpui::assets::Assets),
+            guiraffe_gpui::platform::current_headless_renderer,
         );
         cx.update(guiraffe_components::init);
         let mut host = None;

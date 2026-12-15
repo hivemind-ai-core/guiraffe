@@ -1,6 +1,6 @@
 //! A stack of ruler rows on one time viewport (sections, loop and time selection, bars with
 //! the playhead): each row's gestures follow its layers, and playhead moves render no row.
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, Entity, IntoElement, MouseButton, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, point, px,
 };
@@ -34,7 +34,7 @@ fn mount(
     &mut VisualTestContext,
 ) {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let store = cx.update(|cx| {
@@ -69,18 +69,18 @@ fn mount(
     (rows, store, playhead, vcx)
 }
 
-use gpui_kit::SharedString;
+use guiraffe_gpui::SharedString;
 
 /// Row tops: sections at 0, loop at 20, bars at 40.
-fn at(row: usize, x: f32, dy: f32) -> gpui_kit::Point<gpui_kit::Pixels> {
+fn at(row: usize, x: f32, dy: f32) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
     let top: f32 = STYLES[..row].iter().map(|s| s.height).sum();
     point(px(x), px(top + dy))
 }
 
 fn drag(
     vcx: &mut VisualTestContext,
-    a: gpui_kit::Point<gpui_kit::Pixels>,
-    b: gpui_kit::Point<gpui_kit::Pixels>,
+    a: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
+    b: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
 ) {
     vcx.simulate_mouse_move(a, None, Default::default());
     vcx.simulate_mouse_down(a, MouseButton::Left, Default::default());
@@ -89,7 +89,7 @@ fn drag(
     vcx.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn each_row_edits_only_its_own_layers(cx: &mut TestAppContext) {
     let (rows, store, _, vcx) = mount(cx);
     let selections = Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -151,7 +151,7 @@ fn each_row_edits_only_its_own_layers(cx: &mut TestAppContext) {
     vcx.update(|_, cx| assert_eq!(store.state(cx).playhead, 8.));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn playhead_moves_render_no_ruler_row(cx: &mut TestAppContext) {
     let (rows, _, playhead, vcx) = mount(cx);
     let notified = Rc::new(Cell::new(0));

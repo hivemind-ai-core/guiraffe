@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Window, div, prelude::*,
     px,
 };
@@ -151,7 +151,7 @@ impl Render for Gallery {
                             let tools = self.devtools.clone();
                             controls.child(
                                 div().debug_selector(|| "gallery-devtools".into()).child(
-                                    gpui_kit::component::button::Button::new("devtools")
+                                    guiraffe_gpui::component::button::Button::new("devtools")
                                         .label("Devtools")
                                         .on_click(move |_, _, cx| tools.toggle(cx)),
                                 ),
@@ -161,9 +161,9 @@ impl Render for Gallery {
                             ActionIcon::new(
                                 "theme",
                                 if dark {
-                                    gpui_kit::assets::IconName::Sun
+                                    guiraffe_gpui::assets::IconName::Sun
                                 } else {
-                                    gpui_kit::assets::IconName::Moon
+                                    guiraffe_gpui::assets::IconName::Moon
                                 },
                             )
                             .variant(Variant::Default)
@@ -225,8 +225,8 @@ pub fn open(page: Page, cx: &mut App) -> anyhow::Result<()> {
     WindowManager::open(
         WindowKey::instance("gallery", n.to_string()),
         OpenMode::New,
-        gpui_kit::WindowOptions {
-            titlebar: Some(gpui_kit::TitlebarOptions {
+        guiraffe_gpui::WindowOptions {
+            titlebar: Some(guiraffe_gpui::TitlebarOptions {
                 title: Some("GUIraffe gallery".into()),
                 ..Default::default()
             }),

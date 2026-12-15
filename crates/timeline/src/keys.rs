@@ -1,6 +1,6 @@
 //! Key-context helpers shared by the timeline views.
 
-use gpui_kit::{App, KeyBinding, Unbind};
+use guiraffe_gpui::{App, KeyBinding, Unbind};
 
 /// A key-context identifier: inside an element that carries it, Tab and Shift-Tab are not
 /// taken by the window root's focus traversal. They reach the bindings and key-down
@@ -8,7 +8,7 @@ use gpui_kit::{App, KeyBinding, Unbind};
 /// [`crate::DopeSheet`], [`crate::DopeCurves`] and [`crate::CurveView`]).
 pub const KEEPS_TAB: &str = "GrKeepsTab";
 
-/// The root's focus-traversal actions (`gpui_kit::base::Root`), by name.
+/// The root's focus-traversal actions (`guiraffe_gpui::base::Root`), by name.
 const ROOT_TAB: &str = "root::Tab";
 const ROOT_TAB_PREV: &str = "root::TabPrev";
 

@@ -19,7 +19,7 @@
 //! several types (a canvas asking its host for the tooltip of whatever is hovered).
 
 use crate::live_layer::{LiveSource, Watched};
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Bounds, Context, ElementId, Entity, FocusHandle,
     InteractiveElement, IntoElement, ParentElement, Pixels, Render, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Window, anchored, deferred, div, px,
@@ -238,7 +238,7 @@ pub fn readout_zone(
     id: impl Into<ElementId>,
     bounds: Bounds<Pixels>,
     readout: &impl Readout,
-) -> Stateful<gpui_kit::Div> {
+) -> Stateful<guiraffe_gpui::Div> {
     div()
         .id(id)
         .absolute()

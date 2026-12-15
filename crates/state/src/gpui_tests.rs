@@ -1,6 +1,6 @@
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window, div,
 };
 
@@ -68,7 +68,7 @@ struct Fixture {
     rb: Rc<Cell<usize>>,
 }
 
-fn fixture(cx: &mut TestAppContext) -> (Fixture, &mut gpui_kit::VisualTestContext) {
+fn fixture(cx: &mut TestAppContext) -> (Fixture, &mut guiraffe_gpui::VisualTestContext) {
     let store = cx.update(|cx| Store::new(App::default(), cx));
     let (ra, rb) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
     let (s, ra2, rb2) = (store.clone(), ra.clone(), rb.clone());
@@ -91,7 +91,7 @@ fn fixture(cx: &mut TestAppContext) -> (Fixture, &mut gpui_kit::VisualTestContex
     (Fixture { store, a, ra, rb }, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn only_views_whose_selection_changed_rerender(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx);
     let (a0, b0) = (f.ra.get(), f.rb.get());
@@ -109,7 +109,7 @@ fn only_views_whose_selection_changed_rerender(cx: &mut TestAppContext) {
     assert_eq!(observed, 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn selection_notifies_only_on_value_change(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx);
     let notifies = Rc::new(Cell::new(0));
@@ -123,7 +123,7 @@ fn selection_notifies_only_on_value_change(cx: &mut TestAppContext) {
     assert_eq!(notifies.get(), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dispatches_in_one_tick_are_batched(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx);
     let notifies = Rc::new(Cell::new(0));
@@ -152,7 +152,7 @@ impl Event<App> for SaveA {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn effects_run_and_may_dispatch_reentrantly(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx);
     let saved = Rc::new(Cell::new(-1));
@@ -185,7 +185,7 @@ fn effects_run_and_may_dispatch_reentrantly(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dispatch_later_uses_the_app_clock(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx);
     #[derive(Debug)]
@@ -203,7 +203,7 @@ fn dispatch_later_uses_the_app_clock(cx: &mut TestAppContext) {
     assert_eq!(vcx.update(|_, cx| f.store.state(cx).a), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn memo_selection_computes_only_when_input_changes(cx: &mut TestAppContext) {
     let store = cx.update(|cx| Store::new(App::default(), cx));
     let computes = Rc::new(Cell::new(0));
@@ -242,7 +242,7 @@ fn memo_selection_computes_only_when_input_changes(cx: &mut TestAppContext) {
     assert_eq!(vcx.update(|_, cx| *view.read(cx).0.get(cx)), 5);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn undo_through_the_store_updates_selections(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx);
     vcx.update(|_, cx| {
@@ -257,7 +257,7 @@ fn undo_through_the_store_updates_selections(cx: &mut TestAppContext) {
     assert!(vcx.update(|_, cx| f.store.can_redo(cx)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dropped_views_release_their_selections(cx: &mut TestAppContext) {
     let store = cx.update(|cx| Store::new(App::default(), cx));
     let s = store.clone();
@@ -285,7 +285,7 @@ fn dropped_views_release_their_selections(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dispatch_loop_is_reported_not_hung(cx: &mut TestAppContext) {
     let store = cx.update(|cx| Store::new(App::default(), cx));
     #[derive(Debug)]
@@ -301,7 +301,7 @@ fn dispatch_loop_is_reported_not_hung(cx: &mut TestAppContext) {
     assert!(matches!(err, Some(EngineError::CascadeLimit { .. })));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn panic_in_an_effect_does_not_wedge_the_store(cx: &mut TestAppContext) {
     let store = cx.update(|cx| Store::new(App::default(), cx));
     #[derive(Debug)]
@@ -333,7 +333,7 @@ fn panic_in_an_effect_does_not_wedge_the_store(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn loops_through_effects_are_caught(cx: &mut TestAppContext) {
     let store = cx.update(|cx| Store::new(App::default(), cx));
     #[derive(Debug)]
@@ -361,7 +361,7 @@ fn loops_through_effects_are_caught(cx: &mut TestAppContext) {
     ));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn store_is_freed_when_handles_drop_even_with_effect_handlers_and_timers(cx: &mut TestAppContext) {
     #[derive(Debug)]
     struct Later;
@@ -386,7 +386,7 @@ fn store_is_freed_when_handles_drop_even_with_effect_handlers_and_timers(cx: &mu
     cx.run_until_parked(); // the timer fires against a dead store without panicking
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn debounce_churn_releases_superseded_actions_immediately(cx: &mut TestAppContext) {
     #[derive(Debug)]
     struct Schedule(Rc<String>);
@@ -419,7 +419,7 @@ fn debounce_churn_releases_superseded_actions_immediately(cx: &mut TestAppContex
     assert_eq!(cx.update(|cx| store.state(cx).a), 6);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn debounced_dispatch_keeps_only_the_latest(cx: &mut TestAppContext) {
     let store = cx.update(|cx| Store::new(App::default(), cx));
     #[derive(Debug)]
@@ -443,7 +443,7 @@ fn debounced_dispatch_keeps_only_the_latest(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn selections_created_repeatedly_do_not_pile_up(cx: &mut TestAppContext) {
     let store = cx.update(|cx| Store::new(App::default(), cx));
     let s = store.clone();
@@ -465,7 +465,7 @@ fn selections_created_repeatedly_do_not_pile_up(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn synchronous_writes_preserve_history_interceptors_and_effect_order(cx: &mut TestAppContext) {
     use std::{cell::RefCell, sync::Arc};
 

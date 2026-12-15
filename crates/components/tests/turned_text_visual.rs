@@ -5,7 +5,7 @@
 //! `GUIRAFFE_UPDATE_SNAPSHOTS=1 cargo test -p guiraffe-components --test turned_text_visual`.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_components::{QuarterTurn, Text};
@@ -86,7 +86,7 @@ fn turned_text_light_and_dark() {
 }
 
 /// A view drawing whatever its closure builds on the body colour.
-struct Probe(Box<dyn Fn() -> gpui_kit::AnyElement>);
+struct Probe(Box<dyn Fn() -> guiraffe_gpui::AnyElement>);
 
 impl Render for Probe {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -103,7 +103,7 @@ impl Render for Probe {
 
 /// The rows and columns (in image pixels) that differ from the background, as
 /// (left, top, right, bottom), or `None` when nothing is drawn.
-fn ink(build: impl Fn() -> gpui_kit::AnyElement + 'static) -> Option<(u32, u32, u32, u32)> {
+fn ink(build: impl Fn() -> guiraffe_gpui::AnyElement + 'static) -> Option<(u32, u32, u32, u32)> {
     let mut snap = Snapshotter::new().unwrap().with_setup(|cx| {
         guiraffe_components::init(cx);
         apply(GuiraffeTheme::default(), cx);
@@ -133,8 +133,8 @@ fn ink(build: impl Fn() -> gpui_kit::AnyElement + 'static) -> Option<(u32, u32, 
 
 /// Paints a long line a quarter turn counterclockwise in a 24 x 140 box, with
 /// a mask over the first half of the unturned line when `masked`.
-fn turned_canvas(masked: bool) -> gpui_kit::AnyElement {
-    use gpui_kit::{Bounds, ContentMask, SharedString, TextAlign, canvas};
+fn turned_canvas(masked: bool) -> guiraffe_gpui::AnyElement {
+    use guiraffe_gpui::{Bounds, ContentMask, SharedString, TextAlign, canvas};
     div()
         .w(px(24.))
         .h(px(140.))

@@ -4,14 +4,14 @@ use crate::{
     Payload, Value,
     widget::{NodeView, Registry, Schema, Widget},
 };
-use gpui_kit::component::{
+use guiraffe_gpui::component::{
     Disableable, FocusableExt, Sizable,
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
     select::{Select, SelectEvent, SelectState},
     switch::Switch,
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Role,
     SharedString, Styled, Subscription, Window, div, px,
 };
@@ -195,7 +195,7 @@ struct State {
     kind: Kind,
     props: RefCell<Props>,
     change: Change,
-    id: gpui_kit::ElementId,
+    id: guiraffe_gpui::ElementId,
     selector: Option<SharedString>,
     input: Option<Entity<InputState>>,
     select: Option<Entity<SelectState<Vec<SharedString>>>>,
@@ -212,7 +212,7 @@ impl State {
         kind: Kind,
         props: Props,
         change: Change,
-        id: gpui_kit::ElementId,
+        id: guiraffe_gpui::ElementId,
         selector: Option<SharedString>,
         window: &mut Window,
         cx: &mut App,
@@ -283,7 +283,7 @@ impl State {
             }
         })
     }
-    fn sync(&self, props: Props, view: gpui_kit::EntityId, window: &mut Window, cx: &mut App) {
+    fn sync(&self, props: Props, view: guiraffe_gpui::EntityId, window: &mut Window, cx: &mut App) {
         let previous = self.props.borrow().clone();
         let mut changed = previous != props;
         if let Some(input) = &self.input {
@@ -450,7 +450,7 @@ impl Render for Control {
             .child(element);
         #[cfg(feature = "test-support")]
         let wrapper = {
-            use gpui_kit::InteractiveElement;
+            use guiraffe_gpui::InteractiveElement;
             let selector = state.selector.clone();
             wrapper.debug_selector(move || {
                 selector
@@ -475,10 +475,10 @@ impl Widget for ControlWidget {
     fn render(
         &self,
         n: &NodeView<'_>,
-        _: Vec<gpui_kit::AnyElement>,
+        _: Vec<guiraffe_gpui::AnyElement>,
         window: &mut Window,
         cx: &mut App,
-    ) -> gpui_kit::AnyElement {
+    ) -> guiraffe_gpui::AnyElement {
         let existing = n
             .controls
             .scopes

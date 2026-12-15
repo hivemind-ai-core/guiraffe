@@ -3,7 +3,7 @@ use core::{
     Edge, EdgeId, EdgePath, EdgePolyline, EdgeRoutes, Endpoint, GraphPatch, NodeId, Rect, Scene,
     Viewport,
 };
-use gpui_kit::{AnyWindowHandle, Bounds, EntityId, Pixels, Point};
+use guiraffe_gpui::{AnyWindowHandle, Bounds, EntityId, Pixels, Point};
 use std::{collections::BTreeMap, sync::Arc};
 
 /// The winning edge and the nearest centerline point of its visible stroke in world space.
@@ -336,8 +336,8 @@ impl PaintedRoutes {
         project: impl FnOnce(EdgeHit, &Edge, Arc<EdgePath>, L) -> T,
     ) -> Option<T> {
         if self.overview
-            || self.clip.size.width <= gpui_kit::px(0.)
-            || self.clip.size.height <= gpui_kit::px(0.)
+            || self.clip.size.width <= guiraffe_gpui::px(0.)
+            || self.clip.size.height <= guiraffe_gpui::px(0.)
             || !self.clip.contains(&at)
         {
             return None;

@@ -3,7 +3,7 @@
 //! its source in `FlowEvent::SelectionChanged`.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{Entity, Focusable, TestAppContext, VisualTestContext};
+use guiraffe_gpui::{Entity, Focusable, TestAppContext, VisualTestContext};
 use guiraffe_core::protocol::{ActionBus, Source};
 use guiraffe_flow::{
     FlowAction, FlowEvent, FlowState,
@@ -66,7 +66,7 @@ fn selected(
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn sets_the_selection_and_the_same_selection_is_a_no_op(cx: &mut TestAppContext) {
     let (view, model, canvas, vcx) = mount(cx);
     let changed = vcx.update(|_, cx| {
@@ -91,7 +91,7 @@ fn sets_the_selection_and_the_same_selection_is_a_no_op(cx: &mut TestAppContext)
     assert_eq!(canvas.borrow().len(), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn history_viewport_positions_and_focus_are_left_alone(cx: &mut TestAppContext) {
     let (view, _, _, vcx) = mount(cx);
     let camera = Viewport {
@@ -143,7 +143,7 @@ fn history_viewport_positions_and_focus_are_left_alone(cx: &mut TestAppContext) 
     assert_eq!(selected(&view, vcx).0, vec![3]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_bus_and_the_keyboard_tag_their_changes(cx: &mut TestAppContext) {
     let (view, model, canvas, vcx) = mount(cx);
     vcx.update(|window, cx| {

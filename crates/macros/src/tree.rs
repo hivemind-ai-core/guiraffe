@@ -755,7 +755,7 @@ fn item_ident(name: &Ident) -> Ident {
 /// The element id of the next bound site: the `ui!` call site plus a per-invocation counter.
 fn site_id() -> TokenStream {
     let site = next_site() as usize;
-    quote!(::gpui_kit::ElementId::from((
+    quote!(::guiraffe_gpui::ElementId::from((
         ::core::concat!(::core::file!(), ":", ::core::line!(), ":", ::core::column!()),
         #site as usize,
     )))
@@ -820,9 +820,9 @@ fn bound_site(lenses: &[TokenStream], values: &[Ident], body: TokenStream) -> To
                 let _ = (&window, &cx);
                 #(let #rows = &#rows; let _ = #rows;)*
                 let (#(#somes,)*) = (#(#gets,)*) else {
-                    return ::gpui_kit::IntoElement::into_any_element(::gpui_kit::Empty);
+                    return ::guiraffe_gpui::IntoElement::into_any_element(::guiraffe_gpui::Empty);
                 };
-                ::gpui_kit::IntoElement::into_any_element(#body)
+                ::guiraffe_gpui::IntoElement::into_any_element(#body)
             },
         )
     })
@@ -832,7 +832,7 @@ fn fragment(nodes: &[Node]) -> TokenStream {
     direct(nodes).map_or_else(
         || {
             let children = collect(nodes);
-            quote!(::gpui_kit::ParentElement::children(::gpui_kit::div(), #children))
+            quote!(::guiraffe_gpui::ParentElement::children(::guiraffe_gpui::div(), #children))
         },
         Node::expand,
     )
@@ -858,7 +858,7 @@ impl Root {
 }
 
 fn erase(tokens: TokenStream) -> TokenStream {
-    quote!(::gpui_kit::IntoElement::into_any_element(#tokens))
+    quote!(::guiraffe_gpui::IntoElement::into_any_element(#tokens))
 }
 
 fn collect(nodes: &[Node]) -> TokenStream {
@@ -866,14 +866,14 @@ fn collect(nodes: &[Node]) -> TokenStream {
     let operations = nodes.iter().map(|node| {
         let tokens = node.expand();
         if node.spreads() {
-            quote!(#children.extend((#tokens).into_iter().map(::gpui_kit::IntoElement::into_any_element));)
+            quote!(#children.extend((#tokens).into_iter().map(::guiraffe_gpui::IntoElement::into_any_element));)
         } else {
             let erased = erase(tokens);
             quote!(#children.push(#erased);)
         }
     });
     quote!({
-        let mut #children: ::std::vec::Vec<::gpui_kit::AnyElement> = ::std::vec::Vec::new();
+        let mut #children: ::std::vec::Vec<::guiraffe_gpui::AnyElement> = ::std::vec::Vec::new();
         #(#operations)*
         #children
     })
@@ -1210,7 +1210,7 @@ impl Node {
                 let value = Ident::new("__guiraffe_value_0", Span::mixed_site());
                 let yes = erase(fragment(yes));
                 let no = no.as_deref().map_or_else(
-                    || erase(quote!(::gpui_kit::Empty)),
+                    || erase(quote!(::guiraffe_gpui::Empty)),
                     |no| erase(fragment(no)),
                 );
                 bound_site(
@@ -1254,7 +1254,7 @@ impl Node {
                 let body = direct(nodes).map_or_else(
                     || {
                         let children = collect(nodes);
-                        quote!(::gpui_kit::ParentElement::children(::gpui_kit::div(), #children))
+                        quote!(::guiraffe_gpui::ParentElement::children(::guiraffe_gpui::div(), #children))
                     },
                     Self::expand,
                 );
@@ -1298,7 +1298,7 @@ impl Node {
                 if let Some(key) = key {
                     let body = direct(nodes).map_or_else(|| {
                         let children = collect(nodes);
-                        quote!(::gpui_kit::ParentElement::children(::gpui_kit::div(), #children))
+                        quote!(::guiraffe_gpui::ParentElement::children(::guiraffe_gpui::div(), #children))
                     }, Self::expand);
                     let id = Ident::new("__guiraffe_key", proc_macro2::Span::mixed_site());
                     quote!((#iter).into_iter().map(|#pattern| {

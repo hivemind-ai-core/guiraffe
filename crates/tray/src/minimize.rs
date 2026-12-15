@@ -1,7 +1,7 @@
 //! Minimize-to-tray: closing a window hides it to the tray instead of quitting.
 use std::rc::Rc;
 
-use gpui_kit::{App, Window};
+use guiraffe_gpui::{App, Window};
 use guiraffe_windows::{CloseDecision, ListenerId, QuitPolicy, WindowManager};
 
 use crate::{Tray, TrayStatus};

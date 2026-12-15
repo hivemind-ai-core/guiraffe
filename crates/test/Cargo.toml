@@ -10,24 +10,23 @@ workspace = true
 
 [features]
 default = []
-e2e = ["dep:serde", "dep:serde_json", "dep:anyhow", "dep:gpui-kit"]
+e2e = ["dep:serde", "dep:serde_json", "dep:anyhow", "dep:guiraffe-gpui"]
 
-offscreen = ["e2e", "gpui-kit/test-support"]
+offscreen = ["e2e", "guiraffe-gpui/test-support"]
 # Visual snapshots on GPUI's headless wgpu renderer (no display server needed).
-snapshot = ["dep:gpui-kit", "dep:anyhow", "dep:image", "dep:guiraffe-icons", "gpui-kit/test-support", "gpui-kit/assets"]
+snapshot = ["dep:guiraffe-gpui", "dep:anyhow", "dep:image", "dep:guiraffe-icons", "guiraffe-gpui/test-support", "guiraffe-gpui/assets"]
 # Render-count helpers for interaction tests.
 render = []
 # Layout-stability assertions (focus / hover / selected never move anything).
-layout = ["dep:gpui-kit", "gpui-kit/test-support"]
+layout = ["dep:guiraffe-gpui", "guiraffe-gpui/test-support"]
 # The in-process inspect and drive API: node ids, layout and
 # accessibility facts, the drive API, the checks and the replay.
 inspect = [
     "dep:serde",
     "dep:serde_json",
-    "dep:gpui-kit",
-    "dep:gpui-base",
+    "dep:guiraffe-gpui",
     "dep:guiraffe-core",
-    "gpui-kit/test-support",
+    "guiraffe-gpui/test-support",
     "snapshot",
 ]
 
@@ -35,8 +34,7 @@ inspect = [
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }
-gpui-kit = { workspace = true, optional = true }
-gpui-base = { workspace = true, optional = true }
+guiraffe-gpui = { workspace = true, optional = true }
 guiraffe-core = { workspace = true, optional = true }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 guiraffe-icons = { workspace = true, optional = true }

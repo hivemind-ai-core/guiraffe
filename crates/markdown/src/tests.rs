@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{
+use guiraffe_gpui::test::TestWindowExt;
+use guiraffe_gpui::{
     AnyWindowHandle, AppContext as _, Bounds, Entity, IntoElement, ParentElement as _, Point,
     Render, Styled as _, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
 };
@@ -39,7 +39,7 @@ struct Host {
 }
 
 impl Host {
-    fn new(cx: &mut gpui_kit::Context<Self>) -> Self {
+    fn new(cx: &mut guiraffe_gpui::Context<Self>) -> Self {
         Self {
             markdown: cx.new(|cx| MarkdownState::new(REPLY, cx)),
             source: REPLY.to_string(),
@@ -53,7 +53,7 @@ impl Host {
 }
 
 impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         let links = self.collected.clone();
         let toggles = self.collected.clone();
         div().size_full().p(px(8.0)).child(
@@ -75,7 +75,7 @@ fn lock(collected: &std::sync::Mutex<Collected>) -> std::sync::MutexGuard<'_, Co
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Host>) {
     cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(
+        guiraffe_gpui::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                     Point::default(),
@@ -96,7 +96,7 @@ fn settle(cx: &mut TestAppContext) {
     cx.executor().run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_document_renders_its_text_and_analysis(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -111,7 +111,7 @@ fn a_document_renders_its_text_and_analysis(cx: &mut TestAppContext) {
         .expect("frame renders");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn appended_chunks_extend_the_document_without_replacing_the_text_view(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -138,7 +138,7 @@ fn appended_chunks_extend_the_document_without_replacing_the_text_view(cx: &mut 
         .expect("frame renders");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_mid_document_rewrite_replaces_the_source(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -159,7 +159,7 @@ fn a_mid_document_rewrite_replaces_the_source(cx: &mut TestAppContext) {
         .expect("frame renders");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn streaming_headings_keep_the_outline_current(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -181,7 +181,7 @@ fn streaming_headings_keep_the_outline_current(cx: &mut TestAppContext) {
         .expect("frame renders");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn revealing_a_heading_scrolls_its_rendered_line_into_view(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -203,7 +203,7 @@ fn revealing_a_heading_scrolls_its_rendered_line_into_view(cx: &mut TestAppConte
     assert!(revealed, "the heading maps into the rendered document");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_empty_document_still_renders(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -224,7 +224,7 @@ fn an_empty_document_still_renders(cx: &mut TestAppContext) {
 }
 
 #[cfg(feature = "mermaid")]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_mermaid_fence_becomes_a_diagram_block(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -254,7 +254,7 @@ struct Static {
 
 #[cfg(feature = "mermaid")]
 impl Render for Static {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         div().size_full().child(
             MarkdownView::new("static")
                 .state(&self.markdown)
@@ -264,12 +264,12 @@ impl Render for Static {
 }
 
 #[cfg(feature = "mermaid")]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_mermaid_fence_paints_a_diagram_in_place_of_its_code_block(cx: &mut TestAppContext) {
     let source = "Before\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\nAfter";
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _view) = cx.update(|cx| {
-        gpui_kit::open_window(
+        guiraffe_gpui::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                     Point::default(),
@@ -301,9 +301,9 @@ fn a_mermaid_fence_paints_a_diagram_in_place_of_its_code_block(cx: &mut TestAppC
     assert!(painted, "diagram block {id} painted into the document");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn first_layout_highlights_the_same_number_of_fences_at_both_scales(cx: &mut TestAppContext) {
-    use gpui_kit::base::text::TextViewDefaults;
+    use guiraffe_gpui::base::text::TextViewDefaults;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -322,7 +322,7 @@ fn first_layout_highlights_the_same_number_of_fences_at_both_scales(cx: &mut Tes
                     Vec::new()
                 })
                 .install(cx);
-            gpui_kit::open_window(
+            guiraffe_gpui::open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                         Point::default(),
@@ -357,11 +357,11 @@ fn first_layout_highlights_the_same_number_of_fences_at_both_scales(cx: &mut Tes
 /// compile-time choice (`guiraffe-markdown/syntect` forwards to
 /// `gpui-kit/syntect`), so this runs only where that is on.
 #[cfg(feature = "syntect")]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_kit_installs_a_code_block_highlighter(cx: &mut TestAppContext) {
-    use gpui_kit::base::text::TextViewDefaults;
+    use guiraffe_gpui::base::text::TextViewDefaults;
 
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     assert!(
         cx.update(|cx| TextViewDefaults::global(cx).has_code_block_highlighter()),
         "gpui-kit/syntect must install the highlighter every text view inherits"
@@ -375,7 +375,7 @@ fn the_kit_installs_a_code_block_highlighter(cx: &mut TestAppContext) {
 }
 
 mod streaming_cost {
-    use gpui_kit::{AppContext as _, TestAppContext};
+    use guiraffe_gpui::{AppContext as _, TestAppContext};
 
     use crate::{Document, MarkdownState};
 
@@ -383,7 +383,7 @@ mod streaming_cost {
         (0..paragraphs).map(|i| format!("## Section {i}\n\nSome streamed text for paragraph {i}, with *emphasis* and `code`.\n\n")).collect()
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn prose_appends_reuse_the_settled_metadata_snapshot(cx: &mut TestAppContext) {
         let state = cx.new(|cx| MarkdownState::new("# Stable\n\n", cx));
         cx.run_until_parked();
@@ -399,7 +399,7 @@ mod streaming_cost {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn streaming_is_incremental_and_coalesced(cx: &mut TestAppContext) {
         let full = reply(40);
         let chunks: Vec<&str> = full
@@ -437,7 +437,7 @@ mod streaming_cost {
     }
 
     #[cfg(feature = "mermaid")]
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn an_open_mermaid_fence_is_held_back_until_closed(cx: &mut TestAppContext) {
         let state = cx.new(|cx| MarkdownState::new("Intro\n\n", cx));
         cx.update(|cx| state.update(cx, |s, cx| s.append("```mermaid\ngraph TD; A-->", cx)));
@@ -462,9 +462,9 @@ struct AutoHeight {
 }
 
 impl Render for AutoHeight {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         div().flex().flex_col().child(
-            gpui_kit::InteractiveElement::debug_selector(div(), || "md-host".into()).child(
+            guiraffe_gpui::InteractiveElement::debug_selector(div(), || "md-host".into()).child(
                 MarkdownView::new("auto")
                     .state(&self.markdown)
                     .scrollable(true),
@@ -473,11 +473,11 @@ impl Render for AutoHeight {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_scrollable_view_in_an_auto_height_parent_still_shows_its_document(cx: &mut TestAppContext) {
     cx.update(guiraffe_core::init);
     let (handle, _view) = cx.update(|cx| {
-        gpui_kit::open_window(
+        guiraffe_gpui::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                     Point::default(),
@@ -499,7 +499,7 @@ fn a_scrollable_view_in_an_auto_height_parent_still_shows_its_document(cx: &mut 
         cx.update_window(handle, |_, window, cx| window.render_frame(cx))
             .expect("frame renders");
     }
-    let mut vcx = gpui_kit::VisualTestContext::from_window(handle, cx);
+    let mut vcx = guiraffe_gpui::VisualTestContext::from_window(handle, cx);
     let host = vcx.debug_bounds("md-host").expect("host laid out");
     assert!(
         host.size.height >= crate::DEFAULT_SCROLL_MIN_HEIGHT,
@@ -515,7 +515,7 @@ fn a_scrollable_view_in_an_auto_height_parent_still_shows_its_document(cx: &mut 
     assert!(painted, "the document's code block ({id}) is painted");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn large_initial_analysis_matches_canonical_metadata_after_streaming(cx: &mut TestAppContext) {
     let mut source = "# Repeated heading\n\n- [x] existing task\n\n\
                      Long enough prose for multiple independently parsed sections.\n\n"
@@ -546,7 +546,7 @@ fn large_initial_analysis_matches_canonical_metadata_after_streaming(cx: &mut Te
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn replacing_before_initial_parse_keeps_the_new_metadata(cx: &mut TestAppContext) {
     let source = "# Old heading\n\nSome text to parse.\n\n".repeat(1_200);
     let replacement = "# New heading\n\n- [x] new task";

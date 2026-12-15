@@ -17,7 +17,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, CursorStyle, DispatchPhase, ElementId, EntityId, Hsla, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce, Styled,
     Window, canvas, div, prelude::*, px,
@@ -411,7 +411,7 @@ impl RenderOnce for RangeScrollbar {
             })
             .child(
                 canvas(
-                    |b, window, _| window.insert_hitbox(b, gpui_kit::HitboxBehavior::Normal),
+                    |b, window, _| window.insert_hitbox(b, guiraffe_gpui::HitboxBehavior::Normal),
                     move |b, hitbox, window, _| {
                         let (origin, track) = along(b);
                         let geometry = ScrollGeometry::new(content, view, track);
@@ -419,17 +419,17 @@ impl RenderOnce for RangeScrollbar {
                         let inset = (style.thickness / 4.).min(3.);
                         let thumb = if horizontal {
                             Bounds::new(
-                                b.origin + gpui_kit::point(px(offset as f32), px(inset)),
-                                gpui_kit::size(px(len as f32), b.size.height - px(2. * inset)),
+                                b.origin + guiraffe_gpui::point(px(offset as f32), px(inset)),
+                                guiraffe_gpui::size(px(len as f32), b.size.height - px(2. * inset)),
                             )
                         } else {
                             Bounds::new(
-                                b.origin + gpui_kit::point(px(inset), px(offset as f32)),
-                                gpui_kit::size(b.size.width - px(2. * inset), px(len as f32)),
+                                b.origin + guiraffe_gpui::point(px(inset), px(offset as f32)),
+                                guiraffe_gpui::size(b.size.width - px(2. * inset), px(len as f32)),
                             )
                         };
                         window.paint_quad(
-                            gpui_kit::fill(thumb, thumb_ink)
+                            guiraffe_gpui::fill(thumb, thumb_ink)
                                 .corner_radii(px((style.thickness / 2. - inset).max(0.))),
                         );
                         // Cursors: the whole window while dragging, else the part hovered.
@@ -444,7 +444,7 @@ impl RenderOnce for RangeScrollbar {
                                 &hitbox,
                             ),
                         }
-                        let pos = move |p: gpui_kit::Point<Pixels>| {
+                        let pos = move |p: guiraffe_gpui::Point<Pixels>| {
                             f64::from(f32::from(if horizontal { p.x } else { p.y })) - origin
                         };
                         {

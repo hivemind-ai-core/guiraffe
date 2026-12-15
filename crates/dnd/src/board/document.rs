@@ -2,7 +2,7 @@
 
 use std::{collections::HashSet, sync::Arc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
 };
 use guiraffe_core::{
@@ -87,7 +87,7 @@ struct BoardState {
 fn build_board(
     value: &Value,
     window: &mut Window,
-    cx: &mut gpui_kit::Context<BoardState>,
+    cx: &mut guiraffe_gpui::Context<BoardState>,
 ) -> (Entity<SortableBoard>, Subscription) {
     let source = columns(value);
     let board = cx.new(|cx| SortableBoard::new(source, cx));

@@ -13,7 +13,7 @@
 
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable,
     Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render,
     Role, ScrollEvent, SharedString, Styled, TestSupportExt, WeakEntity, Window, canvas, div,
@@ -81,7 +81,7 @@ pub enum TracksEvent {
     ContextMenu {
         track: TrackId,
         clip: u32,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         source: Source,
     },
     /// Clips were dragged onto other tracks or times as one edit (or copied, with Alt or
@@ -203,7 +203,7 @@ pub struct ClipPointer {
     pub row: usize,
     /// The pointer relative to the clip's top-left corner. During a captured gesture it can
     /// lie outside the clip.
-    pub local: gpui_kit::Point<Pixels>,
+    pub local: guiraffe_gpui::Point<Pixels>,
     /// The clip's rectangle in window coordinates (the painted body, as [`ClipPaint::bounds`]).
     pub bounds: Bounds<Pixels>,
     /// The time under the pointer.
@@ -255,7 +255,7 @@ pub struct ZoneQuery<'a> {
     pub row: &'a TrackRow,
     pub data: &'a Clip,
     /// The clip's painted size (clip space runs from its top-left corner).
-    pub size: gpui_kit::Size<Pixels>,
+    pub size: guiraffe_gpui::Size<Pixels>,
     pub selected: bool,
 }
 
@@ -267,7 +267,7 @@ pub trait ClipZones: 'static {
     /// The zone at `local` (clip space: from the clip's top-left corner), if any. Runs on
     /// every hover move and press over a clip, so keep it cheap and allocation-free: compare
     /// against rectangles derived from `clip.size` (a fade corner, a top-edge gain handle).
-    fn zone_at(&self, clip: &ZoneQuery<'_>, local: gpui_kit::Point<Pixels>) -> Option<ClipZone>;
+    fn zone_at(&self, clip: &ZoneQuery<'_>, local: guiraffe_gpui::Point<Pixels>) -> Option<ClipZone>;
     /// A step of a gesture that pressed a [`ZoneTarget::Host`] zone: the `Press`, then every
     /// later step (`Begin`, `Update`, `End`, `Click` or `Cancel`) wherever the pointer is.
     /// Edit through your own store actions.
@@ -382,7 +382,7 @@ pub struct TracksHit {
 fn clip_under(
     row: &TrackRow,
     axis: &Axis,
-    origin: gpui_kit::Point<Pixels>,
+    origin: guiraffe_gpui::Point<Pixels>,
     top: f32,
     x: f64,
     row_y: f32,
@@ -890,7 +890,7 @@ impl TracksView {
     /// of the host. Keep host reads of transient drag state outside its render.
     pub fn cached_view(view: &Entity<Self>) -> impl IntoElement + use<> {
         view.clone()
-            .cached(gpui_kit::StyleRefinement::default().size_full())
+            .cached(guiraffe_gpui::StyleRefinement::default().size_full())
     }
 
     /// Row tops and heights as of the last render.
@@ -1071,7 +1071,7 @@ impl TracksView {
     /// The host zone `position` (window space) is over: the zones, the zone and the pointer.
     fn zone_under(
         &self,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         cx: &App,
     ) -> Option<(Rc<dyn ClipZones>, ClipZone, ClipPointer)> {
         let zones = self.zones.as_ref()?;
@@ -1140,7 +1140,7 @@ impl TracksView {
     fn zone_pointer(
         &self,
         capture: &ZoneCapture,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
     ) -> ClipPointer {
         let (x, _) = self.local(position);
         ClipPointer {
@@ -1195,8 +1195,8 @@ impl TracksView {
         let body = self.body.get();
         Some(Bounds::new(
             body.origin
-                + gpui_kit::point(px(0.), px(self.layout.start(row) as f32 - self.scroll_y)),
-            gpui_kit::size(body.size.width, px(self.layout.size(row))),
+                + guiraffe_gpui::point(px(0.), px(self.layout.start(row) as f32 - self.scroll_y)),
+            guiraffe_gpui::size(body.size.width, px(self.layout.size(row))),
         ))
     }
 
@@ -1218,7 +1218,7 @@ impl TracksView {
 
     /// What the window position `position` is over: a row, the time, the clip body there
     /// and what a press would grab. `None` above or below the rows or outside the body.
-    pub fn hit_test(&self, position: gpui_kit::Point<Pixels>, cx: &App) -> Option<TracksHit> {
+    pub fn hit_test(&self, position: guiraffe_gpui::Point<Pixels>, cx: &App) -> Option<TracksHit> {
         if !self.body.get().contains(&position) {
             return None;
         }
@@ -1244,7 +1244,7 @@ impl TracksView {
     /// The handler and where `position` lands in a clip it may claim, if any.
     fn content_offer(
         &self,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         cx: &App,
     ) -> Option<(Rc<dyn ClipContentHandler>, ClipPointer)> {
         let handler = self.content.clone()?;
@@ -1299,7 +1299,7 @@ impl TracksView {
     /// one if the clip is gone.
     fn captured_pointer(
         &self,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         cx: &App,
     ) -> Option<(Rc<dyn ClipContentHandler>, ClipPointer)> {
         let capture = self.capture?;
@@ -1327,7 +1327,7 @@ impl TracksView {
     /// whether the gesture is captured.
     fn pointer_offer(
         &self,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         cx: &App,
     ) -> Option<(Rc<dyn ClipContentHandler>, ClipPointer, bool)> {
         self.content.as_ref()?;
@@ -2005,7 +2005,7 @@ impl TracksView {
     /// Update the hover grab (cursor); re-renders only when it changes.
     fn hover_at(&mut self, y: f32, x: f64, cx: &mut Context<Self>) {
         if self.zones.is_some() {
-            let position = self.body.get().origin + gpui_kit::point(px(x as f32), px(y));
+            let position = self.body.get().origin + guiraffe_gpui::point(px(x as f32), px(y));
             let zone = self
                 .zone_under(position, cx)
                 .map(|(_, zone, at)| (at.clip, zone));
@@ -2300,7 +2300,7 @@ impl TracksView {
         }
     }
 
-    fn local(&self, p: gpui_kit::Point<Pixels>) -> (f64, f32) {
+    fn local(&self, p: guiraffe_gpui::Point<Pixels>) -> (f64, f32) {
         let b = self.body.get();
         (
             f64::from(f32::from(p.x - b.origin.x)),
@@ -2357,7 +2357,7 @@ impl TracksView {
     fn transfer_ghost(
         &self,
         target: &TransferTarget,
-        origin: gpui_kit::Point<Pixels>,
+        origin: guiraffe_gpui::Point<Pixels>,
         scroll: f32,
     ) -> Bounds<Pixels> {
         clip_rect(
@@ -2406,10 +2406,10 @@ impl TracksView {
     fn cursor(&self) -> guiraffe_core::cursor::Cursor {
         use guiraffe_core::cursor::Cursor;
         match self.drag {
-            Some(Drag::Resize { .. }) => gpui_kit::CursorStyle::ResizeUpDown.into(),
-            _ if self.hover_resize => gpui_kit::CursorStyle::ResizeUpDown.into(),
+            Some(Drag::Resize { .. }) => guiraffe_gpui::CursorStyle::ResizeUpDown.into(),
+            _ if self.hover_resize => guiraffe_gpui::CursorStyle::ResizeUpDown.into(),
             Some(Drag::Clip { .. }) if self.refused.is_some() => {
-                gpui_kit::CursorStyle::OperationNotAllowed.into()
+                guiraffe_gpui::CursorStyle::OperationNotAllowed.into()
             }
             Some(Drag::Clip { grab, .. }) => crate::edit::cursor_for(Some(grab)).into(),
             None if self.zone_capture.is_some() => self
@@ -2561,7 +2561,7 @@ fn selection_candidates<'a>(model: &TracksModel, row: &'a TrackRow, axis: &Axis)
 
 /// A clip's rectangle inside a row whose top is `top` (body-local) and height `height`.
 fn clip_rect(
-    origin: gpui_kit::Point<Pixels>,
+    origin: guiraffe_gpui::Point<Pixels>,
     axis: &Axis,
     clip: &Clip,
     top: f32,
@@ -2570,8 +2570,8 @@ fn clip_rect(
     let left = axis.x(clip.start) as f32;
     let right = axis.x(clip.end()) as f32;
     Bounds::new(
-        origin + gpui_kit::point(px(left), px(top + CLIP_INSET)),
-        gpui_kit::size(
+        origin + guiraffe_gpui::point(px(left), px(top + CLIP_INSET)),
+        guiraffe_gpui::size(
             px((right - left).max(2.)),
             px((height - 2. * CLIP_INSET).max(1.)),
         ),
@@ -2606,8 +2606,8 @@ fn paint_lanes(
                 row,
                 track: r.clone(),
                 bounds: Bounds::new(
-                    b.origin + gpui_kit::point(px(0.), px(top)),
-                    gpui_kit::size(b.size.width, px(view.layout.size(row))),
+                    b.origin + guiraffe_gpui::point(px(0.), px(top)),
+                    guiraffe_gpui::size(b.size.width, px(view.layout.size(row))),
                 ),
             });
         }
@@ -2722,7 +2722,7 @@ impl TracksView {
             row.height,
         )
         .center();
-        let position = gpui_kit::point(
+        let position = guiraffe_gpui::point(
             center.x.clamp(body.left(), body.right()),
             center.y.clamp(body.top(), body.bottom()),
         );
@@ -2812,7 +2812,7 @@ impl TracksView {
     fn pointer_press(
         view: &WeakEntity<Self>,
         step: &GestureStep<()>,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         modifiers: Modifiers,
         click_count: usize,
         window: &mut Window,
@@ -2951,7 +2951,7 @@ impl TracksView {
     /// hover (`None`).
     fn pointer_move(
         view: &WeakEntity<Self>,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         modifiers: Modifiers,
         step: Option<&GestureStep<()>>,
         window: &mut Window,
@@ -3006,7 +3006,7 @@ impl TracksView {
     fn pointer_release(
         view: &WeakEntity<Self>,
         step: &GestureStep<()>,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         window: &mut Window,
         cx: &mut App,
     ) {
@@ -3117,11 +3117,11 @@ impl TracksView {
                             .child(crate::locks::probe(
                                 "track-lock",
                                 i,
-                                gpui_kit::component::button::Button::new(("track-lock", i))
-                                    .icon(gpui_kit::component::Icon::new(if locked {
-                                        gpui_kit::assets::IconName::Lock
+                                guiraffe_gpui::component::button::Button::new(("track-lock", i))
+                                    .icon(guiraffe_gpui::component::Icon::new(if locked {
+                                        guiraffe_gpui::assets::IconName::Lock
                                     } else {
-                                        gpui_kit::assets::IconName::LockOpen
+                                        guiraffe_gpui::assets::IconName::LockOpen
                                     }))
                                     .tab_stop(false)
                                     .tooltip("Toggle track clip locks")
@@ -3392,19 +3392,19 @@ impl Render for TracksView {
                                                                 continue;
                                                             }
                                                             let shown = view.shown(row, clip, model);
-                                                            window.paint_quad(gpui_kit::quad(
+                                                            window.paint_quad(guiraffe_gpui::quad(
                                                                 clip_rect(b.origin, &axis, &shown, top, height),
-                                                                px(4.), normal, px(1.), clip_v.foreground.to_hsla(), gpui_kit::BorderStyle::Solid,
+                                                                px(4.), normal, px(1.), clip_v.foreground.to_hsla(), guiraffe_gpui::BorderStyle::Solid,
                                                             ));
                                                         }
                                                     }
                                                     continue;
                                                 }
                                                 let paint = |start: usize, end: usize, ink, window: &mut Window| {
-                                                    window.paint_quad(gpui_kit::fill(
+                                                    window.paint_quad(guiraffe_gpui::fill(
                                                         Bounds::new(
-                                                            b.origin + gpui_kit::point(px(start as f32 * step), px(top + CLIP_INSET)),
-                                                            gpui_kit::size(px((end - start) as f32 * step), px((height - 2. * CLIP_INSET).max(1.))),
+                                                            b.origin + guiraffe_gpui::point(px(start as f32 * step), px(top + CLIP_INSET)),
+                                                            guiraffe_gpui::size(px((end - start) as f32 * step), px((height - 2. * CLIP_INSET).max(1.))),
                                                         ),
                                                         ink,
                                                     ));
@@ -3555,13 +3555,13 @@ impl Render for TracksView {
                                             {
                                                 let shown = view.shown(row, clip, model);
                                                 let rect = clip_rect(b.origin, &axis, &shown, top, height);
-                                                window.paint_quad(gpui_kit::quad(
+                                                window.paint_quad(guiraffe_gpui::quad(
                                                     rect,
                                                     px(4.),
                                                     selection_style.fill,
                                                     selection_style.width,
                                                     selection_style.border,
-                                                    gpui_kit::BorderStyle::Solid,
+                                                    guiraffe_gpui::BorderStyle::Solid,
                                                 ));
                                             }
                                         }
@@ -3575,32 +3575,32 @@ impl Render for TracksView {
                                                 }
                                                 let drop = ClipDrop::of(target, preview.copy);
                                                 let ghost_style = view.ghost_style_for(selection_style, &drop, cx);
-                                                window.paint_quad(gpui_kit::quad(
+                                                window.paint_quad(guiraffe_gpui::quad(
                                                     ghost,
                                                     px(4.),
                                                     ghost_style.fill,
                                                     ghost_style.width,
                                                     ghost_style.border,
-                                                    gpui_kit::BorderStyle::Dashed,
+                                                    guiraffe_gpui::BorderStyle::Dashed,
                                                 ));
                                             }
                                         }
                                         if let Some(ghost) = view.external_ghost(b.origin, scroll) {
-                                            window.paint_quad(gpui_kit::quad(
+                                            window.paint_quad(guiraffe_gpui::quad(
                                                 ghost,
                                                 px(4.),
                                                 selection_style.fill,
                                                 selection_style.width,
                                                 selection_style.border,
-                                                gpui_kit::BorderStyle::Dashed,
+                                                guiraffe_gpui::BorderStyle::Dashed,
                                             ));
                                         }
                                         if let Some(m) = view.marquee.filter(|m| m.moved()) {
                                             let (x,y) = m.start;
                                             let (xx,yy) = m.end;
-                                            let rect = Bounds::new(b.origin + gpui_kit::point(px(x.min(xx) as f32),px(y.min(yy)-scroll)),
-                                                gpui_kit::size(px((x-xx).abs() as f32),px((y-yy).abs())));
-                                            window.paint_quad(gpui_kit::quad(rect,px(0.),selection_style.fill,px(1.),selection_style.border,gpui_kit::BorderStyle::Solid));
+                                            let rect = Bounds::new(b.origin + guiraffe_gpui::point(px(x.min(xx) as f32),px(y.min(yy)-scroll)),
+                                                guiraffe_gpui::size(px((x-xx).abs() as f32),px((y-yy).abs())));
+                                            window.paint_quad(guiraffe_gpui::quad(rect,px(0.),selection_style.fill,px(1.),selection_style.border,guiraffe_gpui::BorderStyle::Solid));
                                         }
                                     });
                                 }
@@ -3768,15 +3768,15 @@ mod tests {
     #[test]
     fn clip_under_gives_the_key_and_the_painted_window_rectangle() {
         let row = TrackRow::new(7, "Keys", track()).with_height(60.);
-        let origin = gpui_kit::point(px(100.), px(50.));
+        let origin = guiraffe_gpui::point(px(100.), px(50.));
         let (at, bounds) = clip_under(&row, &axis(), origin, 20., 150., 30.).expect("in clip 1");
         assert_eq!(at, ClipRef::new(7, row.track.clips()[0].id));
         // Clip 1..3 s at 100 px/s, inset 4 px in a 60 px row whose top is at y 20.
         assert_eq!(
             bounds,
             Bounds::new(
-                gpui_kit::point(px(200.), px(74.)),
-                gpui_kit::size(px(200.), px(52.))
+                guiraffe_gpui::point(px(200.), px(74.)),
+                guiraffe_gpui::size(px(200.), px(52.))
             )
         );
         assert_eq!(clip_under(&row, &axis(), origin, 20., 150., 2.), None);
@@ -3803,7 +3803,7 @@ mod tests {
 
     #[test]
     fn drag_moves_with_snap_and_seek_emits() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| {
             TracksView::new(vec![("A".into(), track())], TimeFormat::Seconds, 10.0, cx)
         });
@@ -3852,7 +3852,7 @@ mod tests {
 
     #[test]
     fn a_refused_cross_track_drop_shows_not_allowed_and_commits_nothing() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let tracks = vec![("A".into(), track()), ("B".into(), Track::default())];
         let view = cx.update(|cx| TracksView::new(tracks, TimeFormat::Seconds, 10.0, cx));
         let seen = Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -3866,7 +3866,7 @@ mod tests {
             v.set_drop_filter(Some(filter), cx);
             let x = |v: &TracksView, t: f64| v.axis().x(t);
             assert!(v.press(0, x(v, 2.0), cx));
-            assert_eq!(v.cursor().style(), gpui_kit::CursorStyle::OpenHand);
+            assert_eq!(v.cursor().style(), guiraffe_gpui::CursorStyle::OpenHand);
             // Over track B (rows are 40 px): the filter refuses moves there.
             assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, false)), cx));
             let refused = ClipDrop {
@@ -3879,14 +3879,14 @@ mod tests {
             assert_eq!(v.transfer_preview(), None, "no preview on a refused track");
             assert_eq!(
                 v.cursor().style(),
-                gpui_kit::CursorStyle::OperationNotAllowed
+                guiraffe_gpui::CursorStyle::OperationNotAllowed
             );
             assert!(!v.drag_preview_at(x(v, 3.0), 61.0, Some((61.0, false)), cx));
             // Back on its own track the move previews again and is not filtered.
             let calls = seen.borrow().len();
             assert!(v.drag_preview_at(x(v, 3.0), 20.0, Some((20.0, false)), cx));
             assert_eq!((v.refused_drop(), seen.borrow().len()), (None, calls));
-            assert_eq!(v.cursor().style(), gpui_kit::CursorStyle::OpenHand);
+            assert_eq!(v.cursor().style(), guiraffe_gpui::CursorStyle::OpenHand);
             // A copy is allowed: the preview follows the pointer to B live.
             assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, true)), cx));
             let preview = v
@@ -3897,7 +3897,7 @@ mod tests {
             assert!(v.drag_preview_at(x(v, 3.0), 60.0, Some((60.0, false)), cx));
             v.release(cx);
             assert_eq!(v.refused_drop(), None);
-            assert_eq!(v.cursor().style(), gpui_kit::CursorStyle::Arrow);
+            assert_eq!(v.cursor().style(), guiraffe_gpui::CursorStyle::Arrow);
             assert_eq!(v.tracks(cx)[0].track.clips().len(), 2);
             assert!(v.tracks(cx)[1].track.clips().is_empty());
         });
@@ -3914,7 +3914,7 @@ mod tests {
 
     #[test]
     fn trim_end_and_press_on_missing_track() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| {
             TracksView::new(vec![("A".into(), track())], TimeFormat::Seconds, 10.0, cx)
         });
@@ -3939,7 +3939,7 @@ mod tests {
         assert!(
             matches!(hit_default(&t, &a, 102.5, ResizeEdges::Both), Some((i, Grab::Move { .. })) if i == id)
         );
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| {
             TracksView::new(vec![("A".into(), track())], TimeFormat::Seconds, 10.0, cx)
         });
@@ -3961,7 +3961,7 @@ mod tests {
 
     #[test]
     fn locks_and_resize_policy() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| {
             TracksView::new(vec![("A".into(), track())], TimeFormat::Seconds, 10.0, cx)
         });

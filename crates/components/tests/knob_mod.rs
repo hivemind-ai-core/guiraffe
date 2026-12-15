@@ -4,7 +4,7 @@
 use guiraffe_core::live::LivePublisher;
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, Entity, Hsla, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
 };
@@ -131,7 +131,7 @@ fn on_ring(i: usize, t: f32) -> Point<Pixels> {
     point(px(40. + dx), px(40. + dy))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn alt_drag_on_an_arc_emits_depth_not_a_value_drag(cx: &mut TestAppContext) {
     let (knob, seen, vcx) = mount(cx);
     let alt = Modifiers {
@@ -186,7 +186,7 @@ fn alt_drag_on_an_arc_emits_depth_not_a_value_drag(cx: &mut TestAppContext) {
     vcx.simulate_mouse_up(p, MouseButton::Left, Modifiers::default());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn right_click_on_an_arc_emits_context(cx: &mut TestAppContext) {
     let (knob, seen, vcx) = mount(cx);
     vcx.simulate_mouse_down(on_ring(0, 0.4), MouseButton::Right, Modifiers::default());
@@ -211,7 +211,7 @@ fn right_click_on_an_arc_emits_context(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hovering_an_arc_shows_its_tooltip(cx: &mut TestAppContext) {
     let (knob, _, vcx) = mount(cx);
     vcx.simulate_mouse_move(on_ring(0, 0.4), None, Modifiers::default());
@@ -227,7 +227,7 @@ fn hovering_an_arc_shows_its_tooltip(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_live_marker_updates_without_a_knob_render(cx: &mut TestAppContext) {
     let (knob, _, vcx) = mount(cx);
     let live = vcx.update(|_, cx| knob.update(cx, |k, cx| k.live_cell(cx)));

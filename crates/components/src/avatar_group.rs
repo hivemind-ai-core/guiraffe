@@ -4,7 +4,7 @@
 //! one: a fixed overlap that scales with the size, a `+N` chip for people who do not fit, and
 //! safe handling of limits, empty groups and fewer avatars than the limit.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Role,
     SharedString, StyleRefinement, Styled, TestSupportExt, Window, div, prelude::*, px,
 };
@@ -272,7 +272,7 @@ mod tests {
 
     #[test]
     fn group_label_names_the_visible_people_and_counts_the_rest() {
-        let n: Vec<gpui_kit::SharedString> = vec!["Ada".into(), "Alan".into()];
+        let n: Vec<guiraffe_gpui::SharedString> = vec!["Ada".into(), "Alan".into()];
         assert_eq!(super::group_label(&n, 0), "Ada, Alan");
         assert_eq!(super::group_label(&n, 3), "Ada, Alan and 3 more");
         assert_eq!(super::group_label(&[], 2), "2 people");

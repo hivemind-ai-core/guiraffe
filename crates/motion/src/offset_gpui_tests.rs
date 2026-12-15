@@ -3,7 +3,7 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext,
     Window, canvas, div, point, px,
 };
@@ -92,7 +92,7 @@ fn shift(host: &Entity<Host>, vcx: &mut VisualTestContext, to: f32) {
     vcx.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_column_slides_to_its_offset_and_its_neighbour_stays(cx: &mut TestAppContext) {
     let (host, moved, neighbour, vcx) = open(cx, false);
     assert_eq!(moved.get(), 0.);
@@ -129,7 +129,7 @@ fn a_column_slides_to_its_offset_and_its_neighbour_stays(cx: &mut TestAppContext
     assert_eq!(moved.get(), 0.);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn reduced_motion_jumps(cx: &mut TestAppContext) {
     let (host, moved, _, vcx) = open(cx, true);
     shift(&host, vcx, 30.);

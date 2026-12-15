@@ -1,6 +1,6 @@
 //! Document adapters for native command routing and menus.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, Styled, WeakEntity, Window, div,
 };
 use guiraffe_core::{
@@ -92,7 +92,7 @@ struct DocumentRibbon {
     key: ElementId,
     props: RibbonProps,
     open: bool,
-    label: gpui_kit::SharedString,
+    label: guiraffe_gpui::SharedString,
 }
 
 impl RenderOnce for DocumentRibbon {
@@ -168,7 +168,7 @@ fn register_entries(
         let name = entry.field(&id).as_str().unwrap_or_default();
         let result = (|| {
             let id = CommandId::parse(name)?;
-            let event_id: gpui_kit::SharedString = id.as_str().to_owned().into();
+            let event_id: guiraffe_gpui::SharedString = id.as_str().to_owned().into();
             let state = state.clone();
             let handler = move |_: &crate::Payload, window: &mut Window, cx: &mut App| {
                 if let Some(state) = state.upgrade()

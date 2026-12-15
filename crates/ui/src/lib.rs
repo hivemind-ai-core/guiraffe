@@ -54,7 +54,7 @@ pub use guiraffe_macros::component;
 /// Build a GPUI element with ordinary Rust builders and declarative children.
 ///
 /// ```
-/// use gpui_kit::{div, prelude::*};
+/// use guiraffe_gpui::{div, prelude::*};
 /// use guiraffe_ui::{component, ui};
 ///
 /// #[component]

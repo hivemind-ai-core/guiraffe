@@ -39,7 +39,7 @@
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, BorderStyle, Bounds, ContentMask, Context, CursorStyle,
     DispatchPhase, Element, ElementId, Entity, EntityId, EventEmitter, FocusHandle, Focusable,
     GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement,
@@ -366,7 +366,7 @@ struct Core<H: 'static> {
     pending: bool,
     focused: Option<ItemKey>,
     path: Option<SharedString>,
-    id: Option<(ControlId, gpui_kit::WindowId)>,
+    id: Option<(ControlId, guiraffe_gpui::WindowId)>,
     handler: Option<ItemHandler>,
     navigation: ItemNavigation,
     item_key: Option<ItemKeyFn>,
@@ -832,10 +832,10 @@ pub const KEEPS_TAB: &str = "GrKeepsTab";
 /// Unbind the root's Tab and Shift-Tab inside [`KEEPS_TAB`].
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([
-        gpui_kit::KeyBinding::new("tab", gpui_kit::Unbind("root::Tab".into()), Some(KEEPS_TAB)),
-        gpui_kit::KeyBinding::new(
+        guiraffe_gpui::KeyBinding::new("tab", guiraffe_gpui::Unbind("root::Tab".into()), Some(KEEPS_TAB)),
+        guiraffe_gpui::KeyBinding::new(
             "shift-tab",
-            gpui_kit::Unbind("root::TabPrev".into()),
+            guiraffe_gpui::Unbind("root::TabPrev".into()),
             Some(KEEPS_TAB),
         ),
     ]);
@@ -1095,9 +1095,9 @@ impl<H: Clone + PartialEq + 'static> IntoElement for Canvas<H> {
                         .when_some(item.selected, |d, s| d.aria_selected(s))
                         .when_some(item.checked, |d, c| {
                             d.aria_toggled(if c {
-                                gpui_kit::Toggled::True
+                                guiraffe_gpui::Toggled::True
                             } else {
-                                gpui_kit::Toggled::False
+                                guiraffe_gpui::Toggled::False
                             })
                         })
                         .absolute()

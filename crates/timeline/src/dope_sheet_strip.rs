@@ -1,6 +1,6 @@
 //! Reuse the coverage of a dense row of plain diamonds across matching lanes.
 //! Keep one strip per editor. Different rows in the same frame use the vector path.
-use gpui_kit::{App, Bounds, Hsla, Pixels, RenderImage, Rgba, Window, point, px, size};
+use guiraffe_gpui::{App, Bounds, Hsla, Pixels, RenderImage, Rgba, Window, point, px, size};
 use std::sync::Arc;
 
 #[derive(Default)]

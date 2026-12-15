@@ -113,7 +113,7 @@ mod tests {
 /// Which items are selected is the caller's [`guiraffe_geometry::select::Selection`].
 #[derive(Clone)]
 pub struct SortDrag {
-    pub scope: gpui_kit::EntityId,
+    pub scope: guiraffe_gpui::EntityId,
     pub list: usize,
     pub revision: u64,
     pub indices: Vec<usize>,
@@ -145,7 +145,7 @@ impl<T> Sortable<T> {
     /// out of range.
     pub fn drag(
         &self,
-        scope: gpui_kit::EntityId,
+        scope: guiraffe_gpui::EntityId,
         list: usize,
         indices: &[usize],
     ) -> Option<SortDrag> {
@@ -159,7 +159,7 @@ impl<T> Sortable<T> {
 
     pub fn accepts(
         &self,
-        scope: gpui_kit::EntityId,
+        scope: guiraffe_gpui::EntityId,
         drag: &SortDrag,
         destination: usize,
         gap: usize,
@@ -174,7 +174,7 @@ impl<T> Sortable<T> {
 
     pub fn drop(
         &mut self,
-        scope: gpui_kit::EntityId,
+        scope: guiraffe_gpui::EntityId,
         drag: &SortDrag,
         destination: usize,
         gap: usize,

@@ -4,7 +4,7 @@ use crate::{
     FlowEvent, FlowGesture, FlowOptions, FlowViewport, Graph, NodeRenderer, Viewport, WorldPoint,
     core, editor_for_view, paint,
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
     IntoElement, Pixels, Render, RenderOnce, StyleRefinement, Styled, Window,
 };
@@ -179,13 +179,13 @@ impl FlowState {
             .update(cx, |leaf, cx| leaf.update_edge_routes(revision, update, cx))
     }
     /// Pick the visible edge in window coordinates.
-    pub fn edge_at(&self, at: gpui_kit::Point<Pixels>, cx: &App) -> Option<crate::EdgeHit> {
+    pub fn edge_at(&self, at: guiraffe_gpui::Point<Pixels>, cx: &App) -> Option<crate::EdgeHit> {
         self.canvas.read(cx).edge_at(at)
     }
     /// Pick and retain the resolved centerline from the mounted canvas's last paint.
     pub fn edge_centerline_at(
         &self,
-        at: gpui_kit::Point<Pixels>,
+        at: guiraffe_gpui::Point<Pixels>,
         cx: &App,
     ) -> Option<crate::PaintedEdgeCenterline> {
         self.canvas.read(cx).edge_centerline_at(at)
@@ -570,11 +570,11 @@ impl RenderOnce for FlowCanvas {
 mod tests {
     use super::*;
     use crate::Node;
-    use gpui_kit::{
+    use guiraffe_gpui::{
         InputEvent, ScrollDelta, ScrollEvent, TestAppContext, WindowOptions, point, px,
         test::TestWindowExt,
     };
-    use gpui_kit::{ParentElement, Styled, div};
+    use guiraffe_gpui::{ParentElement, Styled, div};
     struct Sibling(Rc<Cell<usize>>);
     impl Render for Sibling {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -598,11 +598,11 @@ mod tests {
                 .child(self.sibling.clone())
         }
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn unchanged_draw_reuses_flow_viewport(cx: &mut TestAppContext) {
         let (window, state) = cx.update(|cx| {
             guiraffe_core::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     FlowState::new(
                         Graph::from_parts(
@@ -656,7 +656,7 @@ mod tests {
         assert!(view.read_with(cx, |view, _| view.renders) > renders);
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn mounted_large_flow_publishes_deferred_crossing_edges(cx: &mut TestAppContext) {
         let graph = Graph::from_parts(
             [
@@ -680,7 +680,7 @@ mod tests {
                     })
             });
             assert!(state.read(cx).editor.scene().index_pending());
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, _| state).expect("window")
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, _| state).expect("window")
         });
         window
             .update(cx, |_, window, cx| window.render_frame(cx))
@@ -696,7 +696,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn review2_2_camera_frames_isolate_document_host_and_sibling(cx: &mut TestAppContext) {
         let parent_count = Rc::new(Cell::new(0));
         let sibling_count = Rc::new(Cell::new(0));
@@ -714,7 +714,7 @@ mod tests {
                     ..Default::default()
                 })
             });
-            let (w, _) = gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            let (w, _) = guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 let sibling = cx.new(|_| Sibling(sibling_count.clone()));
                 cx.new(|_| Page {
                     state: state.clone(),
@@ -760,11 +760,11 @@ mod tests {
         );
         assert_eq!(state.read_with(cx, |s, _| s.editor.graph().nodes.len()), 1);
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn review2_public_flow_toolbar_real_clicks_delete_selection(cx: &mut TestAppContext) {
         let (w, state) = cx.update(|cx| {
             guiraffe_core::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     FlowState::new(
                         Graph::from_parts([Node::new(1, "", WorldPoint::new(80., 120.))], [])
@@ -792,7 +792,7 @@ mod tests {
         assert!(state.read_with(cx, |s, _| s.selected_nodes().is_empty()));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn review2_initial_fit_preserves_explicit_camera_before_layout(cx: &mut TestAppContext) {
         let viewport = Viewport {
             pan: WorldPoint::new(5., 6.),
@@ -800,7 +800,7 @@ mod tests {
         };
         let (w, state) = cx.update(|cx| {
             guiraffe_core::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 let state = cx.new(|cx| {
                     FlowState::new(
                         Graph::from_parts([Node::new(1, "", WorldPoint::new(3000., 100.))], [])
@@ -825,11 +825,11 @@ mod tests {
         .expect("layout");
         assert_eq!(state.read_with(cx, |state, _| state.viewport()), viewport);
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn review2_public_model_tracks_native_drag_and_history(cx: &mut TestAppContext) {
         let (w, state) = cx.update(|cx| {
             guiraffe_core::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     FlowState::new(
                         Graph::from_parts([Node::new(1, "", WorldPoint::new(80., 120.))], [])
@@ -867,11 +867,11 @@ mod tests {
             WorldPoint::new(120., 140.)
         );
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn review2_1_camera_controls_preserve_selection(cx: &mut TestAppContext) {
         let (w, state) = cx.update(|cx| {
             guiraffe_core::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     FlowState::new(
                         Graph::from_parts([Node::new(1, "", WorldPoint::new(80., 120.))], [])

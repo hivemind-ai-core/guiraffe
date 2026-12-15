@@ -19,11 +19,11 @@ use super::{
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::style::{hsla, surfaces};
-use gpui_kit::TestSupportExt as _;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{
+use guiraffe_gpui::TestSupportExt as _;
+use guiraffe_gpui::component::input::{Input, InputEvent, InputState};
+use guiraffe_gpui::component::menu::{ContextMenuExt as _, PopupMenu};
+use guiraffe_gpui::prelude::FluentBuilder;
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable,
     Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Point,
     Render, Role, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, canvas,
@@ -465,7 +465,7 @@ struct AxisEntry {
     axis: XyAxis,
     control: Entity<XyAxisControl>,
     id: ControlId,
-    mounted: Option<gpui_kit::WindowId>,
+    mounted: Option<guiraffe_gpui::WindowId>,
 }
 
 // --- Pad ------------------------------------------------------------------------------
@@ -520,7 +520,7 @@ pub struct XyPadControl {
 struct PadEntry {
     x: Entity<InputState>,
     y: Entity<InputState>,
-    _subscriptions: [gpui_kit::Subscription; 2],
+    _subscriptions: [guiraffe_gpui::Subscription; 2],
 }
 
 #[derive(Clone, Copy)]
@@ -1056,10 +1056,10 @@ impl Painter for XyLivePainter {
             let (x, y) = pad_point(*t, size);
             let alpha = 0.15 + 0.5 * (i + 1) as f32 / (n + 1) as f32;
             window.paint_quad(
-                gpui_kit::fill(
+                guiraffe_gpui::fill(
                     Bounds::centered_at(
                         point(origin.x + px(x), origin.y + px(y)),
-                        gpui_kit::size(px(4.0), px(4.0)),
+                        guiraffe_gpui::size(px(4.0), px(4.0)),
                     ),
                     dot.opacity(alpha),
                 )
@@ -1071,8 +1071,8 @@ impl Painter for XyLivePainter {
         let at = point(origin.x + px(x), origin.y + px(y));
         for (r, color) in [(5.0, halo), (4.0, dot)] {
             window.paint_quad(
-                gpui_kit::fill(
-                    Bounds::centered_at(at, gpui_kit::size(px(r * 2.0), px(r * 2.0))),
+                guiraffe_gpui::fill(
+                    Bounds::centered_at(at, guiraffe_gpui::size(px(r * 2.0), px(r * 2.0))),
                     color,
                 )
                 .corner_radii(px(r)),
@@ -1134,10 +1134,10 @@ fn paint_pad(
     let size = (f32::from(bounds.size.width), f32::from(bounds.size.height));
     let o = bounds.origin;
     let line = |x0: f32, y0: f32, w: f32, h: f32, c: Hsla, window: &mut Window| {
-        window.paint_quad(gpui_kit::fill(
+        window.paint_quad(guiraffe_gpui::fill(
             Bounds::new(
                 point(o.x + px(x0), o.y + px(y0)),
-                gpui_kit::size(px(w), px(h)),
+                guiraffe_gpui::size(px(w), px(h)),
             ),
             c,
         ));
@@ -1169,10 +1169,10 @@ fn paint_pad(
         let (ax, ay) = pad_point((x0.min(x1), y0.max(y1)), size);
         let (bx, by) = pad_point((x0.max(x1), y0.min(y1)), size);
         window.paint_quad(
-            gpui_kit::fill(
+            guiraffe_gpui::fill(
                 Bounds::new(
                     point(o.x + px(ax), o.y + px(ay)),
-                    gpui_kit::size(px((bx - ax).max(1.0)), px((by - ay).max(1.0))),
+                    guiraffe_gpui::size(px((bx - ax).max(1.0)), px((by - ay).max(1.0))),
                 ),
                 colors.region.opacity(0.18),
             )
@@ -1181,13 +1181,13 @@ fn paint_pad(
         );
     }
     // The frame, painted here so the pad's travel spans its whole box.
-    window.paint_quad(gpui_kit::quad(
+    window.paint_quad(guiraffe_gpui::quad(
         bounds,
         px(4.0),
-        gpui_kit::transparent_black(),
+        guiraffe_gpui::transparent_black(),
         px(1.0),
         colors.border,
-        gpui_kit::BorderStyle::default(),
+        guiraffe_gpui::BorderStyle::default(),
     ));
     let (x, y) = pad_point(puck, size);
     // Crosshair through the puck.
@@ -1196,8 +1196,8 @@ fn paint_pad(
     let at = point(o.x + px(x), o.y + px(y));
     for (r, c) in [(8.0, colors.halo), (6.0, colors.puck)] {
         window.paint_quad(
-            gpui_kit::fill(
-                Bounds::centered_at(at, gpui_kit::size(px(r * 2.0), px(r * 2.0))),
+            guiraffe_gpui::fill(
+                Bounds::centered_at(at, guiraffe_gpui::size(px(r * 2.0), px(r * 2.0))),
                 c,
             )
             .corner_radii(px(r)),

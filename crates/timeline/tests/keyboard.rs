@@ -1,7 +1,7 @@
 //! API conventions §12: Gantt and tracks views are keyboard-operable when focused (opt-in), a pointer
 //! press preserves focus by default, items expose roles / labels / selected state, locked items use
 //! disabled tokens, and focus / selection never move layout.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
     Role, Styled, TestAppContext, VisualTestContext, Window,
     component::input::{Input, InputState},
@@ -99,7 +99,7 @@ fn keyboard_focus_next(vcx: &mut VisualTestContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn gantt_keyboard_moves_and_resizes_the_selected_task(cx: &mut TestAppContext) {
     let (host, vcx) = mount(cx);
     let gantt = host.read_with(vcx, |h, _| h.gantt.clone());
@@ -149,7 +149,7 @@ fn gantt_keyboard_moves_and_resizes_the_selected_task(cx: &mut TestAppContext) {
     assert_eq!(gantt.read_with(vcx, |g, _| g.schedule().clone()), before);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tracks_keyboard_moves_and_trims_the_selected_clip(cx: &mut TestAppContext) {
     let (host, vcx) = mount(cx);
     let tracks = host.read_with(vcx, |h, _| h.tracks.clone());
@@ -175,7 +175,7 @@ fn tracks_keyboard_moves_and_trims_the_selected_clip(cx: &mut TestAppContext) {
     assert_eq!(clip(vcx), (2.0, 3.0));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn items_expose_roles_labels_and_selection(cx: &mut TestAppContext) {
     let (host, vcx) = mount(cx);
     let gantt = host.read_with(vcx, |h, _| h.gantt.clone());

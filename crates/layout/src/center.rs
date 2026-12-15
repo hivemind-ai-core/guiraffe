@@ -2,7 +2,7 @@
 
 use crate::gpui::IntoElement;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ParentElement as _, Pixels, RenderOnce, StyleRefinement, Styled as _, Window,
     div,
 };
@@ -44,7 +44,7 @@ impl Center {
     }
 
     /// Adds a child.
-    pub fn child(mut self, child: impl gpui_kit::IntoElement) -> Self {
+    pub fn child(mut self, child: impl guiraffe_gpui::IntoElement) -> Self {
         self.children.push(child.into_any_element());
         self
     }
@@ -52,7 +52,7 @@ impl Center {
     /// Adds several children.
     pub fn children(
         mut self,
-        children: impl IntoIterator<Item = impl gpui_kit::IntoElement>,
+        children: impl IntoIterator<Item = impl guiraffe_gpui::IntoElement>,
     ) -> Self {
         self.children
             .extend(children.into_iter().map(|child| child.into_any_element()));
@@ -60,19 +60,19 @@ impl Center {
     }
 }
 
-impl gpui_kit::Styled for Center {
+impl guiraffe_gpui::Styled for Center {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
 impl RenderOnce for Center {
-    fn render(self, _: &mut Window, _: &mut App) -> impl gpui_kit::IntoElement {
+    fn render(self, _: &mut Window, _: &mut App) -> impl guiraffe_gpui::IntoElement {
         let mut element = div().flex().items_center().justify_center();
         if let Some(min_height) = self.min_height {
             element = element.min_h(min_height);
         }
-        element = gpui_kit::base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::base::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }
@@ -83,7 +83,7 @@ impl RenderOnce for Center {
 #[cfg(test)]
 mod tests {
     use super::Center;
-    use gpui_kit::px;
+    use guiraffe_gpui::px;
 
     #[test]
     fn a_new_center_has_no_minimum_height() {

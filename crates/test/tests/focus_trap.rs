@@ -1,8 +1,8 @@
 //! The focus traps: a node that keeps the keyboard focus is reported, and a
 //! screen without one is not.
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     Context, FocusHandle, IntoElement, Render, Role, TestAppContext, TestSupportExt, Window, div,
     px,
 };
@@ -59,7 +59,7 @@ fn report(cx: &mut TestAppContext, trapped: bool) -> CheckReport {
     checks::run(&mut driver, &GuiraffeTheme::default())
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_node_that_keeps_the_focus_is_reported_as_a_trap(cx: &mut TestAppContext) {
     let report = report(cx, true);
     let findings = report.of("focus-trap");
@@ -71,7 +71,7 @@ fn a_node_that_keeps_the_focus_is_reported_as_a_trap(cx: &mut TestAppContext) {
     assert_eq!(findings[0].severity, Severity::Error);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_screen_without_a_trap_has_no_finding(cx: &mut TestAppContext) {
     let report = report(cx, false);
     assert!(
@@ -81,7 +81,7 @@ fn a_screen_without_a_trap_has_no_finding(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_button_behind_a_trap_is_unreachable(cx: &mut TestAppContext) {
     let report = report(cx, true);
     let findings = report.of("unreachable-focusable");

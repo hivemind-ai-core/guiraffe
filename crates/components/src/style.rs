@@ -1,7 +1,7 @@
 //! Shared styling helpers: every component draws through these, so all colors, radii,
 //! spacing and shadows come from the theme (conventions §5).
 
-use gpui_kit::{App, BoxShadow, Hsla, Pixels, point, px};
+use guiraffe_gpui::{App, BoxShadow, Hsla, Pixels, point, px};
 use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, Size, Surfaces, Variant, VariantColors};
 
 pub fn theme(cx: &App) -> &GuiraffeTheme {
@@ -96,8 +96,8 @@ macro_rules! props {
 macro_rules! styled {
     ($($ty:ty),*) => {
         $(
-            impl gpui_kit::Styled for $ty {
-                fn style(&mut self) -> &mut gpui_kit::StyleRefinement {
+            impl guiraffe_gpui::Styled for $ty {
+                fn style(&mut self) -> &mut guiraffe_gpui::StyleRefinement {
                     &mut self.style
                 }
             }
@@ -106,8 +106,8 @@ macro_rules! styled {
 }
 
 /// Apply caller style overrides to a root element.
-pub fn refine<E: gpui_kit::Styled>(el: E, style: &gpui_kit::StyleRefinement) -> E {
-    gpui_kit::base::StyledExt::refine_style(el, style)
+pub fn refine<E: guiraffe_gpui::Styled>(el: E, style: &guiraffe_gpui::StyleRefinement) -> E {
+    guiraffe_gpui::base::StyledExt::refine_style(el, style)
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@
 //! blocks alone (one layer for many meters), drawn as a golden.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     Modifiers, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, div,
     point, px, size,
@@ -202,7 +202,7 @@ fn publish(cell: &LiveCell<f32>, v: f32, vcx: &mut VisualTestContext) {
     vcx.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_publish_repaints_only_the_layer(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx, Ballistics::release(24.0));
     let (renders, paints) = (*m.renders.borrow(), m.layer.paints());
@@ -223,7 +223,7 @@ fn a_publish_repaints_only_the_layer(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_layer_animates_while_unsettled_then_goes_idle(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx, Ballistics::times(0.05, 0.5, 20.0));
     publish(&m.cells[1], -6.0, vcx);
@@ -257,7 +257,7 @@ fn the_layer_animates_while_unsettled_then_goes_idle(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_readout_follows_its_value_on_hover_and_focus(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx, Ballistics::release(24.0));
     publish(&m.cells[0], -18.0, vcx);
@@ -375,7 +375,7 @@ impl Render for Ordered {
                 .w(px(40.))
                 .h(px(40.))
                 .child(
-                    gpui_kit::canvas(
+                    guiraffe_gpui::canvas(
                         |_, _, _| (),
                         move |_, _, _, _| log.borrow_mut().push("content"),
                     )
@@ -388,7 +388,7 @@ impl Render for Ordered {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn underlay_paints_under_the_content_and_overlay_over_it(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let log: Rc<RefCell<Vec<&'static str>>> = Rc::default();
@@ -420,7 +420,7 @@ fn underlay_paints_under_the_content_and_overlay_over_it(cx: &mut TestAppContext
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_dropped_layer_or_readout_stops_watching(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_, vcx) = cx.add_window_view(|_, _| Counter);

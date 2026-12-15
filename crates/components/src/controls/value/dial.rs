@@ -1,7 +1,7 @@
 //! The knob's dial: pure geometry (angles, rings, hit tests) and its painting.
 
 use crate::style::{hsla, surfaces};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, ElementId, Hsla, IntoElement, PathBuilder, Pixels, SharedString, Styled, Window,
     canvas, point, px,
 };
@@ -358,7 +358,7 @@ pub(super) fn live_dot(
     on: super::LiveRing,
     radius: Option<f32>,
     travel: f64,
-) -> (gpui_kit::Point<Pixels>, f32) {
+) -> (guiraffe_gpui::Point<Pixels>, f32) {
     let a = knob_angle(travel) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
     let c = bounds.center();
     let r = live_dot_radius(g, on);

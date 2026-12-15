@@ -4,7 +4,7 @@ use crate::{
     ConfirmResult, ContextBuilder, OverlayError, OverlayHost,
     stack::{OverlayId, Policy},
 };
-use gpui_kit::{App, SharedString, Window};
+use guiraffe_gpui::{App, SharedString, Window};
 pub fn open(
     window: &mut Window,
     cx: &mut App,

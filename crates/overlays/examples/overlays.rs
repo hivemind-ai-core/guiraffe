@@ -1,6 +1,6 @@
 //! Run with `cargo run -p guiraffe-overlays --example overlays`.
-use gpui_kit::component::button::Button;
-use gpui_kit::{
+use guiraffe_gpui::component::button::Button;
+use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions, div, px,
 };
 use guiraffe_core::{GuiraffeTheme, Size};
@@ -92,7 +92,7 @@ impl Render for Demo {
     }
 }
 fn main() {
-    gpui_kit::application().run(|cx| {
+    guiraffe_gpui::application().run(|cx| {
         guiraffe_overlays::init(cx);
         WindowManager::init(WindowConfig::default(), cx);
         if let Err(error) = WindowManager::open(

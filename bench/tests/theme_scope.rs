@@ -2,7 +2,7 @@
 //! into the last frame, paints with the scope's palette, and a patched frame allocates no
 //! more inside a scope than outside one.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyWindowHandle, AppContext, Background, Context, Entity, HeadlessAppContext, IntoElement,
     ParentElement, Render, Styled, Window, div, px, size,
 };
@@ -46,9 +46,9 @@ struct Run {
 }
 
 fn run(scoped: bool) -> Run {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_components::init);
     let mut cell: Option<LiveCell<Option<f64>>> = None;
     let handle = app

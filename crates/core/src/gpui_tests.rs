@@ -1,9 +1,9 @@
-use gpui_kit::TestAppContext;
-use gpui_kit::component::theme::{Theme, ThemeMode};
+use guiraffe_gpui::TestAppContext;
+use guiraffe_gpui::component::theme::{Theme, ThemeMode};
 
 use crate::*;
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn init_bridges_primary_into_controls(cx: &mut TestAppContext) {
     cx.update(|cx| {
         init(cx);
@@ -21,7 +21,7 @@ fn init_bridges_primary_into_controls(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scheme_switch_updates_both(cx: &mut TestAppContext) {
     cx.update(|cx| {
         init(cx);
@@ -46,7 +46,7 @@ fn scheme_switch_updates_both(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bridge_reaches_derived_kit_fields_in_both_schemes(cx: &mut TestAppContext) {
     cx.update(|cx| {
         init(cx);
@@ -70,7 +70,7 @@ fn bridge_reaches_derived_kit_fields_in_both_schemes(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn global_falls_back_without_init(cx: &mut TestAppContext) {
     cx.update(|cx| assert_eq!(*GuiraffeTheme::global(cx), GuiraffeTheme::default()));
 }
@@ -78,7 +78,7 @@ fn global_falls_back_without_init(cx: &mut TestAppContext) {
 mod style_context {
     use std::{cell::RefCell, rc::Rc};
 
-    use gpui_kit::{
+    use guiraffe_gpui::{
         AppContext, Context, Entity, IntoElement, ParentElement, Render, RenderOnce,
         TestAppContext, Window, div,
     };
@@ -91,7 +91,7 @@ mod style_context {
     struct Probe(&'static str, Log);
 
     impl RenderOnce for Probe {
-        fn render(self, _: &mut Window, _: &mut gpui_kit::App) -> impl IntoElement {
+        fn render(self, _: &mut Window, _: &mut guiraffe_gpui::App) -> impl IntoElement {
             self.1.borrow_mut().push((self.0, StyleContext::current()));
             div()
         }
@@ -133,7 +133,7 @@ mod style_context {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn context_reaches_components_nested_providers_and_views(cx: &mut TestAppContext) {
         let log: Log = Rc::default();
         let l2 = log.clone();
@@ -183,7 +183,7 @@ mod style_context {
 mod isolated_render {
     use std::{cell::RefCell, rc::Rc};
 
-    use gpui_kit::{
+    use guiraffe_gpui::{
         AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext,
         VisualTestContext, Window, div,
     };
@@ -293,7 +293,7 @@ mod isolated_render {
         log.borrow().last().copied()
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn notified_leaf_keeps_nested_providers(cx: &mut TestAppContext) {
         let (s, vcx) = scene(cx);
         assert_eq!(last(&s.leaf_log), Some(provided(SurfaceKind::Sunken)));
@@ -319,7 +319,7 @@ mod isolated_render {
         assert_eq!(StyleContext::current(), StyleContext::default());
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn notified_middle_view_keeps_root_providers(cx: &mut TestAppContext) {
         let (s, vcx) = scene(cx);
         let roots = *s.root_renders.borrow();
@@ -340,7 +340,7 @@ mod isolated_render {
         assert_eq!(*s.root_renders.borrow(), roots, "isolation holds");
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn a_changed_provider_reaches_retained_views(cx: &mut TestAppContext) {
         let (s, vcx) = scene(cx);
         vcx.update(|_, cx| {

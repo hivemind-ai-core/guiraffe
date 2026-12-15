@@ -3,7 +3,7 @@
 //! The element's box is the turned size: as wide as the line is high, and as
 //! tall as the line is long. Hit-testing and tooltips of anything wrapping it
 //! follow that box. The glyphs are painted by GPUI's
-//! [`Window::with_quarter_turn`](gpui_kit::Window::with_quarter_turn), each a
+//! [`Window::with_quarter_turn`](guiraffe_gpui::Window::with_quarter_turn), each a
 //! sprite with a quarter-turn matrix, so they are rasterized and cached like
 //! upright ones.
 //!
@@ -13,7 +13,7 @@
 //! before the cut are clipped there and the ellipsis is painted after them, so
 //! no string is built.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, ContentMask, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
     LayoutId, Pixels, QuarterTurn, ShapedLine, SharedString, Style, TextAlign, Window, point, px,
     size,
@@ -108,13 +108,13 @@ impl Element for TurnedText {
         None
     }
 
-    fn a11y_role(&self) -> Option<gpui_kit::accesskit::Role> {
-        Some(gpui_kit::accesskit::Role::Label)
+    fn a11y_role(&self) -> Option<guiraffe_gpui::accesskit::Role> {
+        Some(guiraffe_gpui::accesskit::Role::Label)
     }
 
     /// The accessible name is the string as written, whatever the turn and
     /// however much of it is shown.
-    fn write_a11y_info(&self, node: &mut gpui_kit::accesskit::Node) {
+    fn write_a11y_info(&self, node: &mut guiraffe_gpui::accesskit::Node) {
         node.set_value(self.text.to_string());
     }
 
@@ -273,15 +273,15 @@ mod tests {
             turn: QuarterTurn::Ccw,
             truncate: true,
         };
-        assert_eq!(text.a11y_role(), Some(gpui_kit::accesskit::Role::Label));
-        let mut node = gpui_kit::accesskit::Node::new(gpui_kit::accesskit::Role::Label);
+        assert_eq!(text.a11y_role(), Some(guiraffe_gpui::accesskit::Role::Label));
+        let mut node = guiraffe_gpui::accesskit::Node::new(guiraffe_gpui::accesskit::Role::Label);
         text.write_a11y_info(&mut node);
         assert_eq!(node.value(), Some("Reverb Pro"));
     }
 
     /// Shapes `text` and the ellipsis in a test window's text style.
-    fn shaped(cx: &mut gpui_kit::TestAppContext, text: &'static str) -> (ShapedLine, ShapedLine) {
-        let (_, vcx) = cx.add_window_view(|_, _| gpui_kit::EmptyView);
+    fn shaped(cx: &mut guiraffe_gpui::TestAppContext, text: &'static str) -> (ShapedLine, ShapedLine) {
+        let (_, vcx) = cx.add_window_view(|_, _| guiraffe_gpui::EmptyView);
         vcx.update(|window, _| {
             let style = window.text_style();
             let font_size = style.font_size.to_pixels(window.rem_size());
@@ -298,9 +298,9 @@ mod tests {
         })
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn a_long_line_keeps_whole_words_and_the_ellipsis_starts_at_the_cut(
-        cx: &mut gpui_kit::TestAppContext,
+        cx: &mut guiraffe_gpui::TestAppContext,
     ) {
         let (line, ellipsis) = shaped(cx, "Multiband Compressor");
         let ellipsis_width = f32::from(ellipsis.width);

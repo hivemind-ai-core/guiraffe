@@ -3,7 +3,7 @@ use crate::{
     events::EventLog,
     knobs::{Knob, playground_with_update},
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Task,
     Window, component::button::Button, div, px,
 };
@@ -189,7 +189,7 @@ fn grammar(window: &mut Window, cx: &mut App) -> AnyView {
     )
 }
 
-fn event_text(event: &guiraffe_charts::ChartEvent) -> gpui_kit::SharedString {
+fn event_text(event: &guiraffe_charts::ChartEvent) -> guiraffe_gpui::SharedString {
     use guiraffe_charts::ChartEvent;
     match event {
         ChartEvent::Selected(id) => format!("Selected observation {}", id.key),
@@ -418,9 +418,9 @@ fn dashboard(cx: &mut App) -> Entity<Dashboard> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::TestAppContext;
+    use guiraffe_gpui::TestAppContext;
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn streaming_dashboard_publishes_and_pauses(cx: &mut TestAppContext) {
         let dashboard = cx.update(dashboard);
         let before = dashboard.read_with(cx, |state, _| state.next);

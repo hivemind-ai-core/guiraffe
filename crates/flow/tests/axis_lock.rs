@@ -3,7 +3,7 @@
 //! step.
 use std::collections::BTreeMap;
 
-use gpui_kit::{TestAppContext, VisualTestContext};
+use guiraffe_gpui::{TestAppContext, VisualTestContext};
 use guiraffe_core::protocol::{ActionBus, Source};
 use guiraffe_flow::{
     FlowAction, FlowState, Interaction,
@@ -87,7 +87,7 @@ fn a_locked_axis_keeps_its_off_grid_coordinate() {
 fn mount(
     cx: &mut TestAppContext,
     graph: Graph,
-) -> (gpui_kit::Entity<FlowState>, &mut VisualTestContext) {
+) -> (guiraffe_gpui::Entity<FlowState>, &mut VisualTestContext) {
     cx.update(guiraffe_core::init);
     let (view, vcx) =
         cx.add_window_view(|_, cx| FlowState::new(graph, cx).unwrap_or_else(|e| panic!("{e:?}")));
@@ -95,11 +95,11 @@ fn mount(
     (view, vcx)
 }
 
-fn pos(view: &gpui_kit::Entity<FlowState>, vcx: &mut VisualTestContext, id: u64) -> Point {
+fn pos(view: &guiraffe_gpui::Entity<FlowState>, vcx: &mut VisualTestContext, id: u64) -> Point {
     vcx.update(|_, cx| view.read(cx).graph().nodes[&id].pos)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bus_moves_honour_every_lock(cx: &mut TestAppContext) {
     for (lock, want) in [
         (AxisLock::Unlocked, Point::new(300., 400.)),
@@ -116,7 +116,7 @@ fn bus_moves_honour_every_lock(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_node_lock_overrides_the_graph_default_on_the_bus(cx: &mut TestAppContext) {
     let (view, vcx) = mount(cx, graph(AxisLock::LockY, Some(AxisLock::LockX)));
     vcx.update(|window, cx| {
@@ -127,7 +127,7 @@ fn a_node_lock_overrides_the_graph_default_on_the_bus(cx: &mut TestAppContext) {
     assert_eq!(pos(&view, vcx, 1), Point::new(80., 400.));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_multi_node_bus_move_is_one_undo_step(cx: &mut TestAppContext) {
     let (view, vcx) = mount(cx, graph(AxisLock::LockX, None));
     vcx.update(|window, cx| {

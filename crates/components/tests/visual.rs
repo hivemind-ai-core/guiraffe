@@ -1,8 +1,8 @@
 //! Visual snapshots of every component, in light and dark, on the headless renderer.
 //! Accept intentional changes with `GUIRAFFE_UPDATE_SNAPSHOTS=1 cargo test -p guiraffe-components --test visual`.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::{
+use guiraffe_gpui::assets::IconName;
+use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_components::*;
@@ -10,11 +10,11 @@ use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, Size, Variant, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 struct KitchenSink {
-    segmented: gpui_kit::Entity<SegmentedControl>,
-    loaders: [gpui_kit::Entity<Loader>; 3],
-    spoiler: gpui_kit::Entity<Spoiler>,
-    burgers: [gpui_kit::Entity<Burger>; 2],
-    copy: gpui_kit::Entity<CopyButton>,
+    segmented: guiraffe_gpui::Entity<SegmentedControl>,
+    loaders: [guiraffe_gpui::Entity<Loader>; 3],
+    spoiler: guiraffe_gpui::Entity<Spoiler>,
+    burgers: [guiraffe_gpui::Entity<Burger>; 2],
+    copy: guiraffe_gpui::Entity<CopyButton>,
 }
 
 impl Render for KitchenSink {

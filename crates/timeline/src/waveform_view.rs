@@ -19,7 +19,7 @@
 
 use std::{cell::RefCell, ops::Range, rc::Rc, sync::Arc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, Hsla, IntoElement,
     MouseButton, PathBuilder, Pixels, Render, ScrollEvent, TestSupportExt, Window, canvas, div,
     fill, point, prelude::*, px, size,
@@ -260,7 +260,7 @@ impl WaveformView {
     /// One step of the pointer gesture (positions local to the view).
     fn step(&mut self, step: GestureStep<()>, window: &mut Window, cx: &mut Context<Self>) {
         let at =
-            |p: gpui_kit::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
+            |p: guiraffe_gpui::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
         match step {
             GestureStep::Press(p) => {
                 self.held = p.modifiers;
@@ -480,7 +480,7 @@ impl WaveformView {
         true
     }
 
-    fn local(&self, p: gpui_kit::Point<Pixels>) -> (f64, f64) {
+    fn local(&self, p: guiraffe_gpui::Point<Pixels>) -> (f64, f64) {
         let b = self.body.get();
         (
             f64::from(f32::from(p.x - b.origin.x)),
@@ -998,7 +998,7 @@ impl Render for WaveformView {
             .size_full()
             .min_h(px(32.))
             .overflow_hidden()
-            .role(gpui_kit::Role::Group)
+            .role(guiraffe_gpui::Role::Group)
             .aria_label("Waveform")
             .track_focus(&self.focus.clone().tab_stop(true))
             .bg(theme.surfaces().body.to_hsla())
@@ -1015,7 +1015,7 @@ impl Render for WaveformView {
             )
             .gestures(&self.gestures)
             .on_scroll(cx.listener(|v, e: &ScrollEvent, _, cx| v.wheel(e, cx)))
-            .on_key_down(cx.listener(|v, e: &gpui_kit::KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|v, e: &guiraffe_gpui::KeyDownEvent, _, cx| {
                 let m = e.keystroke.modifiers;
                 let step = (v.axis.scale.round() as i64).max(1) * if m.shift { 10 } else { 1 };
                 let handled = match e.keystroke.key.as_str() {
@@ -1059,7 +1059,7 @@ impl guiraffe_components::hit::HitTest for WaveformView {
     type Target = WaveHit;
 
     /// `local` is relative to the waveform body.
-    fn hit(&self, local: gpui_kit::Point<Pixels>, _: &App) -> Option<WaveHit> {
+    fn hit(&self, local: guiraffe_gpui::Point<Pixels>, _: &App) -> Option<WaveHit> {
         let (x, y) = (f64::from(f32::from(local.x)), f64::from(f32::from(local.y)));
         if x < 0. || y < 0. || x > self.axis.width || y > self.height() {
             return None;
@@ -1077,7 +1077,7 @@ impl guiraffe_components::hit::HitTest for WaveformView {
     }
 
     /// The markers within body-local `rect`'s x span, as [`WaveHit::Marker`].
-    fn hits_in(&self, rect: gpui_kit::Bounds<Pixels>, _: &App, out: &mut Vec<WaveHit>) {
+    fn hits_in(&self, rect: guiraffe_gpui::Bounds<Pixels>, _: &App, out: &mut Vec<WaveHit>) {
         let x0 = f64::from(f32::from(rect.origin.x));
         let x1 = x0 + f64::from(f32::from(rect.size.width));
         out.extend(

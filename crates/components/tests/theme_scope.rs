@@ -7,7 +7,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, AppContext, Background, Context, Entity, Hsla, IntoElement, ParentElement, Render,
     RenderOnce, Styled, TestAppContext, VisualTestContext, Window, canvas, deferred, div, px,
 };
@@ -47,22 +47,22 @@ struct Seen {
     /// The ladder's outline (left to the enclosing theme by every patch here).
     outline: Rgb,
     /// The global scope in effect.
-    scope: Option<gpui_kit::GlobalScopeId>,
+    scope: Option<guiraffe_gpui::GlobalScopeId>,
 }
 
 type Log = Rc<RefCell<Vec<Seen>>>;
 
-fn seen(phase: &'static str, cx: &gpui_kit::App) -> Seen {
+fn seen(phase: &'static str, cx: &guiraffe_gpui::App) -> Seen {
     let t = GuiraffeTheme::global(cx);
     Seen {
         phase,
         primary: t.primary_color(),
         body: t.surface_shades().body,
         text: t.surface_shades().text,
-        kit_primary: gpui_kit::component::theme::Theme::global(cx).primary,
-        base_foreground: gpui_kit::base::Theme::global(cx).tokens.colors.foreground,
+        kit_primary: guiraffe_gpui::component::theme::Theme::global(cx).primary,
+        base_foreground: guiraffe_gpui::base::Theme::global(cx).tokens.colors.foreground,
         outline: t.surface_shades().outline,
-        scope: gpui_kit::active_global_scope(),
+        scope: guiraffe_gpui::active_global_scope(),
     }
 }
 
@@ -101,7 +101,7 @@ impl Render for Probe {
 struct Plate(Vec<AnyView>);
 
 impl RenderOnce for Plate {
-    fn render(self, _: &mut Window, cx: &mut gpui_kit::App) -> impl IntoElement {
+    fn render(self, _: &mut Window, cx: &mut guiraffe_gpui::App) -> impl IntoElement {
         let s = GuiraffeTheme::global(cx).surfaces();
         div()
             .bg(s.body.to_hsla())
@@ -162,7 +162,7 @@ struct Mounted {
     outside_log: Log,
 }
 
-fn probe(cx: &mut gpui_kit::App) -> (Entity<Probe>, Log) {
+fn probe(cx: &mut guiraffe_gpui::App) -> (Entity<Probe>, Log) {
     let log = Log::default();
     let probe = cx.new(|_| Probe {
         log: log.clone(),
@@ -171,7 +171,7 @@ fn probe(cx: &mut gpui_kit::App) -> (Entity<Probe>, Log) {
     (probe, log)
 }
 
-fn controls(window: &mut Window, cx: &mut gpui_kit::App) -> (Vec<AnyView>, Entity<ValueControl>) {
+fn controls(window: &mut Window, cx: &mut guiraffe_gpui::App) -> (Vec<AnyView>, Entity<ValueControl>) {
     let knob = ValueControl::new()
         .mapping(ValueMap::new(0.0, 1.0))
         .value(0.6)
@@ -282,7 +282,7 @@ fn assert_palette(log: &Log, patch: &ThemePatch, what: &str) {
     }
 }
 
-fn quads_with(vcx: &mut VisualTestContext, color: Rgb) -> Vec<gpui_kit::Quad> {
+fn quads_with(vcx: &mut VisualTestContext, color: Rgb) -> Vec<guiraffe_gpui::Quad> {
     let background = Background::from(color.to_hsla());
     vcx.update(|window, _| {
         window
@@ -302,7 +302,7 @@ fn quad_xs(vcx: &mut VisualTestContext, color: Rgb) -> Vec<f32> {
         .collect()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn two_faceplates_read_and_paint_their_own_palettes(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx);
     assert_palette(&m.left_log, &BLACK_FACE, "left");
@@ -354,7 +354,7 @@ fn two_faceplates_read_and_paint_their_own_palettes(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_child_view_built_on_its_own_keeps_its_scope(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx);
     let (left, probe) = vcx.update(|_, cx| {
@@ -379,7 +379,7 @@ fn a_child_view_built_on_its_own_keeps_its_scope(cx: &mut TestAppContext) {
     assert_palette(&m.left_log, &BLACK_FACE, "probe built on its own");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn changing_one_palette_rebuilds_only_that_faceplate(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx);
     let (left, right) = vcx.update(|_, cx| {
@@ -441,7 +441,7 @@ fn accent(i: usize) -> ThemePatch {
     BLACK_FACE.accent(Rgb::hex(0x100000 + i as u32))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn two_hundred_faceplates_in_one_frame_each_keep_their_palette(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut logs = Vec::new();
@@ -473,7 +473,7 @@ fn two_hundred_faceplates_in_one_frame_each_keep_their_palette(cx: &mut TestAppC
     check(&logs);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_idle_faceplate_keeps_its_scope_while_many_others_come_and_go(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx);
     let (left, probe) = vcx.update(|_, cx| {
@@ -526,7 +526,7 @@ fn an_idle_faceplate_keeps_its_scope_while_many_others_come_and_go(cx: &mut Test
     assert_eq!(vcx.update(|_, cx| left.read(cx).renders), face_renders);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn equal_patches_share_one_resolved_scope(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut logs = Vec::new();
@@ -550,7 +550,7 @@ fn equal_patches_share_one_resolved_scope(cx: &mut TestAppContext) {
     assert_ne!(scope(0), scope(2));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_global_theme_change_reaches_scoped_faceplates(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx);
     let outline = Rgb::hex(0x7a2bd9);
@@ -573,9 +573,9 @@ fn a_global_theme_change_reaches_scoped_faceplates(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_popover_inside_a_scope_paints_with_the_scope_palette(cx: &mut TestAppContext) {
-    use gpui_kit::component::{button::Button, popover::Popover};
+    use guiraffe_gpui::component::{button::Button, popover::Popover};
     struct Host;
     impl Render for Host {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

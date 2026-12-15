@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
 };
-use gpui_kit::{px, size};
+use guiraffe_gpui::{px, size};
 use guiraffe_mocket::{Coverage, import, screens};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_ui::{DataUi, NoLogic, Registry, Severity, Template};

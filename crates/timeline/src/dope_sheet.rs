@@ -17,9 +17,9 @@ use crate::plot::append_diamond;
 use crate::{
     Axis, LockStyle, Playhead, PlotSurface, SelectionBox, TimeFormat, Zebra, dope_model::DopeModel,
 };
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme, Theme, tooltip::Tooltip};
-use gpui_kit::{
+use guiraffe_gpui::assets::IconName;
+use guiraffe_gpui::component::{ActiveTheme, Theme, tooltip::Tooltip};
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
     MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Role, SharedString, Styled,
     TestSupportExt, Window, canvas, div, prelude::*, px,
@@ -340,7 +340,7 @@ struct Derived {
 
 /// Builds content for one visible channel. Return a child entity for independently
 /// updating controls or plots, or None for channels without host content.
-pub type DopeRowSlot = Rc<dyn Fn(ChannelId, &mut Window, &mut App) -> Option<gpui_kit::AnyElement>>;
+pub type DopeRowSlot = Rc<dyn Fn(ChannelId, &mut Window, &mut App) -> Option<guiraffe_gpui::AnyElement>>;
 
 pub struct DopeSheet {
     store: Store<DopeDoc>,
@@ -402,7 +402,7 @@ pub struct DopeSheet {
         ChannelId,
         (
             Entity<crate::CurveView>,
-            gpui_kit::Subscription,
+            guiraffe_gpui::Subscription,
             *const DopeChannel,
             // The lane spec generation it last applied.
             u64,
@@ -490,7 +490,7 @@ pub struct DopeKeyPaint {
     pub channel: ChannelId,
     pub time: f64,
     /// The key's centre (window coordinates).
-    pub center: gpui_kit::Point<Pixels>,
+    pub center: guiraffe_gpui::Point<Pixels>,
     /// The default shape's radius (larger when selected or on a summary row).
     pub radius: Pixels,
     /// The shape the sheet would draw (from the interpolation or the channel's decor).
@@ -498,7 +498,7 @@ pub struct DopeKeyPaint {
     /// Where a hold bar to the next key ends (window x), if the key holds.
     pub hold_end: Option<Pixels>,
     /// The ink the sheet would use (selected, muted or normal).
-    pub ink: gpui_kit::Hsla,
+    pub ink: guiraffe_gpui::Hsla,
     pub selected: bool,
     pub muted: bool,
     pub locked: bool,
@@ -552,7 +552,7 @@ impl Focusable for DopeSheet {
 /// Route an input as a bus client would send it: through the bus when registered (a drag
 /// commit as a one-action batch), else straight to [`DopeSheet::perform`].
 fn route(
-    view: &gpui_kit::WeakEntity<DopeSheet>,
+    view: &guiraffe_gpui::WeakEntity<DopeSheet>,
     action: DopeAction,
     source: Source,
     batch: bool,
@@ -583,7 +583,7 @@ fn route(
 
 /// Several actions as one bus batch (one undo step), or applied in turn when unregistered.
 fn route_many(
-    view: &gpui_kit::WeakEntity<DopeSheet>,
+    view: &guiraffe_gpui::WeakEntity<DopeSheet>,
     actions: &[DopeAction],
     source: Source,
     window: &mut Window,
@@ -1039,9 +1039,9 @@ impl DopeSheet {
     /// it is over a row, any later step if the handler captured the gesture. Returns
     /// whether the handler has it.
     fn offer_content(
-        view: &gpui_kit::WeakEntity<Self>,
+        view: &guiraffe_gpui::WeakEntity<Self>,
         step: &GestureStep<()>,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         window: &mut Window,
         cx: &mut App,
     ) -> bool {
@@ -1481,7 +1481,7 @@ impl DopeSheet {
 
     /// A wheel over the body (`rows`: a plain vertical wheel scrolls the rows) or the time
     /// scrollbar (it always moves time).
-    fn on_wheel(&mut self, e: &gpui_kit::ScrollEvent, rows: bool, cx: &mut Context<Self>) {
+    fn on_wheel(&mut self, e: &guiraffe_gpui::ScrollEvent, rows: bool, cx: &mut Context<Self>) {
         let d = e.delta.pixel_delta(px(16.));
         let (x, _) = self.local(e.position);
         let zoom = e.modifiers.control || e.modifiers.platform;
@@ -1882,7 +1882,7 @@ impl DopeSheet {
         self.resync(cx);
         cx.notify();
     }
-    fn local(&self, p: gpui_kit::Point<Pixels>) -> (f64, f32) {
+    fn local(&self, p: guiraffe_gpui::Point<Pixels>) -> (f64, f32) {
         let b = self.body.get();
         (
             f64::from(f32::from(p.x - b.origin.x)),
@@ -1890,7 +1890,7 @@ impl DopeSheet {
         )
     }
     /// The snapped, non-negative time under a window point, its x held inside the plot.
-    fn ruler_time(&self, p: gpui_kit::Point<Pixels>) -> f64 {
+    fn ruler_time(&self, p: guiraffe_gpui::Point<Pixels>) -> f64 {
         let (x, _) = self.local(p);
         let x = x.clamp(0., self.surface.axis.width);
         snap_time(self.surface.axis.t(x), self.format).max(0.)
@@ -1941,7 +1941,7 @@ impl DopeSheet {
     /// Right-click on a value segment: the next interpolation mode.
     fn segment_interp_action(
         &self,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         cx: &App,
     ) -> Option<DopeAction> {
         if !self.right_click_cycles_interp {
@@ -1960,7 +1960,7 @@ impl DopeSheet {
 
     /// One step of the body's gesture (positions local to the body).
     fn body_step(
-        view: &gpui_kit::WeakEntity<Self>,
+        view: &guiraffe_gpui::WeakEntity<Self>,
         step: GestureStep<()>,
         window: &mut Window,
         cx: &mut App,
@@ -2010,7 +2010,7 @@ impl DopeSheet {
     /// One step of the ruler's gesture: the press seeks, a drag scrubs (one bus `seek` per
     /// new time).
     fn scrub_step(
-        view: &gpui_kit::WeakEntity<Self>,
+        view: &guiraffe_gpui::WeakEntity<Self>,
         step: GestureStep<()>,
         window: &mut Window,
         cx: &mut App,
@@ -2064,8 +2064,8 @@ impl DopeSheet {
 
     /// A left press on the body at `position` (window space).
     fn pointer_press(
-        view: &gpui_kit::WeakEntity<Self>,
-        position: gpui_kit::Point<Pixels>,
+        view: &guiraffe_gpui::WeakEntity<Self>,
+        position: guiraffe_gpui::Point<Pixels>,
         modifiers: &Modifiers,
         click_count: usize,
         window: &mut Window,
@@ -2172,7 +2172,7 @@ impl DopeSheet {
     }
 
     /// End the pointer gesture and commit it as one bus batch (the release, anywhere).
-    fn finish_gesture(view: &gpui_kit::WeakEntity<Self>, window: &mut Window, cx: &mut App) {
+    fn finish_gesture(view: &guiraffe_gpui::WeakEntity<Self>, window: &mut Window, cx: &mut App) {
         let Some(sheet) = view.upgrade() else { return };
         if sheet.read(cx).drag.is_none() {
             return;
@@ -2216,7 +2216,7 @@ impl DopeSheet {
     }
 
     /// The pointer moved to `position` (window space) during a body gesture.
-    fn drag_move(&mut self, position: gpui_kit::Point<Pixels>, cx: &mut Context<Self>) {
+    fn drag_move(&mut self, position: guiraffe_gpui::Point<Pixels>, cx: &mut Context<Self>) {
         let (x, y) = self.local(position);
         match &mut self.drag {
             Some(Edit::Box {
@@ -2292,7 +2292,7 @@ impl DopeSheet {
     /// The actions a key press runs, by the key map (see [`DopeKeyMap::default`]).
     fn key_actions(
         &mut self,
-        e: &gpui_kit::KeyDownEvent,
+        e: &guiraffe_gpui::KeyDownEvent,
         cx: &mut Context<Self>,
     ) -> Vec<DopeAction> {
         let Some(command) = self
@@ -2467,8 +2467,8 @@ impl DopeSheet {
         let row = self.row_of(channel, cx)?;
         let top = self.derived.tops.get(row)? - self.offset;
         Some(Bounds::new(
-            gpui_kit::point(px(0.), px(top as f32)),
-            gpui_kit::size(px(self.surface.axis.width as f32), px(ROW_H)),
+            guiraffe_gpui::point(px(0.), px(top as f32)),
+            guiraffe_gpui::size(px(self.surface.axis.width as f32), px(ROW_H)),
         ))
     }
 
@@ -2590,7 +2590,7 @@ impl DopeSheet {
     }
 
     /// The key or value segment under a window point, for the hover tint.
-    fn hover_at(&self, p: gpui_kit::Point<Pixels>, cx: &App) -> Option<Hover> {
+    fn hover_at(&self, p: guiraffe_gpui::Point<Pixels>, cx: &App) -> Option<Hover> {
         let (x, y) = self.local(p);
         let content = f64::from(y) + self.offset;
         let row = self.row_at(content)?;
@@ -2624,7 +2624,7 @@ impl DopeSheet {
     }
 
     /// The live value while Alt-dragging a key, or the bend amount, formatted.
-    fn readout_element(&mut self, cx: &App) -> Option<gpui_kit::AnyElement> {
+    fn readout_element(&mut self, cx: &App) -> Option<guiraffe_gpui::AnyElement> {
         let (channel, value) = match &self.drag {
             Some(Edit::Value { key, value, .. }) => (key.channel, *value),
             Some(Edit::Bend { amount, .. }) => {
@@ -2651,7 +2651,7 @@ impl DopeSheet {
         end: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Vec<gpui_kit::AnyElement> {
+    ) -> Vec<guiraffe_gpui::AnyElement> {
         let doc = self.doc(cx).clone();
         let axis = self.surface.axis;
         let mut out = Vec::new();
@@ -2762,7 +2762,7 @@ impl DopeSheet {
     }
 }
 
-fn readout_label(text: String) -> gpui_kit::AnyElement {
+fn readout_label(text: String) -> guiraffe_gpui::AnyElement {
     div()
         .absolute()
         .top(px(4.))
@@ -2816,7 +2816,7 @@ struct ChannelHeader {
     id: ChannelId,
     channel: usize,
     depth: usize,
-    name: gpui_kit::SharedString,
+    name: guiraffe_gpui::SharedString,
     color: ColorName,
     group: bool,
     collapsed: bool,
@@ -2828,7 +2828,7 @@ struct ChannelHeader {
     expanded: bool,
     /// Top relative to the first visible row.
     y: f32,
-    owner: gpui_kit::WeakEntity<DopeSheet>,
+    owner: guiraffe_gpui::WeakEntity<DopeSheet>,
 }
 
 #[derive(Clone, Copy)]
@@ -2987,7 +2987,7 @@ impl Render for HeaderColumn {
 }
 
 impl ChannelHeader {
-    fn element(&self, cx: &App) -> gpui_kit::Div {
+    fn element(&self, cx: &App) -> guiraffe_gpui::Div {
         let theme = GuiraffeTheme::global(cx);
         let control_theme = cx.theme();
         div()
@@ -3187,14 +3187,14 @@ fn uniform_tops(rows: usize) -> Vec<f64> {
 // Telemetry views are siblings of the cached native sheet. Notifying a meter
 // invalidates its ancestors, but leaves the native plot and header reusable.
 struct SheetContent {
-    owner: gpui_kit::WeakEntity<DopeSheet>,
-    _subscription: gpui_kit::Subscription,
+    owner: guiraffe_gpui::WeakEntity<DopeSheet>,
+    _subscription: guiraffe_gpui::Subscription,
 }
 
 impl Render for SheetContent {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let owner = self.owner.clone();
-        gpui_kit::container_query(move |size, window, cx| {
+        guiraffe_gpui::container_query(move |size, window, cx| {
             owner
                 .upgrade()
                 .map(|sheet| sheet.update(cx, |sheet, cx| sheet.render_at_size(size, window, cx)))
@@ -3206,7 +3206,7 @@ impl Render for SheetContent {
 impl Render for DopeSheet {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let editor = cx.entity();
-        gpui_kit::container_query(move |size, window, cx| {
+        guiraffe_gpui::container_query(move |size, window, cx| {
             let Some((build, native)) = editor.read(cx).row_overlay.clone() else {
                 return editor.update(cx, |sheet, cx| sheet.render_at_size(size, window, cx));
             };
@@ -3215,7 +3215,7 @@ impl Render for DopeSheet {
             div()
                 .relative()
                 .size_full()
-                .child(native.cached(gpui_kit::StyleRefinement::default().size_full()))
+                .child(native.cached(guiraffe_gpui::StyleRefinement::default().size_full()))
                 .child(
                     div()
                         .absolute()
@@ -3224,7 +3224,7 @@ impl Render for DopeSheet {
                         .top(px(RULER_H))
                         .bottom(px(bar_bottom))
                         .overflow_hidden()
-                        .child(gpui_kit::container_query(move |_, window, cx| {
+                        .child(guiraffe_gpui::container_query(move |_, window, cx| {
                             // Native prepaint above has established the visible rows and their offset.
                             let rows: Vec<_> = {
                                 let sheet = editor.read(cx);
@@ -3266,10 +3266,10 @@ impl Render for DopeSheet {
 impl DopeSheet {
     fn render_at_size(
         &mut self,
-        size: gpui_kit::Size<Pixels>,
+        size: guiraffe_gpui::Size<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> gpui_kit::AnyElement {
+    ) -> guiraffe_gpui::AnyElement {
         // A host write since the last frame: bring the cache up to date (allocates only for
         // the channels that changed). A gesture keeps its preview until it commits.
         if self.drag.is_none() && self.stale(cx) {
@@ -3495,7 +3495,7 @@ impl DopeSheet {
             .map(|el| {
                 let view = owner.clone();
                 el.key_context(key_context).on_key_down(
-                    move |e: &gpui_kit::KeyDownEvent, window: &mut Window, cx: &mut App| {
+                    move |e: &guiraffe_gpui::KeyDownEvent, window: &mut Window, cx: &mut App| {
                         let Some(sheet) = view.upgrade() else { return };
                         // Escape during a drag cancels it, and does nothing else.
                         if e.keystroke.key == "escape"
@@ -3554,7 +3554,7 @@ impl DopeSheet {
                     .overflow_hidden()
                     .child(
                         column.cached(
-                            gpui_kit::StyleRefinement::default()
+                            guiraffe_gpui::StyleRefinement::default()
                                 .w(header_width)
                                 .flex_none()
                                 .h_full(),
@@ -3568,7 +3568,7 @@ impl DopeSheet {
                             .relative()
                             .flex_1()
                             .overflow_hidden()
-                            .cursor(gpui_kit::CursorStyle::Crosshair)
+                            .cursor(guiraffe_gpui::CursorStyle::Crosshair)
                             // The plot owns its drag feedback. Suppress GPUI's generic
                             // pressed state before bubbling would refresh the whole window.
                             .capture_any_mouse_down(|event, window, _| {
@@ -3576,7 +3576,7 @@ impl DopeSheet {
                                     window.prevent_default();
                                 }
                             })
-                            .on_scroll(cx.listener(|this, e: &gpui_kit::ScrollEvent, _, cx| {
+                            .on_scroll(cx.listener(|this, e: &guiraffe_gpui::ScrollEvent, _, cx| {
                                 this.on_wheel(e, true, cx)
                             }))
                             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
@@ -3658,7 +3658,7 @@ impl DopeSheet {
         body_h: f64,
         theme: &GuiraffeTheme,
         cx: &mut Context<Self>,
-    ) -> (Option<gpui_kit::AnyElement>, Option<gpui_kit::AnyElement>) {
+    ) -> (Option<guiraffe_gpui::AnyElement>, Option<guiraffe_gpui::AnyElement>) {
         use crate::scrollbar::{RangeScrollbar, ScrollOrientation, ScrollbarStyle};
         let style = ScrollbarStyle::themed(theme);
         let owner = cx.entity_id();
@@ -3669,7 +3669,7 @@ impl DopeSheet {
                 .flex_none()
                 .h_full()
                 .on_scroll(
-                    cx.listener(|this, e: &gpui_kit::ScrollEvent, _, cx| {
+                    cx.listener(|this, e: &guiraffe_gpui::ScrollEvent, _, cx| {
                         this.on_wheel(e, true, cx)
                     }),
                 )
@@ -3700,7 +3700,7 @@ impl DopeSheet {
                         .id("dope-time-scrollbar-slot")
                         .flex_1()
                         .min_w_0()
-                        .on_scroll(cx.listener(|this, e: &gpui_kit::ScrollEvent, _, cx| {
+                        .on_scroll(cx.listener(|this, e: &guiraffe_gpui::ScrollEvent, _, cx| {
                             this.on_wheel(e, false, cx)
                         }))
                         .child(
@@ -3733,8 +3733,8 @@ impl DopeSheet {
 /// The transform box over a multi-key selection: an accent outline with a bar on each
 /// side to drag.
 fn transform_canvas(
-    owner: gpui_kit::WeakEntity<DopeSheet>,
-    accent: gpui_kit::Hsla,
+    owner: guiraffe_gpui::WeakEntity<DopeSheet>,
+    accent: guiraffe_gpui::Hsla,
 ) -> impl IntoElement {
     canvas(
         |_, _, _| (),
@@ -3745,20 +3745,20 @@ fn transform_canvas(
             };
             let rect = |x: f64, y: f64, w: f64, h: f64| {
                 Bounds::new(
-                    gpui_kit::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32)),
-                    gpui_kit::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
+                    guiraffe_gpui::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32)),
+                    guiraffe_gpui::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
                 )
             };
             let h = tb.bottom - tb.top;
             window.paint_layer(b, |window| {
-                window.paint_quad(gpui_kit::outline(
+                window.paint_quad(guiraffe_gpui::outline(
                     rect(tb.x0, tb.top, tb.x1 - tb.x0, h),
                     accent,
-                    gpui_kit::BorderStyle::Solid,
+                    guiraffe_gpui::BorderStyle::Solid,
                 ));
                 for x in [tb.x0, tb.x1] {
                     window.paint_quad(
-                        gpui_kit::fill(rect(x - 2., tb.top + h / 4., 4., h / 2.), accent)
+                        guiraffe_gpui::fill(rect(x - 2., tb.top + h / 4., 4., h / 2.), accent)
                             .corner_radii(px(2.)),
                     );
                 }
@@ -3773,16 +3773,16 @@ fn transform_canvas(
 /// cursor, under the keys. Quads only: nothing allocates per frame.
 #[derive(Clone, Copy)]
 struct SegmentInks {
-    ink: gpui_kit::Hsla,
-    muted: gpui_kit::Hsla,
+    ink: guiraffe_gpui::Hsla,
+    muted: guiraffe_gpui::Hsla,
     /// Hovered segments.
-    tint: gpui_kit::Hsla,
+    tint: guiraffe_gpui::Hsla,
     /// Selected segments' outline.
-    accent: gpui_kit::Hsla,
+    accent: guiraffe_gpui::Hsla,
 }
 
 fn segment_canvas(
-    owner: gpui_kit::WeakEntity<DopeSheet>,
+    owner: guiraffe_gpui::WeakEntity<DopeSheet>,
     inks: SegmentInks,
     focused: bool,
 ) -> impl IntoElement {
@@ -3806,16 +3806,16 @@ fn segment_canvas(
                 _ => None,
             };
             let outline = |x: f64, y: f64, w: f64, h: f64, window: &mut Window| {
-                window.paint_quad(gpui_kit::quad(
+                window.paint_quad(guiraffe_gpui::quad(
                     Bounds::new(
-                        gpui_kit::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32)),
-                        gpui_kit::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
+                        guiraffe_gpui::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32)),
+                        guiraffe_gpui::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
                     ),
                     px(3.),
-                    gpui_kit::transparent_black(),
+                    guiraffe_gpui::transparent_black(),
                     px(1.5),
                     accent,
-                    gpui_kit::BorderStyle::Solid,
+                    guiraffe_gpui::BorderStyle::Solid,
                 ));
             };
             let axis = sheet.surface.axis;
@@ -3831,10 +3831,10 @@ fn segment_canvas(
                 .min(n)
                 .max(start);
             let quad = |x: f64, y: f64, w: f64, h: f64, color, window: &mut Window| {
-                window.paint_quad(gpui_kit::fill(
+                window.paint_quad(guiraffe_gpui::fill(
                     Bounds::new(
-                        gpui_kit::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32)),
-                        gpui_kit::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
+                        guiraffe_gpui::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32)),
+                        guiraffe_gpui::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
                     ),
                     color,
                 ));
@@ -3970,7 +3970,7 @@ fn polyline_at(points: &[(f64, f64)], t: f64) -> f64 {
 }
 
 /// The [`DopeRowPainter`]'s pass: each visible row's key area.
-fn row_canvas(owner: gpui_kit::WeakEntity<DopeSheet>) -> impl IntoElement {
+fn row_canvas(owner: guiraffe_gpui::WeakEntity<DopeSheet>) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |b, _, window, cx| {
@@ -4000,8 +4000,8 @@ fn row_canvas(owner: gpui_kit::WeakEntity<DopeSheet>) -> impl IntoElement {
                             channel: c.id,
                             summary: row.summary,
                             bounds: Bounds::new(
-                                gpui_kit::point(b.origin.x, b.origin.y + px(row.y as f32)),
-                                gpui_kit::size(b.size.width, px(ROW_H)),
+                                guiraffe_gpui::point(b.origin.x, b.origin.y + px(row.y as f32)),
+                                guiraffe_gpui::size(b.size.width, px(ROW_H)),
                             ),
                             axis: &axis,
                         },
@@ -4017,11 +4017,11 @@ fn row_canvas(owner: gpui_kit::WeakEntity<DopeSheet>) -> impl IntoElement {
 }
 
 fn key_canvas(
-    key_owner: gpui_kit::WeakEntity<DopeSheet>,
-    key_selected: gpui_kit::Hsla,
-    key_muted: gpui_kit::Hsla,
-    key_normal: gpui_kit::Hsla,
-    tint: gpui_kit::Hsla,
+    key_owner: guiraffe_gpui::WeakEntity<DopeSheet>,
+    key_selected: guiraffe_gpui::Hsla,
+    key_muted: guiraffe_gpui::Hsla,
+    key_normal: guiraffe_gpui::Hsla,
+    tint: guiraffe_gpui::Hsla,
     lock_style: LockStyle,
 ) -> impl IntoElement {
     canvas(
@@ -4045,13 +4045,13 @@ fn key_canvas(
                     top - sheet.offset + f64::from(ROW_H) / 2.,
                 );
                 window.paint_quad(
-                    gpui_kit::fill(
+                    guiraffe_gpui::fill(
                         Bounds::new(
-                            gpui_kit::point(
+                            guiraffe_gpui::point(
                                 b.origin.x + px((x - r) as f32),
                                 b.origin.y + px((y - r) as f32),
                             ),
-                            gpui_kit::size(px(2. * r as f32), px(2. * r as f32)),
+                            guiraffe_gpui::size(px(2. * r as f32), px(2. * r as f32)),
                         ),
                         tint,
                     )
@@ -4073,11 +4073,11 @@ fn key_canvas(
             let batch_diamonds =
                 painter.is_none() && rows.clone().flat_map(KeyRow::marks).nth(32).is_some();
             let at = |x: f64, y: f64| {
-                gpui_kit::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32))
+                guiraffe_gpui::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32))
             };
-            let mut diamonds: Option<(gpui_kit::Hsla, gpui_kit::Path<Pixels>)> = None;
+            let mut diamonds: Option<(guiraffe_gpui::Hsla, guiraffe_gpui::Path<Pixels>)> = None;
             let paint_mark = |mark: KeyMark,
-                              diamonds: &mut Option<(gpui_kit::Hsla, gpui_kit::Path<Pixels>)>,
+                              diamonds: &mut Option<(guiraffe_gpui::Hsla, guiraffe_gpui::Path<Pixels>)>,
                               window: &mut Window| {
                 let KeyMark {
                     channel,
@@ -4133,7 +4133,7 @@ fn key_canvas(
                         window.paint_path(mesh, color);
                     }
                     let (_, mesh) =
-                        diamonds.get_or_insert_with(|| (ink, gpui_kit::Path::new(at(x, cy))));
+                        diamonds.get_or_insert_with(|| (ink, guiraffe_gpui::Path::new(at(x, cy))));
                     append_diamond(
                         mesh,
                         [
@@ -4149,14 +4149,14 @@ fn key_canvas(
                     window.paint_path(mesh, color);
                 }
                 if let Some(end) = hold {
-                    let mut path = gpui_kit::PathBuilder::stroke(px(3.));
+                    let mut path = guiraffe_gpui::PathBuilder::stroke(px(3.));
                     path.move_to(at(x, cy));
                     path.line_to(at(end, cy));
                     if let Ok(path) = path.build() {
                         window.paint_path(path, ink);
                     }
                 }
-                let mut path = gpui_kit::PathBuilder::fill();
+                let mut path = guiraffe_gpui::PathBuilder::fill();
                 if shape == KeyShape::Diamond {
                     for (i, (dx, dy)) in [(0., -radius), (radius, 0.), (0., radius), (-radius, 0.)]
                         .iter()
@@ -4255,7 +4255,7 @@ mod tests {
 
     #[test]
     fn mini_curves_re_sample_on_a_new_channel_and_evict_removed_ones() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let channel = |id: u64, v: f64| {
             DopeChannel::value(
                 id,
@@ -4276,7 +4276,7 @@ mod tests {
             let sheet = DopeSheet::with_store(store.clone(), TimeFormat::Seconds, 2.0, cx);
             (store, sheet)
         });
-        let trace = |cx: &mut gpui_kit::App, id: u64| {
+        let trace = |cx: &mut guiraffe_gpui::App, id: u64| {
             let sheet = sheet.read(cx);
             let c = sheet
                 .doc(cx)
@@ -4335,7 +4335,7 @@ mod tests {
 
     #[test]
     fn diamond_batch_matches_generic_triangle_vertices_and_bounds() {
-        use gpui_kit::{Path, point};
+        use guiraffe_gpui::{Path, point};
 
         let origin = point(px(2.), px(7.));
         let mut batch = Path::new(origin);
@@ -4426,7 +4426,7 @@ mod tests {
 
     #[test]
     fn dragging_retimes_with_frame_snap_and_follows_reorder() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| {
             DopeSheet::new(
                 vec![Channel::new("pos", vec![0.5, 1.0])],

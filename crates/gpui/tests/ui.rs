@@ -1,6 +1,6 @@
 mod common;
-use gpui_kit::test::{TestSupportExt, TestWindowExt};
-use gpui_kit::{
+use guiraffe_gpui::test::{TestSupportExt, TestWindowExt};
+use guiraffe_gpui::{
     AppContext, Context, Entity, Role, SharedString, TestAppContext, Window,
     component::{
         button::Button,
@@ -47,7 +47,7 @@ impl Render for Profile {
             .child(
                 div()
                     .id("status")
-                    .role(gpui_kit::Role::Status)
+                    .role(guiraffe_gpui::Role::Status)
                     .test_support()
                     .aria_label(status.clone())
                     .child(status),
@@ -55,9 +55,9 @@ impl Render for Profile {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn saves_a_profile_through_the_ui(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, profile) =
         common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
             let view = cx.new(|cx| Profile {

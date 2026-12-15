@@ -1,6 +1,6 @@
 //! Interpolation between values.
 
-use gpui_kit::{Hsla, Pixels, Point, Size, px};
+use guiraffe_gpui::{Hsla, Pixels, Point, Size, px};
 use guiraffe_core::Rgb;
 
 /// Linear interpolation. `t` may lie outside `[0, 1]` (springs and back-easings overshoot);
@@ -83,7 +83,7 @@ impl Lerp for Hsla {
     fn lerp(&self, to: &Self, t: f32) -> Self {
         let (a, b) = (self.to_rgb(), to.to_rgb());
         let l = |x: f32, y: f32| x + (y - x) * t.clamp(0.0, 1.0);
-        let mixed = gpui_kit::Rgba {
+        let mixed = guiraffe_gpui::Rgba {
             r: l(a.r, b.r),
             g: l(a.g, b.g),
             b: l(a.b, b.b),

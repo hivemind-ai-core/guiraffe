@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyWindowHandle, App, Bounds, Global, Render, SharedString, Subscription, Task, Window,
     WindowBounds, WindowHandle, WindowId, WindowOptions, point, px, size,
 };
@@ -188,7 +188,7 @@ impl WindowManager {
         key: WindowKey,
         mode: OpenMode,
         mut options: WindowOptions,
-        build: impl FnOnce(&mut Window, &mut App) -> gpui_kit::Entity<V>,
+        build: impl FnOnce(&mut Window, &mut App) -> guiraffe_gpui::Entity<V>,
         cx: &mut App,
     ) -> anyhow::Result<WindowHandle<V>> {
         Self::ensure(cx);

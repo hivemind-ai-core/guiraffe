@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{App, ElementId, IntoElement, RenderOnce, Subscription, Window};
+use guiraffe_gpui::{App, ElementId, IntoElement, RenderOnce, Subscription, Window};
 use guiraffe_core::{
     Density,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},

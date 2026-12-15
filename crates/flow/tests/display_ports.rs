@@ -1,7 +1,7 @@
 //! Display-only ports (#197): shown, but they start no connection, take no drop and are
 //! never an open input; their anchors say so for hosts hit-testing their own cable drops.
 
-use gpui_kit::{Entity, TestAppContext, VisualTestContext, size, test::TestWindowExt};
+use guiraffe_gpui::{Entity, TestAppContext, VisualTestContext, size, test::TestWindowExt};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowOptions, FlowState,
@@ -68,7 +68,7 @@ fn drag(view: &Entity<FlowState>, vcx: &mut VisualTestContext, from: (u64, &str)
     vcx.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_cable_dropped_on_a_display_only_port_is_refused(cx: &mut TestAppContext) {
     let (view, vcx) = open(cx);
     drag(&view, vcx, (1, "out"), (2, "notes"));
@@ -104,7 +104,7 @@ fn a_cable_dropped_on_a_display_only_port_is_refused(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_display_only_port_starts_no_connection(cx: &mut TestAppContext) {
     let (view, vcx) = open(cx);
     drag(&view, vcx, (2, "trig"), (1, "in"));
@@ -117,7 +117,7 @@ fn a_display_only_port_starts_no_connection(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn anchors_say_whether_a_port_is_connectable(cx: &mut TestAppContext) {
     let (view, vcx) = open(cx);
     vcx.update(|window, cx| {
@@ -168,9 +168,9 @@ fn display_only_ports_are_drawn_muted_in_both_schemes() -> anyhow::Result<()> {
                 );
             })
             .render(
-                size(gpui_kit::px(560.), gpui_kit::px(240.)),
+                size(guiraffe_gpui::px(560.), guiraffe_gpui::px(240.)),
                 move |_, cx| {
-                    gpui_kit::AppContext::new(cx, |cx| {
+                    guiraffe_gpui::AppContext::new(cx, |cx| {
                         FlowState::from_editor(editor, cx).options(options())
                     })
                 },

@@ -1,6 +1,6 @@
 //! Demo modules, one per crate. Each exposes `entries()`.
 
-use gpui_kit::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div, px};
+use guiraffe_gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div, px};
 use guiraffe_components::{Paper, Text};
 use guiraffe_core::Size;
 
@@ -43,7 +43,7 @@ pub(crate) fn example(label: impl Into<SharedString>, body: impl IntoElement) ->
 }
 
 /// A tinted placeholder box for layout demos.
-pub(crate) fn tile(label: impl Into<SharedString>, cx: &gpui_kit::App) -> gpui_kit::Div {
+pub(crate) fn tile(label: impl Into<SharedString>, cx: &guiraffe_gpui::App) -> guiraffe_gpui::Div {
     let v = guiraffe_core::GuiraffeTheme::global(cx).variant(None, guiraffe_core::Variant::Light);
     div()
         .min_h(px(36.))

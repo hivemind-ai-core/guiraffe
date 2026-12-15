@@ -1,5 +1,5 @@
 //! A vertical divider inside a Group is actually drawn (it used to collapse to zero height).
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, rgb, size,
 };
 use guiraffe_layout::{Divider, Group};

@@ -1,4 +1,4 @@
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, Path, Render, StyleRefinement, Styled,
     TestAppContext, VisualTestContext, Window, canvas, point, px, rgb,
 };
@@ -55,7 +55,7 @@ fn draw_cached_paths_frame(window: &mut Window, cx: &mut App) {
     window.draw(cx).clear(cx);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cached_paths_repaint_without_allocating(cx: &mut TestAppContext) {
     let paints = Rc::new(Cell::new(0));
     let (_, window) = cx.add_window_view(|_, cx| Root(cx.new(|_| Paths(paints.clone()))));
@@ -88,13 +88,13 @@ fn cached_paths_repaint_without_allocating(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn kit_root_replays_until_child_notification_or_refresh(cx: &mut TestAppContext) {
     let paints = Rc::new(Cell::new(0));
     let (handle, child) = cx
         .update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::open_window(Default::default(), cx, |_, cx| {
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::open_window(Default::default(), cx, |_, cx| {
                 cx.new(|_| Paths(paints.clone()))
             })
         })

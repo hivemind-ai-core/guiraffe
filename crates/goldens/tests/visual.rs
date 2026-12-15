@@ -1,7 +1,7 @@
 //! Goldens of the review tool itself, in both themes: the main window reviewing the demo
 //! set with one verdict recorded and the diff of a modified golden open.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
-use gpui_kit::{AppContext, px, size};
+use guiraffe_gpui::{AppContext, px, size};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_goldens::{
     review::{Decide, Decision, LoadGoldens, LoadedGolden, Review, Select},

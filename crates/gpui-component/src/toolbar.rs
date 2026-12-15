@@ -149,8 +149,8 @@ impl RenderOnce for ToolbarGroup {
 /// give each toolbar in a window a distinct id.
 ///
 /// ```
-/// # mod gpui_kit { pub extern crate gpui_component as component; }
-/// use gpui_kit::component::toolbar::Toolbar;
+/// # mod guiraffe_gpui { pub extern crate gpui_component as component; }
+/// use guiraffe_gpui::component::toolbar::Toolbar;
 ///
 /// let _ = Toolbar::new("document-toolbar").content("Document");
 /// ```

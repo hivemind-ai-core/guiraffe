@@ -2,7 +2,7 @@
 
 use crate::gpui::IntoElement;
 
-use gpui_kit::{App, RenderOnce, StyleRefinement, Styled as _, Window, div, px};
+use guiraffe_gpui::{App, RenderOnce, StyleRefinement, Styled as _, Window, div, px};
 
 use crate::tokens::Size;
 
@@ -71,14 +71,14 @@ impl Space {
     }
 }
 
-impl gpui_kit::Styled for Space {
+impl guiraffe_gpui::Styled for Space {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
 impl RenderOnce for Space {
-    fn render(self, _: &mut Window, _: &mut App) -> impl gpui_kit::IntoElement {
+    fn render(self, _: &mut Window, _: &mut App) -> impl guiraffe_gpui::IntoElement {
         let mut element = div().flex_none();
         if let Some(height) = self.height {
             element = element.h(px(height));
@@ -86,7 +86,7 @@ impl RenderOnce for Space {
         if let Some(width) = self.width {
             element = element.w(px(width));
         }
-        gpui_kit::base::StyledExt::refine_style(element, &self.style)
+        guiraffe_gpui::base::StyledExt::refine_style(element, &self.style)
     }
 }
 

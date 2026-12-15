@@ -1,10 +1,8 @@
 #![cfg(not(target_family = "wasm"))]
 
-#[cfg(feature = "gpui-fast")]
-extern crate gpui_fast as gpui;
 
 use gpui::{AssetSource, IntoElement};
-use gpui_kit_assets::{AllAssets, Assets, IconName};
+use guiraffe_gpui_assets::{AllAssets, Assets, IconName};
 use std::collections::BTreeSet;
 
 #[test]
@@ -30,7 +28,7 @@ fn shared_names_work_without_component() {
     let _: gpui::AnyElement = IconName::Search.into();
 }
 
-gpui_kit_assets::icon_assets!(SelectedAssets, [Search, Check]);
+guiraffe_gpui_assets::icon_assets!(SelectedAssets, [Search, Check]);
 
 #[test]
 fn selected_assets_only_expose_requested_icons() {
@@ -49,7 +47,7 @@ fn selected_assets_only_expose_requested_icons() {
     assert!(assets.load("icons/accessibility.svg").unwrap().is_none());
 }
 
-gpui_kit_assets::icon_assets!(pub EmptyAssets, []);
+guiraffe_gpui_assets::icon_assets!(pub EmptyAssets, []);
 
 #[test]
 fn empty_selection_is_a_valid_asset_source() {

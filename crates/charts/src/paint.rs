@@ -2,7 +2,7 @@ use crate::{
     Color, Domain, PreparedChart, Scene, SeriesId,
     scene::{Geometry, Position, Rect},
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, ContentMask, Hsla, PathBuilder, Pixels, Point, SharedString, Window, fill, point,
     px, size,
 };
@@ -119,9 +119,9 @@ pub(crate) fn label(
     let shaped = window.text_system().shape_line(
         text,
         px(11.),
-        &[gpui_kit::TextRun {
+        &[guiraffe_gpui::TextRun {
             len,
-            font: gpui_kit::Font::default(),
+            font: guiraffe_gpui::Font::default(),
             color,
             background_color: None,
             underline: None,
@@ -137,7 +137,7 @@ pub(crate) fn label(
     let _ = shaped.paint(
         position - point(shift, px(0.)),
         px(15.),
-        gpui_kit::TextAlign::Left,
+        guiraffe_gpui::TextAlign::Left,
         None,
         window,
         cx,

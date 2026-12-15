@@ -3,7 +3,7 @@ use crate::{
     Choice, Command, CommandId, CommandScope, Commands, InvocationSource, Keybinding, Param,
     Payload, When, init,
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, Keystroke, ParentElement, PlatformInput, Render, Styled, TestAppContext, Window,
     WindowBounds, WindowHandle, WindowOptions, base::Root, div, point, px, size,
@@ -21,7 +21,7 @@ struct Host {
     commands: Commands,
     focus: FocusHandle,
     /// The content's bounds at its last paint.
-    content: Rc<std::cell::Cell<Option<Bounds<gpui_kit::Pixels>>>>,
+    content: Rc<std::cell::Cell<Option<Bounds<guiraffe_gpui::Pixels>>>>,
 }
 impl Render for Host {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -40,7 +40,7 @@ impl Render for Host {
                         .child("content")
                         .child({
                             let content = self.content.clone();
-                            gpui_kit::canvas(
+                            guiraffe_gpui::canvas(
                                 move |bounds, _, _| content.set(Some(bounds)),
                                 |_, _, _, _| {},
                             )
@@ -144,7 +144,7 @@ struct Opened {
     commands: Commands,
     focus: FocusHandle,
     log: Log,
-    content: Rc<std::cell::Cell<Option<Bounds<gpui_kit::Pixels>>>>,
+    content: Rc<std::cell::Cell<Option<Bounds<guiraffe_gpui::Pixels>>>>,
 }
 
 fn open(cx: &mut TestAppContext, host_context: &str) -> Opened {
@@ -165,7 +165,7 @@ fn open(cx: &mut TestAppContext, host_context: &str) -> Opened {
         };
         let slot = Rc::new(RefCell::new(None));
         let out = slot.clone();
-        let content: Rc<std::cell::Cell<Option<Bounds<gpui_kit::Pixels>>>> = Rc::default();
+        let content: Rc<std::cell::Cell<Option<Bounds<guiraffe_gpui::Pixels>>>> = Rc::default();
         let content_out = content.clone();
         let service = commands.clone();
         let window = cx
@@ -230,7 +230,7 @@ fn click(cx: &mut TestAppContext, o: &Opened, element: &str) {
     let element = element.to_owned();
     cx.update_window(o.window.into(), move |_, window, cx| {
         window.render_frame(cx);
-        window.click(gpui_kit::SharedString::from(element), cx);
+        window.click(guiraffe_gpui::SharedString::from(element), cx);
     })
     .expect("click");
     cx.run_until_parked();
@@ -240,7 +240,7 @@ fn visible(cx: &mut TestAppContext, o: &Opened, element: &str) -> bool {
     cx.update_window(o.window.into(), move |_, window, cx| {
         window.render_frame(cx);
         window
-            .try_find(gpui_kit::SharedString::from(element))
+            .try_find(guiraffe_gpui::SharedString::from(element))
             .is_some()
     })
     .expect("find")
@@ -259,7 +259,7 @@ fn log(o: &Opened) -> Vec<String> {
     o.log.borrow().clone()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn leader_and_button_toggle_and_closing_restores_focus(cx: &mut TestAppContext) {
     let o = open(cx, "Workspace");
     assert!(
@@ -286,7 +286,7 @@ fn leader_and_button_toggle_and_closing_restores_focus(cx: &mut TestAppContext) 
     assert!(log(&o).is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn chords_descend_backspace_goes_up_and_escape_goes_to_root_but_never_closes(
     cx: &mut TestAppContext,
 ) {
@@ -323,7 +323,7 @@ fn chords_descend_backspace_goes_up_and_escape_goes_to_root_but_never_closes(
     assert!(content_focused(cx, &o));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_leaf_closes_the_bar_and_runs_like_its_shortcut_and_spotlight(cx: &mut TestAppContext) {
     let o = open(cx, "Workspace");
     press(cx, &o, "ctrl-space");
@@ -355,7 +355,7 @@ fn a_leaf_closes_the_bar_and_runs_like_its_shortcut_and_spotlight(cx: &mut TestA
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clicking_and_typing_reach_the_same_entries(cx: &mut TestAppContext) {
     let o = open(cx, "Workspace");
     press(cx, &o, "ctrl-space");
@@ -376,7 +376,7 @@ fn clicking_and_typing_reach_the_same_entries(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|cx| o.ribbon.read(cx).depth()), 0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn page_categories_follow_context_and_disabled_entries_explain_and_refuse(cx: &mut TestAppContext) {
     let o = open(cx, "Workspace");
     press(cx, &o, "ctrl-space");
@@ -416,7 +416,7 @@ fn page_categories_follow_context_and_disabled_entries_explain_and_refuse(cx: &m
     assert!(log(&o).is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn prompts_collect_dynamic_targets_and_text_and_valid_selection_fills_itself(
     cx: &mut TestAppContext,
 ) {
@@ -494,7 +494,7 @@ fn prompts_collect_dynamic_targets_and_text_and_valid_selection_fills_itself(
     assert!(matches!(result, Err(crate::Error::InvalidArguments(_))));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn held_keys_repeat_navigation_but_never_execution(cx: &mut TestAppContext) {
     let o = open(cx, "Workspace");
     press(cx, &o, "ctrl-space");
@@ -524,7 +524,7 @@ fn held_keys_repeat_navigation_but_never_execution(cx: &mut TestAppContext) {
     assert!(log(&o).is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn every_window_has_its_own_ribbon(cx: &mut TestAppContext) {
     let first = open(cx, "Workspace");
     let second = open(cx, "Workspace");
@@ -587,7 +587,7 @@ impl Interceptor for Sources {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn action_entries_drive_controls_through_the_bus_as_ribbon(cx: &mut TestAppContext) {
     let o = open(cx, "Workspace");
     let sources = Rc::new(Sources(RefCell::new(Vec::new())));
@@ -619,14 +619,14 @@ fn action_entries_drive_controls_through_the_bus_as_ribbon(cx: &mut TestAppConte
     assert_eq!(*sources.0.borrow(), [protocol::Source::Ribbon]);
 }
 
-fn content_bounds(cx: &mut TestAppContext, o: &Opened) -> Bounds<gpui_kit::Pixels> {
+fn content_bounds(cx: &mut TestAppContext, o: &Opened) -> Bounds<guiraffe_gpui::Pixels> {
     cx.update_window(o.window.into(), |_, window, cx| window.render_frame(cx))
         .expect("frame");
     cx.run_until_parked();
     o.content.get().expect("content painted")
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn overlay_opening_and_closing_never_moves_the_content(cx: &mut TestAppContext) {
     let o = open(cx, "Workspace");
     let closed = content_bounds(cx, &o);
@@ -673,7 +673,7 @@ fn overlay_opening_and_closing_never_moves_the_content(cx: &mut TestAppContext) 
 
 /// Passage #393 / GUIraffe #148: the leader's key-up after closing goes to the host, never to
 /// the bar, and every press must still toggle, however quickly.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_leader_toggles_on_every_press(cx: &mut TestAppContext) {
     let o = open(cx, "Workspace");
     let mut states = Vec::new();
@@ -689,8 +689,8 @@ fn entry_state(
     cx: &mut TestAppContext,
     o: &Opened,
     element: &str,
-) -> (Option<gpui_kit::Toggled>, Option<gpui_kit::Role>) {
-    let element = gpui_kit::SharedString::from(element.to_owned());
+) -> (Option<guiraffe_gpui::Toggled>, Option<guiraffe_gpui::Role>) {
+    let element = guiraffe_gpui::SharedString::from(element.to_owned());
     cx.update_window(o.window.into(), move |_, window, cx| {
         window.render_frame(cx);
         let found = window.find(element);
@@ -699,7 +699,7 @@ fn entry_state(
     .expect("find")
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn toggle_commands_show_their_state_and_follow_it_while_open(cx: &mut TestAppContext) {
     use guiraffe_core::CheckState;
     let o = open(cx, "Workspace");
@@ -713,15 +713,15 @@ fn toggle_commands_show_their_state_and_follow_it_while_open(cx: &mut TestAppCon
     assert_eq!(
         entry_state(cx, &o, "ribbon-entry-save"),
         (
-            Some(gpui_kit::Toggled::True),
-            Some(gpui_kit::Role::MenuItemCheckBox)
+            Some(guiraffe_gpui::Toggled::True),
+            Some(guiraffe_gpui::Role::MenuItemCheckBox)
         )
     );
     // A plain command keeps the plain menu item role.
     press(cx, &o, "t");
     assert_eq!(
         entry_state(cx, &o, "ribbon-entry-upper"),
-        (None, Some(gpui_kit::Role::MenuItem))
+        (None, Some(guiraffe_gpui::Role::MenuItem))
     );
     press(cx, &o, "escape");
     // The open ribbon follows the state; the app decides it, so a mixed state shows too.
@@ -732,7 +732,7 @@ fn toggle_commands_show_their_state_and_follow_it_while_open(cx: &mut TestAppCon
     });
     assert_eq!(
         entry_state(cx, &o, "ribbon-entry-save").0,
-        Some(gpui_kit::Toggled::Mixed)
+        Some(guiraffe_gpui::Toggled::Mixed)
     );
     cx.update(|cx| {
         o.commands
@@ -742,8 +742,8 @@ fn toggle_commands_show_their_state_and_follow_it_while_open(cx: &mut TestAppCon
     assert_eq!(
         entry_state(cx, &o, "ribbon-entry-save"),
         (
-            Some(gpui_kit::Toggled::False),
-            Some(gpui_kit::Role::MenuItemCheckBox)
+            Some(guiraffe_gpui::Toggled::False),
+            Some(guiraffe_gpui::Role::MenuItemCheckBox)
         )
     );
     // Activating a toggle runs its command, as any entry.

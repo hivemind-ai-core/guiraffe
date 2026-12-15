@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, ClipboardItem, ContentMask, Context, Entity, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement, Pixels,
     Point, Render, RenderOnce, Role, ScrollEvent, SharedString, StatefulInteractiveElement, Styled,
@@ -47,7 +47,7 @@ impl RenderOnce for Sheet {
 pub const CONTEXT: &str = "GrSheet";
 
 /// Bindable spreadsheet commands. Editing a cell switches to the Kit Input context.
-#[derive(Clone, PartialEq, gpui_kit::Action)]
+#[derive(Clone, PartialEq, guiraffe_gpui::Action)]
 #[action(namespace=guiraffe_sheet,no_json)]
 pub enum SheetCommand {
     Move {
@@ -72,7 +72,7 @@ pub enum SheetCommand {
 /// Install the Sheet keybindings once. Applications can replace them in the same context.
 pub(crate) fn bind_keys(cx: &mut App) {
     struct Bound;
-    impl gpui_kit::Global for Bound {}
+    impl guiraffe_gpui::Global for Bound {}
     if cx.has_global::<Bound>() {
         return;
     }
@@ -774,7 +774,7 @@ impl SheetState {
     }
 }
 
-impl gpui_kit::EventEmitter<SheetEvent> for SheetState {}
+impl guiraffe_gpui::EventEmitter<SheetEvent> for SheetState {}
 
 impl Focusable for SheetState {
     fn focus_handle(&self, _: &App) -> FocusHandle {
@@ -944,14 +944,14 @@ struct Label {
     preview: bool,
 }
 
-type ShapeKey = (SharedString, gpui_kit::Font, u32);
+type ShapeKey = (SharedString, guiraffe_gpui::Font, u32);
 
 struct PaintCache {
     bounds: Bounds<Pixels>,
     frozen_x: Option<Pixels>,
     frozen_y: Option<Pixels>,
     labels: Vec<Label>,
-    shape: lru::LruCache<ShapeKey, Arc<gpui_kit::LineLayout>>,
+    shape: lru::LruCache<ShapeKey, Arc<guiraffe_gpui::LineLayout>>,
     row_headers: lru::LruCache<usize, SharedString>,
     column_headers: lru::LruCache<usize, SharedString>,
     text: lru::LruCache<CellPos, (SharedString, Alignment)>,
@@ -1276,7 +1276,7 @@ impl PaintCache {
                 };
                 let origin =
                     rect.origin + point(px(6.) + shift, (rect.size.height - line_height) / 2.);
-                let decorations = [gpui_kit::DecorationRun {
+                let decorations = [guiraffe_gpui::DecorationRun {
                     len: run.len as u32,
                     color: run.color,
                     background_color: None,

@@ -25,7 +25,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Refineable, RenderOnce, SharedString, StyleRefinement, Styled, Window,
     component::{IconName, menu::PopupMenuItem},
@@ -403,7 +403,7 @@ impl RenderOnce for Strip {
         let overflowing = self.overflow && matches!(layout, StripLayout::Line(_));
         let key_state = state.clone();
         let focus: Rc<[Option<FocusHandle>]> = focus.into();
-        let on_key = move |ev: &gpui_kit::KeyDownEvent, window: &mut Window, cx: &mut App| {
+        let on_key = move |ev: &guiraffe_gpui::KeyDownEvent, window: &mut Window, cx: &mut App| {
             let m = &ev.keystroke.modifiers;
             if m.control || m.alt || m.shift || m.platform || m.function {
                 return;

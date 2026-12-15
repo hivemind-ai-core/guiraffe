@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, Context, Entity, FocusHandle, IntoElement, KeyBinding, MouseButton,
     ParentElement, Render, Role, SharedString, TestSupportExt, Window, actions,
     component::input::{Input, InputEvent, InputState},
@@ -266,9 +266,9 @@ impl Render for Showcase {
                         ActionIcon::new(
                             "theme",
                             if dark {
-                                gpui_kit::assets::IconName::Sun
+                                guiraffe_gpui::assets::IconName::Sun
                             } else {
-                                gpui_kit::assets::IconName::Moon
+                                guiraffe_gpui::assets::IconName::Moon
                             },
                         )
                         .variant(Variant::Default)

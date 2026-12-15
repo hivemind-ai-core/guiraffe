@@ -1,6 +1,6 @@
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
 
-use gpui_kit::{AppContext, TestAppContext, TestDispatcher, WindowOptions, test::TestWindowExt};
+use guiraffe_gpui::{AppContext, TestAppContext, TestDispatcher, WindowOptions, test::TestWindowExt};
 use guiraffe_flow::FlowState;
 use guiraffe_flow::core::{Edge, Graph, Node, Point, Viewport};
 
@@ -27,7 +27,7 @@ fn mounted_50k_graph_stays_within_peak_rss_budget() -> anyhow::Result<()> {
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_retained_memory"));
     let (window, view) = cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| FlowState::new(graph, cx).expect("fixture validates"))
         })
     })?;

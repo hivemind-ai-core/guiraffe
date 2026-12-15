@@ -65,7 +65,7 @@ any builder method with `.method(args)`. Text literals and expressions in braces
 Use commas or semicolons when a Rust expression could consume the next DSL token.
 
 ```rust
-use gpui_kit::{IntoElement, div, prelude::*};
+use guiraffe_gpui::{IntoElement, div, prelude::*};
 use guiraffe_ui::{component, ui};
 
 #[component]

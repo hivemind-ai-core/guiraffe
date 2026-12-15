@@ -3,7 +3,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
     StatefulInteractiveElement, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window,
     div, point, px, test::TestWindowExt,
@@ -55,7 +55,7 @@ impl Render for Host {
     }
 }
 
-fn open(cx: &mut TestAppContext) -> (gpui_kit::Entity<Host>, &mut VisualTestContext) {
+fn open(cx: &mut TestAppContext) -> (guiraffe_gpui::Entity<Host>, &mut VisualTestContext) {
     cx.update(guiraffe_dnd::init);
     let (host, vcx) = cx.add_window_view(|_, _| Host {
         status: GhostStatus::new(),
@@ -83,7 +83,7 @@ fn start_drag(vcx: &mut VisualTestContext, id: &'static str) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_ghost_re_renders_the_source_with_its_status_and_escape_cancels(cx: &mut TestAppContext) {
     let (host, vcx) = open(cx);
     start_drag(vcx, "source");
@@ -118,7 +118,7 @@ fn a_ghost_re_renders_the_source_with_its_status_and_escape_cancels(cx: &mut Tes
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_cancels_a_plain_gpui_drag(cx: &mut TestAppContext) {
     let (_, vcx) = open(cx);
     start_drag(vcx, "plain");

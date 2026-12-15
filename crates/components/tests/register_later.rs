@@ -2,7 +2,7 @@
 //! control registers in the window it first renders in and follows it to another, and
 //! until then the bus answers `NotMounted`.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext,
     VisualTestContext, Window, div,
 };
@@ -57,7 +57,7 @@ fn id(cx: &App) -> ControlId {
     ControlId::lookup(PATH, cx).expect("the path is interned when reserved")
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_control_built_without_a_window_registers_at_its_first_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let control = cx.update(|cx| {
@@ -100,7 +100,7 @@ fn a_control_built_without_a_window_registers_at_its_first_render(cx: &mut TestA
     assert!(vcx.update(|_, cx| control.read(cx).checked()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_deferred_control_follows_its_view_to_another_window(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let control = cx.update(|cx| {
@@ -125,7 +125,7 @@ fn a_deferred_control_follows_its_view_to_another_window(cx: &mut TestAppContext
     .expect("live window");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_mounted_deferred_control_redraws_as_a_window_built_one(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     // Once registered, a frame costs what it costs a control built with a window.
@@ -175,7 +175,7 @@ fn a_mounted_deferred_control_redraws_as_a_window_built_one(cx: &mut TestAppCont
 }
 
 #[cfg(debug_assertions)]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 #[should_panic(expected = "duplicate control")]
 fn a_path_reserved_twice_is_rejected_in_debug_builds(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
@@ -191,7 +191,7 @@ fn a_path_reserved_twice_is_rejected_in_debug_builds(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let views: Vec<(&str, AnyView)> = cx.update(|cx| {

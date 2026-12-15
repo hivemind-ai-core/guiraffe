@@ -3,7 +3,7 @@
 //! clip latch from a click in a cell, and never renders the hosts when meters update.
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, point, px, size,
 };
@@ -60,7 +60,7 @@ impl Render for Mixer {
 }
 
 /// `hosts` strips of `per` cells each.
-fn mixer(hosts: usize, per: usize, cx: &mut gpui_kit::App) -> (Mixer, Rc<Cell<usize>>) {
+fn mixer(hosts: usize, per: usize, cx: &mut guiraffe_gpui::App) -> (Mixer, Rc<Cell<usize>>) {
     let renders = Rc::new(Cell::new(0));
     let bank = MeterBank::new(hosts * per, options(), cx);
     let cells = MeterBank::cells(&bank, cx);
@@ -86,7 +86,7 @@ fn levels(i: usize) -> (Level, Level) {
     )
 }
 
-fn feed_all(bank: &Entity<MeterBank>, cx: &mut gpui_kit::App) {
+fn feed_all(bank: &Entity<MeterBank>, cx: &mut guiraffe_gpui::App) {
     for (i, feed) in MeterBank::level_cells(bank, cx).iter().enumerate() {
         let (l, r) = levels(i);
         feed.store(MeterLevels::stereo(l, r));
@@ -94,7 +94,7 @@ fn feed_all(bank: &Entity<MeterBank>, cx: &mut gpui_kit::App) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cells_follow_their_hosts_and_the_hosts_never_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
@@ -106,7 +106,7 @@ fn cells_follow_their_hosts_and_the_hosts_never_render(cx: &mut TestAppContext) 
     let (bank, strips, renders) = built.expect("mixer");
     vcx.run_until_parked();
     let bounds =
-        |vcx: &mut gpui_kit::VisualTestContext, i| vcx.update(|_, cx| bank.read(cx).cell_bounds(i));
+        |vcx: &mut guiraffe_gpui::VisualTestContext, i| vcx.update(|_, cx| bank.read(cx).cell_bounds(i));
     // Stereo: two 10 px lanes and a 2 px gap; strips 2 * 22 + 4 + 2 * 6 = 60 px wide.
     let first = bounds(vcx, 0).expect("cell 0 placed");
     assert_eq!(first.origin, point(px(18.), px(18.)));
@@ -160,7 +160,7 @@ fn cells_follow_their_hosts_and_the_hosts_never_render(cx: &mut TestAppContext) 
     assert!(bounds(vcx, 3).is_some(), "cell 3 is drawn again");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_click_in_a_cells_clip_area_resets_that_meter(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
@@ -219,7 +219,7 @@ impl Render for TwoBanks {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn two_banks_cells_with_one_index_share_a_parent(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
@@ -237,7 +237,7 @@ fn two_banks_cells_with_one_index_share_a_parent(cx: &mut TestAppContext) {
     });
     let banks = built.expect("banks");
     vcx.run_until_parked();
-    let at = |vcx: &mut gpui_kit::VisualTestContext, bank: &Entity<MeterBank>| {
+    let at = |vcx: &mut guiraffe_gpui::VisualTestContext, bank: &Entity<MeterBank>| {
         vcx.update(|_, cx| bank.read(cx).cell_bounds(0).map(|b| b.origin))
     };
     assert_eq!(at(vcx, &banks[0]), Some(point(px(0.), px(0.))));
@@ -389,7 +389,7 @@ fn scaled_options() -> MeterOptions {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_banks_scale_sits_beside_it_aligned_and_never_renders_when_fed(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;

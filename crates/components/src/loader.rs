@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, Entity, Hsla, InteractiveElement, IntoElement,
     ParentElement, PathBuilder, Pixels, Render, Role, SharedString, Styled, TestSupportExt, Window,
     canvas, div, point, prelude::*, px,
@@ -159,7 +159,7 @@ fn arc(
 /// ```
 /// use guiraffe_components::{Loader, LoaderType};
 ///
-/// # fn build(cx: &mut gpui_kit::App) {
+/// # fn build(cx: &mut guiraffe_gpui::App) {
 /// let dots = Loader::new(cx);
 /// dots.update(cx, |loader, cx| loader.set_kind(LoaderType::Dots, cx));
 /// # }

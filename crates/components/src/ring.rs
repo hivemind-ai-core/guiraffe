@@ -1,6 +1,6 @@
 //! RingProgress: a donut chart of value sections, drawn as stroked arcs.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, Hsla, IntoElement, ParentElement, PathBuilder, Pixels, RenderOnce, SharedString,
     Styled, Window, canvas, div, point, prelude::*, px,
 };

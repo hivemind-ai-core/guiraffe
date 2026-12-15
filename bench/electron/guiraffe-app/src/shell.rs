@@ -1,6 +1,6 @@
 //! App shell: router sidebar, header with the theme toggle, Ctrl/Cmd+K command palette.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, KeyBinding, ParentElement, Render,
     Styled, Window, actions, div, prelude::*, px,
 };
@@ -198,9 +198,9 @@ impl Render for Shell {
                         ActionIcon::new(
                             "theme",
                             if dark {
-                                gpui_kit::assets::IconName::Sun
+                                guiraffe_gpui::assets::IconName::Sun
                             } else {
-                                gpui_kit::assets::IconName::Moon
+                                guiraffe_gpui::assets::IconName::Moon
                             },
                         )
                         .variant(Variant::Default)

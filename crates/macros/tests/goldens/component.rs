@@ -30,26 +30,26 @@ where
         }
     }
 }
-impl ::gpui_kit::RenderOnce for UserCard
+impl ::guiraffe_gpui::RenderOnce for UserCard
 where
     bool: ::core::default::Default,
     Self: 'static,
 {
     fn render(
         self,
-        _: &mut ::gpui_kit::Window,
-        _: &mut ::gpui_kit::App,
-    ) -> impl ::gpui_kit::IntoElement {
+        _: &mut ::guiraffe_gpui::Window,
+        _: &mut ::guiraffe_gpui::App,
+    ) -> impl ::guiraffe_gpui::IntoElement {
         Self::__guiraffe_render(self.name, self.compact)
     }
 }
-impl ::gpui_kit::IntoElement for UserCard
+impl ::guiraffe_gpui::IntoElement for UserCard
 where
     bool: ::core::default::Default,
     Self: 'static,
 {
-    type Element = ::gpui_kit::ViewElement<Self>;
+    type Element = ::guiraffe_gpui::ViewElement<Self>;
     fn into_element(self) -> Self::Element {
-        ::gpui_kit::ViewElement::new(self)
+        ::guiraffe_gpui::ViewElement::new(self)
     }
 }

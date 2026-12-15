@@ -1,0 +1,67 @@
+[package]
+edition = "2024"
+name = "guiraffe-gpui-macros"
+version = "0.1.0"
+authors = ["Longbridge"]
+build = false
+include = [
+    "/src/**",
+    "/resources/**",
+    "/build.rs",
+    "/Cargo.toml",
+    "/README.md",
+    "/LICENSE",
+    "/NOTICE",
+]
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = "gpui_macros: GPUI with gpui-fast rendering and layout optimizations. GUIraffe fork of gpui-fast-macros 0.1.15 with the gpui-pre-macros facade path rewrite."
+homepage = "https://github.com/hivemind-ai-core/guiraffe"
+documentation = "https://docs.rs/guiraffe-gpui-macros"
+readme = "README.md"
+license = "Apache-2.0"
+repository = "https://github.com/hivemind-ai-core/guiraffe"
+
+[features]
+inspector = []
+
+[lib]
+name = "gpui_macros"
+path = "src/gpui_macros.rs"
+test = false
+doctest = true
+proc-macro = true
+
+[dependencies.heck]
+version = "0.5"
+
+[dependencies.proc-macro2]
+version = "1.0.93"
+
+[dependencies.quote]
+version = "1.0.9"
+
+[dependencies.syn]
+version = "2.0"
+features = [
+    "proc-macro",
+    "full",
+    "extra-traits",
+    "visit-mut",
+]
+default-features = true
+
+[dependencies.proc-macro-crate]
+version = "3"
+[dev-dependencies.gpui]
+version = "0.1.0"
+package = "guiraffe-gpui-core"
+path = "../gpui-core"
+features = ["inspector"]
+
+[lints.rust.unexpected_cfgs]
+level = "allow"
+priority = 0

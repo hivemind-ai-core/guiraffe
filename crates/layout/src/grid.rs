@@ -1,9 +1,9 @@
 //! A twelve-column grid and the columns that fill it.
 
 use crate::gpui::IntoElement;
-use gpui_kit::base::ElementExt as _;
+use guiraffe_gpui::base::ElementExt as _;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ElementId, ParentElement as _, RenderOnce, StyleRefinement, Styled as _,
     Window, div, px,
 };
@@ -226,14 +226,14 @@ impl Grid {
     }
 }
 
-impl gpui_kit::Styled for Grid {
+impl guiraffe_gpui::Styled for Grid {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
 impl RenderOnce for Grid {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl gpui_kit::IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl guiraffe_gpui::IntoElement {
         // The grid keeps the measurement of its own container in a state of
         // its own, so it can answer to the box it is laid out in.
         let own =
@@ -308,7 +308,7 @@ impl RenderOnce for Grid {
             });
         }
 
-        gpui_kit::base::StyledExt::refine_style(grid, &self.style)
+        guiraffe_gpui::base::StyledExt::refine_style(grid, &self.style)
     }
 }
 
@@ -376,7 +376,7 @@ impl Col {
     }
 
     /// Adds a child.
-    pub fn child(mut self, child: impl gpui_kit::IntoElement) -> Self {
+    pub fn child(mut self, child: impl guiraffe_gpui::IntoElement) -> Self {
         self.children.push(child.into_any_element());
         self
     }
@@ -384,7 +384,7 @@ impl Col {
     /// Adds several children.
     pub fn children(
         mut self,
-        children: impl IntoIterator<Item = impl gpui_kit::IntoElement>,
+        children: impl IntoIterator<Item = impl guiraffe_gpui::IntoElement>,
     ) -> Self {
         self.children
             .extend(children.into_iter().map(|child| child.into_any_element()));
@@ -412,7 +412,7 @@ impl From<Responsive<u16>> for Responsive<Span> {
     }
 }
 
-impl gpui_kit::Styled for Col {
+impl guiraffe_gpui::Styled for Col {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
@@ -442,7 +442,7 @@ impl Col {
         placement: GridPlacement,
         _: &mut Window,
         _: &mut App,
-    ) -> impl gpui_kit::IntoElement {
+    ) -> impl guiraffe_gpui::IntoElement {
         // Every row of the grid is a grid of its own, so a column always
         // sits in the first row of the one it belongs to.
         let mut element = div()
@@ -450,7 +450,7 @@ impl Col {
             .col_end(to_i16(placement.end))
             .row_start(1)
             .row_end(2);
-        element = gpui_kit::base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::base::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }
@@ -461,16 +461,16 @@ impl Col {
 impl Col {
     /// The column as a growing cell of a flex row: it starts at `basis` of
     /// the row and leaves `offset` of the row empty before it.
-    fn render_growing(self, basis: f32, offset: f32) -> impl gpui_kit::IntoElement {
+    fn render_growing(self, basis: f32, offset: f32) -> impl guiraffe_gpui::IntoElement {
         let mut element = div()
-            .flex_basis(gpui_kit::relative(basis))
+            .flex_basis(guiraffe_gpui::relative(basis))
             .flex_grow_1()
             .flex_shrink_1()
             .min_w_0();
         if offset > 0. {
-            element = element.ml(gpui_kit::relative(offset));
+            element = element.ml(guiraffe_gpui::relative(offset));
         }
-        element = gpui_kit::base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::base::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }
@@ -479,7 +479,7 @@ impl Col {
 }
 
 impl RenderOnce for Col {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl gpui_kit::IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl guiraffe_gpui::IntoElement {
         let width = ContainerWidth::Viewport.resolve(window, cx).as_f32();
         let placement = GridPlacement {
             row: 1,

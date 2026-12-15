@@ -1,4 +1,4 @@
-use gpui_kit::{Context, IntoElement, Render, TestAppContext, VisualTestContext, Window};
+use guiraffe_gpui::{Context, IntoElement, Render, TestAppContext, VisualTestContext, Window};
 use guiraffe_code::{
     Anchor, Annotation, AnnotationKind, CodeDocument, CodeHandle, CodeOptions, CodeViewer, Fold,
     Position, SourceRange, SymbolInfo, Trace,
@@ -44,7 +44,7 @@ fn mount(
         vcx,
     )
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hover_and_trace_changes_do_not_rerender_text(cx: &mut TestAppContext) {
     let (code, root, vcx) = mount(cx, Arc::from("fn main() {\n    value();\n}\n"));
     let range = SourceRange::new(Position::new(1, 4), Position::new(1, 9));
@@ -97,7 +97,7 @@ fn hover_and_trace_changes_do_not_rerender_text(cx: &mut TestAppContext) {
         "same hover is a no-op"
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn real_keyboard_selection_copy_and_folding(cx: &mut TestAppContext) {
     let (code, _, vcx) = mount(cx, Arc::from("fn main() {\n    call();\n}\n"));
     vcx.update(|window, cx| code.focus(window, cx));
@@ -126,9 +126,9 @@ fn real_keyboard_selection_copy_and_folding(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert_eq!(code.stats().last_visible_rows, before.last_visible_rows);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn viewport_jump_work_does_not_grow_with_source_size(cx: &mut TestAppContext) {
-    use gpui_kit::test::TestWindowExt;
+    use guiraffe_gpui::test::TestWindowExt;
 
     let mut measure = |line_count: usize| {
         let (code, _, vcx) = mount(cx, Arc::from("x\n".repeat(line_count - 1) + "x"));
@@ -153,7 +153,7 @@ fn viewport_jump_work_does_not_grow_with_source_size(cx: &mut TestAppContext) {
     assert!(larger.2 < 100);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn ten_million_line_document_shapes_only_a_viewport_and_reuses_cache(cx: &mut TestAppContext) {
     use std::fmt::Write;
     let mut source = String::with_capacity(20_000_000);
@@ -214,7 +214,7 @@ fn ten_million_line_document_shapes_only_a_viewport_and_reuses_cache(cx: &mut Te
     );
     assert!(code.stats().cache_hits > after.cache_hits);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn annotation_updates_preserve_source_and_plain_hover_does_not_shape(cx: &mut TestAppContext) {
     let (code, _, vcx) = mount(cx, Arc::from("let result = 42;\n"));
     let doc = code.document();
@@ -236,7 +236,7 @@ fn annotation_updates_preserve_source_and_plain_hover_does_not_shape(cx: &mut Te
     assert_eq!(before.text_renders, code.stats().text_renders);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn latest_source_wins_and_queued_analysis_is_coalesced(cx: &mut TestAppContext) {
     let (code, _, vcx) = mount(cx, Arc::from("initial"));
     assert!(!code.is_analyzing());
@@ -271,7 +271,7 @@ fn latest_source_wins_and_queued_analysis_is_coalesced(cx: &mut TestAppContext) 
     assert_eq!(code.document().source().as_ref(), "authoritative");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn mouse_hover_drag_and_minimap_click_use_source_coordinates(cx: &mut TestAppContext) {
     let (code, _, vcx) = mount(cx, Arc::from("let value = 42;\n".repeat(1000)));
     let start = code
@@ -282,18 +282,18 @@ fn mouse_hover_drag_and_minimap_click_use_source_coordinates(cx: &mut TestAppCon
         .unwrap_or_else(|| panic!("source anchor"));
     vcx.simulate_mouse_down(
         start,
-        gpui_kit::MouseButton::Left,
-        gpui_kit::Modifiers::default(),
+        guiraffe_gpui::MouseButton::Left,
+        guiraffe_gpui::Modifiers::default(),
     );
     vcx.simulate_mouse_move(
         end,
-        gpui_kit::MouseButton::Left,
-        gpui_kit::Modifiers::default(),
+        guiraffe_gpui::MouseButton::Left,
+        guiraffe_gpui::Modifiers::default(),
     );
     vcx.simulate_mouse_up(
         end,
-        gpui_kit::MouseButton::Left,
-        gpui_kit::Modifiers::default(),
+        guiraffe_gpui::MouseButton::Left,
+        guiraffe_gpui::Modifiers::default(),
     );
     vcx.run_until_parked();
     assert_eq!(
@@ -302,19 +302,19 @@ fn mouse_hover_drag_and_minimap_click_use_source_coordinates(cx: &mut TestAppCon
     );
     let bounds = code.bounds();
     vcx.simulate_click(
-        gpui_kit::point(
-            bounds.right() - gpui_kit::px(5.),
-            bounds.bottom() - gpui_kit::px(5.),
+        guiraffe_gpui::point(
+            bounds.right() - guiraffe_gpui::px(5.),
+            bounds.bottom() - guiraffe_gpui::px(5.),
         ),
-        gpui_kit::Modifiers::default(),
+        guiraffe_gpui::Modifiers::default(),
     );
     vcx.run_until_parked();
     assert!(code.viewport().y > 1000.);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cross_view_traces_follow_scroll_and_keep_both_text_layers_retained(cx: &mut TestAppContext) {
-    use gpui_kit::{ParentElement, Styled, div};
+    use guiraffe_gpui::{ParentElement, Styled, div};
     use guiraffe_code::{TraceHandle, Viewport};
     struct Pair {
         left: CodeHandle,
@@ -397,11 +397,11 @@ fn cross_view_traces_follow_scroll_and_keep_both_text_layers_retained(cx: &mut T
     let end = left
         .anchor_in_window(Position::new(5, 4))
         .unwrap_or_else(|| panic!("visible anchor after scroll"));
-    assert_eq!(start.y - end.y, gpui_kit::px(10.));
+    assert_eq!(start.y - end.y, guiraffe_gpui::px(10.));
     assert!(traces.render_count() > before);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn stale_prepared_analysis_is_rejected_without_writes(cx: &mut TestAppContext) {
     let (code, _, vcx) = mount(cx, Arc::from("old source\n"));
     let old = code.document();
@@ -434,7 +434,7 @@ fn stale_prepared_analysis_is_rejected_without_writes(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert_eq!(code.stats(), before);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn construction_preserves_theme_and_inline_hints_keep_selection_in_source(cx: &mut TestAppContext) {
     cx.update(|cx| {
         guiraffe_code::init(cx);
@@ -463,7 +463,7 @@ fn construction_preserves_theme_and_inline_hints_keep_selection_in_source(cx: &m
     let start = code
         .anchor_in_window(Position::new(0, 10))
         .unwrap_or_else(|| panic!("source after hint"));
-    vcx.simulate_click(start, gpui_kit::Modifiers::default());
+    vcx.simulate_click(start, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
     assert_eq!(
         code.selection(),
@@ -471,7 +471,7 @@ fn construction_preserves_theme_and_inline_hints_keep_selection_in_source(cx: &m
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_new_request_drops_an_inflight_completion(cx: &mut TestAppContext) {
     let (code, _, vcx) = mount(cx, Arc::from("initial"));
     vcx.update(|_, cx| code.set_source("stale".into(), "rust".into(), cx));
@@ -494,7 +494,7 @@ fn a_new_request_drops_an_inflight_completion(cx: &mut TestAppContext) {
     assert_eq!(code.stats().analyses_started, 2);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn real_symbol_hover_and_definition_callback_allow_reentry(cx: &mut TestAppContext) {
     let (code, _, vcx) = mount(cx, Arc::from("let value = 42;\n"));
     let range = SourceRange::new(Position::new(0, 4), Position::new(0, 9));
@@ -523,12 +523,12 @@ fn real_symbol_hover_and_definition_callback_allow_reentry(cx: &mut TestAppConte
         .anchor_in_window(Position::new(0, 5))
         .unwrap_or_else(|| panic!("visible symbol"));
     let before = code.stats();
-    vcx.simulate_mouse_move(anchor, None, gpui_kit::Modifiers::default());
+    vcx.simulate_mouse_move(anchor, None, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
     assert!(code.stats().overlay_renders > before.overlay_renders);
     vcx.simulate_click(
         anchor,
-        gpui_kit::Modifiers {
+        guiraffe_gpui::Modifiers {
             control: true,
             ..Default::default()
         },
@@ -537,7 +537,7 @@ fn real_symbol_hover_and_definition_callback_allow_reentry(cx: &mut TestAppConte
     assert!(activated.get());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn trace_anchors_outside_the_horizontal_viewport_are_hidden(cx: &mut TestAppContext) {
     let (code, _, vcx) = mount(cx, Arc::from("let value = 42;".repeat(200)));
     assert!(code.anchor_in_window(Position::new(0, 4)).is_some());
@@ -546,7 +546,7 @@ fn trace_anchors_outside_the_horizontal_viewport_are_hidden(cx: &mut TestAppCont
     assert!(code.anchor_in_window(Position::new(0, 4)).is_none());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn releasing_outside_stops_mouse_selection(cx: &mut TestAppContext) {
     let (code, _, vcx) = mount(cx, Arc::from("let value = 42;\n"));
     let start = code
@@ -555,16 +555,16 @@ fn releasing_outside_stops_mouse_selection(cx: &mut TestAppContext) {
     let end = code
         .anchor_in_window(Position::new(0, 9))
         .unwrap_or_else(|| panic!("visible end"));
-    let modifiers = gpui_kit::Modifiers::default();
-    vcx.simulate_mouse_down(start, gpui_kit::MouseButton::Left, modifiers);
-    vcx.simulate_mouse_move(end, gpui_kit::MouseButton::Left, modifiers);
+    let modifiers = guiraffe_gpui::Modifiers::default();
+    vcx.simulate_mouse_down(start, guiraffe_gpui::MouseButton::Left, modifiers);
+    vcx.simulate_mouse_move(end, guiraffe_gpui::MouseButton::Left, modifiers);
     let bounds = code.bounds();
     vcx.simulate_mouse_up(
-        gpui_kit::point(
-            bounds.right() + gpui_kit::px(20.),
-            bounds.bottom() + gpui_kit::px(20.),
+        guiraffe_gpui::point(
+            bounds.right() + guiraffe_gpui::px(20.),
+            bounds.bottom() + guiraffe_gpui::px(20.),
         ),
-        gpui_kit::MouseButton::Left,
+        guiraffe_gpui::MouseButton::Left,
         modifiers,
     );
     let selected = code.selection();
@@ -577,7 +577,7 @@ fn releasing_outside_stops_mouse_selection(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn copy_without_a_nonempty_selection_keeps_clipboard(cx: &mut TestAppContext) {
     let (code, _, vcx) = mount(cx, Arc::from("source text"));
     vcx.update(|_, cx| code.scroll_to(guiraffe_code::Viewport { x: 1e12, y: 0. }, cx));
@@ -587,7 +587,7 @@ fn copy_without_a_nonempty_selection_keeps_clipboard(cx: &mut TestAppContext) {
         "a short line cannot scroll past its content"
     );
     vcx.update(|window, cx| {
-        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("keep me".into()));
+        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string("keep me".into()));
         code.focus(window, cx);
     });
     vcx.simulate_keystrokes("ctrl-c");
@@ -609,7 +609,7 @@ fn copy_without_a_nonempty_selection_keeps_clipboard(cx: &mut TestAppContext) {
         )
     });
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn horizontal_scroll_is_bounded_and_long_line_shaping_is_capped(cx: &mut TestAppContext) {
     let source: Arc<str> = "א界🙂".repeat(112_000).into();
     let (code, _, vcx) = mount(cx, source.clone());
@@ -629,7 +629,7 @@ fn horizontal_scroll_is_bounded_and_long_line_shaping_is_capped(cx: &mut TestApp
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scroll_burst_and_theme_change_preserve_selection_and_keyboard_focus(cx: &mut TestAppContext) {
     let line = "א界🙂";
     let source: Arc<str> = format!("{line}\n").repeat(128).into();
@@ -657,9 +657,9 @@ fn scroll_burst_and_theme_change_preserve_selection_and_keyboard_focus(cx: &mut 
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dragging_on_the_minimap_scrolls_continuously_and_does_not_select(cx: &mut TestAppContext) {
-    use gpui_kit::{Modifiers, MouseButton, point, px};
+    use guiraffe_gpui::{Modifiers, MouseButton, point, px};
     let (code, _, vcx) = mount(cx, Arc::from("let value = 42;\n".repeat(1000)));
     let b = code.bounds();
     let x = b.right() - px(5.);

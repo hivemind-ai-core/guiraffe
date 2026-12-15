@@ -1,7 +1,7 @@
 //! A MeterBank resized in place (#241): `set_cells` adds and removes meters by key, the
 //! survivors keep their peak hold, clip latch and feeds, and only the bank is drawn again:
 //! the view holding it renders 0 times and no other view is built.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, px,
 };
@@ -47,7 +47,7 @@ fn options() -> MeterOptions {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn resizing_a_bank_in_place_keeps_the_survivors_state_and_draws_the_bank_alone(
     cx: &mut TestAppContext,
 ) {
@@ -80,7 +80,7 @@ fn resizing_a_bank_in_place_keeps_the_survivors_state_and_draws_the_bank_alone(
     });
     vcx.run_until_parked();
     let survivors = [1005, 1010, 1031];
-    let state = |vcx: &mut gpui_kit::VisualTestContext| {
+    let state = |vcx: &mut guiraffe_gpui::VisualTestContext| {
         vcx.update(|_, cx| {
             let bank = bank.read(cx);
             survivors.map(|k| (bank.clipped(k), bank.channel_states(k)))

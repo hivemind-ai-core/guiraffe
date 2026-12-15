@@ -20,7 +20,7 @@ pub type Flow = FlowState;
 #[cfg(test)]
 mod tests;
 use core::{ConnectionValidator, FlowError, Graph, Node, Point as WorldPoint, Viewport, Visible};
-use gpui_kit::{prelude::*, *};
+use guiraffe_gpui::{prelude::*, *};
 use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, protocol::Source};
 pub use guiraffe_flow_core as core;
@@ -1654,7 +1654,7 @@ impl Render for FlowViewport {
                 let corner = point(at.x - origin.x - side / 2., at.y - origin.y - side / 2.);
                 Some(guiraffe_components::readout_zone(
                     "flow-edge-tip",
-                    Bounds::new(corner, gpui_kit::size(side, side)),
+                    Bounds::new(corner, guiraffe_gpui::size(side, side)),
                     readout,
                 ))
             });
@@ -1663,7 +1663,7 @@ impl Render for FlowViewport {
             .test_support()
             // The canvas is an editor surface (keys act on the selection), so it does take
             // focus on click, like a text input (API conventions §12.3).
-            .role(gpui_kit::Role::Canvas)
+            .role(guiraffe_gpui::Role::Canvas)
             .aria_label("Flow diagram")
             .track_focus(&self.focus)
             .relative()
@@ -1823,7 +1823,7 @@ impl Render for FlowViewport {
                     .top(px(p.y - 34.))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
-                        gpui_kit::component::button::Button::new("flow-delete")
+                        guiraffe_gpui::component::button::Button::new("flow-delete")
                             .label("Delete selected")
                             .tab_stop(guiraffe_core::tab_stop(None))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -1856,7 +1856,7 @@ impl Render for FlowViewport {
 }
 impl FlowViewport {
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        use gpui_kit::component::button::Button;
+        use guiraffe_gpui::component::button::Button;
         div()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .absolute()

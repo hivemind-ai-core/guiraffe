@@ -1,8 +1,8 @@
 use crate::common;
 use gpui_component::{avatar::Avatar, button::Button, kbd::Kbd, label::Label, text::TextView};
-use gpui_kit::base::test_support::texts;
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext, Context, Keystroke, TestAppContext, Window, div, prelude::*, px, size};
+use guiraffe_gpui::base::test_support::texts;
+use guiraffe_gpui::test::TestWindowExt;
+use guiraffe_gpui::{AppContext, Context, Keystroke, TestAppContext, Window, div, prelude::*, px, size};
 
 struct Painted;
 impl Render for Painted {
@@ -23,7 +23,7 @@ impl Render for Painted {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn painted_text_and_alternative_text_are_observed(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(500.))), |_, cx| {
@@ -54,7 +54,7 @@ fn painted_text_and_alternative_text_are_observed(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn each_frame_replaces_the_text_of_the_last(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(500.))), |_, cx| {
@@ -65,7 +65,6 @@ fn each_frame_replaces_the_text_of_the_last(cx: &mut TestAppContext) {
         // GPUI Fast draws an unchanged Root again from its last frame without
         // rendering it, so it would not start the frame. Like a cached view,
         // a retained one records no text.
-        #[cfg(feature = "gpui-fast")]
         window.set_view_retention(false);
         window.draw(cx).clear(cx);
         let first = texts(window).len();

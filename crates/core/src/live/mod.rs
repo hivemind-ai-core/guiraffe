@@ -22,7 +22,7 @@ pub use pulse::PulseFrame;
 pub use value::{LiveValue, MAX_WORDS};
 
 use dirty::{Mark, PAGE, Page};
-use gpui_kit::{AnyWindowHandle, App, EntityId, FrameDemand, Global, Subscription, Task, Window};
+use guiraffe_gpui::{AnyWindowHandle, App, EntityId, FrameDemand, Global, Subscription, Task, Window};
 use pulse::{PulseClock, PulseShared};
 use smallvec::SmallVec;
 use std::any::Any;

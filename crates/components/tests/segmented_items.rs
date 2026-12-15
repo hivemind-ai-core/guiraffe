@@ -3,7 +3,7 @@
 //! overflow mode.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, ElementId, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, assets::IconName, div, px, size,
     test::TestWindowExt,
@@ -144,7 +144,7 @@ fn picks(m: &Mounted<'_>) -> Vec<(usize, Source)> {
         .collect()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn icon_segments_are_named_by_their_label_and_measured(cx: &mut TestAppContext) {
     let m = mount(cx, tools(), SegmentedOverflow::Clip, 880.);
     let control = m.control.clone();
@@ -175,7 +175,7 @@ fn icon_segments_are_named_by_their_label_and_measured(cx: &mut TestAppContext) 
     assert!((f32::from(erase.size.height) - h).abs() <= 0.5);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_segment_tooltip_shows_on_hover(cx: &mut TestAppContext) {
     let m = mount(cx, tools(), SegmentedOverflow::Clip, 880.);
     m.vcx.update(|w, cx| w.hover(segment(0), cx));
@@ -194,7 +194,7 @@ fn a_segment_tooltip_shows_on_hover(cx: &mut TestAppContext) {
     assert!(m.vcx.debug_bounds("segment-tooltip").is_none());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn disabled_segments_refuse_pointer_bus_and_keyboard(cx: &mut TestAppContext) {
     let mut m = mount(cx, tools(), SegmentedOverflow::Clip, 880.);
     let control = m.control.clone();
@@ -265,7 +265,7 @@ fn disabled_segments_refuse_pointer_bus_and_keyboard(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn no_selection_hides_the_indicator_and_the_keyboard_starts_at_an_end(cx: &mut TestAppContext) {
     let mut m = mount(cx, tools(), SegmentedOverflow::Clip, 880.);
     let control = m.control.clone();
@@ -332,7 +332,7 @@ fn no_selection_hides_the_indicator_and_the_keyboard_starts_at_an_end(cx: &mut T
     assert_eq!(snap.label.as_deref(), Some("Draw"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn overflow_modes_keep_working_with_icons_disabled_and_no_selection(cx: &mut TestAppContext) {
     let many: Vec<SegmentedItem> = (0..10)
         .map(|i| {
@@ -386,7 +386,7 @@ fn overflow_modes_keep_working_with_icons_disabled_and_no_selection(cx: &mut Tes
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_menu_lists_hidden_disabled_segments_as_disabled(cx: &mut TestAppContext) {
     let many: Vec<SegmentedItem> = (0..10)
         .map(|i| SegmentedItem::new(format!("Tool {i}")).disabled(i > 0))

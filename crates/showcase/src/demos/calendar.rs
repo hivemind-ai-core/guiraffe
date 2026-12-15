@@ -1,7 +1,7 @@
 use std::{rc::Rc, sync::Arc};
 
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc, Weekday};
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement,
     SharedString, Styled, Window, div, prelude::FluentBuilder, px,
 };

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Window, assets::IconName, div, prelude::*, px,
 };
@@ -31,7 +31,7 @@ pub fn build(page: Page, window: &mut Window, cx: &mut App) -> AnyView {
     }
 }
 
-fn page(title: &'static str, blurb: &'static str) -> gpui_kit::Div {
+fn page(title: &'static str, blurb: &'static str) -> guiraffe_gpui::Div {
     div()
         .p(px(Size::Xl.spacing()))
         .flex()
@@ -41,14 +41,14 @@ fn page(title: &'static str, blurb: &'static str) -> gpui_kit::Div {
         .child(Text::new(blurb).dimmed(true))
 }
 
-use gpui_kit::component::Disableable as _;
+use guiraffe_gpui::component::Disableable as _;
 
 fn button(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
-) -> gpui_kit::component::button::Button {
-    use gpui_kit::component::button::Button;
-    Button::new(gpui_kit::ElementId::Name(id.into())).label(label)
+) -> guiraffe_gpui::component::button::Button {
+    use guiraffe_gpui::component::button::Button;
+    Button::new(guiraffe_gpui::ElementId::Name(id.into())).label(label)
 }
 
 // ---------------------------------------------------------------- Overview

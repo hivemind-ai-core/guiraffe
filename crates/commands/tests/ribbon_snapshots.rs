@@ -1,5 +1,5 @@
 //! Golden screenshots of the open command ribbon in both schemes.
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,
     Styled, Window, div, px, size,
 };
@@ -122,11 +122,11 @@ fn capture(scheme: Scheme, placement: RibbonPlacement, keys: &[&str], name: &str
     let config = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
         .update_from_env();
     {
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
-            Arc::new(gpui_kit::assets::Assets),
-            gpui_kit::platform::current_headless_renderer,
+            Arc::new(guiraffe_gpui::assets::Assets),
+            guiraffe_gpui::platform::current_headless_renderer,
         );
         cx.update(|cx| {
             guiraffe_commands::init(cx);

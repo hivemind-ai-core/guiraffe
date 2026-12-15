@@ -12,7 +12,7 @@
 //! policy. Keyboard-first components (text fields, the command ribbon, keyboard-navigable
 //! views) do not consult the app pointer setting: they always take focus on press.
 
-use gpui_kit::{App, Global};
+use guiraffe_gpui::{App, Global};
 
 /// One focus setting of a component or the app.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]

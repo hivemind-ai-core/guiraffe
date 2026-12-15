@@ -4,9 +4,9 @@ use crate::search::{SearchScan, match_range, valid_highlight_ranges};
 use crate::{
     Children, Navigation, NodeId, Property, PropertyOptions, TreeModel, TreeSource, Value,
 };
-use gpui_kit::base::Selectable;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use guiraffe_gpui::base::Selectable;
+use guiraffe_gpui::prelude::FluentBuilder as _;
+use guiraffe_gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role,
     ScrollEvent, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, Window,
@@ -149,7 +149,7 @@ pub enum TreeEvent {
     /// was. TreeList only.
     ContextMenu {
         node: NodeId,
-        position: gpui_kit::Point<gpui_kit::Pixels>,
+        position: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
         source: Source,
     },
 }
@@ -215,7 +215,7 @@ struct Edit {
     /// Laid-out height of the open value cell (estimated for multi-line editors until the first
     /// frame measures it). The row grows to fit it.
     height: Option<f64>,
-    _subscriptions: Vec<gpui_kit::Subscription>,
+    _subscriptions: Vec<guiraffe_gpui::Subscription>,
 }
 
 enum EditorInput {
@@ -225,7 +225,7 @@ enum EditorInput {
 }
 
 impl EditorInput {
-    fn value(&self, cx: &gpui_kit::App) -> SharedString {
+    fn value(&self, cx: &guiraffe_gpui::App) -> SharedString {
         match self {
             Self::Single(input) => input.read(cx).value(),
             Self::Multiline(input) => input.read(cx).value(),
@@ -238,7 +238,7 @@ impl EditorInput {
         }
     }
 
-    fn focus_adjacent(&self, reverse: bool, window: &mut Window, cx: &mut gpui_kit::App) -> bool {
+    fn focus_adjacent(&self, reverse: bool, window: &mut Window, cx: &mut guiraffe_gpui::App) -> bool {
         let Self::Components(inputs) = self else {
             return false;
         };
@@ -277,14 +277,14 @@ pub struct TreeView<const PROPERTIES: bool> {
     geometry: RowGeometry,
     split: Option<Split>,
     split_origin: f32,
-    search: Option<(Entity<InputState>, gpui_kit::Subscription)>,
+    search: Option<(Entity<InputState>, guiraffe_gpui::Subscription)>,
     filter: Option<Filter>,
     show_advanced: bool,
-    expand_task: Option<gpui_kit::Task<()>>,
-    colour_picker: Option<(NodeId, Entity<ColorPickerState>, gpui_kit::Subscription)>,
-    slider: Option<(NodeId, Entity<SliderState>, gpui_kit::Subscription)>,
+    expand_task: Option<guiraffe_gpui::Task<()>>,
+    colour_picker: Option<(NodeId, Entity<ColorPickerState>, guiraffe_gpui::Subscription)>,
+    slider: Option<(NodeId, Entity<SliderState>, guiraffe_gpui::Subscription)>,
     scrub: Option<Scrub>,
-    drag: Option<(NodeId, gpui_kit::Point<gpui_kit::Pixels>)>,
+    drag: Option<(NodeId, guiraffe_gpui::Point<guiraffe_gpui::Pixels>)>,
     edit: Option<Edit>,
     error: Option<(NodeId, String)>,
     focus_row: bool,
@@ -294,17 +294,17 @@ pub struct TreeView<const PROPERTIES: bool> {
     collapse_motion: CollapseMotion,
     /// Typed drag of rows out to other views; see [`Self::set_row_drag`].
     row_drag: Option<browser::RowDrag>,
-    row_width: Rc<Cell<gpui_kit::Pixels>>,
+    row_width: Rc<Cell<guiraffe_gpui::Pixels>>,
     highlight_query: Option<String>,
     /// The host's row filter; see [`Self::set_filter`].
     external_filter: Option<RowFilter>,
     /// The rows' window origin as of the last paint.
-    origin: Rc<Cell<gpui_kit::Point<gpui_kit::Pixels>>>,
+    origin: Rc<Cell<guiraffe_gpui::Point<guiraffe_gpui::Pixels>>>,
     /// The row under the pointer, as last reported by [`TreeEvent::RowHovered`].
     hovered: Option<NodeId>,
     /// The pointer's window y while it is over the tree, so rows that move under a still
     /// pointer (scrolling, expanding, filtering, new data) are re-hit-tested after layout.
-    pointer: Rc<Cell<Option<gpui_kit::Pixels>>>,
+    pointer: Rc<Cell<Option<guiraffe_gpui::Pixels>>>,
     /// The sticky header painted last: its row and its top in the viewport.
     sticky: Option<(NodeId, f64)>,
 }
@@ -312,7 +312,7 @@ pub struct TreeView<const PROPERTIES: bool> {
 struct Filter {
     query: String,
     ranks: Vec<usize>,
-    task: Option<gpui_kit::Task<()>>,
+    task: Option<guiraffe_gpui::Task<()>>,
     pending: bool,
 }
 
@@ -1039,7 +1039,7 @@ impl<const P: bool> TreeView<P> {
         {
             match key {
                 "c" => cx
-                    .write_to_clipboard(gpui_kit::ClipboardItem::new_string(property.value.text())),
+                    .write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(property.value.text())),
                 "v" if !property.read_only => {
                     if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
                         self.commit_text(id, &text, cx);
@@ -1500,11 +1500,11 @@ impl<const P: bool> TreeView<P> {
         };
         let rgb = *rgb;
         let state =
-            cx.new(|cx| ColorPickerState::new(window, cx).default_value(gpui_kit::rgb(rgb)));
+            cx.new(|cx| ColorPickerState::new(window, cx).default_value(guiraffe_gpui::rgb(rgb)));
         state.update(cx, |state, cx| state.set_open(true, cx));
         let subscription = cx.subscribe(&state, move |this, _, event, cx| {
             if let ColorPickerEvent::Change(Some(colour)) = event {
-                let colour = gpui_kit::Rgba::from(*colour);
+                let colour = guiraffe_gpui::Rgba::from(*colour);
                 let rgb = |channel: f32| (channel.clamp(0., 1.) * 255.).round() as u32;
                 this.edit_value(
                     id,
@@ -1803,8 +1803,8 @@ impl<const P: bool> TreeView<P> {
             .items_center()
             .gap(px(4.))
             .w(self.split.as_ref().map_or_else(
-                || gpui_kit::Length::from(px(240.)),
-                |split| gpui_kit::relative(1. - split.ratio).into(),
+                || guiraffe_gpui::Length::from(px(240.)),
+                |split| guiraffe_gpui::relative(1. - split.ratio).into(),
             ))
             .flex_none()
             .overflow_hidden()
@@ -1819,7 +1819,7 @@ impl<const P: bool> TreeView<P> {
                     .flex_none()
                     .size(px(12.))
                     .rounded_sm()
-                    .bg(gpui_kit::rgb(rgb));
+                    .bg(guiraffe_gpui::rgb(rgb));
                 if let Some((_, state, _)) =
                     self.colour_picker.as_ref().filter(|(row, _, _)| *row == id)
                 {
@@ -1861,7 +1861,7 @@ impl<const P: bool> TreeView<P> {
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(
-                                    move |this, event: &gpui_kit::MouseDownEvent, _, cx| {
+                                    move |this, event: &guiraffe_gpui::MouseDownEvent, _, cx| {
                                         this.scrub = Some(Scrub {
                                             id,
                                             start: f32::from(event.position.x),
@@ -1942,7 +1942,7 @@ impl<const P: bool> TreeView<P> {
             // Measure the open editor so its row grows (or shrinks back) to fit it.
             let view = cx.weak_entity();
             cell.relative().child(
-                gpui_kit::canvas(
+                guiraffe_gpui::canvas(
                     move |bounds, _, cx| {
                         let height = f64::from(f32::from(bounds.size.height));
                         let stale = view.upgrade().filter(|view| {
@@ -1983,7 +1983,7 @@ impl<const P: bool> TreeView<P> {
                 let text = property.value.text();
                 let mut menu =
                     menu.item(PopupMenuItem::new("Copy value").on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(text.clone()));
+                        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(text.clone()));
                     }));
                 if !property.read_only {
                     let value = property.default.clone();
@@ -2020,7 +2020,7 @@ impl<const P: bool> TreeView<P> {
             .as_ref()
             .map(|filter| filter.query.as_str())
             .filter(|query| !query.is_empty());
-        let mark = gpui_kit::HighlightStyle {
+        let mark = guiraffe_gpui::HighlightStyle {
             background_color: Some(surfaces.mark.to_hsla()),
             ..Default::default()
         };
@@ -2043,7 +2043,7 @@ impl<const P: bool> TreeView<P> {
             let selected = self.model.selected(id);
             let active = self.model.cursor() == Some(id);
             let label = SharedString::from(self.source.label(id).to_owned());
-            let select = cx.listener(move |this, event: &gpui_kit::ClickEvent, window, cx| {
+            let select = cx.listener(move |this, event: &guiraffe_gpui::ClickEvent, window, cx| {
                 if !P && !preview && this.tab_stop {
                     // The label button suppresses default mouse focus. Transfer focus on
                     // click so a press that becomes a drag leaves focus alone.
@@ -2102,7 +2102,7 @@ impl<const P: bool> TreeView<P> {
             if self.row_style.group_headers && branch {
                 element = element
                     .bg(group)
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD);
+                    .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD);
             } else if self.row_style.alternating && index % 2 == 1 {
                 element = element.bg(alternate);
             }
@@ -2125,12 +2125,12 @@ impl<const P: bool> TreeView<P> {
             if self.highlighted(id) {
                 element = element
                     .bg(selection_background)
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD);
+                    .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD);
             }
             if P && let Some(description) = self.source.property_options(id).description {
                 let description = SharedString::from(description.to_owned());
                 element = element.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(description.clone())
+                    guiraffe_gpui::component::tooltip::Tooltip::new(description.clone())
                         .build(window, cx)
                 });
             }
@@ -2140,13 +2140,13 @@ impl<const P: bool> TreeView<P> {
                     .pr(px(8.))
                     .on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(move |this, event: &gpui_kit::MouseDownEvent, _, _| {
+                        cx.listener(move |this, event: &guiraffe_gpui::MouseDownEvent, _, _| {
                             this.drag = Some((id, event.position));
                         }),
                     )
                     .on_mouse_up(
                         MouseButton::Left,
-                        cx.listener(move |this, event: &gpui_kit::MouseUpEvent, _, cx| {
+                        cx.listener(move |this, event: &guiraffe_gpui::MouseUpEvent, _, cx| {
                             if let Some((node, start)) = this.drag.take()
                                 && node != id
                                 && f32::from((event.position.y - start.y).abs()) >= 4.
@@ -2167,7 +2167,7 @@ impl<const P: bool> TreeView<P> {
                     )
                     .on_mouse_down(
                         MouseButton::Right,
-                        cx.listener(move |this, event: &gpui_kit::MouseDownEvent, _, cx| {
+                        cx.listener(move |this, event: &guiraffe_gpui::MouseDownEvent, _, cx| {
                             this.row_context_menu(id, event.position, Source::Pointer, cx);
                             cx.stop_propagation();
                         }),
@@ -2186,7 +2186,7 @@ impl<const P: bool> TreeView<P> {
                                     .filter(|(node, _)| *node == id)
                                     .map(|(_, p)| p)
                             }),
-                            render: Rc::new(move |app: &mut gpui_kit::App| {
+                            render: Rc::new(move |app: &mut guiraffe_gpui::App| {
                                 let row = tree
                                     .update(app, |tree, cx| {
                                         let rank = tree.display_rank(id)?;
@@ -2247,7 +2247,7 @@ impl<const P: bool> TreeView<P> {
                             .cursor_pointer()
                             .child(
                                 match needle.and_then(|needle| match_range(&label, needle)) {
-                                    Some(range) => gpui_kit::StyledText::new(label)
+                                    Some(range) => guiraffe_gpui::StyledText::new(label)
                                         .with_highlights([(range, mark)])
                                         .into_any_element(),
                                     None => label.into_any_element(),
@@ -2265,7 +2265,7 @@ impl<const P: bool> TreeView<P> {
                             if ranges.is_empty() {
                                 label.clone().into_any_element()
                             } else {
-                                gpui_kit::StyledText::new(label.clone())
+                                guiraffe_gpui::StyledText::new(label.clone())
                                     .with_highlights(
                                         ranges.iter().cloned().map(|range| (range, mark)),
                                     )
@@ -2274,7 +2274,7 @@ impl<const P: bool> TreeView<P> {
                         } else if let Some(query) = query {
                             let mut ranges = crate::search::matches_in(&label, query).peekable();
                             if ranges.peek().is_some() {
-                                gpui_kit::StyledText::new(label.clone())
+                                guiraffe_gpui::StyledText::new(label.clone())
                                     .with_highlights(ranges.map(|range| (range, mark)))
                                     .into_any_element()
                             } else {
@@ -2419,7 +2419,7 @@ impl<const P: bool> Render for TreeView<P> {
             .when(self.fill_height, |tree| tree.flex_1().min_h_0())
             .when(!self.fill_height, |tree| tree.h(px(self.height)))
             .w_full()
-            .on_mouse_move(move |event: &gpui_kit::MouseMoveEvent, _, cx| {
+            .on_mouse_move(move |event: &guiraffe_gpui::MouseMoveEvent, _, cx| {
                 let Some(view) = moving.upgrade() else { return };
                 if event.pressed_button == Some(MouseButton::Left)
                     && view.read(cx).dragging_property()
@@ -2448,7 +2448,7 @@ impl<const P: bool> Render for TreeView<P> {
             })
             .on_mouse_up(
                 MouseButton::Left,
-                move |event: &gpui_kit::MouseUpEvent, _, cx| {
+                move |event: &guiraffe_gpui::MouseUpEvent, _, cx| {
                     if let Some(view) = dropped.upgrade()
                         && view.read(cx).dragging_property()
                     {
@@ -2538,7 +2538,7 @@ impl<const P: bool> Render for TreeView<P> {
                     .bg(group)
                     .border_b_1()
                     .border_color(border)
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD)
                     .text_ellipsis()
                     .child(self.source.label(parent).to_owned())
             }));
@@ -2547,7 +2547,7 @@ impl<const P: bool> Render for TreeView<P> {
             let origin = self.origin.clone();
             let width = self.row_width.clone();
             tree = tree.child(
-                gpui_kit::canvas(
+                guiraffe_gpui::canvas(
                     move |bounds, _, _| {
                         origin.set(bounds.origin);
                         width.set(bounds.size.width);
@@ -2565,7 +2565,7 @@ impl<const P: bool> Render for TreeView<P> {
             let view = cx.weak_entity();
             let height = self.height;
             tree = tree.child(
-                gpui_kit::canvas(
+                guiraffe_gpui::canvas(
                     move |bounds, _, cx| {
                         let measured = f32::from(bounds.size.height);
                         if (measured - height).abs() >= 0.5
@@ -2593,7 +2593,7 @@ impl<const P: bool> Render for TreeView<P> {
             let width = split.width.clone();
             tree = tree
                 .child(
-                    gpui_kit::canvas(
+                    guiraffe_gpui::canvas(
                         move |bounds, _, _| width.set(f32::from(bounds.size.width)),
                         |_, _, _, _| {},
                     )
@@ -2613,14 +2613,14 @@ impl<const P: bool> Render for TreeView<P> {
                         .absolute()
                         .top_0()
                         .bottom_0()
-                        .left(gpui_kit::relative(split.ratio))
+                        .left(guiraffe_gpui::relative(split.ratio))
                         .w(px(6.))
                         .border_l_1()
                         .border_color(border)
                         .cursor_col_resize()
                         .on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(|this, event: &gpui_kit::MouseDownEvent, _, cx| {
+                            cx.listener(|this, event: &guiraffe_gpui::MouseDownEvent, _, cx| {
                                 if let Some(split) = &mut this.split {
                                     this.split_origin = f32::from(event.position.x)
                                         - split.ratio * split.width.get();
@@ -2629,7 +2629,7 @@ impl<const P: bool> Render for TreeView<P> {
                                 cx.stop_propagation();
                             }),
                         )
-                        .on_click(cx.listener(|this, event: &gpui_kit::ClickEvent, _, cx| {
+                        .on_click(cx.listener(|this, event: &guiraffe_gpui::ClickEvent, _, cx| {
                             if event.click_count() == 2 {
                                 this.fit_split(cx);
                             }
@@ -2730,7 +2730,7 @@ mod visual_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::{
+    use guiraffe_gpui::{
         Modifiers, ScrollDelta, ScrollSource, StyleRefinement, TestAppContext, TouchPhase, point,
     };
     use std::cell::{Cell, RefCell};
@@ -2804,11 +2804,11 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn a_filling_viewport_follows_its_parent_height(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let data = Rc::new(Data(vec![1], Value::Number(10.), Value::Number(5.)));
@@ -2846,7 +2846,7 @@ mod tests {
         );
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn hidden_and_unchanged_expansion_do_not_notify(cx: &mut TestAppContext) {
         let notifications = Rc::new(Cell::new(0));
         let tree = cx.new(|cx| {
@@ -2867,13 +2867,13 @@ mod tests {
         assert_eq!(notifications.get(), 1);
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn keyboard_expand_scroll_and_validation(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestQueryExt;
+        use guiraffe_gpui::test::TestQueryExt;
 
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let renders = Rc::new(Cell::new(0));
@@ -2897,7 +2897,7 @@ mod tests {
             .detach();
             let host = cx.new(|_| Host(view.clone(), renders.clone()));
             let container = cx.new(|_| Container(host));
-            gpui_kit::base::Root::new(container, window, cx)
+            guiraffe_gpui::base::Root::new(container, window, cx)
         });
         window.run_until_parked();
         window.update(|window, cx| {
@@ -3008,13 +3008,13 @@ mod tests {
         sticky: bool,
     ) -> (
         Entity<TreeList>,
-        &mut gpui_kit::VisualTestContext,
+        &mut guiraffe_gpui::VisualTestContext,
         Hovers,
         Rc<Cell<usize>>,
     ) {
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let hovers: Hovers = Rc::default();
@@ -3047,23 +3047,23 @@ mod tests {
             })
             .detach();
             let panel = cx.new(|_| ListPanel(view.clone()));
-            gpui_kit::base::Root::new(panel, window, cx)
+            guiraffe_gpui::base::Root::new(panel, window, cx)
         });
         window.run_until_parked();
         (view, window, hovers, notified)
     }
 
     fn row_bounds(
-        window: &mut gpui_kit::VisualTestContext,
+        window: &mut guiraffe_gpui::VisualTestContext,
         id: usize,
-    ) -> gpui_kit::Bounds<gpui_kit::Pixels> {
-        use gpui_kit::test::TestWindowExt;
+    ) -> guiraffe_gpui::Bounds<guiraffe_gpui::Pixels> {
+        use guiraffe_gpui::test::TestWindowExt;
         window.update(|window, _| window.find(("tree-row", id)).bounds())
     }
 
     fn wheel(
-        window: &mut gpui_kit::VisualTestContext,
-        at: gpui_kit::Point<gpui_kit::Pixels>,
+        window: &mut guiraffe_gpui::VisualTestContext,
+        at: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
         rows: f32,
     ) {
         window.simulate_event(ScrollEvent {
@@ -3076,9 +3076,9 @@ mod tests {
         window.run_until_parked();
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn row_hover_reports_changes_only_and_follows_scrolling(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestWindowExt;
+        use guiraffe_gpui::test::TestWindowExt;
         let (view, window, hovers, _) = hover_fixture(cx, false);
         let third = row_bounds(window, 3);
         let at = point(third.left() + px(150.), third.center().y);
@@ -3121,7 +3121,7 @@ mod tests {
     /// GPUI merges notifications within an update and notifies the tree for its rows' hover
     /// backgrounds anyway, so the hover path is checked directly: moving the known pointer
     /// across rows and re-hit-testing reports each new row and notifies nothing.
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn the_hover_report_crosses_rows_without_notifying(cx: &mut TestAppContext) {
         let (view, window, hovers, notified) = hover_fixture(cx, false);
         let ys: Vec<_> = (2..7).map(|id| row_bounds(window, id).center().y).collect();
@@ -3140,7 +3140,7 @@ mod tests {
         assert_eq!(notified.get(), before, "the hover path never notifies");
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn a_sticky_header_under_a_still_pointer_is_reported_after_a_scroll(cx: &mut TestAppContext) {
         let (view, window, hovers, _) = hover_fixture(cx, true);
         // The pointer rests on row 2; scrolling 50 rows brings the sticky header (the root,
@@ -3170,7 +3170,7 @@ mod tests {
         assert_eq!(hovers.borrow().last(), Some(&Some(61)));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn collapse_expand_and_removal_under_a_still_pointer_are_reported(cx: &mut TestAppContext) {
         let (view, window, hovers, _) = hover_fixture(cx, false);
         let third = row_bounds(window, 3);
@@ -3208,12 +3208,12 @@ mod tests {
         assert_eq!(hovers.borrow().last(), Some(&Some(24)));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn tree_pointer_selection_check_and_reorder(cx: &mut TestAppContext) {
-        use gpui_kit::test::{TestQueryExt, TestWindowExt};
+        use guiraffe_gpui::test::{TestQueryExt, TestWindowExt};
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -3229,7 +3229,7 @@ mod tests {
                 events.borrow_mut().push(event.clone())
             })
             .detach();
-            gpui_kit::base::Root::new(view.clone(), window, cx)
+            guiraffe_gpui::base::Root::new(view.clone(), window, cx)
         });
         window.run_until_parked();
         let expand =
@@ -3269,12 +3269,12 @@ mod tests {
         window.run_until_parked();
         assert!(events.borrow().contains(&TreeEvent::Checked(1, true)));
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn arrow_keys_report_the_cursor_and_leave_the_selection(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestQueryExt;
+        use guiraffe_gpui::test::TestQueryExt;
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -3291,7 +3291,7 @@ mod tests {
                 events.borrow_mut().push(event.clone())
             })
             .detach();
-            gpui_kit::base::Root::new(view.clone(), window, cx)
+            guiraffe_gpui::base::Root::new(view.clone(), window, cx)
         });
         window.run_until_parked();
         let expand =
@@ -3301,7 +3301,7 @@ mod tests {
         let first = expand + point(px(75.), px(ROW as f32));
         window.simulate_click(first, Modifiers::default());
         window.run_until_parked();
-        let selected = |window: &mut gpui_kit::VisualTestContext| {
+        let selected = |window: &mut guiraffe_gpui::VisualTestContext| {
             view.read_with(window, |view, _| {
                 (view.model.selected(1), view.model.selected(2))
             })
@@ -3340,12 +3340,12 @@ mod tests {
         );
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn divider_resizes_and_restores_from_layout_store(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestQueryExt;
+        use guiraffe_gpui::test::TestQueryExt;
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(
                 GuiraffeTheme {
                     scheme: guiraffe_core::Scheme::Dark,
@@ -3362,7 +3362,7 @@ mod tests {
                 .persist_key("divider-test", cx)
         });
         let (_, window) =
-            cx.add_window_view(|window, cx| gpui_kit::base::Root::new(view.clone(), window, cx));
+            cx.add_window_view(|window, cx| guiraffe_gpui::base::Root::new(view.clone(), window, cx));
         window.run_until_parked();
         window.update(|_, cx| {
             assert_eq!(
@@ -3389,12 +3389,12 @@ mod tests {
         );
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn number_scrub_previews_until_pointer_release(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestWindowExt;
+        use guiraffe_gpui::test::TestWindowExt;
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -3412,7 +3412,7 @@ mod tests {
                 events.borrow_mut().push(event.clone())
             })
             .detach();
-            gpui_kit::base::Root::new(view.clone(), window, cx)
+            guiraffe_gpui::base::Root::new(view.clone(), window, cx)
         });
         window.run_until_parked();
         let grip =
@@ -3438,7 +3438,7 @@ mod tests {
         );
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn filter_replaces_pending_work_and_preserves_expansion(cx: &mut TestAppContext) {
         let view = cx.new(|cx| {
             PropertyGrid::new(
@@ -3467,7 +3467,7 @@ mod tests {
         assert_eq!(view.read_with(cx, |view, _| view.row_count()), 801);
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn search_reveals_collapsed_matches_and_cancels_superseded_scans(cx: &mut TestAppContext) {
         let view = cx.new(|cx| {
             PropertyGrid::new(
@@ -3543,12 +3543,12 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn property_controls_emit_typed_edits_and_reset(cx: &mut TestAppContext) {
-        use gpui_kit::test::{TestQueryExt, TestWindowExt};
+        use guiraffe_gpui::test::{TestQueryExt, TestWindowExt};
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -3568,7 +3568,7 @@ mod tests {
                 events.borrow_mut().push(event.clone())
             })
             .detach();
-            gpui_kit::base::Root::new(view.clone(), window, cx)
+            guiraffe_gpui::base::Root::new(view.clone(), window, cx)
         });
         window.run_until_parked();
 
@@ -3681,12 +3681,12 @@ mod tests {
         build: impl FnOnce(PropertyGrid) -> PropertyGrid,
     ) -> (
         Entity<PropertyGrid>,
-        &mut gpui_kit::VisualTestContext,
+        &mut guiraffe_gpui::VisualTestContext,
         Events,
     ) {
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let events: Events = Rc::new(RefCell::new(Vec::new()));
@@ -3697,7 +3697,7 @@ mod tests {
                 events.borrow_mut().push(event.clone())
             })
             .detach();
-            gpui_kit::base::Root::new(view.clone(), window, cx)
+            guiraffe_gpui::base::Root::new(view.clone(), window, cx)
         });
         window.run_until_parked();
         (view, window, events)
@@ -3705,7 +3705,7 @@ mod tests {
 
     fn editing(
         view: &Entity<PropertyGrid>,
-        window: &mut gpui_kit::VisualTestContext,
+        window: &mut guiraffe_gpui::VisualTestContext,
     ) -> Option<NodeId> {
         view.read_with(window, |view, _| view.edit.as_ref().map(|edit| edit.id))
     }
@@ -3713,7 +3713,7 @@ mod tests {
     /// Replace the open editor's text.
     fn type_text(
         view: &Entity<PropertyGrid>,
-        window: &mut gpui_kit::VisualTestContext,
+        window: &mut guiraffe_gpui::VisualTestContext,
         text: &str,
     ) {
         let input = view.read_with(window, |view, _| {
@@ -3731,8 +3731,8 @@ mod tests {
         window.run_until_parked();
     }
 
-    fn click_label(window: &mut gpui_kit::VisualTestContext, label: &str) {
-        use gpui_kit::test::TestQueryExt;
+    fn click_label(window: &mut guiraffe_gpui::VisualTestContext, label: &str) {
+        use guiraffe_gpui::test::TestQueryExt;
         let position = window.update(|window, _| window.find_by_label(label).bounds().center());
         window.simulate_click(position, Modifiers::default());
         window.run_until_parked();
@@ -3741,13 +3741,13 @@ mod tests {
     /// The bounds of the row labelled `label` and of every other element with that label (the
     /// open editor), which must lie inside it.
     fn row_and_editor(
-        window: &mut gpui_kit::VisualTestContext,
+        window: &mut guiraffe_gpui::VisualTestContext,
         label: &str,
     ) -> (
-        gpui_kit::Bounds<gpui_kit::Pixels>,
-        Vec<gpui_kit::Bounds<gpui_kit::Pixels>>,
+        guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
+        Vec<guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>>,
     ) {
-        use gpui_kit::test::TestQueryExt;
+        use guiraffe_gpui::test::TestQueryExt;
         window.update(|window, _| {
             let found = window.find_all_by_label(label);
             let row = found
@@ -3764,7 +3764,7 @@ mod tests {
         })
     }
 
-    fn assert_editor_fits(window: &mut gpui_kit::VisualTestContext, label: &str) -> f32 {
+    fn assert_editor_fits(window: &mut guiraffe_gpui::VisualTestContext, label: &str) -> f32 {
         let (row, editors) = row_and_editor(window, label);
         assert!(!editors.is_empty(), "{label}: no editor");
         for editor in editors {
@@ -3776,9 +3776,9 @@ mod tests {
         f32::from(row.size.height)
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn enter_commits_and_escape_cancels_single_line_text(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestQueryExt;
+        use guiraffe_gpui::test::TestQueryExt;
         let (view, window, events) = open_fields(cx, Fields::new(), |grid| grid.focusable(true));
         click_label(window, "Alpha");
         assert!(view.read_with(window, |view, _| matches!(
@@ -3809,7 +3809,7 @@ mod tests {
         assert_eq!(events.borrow().len(), count, "Escape emitted an edit");
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn tab_and_shift_tab_traverse_editable_visible_values(cx: &mut TestAppContext) {
         let (view, window, events) = open_fields(cx, Fields::new(), |grid| grid);
         click_label(window, "Alpha");
@@ -3838,7 +3838,7 @@ mod tests {
         assert!(!view.read_with(window, |view, _| view.model.expanded(2)));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn multiline_rows_grow_to_fit_then_cap_and_shrink(cx: &mut TestAppContext) {
         let (view, window, events) = open_fields(cx, Fields::new(), |grid| grid);
         let closed = assert_editor_fits_row_only(window, "Notes");
@@ -3884,11 +3884,11 @@ mod tests {
         );
     }
 
-    fn assert_editor_fits_row_only(window: &mut gpui_kit::VisualTestContext, label: &str) -> f32 {
+    fn assert_editor_fits_row_only(window: &mut guiraffe_gpui::VisualTestContext, label: &str) -> f32 {
         f32::from(row_and_editor(window, label).0.size.height)
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn editors_stay_inside_their_rows_at_every_density(cx: &mut TestAppContext) {
         let (view, window, _) = open_fields(cx, Fields::new(), |grid| {
             grid.edit_buttons(EditButtons::Labels)
@@ -3922,7 +3922,7 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn edit_buttons_commit_and_cancel(cx: &mut TestAppContext) {
         let (view, window, events) = open_fields(cx, Fields::new(), |grid| {
             grid.edit_buttons(EditButtons::Icons)
@@ -3945,19 +3945,19 @@ mod tests {
     /// Collapse motion composes with the editing options: an open editor and its
     /// buttons keep working while rows below an expanding group slide, rows are never
     /// highlighted with focus_row(false), and everything settles at the laid-out position.
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn collapse_motion_composes_with_editing_options(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestQueryExt;
+        use guiraffe_gpui::test::TestQueryExt;
         let (view, window, events) = open_fields(cx, Fields::new(), |grid| {
             grid.animate_layout(Some(true))
                 .focus_row(false)
                 .reset_button(false)
                 .edit_buttons(EditButtons::Icons)
         });
-        let top = |window: &mut gpui_kit::VisualTestContext, label: &str| {
+        let top = |window: &mut guiraffe_gpui::VisualTestContext, label: &str| {
             window.update(|window, _| f32::from(window.find_by_label(label).bounds().origin.y))
         };
-        let frame = |window: &mut gpui_kit::VisualTestContext| {
+        let frame = |window: &mut guiraffe_gpui::VisualTestContext| {
             window
                 .executor()
                 .advance_clock(std::time::Duration::from_millis(16));
@@ -4003,7 +4003,7 @@ mod tests {
         assert_eq!(editing(&view, window), Some(4));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn focus_row_false_never_highlights(cx: &mut TestAppContext) {
         let (view, window, _) = open_fields(cx, Fields::new(), |grid| grid.focus_row(false));
         view.update(window, |view, cx| {
@@ -4025,10 +4025,10 @@ mod tests {
         assert!(view.read_with(window, |view, _| view.highlighted(0)));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn reset_button_is_configurable_per_grid_and_property(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestQueryExt;
-        let reset_shown = |window: &mut gpui_kit::VisualTestContext| {
+        use guiraffe_gpui::test::TestQueryExt;
+        let reset_shown = |window: &mut guiraffe_gpui::VisualTestContext| {
             window.run_until_parked();
             window.update(|window, _| window.try_find_by_label("Reset").is_some())
         };

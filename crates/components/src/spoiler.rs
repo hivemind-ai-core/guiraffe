@@ -8,7 +8,7 @@
 
 pub(crate) mod document;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, ParentElement, Render, SharedString, Styled, TestSupportExt,
     Window, canvas, div, prelude::*, px,
@@ -46,7 +46,7 @@ pub fn reveal_height(measured: Option<f32>, peek: f32, progress: f32) -> f32 {
 /// ```
 /// use guiraffe_components::Spoiler;
 ///
-/// # fn build(cx: &mut gpui_kit::App) {
+/// # fn build(cx: &mut guiraffe_gpui::App) {
 /// let spoiler = Spoiler::new(cx);
 /// spoiler.update(cx, |s, cx| s.set_collapsed_lines(3, cx));
 /// # }
@@ -277,7 +277,7 @@ impl Render for Spoiler {
                     .aria_expanded(expanded)
                     .press(&press, &self.focus, window)
                     .on_click(
-                        cx.listener(|this: &mut Self, _: &gpui_kit::ClickEvent, _, cx| {
+                        cx.listener(|this: &mut Self, _: &guiraffe_gpui::ClickEvent, _, cx| {
                             this.toggle(cx)
                         }),
                     )

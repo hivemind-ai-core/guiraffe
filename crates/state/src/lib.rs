@@ -42,7 +42,7 @@ pub use store::{Selected, Store, StoreStats, WeakStore};
 
 /// Conventions §4: every crate has an idempotent `init`. The state crate keeps no globals
 /// (stores are explicit values, one per app or per window), so this is a no-op today.
-pub fn init(_cx: &mut gpui_kit::App) {}
+pub fn init(_cx: &mut guiraffe_gpui::App) {}
 
 #[cfg(test)]
 mod gpui_tests;

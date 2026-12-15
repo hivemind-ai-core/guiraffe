@@ -4,7 +4,7 @@
 
 use std::{fmt::Write as _, sync::Arc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, WindowOptions,
     component::input::{Input, InputEvent, InputState},
@@ -209,14 +209,14 @@ impl Render for Orders {
 }
 
 fn main() {
-    gpui_kit::application()
+    guiraffe_gpui::application()
         .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(|cx: &mut App| {
             guiraffe_components::init(cx);
             guiraffe_datagrid::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let orders = cx.new(|cx| Orders::new(window, cx));
-                cx.new(|cx| gpui_kit::component::Root::new(orders, window, cx))
+                cx.new(|cx| guiraffe_gpui::component::Root::new(orders, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the orders window: {error}");

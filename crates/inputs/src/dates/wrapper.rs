@@ -1,7 +1,7 @@
 //! `InputWrapper`: Mantine's `Input.Wrapper` — label, description, the input, error — and
 //! the shared input frame colors, so every GUIraffe input lines up and reads alike.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
     Window, div, prelude::*, px,
 };
@@ -90,7 +90,7 @@ pub fn error_color(t: &GuiraffeTheme) -> Rgb {
 ///
 /// ```no_run
 /// use guiraffe_inputs::dates::InputWrapper;
-/// # fn demo(input: gpui_kit::AnyElement) -> InputWrapper {
+/// # fn demo(input: guiraffe_gpui::AnyElement) -> InputWrapper {
 /// InputWrapper::new(input)
 ///     .label("Due date")
 ///     .description("When the invoice is due")

@@ -2,7 +2,7 @@
 //! layout and key picking its own pointer handling uses, so hosts never rebuild it from
 //! `NAME_W`, `RULER_H` and `ROW_H`.
 
-use gpui_kit::{App, Bounds, Pixels, Point};
+use guiraffe_gpui::{App, Bounds, Pixels, Point};
 use guiraffe_components::hit::HitTest;
 
 use super::{ChannelId, ChannelKind, DopeSheet, KeyRef, NAME_W, ROW_H, RULER_H};
@@ -45,8 +45,8 @@ impl DopeSheet {
     /// ruler's height).
     pub fn body_origin(&self) -> Point<Pixels> {
         Point::new(
-            gpui_kit::px(NAME_W) + self.header_extra_width,
-            gpui_kit::px(RULER_H),
+            guiraffe_gpui::px(NAME_W) + self.header_extra_width,
+            guiraffe_gpui::px(RULER_H),
         )
     }
 
@@ -62,7 +62,7 @@ impl DopeSheet {
 impl DopeSheet {
     /// The target and display row under view-local `local`.
     fn target(&self, local: Point<Pixels>, cx: &App) -> Option<(DopeTarget, Option<usize>)> {
-        if local.x < gpui_kit::px(0.) || local.y < gpui_kit::px(0.) {
+        if local.x < guiraffe_gpui::px(0.) || local.y < guiraffe_gpui::px(0.) {
             return None;
         }
         let axis = self.surface.axis;

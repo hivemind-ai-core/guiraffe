@@ -1,7 +1,7 @@
 //! gpui-kit charts (`component::chart`). Series colors come from the GUIraffe bridge
 //! (`chart_1..5`), so they follow the primary color and scheme.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, IntoElement, ParentElement, Styled, Window,
     component::{
         ActiveTheme,

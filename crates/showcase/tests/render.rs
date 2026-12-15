@@ -1,6 +1,6 @@
 //! Renders every showcase entry headlessly in light and dark (catches panics and blank demos)
 //! and keeps a golden per entry so visual regressions in any component show up here.
-use gpui_kit::{px, size};
+use guiraffe_gpui::{px, size};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_showcase::catalog::entries;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
@@ -70,7 +70,7 @@ fn every_entry_renders_in_both_themes() {
 /// line, which a static render cannot reach.
 #[test]
 fn kanban_mid_drag() {
-    use gpui_kit::{
+    use guiraffe_gpui::{
         AnyWindowHandle, HeadlessAppContext, InputEvent, MouseButton, MouseDownEvent,
         MouseMoveEvent, PlatformInput, point, test::TestWindowExt,
     };
@@ -81,11 +81,11 @@ fn kanban_mid_drag() {
         .update_from_env();
     let mut failures = Vec::new();
     for scheme in [Scheme::Light, Scheme::Dark] {
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
             std::sync::Arc::new(guiraffe_icons::GuiraffeAssets::default()),
-            gpui_kit::platform::current_headless_renderer,
+            guiraffe_gpui::platform::current_headless_renderer,
         );
         let window = cx
             .open_window(size(px(1100.), px(760.)), move |window, cx| {
@@ -201,7 +201,7 @@ fn examples_and_recipes_match_the_generated_screen_schema() {
 
 #[test]
 fn descriptor_examples_paint_the_same_with_reordered_props() {
-    use gpui_kit::{AnyElement, App, Window};
+    use guiraffe_gpui::{AnyElement, App, Window};
     use guiraffe_ui::{
         DataUi, Document, NoLogic, Registry,
         widget::{NodeView, Schema, Widget},

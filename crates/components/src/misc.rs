@@ -1,8 +1,8 @@
 //! Blockquote, Indicator and Pill.
 
-use gpui_kit::component::Sizable;
-use gpui_kit::component::badge::Badge;
-use gpui_kit::{
+use guiraffe_gpui::component::Sizable;
+use guiraffe_gpui::component::badge::Badge;
+use guiraffe_gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
     StyleRefinement, Window, div, prelude::*, px,
 };

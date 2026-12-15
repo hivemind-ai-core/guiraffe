@@ -13,10 +13,10 @@ pub mod shell;
 /// and the command palette have a layer to open in.
 pub fn window_root(
     start: Option<&str>,
-    window: &mut gpui_kit::Window,
-    cx: &mut gpui_kit::App,
-) -> gpui_kit::Entity<gpui_kit::base::Root> {
-    use gpui_kit::AppContext as _;
+    window: &mut guiraffe_gpui::Window,
+    cx: &mut guiraffe_gpui::App,
+) -> guiraffe_gpui::Entity<guiraffe_gpui::base::Root> {
+    use guiraffe_gpui::AppContext as _;
     let view = cx.new(|cx| shell::Showcase::new(start, window, cx));
     guiraffe_overlays::root(view, window, cx)
 }
@@ -24,16 +24,16 @@ pub fn window_root(
 /// Showcase root for snapshots with a stable header across catalog additions.
 pub fn snapshot_window_root(
     start: Option<&str>,
-    window: &mut gpui_kit::Window,
-    cx: &mut gpui_kit::App,
-) -> gpui_kit::Entity<gpui_kit::base::Root> {
-    use gpui_kit::AppContext as _;
+    window: &mut guiraffe_gpui::Window,
+    cx: &mut guiraffe_gpui::App,
+) -> guiraffe_gpui::Entity<guiraffe_gpui::base::Root> {
+    use guiraffe_gpui::AppContext as _;
     let view = cx.new(|cx| shell::Showcase::new(start, window, cx).with_static_header());
     guiraffe_overlays::root(view, window, cx)
 }
 
 /// Initialize every crate the showcase demonstrates (idempotent).
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     guiraffe_components::init(cx);
     guiraffe_layout::init(cx);
     guiraffe_overlays::init(cx);

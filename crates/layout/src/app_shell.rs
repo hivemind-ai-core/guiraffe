@@ -4,8 +4,8 @@ use crate::gpui::IntoElement;
 use crate::responsive::Breakpoint;
 use crate::tokens::Size;
 
-use gpui_kit::base::ElementExt as _;
-use gpui_kit::{
+use guiraffe_gpui::base::ElementExt as _;
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext as _, Context, Entity, EventEmitter,
     InteractiveElement as _, ParentElement as _, Pixels, RenderOnce,
     StatefulInteractiveElement as _, StyleRefinement, Styled as _, Window, div, px,
@@ -63,7 +63,7 @@ pub enum AppShellEvent {
 /// ```
 /// use guiraffe_layout::AppShellState;
 ///
-/// # fn build(state: &gpui_kit::Entity<AppShellState>) {
+/// # fn build(state: &guiraffe_gpui::Entity<AppShellState>) {
 /// let shell = guiraffe_layout::AppShell::new(state);
 /// # }
 /// ```
@@ -319,7 +319,7 @@ fn min_bar_width() -> f32 {
 /// ```
 /// use guiraffe_layout::{AppShell, AppShellState, Size};
 ///
-/// # fn build(state: &gpui_kit::Entity<AppShellState>) {
+/// # fn build(state: &guiraffe_gpui::Entity<AppShellState>) {
 /// let shell = AppShell::new(state)
 ///     .header("header")
 ///     .navbar("navigation")
@@ -373,13 +373,13 @@ impl AppShell {
     }
 
     /// The header of the shell.
-    pub fn header(mut self, header: impl gpui_kit::IntoElement) -> Self {
+    pub fn header(mut self, header: impl guiraffe_gpui::IntoElement) -> Self {
         self.header = Some(header.into_any_element());
         self
     }
 
     /// The navbar of the shell.
-    pub fn navbar(mut self, navbar: impl gpui_kit::IntoElement) -> Self {
+    pub fn navbar(mut self, navbar: impl guiraffe_gpui::IntoElement) -> Self {
         self.navbar = Some(navbar.into_any_element());
         self
     }
@@ -400,13 +400,13 @@ impl AppShell {
     }
 
     /// The aside of the shell.
-    pub fn aside(mut self, aside: impl gpui_kit::IntoElement) -> Self {
+    pub fn aside(mut self, aside: impl guiraffe_gpui::IntoElement) -> Self {
         self.aside = Some(aside.into_any_element());
         self
     }
 
     /// The footer of the shell.
-    pub fn footer(mut self, footer: impl gpui_kit::IntoElement) -> Self {
+    pub fn footer(mut self, footer: impl guiraffe_gpui::IntoElement) -> Self {
         self.footer = Some(footer.into_any_element());
         self
     }
@@ -468,14 +468,14 @@ impl AppShell {
     }
 }
 
-impl gpui_kit::Styled for AppShell {
+impl guiraffe_gpui::Styled for AppShell {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
 impl RenderOnce for AppShell {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl gpui_kit::IntoElement {
+    fn render(self, _window: &mut Window, cx: &mut App) -> impl guiraffe_gpui::IntoElement {
         let border = crate::theme::hairline(cx);
         let state = self.state.clone();
 
@@ -544,7 +544,7 @@ impl RenderOnce for AppShell {
             body = match main {
                 ShellMain::Cached(main) => body.child(main.cached(main_style)),
                 ShellMain::Document(main) => body
-                    .child(gpui_kit::base::StyledExt::refine_style(div(), &main_style).child(main)),
+                    .child(guiraffe_gpui::base::StyledExt::refine_style(div(), &main_style).child(main)),
             };
         }
         if let Some(aside) = aside {
@@ -580,7 +580,7 @@ impl RenderOnce for AppShell {
             });
         });
 
-        gpui_kit::base::StyledExt::refine_style(shell, &style)
+        guiraffe_gpui::base::StyledExt::refine_style(shell, &style)
     }
 }
 
@@ -599,7 +599,7 @@ fn bar(
     with_border: bool,
     state: &Entity<AppShellState>,
     cx: &App,
-) -> impl gpui_kit::IntoElement {
+) -> impl guiraffe_gpui::IntoElement {
     let (width, collapsed) = {
         let state = state.read(cx);
         match which {
@@ -638,14 +638,14 @@ fn bar(
 /// drag itself shows nothing.
 struct ResizeDrag;
 
-impl gpui_kit::Render for ResizeDrag {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl gpui_kit::IntoElement {
+impl guiraffe_gpui::Render for ResizeDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl guiraffe_gpui::IntoElement {
         div()
     }
 }
 
 /// The handle the user drags to give a bar another width.
-fn resize_handle(bar: Bar, state: Entity<AppShellState>) -> impl gpui_kit::IntoElement {
+fn resize_handle(bar: Bar, state: Entity<AppShellState>) -> impl guiraffe_gpui::IntoElement {
     let pressed = state.clone();
     let moved = state.clone();
     let released = state.clone();
@@ -658,7 +658,7 @@ fn resize_handle(bar: Bar, state: Entity<AppShellState>) -> impl gpui_kit::IntoE
         .h_full()
         .flex_shrink_0()
         .cursor_col_resize()
-        .on_mouse_down(gpui_kit::MouseButton::Left, move |event, _, cx| {
+        .on_mouse_down(guiraffe_gpui::MouseButton::Left, move |event, _, cx| {
             pressed.update(cx, |state, _| match bar {
                 Bar::Navbar => state.begin_navbar_drag(event.position.x.as_f32()),
                 Bar::Aside => state.begin_aside_drag(event.position.x.as_f32()),
@@ -667,7 +667,7 @@ fn resize_handle(bar: Bar, state: Entity<AppShellState>) -> impl gpui_kit::IntoE
         // The drag follows the pointer, even when the pointer is not over
         // the handle any more.
         .on_drag(ResizeDrag, |_, _, _, cx| cx.new(|_| ResizeDrag))
-        .on_drag_move(move |event: &gpui_kit::DragMoveEvent<ResizeDrag>, _, cx| {
+        .on_drag_move(move |event: &guiraffe_gpui::DragMoveEvent<ResizeDrag>, _, cx| {
             moved.update(cx, |state, cx| {
                 let position = event.event.position.x.as_f32();
                 let width = match bar {
@@ -682,7 +682,7 @@ fn resize_handle(bar: Bar, state: Entity<AppShellState>) -> impl gpui_kit::IntoE
                 }
             });
         })
-        .on_mouse_up(gpui_kit::MouseButton::Left, move |_, _, cx| {
+        .on_mouse_up(guiraffe_gpui::MouseButton::Left, move |_, _, cx| {
             released.update(cx, |state, _| match bar {
                 Bar::Navbar => state.navbar_drag = None,
                 Bar::Aside => state.aside_drag = None,
@@ -694,11 +694,11 @@ fn resize_handle(bar: Bar, state: Entity<AppShellState>) -> impl gpui_kit::IntoE
 mod tests {
     use super::{AppShellState, default_bar_width};
     use crate::responsive::Breakpoint;
-    use gpui_kit::px;
+    use guiraffe_gpui::px;
 
     #[test]
     fn the_bars_start_at_their_default_width() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let state = cx.update(AppShellState::new);
         state.read_with(&cx, |state, _| {
             assert_eq!(state.navbar_width(), px(default_bar_width()));
@@ -710,7 +710,7 @@ mod tests {
 
     #[test]
     fn a_shell_has_no_band_to_collapse_below_until_it_is_given_one() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let state = cx.update(AppShellState::new);
         state.read_with(&cx, |state, _| {
             assert_eq!(state.collapse_below(), None);

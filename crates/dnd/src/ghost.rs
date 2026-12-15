@@ -7,7 +7,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, Pixels, Point, Render, SharedString,
     Styled, Window, div, px,
 };

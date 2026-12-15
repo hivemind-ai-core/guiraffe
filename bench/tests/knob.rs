@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, InteractiveElement, IntoElement, MouseButton,
     ParentElement, Render, StatefulInteractiveElement, Styled, Window, WindowHandle, div, px, size,
 };
@@ -24,9 +24,9 @@ fn cutoff() -> ValueMap {
 }
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_components::init);
     app
 }
@@ -35,17 +35,17 @@ fn app() -> HeadlessAppContext {
 /// with the dial and the formatted value.
 struct Plain {
     value: f64,
-    focus: gpui_kit::FocusHandle,
+    focus: guiraffe_gpui::FocusHandle,
 }
 
 impl Render for Plain {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let map = cutoff();
-        let text = gpui_kit::SharedString::from(map.format(self.value));
+        let text = guiraffe_gpui::SharedString::from(map.format(self.value));
         div()
             .id("plain-knob")
             .track_focus(&self.focus)
-            .role(gpui_kit::Role::Slider)
+            .role(guiraffe_gpui::Role::Slider)
             .aria_label(text.clone())
             .aria_value(text.clone())
             .aria_numeric_value(self.value)

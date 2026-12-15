@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use gpui_kit::{SharedString, component::IconNamed};
+use guiraffe_gpui::{SharedString, component::IconNamed};
 use guiraffe_core::{
     protocol::{Action, ActionError, bus_id, names},
     widget_value::Value,
@@ -31,7 +31,7 @@ impl From<u64> for SegmentId {
 ///
 /// ```
 /// # use guiraffe_components::SegmentedItem;
-/// # use gpui_kit::assets::IconName;
+/// # use guiraffe_gpui::assets::IconName;
 /// let draw = SegmentedItem::new("Draw").icon(IconName::Plus).icon_only().tooltip("Draw (P)");
 /// assert!(!draw.shows_label());
 /// assert_eq!(draw.tooltip_text(false).as_deref(), Some("Draw (P)"));
@@ -519,7 +519,7 @@ pub fn step_enabled(enabled: &[bool], from: Option<usize>, forward: bool) -> Opt
 
 /// A store for a segmented control's model (no undo: selection is view state for most
 /// hosts).
-pub fn segmented_store(doc: SegmentedDoc, cx: &mut gpui_kit::App) -> Store<SegmentedDoc> {
+pub fn segmented_store(doc: SegmentedDoc, cx: &mut guiraffe_gpui::App) -> Store<SegmentedDoc> {
     Store::new(doc, cx)
 }
 
@@ -812,7 +812,7 @@ mod tests {
 
     #[test]
     fn items_tooltips_and_labels() {
-        use gpui_kit::assets::IconName;
+        use guiraffe_gpui::assets::IconName;
         let text = SegmentedItem::from("Linear");
         assert!(text.shows_label());
         assert_eq!(text.tooltip_text(false), None);

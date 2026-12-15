@@ -17,7 +17,7 @@ use std::{
     sync::Arc,
 };
 
-use gpui_kit::{App, AppContext, Context, Entity, Subscription, Task, WeakEntity};
+use guiraffe_gpui::{App, AppContext, Context, Entity, Subscription, Task, WeakEntity};
 
 use crate::engine::{
     Coeffects, DirtyKeys, DispatchLater, Effect, Engine, EngineError, Event, Interceptor, Queued,
@@ -894,7 +894,7 @@ impl<T: 'static> Selected<T> {
 #[cfg(test)]
 mod registration_tests {
     use super::*;
-    use gpui_kit::TestAppContext;
+    use guiraffe_gpui::TestAppContext;
 
     struct CountedSlot(Rc<Cell<usize>>);
 
@@ -907,7 +907,7 @@ mod registration_tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn registering_live_selections_has_linear_liveness_work(cx: &mut TestAppContext) {
         let checks = |cx: &mut App, count| {
             let store = Store::new((), cx);
@@ -929,7 +929,7 @@ mod registration_tests {
         assert!(large <= 2 * 10_000, "1k: {small}, 10k: {large}");
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn registration_and_single_drops_do_not_sweep(cx: &mut TestAppContext) {
         cx.update(|cx| {
             let store = Store::new((), cx);

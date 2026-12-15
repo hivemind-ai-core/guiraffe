@@ -1,6 +1,6 @@
 //! Context-driven styling: the same widget adapts to the layout it is in.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, IntoElement, ParentElement, Render, Styled, TestAppContext, Window, assets::IconName,
     div, prelude::*,
 };
@@ -36,7 +36,7 @@ impl Render for Scene {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn widgets_inherit_size_from_their_layout_and_explicit_props_win(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_v, vcx) = cx.add_window_view(|_, _| Scene);
@@ -81,7 +81,7 @@ impl Render for Bar {
 
 struct Host {
     renders: usize,
-    bar: gpui_kit::Entity<Bar>,
+    bar: guiraffe_gpui::Entity<Bar>,
 }
 
 impl Render for Host {
@@ -95,7 +95,7 @@ impl Render for Host {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn isolated_rerender_keeps_the_provided_size(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (host, vcx) = cx.add_window_view(|_, cx| Host {
@@ -104,7 +104,7 @@ fn isolated_rerender_keeps_the_provided_size(cx: &mut TestAppContext) {
     });
     vcx.run_until_parked();
     let bar = host.read_with(vcx, |h, _| h.bar.clone());
-    let width = |vcx: &mut gpui_kit::VisualTestContext| {
+    let width = |vcx: &mut guiraffe_gpui::VisualTestContext| {
         vcx.debug_bounds("bar")
             .map(|b| f32::from(b.size.width))
             .unwrap_or(-1.0)

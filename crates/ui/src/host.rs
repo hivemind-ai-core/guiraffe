@@ -14,7 +14,7 @@ use std::{
     },
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Window, div, px, uniform_list,
 };
@@ -62,7 +62,7 @@ struct Repeater {
     slot: SlotId,
     node: u32,
     parent: Option<std::rc::Weak<ItemScope>>,
-    key_path: Arc<[gpui_kit::SharedString]>,
+    key_path: Arc<[guiraffe_gpui::SharedString]>,
 }
 type RepeatState = Rc<Repeater>;
 static NEXT_WIDGET_NAMESPACE: AtomicU64 = AtomicU64::new(1);
@@ -129,7 +129,7 @@ impl Shared {
         &self,
         payload: Payload,
         scope: u64,
-        change: Option<Arc<[gpui_kit::SharedString]>>,
+        change: Option<Arc<[guiraffe_gpui::SharedString]>>,
     ) -> Option<Payload> {
         if scope == 0 {
             Some(payload)
@@ -485,7 +485,7 @@ impl Shared {
                                         .state
                                         .view(cx)
                                         .cached(
-                                            gpui_kit::StyleRefinement::default()
+                                            guiraffe_gpui::StyleRefinement::default()
                                                 .w_full()
                                                 .h(px(height)),
                                         )
@@ -506,7 +506,7 @@ impl Shared {
                                 .state
                                 .view(cx)
                                 .cached(
-                                    gpui_kit::StyleRefinement::default()
+                                    guiraffe_gpui::StyleRefinement::default()
                                         .w_full()
                                         .h(px(guiraffe_core::Size::Xl.control_height())),
                                 )
@@ -610,7 +610,7 @@ struct ItemScope {
     renders: Cell<u64>,
     template_node: u32,
     slot: SlotId,
-    key_path: Arc<[gpui_kit::SharedString]>,
+    key_path: Arc<[guiraffe_gpui::SharedString]>,
     parent: Option<std::rc::Weak<ItemScope>>,
     position: Position,
     owner: std::rc::Weak<Shared>,

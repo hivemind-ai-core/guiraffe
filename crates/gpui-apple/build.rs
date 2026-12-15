@@ -2,6 +2,7 @@
 // Modified for gpui-fast releases: bundle cbindgen inputs inside this package.
 #![allow(clippy::disallowed_methods, reason = "build scripts are exempt")]
 
+#[cfg_attr(not(any(target_os = "macos", target_os = "ios")), allow(dead_code))]
 #[path = "src/fast/rounded_clip_shader.rs"]
 mod fast_rounded_clip_shader;
 

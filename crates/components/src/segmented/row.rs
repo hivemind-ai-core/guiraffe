@@ -3,7 +3,7 @@
 //! [`SegmentedStyle::TABS`], [`SegmentedStyle::TABS_VERTICAL`] and
 //! [`SegmentedStyle::PILL_TABS`].
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, IntoElement, MouseButton, ParentElement, SharedString, TestSupportExt, Window,
     component::{Icon, IconName},
     div,
@@ -61,7 +61,7 @@ impl SegmentedControl {
         let strip = strip_width(&style, size);
         let role = self.item_role();
         // A tab's rounded corners face away from the baseline (or the strip's inner edge).
-        let round = move |d: gpui_kit::Div| {
+        let round = move |d: guiraffe_gpui::Div| {
             if pill {
                 d.rounded(px(radius))
             } else if vertical {
@@ -92,7 +92,7 @@ impl SegmentedControl {
             let off = control_off || tab.disabled;
             let select = {
                 let view = view.clone();
-                move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut gpui_kit::App| {
+                move |_: &guiraffe_gpui::ClickEvent, window: &mut Window, cx: &mut guiraffe_gpui::App| {
                     activate(&view, id, Source::Pointer, window, cx)
                 }
             };
@@ -140,7 +140,7 @@ impl SegmentedControl {
                 } else {
                     s.dimmed.to_hsla()
                 })
-                .when(selected, |d| d.font_weight(gpui_kit::FontWeight::SEMIBOLD))
+                .when(selected, |d| d.font_weight(guiraffe_gpui::FontWeight::SEMIBOLD))
                 .map(|d| {
                     if off {
                         d.cursor_not_allowed()
@@ -183,7 +183,7 @@ impl SegmentedControl {
                         div()
                             .id(tab_close_id(id))
                             .test_support()
-                            .role(gpui_kit::Role::Button)
+                            .role(guiraffe_gpui::Role::Button)
                             .aria_label(SharedString::from(format!("Close {}", tab.label)))
                             .rounded(px(3.))
                             .hover(move |st| st.bg(hover))
@@ -256,9 +256,9 @@ impl SegmentedControl {
             (Some((pins, more)), _) => root.min_w_0().child(
                 OverflowRow::new(&self.row)
                     .axis(if vertical {
-                        gpui_kit::Axis::Vertical
+                        guiraffe_gpui::Axis::Vertical
                     } else {
-                        gpui_kit::Axis::Horizontal
+                        guiraffe_gpui::Axis::Horizontal
                     })
                     .fill(style.full_width)
                     .spacing(inset)

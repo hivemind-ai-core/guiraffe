@@ -1,5 +1,5 @@
 //! Hover the trigger to exercise the same measured floating solver as the tests.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, InteractiveElement, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Window, WindowOptions, div, prelude::FluentBuilder, px,
 };
@@ -54,9 +54,9 @@ impl Render for Demo {
     }
 }
 fn main() {
-    gpui_kit::application().run(|cx| {
+    guiraffe_gpui::application().run(|cx| {
         guiraffe_overlays::init(cx);
-        if let Err(error) = gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        if let Err(error) = guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|_| Demo { hovered: false })
         }) {
             eprintln!("{error}");

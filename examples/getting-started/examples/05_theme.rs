@@ -2,7 +2,7 @@
 //!
 //! `cargo run -p getting-started-examples --example 05_theme`
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription,
     Window, WindowOptions,
     component::{
@@ -206,7 +206,7 @@ impl Render for ThemeLab {
 }
 
 fn main() {
-    gpui_kit::application()
+    guiraffe_gpui::application()
         .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(|cx: &mut App| {
             guiraffe_components::init(cx);
@@ -221,7 +221,7 @@ fn main() {
             );
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let lab = cx.new(ThemeLab::new);
-                cx.new(|cx| gpui_kit::component::Root::new(lab, window, cx))
+                cx.new(|cx| guiraffe_gpui::component::Root::new(lab, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the theme window: {error}");

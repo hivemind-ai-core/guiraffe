@@ -49,7 +49,7 @@ pub use model::{
 };
 
 /// Register theme dependencies and calendar keyboard bindings. Idempotent.
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     guiraffe_components::init(cx);
     state::register_keys(cx);
     document::register(cx);

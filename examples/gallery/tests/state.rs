@@ -1,8 +1,8 @@
 use guiraffe_gallery::todos::{Add, Remove, TodoState, Toggle};
 use guiraffe_state::{Store, UndoEvent};
 
-#[gpui_kit::test]
-fn todo_flow_through_the_store(cx: &mut gpui_kit::TestAppContext) {
+#[guiraffe_gpui::test]
+fn todo_flow_through_the_store(cx: &mut guiraffe_gpui::TestAppContext) {
     let store = cx.update(|cx| {
         let s = Store::new(TodoState::default(), cx);
         s.enable_undo_lens(10, |s: &TodoState| s.todos.clone(), |s, t| s.todos = t, cx);

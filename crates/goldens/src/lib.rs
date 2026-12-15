@@ -19,7 +19,7 @@ pub mod review;
 pub mod view;
 
 use discover::{Golden, Source};
-use gpui_kit::{App, AppContext, WindowHandle, WindowOptions};
+use guiraffe_gpui::{App, AppContext, WindowHandle, WindowOptions};
 use std::{collections::HashMap, sync::Arc};
 
 /// Goldens held in memory: fixtures, tests and the demo.
@@ -50,7 +50,7 @@ pub fn open(
     source: Arc<dyn Source>,
     goldens: Vec<Golden>,
     cx: &mut App,
-) -> anyhow::Result<WindowHandle<gpui_kit::component::Root>> {
+) -> anyhow::Result<WindowHandle<guiraffe_gpui::component::Root>> {
     guiraffe_commands::init(cx);
     let store = store(source, cx);
     store.dispatch(review::LoadGoldens(goldens), cx);

@@ -1,6 +1,6 @@
 //! Document adapter for the native animated action dial.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
     assets::IconName,
 };

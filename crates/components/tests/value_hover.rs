@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, Context, Entity, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseExitEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, PlatformInput, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, point, px,
@@ -69,13 +69,13 @@ fn hovers(vcx: &mut VisualTestContext, control: &Entity<ValueControl>) -> Rc<Ref
 fn centre(
     vcx: &mut VisualTestContext,
     c: &Entity<ValueControl>,
-) -> gpui_kit::Point<gpui_kit::Pixels> {
+) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
     vcx.update(|_, cx| c.read(cx).painted_bounds())
         .map(|b| b.center())
         .unwrap_or(point(px(10.), px(10.)))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn every_look_reports_enter_and_leave(cx: &mut TestAppContext) {
     let styles = [
         ValueStyle::KNOB,
@@ -103,7 +103,7 @@ fn every_look_reports_enter_and_leave(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hover_clears_on_window_exit_without_an_intervening_frame(cx: &mut TestAppContext) {
     let (controls, vcx) = mount(cx, &[ValueStyle::KNOB]);
     let knob = &controls[0];
@@ -131,7 +131,7 @@ fn hover_clears_on_window_exit_without_an_intervening_frame(cx: &mut TestAppCont
     assert_eq!(*seen.borrow(), [true, false]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn release_reaches_the_knob_before_the_press_repaints(cx: &mut TestAppContext) {
     let (controls, vcx) = mount(cx, &[ValueStyle::KNOB]);
     let knob = &controls[0];
@@ -160,7 +160,7 @@ fn release_reaches_the_knob_before_the_press_repaints(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hover_leaves_the_drag_and_capture_alone(cx: &mut TestAppContext) {
     let (controls, vcx) = mount(cx, &[ValueStyle::FADER]);
     let fader = &controls[0];

@@ -16,7 +16,7 @@
 //! # Ok::<(), guiraffe_commands::Error>(())
 //! ```
 use crate::{Command, ContextStack};
-use gpui_kit::{
+use guiraffe_gpui::{
     SharedString,
     component::{Disableable, button::Button},
 };

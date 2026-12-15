@@ -1,6 +1,6 @@
 //! Shared scroll state between panes.
 
-use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
+use guiraffe_gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
 use guiraffe_core::Orientation;
 use guiraffe_geometry::extent::{Kinetic, Scroll, ScrollPhysics};
 use std::ops::Range;

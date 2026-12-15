@@ -1,4 +1,4 @@
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div,
 };
@@ -21,7 +21,7 @@ impl Render for Host {
         div().size_full().child(
             self.0
                 .clone()
-                .cached(gpui_kit::StyleRefinement::default().size_full()),
+                .cached(guiraffe_gpui::StyleRefinement::default().size_full()),
         )
     }
 }
@@ -33,12 +33,12 @@ impl Render for Root {
         div().size_full().child(
             self.0
                 .clone()
-                .cached(gpui_kit::StyleRefinement::default().size_full()),
+                .cached(guiraffe_gpui::StyleRefinement::default().size_full()),
         )
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn notifying_only_a_cached_child(cx: &mut TestAppContext) {
     let child_renders = Rc::new(Cell::new(0));
     let host_renders = Rc::new(Cell::new(0));

@@ -9,7 +9,7 @@
 //!     .child(marker(MarkerShape::Diamond, MarkerPaint::hollow(ink, px(1.5))))
 //! ```
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Bounds, Hsla, IntoElement, PathBuilder, Pixels, Point, Styled, Window, canvas, fill, point, px,
 };
 use guiraffe_geometry::{MarkerShape, Point as GeoPoint};
@@ -77,7 +77,7 @@ pub fn paint_marker(
         MarkerShape::Circle | MarkerShape::Square => {
             let bounds = Bounds::new(
                 point(centre.x - px(r), centre.y - px(r)),
-                gpui_kit::size(px(2. * r), px(2. * r)),
+                guiraffe_gpui::size(px(2. * r), px(2. * r)),
             );
             let radius = if shape == MarkerShape::Circle {
                 px(r)

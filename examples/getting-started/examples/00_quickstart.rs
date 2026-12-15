@@ -1,4 +1,4 @@
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, WindowOptions,
     component::{Root, button::Button},
     div,
@@ -12,7 +12,7 @@ struct Counter {
 }
 
 impl Render for Counter {
-    fn render(&mut self, _: &mut gpui_kit::Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut guiraffe_gpui::Window, cx: &mut Context<Self>) -> impl IntoElement {
         ui! {
             div {
                 size_full flex flex_col items_center justify_center gap_4;
@@ -37,7 +37,7 @@ impl Render for Counter {
 }
 
 fn main() {
-    gpui_kit::application().run(|cx| {
+    guiraffe_gpui::application().run(|cx| {
         // Installs GPUI Controls and the GUIraffe theme.
         guiraffe_components::init(cx);
         if let Err(error) = cx.open_window(WindowOptions::default(), |window, cx| {

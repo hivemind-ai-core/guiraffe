@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext as _, Bounds, Context, Entity, IntoElement, ParentElement as _, Point, Render,
     Styled as _, Window, WindowBounds, WindowOptions, div, px, size,
 };
@@ -18,7 +18,7 @@ struct Probe {
     window_only: bool,
     preview_seen: bool,
     finished: bool,
-    _observe: gpui_kit::Subscription,
+    _observe: guiraffe_gpui::Subscription,
 }
 
 impl Render for Probe {
@@ -80,10 +80,10 @@ fn main() {
         }
     }
 
-    gpui_kit::application().run(move |cx: &mut App| {
+    guiraffe_gpui::application().run(move |cx: &mut App| {
         guiraffe_core::init(cx);
         let bounds = Bounds::new(Point::default(), size(px(1280.0), px(800.0)));
-        gpui_kit::open_window(
+        guiraffe_gpui::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()

@@ -21,7 +21,7 @@
 //! let vertical = ProgressRailStyle { orientation: Orientation::Vertical, ..ProgressRailStyle::STEPPER };
 //! ```
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ClickEvent, InteractiveElement, IntoElement, ParentElement, RenderOnce,
     SharedString, StyleRefinement, Styled, TestSupportExt, Window, div, prelude::*, px,
 };
@@ -285,14 +285,14 @@ crate::styled!(ProgressRail);
 /// Resolved colours shared by both orientations.
 #[derive(Clone, Copy)]
 struct Paint {
-    body: gpui_kit::Hsla,
-    track: gpui_kit::Hsla,
-    border: gpui_kit::Hsla,
-    dimmed: gpui_kit::Hsla,
-    text: gpui_kit::Hsla,
-    ring: gpui_kit::Hsla,
+    body: guiraffe_gpui::Hsla,
+    track: guiraffe_gpui::Hsla,
+    border: guiraffe_gpui::Hsla,
+    dimmed: guiraffe_gpui::Hsla,
+    text: guiraffe_gpui::Hsla,
+    ring: guiraffe_gpui::Hsla,
     /// Text size of a bullet's number.
-    number: gpui_kit::Pixels,
+    number: guiraffe_gpui::Pixels,
 }
 
 /// A bullet's box: the number or dot (or custom content) styled for `state`.
@@ -300,11 +300,11 @@ fn bullet_el(
     rail: &ProgressRailStyle,
     i: usize,
     state: RailState,
-    diameter: gpui_kit::Pixels,
+    diameter: guiraffe_gpui::Pixels,
     fill_rgb: guiraffe_core::Rgb,
     paint: Paint,
     custom: Option<AnyElement>,
-) -> gpui_kit::Div {
+) -> guiraffe_gpui::Div {
     let fill = hsla(fill_rgb);
     let filled = match state {
         RailState::Completed => true,
@@ -430,8 +430,8 @@ impl RenderOnce for ProgressRail {
                     let rail_el = div()
                         .absolute()
                         .top(px(diameter_f / 2.0 - line_f / 2.0))
-                        .left(gpui_kit::relative(0.5))
-                        .w(gpui_kit::relative(1.0))
+                        .left(guiraffe_gpui::relative(0.5))
+                        .w(guiraffe_gpui::relative(1.0))
                         .h(line)
                         .bg(connector_color);
                     // The rail is a child *before* the bubble, so it paints underneath it.
@@ -455,7 +455,7 @@ impl RenderOnce for ProgressRail {
                         .text_color(paint.text)
                         .child(
                             div()
-                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD)
                                 .child(item.title),
                         )
                         .when_some(item.description, |el, d| {

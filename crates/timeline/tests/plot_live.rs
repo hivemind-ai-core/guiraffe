@@ -3,7 +3,7 @@
 //! repaints it alone, and a golden of an EQ-style plot (grid, a static curve, a live spectrum).
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, EntityId, IntoElement, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, px, size,
 };
@@ -104,7 +104,7 @@ fn eq_plot(bins: &LiveRing<f32>, cx: &mut App) -> (PlotSurface, LiveHandle<LiveS
 }
 
 type Mounted<'a> = (
-    gpui_kit::Entity<Host>,
+    guiraffe_gpui::Entity<Host>,
     Rc<RefCell<usize>>,
     &'a mut VisualTestContext,
 );
@@ -117,7 +117,7 @@ fn mount(cx: &mut TestAppContext, plot: PlotSurface) -> Mounted<'_> {
     (host, renders, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_spectrum_frame_repaints_only_the_spectrum(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
     let bins = cx.update(|cx| LiveRing::<f32>::new(1025, cx));
@@ -193,7 +193,7 @@ impl LiveLayer for Probe {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_pan_repaints_live_layers_in_the_same_frame_and_updates_repaint_alone(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
     let seen = Rc::new(RefCell::new(Vec::new()));
@@ -325,8 +325,8 @@ impl Render for OverlayHost {
         *self.0.renders.borrow_mut() += 1;
         let plot = self.0.plot.clone();
         div().size_full().child(
-            gpui_kit::component::popover::Popover::new("live-popup")
-                .anchor_point(gpui_kit::point(px(10.), px(10.)))
+            guiraffe_gpui::component::popover::Popover::new("live-popup")
+                .anchor_point(guiraffe_gpui::point(px(10.), px(10.)))
                 .open(true)
                 .appearance(false)
                 .content(move |_, _, cx| {
@@ -341,10 +341,10 @@ impl Render for OverlayHost {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn live_view_inside_popover_repaints_without_root(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
     });

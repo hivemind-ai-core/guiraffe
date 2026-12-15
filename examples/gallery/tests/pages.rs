@@ -4,7 +4,7 @@
 //! `tests/devtools.rs`), so this suite is skipped there instead of keeping a second golden set.
 #![cfg(not(feature = "devtools"))]
 
-use gpui_kit::{AppContext, px, size};
+use guiraffe_gpui::{AppContext, px, size};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_gallery::{Page, shell::Gallery};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};

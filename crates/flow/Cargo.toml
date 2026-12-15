@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-gpui-kit.workspace = true
+guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-components.workspace = true
 guiraffe-flow-core.workspace = true
@@ -21,7 +21,7 @@ serde_json.workspace = true
 anyhow.workspace = true
 guiraffe-components.workspace = true
 guiraffe-test = { workspace = true, features = ["snapshot"] }
-gpui-kit = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { workspace = true, features = ["test-support"] }
 
 [features]
 default = []

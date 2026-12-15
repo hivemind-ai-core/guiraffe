@@ -2,7 +2,7 @@
 
 use std::{collections::HashSet, sync::Arc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window,
 };
 use guiraffe_core::{

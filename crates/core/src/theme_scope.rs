@@ -9,7 +9,7 @@
 //! the menu highlight) then answers with the scoped theme. Components need no changes.
 //!
 //! The patched themes are resolved once, when the enclosing theme or the patch changes, and
-//! kept by the app (a [`gpui_kit::GlobalScope`]); scopes with equal patches over the same
+//! kept by the app (a [`guiraffe_gpui::GlobalScope`]); scopes with equal patches over the same
 //! parent share one. A pass through a scope costs a lookup of its patch and a push and pop
 //! of one word, and allocates nothing. Outside any scope a theme read costs one comparison.
 //!
@@ -28,7 +28,7 @@ use std::{
     rc::Rc,
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, Bounds, Element, ElementId, Global, GlobalElementId, GlobalScope,
     GlobalScopeId, InspectorElementId, IntoElement, LayoutId, Pixels, Window,
 };
@@ -318,8 +318,8 @@ fn scopes(cx: &mut App) -> Scopes {
         generation: Rc::default(),
     };
     bump_on::<GuiraffeTheme>(&scopes.generation, cx);
-    bump_on::<gpui_kit::component::theme::Theme>(&scopes.generation, cx);
-    bump_on::<gpui_kit::component::menu::MenuHighlight>(&scopes.generation, cx);
+    bump_on::<guiraffe_gpui::component::theme::Theme>(&scopes.generation, cx);
+    bump_on::<guiraffe_gpui::component::menu::MenuHighlight>(&scopes.generation, cx);
     cx.set_global(scopes.clone());
     scopes
 }
@@ -343,11 +343,11 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
     // (and its views get the new scope) when a global theme changes, rather than a view
     // inside being built alone in a scope resolved over the old theme.
     let _ = cx.try_global::<GuiraffeTheme>();
-    let _ = cx.try_global::<gpui_kit::component::theme::Theme>();
-    let _ = cx.try_global::<gpui_kit::component::menu::MenuHighlight>();
+    let _ = cx.try_global::<guiraffe_gpui::component::theme::Theme>();
+    let _ = cx.try_global::<guiraffe_gpui::component::menu::MenuHighlight>();
     let scopes = scopes(cx);
     let key = Key {
-        parent: gpui_kit::active_global_scope(),
+        parent: guiraffe_gpui::active_global_scope(),
         patch: *patch,
         generation: scopes.generation.get(),
     };
@@ -358,12 +358,12 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
 
     let theme = patch.resolve(GuiraffeTheme::global(cx));
     let mut scope = GlobalScope::new();
-    if let Some(kit) = cx.try_global::<gpui_kit::component::theme::Theme>() {
+    if let Some(kit) = cx.try_global::<guiraffe_gpui::component::theme::Theme>() {
         let derived = kit.derive(|t| {
             if let Some(scheme) = patch.scheme {
                 t.mode = match scheme {
-                    Scheme::Light => gpui_kit::component::theme::ThemeMode::Light,
-                    Scheme::Dark => gpui_kit::component::theme::ThemeMode::Dark,
+                    Scheme::Light => guiraffe_gpui::component::theme::ThemeMode::Light,
+                    Scheme::Dark => guiraffe_gpui::component::theme::ThemeMode::Dark,
                 };
             }
             crate::theme::project_kit(&theme, t);
@@ -375,7 +375,7 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
     }
     let (fill, text) = theme.menu_highlight();
     let scope = scope
-        .with(gpui_kit::component::menu::MenuHighlight {
+        .with(guiraffe_gpui::component::menu::MenuHighlight {
             background: fill.to_hsla(),
             foreground: text.to_hsla(),
         })
@@ -392,7 +392,7 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
 
 /// Frees the scopes no window can put back. Runs between frames ([`App::defer`]), after the
 /// draw that resolved them has made its frame the drawn one, so every view laid out in a scope
-/// is in a frame [`gpui_kit::Window::retained_inherited_states`] walks.
+/// is in a frame [`guiraffe_gpui::Window::retained_inherited_states`] walks.
 fn sweep(cx: &mut App) {
     let Some(scopes) = cx.try_global::<Scopes>().cloned() else {
         return;
@@ -427,21 +427,21 @@ struct Enter;
 
 impl Enter {
     fn new(id: GlobalScopeId) -> Self {
-        gpui_kit::enter_global_scope(Some(id));
+        guiraffe_gpui::enter_global_scope(Some(id));
         Enter
     }
 }
 
 impl Drop for Enter {
     fn drop(&mut self) {
-        gpui_kit::leave_global_scope();
+        guiraffe_gpui::leave_global_scope();
     }
 }
 
 /// The scope's text colour, for text that inherits the window's (a label with no colour of
 /// its own). Read with the scope in effect.
-fn text_style(cx: &App) -> Option<gpui_kit::TextStyleRefinement> {
-    Some(gpui_kit::TextStyleRefinement {
+fn text_style(cx: &App) -> Option<guiraffe_gpui::TextStyleRefinement> {
+    Some(guiraffe_gpui::TextStyleRefinement {
         color: Some(GuiraffeTheme::global(cx).surface_shades().text.to_hsla()),
         ..Default::default()
     })
@@ -450,7 +450,7 @@ fn text_style(cx: &App) -> Option<gpui_kit::TextStyleRefinement> {
 /// Draws `child` with `patch` over the enclosing theme. See the [module docs](self).
 ///
 /// ```
-/// use gpui_kit::{IntoElement, ParentElement, div};
+/// use guiraffe_gpui::{IntoElement, ParentElement, div};
 /// use guiraffe_core::{ColorName, ThemePatch, theme_scope};
 ///
 /// fn faceplate(controls: impl IntoElement) -> impl IntoElement {
@@ -527,7 +527,7 @@ impl Element for ThemeScope {
         let mut child = self
             .child
             .take()
-            .unwrap_or_else(|| gpui_kit::Empty.into_any_element());
+            .unwrap_or_else(|| guiraffe_gpui::Empty.into_any_element());
         let layout =
             window.with_text_style(text_style(cx), |window| child.request_layout(window, cx));
         (layout, child)

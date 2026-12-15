@@ -4,7 +4,7 @@
 //! renders the preview from the current [`KnobValues`]. Turning a knob notifies only the inner
 //! preview entity, so neither the shell nor the knob row re-renders.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render,
     Styled, Subscription, Window, div, px,
 };
@@ -378,7 +378,7 @@ mod tests {
 
     /// Record automatic GPUI draws as well as explicitly stepped frames.
     fn assert_immediate_transition(demo: &str, changes: &[(usize, usize)]) {
-        use gpui_kit::{HeadlessAppContext, platform, size};
+        use guiraffe_gpui::{HeadlessAppContext, platform, size};
         use std::{
             cell::{Cell, RefCell},
             rc::Rc,
@@ -459,11 +459,11 @@ mod tests {
 
         struct FrameFixture(Entity<Playground>);
 
-        impl gpui_kit::Render for FrameFixture {
+        impl guiraffe_gpui::Render for FrameFixture {
             fn render(
                 &mut self,
                 _: &mut Window,
-                cx: &mut gpui_kit::Context<Self>,
+                cx: &mut guiraffe_gpui::Context<Self>,
             ) -> impl IntoElement {
                 div().size_full().child(self.0.read(cx).preview.clone())
             }

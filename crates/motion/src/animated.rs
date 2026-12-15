@@ -6,7 +6,7 @@
 
 use std::time::Instant;
 
-use gpui_kit::{App, Div, IntoElement, ParentElement, Styled, Window, div, px};
+use guiraffe_gpui::{App, Div, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::{
     lerp::Lerp,

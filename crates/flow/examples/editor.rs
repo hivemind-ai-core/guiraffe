@@ -1,4 +1,4 @@
-use gpui_kit::*;
+use guiraffe_gpui::*;
 use guiraffe_flow::{Flow, core::*};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let graph = Graph::from_parts(
@@ -16,9 +16,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Edge::new(2, 2, 3),
         ],
     )?;
-    gpui_kit::application().run(move |cx| {
+    guiraffe_gpui::application().run(move |cx| {
         guiraffe_core::init(cx);
-        let result = gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        let result = guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| match Flow::new(graph, cx) {
                 Ok(flow) => flow,
                 Err(error) => panic!("validated demo: {error}"),

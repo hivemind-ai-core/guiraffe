@@ -2,7 +2,7 @@
 //! that continues on its own after the host stops feeding.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, MouseButton, ParentElement, Render, Styled,
     TestAppContext, Window, div, px, size,
 };
@@ -17,7 +17,7 @@ use guiraffe_core::{
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 /// The level cell of a bank of one.
-fn one(meter: &Entity<MeterBank>, cx: &gpui_kit::App) -> LiveCell<MeterLevels> {
+fn one(meter: &Entity<MeterBank>, cx: &guiraffe_gpui::App) -> LiveCell<MeterLevels> {
     meter.read(cx).level_cell(0).expect("a bank of one")
 }
 
@@ -36,7 +36,7 @@ impl Render for Row {
 }
 
 /// Mono and stereo, a clipped meter, gain reduction, horizontal with LUFS.
-fn wall(cx: &mut gpui_kit::App) -> Vec<Entity<MeterBank>> {
+fn wall(cx: &mut guiraffe_gpui::App) -> Vec<Entity<MeterBank>> {
     let end = ScaleSide::End;
     let mono = MeterBank::new(1, MeterOptions::default().with_scale(end), cx);
     let stereo = MeterBank::new(1, MeterOptions::stereo().with_scale(end), cx);
@@ -112,7 +112,7 @@ fn meters_light_and_dark() {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_clip_latch_resets_by_click_and_by_bus_action(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut meters = None;
@@ -129,7 +129,7 @@ fn the_clip_latch_resets_by_click_and_by_bus_action(cx: &mut TestAppContext) {
             .detach()
     });
     let feed = vcx.update(|_, cx| one(&meter, cx));
-    let clip = |vcx: &mut gpui_kit::VisualTestContext| {
+    let clip = |vcx: &mut guiraffe_gpui::VisualTestContext| {
         vcx.update(|_, cx| {
             feed.store(MeterLevels::stereo(
                 Level::new(0.5, -3.0),
@@ -148,7 +148,7 @@ fn the_clip_latch_resets_by_click_and_by_bus_action(cx: &mut TestAppContext) {
     let bars = vcx
         .update(|_, cx| meter.read(cx).bars_bounds())
         .expect("bars");
-    let top = gpui_kit::point(bars.center().x, bars.origin.y + px(4.));
+    let top = guiraffe_gpui::point(bars.center().x, bars.origin.y + px(4.));
     vcx.simulate_click(top, Default::default());
     vcx.run_until_parked();
     assert!(
@@ -174,7 +174,7 @@ fn the_clip_latch_resets_by_click_and_by_bus_action(cx: &mut TestAppContext) {
     let _ = MouseButton::Left;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn decay_continues_after_the_host_stops_feeding(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut meters = None;
@@ -191,7 +191,7 @@ fn decay_continues_after_the_host_stops_feeding(cx: &mut TestAppContext) {
     });
     vcx.run_until_parked();
     feed.store(MeterLevels::mono(Level::SILENT));
-    let peak = |vcx: &mut gpui_kit::VisualTestContext| {
+    let peak = |vcx: &mut guiraffe_gpui::VisualTestContext| {
         vcx.update(|_, cx| meter.read(cx).channel_states(0).expect("meter 0")[0])
     };
     let start = peak(vcx);
@@ -226,7 +226,7 @@ impl Render for Resizable {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_filling_meter_follows_its_container_without_parent_renders(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let renders = Rc::new(RefCell::new(0));
@@ -237,7 +237,7 @@ fn a_filling_meter_follows_its_container_without_parent_renders(cx: &mut TestApp
         renders: r,
     });
     vcx.run_until_parked();
-    let bars = |vcx: &mut gpui_kit::VisualTestContext| {
+    let bars = |vcx: &mut guiraffe_gpui::VisualTestContext| {
         let meter = vcx.update(|_, cx| host.read(cx).meter.clone());
         let bounds = vcx.update(|_, cx| meter.read(cx).bars_bounds());
         f32::from(bounds.expect("bars").size.height)
@@ -253,7 +253,7 @@ fn a_filling_meter_follows_its_container_without_parent_renders(cx: &mut TestApp
     assert_eq!(bars(vcx), 210., "the bar fills the resized container");
     // Filling adds no parent renders: feeding costs the parent what a fixed meter's does
     // (none).
-    let parent_renders = |vcx: &mut gpui_kit::VisualTestContext, host: &Entity<Resizable>| {
+    let parent_renders = |vcx: &mut guiraffe_gpui::VisualTestContext, host: &Entity<Resizable>| {
         let renders = vcx.update(|_, cx| host.read(cx).renders.clone());
         let before = *renders.borrow();
         let meter = vcx.update(|_, cx| host.read(cx).meter.clone());
@@ -286,7 +286,7 @@ fn a_filling_meter_follows_its_container_without_parent_renders(cx: &mut TestApp
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn lufs_readouts_and_the_scale_are_options_on_any_bank(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut banks = None;

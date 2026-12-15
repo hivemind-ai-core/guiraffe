@@ -1,7 +1,7 @@
 //! The checks: the findings an agent gets about a screen.
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     Context, FocusHandle, IntoElement, Render, Role, TestAppContext, TestSupportExt, Window, div,
     px,
 };
@@ -99,7 +99,7 @@ fn report(cx: &mut TestAppContext, defective: bool) -> CheckReport {
     checks::run(&mut driver, &GuiraffeTheme::default())
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_target_that_is_too_small_is_reported(cx: &mut TestAppContext) {
     let report = report(cx, true);
     let findings = report.of("hit-target");
@@ -111,7 +111,7 @@ fn a_target_that_is_too_small_is_reported(cx: &mut TestAppContext) {
     assert_eq!(findings[0].severity, Severity::Error);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_interactive_node_without_a_name_is_reported(cx: &mut TestAppContext) {
     let report = report(cx, true);
     let findings = report.of("unlabeled");
@@ -122,7 +122,7 @@ fn an_interactive_node_without_a_name_is_reported(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_clean_screen_has_no_findings(cx: &mut TestAppContext) {
     let report = report(cx, false);
     assert!(report.findings.is_empty(), "{:?}", report.findings);

@@ -3,7 +3,7 @@
 //! tools, value axes and framing.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement,
     Pixels, Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
@@ -103,7 +103,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
@@ -219,7 +219,7 @@ fn shift() -> Modifiers {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_graph_shares_the_sheets_selection(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let p = m.key(10, 2);
@@ -262,7 +262,7 @@ fn the_graph_shares_the_sheets_selection(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dragging_keys_moves_time_and_value_as_one_undoable_action(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let p = m.key(10, 3);
@@ -304,7 +304,7 @@ fn dragging_keys_moves_time_and_value_as_one_undoable_action(cx: &mut TestAppCon
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn selected_bezier_keys_show_handles_that_drag_through_the_host_clamp(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.vcx.update(|_, cx| {
@@ -366,7 +366,7 @@ fn selected_bezier_keys_show_handles_that_drag_through_the_host_clamp(cx: &mut T
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn drawing_writes_one_simplified_snapped_stroke(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.vcx.update(|_, cx| {
@@ -431,7 +431,7 @@ fn drawing_writes_one_simplified_snapped_stroke(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn erasing_removes_the_keys_a_sweep_crosses_in_one_action(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.tool(CurveTool::Erase);
@@ -459,7 +459,7 @@ fn erasing_removes_the_keys_a_sweep_crosses_in_one_action(cx: &mut TestAppContex
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn log_axis_places_keys_by_their_taper_and_frames_selected_keys(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     // 200 Hz is one third of the way up a 20 Hz .. 20 kHz log range.
@@ -483,7 +483,7 @@ fn log_axis_places_keys_by_their_taper_and_frames_selected_keys(cx: &mut TestApp
     let p = m.key(10, 3);
     m.click(p, shift());
     m.vcx.update(|window, cx| {
-        let handle = gpui_kit::Focusable::focus_handle(m.curves.read(cx), cx);
+        let handle = guiraffe_gpui::Focusable::focus_handle(m.curves.read(cx), cx);
         handle.focus(window, cx);
     });
     m.vcx.simulate_keystrokes("f");
@@ -511,7 +511,7 @@ fn log_axis_places_keys_by_their_taper_and_frames_selected_keys(cx: &mut TestApp
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_host_evaluator_draws_and_sheet_edits_reach_the_graph(cx: &mut TestAppContext) {
     let m = mount(cx);
     let calls = Rc::new(std::cell::Cell::new(0usize));
@@ -562,9 +562,9 @@ fn the_host_evaluator_draws_and_sheet_edits_reach_the_graph(cx: &mut TestAppCont
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_cached_graph_is_not_redrawn_when_a_sibling_changes(cx: &mut TestAppContext) {
-    use gpui_kit::StyleRefinement;
+    use guiraffe_gpui::StyleRefinement;
     struct Sibling(u32);
     impl Render for Sibling {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -590,7 +590,7 @@ fn a_cached_graph_is_not_redrawn_when_a_sibling_changes(cx: &mut TestAppContext)
         }
     }
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
@@ -629,7 +629,7 @@ fn a_cached_graph_is_not_redrawn_when_a_sibling_changes(cx: &mut TestAppContext)
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
     use guiraffe_components::hit::HitTest;
     use guiraffe_timeline::DopeCurvesHit;

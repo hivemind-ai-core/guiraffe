@@ -3,7 +3,7 @@
 //! closes it all; Escape closes one level at a time, and focus returns per issue 276.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext as _, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window,
     component::button::Button,
@@ -103,7 +103,7 @@ impl Render for LinkEditor {
 
 fn mount(cx: &mut TestAppContext) -> (&mut VisualTestContext, Log, FocusHandle) {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_components::init(cx);
     });
     let log = Log::default();
@@ -149,7 +149,7 @@ fn open_editor(vcx: &mut VisualTestContext) {
     assert!(open(vcx, "link-content"), "the popover opens");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn picking_from_a_dropdown_and_its_submenu_keeps_the_popover_open(cx: &mut TestAppContext) {
     let (vcx, log, _) = mount(cx);
     open_editor(vcx);
@@ -203,7 +203,7 @@ fn picking_from_a_dropdown_and_its_submenu_keeps_the_popover_open(cx: &mut TestA
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn picking_from_a_select_and_using_a_nested_popover_keeps_the_popover_open(
     cx: &mut TestAppContext,
 ) {
@@ -214,7 +214,7 @@ fn picking_from_a_select_and_using_a_nested_popover_keeps_the_popover_open(
     // The Select list is the overlay opened from the popover (depth 1).
     let list = vcx.update(|window, cx| {
         window.render_frame(cx);
-        gpui_kit::base::OverlayNode::surfaces(window, cx)
+        guiraffe_gpui::base::OverlayNode::surfaces(window, cx)
             .into_iter()
             .find(|(depth, _)| *depth == 1)
             .map(|(_, bounds)| bounds)
@@ -236,7 +236,7 @@ fn picking_from_a_select_and_using_a_nested_popover_keeps_the_popover_open(
     assert!(
         vcx.update(|window, cx| {
             window.render_frame(cx);
-            gpui_kit::base::OverlayNode::surfaces(window, cx)
+            guiraffe_gpui::base::OverlayNode::surfaces(window, cx)
                 .iter()
                 .all(|(depth, _)| *depth == 0)
         }),
@@ -254,7 +254,7 @@ fn picking_from_a_select_and_using_a_nested_popover_keeps_the_popover_open(
     assert!(open(vcx, "link-content"), "and its parent");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_press_outside_the_stack_closes_all_of_it(cx: &mut TestAppContext) {
     let (vcx, _, _) = mount(cx);
     open_editor(vcx);
@@ -275,7 +275,7 @@ fn a_press_outside_the_stack_closes_all_of_it(cx: &mut TestAppContext) {
     assert!(!open(vcx, "link-content"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_unwinds_one_level_at_a_time_and_focus_returns(cx: &mut TestAppContext) {
     let (vcx, _, trigger) = mount(cx);
     // From the keyboard, so focus returns to the trigger.

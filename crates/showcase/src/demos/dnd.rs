@@ -1,5 +1,5 @@
 use crate::catalog::Entry;
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
     ParentElement, Render, SharedString, StyleRefinement, Styled, Subscription, Window,
     component::dock::{BasePanel, DockLayout},

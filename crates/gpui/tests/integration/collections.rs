@@ -1,15 +1,15 @@
 use crate::common;
 use std::ops::Range;
 
-use gpui_kit::component::{
+use guiraffe_gpui::component::{
     IndexPath,
     button::Button,
     list::{List, ListDelegate, ListItem, ListState},
     table::{Column, ColumnSort, DataTable, TableDelegate, TableEvent, TableSelection, TableState},
     tree::{Tree, TreeItem, TreeState},
 };
-use gpui_kit::test::{ClickOptions, TestSupportExt, TestWindowExt};
-use gpui_kit::{
+use guiraffe_gpui::test::{ClickOptions, TestSupportExt, TestWindowExt};
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, Focusable, Modifiers, TestAppContext, Window, div, point,
     prelude::*, px, size,
 };
@@ -26,9 +26,9 @@ impl Render for Files {
             }))
     }
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tree_pointer_and_keyboard_expand_collapse_and_select_nodes(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(480.), px(320.))), |window, cx| {
         cx.new(|cx| {
             let tree = cx.new(|cx| {
@@ -93,9 +93,9 @@ impl Render for Records {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_selection_getters_follow_the_active_mode(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, handle_content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
             cx.new(|cx| Records {
@@ -189,7 +189,7 @@ impl TableDelegate for LabelledRows {
     ) -> impl IntoElement {
         div().child(format!("{row}:{col}"))
     }
-    fn cell_label(&self, row: usize, col: usize, _: &App) -> Option<gpui_kit::SharedString> {
+    fn cell_label(&self, row: usize, col: usize, _: &App) -> Option<guiraffe_gpui::SharedString> {
         Some(format!("{row}:{col}").into())
     }
 }
@@ -205,9 +205,9 @@ impl Render for LabelledRecords {
 /// Plain text in a cell is invisible to a screen reader, so the table exposes
 /// its own structure: a grid, column headers named after their columns, and
 /// cells named by the delegate.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_exposes_its_header_and_cells_to_assistive_technology(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
         cx.new(|cx| LabelledRecords {
             table: cx.new(|cx| TableState::new(LabelledRows, window, cx)),
@@ -215,14 +215,14 @@ fn table_exposes_its_header_and_cells_to_assistive_technology(cx: &mut TestAppCo
     });
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        assert_eq!(window.find("table").role(), Some(gpui_kit::Role::Grid));
+        assert_eq!(window.find("table").role(), Some(guiraffe_gpui::Role::Grid));
         for (ix, name) in ["Name", "Status"].into_iter().enumerate() {
             let header = window.find(("col-header", ix));
-            assert_eq!(header.role(), Some(gpui_kit::Role::ColumnHeader));
+            assert_eq!(header.role(), Some(guiraffe_gpui::Role::ColumnHeader));
             assert_eq!(header.label(), Some(name));
         }
         let cell = window.find("table-cell-3:1");
-        assert_eq!(cell.role(), Some(gpui_kit::Role::Cell));
+        assert_eq!(cell.role(), Some(guiraffe_gpui::Role::Cell));
         assert_eq!(cell.label(), Some("3:1"));
     })
     .unwrap();
@@ -231,9 +231,9 @@ fn table_exposes_its_header_and_cells_to_assistive_technology(cx: &mut TestAppCo
 /// A row's text is in its cells, so each row is named after them, and a screen
 /// reader moving through the rows reads more than "row". A table whose cells
 /// have no labels leaves its rows unnamed.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_rows_are_named_after_their_cells(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (labelled, _) = common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
         cx.new(|cx| LabelledRecords {
             table: cx.new(|cx| TableState::new(LabelledRows, window, cx)),
@@ -247,14 +247,14 @@ fn table_rows_are_named_after_their_cells(cx: &mut TestAppContext) {
     cx.update_window(labelled.into(), |_, window, cx| {
         window.render_frame(cx);
         let row = window.find(("row", 3usize));
-        assert_eq!(row.role(), Some(gpui_kit::Role::Row));
+        assert_eq!(row.role(), Some(guiraffe_gpui::Role::Row));
         assert_eq!(row.label(), Some("3:0, 3:1"));
     })
     .unwrap();
     cx.update_window(plain.into(), |_, window, cx| {
         window.render_frame(cx);
         let row = window.find(("row", 3usize));
-        assert_eq!(row.role(), Some(gpui_kit::Role::Row));
+        assert_eq!(row.role(), Some(guiraffe_gpui::Role::Row));
         assert_eq!(row.label(), None);
     })
     .unwrap();
@@ -262,9 +262,9 @@ fn table_rows_are_named_after_their_cells(cx: &mut TestAppContext) {
 
 /// The grid is the element that holds the keyboard focus, so a screen reader
 /// is told the grid has the focus, not the window, and follows the arrows.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_focused_table_is_its_named_grid(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
             cx.new(|cx| NamedRecords {
@@ -276,7 +276,7 @@ fn a_focused_table_is_its_named_grid(cx: &mut TestAppContext) {
         window.focus(&focus, cx);
         window.render_frame(cx);
         let table = window.find("table");
-        assert_eq!(table.role(), Some(gpui_kit::Role::Grid));
+        assert_eq!(table.role(), Some(guiraffe_gpui::Role::Grid));
         assert_eq!(table.label(), Some("Records"));
         assert_eq!(table.focused(), Some(true));
         assert_eq!(window.find("table-inner").role(), None);
@@ -301,9 +301,9 @@ impl Render for TableBetweenButtons {
 
 /// The table is one tab stop: Tab and Shift+Tab leave it, and the arrow keys
 /// keep moving inside it, in both row and cell selection.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_moves_focus_through_a_table_as_one_stop(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     for cell_selectable in [false, true] {
         let (handle, content) =
             common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
@@ -404,10 +404,10 @@ impl Render for WideRecords {
 /// A column narrowed while the table is scrolled to its right end loses as
 /// much width as the pointer moves, though the scroll clamps as the columns
 /// narrow and moves the column's left edge.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn resizing_a_column_in_a_scrolled_table_follows_the_pointer(cx: &mut TestAppContext) {
-    use gpui_kit::InputEvent as _;
-    cx.update(gpui_kit::init);
+    use guiraffe_gpui::InputEvent as _;
+    cx.update(guiraffe_gpui::init);
     let (handle, content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
             cx.new(|cx| WideRecords {
@@ -423,7 +423,7 @@ fn resizing_a_column_in_a_scrolled_table_follows_the_pointer(cx: &mut TestAppCon
 
         let edge = window.find(("col-header", 2usize)).bounds();
         let start = point(edge.right() - px(1.), edge.center().y);
-        let mouse_move = |position, pressed_button| gpui_kit::MouseMoveEvent {
+        let mouse_move = |position, pressed_button| guiraffe_gpui::MouseMoveEvent {
             position,
             pressed_button,
             modifiers: Default::default(),
@@ -431,8 +431,8 @@ fn resizing_a_column_in_a_scrolled_table_follows_the_pointer(cx: &mut TestAppCon
         window.dispatch_event(mouse_move(start, None).to_platform_input(), cx);
         window.render_frame(cx);
         window.dispatch_event(
-            gpui_kit::MouseDownEvent {
-                button: gpui_kit::MouseButton::Left,
+            guiraffe_gpui::MouseDownEvent {
+                button: guiraffe_gpui::MouseButton::Left,
                 position: start,
                 modifiers: Default::default(),
                 click_count: 1,
@@ -444,14 +444,14 @@ fn resizing_a_column_in_a_scrolled_table_follows_the_pointer(cx: &mut TestAppCon
         for step in 1..=10 {
             let position = start - point(px(10. * step as f32), px(0.));
             window.dispatch_event(
-                mouse_move(position, Some(gpui_kit::MouseButton::Left)).to_platform_input(),
+                mouse_move(position, Some(guiraffe_gpui::MouseButton::Left)).to_platform_input(),
                 cx,
             );
             window.render_frame(cx);
         }
         window.dispatch_event(
-            gpui_kit::MouseUpEvent {
-                button: gpui_kit::MouseButton::Left,
+            guiraffe_gpui::MouseUpEvent {
+                button: guiraffe_gpui::MouseButton::Left,
                 position: start - point(px(100.), px(0.)),
                 modifiers: Default::default(),
                 click_count: 1,
@@ -467,10 +467,10 @@ fn resizing_a_column_in_a_scrolled_table_follows_the_pointer(cx: &mut TestAppCon
 }
 
 /// A second press can begin a resize when the delegate cannot fit the column.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dragging_after_an_unavailable_column_fit_resizes(cx: &mut TestAppContext) {
-    use gpui_kit::InputEvent as _;
-    cx.update(gpui_kit::init);
+    use guiraffe_gpui::InputEvent as _;
+    cx.update(guiraffe_gpui::init);
     let (handle, content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
             cx.new(|cx| WideRecords {
@@ -482,7 +482,7 @@ fn dragging_after_an_unavailable_column_fit_resizes(cx: &mut TestAppContext) {
         let table = content.read(cx).table.clone();
         let header = window.find(("col-header", 0usize)).bounds();
         let start = point(header.right() - px(1.), header.center().y);
-        let mouse_move = |position, pressed_button| gpui_kit::MouseMoveEvent {
+        let mouse_move = |position, pressed_button| guiraffe_gpui::MouseMoveEvent {
             position,
             pressed_button,
             modifiers: Default::default(),
@@ -491,8 +491,8 @@ fn dragging_after_an_unavailable_column_fit_resizes(cx: &mut TestAppContext) {
         window.render_frame(cx);
         for click_count in 1..=2 {
             window.dispatch_event(
-                gpui_kit::MouseDownEvent {
-                    button: gpui_kit::MouseButton::Left,
+                guiraffe_gpui::MouseDownEvent {
+                    button: guiraffe_gpui::MouseButton::Left,
                     position: start,
                     modifiers: Default::default(),
                     click_count,
@@ -503,8 +503,8 @@ fn dragging_after_an_unavailable_column_fit_resizes(cx: &mut TestAppContext) {
             );
             if click_count == 1 {
                 window.dispatch_event(
-                    gpui_kit::MouseUpEvent {
-                        button: gpui_kit::MouseButton::Left,
+                    guiraffe_gpui::MouseUpEvent {
+                        button: guiraffe_gpui::MouseButton::Left,
                         position: start,
                         modifiers: Default::default(),
                         click_count,
@@ -518,14 +518,14 @@ fn dragging_after_an_unavailable_column_fit_resizes(cx: &mut TestAppContext) {
         for step in 1..=4 {
             let position = start + point(px(10. * step as f32), px(0.));
             window.dispatch_event(
-                mouse_move(position, Some(gpui_kit::MouseButton::Left)).to_platform_input(),
+                mouse_move(position, Some(guiraffe_gpui::MouseButton::Left)).to_platform_input(),
                 cx,
             );
             window.render_frame(cx);
         }
         window.dispatch_event(
-            gpui_kit::MouseUpEvent {
-                button: gpui_kit::MouseButton::Left,
+            guiraffe_gpui::MouseUpEvent {
+                button: guiraffe_gpui::MouseButton::Left,
                 position: end,
                 modifiers: Default::default(),
                 click_count: 2,
@@ -540,9 +540,9 @@ fn dragging_after_an_unavailable_column_fit_resizes(cx: &mut TestAppContext) {
 
 /// In cell selection mode each cell is a grid cell that reports whether it is
 /// selected, which is how a screen reader learns the selection.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn selectable_cells_report_their_selection(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
             cx.new(|cx| LabelledRecords {
@@ -554,7 +554,7 @@ fn selectable_cells_report_their_selection(cx: &mut TestAppContext) {
         table.update(cx, |table, cx| table.set_selected_cell(2, 1, cx));
         window.render_frame(cx);
         let selected = window.find("table-cell-2:1");
-        assert_eq!(selected.role(), Some(gpui_kit::Role::GridCell));
+        assert_eq!(selected.role(), Some(guiraffe_gpui::Role::GridCell));
         assert_eq!(selected.selected(), Some(true));
         assert_eq!(window.find("table-cell-2:0").selected(), Some(false));
     })
@@ -582,10 +582,10 @@ impl Render for RecordsBelowLabel {
 /// Right clicks the first cell of `row`, past the row header; the cells
 /// themselves are not observed.
 fn right_click_row(window: &mut Window, row: usize, cx: &mut App) {
-    use gpui_kit::InputEvent as _;
+    use guiraffe_gpui::InputEvent as _;
     let position = window.find(("row", row)).bounds().origin + point(px(100.), px(5.));
     window.dispatch_event(
-        gpui_kit::MouseMoveEvent {
+        guiraffe_gpui::MouseMoveEvent {
             position,
             pressed_button: None,
             modifiers: Default::default(),
@@ -595,8 +595,8 @@ fn right_click_row(window: &mut Window, row: usize, cx: &mut App) {
     );
     window.render_frame(cx);
     window.dispatch_event(
-        gpui_kit::MouseDownEvent {
-            button: gpui_kit::MouseButton::Right,
+        guiraffe_gpui::MouseDownEvent {
+            button: guiraffe_gpui::MouseButton::Right,
             position,
             modifiers: Default::default(),
             click_count: 1,
@@ -606,8 +606,8 @@ fn right_click_row(window: &mut Window, row: usize, cx: &mut App) {
         cx,
     );
     window.dispatch_event(
-        gpui_kit::MouseUpEvent {
-            button: gpui_kit::MouseButton::Right,
+        guiraffe_gpui::MouseUpEvent {
+            button: guiraffe_gpui::MouseButton::Right,
             position,
             modifiers: Default::default(),
             click_count: 1,
@@ -639,7 +639,7 @@ impl TableDelegate for RowsSelectedOnPress {
     ) -> impl IntoElement {
         div().size_full().when(col == 1, |this| {
             this.on_mouse_down(
-                gpui_kit::MouseButton::Left,
+                guiraffe_gpui::MouseButton::Left,
                 cx.listener(move |table, _, _, cx| table.set_selected_row(row, cx)),
             )
         })
@@ -657,10 +657,10 @@ fn open_press_records(
     cx: &mut TestAppContext,
     cell_selectable: bool,
 ) -> (
-    gpui_kit::AnyWindowHandle,
+    guiraffe_gpui::AnyWindowHandle,
     Entity<TableState<RowsSelectedOnPress>>,
 ) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), move |window, cx| {
             cx.new(|cx| PressRecords {
@@ -676,7 +676,7 @@ fn open_press_records(
     (handle.into(), table)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_keeps_focus_when_a_cell_selects_its_row_on_mouse_down(cx: &mut TestAppContext) {
     let (handle, table) = open_press_records(cx, false);
     cx.update_window(handle, |_, window, cx| {
@@ -689,7 +689,7 @@ fn table_keeps_focus_when_a_cell_selects_its_row_on_mouse_down(cx: &mut TestAppC
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_row_header_click_selects_its_row_once(cx: &mut TestAppContext) {
     let (handle, table) = open_press_records(cx, true);
     let selected = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -712,9 +712,9 @@ fn table_row_header_click_selects_its_row_once(cx: &mut TestAppContext) {
     assert_eq!(*selected.borrow(), [2]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_forgets_a_right_clicked_cell_on_the_next_click(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, handle_content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
             cx.new(|cx| RecordsBelowLabel {
@@ -746,9 +746,9 @@ fn table_forgets_a_right_clicked_cell_on_the_next_click(cx: &mut TestAppContext)
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_retains_navigation_positions_when_selection_mode_changes(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, handle_content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
             cx.new(|cx| Records {
@@ -773,9 +773,9 @@ fn table_retains_navigation_positions_when_selection_mode_changes(cx: &mut TestA
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_home_and_end_select_the_first_and_last_row(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, handle_content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
             cx.new(|cx| Records {
@@ -816,9 +816,9 @@ fn table_home_and_end_select_the_first_and_last_row(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_selects_rows_and_keyboard_scrolls_virtualized_content(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
         cx.new(|cx| Records {
             table: cx.new(|cx| TableState::new(Rows, window, cx).row_selectable(true)),
@@ -842,7 +842,7 @@ fn table_selects_rows_and_keyboard_scrolls_virtualized_content(cx: &mut TestAppC
         assert!(window.try_find(("row", 1usize)).is_none());
         window.scroll(
             "table",
-            gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(0.), px(2000.))),
+            guiraffe_gpui::ScrollDelta::Pixels(guiraffe_gpui::point(px(0.), px(2000.))),
             cx,
         );
         assert!(window.find(("row", 1usize)).visible());
@@ -850,9 +850,9 @@ fn table_selects_rows_and_keyboard_scrolls_virtualized_content(cx: &mut TestAppC
     })
     .unwrap();
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_keyboard_leaves_rows_unselected_when_rows_are_not_selectable(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, handle_content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
             cx.new(|cx| Records {
@@ -964,7 +964,7 @@ fn open_table_probe(
     cx: &mut TestAppContext,
     rows_count: usize,
     stripe: bool,
-) -> (gpui_kit::AnyWindowHandle, Entity<TableState<TableProbe>>) {
+) -> (guiraffe_gpui::AnyWindowHandle, Entity<TableState<TableProbe>>) {
     open_table_probe_with_delegate(cx, TableProbe::new(rows_count), stripe)
 }
 
@@ -972,8 +972,8 @@ fn open_table_probe_with_delegate(
     cx: &mut TestAppContext,
     delegate: TableProbe,
     stripe: bool,
-) -> (gpui_kit::AnyWindowHandle, Entity<TableState<TableProbe>>) {
-    cx.update(gpui_kit::init);
+) -> (guiraffe_gpui::AnyWindowHandle, Entity<TableState<TableProbe>>) {
+    cx.update(guiraffe_gpui::init);
     let (handle, content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), move |window, cx| {
             cx.new(|cx| TableProbeView {
@@ -987,7 +987,7 @@ fn open_table_probe_with_delegate(
     (handle.into(), table)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_reports_one_row_and_empty_visible_ranges(cx: &mut TestAppContext) {
     let (handle, table) = open_table_probe(cx, 1, false);
     cx.update_window(handle, |_, window, cx| {
@@ -1010,7 +1010,7 @@ fn table_reports_one_row_and_empty_visible_ranges(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_visible_range_stops_at_the_last_row_under_stripe_filler(cx: &mut TestAppContext) {
     let (handle, table) = open_table_probe(cx, 3, true);
     cx.update_window(handle, |_, window, cx| {
@@ -1025,7 +1025,7 @@ fn table_visible_range_stops_at_the_last_row_under_stripe_filler(cx: &mut TestAp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_reports_one_scrollable_column_with_and_without_fixed_columns(cx: &mut TestAppContext) {
     for left_columns_count in [0, 1] {
         let delegate = TableProbe {
@@ -1051,7 +1051,7 @@ fn table_reports_one_scrollable_column_with_and_without_fixed_columns(cx: &mut T
 
 /// Right-fixed columns stay at the right edge while the columns between the
 /// fixed ones scroll, and are left out of the scrollable column ranges.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_pins_right_fixed_columns_while_scrolling(cx: &mut TestAppContext) {
     let delegate = TableProbe {
         columns_count: 8,
@@ -1098,9 +1098,9 @@ fn table_pins_right_fixed_columns_while_scrolling(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_modifier_clicks_select_rows_unless_turned_off(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let secondary = cx.update(|cx| Modifiers::secondary_key(cx));
     let shift = Modifiers::shift();
     // The row header, shown in cell selection, is the narrow column before
@@ -1144,9 +1144,9 @@ fn table_modifier_clicks_select_rows_unless_turned_off(cx: &mut TestAppContext) 
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_modifier_clicks_on_the_selected_cell_escalate_unless_turned_off(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     // Without a row header, the first cell starts at the row's leading edge.
     let first_cell = ClickOptions::new().with_offset(point(px(6.), px(5.)));
     for (select_on_modifier_click, expected) in [
@@ -1218,9 +1218,9 @@ impl Render for Picker {
         div().size_full().child(List::new(&self.list))
     }
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn list_click_confirms_as_secondary_with_the_secondary_modifier(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, picker) = common::open_window(cx, Some(size(px(320.), px(240.))), |window, cx| {
         cx.new(|cx| Picker {
             list: cx.new(|cx| ListState::new(Choices { confirmed: vec![] }, window, cx)),
@@ -1283,9 +1283,9 @@ impl Render for SortableRecords {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn table_sort_icon_is_a_labelled_button_that_cycles_the_sort(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, handle_content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
             cx.new(|cx| SortableRecords {
@@ -1297,7 +1297,7 @@ fn table_sort_icon_is_a_labelled_button_that_cycles_the_sort(cx: &mut TestAppCon
         window.render_frame(cx);
 
         let icon = window.find(("icon-sort", 0usize));
-        assert_eq!(icon.role(), Some(gpui_kit::Role::Button));
+        assert_eq!(icon.role(), Some(guiraffe_gpui::Role::Button));
         assert_eq!(icon.label(), Some("Sort by Name"));
         assert!(window.try_find(("icon-sort", 1usize)).is_none());
         assert_eq!(table.read(cx).selected_col(), None);

@@ -2,7 +2,7 @@
 #![allow(unsafe_code)]
 
 use backtrace::Backtrace;
-use gpui_kit::{App, Window};
+use guiraffe_gpui::{App, Window};
 use guiraffe_bench::allocator::{CountingAllocator, Counts, count_allocations};
 use std::{
     alloc::{GlobalAlloc, Layout},

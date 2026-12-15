@@ -1,7 +1,7 @@
 //! API conventions §12.5 interaction tests for ActionIcon, close_button and Pill remove.
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
     ParentElement, Render, Role, Styled, TestAppContext, VisualTestContext, Window,
     assets::IconName,
@@ -77,7 +77,7 @@ fn setup(cx: &mut TestAppContext) -> (&mut VisualTestContext, Entity<Host>, Focu
     (vcx, host, handle)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn click_fires_without_taking_focus(cx: &mut TestAppContext) {
     let (vcx, host, input) = setup(cx);
     vcx.update(|window, cx| {
@@ -87,7 +87,7 @@ fn click_fires_without_taking_focus(cx: &mut TestAppContext) {
     assert_eq!(host.read_with(vcx, |h, _| h.hits.get()), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn disabled_suppresses_click_and_is_exposed(cx: &mut TestAppContext) {
     let (vcx, host, input) = setup(cx);
     vcx.update(|window, cx| {
@@ -100,7 +100,7 @@ fn disabled_suppresses_click_and_is_exposed(cx: &mut TestAppContext) {
     assert_eq!(host.read_with(vcx, |h, _| h.disabled_hits.get()), 0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_activation_inside_focus_scope(cx: &mut TestAppContext) {
     let (vcx, host, input) = setup(cx);
     vcx.update(|window, cx| {
@@ -123,7 +123,7 @@ fn keyboard_activation_inside_focus_scope(cx: &mut TestAppContext) {
     assert_eq!(host.read_with(vcx, |h, _| h.hits.get()), 2);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn roles_and_names(cx: &mut TestAppContext) {
     let (vcx, host, _) = setup(cx);
     vcx.update(|window, cx| {
@@ -133,15 +133,15 @@ fn roles_and_names(cx: &mut TestAppContext) {
         let remove = window.find_by_label("Remove Rust");
         assert_eq!(remove.role(), Some(Role::Button));
         window.click_at(
-            (gpui_kit::ElementId::from("pill"), "remove"),
-            gpui_kit::point(px(4.), px(4.)),
+            (guiraffe_gpui::ElementId::from("pill"), "remove"),
+            guiraffe_gpui::point(px(4.), px(4.)),
             cx,
         );
     });
     assert_eq!(host.read_with(vcx, |h, _| h.removed.get()), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn focus_hover_and_press_never_move_layout(cx: &mut TestAppContext) {
     let (vcx, _, _) = setup(cx);
     let sels = ["fav-box", "close-box"];
@@ -164,7 +164,7 @@ fn focus_hover_and_press_never_move_layout(cx: &mut TestAppContext) {
 
 /// The Indicator reserves its badge overhang: the mark lies inside the wrapper, so an
 /// `overflow_hidden` ancestor (Paper) never clips it.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn indicator_mark_stays_inside_its_wrapper(cx: &mut TestAppContext) {
     use guiraffe_components::{Indicator, ThemeIcon};
     struct V;
@@ -195,7 +195,7 @@ fn indicator_mark_stays_inside_its_wrapper(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn loading_ignores_presses_and_announces_progress(cx: &mut TestAppContext) {
     struct V(Rc<Cell<u32>>);
     impl Render for V {
@@ -228,7 +228,7 @@ fn loading_ignores_presses_and_announces_progress(cx: &mut TestAppContext) {
 /// A toggle ActionIcon: clicking flips it without taking focus (§12.3), its state is exposed
 /// as pressed/selected (§12.4), "on" adds a shape cue (not colour only) without moving
 /// layout (§12.2), and the tooltip is the accessible description and shows on hover.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn toggled_action_icon_exposes_pressed_state_and_tooltip(cx: &mut TestAppContext) {
     struct V {
         on: Rc<Cell<bool>>,

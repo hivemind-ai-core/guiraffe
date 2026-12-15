@@ -10,7 +10,7 @@ use std::{
     time::Duration,
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     ClipboardItem, Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
     Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
@@ -36,7 +36,7 @@ type Events = Rc<RefCell<Vec<GridEvent>>>;
 
 fn mount(
     cx: &mut TestAppContext,
-    make: impl FnOnce(&mut gpui_kit::App) -> GridHandle,
+    make: impl FnOnce(&mut guiraffe_gpui::App) -> GridHandle,
 ) -> (GridHandle, Events, &mut VisualTestContext) {
     let events: Events = Rc::default();
     let ev = events.clone();
@@ -56,7 +56,7 @@ fn mount(
     (grid, events, vcx)
 }
 
-fn at(grid: &GridHandle, row: usize, col: usize) -> Point<gpui_kit::Pixels> {
+fn at(grid: &GridHandle, row: usize, col: usize) -> Point<guiraffe_gpui::Pixels> {
     let b = grid.bounds();
     let h = grid.row_height();
     let (sx, sy) = grid.scroll_offset();
@@ -67,7 +67,7 @@ fn at(grid: &GridHandle, row: usize, col: usize) -> Point<gpui_kit::Pixels> {
     b.origin + point(px(x), px(y))
 }
 
-fn click(vcx: &mut VisualTestContext, p: Point<gpui_kit::Pixels>) {
+fn click(vcx: &mut VisualTestContext, p: Point<guiraffe_gpui::Pixels>) {
     vcx.simulate_click(p, Modifiers::default());
     vcx.run_until_parked();
 }
@@ -100,7 +100,7 @@ fn people() -> VecSource<(String, i64)> {
     )
 }
 
-fn editable_grid(cx: &mut gpui_kit::App) -> GridHandle {
+fn editable_grid(cx: &mut guiraffe_gpui::App) -> GridHandle {
     let g = GridHandle::new(
         people(),
         vec![
@@ -140,7 +140,7 @@ fn editor_value(grid: &GridHandle, vcx: &mut VisualTestContext) -> Option<String
     Some(vcx.update(|_, cx| input.read(cx).value().to_string()))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn type_to_edit_and_enter_moves(cx: &mut TestAppContext) {
     let (grid, events, vcx) = mount(cx, editable_grid);
     click(vcx, at(&grid, 0, 0));
@@ -182,7 +182,7 @@ fn type_to_edit_and_enter_moves(cx: &mut TestAppContext) {
     assert!(!grid.is_editing());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_wraps_and_escape_restores(cx: &mut TestAppContext) {
     let (grid, events, vcx) = mount(cx, editable_grid);
     click(vcx, at(&grid, 0, 2));
@@ -222,7 +222,7 @@ fn tab_wraps_and_escape_restores(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn arrows_commit_at_the_text_edge(cx: &mut TestAppContext) {
     let (grid, _, vcx) = mount(cx, editable_grid);
     click(vcx, at(&grid, 0, 0));
@@ -252,7 +252,7 @@ fn arrows_commit_at_the_text_edge(cx: &mut TestAppContext) {
     );
 }
 
-fn million(cx: &mut gpui_kit::App) -> GridHandle {
+fn million(cx: &mut guiraffe_gpui::App) -> GridHandle {
     let g = GridHandle::new(
         FnSource::new(1_000_000, |r, c| CellRef::Int((r * 100 + c) as i64)),
         (0..30)
@@ -271,7 +271,7 @@ fn million(cx: &mut gpui_kit::App) -> GridHandle {
     g
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shift_arrows_shift_click_and_drag_autoscroll(cx: &mut TestAppContext) {
     let (grid, _, vcx) = mount(cx, million);
     click(vcx, at(&grid, 1, 1));
@@ -339,7 +339,7 @@ fn select(grid: &GridHandle, vcx: &mut VisualTestContext, a: (usize, usize), b: 
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn paste_tiles_rejects_one_and_undoes_as_one_step(cx: &mut TestAppContext) {
     let (grid, events, vcx) = mount(cx, editable_grid);
     grid.set_validator(|r| {
@@ -420,7 +420,7 @@ fn paste_tiles_rejects_one_and_undoes_as_one_step(cx: &mut TestAppContext) {
     assert_eq!(column_text(&grid, 1)[..3], ["50", "50", "50"]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cut_and_delete_clear_editable_cells(cx: &mut TestAppContext) {
     let (grid, events, vcx) = mount(cx, editable_grid);
     click(vcx, at(&grid, 0, 0));
@@ -461,7 +461,7 @@ fn cut_and_delete_clear_editable_cells(cx: &mut TestAppContext) {
     assert_eq!(cell(&grid, 5, 0), "Finn");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keys_need_focus_opt_in(cx: &mut TestAppContext) {
     let (grid, _, vcx) = mount(cx, |cx| {
         let g = editable_grid(cx);
@@ -497,7 +497,7 @@ fn sort_and_filter(grid: &GridHandle, vcx: &mut VisualTestContext) {
     assert_eq!(order, [5, 4, 3, 1, 0]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn paste_and_undo_in_a_sorted_filtered_view_write_source_rows(cx: &mut TestAppContext) {
     let (grid, _, vcx) = mount(cx, editable_grid);
     let names = column_text(&grid, 0);
@@ -528,7 +528,7 @@ fn paste_and_undo_in_a_sorted_filtered_view_write_source_rows(cx: &mut TestAppCo
     assert_eq!(column_text(&grid, 0), want);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn delete_and_cut_over_a_filtered_range(cx: &mut TestAppContext) {
     let (grid, _, vcx) = mount(cx, editable_grid);
     sort_and_filter(&grid, vcx);
@@ -591,7 +591,7 @@ impl Shared {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn undo_never_writes_into_another_record(cx: &mut TestAppContext) {
     let data = Shared(Arc::new(Mutex::new(
         (0..3).map(|i| (100 + i, format!("r{i}"))).collect(),
@@ -645,7 +645,7 @@ fn undo_never_writes_into_another_record(cx: &mut TestAppContext) {
     assert_eq!(data.names(), before);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bulk_edits_refuse_up_front_while_the_source_is_shared(cx: &mut TestAppContext) {
     let (grid, events, vcx) = mount(cx, editable_grid);
     // An outside clone shares the source, as a background sort/copy does.

@@ -1,6 +1,6 @@
 //! Shared loop and locator state. Time values use the model's axis units.
 use crate::{TimeFormat, channels::snap_time};
-use gpui_kit::{App, SharedString};
+use guiraffe_gpui::{App, SharedString};
 use guiraffe_core::{
     ColorName,
     protocol::{Action, ActionError},

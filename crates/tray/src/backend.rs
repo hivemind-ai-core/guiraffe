@@ -5,7 +5,7 @@ use std::{
 };
 
 use futures::{StreamExt as _, channel::mpsc};
-use gpui_kit::{App, Task};
+use guiraffe_gpui::{App, Task};
 
 use crate::{
     TrayError,

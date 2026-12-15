@@ -1,5 +1,3 @@
-#[cfg(feature = "gpui-fast")]
-extern crate gpui_fast as gpui;
 
 // Native-only binary size measurement: WASM assets are fetched from an endpoint.
 #[cfg(not(target_family = "wasm"))]
@@ -12,7 +10,7 @@ fn main() {
     // Keep the bytes observable so release size measurements include the SVG payload.
     println!(
         "{}",
-        std::hint::black_box(gpui_kit_assets::AllAssets.load(&path).unwrap().unwrap()).len()
+        std::hint::black_box(guiraffe_gpui_assets::AllAssets.load(&path).unwrap().unwrap()).len()
     );
 }
 

@@ -33,7 +33,7 @@ pub use picker::{
 pub use wrapper::{FrameColors, InputVariant, InputWrapper, error_color, frame_colors};
 
 /// Register the picker key bindings and the `picker` / `input-wrapper` document widgets.
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     picker::init(cx);
     document::register(cx);
 }

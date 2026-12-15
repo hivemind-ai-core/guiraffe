@@ -1,5 +1,5 @@
 //! `cargo run -p guiraffe-chat --example agent_chat`
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, Render, Subscription, Window, WindowOptions,
 };
 use guiraffe_chat::{Chat, ChatEvent, ChatState, Message, MessageId, Role, stream::PushError};
@@ -45,8 +45,8 @@ impl Render for Example {
     }
 }
 fn main() {
-    gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+    guiraffe_gpui::application()
+        .with_assets(guiraffe_gpui::assets::Assets)
         .run(|cx| {
             guiraffe_chat::init(cx);
             if let Err(error) = cx.open_window(WindowOptions::default(), |window, cx| {

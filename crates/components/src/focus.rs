@@ -5,7 +5,7 @@
 //! navigation; outside, it is never a tab stop. Kit's Button already suppresses focus on
 //! mouse down, so a pointer click never steals focus from a text input either way.
 
-use gpui_kit::{App, IntoElement, RenderOnce, Window, component::button::Button};
+use guiraffe_gpui::{App, IntoElement, RenderOnce, Window, component::button::Button};
 
 #[derive(IntoElement)]
 pub struct ScopedButton {

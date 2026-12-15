@@ -9,7 +9,7 @@
 
 use std::time::{Duration, Instant};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
     LayoutId, Pixels, Point, Window, point, px,
 };

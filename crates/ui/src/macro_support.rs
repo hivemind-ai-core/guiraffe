@@ -1,6 +1,6 @@
 use std::{cell::RefCell, panic::Location};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, Bounds, Context, Element, ElementId, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, Pixels, Render, RenderOnce, StyleRefinement,
     ViewElement, Window,
@@ -94,7 +94,7 @@ where
 {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         self.body.get_mut().as_ref().map_or_else(
-            || gpui_kit::Empty.into_any_element(),
+            || guiraffe_gpui::Empty.into_any_element(),
             |body| body().into_any_element(),
         )
     }
@@ -148,7 +148,7 @@ where
 
 // ---- Store binding support (provisional, 0.3) -------------------------------------------
 
-pub use gpui_kit::SharedString;
+pub use guiraffe_gpui::SharedString;
 pub use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, names,
 };
@@ -212,7 +212,7 @@ pub trait Stateful: Sized + 'static {
 }
 
 /// A weak handle to a stateful component, captured by its event handlers.
-pub struct StateHandle<T>(gpui_kit::WeakEntity<T>);
+pub struct StateHandle<T>(guiraffe_gpui::WeakEntity<T>);
 
 impl<T> Clone for StateHandle<T> {
     fn clone(&self) -> Self {
@@ -221,7 +221,7 @@ impl<T> Clone for StateHandle<T> {
 }
 
 impl<T: Stateful> StateHandle<T> {
-    pub fn new(entity: gpui_kit::WeakEntity<T>) -> Self {
+    pub fn new(entity: guiraffe_gpui::WeakEntity<T>) -> Self {
         Self(entity)
     }
 
@@ -328,9 +328,9 @@ pub use guiraffe_state::{derived, derived2, derived3, derived4};
 pub trait ControlEntity: Render + Sized + 'static {
     type Builder;
     fn builder() -> Self::Builder;
-    fn build(builder: Self::Builder, window: &mut Window, cx: &mut App) -> gpui_kit::Entity<Self>;
+    fn build(builder: Self::Builder, window: &mut Window, cx: &mut App) -> guiraffe_gpui::Entity<Self>;
     /// The handle that takes keyboard focus, for controls that take it.
-    fn focus(&self, _cx: &App) -> Option<gpui_kit::FocusHandle> {
+    fn focus(&self, _cx: &App) -> Option<guiraffe_gpui::FocusHandle> {
         None
     }
 }
@@ -338,7 +338,7 @@ pub trait ControlEntity: Render + Sized + 'static {
 /// A control entity with a value `<=>` binds: set its initial value on the builder, read an
 /// edit (and its source) from its typed event, apply a host write through its non-emitting
 /// setter.
-pub trait ControlBinding: ControlEntity + gpui_kit::EventEmitter<Self::Event> {
+pub trait ControlBinding: ControlEntity + guiraffe_gpui::EventEmitter<Self::Event> {
     type Value: Clone + PartialEq + 'static;
     type Event: 'static;
     fn initial(builder: Self::Builder, value: &Self::Value) -> Self::Builder;
@@ -347,7 +347,7 @@ pub trait ControlBinding: ControlEntity + gpui_kit::EventEmitter<Self::Event> {
 }
 
 /// A control entity `on_click => Event` listens to: its activation and the source.
-pub trait ControlActivation: ControlEntity + gpui_kit::EventEmitter<Self::Activation> {
+pub trait ControlActivation: ControlEntity + guiraffe_gpui::EventEmitter<Self::Activation> {
     type Activation: 'static;
     fn activated(event: &Self::Activation) -> Option<Source>;
 }
@@ -363,7 +363,7 @@ macro_rules! control_entity {
                 builder: $builder,
                 window: &mut Window,
                 cx: &mut App,
-            ) -> gpui_kit::Entity<Self> {
+            ) -> guiraffe_gpui::Entity<Self> {
                 builder.build(window, cx)
             }
         }
@@ -377,7 +377,7 @@ impl ControlEntity for ToggleControl {
     fn builder() -> ToggleBuilder {
         ToggleControl::new(ToggleStyle::CHECKBOX)
     }
-    fn build(builder: ToggleBuilder, window: &mut Window, cx: &mut App) -> gpui_kit::Entity<Self> {
+    fn build(builder: ToggleBuilder, window: &mut Window, cx: &mut App) -> guiraffe_gpui::Entity<Self> {
         builder.build(window, cx)
     }
 }
@@ -391,12 +391,12 @@ impl ControlEntity for TextInputControl {
         builder: TextInputBuilder,
         window: &mut Window,
         cx: &mut App,
-    ) -> gpui_kit::Entity<Self> {
+    ) -> guiraffe_gpui::Entity<Self> {
         builder.build(window, cx)
     }
-    fn focus(&self, cx: &App) -> Option<gpui_kit::FocusHandle> {
+    fn focus(&self, cx: &App) -> Option<guiraffe_gpui::FocusHandle> {
         self.input()
-            .map(|input| gpui_kit::Focusable::focus_handle(input.read(cx), cx))
+            .map(|input| guiraffe_gpui::Focusable::focus_handle(input.read(cx), cx))
     }
 }
 
@@ -409,7 +409,7 @@ impl<T: SelectValue> ControlEntity for SelectControl<T> {
         builder: SelectBuilder<T>,
         window: &mut Window,
         cx: &mut App,
-    ) -> gpui_kit::Entity<Self> {
+    ) -> guiraffe_gpui::Entity<Self> {
         builder.build(window, cx)
     }
 }
@@ -425,11 +425,11 @@ macro_rules! param_entity {
                 builder: $builder,
                 window: &mut Window,
                 cx: &mut App,
-            ) -> gpui_kit::Entity<Self> {
+            ) -> guiraffe_gpui::Entity<Self> {
                 builder.build(window, cx)
             }
-            fn focus(&self, cx: &App) -> Option<gpui_kit::FocusHandle> {
-                Some(gpui_kit::Focusable::focus_handle(self, cx))
+            fn focus(&self, cx: &App) -> Option<guiraffe_gpui::FocusHandle> {
+                Some(guiraffe_gpui::Focusable::focus_handle(self, cx))
             }
         }
 
@@ -514,7 +514,7 @@ impl<T: SelectValue> ControlBinding for SelectControl<T> {
 /// A handle to a control entity mounted by `ui!`, for focus, tests and direct calls:
 /// `TextInputControl { value <=> reason  handle: self.reason.clone() }`. Create it once
 /// (in the view's constructor); it fills when the control mounts.
-pub struct ControlHandle<C>(std::rc::Rc<std::cell::RefCell<Option<gpui_kit::WeakEntity<C>>>>);
+pub struct ControlHandle<C>(std::rc::Rc<std::cell::RefCell<Option<guiraffe_gpui::WeakEntity<C>>>>);
 
 impl<C> Clone for ControlHandle<C> {
     fn clone(&self) -> Self {
@@ -534,24 +534,24 @@ impl<C: ControlEntity> ControlHandle<C> {
     }
 
     /// The control, once mounted.
-    pub fn entity(&self) -> Option<gpui_kit::Entity<C>> {
+    pub fn entity(&self) -> Option<guiraffe_gpui::Entity<C>> {
         self.0
             .borrow()
             .as_ref()
-            .and_then(gpui_kit::WeakEntity::upgrade)
+            .and_then(guiraffe_gpui::WeakEntity::upgrade)
     }
 
     /// The handle that takes keyboard focus, once mounted, for controls that take it.
-    pub fn focus_handle(&self, cx: &App) -> Option<gpui_kit::FocusHandle> {
+    pub fn focus_handle(&self, cx: &App) -> Option<guiraffe_gpui::FocusHandle> {
         self.entity()?.read(cx).focus(cx)
     }
 
-    fn set(&self, entity: &gpui_kit::Entity<C>) {
+    fn set(&self, entity: &guiraffe_gpui::Entity<C>) {
         *self.0.borrow_mut() = Some(entity.downgrade());
     }
 }
 
-type Setup<C, S> = Box<dyn FnOnce(&gpui_kit::Entity<C>, &Store<S>, &mut App) -> SetupParts<C>>;
+type Setup<C, S> = Box<dyn FnOnce(&guiraffe_gpui::Entity<C>, &Store<S>, &mut App) -> SetupParts<C>>;
 type Seed<C, S> =
     Box<dyn FnOnce(<C as ControlEntity>::Builder, &S) -> <C as ControlEntity>::Builder>;
 type Configure<C> = Box<dyn FnOnce(<C as ControlEntity>::Builder) -> <C as ControlEntity>::Builder>;
@@ -560,12 +560,12 @@ type Configure<C> = Box<dyn FnOnce(<C as ControlEntity>::Builder) -> <C as Contr
 #[derive(Default)]
 struct SetupParts<C> {
     _watch: Option<guiraffe_state::Watch>,
-    _subscription: Option<gpui_kit::Subscription>,
+    _subscription: Option<guiraffe_gpui::Subscription>,
     _control: std::marker::PhantomData<C>,
 }
 
 struct ControlState<C> {
-    control: gpui_kit::Entity<C>,
+    control: guiraffe_gpui::Entity<C>,
     _parts: Vec<SetupParts<C>>,
 }
 

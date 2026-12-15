@@ -4,7 +4,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use gpui_kit::{AppContext, HeadlessAppContext, px, size};
+use guiraffe_gpui::{AppContext, HeadlessAppContext, px, size};
 use guiraffe_compare::shell::{PAGES, Shell};
 
 #[test]
@@ -12,11 +12,11 @@ fn every_page_renders() -> anyhow::Result<()> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/shots");
     std::fs::create_dir_all(&dir)?;
     for (page, label) in PAGES {
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
             Arc::new(guiraffe_icons::GuiraffeAssets::default()),
-            gpui_kit::platform::current_headless_renderer,
+            guiraffe_gpui::platform::current_headless_renderer,
         );
         cx.update(guiraffe_compare::init);
         let window = cx.open_window(size(px(1280.), px(800.)), move |window, cx| {

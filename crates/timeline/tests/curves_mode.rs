@@ -2,7 +2,7 @@
 //! the dope-curves graph with handles, and the draw and erase tools.
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, KeyBinding,
     ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, div, px, size,
 };
@@ -14,7 +14,7 @@ use guiraffe_timeline::{
     dope_sheet::{DopeChannel, DopeDoc, DopeKey, DopeSheet, ValueBounds, dope_store},
 };
 
-gpui_kit::actions!(curves_mode_test, [ToggleCurves]);
+guiraffe_gpui::actions!(curves_mode_test, [ToggleCurves]);
 
 fn doc() -> DopeDoc {
     DopeDoc::new(vec![DopeChannel::value(
@@ -61,7 +61,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext, host_binds_tab: bool) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
         if host_binds_tab {
@@ -84,7 +84,7 @@ fn mount(cx: &mut TestAppContext, host_binds_tab: bool) -> Mounted<'_> {
             toggles: toggles.clone(),
         });
         parts = Some((sheet, host.read(cx).sibling.clone()));
-        gpui_kit::base::Root::new(host, window, cx)
+        guiraffe_gpui::base::Root::new(host, window, cx)
     });
     vcx.simulate_resize(size(px(800.), px(400.)));
     vcx.run_until_parked();
@@ -100,19 +100,19 @@ fn mount(cx: &mut TestAppContext, host_binds_tab: bool) -> Mounted<'_> {
 impl Mounted<'_> {
     fn focus_sheet(&mut self) {
         self.vcx.update(|window, cx| {
-            let handle = gpui_kit::Focusable::focus_handle(self.sheet.read(cx), cx);
+            let handle = guiraffe_gpui::Focusable::focus_handle(self.sheet.read(cx), cx);
             handle.focus(window, cx);
         });
         self.vcx.run_until_parked();
     }
     fn sheet_focused(&mut self) -> bool {
         self.vcx.update(|window, cx| {
-            gpui_kit::Focusable::focus_handle(self.sheet.read(cx), cx).is_focused(window)
+            guiraffe_gpui::Focusable::focus_handle(self.sheet.read(cx), cx).is_focused(window)
         })
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_leaves_the_sheet_by_default(cx: &mut TestAppContext) {
     let mut m = mount(cx, false);
     m.focus_sheet();
@@ -125,7 +125,7 @@ fn tab_leaves_the_sheet_by_default(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_opt_out_keeps_focus_and_reaches_the_host_binding(cx: &mut TestAppContext) {
     let mut m = mount(cx, true);
     m.vcx
@@ -149,7 +149,7 @@ fn tab_opt_out_keeps_focus_and_reaches_the_host_binding(cx: &mut TestAppContext)
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_opt_out_without_a_host_binding_stays_in_the_sheet(cx: &mut TestAppContext) {
     let mut m = mount(cx, false);
     m.vcx

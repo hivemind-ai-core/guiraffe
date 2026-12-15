@@ -1,6 +1,6 @@
 //! `cargo run -p guiraffe-code --example stress -- --million`
 //! Scroll either panel, click fold markers/minimap, select and copy, or hover `value`.
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
 };
 use guiraffe_code::{
@@ -52,8 +52,8 @@ fn main() {
     let document = std::thread::spawn(move || Arc::new(CodeDocument::new(source)))
         .join()
         .unwrap_or_else(|_| panic!("document worker failed"));
-    gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+    guiraffe_gpui::application()
+        .with_assets(guiraffe_gpui::assets::Assets)
         .run(move |cx: &mut App| {
             guiraffe_code::init(cx);
             if dark {

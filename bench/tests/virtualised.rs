@@ -2,7 +2,7 @@
 //! constant, the same for 1k items as for 100k, and the host is never
 //! rendered. Render-count gates are in `crates/layout/tests/virtualised.rs`.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Context, HeadlessAppContext, Hsla, IntoElement, ParentElement,
     Render, Styled, Window, div, px, size,
 };
@@ -15,9 +15,9 @@ use std::rc::Rc;
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_layout::init);
     app
 }

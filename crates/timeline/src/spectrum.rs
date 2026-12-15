@@ -27,7 +27,7 @@ use crate::{
     plot::{Ink, Layer, PlotContext, PlotSurface, Primitive},
     signal::line_runs,
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
     IntoElement, MouseButton, ParentElement, Render, SharedString, Styled, WeakEntity, Window, div,
     point, prelude::FluentBuilder, px, size,
@@ -855,7 +855,7 @@ struct TraceColumns<'a> {
 fn paint_trace(
     options: &SpectrumOptions,
     colors: &TraceColors,
-    origin: gpui_kit::Point<gpui_kit::Pixels>,
+    origin: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
     height: f32,
     columns: TraceColumns<'_>,
     window: &mut Window,
@@ -869,12 +869,12 @@ fn paint_trace(
             if y >= height {
                 continue;
             }
-            let bounds = gpui_kit::Bounds::new(
+            let bounds = guiraffe_gpui::Bounds::new(
                 point(origin.x + px(c as f32), origin.y + px(y)),
                 size(px(1.0), px(height - y)),
             );
             if top == bottom {
-                window.paint_quad(gpui_kit::fill(bounds, top));
+                window.paint_quad(guiraffe_gpui::fill(bounds, top));
             } else {
                 // Faded by depth from the plot's top, so neighbouring columns agree.
                 let t = |y: f32| if height > 0.0 { y / height } else { 0.0 };
@@ -883,12 +883,12 @@ fn paint_trace(
                     c.a = top.a + (bottom.a - top.a) * k;
                     c
                 };
-                window.paint_quad(gpui_kit::fill(
+                window.paint_quad(guiraffe_gpui::fill(
                     bounds,
-                    gpui_kit::linear_gradient(
+                    guiraffe_gpui::linear_gradient(
                         180.,
-                        gpui_kit::linear_color_stop(mix(t(y)), 0.),
-                        gpui_kit::linear_color_stop(bottom, 1.),
+                        guiraffe_gpui::linear_color_stop(mix(t(y)), 0.),
+                        guiraffe_gpui::linear_color_stop(bottom, 1.),
                     ),
                 ));
             }
@@ -899,8 +899,8 @@ fn paint_trace(
             values,
             |db| options.y(db, height),
             |c, top, h| {
-                window.paint_quad(gpui_kit::fill(
-                    gpui_kit::Bounds::new(
+                window.paint_quad(guiraffe_gpui::fill(
+                    guiraffe_gpui::Bounds::new(
                         point(origin.x + px(c as f32), origin.y + px(top)),
                         size(px(1.0), px(h)),
                     ),
@@ -955,7 +955,7 @@ impl Render for SpectrumTrace {
         };
         let state = self.state.clone();
         FillPaint::new(
-            move |bounds: gpui_kit::Bounds<gpui_kit::Pixels>, window: &mut Window, _: &mut App| {
+            move |bounds: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>, window: &mut Window, _: &mut App| {
                 let Ok(mut state) = state.try_borrow_mut() else {
                     return;
                 };
@@ -1013,7 +1013,7 @@ impl Spectrum {
             let trace_id = trace.entity_id();
             bins.watch(trace_id, cx);
             let ring = bins.clone();
-            gpui_kit::App::observe_release(cx, &trace, move |_, cx| ring.unwatch(trace_id, cx))
+            guiraffe_gpui::App::observe_release(cx, &trace, move |_, cx| ring.unwatch(trace_id, cx))
                 .detach();
             Self {
                 bins: bins.clone(),
@@ -1058,7 +1058,7 @@ impl Spectrum {
         if old == options {
             return;
         }
-        gpui_kit::App::notify(cx, self.trace.entity_id());
+        guiraffe_gpui::App::notify(cx, self.trace.entity_id());
         if (old.grid(), old.surface, old.background)
             != (options.grid(), options.surface, options.background)
         {
@@ -1095,7 +1095,7 @@ impl Spectrum {
             .try_borrow_mut()
             .is_ok_and(|mut state| state.reset_peaks());
         if reset {
-            gpui_kit::App::notify(cx, self.trace.entity_id());
+            guiraffe_gpui::App::notify(cx, self.trace.entity_id());
             cx.emit(SpectrumEvent::PeaksReset { source });
         }
         reset

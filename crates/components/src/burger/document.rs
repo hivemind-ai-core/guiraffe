@@ -1,6 +1,6 @@
 //! DataUi adapter for the native navigation toggle.
 
-use gpui_kit::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
+use guiraffe_gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
 use guiraffe_core::{
     ColorName, Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},

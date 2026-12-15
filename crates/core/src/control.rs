@@ -11,7 +11,7 @@
 //!   `ClickEvent` when the focused element sees a clean Enter/Space,
 //! - an AccessKit role, label and selected / toggled / disabled state.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     A11ySubtreeBuilder, AnyElement, App, Bounds, ClickEvent, Element, ElementId, FocusHandle,
     GlobalElementId, InspectorElementId, InteractiveElement, Interactivity, IntoElement, LayoutId,
     MouseButton, ParentElement, Pixels, Role, SharedString, StatefulInteractiveElement,
@@ -98,7 +98,7 @@ pub fn focus_ring<E: ParentElement + Styled>(el: E, visible: bool, radius: Pixel
     }
     let o = px(RING_OFFSET);
     el.child(
-        gpui_kit::div()
+        guiraffe_gpui::div()
             .debug_selector(|| "focus-ring".into())
             .absolute()
             .top(-o)

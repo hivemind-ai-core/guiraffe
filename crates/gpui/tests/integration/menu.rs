@@ -1,12 +1,12 @@
 use crate::common;
-use gpui_kit::component::{
+use guiraffe_gpui::component::{
     button::Button,
     input::{Copy, Input, InputState, SelectAll, Textarea, TextareaState},
     menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
     text::{TextView, TextViewState},
 };
-use gpui_kit::test::{ClickOptions, TestAppContextExt, TestSupportExt, TestWindowExt};
-use gpui_kit::{
+use guiraffe_gpui::test::{ClickOptions, TestAppContextExt, TestSupportExt, TestWindowExt};
+use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable as _,
     InputEvent, KeyDownEvent, KeyUpEvent, Keystroke, LongPressEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta, TestAppContext, TouchPhase, Window,
@@ -17,7 +17,7 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 actions!(menu_test, [Save, Unavailable]);
 struct Commands {
     saved: bool,
-    focus: gpui_kit::FocusHandle,
+    focus: guiraffe_gpui::FocusHandle,
 }
 impl Render for Commands {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -63,9 +63,9 @@ impl Render for Commands {
             }))
     }
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn menu_skips_disabled_commands_confirms_and_restores_focus(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         let view = cx.new(|cx| Commands {
             saved: false,
@@ -125,9 +125,9 @@ impl Render for Placement {
 /// The check a menu draws beside an item is its state for assistive
 /// technology too, so a screen reader can say which option is chosen. An
 /// option left unchecked says so, and a plain command has no check state.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_checked_menu_item_reports_its_check(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |_, cx| {
         cx.new(|_| Placement)
     });
@@ -142,9 +142,9 @@ fn a_checked_menu_item_reports_its_check(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn activating_a_submenu_enters_it_without_dismissing_its_parent(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     for keyboard in [false, true] {
         let (handle, commands) =
             common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
@@ -203,9 +203,9 @@ fn activating_a_submenu_enters_it_without_dismissing_its_parent(cx: &mut TestApp
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn submenu_activation_skips_disabled_items(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, commands) = common::open_window(cx, Some(size(px(640.), px(480.))), |_, cx| {
         cx.new(|cx| Commands {
             saved: false,
@@ -230,9 +230,9 @@ fn submenu_activation_skips_disabled_items(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn hovering_submenu_opens_and_clicking_item_dismisses_the_chain(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         let view = cx.new(|cx| Commands {
             saved: false,
@@ -276,7 +276,7 @@ async fn hovering_submenu_opens_and_clicking_item_dismisses_the_chain(cx: &mut T
 /// A scrollable menu whose only submenu item is the last of 31 rows, so it
 /// starts scrolled out of the 160px viewport.
 struct ScrollableCommands {
-    focus: gpui_kit::FocusHandle,
+    focus: guiraffe_gpui::FocusHandle,
 }
 impl Render for ScrollableCommands {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -305,9 +305,9 @@ impl Render for ScrollableCommands {
 /// The submenu is painted as a deferred draw outside the items container, so
 /// the container's `overflow_y_scroll` clip must not hide it and its items
 /// must still be hit-testable.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn submenu_opens_unclipped_from_a_scrollable_menu(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         let view = cx.new(|cx| ScrollableCommands {
             focus: cx.focus_handle(),
@@ -333,7 +333,7 @@ async fn submenu_opens_unclipped_from_a_scrollable_menu(cx: &mut TestAppContext)
     .await;
     cx.update_window(handle.into(), |_, window, cx| {
         let submenu = window.find("submenu");
-        let viewport = gpui_kit::Bounds::new(Default::default(), window.viewport_size());
+        let viewport = guiraffe_gpui::Bounds::new(Default::default(), window.viewport_size());
         assert!(submenu.visible(), "submenu is clipped: {submenu:?}");
         assert!(
             viewport.contains(&submenu.bounds().origin)
@@ -400,9 +400,9 @@ fn menu_item_top(window: &mut Window, ix: usize) -> Pixels {
 /// A scrollable menu opens scrolled so its checked item is the first one in
 /// view, as a native picker opens on its current value, and leaves scrolling
 /// to the user after that. A menu with nothing checked opens on its first item.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_scrollable_menu_opens_on_its_checked_item(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
 
     let handle = open_scrollable_options(None, cx);
     let first_item_top = cx
@@ -525,9 +525,9 @@ fn press_context_menu_key(handle: AnyWindowHandle, key: &str, cx: &mut TestAppCo
     cx.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| ContextMenuInputs {
             source: cx.new(|cx| TextareaState::new(window, cx).context_menu(false)),
@@ -701,9 +701,9 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn right_click_on_unfocused_input_keeps_selection(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| ContextMenuInputs {
             source: cx.new(|cx| TextareaState::new(window, cx).context_menu(false)),
@@ -737,9 +737,9 @@ fn right_click_on_unfocused_input_keeps_selection(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn submenu_select_all_uses_the_parent_input_action_target(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| ContextMenuInputs {
             source: cx.new(|cx| TextareaState::new(window, cx).context_menu(false)),
@@ -834,9 +834,9 @@ fn submenu_select_all_uses_the_parent_input_action_target(cx: &mut TestAppContex
 
 /// Pointing at another item closes a submenu the keyboard had entered, so the
 /// parent menu must take focus back for its keys to keep working.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hovering_away_from_a_keyboard_entered_submenu_refocuses_its_parent(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| ContextMenuInputs {
             source: cx.new(|cx| TextareaState::new(window, cx).context_menu(false)),
@@ -960,7 +960,7 @@ fn long_press(window: &mut Window, cx: &mut App, position: Point<Pixels>) {
 }
 
 fn long_press_menus(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<LongPressMenus>) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| LongPressMenus {
             input: cx.new(|cx| InputState::new(window, cx).default_value("quick select")),
@@ -970,7 +970,7 @@ fn long_press_menus(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<Long
 }
 
 /// A finger has no right button, so a long press opens the same menu.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn long_press_opens_the_context_menu(cx: &mut TestAppContext) {
     let (handle, _) = long_press_menus(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -988,7 +988,7 @@ fn long_press_opens_the_context_menu(cx: &mut TestAppContext) {
 }
 
 /// An input inside the trigger keeps its own long press.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn long_press_on_an_input_in_a_context_menu_trigger_selects(cx: &mut TestAppContext) {
     let (handle, view) = long_press_menus(cx);
     let input = view.read_with(cx, |view, _| view.input.clone());
@@ -1012,7 +1012,7 @@ fn long_press_on_an_input_in_a_context_menu_trigger_selects(cx: &mut TestAppCont
 }
 
 /// Window-level text selection takes priority over the trigger's menu.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn long_press_on_text_in_a_context_menu_trigger_selects(cx: &mut TestAppContext) {
     let (handle, _) = long_press_menus(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1029,17 +1029,17 @@ fn long_press_on_text_in_a_context_menu_trigger_selects(cx: &mut TestAppContext)
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(
-            gpui_kit::base::TextSelection::selected_text(window, cx).trim(),
+            guiraffe_gpui::base::TextSelection::selected_text(window, cx).trim(),
             "quick"
         );
-        assert!(gpui_kit::base::TextSelection::touch_selection(window, cx).is_some());
+        assert!(guiraffe_gpui::base::TextSelection::touch_selection(window, cx).is_some());
         assert!(window.try_find("popup-menu").is_none());
     })
     .unwrap();
 }
 
 /// Blank space in a selectable text row still opens the object's menu.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn long_press_on_blank_space_in_a_text_trigger_opens_the_menu(cx: &mut TestAppContext) {
     let (handle, _) = long_press_menus(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1055,7 +1055,7 @@ fn long_press_on_blank_space_in_a_text_trigger_opens_the_menu(cx: &mut TestAppCo
     cx.run_until_parked();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        assert!(gpui_kit::base::TextSelection::selected_text(window, cx).is_empty());
+        assert!(guiraffe_gpui::base::TextSelection::selected_text(window, cx).is_empty());
         assert!(window.try_find("popup-menu").is_some());
     })
     .unwrap();
@@ -1104,9 +1104,9 @@ impl Render for NestedContextMenus {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn nested_context_menu_uses_the_innermost_right_click_target(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let inner_chosen = Rc::new(Cell::new(0));
     let outer_chosen = Rc::new(Cell::new(0));
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |_, cx| {
@@ -1205,8 +1205,8 @@ async fn open_submenu_at(
     parent_width: f32,
     submenu_width: f32,
     cx: &mut TestAppContext,
-) -> (gpui_kit::Bounds<Pixels>, gpui_kit::Bounds<Pixels>) {
-    cx.update(gpui_kit::init);
+) -> (guiraffe_gpui::Bounds<Pixels>, guiraffe_gpui::Bounds<Pixels>) {
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(480.))), |_, cx| {
         cx.new(|_| WindowMenu {
             parent_width,
@@ -1271,7 +1271,7 @@ async fn open_submenu_at(
 
 /// A submenu with room on the right opens there, though its menu is within
 /// the 500 px cap on a menu's width of the window's right edge.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn a_submenu_with_room_opens_on_the_right(cx: &mut TestAppContext) {
     let (item, submenu) = open_submenu_at(400., 128., 128., cx).await;
     assert!(
@@ -1285,7 +1285,7 @@ async fn a_submenu_with_room_opens_on_the_right(cx: &mut TestAppContext) {
 }
 
 /// A submenu without room on the right opens on the left.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn a_submenu_by_the_window_s_edge_opens_on_the_left(cx: &mut TestAppContext) {
     let (item, submenu) = open_submenu_at(790., 128., 128., cx).await;
     assert!(
@@ -1295,7 +1295,7 @@ async fn a_submenu_by_the_window_s_edge_opens_on_the_left(cx: &mut TestAppContex
 }
 
 /// The first layout must use the measured submenu width, not its parent's width.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn submenus_with_different_widths_choose_the_side_that_fits(cx: &mut TestAppContext) {
     let (item, submenu) = open_submenu_at(420., 128., 320., cx).await;
     assert!(

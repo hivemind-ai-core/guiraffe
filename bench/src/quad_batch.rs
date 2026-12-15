@@ -7,7 +7,7 @@
 //!
 //! The fixture is per thread and per mode, warmed before timing: setup and the first frames
 //! are not measured.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Bounds, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement,
     Pixels, Render, Styled, Window, WindowHandle, canvas, div, fill, hsla, point, px, size,
 };
@@ -74,7 +74,7 @@ fn note_color(i: usize, state: &RollState) -> Hsla {
 /// Every quad of the roll, in drawing order, as `paint` receives them.
 fn for_each_quad(
     state: &RollState,
-    origin: gpui_kit::Point<Pixels>,
+    origin: guiraffe_gpui::Point<Pixels>,
     mut paint: impl FnMut(Bounds<Pixels>, Hsla),
 ) {
     let column = 10. * state.zoom;
@@ -139,11 +139,11 @@ pub struct Fixture {
 impl Fixture {
     /// Opens the roll in `mode` and draws it twice.
     pub fn new(mode: Mode) -> anyhow::Result<Self> {
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
-            Arc::new(gpui_kit::assets::Assets),
-            gpui_kit::platform::current_headless_renderer,
+            Arc::new(guiraffe_gpui::assets::Assets),
+            guiraffe_gpui::platform::current_headless_renderer,
         );
         cx.update(guiraffe_components::init);
         let mut roll = None;

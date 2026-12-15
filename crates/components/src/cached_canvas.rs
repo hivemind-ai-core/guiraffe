@@ -33,7 +33,7 @@ use std::{
     rc::Rc,
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, BorderStyle, Bounds, ContentMask, Context, Entity, Font, Hsla, IntoElement,
     PaintRecord, ParentElement, Path, PathBuilder, Pixels, Point, QuadBatch, QuadBatchBuilder,
     RenderOnce, ShapedLine, StyleRefinement, Styled, TextAlign, TextRun, Window, canvas, div,
@@ -573,7 +573,7 @@ fn rect_quad(
     fill: Hsla,
     corner_radius: Pixels,
     border: Option<(Pixels, Hsla)>,
-) -> gpui_kit::PaintQuad {
+) -> guiraffe_gpui::PaintQuad {
     let (width, color) = border.unwrap_or((Pixels::ZERO, Hsla::transparent_black()));
     quad(
         local_rect(stamp, bounds),

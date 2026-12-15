@@ -1,7 +1,7 @@
 //! Warm-repaint allocation gate for the command menu: the same menu, drawn
 //! again with nothing changed, must not allocate more than the previous frame.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Bounds, Context, FocusHandle, IntoElement, ParentElement, Render, Styled,
     TestAppContext, Window, WindowBounds, WindowOptions, div, point, px, size,
 };
@@ -10,7 +10,7 @@ use guiraffe_commands::{
 };
 use guiraffe_test::alloc::{CountingAllocator, count_allocations};
 
-fn noop(_: &Payload, _: &mut Window, _: &mut gpui_kit::App) {}
+fn noop(_: &Payload, _: &mut Window, _: &mut guiraffe_gpui::App) {}
 
 /// 18 rows in 3 categories; measured ~858 upstream (see docs/performance.md).
 const MENU_BUDGET: u64 = 1_000;
@@ -33,7 +33,7 @@ impl Render for Host {
 }
 
 /// A menu over 3 categories × 6 commands, mounted in a real headless window.
-fn mount(cx: &mut TestAppContext) -> gpui_kit::WindowHandle<gpui_kit::base::Root> {
+fn mount(cx: &mut TestAppContext) -> guiraffe_gpui::WindowHandle<guiraffe_gpui::base::Root> {
     cx.update(init);
     cx.update(|cx| {
         let commands = Commands::new(cx);
@@ -47,7 +47,7 @@ fn mount(cx: &mut TestAppContext) -> gpui_kit::WindowHandle<gpui_kit::base::Root
                         Command::new(
                             id,
                             format!("{category} action {step}"),
-                            noop as fn(&Payload, &mut Window, &mut gpui_kit::App),
+                            noop as fn(&Payload, &mut Window, &mut guiraffe_gpui::App),
                         )
                         .category(category)
                         .keybinding(
@@ -87,7 +87,7 @@ fn median(values: &[u64]) -> u64 {
 
 fn count_repaint(
     cx: &mut TestAppContext,
-    window: gpui_kit::WindowHandle<gpui_kit::base::Root>,
+    window: guiraffe_gpui::WindowHandle<guiraffe_gpui::base::Root>,
 ) -> guiraffe_test::alloc::Counts {
     let (_, counts) = count_allocations(|| {
         cx.update_window(window.into(), |_, window, cx| {
@@ -100,7 +100,7 @@ fn count_repaint(
     counts
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn warm_menu_repaint_stays_within_budget_and_does_not_grow(cx: &mut TestAppContext) {
     let window = mount(cx);
     cx.run_until_parked();

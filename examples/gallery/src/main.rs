@@ -1,6 +1,6 @@
 //! `cargo run -p guiraffe-gallery`
 fn main() {
-    gpui_kit::application()
+    guiraffe_gpui::application()
         .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(|cx| {
             guiraffe_gallery::init(cx);

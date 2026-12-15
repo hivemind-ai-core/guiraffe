@@ -2,8 +2,8 @@
 //! the rendered geometry and painted text. Controls get their interaction and render-count
 //! tests in `interaction.rs`.
 
-use gpui_kit::{ClickEvent, Modifiers, MouseButton};
-use gpui_kit::{
+use guiraffe_gpui::{ClickEvent, Modifiers, MouseButton};
+use guiraffe_gpui::{
     Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, px,
 };
@@ -33,7 +33,7 @@ impl Render for TimelineScene {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn timeline_lays_out_every_item(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_view, vcx) = cx.add_window_view(|_, _| TimelineScene);
@@ -63,7 +63,7 @@ impl Render for KbdScene {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn kbd_group_lays_out_every_key_and_the_separator(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_view, vcx) = cx.add_window_view(|_, _| KbdScene);
@@ -124,7 +124,7 @@ impl Render for SwatchScene {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn color_swatches_render_at_the_same_size_and_labels_extend_them(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_view, vcx) = cx.add_window_view(|_, _| SwatchScene {
@@ -145,7 +145,7 @@ fn color_swatches_render_at_the_same_size_and_labels_extend_them(cx: &mut TestAp
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn color_swatch_click_reports_once_per_press(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let clicks = std::rc::Rc::new(std::cell::Cell::new(0usize));
@@ -190,7 +190,7 @@ impl Render for AvatarsScene {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn avatar_group_overlaps_and_hides_the_overflow(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_view, vcx) = cx.add_window_view(|_, _| AvatarsScene);
@@ -210,7 +210,7 @@ fn avatar_group_overlaps_and_hides_the_overflow(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn avatar_group_limit_of_zero_and_empty_render_without_panicking(cx: &mut TestAppContext) {
     struct Edge;
     impl Render for Edge {
@@ -265,7 +265,7 @@ impl Render for StepperScene {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn stepper_draws_three_distinct_states_and_reports_clicks(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let clicked = std::rc::Rc::new(std::cell::Cell::new(None));
@@ -291,7 +291,7 @@ fn stepper_draws_three_distinct_states_and_reports_clicks(cx: &mut TestAppContex
     assert_eq!(clicked.get(), Some(2));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn stepper_with_no_steps_is_safe(cx: &mut TestAppContext) {
     struct Empty;
     impl Render for Empty {

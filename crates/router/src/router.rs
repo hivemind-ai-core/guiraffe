@@ -6,7 +6,7 @@ use std::{
     rc::Rc,
 };
 
-use gpui_kit::{App, Context};
+use guiraffe_gpui::{App, Context};
 use guiraffe_state::{Event, Fx, Selected, Store};
 
 use crate::{history::History, route::Route};

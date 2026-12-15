@@ -4,8 +4,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     Context, Entity, FocusHandle, Hsla, InputEvent as _, KeyDownEvent, Keystroke, Modifiers,
     MouseButton, MouseDownEvent, Render, TestAppContext, VisualTestContext, Window, div, point, px,
 };
@@ -69,7 +69,7 @@ struct Fixture {
 }
 
 fn fixture(cx: &mut TestAppContext) -> Fixture {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     cx.update(guiraffe_layout::init);
     let renders: [RenderCounter; 3] = Default::default();
     let presses: [Rc<Cell<usize>>; 3] = Default::default();
@@ -158,7 +158,7 @@ fn counts(cells: &[Rc<Cell<usize>>; 3]) -> [usize; 3] {
 /// Notifying any one layer re-renders it alone: not the other two, not the
 /// host, and the frame is spliced (one view built), drawing what a full
 /// redraw draws. Covers every pair of layers.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn notifying_one_layer_re_renders_it_alone(cx: &mut TestAppContext) {
     let mut f = fixture(cx);
     for active in [LayerSlot::Content, LayerSlot::Overlay] {
@@ -203,7 +203,7 @@ fn notifying_one_layer_re_renders_it_alone(cx: &mut TestAppContext) {
 /// Informational mode: the content takes the press under the overlay; in
 /// editing mode the overlay does and the content does not. The underlay
 /// takes none either way.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_active_layer_alone_takes_the_pointer(cx: &mut TestAppContext) {
     let mut f = fixture(cx);
     press(&mut f.cx);
@@ -223,7 +223,7 @@ fn the_active_layer_alone_takes_the_pointer(cx: &mut TestAppContext) {
 }
 
 /// A passive layer may take the pointer too, without the focus.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_passive_layer_can_be_let_take_the_pointer(cx: &mut TestAppContext) {
     let mut f = fixture(cx);
     let state = f.state.clone();
@@ -239,7 +239,7 @@ fn a_passive_layer_can_be_let_take_the_pointer(cx: &mut TestAppContext) {
 
 /// Focus follows the active layer, so keys reach it alone; an inactive
 /// layer's focus handle is no tab stop.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn focus_and_keys_follow_the_active_layer(cx: &mut TestAppContext) {
     let mut f = fixture(cx);
     activate(&mut f, LayerSlot::Content);

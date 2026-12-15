@@ -1,6 +1,6 @@
 //! Recording is an interceptor; replay is a source (design section 6).
 use super::{Action, ActionBus, ActionError, ControlId, Group, Interceptor, Outcome, Source};
-use gpui_kit::{App, Window};
+use guiraffe_gpui::{App, Window};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -128,7 +128,7 @@ mod tests {
         protocol::{Capabilities, ControlSnapshot, Drive, Observe, names},
         widget_value::Value,
     };
-    use gpui_kit::{AppContext, Context, Empty, TestAppContext};
+    use guiraffe_gpui::{AppContext, Context, Empty, TestAppContext};
 
     /// A counter with a free-form value, so order matters on replay.
     struct Counter(f64);
@@ -169,7 +169,7 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn recorded_session_replays_to_identical_state(cx: &mut TestAppContext) {
         let paths = ["doc/a", "doc/b"];
         let (_, first) = cx.add_window_view(|_, _| Empty);

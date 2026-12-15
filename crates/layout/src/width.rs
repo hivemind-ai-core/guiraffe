@@ -7,7 +7,7 @@
 //! one. The frame in between is the one that is left: a container that
 //! changes its width between two frames is answered to a frame late.
 
-use gpui_kit::{App, AppContext as _, Entity, Pixels, Window, px};
+use guiraffe_gpui::{App, AppContext as _, Entity, Pixels, Window, px};
 
 use crate::responsive::Breakpoint;
 
@@ -24,7 +24,7 @@ use crate::responsive::Breakpoint;
 /// ```
 /// use guiraffe_layout::{ContainerWidth, ContainerWidthState};
 ///
-/// # fn build(cx: &mut gpui_kit::App) {
+/// # fn build(cx: &mut guiraffe_gpui::App) {
 /// let width = ContainerWidthState::new(cx);
 /// let grid = guiraffe_layout::Grid::new().container_width(ContainerWidth::Measured(width));
 /// # }
@@ -187,7 +187,7 @@ impl ContainerWidthState {
 pub(crate) fn measure(
     state: &Entity<ContainerWidthState>,
     owner: u64,
-    bounds: gpui_kit::Bounds<Pixels>,
+    bounds: guiraffe_gpui::Bounds<Pixels>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -208,7 +208,7 @@ pub(crate) fn measure(
 mod tests {
     use super::{ContainerWidth, ContainerWidthState};
     use crate::responsive::Breakpoint;
-    use gpui_kit::px;
+    use guiraffe_gpui::px;
 
     #[test]
     fn a_measurement_starts_out_empty() {
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn a_measurement_that_has_not_happened_yet_is_the_width_of_the_window() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let state = cx.update(ContainerWidthState::new);
         let width = cx.update(|cx| super::measured_width(&state, px(800.), cx));
         assert_eq!(width, px(800.), "the window's width is the starting point");

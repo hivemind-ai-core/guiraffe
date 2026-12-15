@@ -1,7 +1,7 @@
 //! Built-in document widgets, mapped onto GUIraffe components and GPUI Controls.
 //! Spacing comes from the inherited style context, not from the document.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, FontWeight, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, component::button::Button, div, px,
 };
@@ -66,7 +66,7 @@ fn chunk_rows(kids: Vec<AnyElement>, cols: usize) -> Vec<Vec<AnyElement>> {
 }
 
 fn button(n: &NodeView<'_>) -> Button {
-    use gpui_kit::component::{
+    use guiraffe_gpui::component::{
         Disableable, FocusableExt, Icon, Placement, Selectable, Sizable,
         button::{ButtonRounded, ButtonVariant, ButtonVariants},
     };
@@ -125,11 +125,11 @@ fn button(n: &NodeView<'_>) -> Button {
         button = button.loading_icon(Icon::default().path(path.to_owned()));
     }
     if let Some(role) = match prop("role").as_str() {
-        Some("button") => Some(gpui_kit::Role::Button),
-        Some("check-box") => Some(gpui_kit::Role::CheckBox),
-        Some("radio-button") => Some(gpui_kit::Role::RadioButton),
-        Some("switch") => Some(gpui_kit::Role::Switch),
-        Some("menu-item") => Some(gpui_kit::Role::MenuItem),
+        Some("button") => Some(guiraffe_gpui::Role::Button),
+        Some("check-box") => Some(guiraffe_gpui::Role::CheckBox),
+        Some("radio-button") => Some(guiraffe_gpui::Role::RadioButton),
+        Some("switch") => Some(guiraffe_gpui::Role::Switch),
+        Some("menu-item") => Some(guiraffe_gpui::Role::MenuItem),
         _ => None,
     } {
         button = button.role(role);
@@ -618,7 +618,7 @@ pub fn register(r: &mut Registry) {
                     step = step.description(description.to_owned());
                 }
                 if let Some(icon) = entry.field(&icon).as_str() {
-                    step = step.bullet(gpui_kit::component::Icon::default().path(icon.to_owned()));
+                    step = step.bullet(guiraffe_gpui::component::Icon::default().path(icon.to_owned()));
                 }
                 Some(step)
             });

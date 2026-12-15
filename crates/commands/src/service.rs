@@ -1,7 +1,7 @@
 use crate::{
     Command, CommandAvailability, CommandId, ContextStack, Error, Keybinding, Platform, model,
 };
-use gpui_kit::{App, AppContext, BorrowAppContext, Entity, Global, KeyBinding, Window};
+use guiraffe_gpui::{App, AppContext, BorrowAppContext, Entity, Global, KeyBinding, Window};
 use guiraffe_core::keys;
 use guiraffe_core::protocol::{Action, Source};
 use std::{cell::OnceCell, collections::HashMap, rc::Rc};
@@ -53,7 +53,7 @@ impl Handler {
     /// Apply `action` to the control at `path` on the window's action bus. The source is
     /// the invocation's: [`Source::Shortcut`] from the keymap, [`Source::Spotlight`] from
     /// the palette. No closure, so the binding is data (serialisable, inspectable).
-    pub fn apply(path: impl Into<gpui_kit::SharedString>, action: Action) -> Self {
+    pub fn apply(path: impl Into<guiraffe_gpui::SharedString>, action: Action) -> Self {
         Self(HandlerKind::Apply(Rc::new(crate::control::ControlAction {
             path: path.into(),
             action,
@@ -100,13 +100,13 @@ impl ConflictReport {
 }
 #[derive(Clone)]
 pub(crate) enum MenuRow {
-    Heading(gpui_kit::SharedString),
+    Heading(guiraffe_gpui::SharedString),
     Item {
         id: CommandId,
         /// The button's element id, built once per row instead of per frame.
-        element_id: gpui_kit::SharedString,
-        title: gpui_kit::SharedString,
-        hint: gpui_kit::SharedString,
+        element_id: guiraffe_gpui::SharedString,
+        title: guiraffe_gpui::SharedString,
+        hint: guiraffe_gpui::SharedString,
     },
 }
 /// What changed in a [`RegistryState`] beyond a plain notification.
@@ -120,7 +120,7 @@ pub enum RegistryEvent {
     /// the revision does not move: open surfaces repaint that row in place.
     CheckedChanged(CommandId),
 }
-impl gpui_kit::EventEmitter<RegistryEvent> for RegistryState {}
+impl guiraffe_gpui::EventEmitter<RegistryEvent> for RegistryState {}
 /// Mutable service state lives in an entity, never in the configuration global.
 pub struct RegistryState {
     catalog: model::Registry<Handler>,
@@ -130,7 +130,7 @@ pub struct RegistryState {
     rows: OnceCell<Rc<Vec<MenuRow>>>,
     flat_rows: OnceCell<Rc<Vec<MenuRow>>>,
     /// Recently run Spotlight commands, most recent first (kept across palette openings).
-    spotlight_recents: Vec<gpui_kit::SharedString>,
+    spotlight_recents: Vec<guiraffe_gpui::SharedString>,
 }
 impl RegistryState {
     pub fn catalog(&self) -> &model::Registry<Handler> {
@@ -155,7 +155,7 @@ impl RegistryState {
         }
     }
     /// Command ids recently run from Spotlight, most recent first.
-    pub fn spotlight_recents(&self) -> &[gpui_kit::SharedString] {
+    pub fn spotlight_recents(&self) -> &[guiraffe_gpui::SharedString] {
         &self.spotlight_recents
     }
     fn changed(&mut self) {
@@ -212,8 +212,8 @@ struct Configuration {
     default: Commands,
 }
 impl Global for Configuration {}
-gpui_kit::actions!(guiraffe_commands, [ShowCommands]);
-#[derive(Clone, PartialEq, serde::Deserialize, gpui_kit::Action)]
+guiraffe_gpui::actions!(guiraffe_commands, [ShowCommands]);
+#[derive(Clone, PartialEq, serde::Deserialize, guiraffe_gpui::Action)]
 #[action(namespace=guiraffe_commands,no_json)]
 pub(crate) struct InvokeBinding {
     /// Platform-resolved canonical binding; an index key, never re-parsed per keystroke.
@@ -223,7 +223,7 @@ pub(crate) struct InvokeBinding {
 pub const PALETTE_SHORTCUT: &str = "secondary-shift-p";
 /// The keyboard convention GPUI reports for this app (tests may emulate another OS).
 pub fn platform(cx: &App) -> Platform {
-    if cx.platform_info().os == gpui_kit::OperatingSystem::Mac {
+    if cx.platform_info().os == guiraffe_gpui::OperatingSystem::Mac {
         Platform::Mac
     } else {
         Platform::Other

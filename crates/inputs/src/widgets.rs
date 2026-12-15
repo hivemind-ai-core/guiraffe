@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, ExternalPaths, FocusHandle, Focusable,
     IntoElement, KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels,
     Point, Render, RenderOnce, Role, SharedString, Styled, Subscription, TestSupportExt, Window,
@@ -325,7 +325,7 @@ impl Render for TagsInput {
                 div()
                     .flex_1()
                     .min_w(px(80.))
-                    .on_key_down(cx.listener(|this, e: &gpui_kit::KeyDownEvent, _, cx| {
+                    .on_key_down(cx.listener(|this, e: &guiraffe_gpui::KeyDownEvent, _, cx| {
                         if e.keystroke.key == "backspace" {
                             this.backspace(cx);
                         }
@@ -505,11 +505,11 @@ impl Render for RangeSlider {
                 .map(|d| {
                     if vertical {
                         d.left(px(-(thumb - 4.0) / 2.0))
-                            .bottom(gpui_kit::relative(frac))
+                            .bottom(guiraffe_gpui::relative(frac))
                             .mb(px(-thumb / 2.0))
                     } else {
                         d.top(px(-(thumb - 4.0) / 2.0))
-                            .left(gpui_kit::relative(frac))
+                            .left(guiraffe_gpui::relative(frac))
                             .ml(px(-thumb / 2.0))
                     }
                 })
@@ -532,9 +532,9 @@ impl Render for RangeSlider {
             .aria_value(self.aria_value.clone())
             .track_focus(&self.focus.clone().tab_stop(tab))
             .aria_orientation(if vertical {
-                gpui_kit::Orientation::Vertical
+                guiraffe_gpui::Orientation::Vertical
             } else {
-                gpui_kit::Orientation::Horizontal
+                guiraffe_gpui::Orientation::Horizontal
             })
             .key_context(if vertical {
                 RANGE_CONTEXT_V
@@ -611,12 +611,12 @@ impl Render for RangeSlider {
                             .map(|d| {
                                 if vertical {
                                     d.w_full()
-                                        .bottom(gpui_kit::relative(lo))
-                                        .h(gpui_kit::relative(hi - lo))
+                                        .bottom(guiraffe_gpui::relative(lo))
+                                        .h(guiraffe_gpui::relative(hi - lo))
                                 } else {
                                     d.h_full()
-                                        .left(gpui_kit::relative(lo))
-                                        .w(gpui_kit::relative(hi - lo))
+                                        .left(guiraffe_gpui::relative(lo))
+                                        .w(guiraffe_gpui::relative(hi - lo))
                                 }
                             })
                             .rounded_full()

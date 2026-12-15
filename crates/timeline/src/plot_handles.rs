@@ -50,8 +50,8 @@
 use guiraffe_geometry::snap::{FixedMeter, Snap2, SnapTargets};
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::component::menu::{ContextMenuExt, PopupMenu};
-use gpui_kit::{
+use guiraffe_gpui::component::menu::{ContextMenuExt, PopupMenu};
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, Hsla,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, Render, Role,
     ScrollDelta, SharedString, Styled, Subscription, TestSupportExt, Window, div, point, px, quad,
@@ -367,9 +367,9 @@ pub fn plot_transform(
     width: f64,
     height: f64,
 ) -> ViewTransform {
-    let bounds = gpui_kit::Bounds::new(
-        gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(0.)),
-        gpui_kit::size(gpui_kit::px(width as f32), gpui_kit::px(height as f32)),
+    let bounds = guiraffe_gpui::Bounds::new(
+        guiraffe_gpui::point(guiraffe_gpui::px(0.), guiraffe_gpui::px(0.)),
+        guiraffe_gpui::size(guiraffe_gpui::px(width as f32), guiraffe_gpui::px(height as f32)),
     );
     crate::plot::plot_context(
         crate::plot::fit_axis(axis, fit_x, width),
@@ -660,7 +660,7 @@ pub struct PlotHandlesState {
 impl EventEmitter<PlotHandleEvent> for PlotHandlesState {}
 
 impl Focusable for PlotHandlesState {
-    fn focus_handle(&self, cx: &App) -> gpui_kit::FocusHandle {
+    fn focus_handle(&self, cx: &App) -> guiraffe_gpui::FocusHandle {
         self.canvas.read(cx).focus_handle(cx)
     }
 }
@@ -805,7 +805,7 @@ impl PlotHandlesState {
     }
 
     /// The handle's centre in local pixels (relative to the plot's top-left), as last laid
-    /// out: where to anchor its popover ([`Popover::anchor_point`](gpui_kit::component::popover::Popover::anchor_point)).
+    /// out: where to anchor its popover ([`Popover::anchor_point`](guiraffe_gpui::component::popover::Popover::anchor_point)).
     pub fn anchor(&self, key: ItemKey) -> Option<Point<Pixels>> {
         self.layout.borrow().centre(key)
     }
@@ -1142,7 +1142,7 @@ impl PlotHandlesState {
 }
 
 fn item_action(
-    this: &gpui_kit::WeakEntity<PlotHandlesState>,
+    this: &guiraffe_gpui::WeakEntity<PlotHandlesState>,
     key: ItemKey,
     action: &Action,
     cx: &mut App,
@@ -1219,13 +1219,13 @@ impl Render for PlotHandlesState {
                 Some((canvas.bounds().origin + at - point(px(0.), px(lift)), text))
             })
             .map(|(at, text)| {
-                gpui_kit::deferred(
-                    gpui_kit::anchored()
+                guiraffe_gpui::deferred(
+                    guiraffe_gpui::anchored()
                         .position(at)
-                        .anchor(gpui_kit::Anchor::BottomLeft)
+                        .anchor(guiraffe_gpui::Anchor::BottomLeft)
                         .snap_to_window()
                         .child(div().id("plot-handle-tooltip").test_support().child(
-                            gpui_kit::component::tooltip::Tooltip::new(text).build(window, cx),
+                            guiraffe_gpui::component::tooltip::Tooltip::new(text).build(window, cx),
                         )),
                 )
                 .with_priority(1)
@@ -1291,7 +1291,7 @@ impl Render for PlotHandlesState {
                             }
                             let ink = if m.disabled { dimmed } else { m.colour };
                             let (fill, border) = if m.hollow {
-                                (gpui_kit::transparent_black(), ink)
+                                (guiraffe_gpui::transparent_black(), ink)
                             } else {
                                 (ink, edge)
                             };
@@ -1308,7 +1308,7 @@ impl Render for PlotHandlesState {
                                 window.paint_quad(quad(
                                     disc(d),
                                     px(d / 2.),
-                                    gpui_kit::transparent_black(),
+                                    guiraffe_gpui::transparent_black(),
                                     px(2.),
                                     ring,
                                     Default::default(),

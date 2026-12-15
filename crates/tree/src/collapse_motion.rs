@@ -133,8 +133,8 @@ mod tests {
     mod gpui {
         use super::prefs;
         use crate::{Children, NodeId, TreeData, TreeList, TreeSource};
-        use gpui_kit::test::TestQueryExt;
-        use gpui_kit::{AppContext, Role, TestAppContext, VisualTestContext};
+        use guiraffe_gpui::test::TestQueryExt;
+        use guiraffe_gpui::{AppContext, Role, TestAppContext, VisualTestContext};
         use std::{rc::Rc, time::Duration};
 
         struct Data;
@@ -173,15 +173,15 @@ mod tests {
 
         fn run(cx: &mut TestAppContext, global: bool) -> (Option<f32>, Option<f32>, usize) {
             cx.update(|cx| {
-                gpui_kit::base::init(cx);
-                gpui_kit::component::init(cx);
+                guiraffe_gpui::base::init(cx);
+                guiraffe_gpui::component::init(cx);
                 guiraffe_core::apply(Default::default(), cx);
                 guiraffe_motion::MotionPrefs::set(prefs(global), cx);
             });
             let view = cx.new(|cx| TreeList::new(Rc::new(Data), cx));
             let v2 = view.clone();
             let (_, window) =
-                cx.add_window_view(|window, cx| gpui_kit::base::Root::new(v2, window, cx));
+                cx.add_window_view(|window, cx| guiraffe_gpui::base::Root::new(v2, window, cx));
             window.run_until_parked();
             view.update(window, |view, cx| view.set_expanded(0, true, cx));
             window.run_until_parked();
@@ -193,7 +193,7 @@ mod tests {
             (start, last_child_top(window), frames)
         }
 
-        #[gpui_kit::test]
+        #[guiraffe_gpui::test]
         fn expand_slides_rows_from_under_the_group_and_settles(cx: &mut TestAppContext) {
             let (start, end, frames) = run(cx, true);
             let (start, end) = (start.unwrap_or(-1.), end.unwrap_or(-1.));
@@ -206,7 +206,7 @@ mod tests {
             assert!(frames < 20, "and stopped requesting frames once settled");
         }
 
-        #[gpui_kit::test]
+        #[guiraffe_gpui::test]
         fn expand_is_instant_when_off(cx: &mut TestAppContext) {
             let (start, end, frames) = run(cx, false);
             assert_eq!(start, end);

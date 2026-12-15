@@ -20,8 +20,8 @@ pub use sync::{ScrollChange, ScrollState, ScrollSync, Source};
 pub use view::VirtualStats;
 
 use crate::compose::region;
-use gpui_kit::Refineable as _;
-use gpui_kit::{
+use guiraffe_gpui::Refineable as _;
+use guiraffe_gpui::{
     AnyElement, App, AppContext as _, ElementId, Entity, IntoElement, RenderOnce, StyleRefinement,
     Styled, Window,
 };
@@ -70,7 +70,7 @@ fn mount(id: ElementId, config: Config, window: &mut Window, cx: &mut App) -> En
 ///     .child(VirtualList::new("headers", &scroll, rows.clone()).item(header))
 ///     .child(VirtualList::new("lanes", &scroll, rows).item(lane))
 /// ```
-#[derive(gpui_kit::IntoElement)]
+#[derive(guiraffe_gpui::IntoElement)]
 pub struct VirtualList {
     id: ElementId,
     sync: ScrollSync,
@@ -152,7 +152,7 @@ impl Styled for VirtualList {
 }
 
 fn empty_build() -> BuildFn {
-    Rc::new(|_, _, _, _| gpui_kit::Empty.into_any_element())
+    Rc::new(|_, _, _, _| guiraffe_gpui::Empty.into_any_element())
 }
 
 impl RenderOnce for VirtualList {
@@ -193,7 +193,7 @@ impl RenderOnce for VirtualList {
 /// The same rules as [`VirtualList`]: a scroll renders the grid alone and
 /// builds only the cells that came into view. Frozen cells are drawn over the
 /// body, so give them a background.
-#[derive(gpui_kit::IntoElement)]
+#[derive(guiraffe_gpui::IntoElement)]
 pub struct VirtualGrid {
     id: ElementId,
     sync: ScrollSync,

@@ -5,7 +5,7 @@ use std::{
 };
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
     TestAppContext, VisualTestContext, Window, prelude::FluentBuilder, test::TestWindowExt,
 };
@@ -28,13 +28,13 @@ struct Sibling(RenderCounter);
 impl Render for Sibling {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         self.0.hit();
-        gpui_kit::div().size_full().child("Unrelated content")
+        guiraffe_gpui::div().size_full().child("Unrelated content")
     }
 }
 
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        gpui_kit::div()
+        guiraffe_gpui::div()
             .size_full()
             .child(Calendar::new(&self.state))
     }
@@ -42,20 +42,20 @@ impl Render for Host {
 
 impl Render for Root {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        gpui_kit::div()
+        guiraffe_gpui::div()
             .size_full()
             .child(
                 self.host.clone().cached(
-                    gpui_kit::StyleRefinement::default()
+                    guiraffe_gpui::StyleRefinement::default()
                         .w_full()
-                        .h(gpui_kit::px(400.)),
+                        .h(guiraffe_gpui::px(400.)),
                 ),
             )
             .child(
-                gpui_kit::AnyView::from(self.sibling.clone()).cached(
-                    gpui_kit::StyleRefinement::default()
+                guiraffe_gpui::AnyView::from(self.sibling.clone()).cached(
+                    guiraffe_gpui::StyleRefinement::default()
                         .w_full()
-                        .h(gpui_kit::px(20.)),
+                        .h(guiraffe_gpui::px(20.)),
                 ),
             )
     }
@@ -128,7 +128,7 @@ fn open(
         let sibling = cx.new(|_| Sibling(RenderCounter::new()));
         let root = cx.new(|_| Root { host, sibling });
         scene = Some(root.clone());
-        gpui_kit::base::Root::new(root, window, cx)
+        guiraffe_gpui::base::Root::new(root, window, cx)
     });
     let root = scene.unwrap_or_else(|| panic!("calendar test root missing"));
     let (state, counter) = vcx.update(|_, cx| {
@@ -142,7 +142,7 @@ fn open(
     (state, counter, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn calendar_navigation_does_not_rerender_siblings(cx: &mut TestAppContext) {
     let (state, sibling, vcx) = open(cx, CalendarViewKind::Month);
     vcx.update(|window, cx| {
@@ -165,7 +165,7 @@ fn calendar_navigation_does_not_rerender_siblings(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn focus_does_not_change_calendar_layout(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     let before = vcx
@@ -182,7 +182,7 @@ fn focus_does_not_change_calendar_layout(cx: &mut TestAppContext) {
     assert_eq!(before, after, "focus ring must not change layout");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn page_down_navigates_the_real_focused_calendar(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     vcx.update(|window, cx| {
@@ -195,7 +195,7 @@ fn page_down_navigates_the_real_focused_calendar(cx: &mut TestAppContext) {
     vcx.update(|_, cx| assert_eq!(state.read(cx).anchor().month(), 12));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_pointer_drag_creates_a_snapped_event(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
     let changes = Rc::new(RefCell::new(Vec::new()));
@@ -212,9 +212,9 @@ fn native_pointer_drag_creates_a_snapped_event(cx: &mut TestAppContext) {
         .debug_bounds("calendar-day-2026-11-21")
         .unwrap_or_else(|| panic!("Saturday column must be laid out"));
     // 08:30 in the column: one hour is 60 px tall from the column's top.
-    let start = gpui_kit::point(
+    let start = guiraffe_gpui::point(
         column.center().x,
-        column.top() + gpui_kit::px(8.5 * 60.0 + 1.0),
+        column.top() + guiraffe_gpui::px(8.5 * 60.0 + 1.0),
     );
     let focus = vcx.update(|window, cx| {
         let focus = state.read(cx).focus.clone();
@@ -222,10 +222,10 @@ fn native_pointer_drag_creates_a_snapped_event(cx: &mut TestAppContext) {
         focus
     });
     vcx.run_until_parked();
-    let end = start + gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(30.));
-    vcx.simulate_mouse_down(start, gpui_kit::MouseButton::Left, Default::default());
-    vcx.simulate_mouse_move(end, Some(gpui_kit::MouseButton::Left), Default::default());
-    vcx.simulate_mouse_up(end, gpui_kit::MouseButton::Left, Default::default());
+    let end = start + guiraffe_gpui::point(guiraffe_gpui::px(0.), guiraffe_gpui::px(30.));
+    vcx.simulate_mouse_down(start, guiraffe_gpui::MouseButton::Left, Default::default());
+    vcx.simulate_mouse_move(end, Some(guiraffe_gpui::MouseButton::Left), Default::default());
+    vcx.simulate_mouse_up(end, guiraffe_gpui::MouseButton::Left, Default::default());
     vcx.run_until_parked();
     vcx.update(|window, _| {
         assert!(
@@ -250,7 +250,7 @@ fn native_pointer_drag_creates_a_snapped_event(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn create_move_resize_commit_and_escape_follow_fifteen_minute_snap(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
     let changes = Rc::new(RefCell::new(Vec::new()));
@@ -293,7 +293,7 @@ fn create_move_resize_commit_and_escape_follow_fifteen_minute_snap(cx: &mut Test
     assert_eq!((*start, *end), (instant(10, 15), instant(11, 15)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn source_visibility_and_read_only_rules_apply_to_visible_model(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     vcx.update(|_, cx| {
@@ -315,7 +315,7 @@ fn source_visibility_and_read_only_rules_apply_to_visible_model(cx: &mut TestApp
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn drag_auto_scrolls_one_snap_at_the_viewport_edge(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
     vcx.update(|_, cx| {
@@ -348,14 +348,14 @@ struct Toggle {
 impl Render for Toggle {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         self.renders.hit();
-        gpui_kit::div()
+        guiraffe_gpui::div()
             .w_full()
-            .h(gpui_kit::px(400.))
+            .h(guiraffe_gpui::px(400.))
             .when(self.shown, |root| root.child(Calendar::new(&self.state)))
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn now_line_timer_runs_only_while_painted_and_visible(cx: &mut TestAppContext) {
     CLOCK.with(|clock| clock.set(instant(11, 30).timestamp()));
     cx.update(init);
@@ -469,7 +469,7 @@ fn now_line_timer_runs_only_while_painted_and_visible(cx: &mut TestAppContext) {
     assert!(!active(vcx), "an injected now never starts the live timer");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn wheel_scroll_virtualizes_the_hours_it_reveals(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
     assert!(
@@ -479,11 +479,11 @@ fn wheel_scroll_virtualizes_the_hours_it_reveals(cx: &mut TestAppContext) {
     let anchor = vcx
         .debug_bounds("calendar-hour-label-9")
         .unwrap_or_else(|| panic!("09:00 is laid out"));
-    vcx.simulate_event(gpui_kit::ScrollEvent {
+    vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: anchor.center(),
-        delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(
-            gpui_kit::px(0.),
-            gpui_kit::px(-900.),
+        delta: guiraffe_gpui::ScrollDelta::Pixels(guiraffe_gpui::point(
+            guiraffe_gpui::px(0.),
+            guiraffe_gpui::px(-900.),
         )),
         ..Default::default()
     });
@@ -499,7 +499,7 @@ fn wheel_scroll_virtualizes_the_hours_it_reveals(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_follows_the_spec_table(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     vcx.update(|window, cx| {
@@ -559,7 +559,7 @@ fn keyboard_follows_the_spec_table(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn space_picks_up_moves_resizes_and_drops_one_change(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
     let changes = Rc::new(RefCell::new(Vec::new()));
@@ -630,7 +630,7 @@ fn space_picks_up_moves_resizes_and_drops_one_change(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clicks_without_travel_select_instead_of_editing(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     let changes = Rc::new(RefCell::new(Vec::new()));
@@ -647,7 +647,7 @@ fn clicks_without_travel_select_instead_of_editing(cx: &mut TestAppContext) {
     let cell = vcx
         .debug_bounds("calendar-month-cell-2026-11-10")
         .unwrap_or_else(|| panic!("month cell is laid out"));
-    let point = cell.bottom_left() + gpui_kit::point(gpui_kit::px(20.), gpui_kit::px(-10.));
+    let point = cell.bottom_left() + guiraffe_gpui::point(guiraffe_gpui::px(20.), guiraffe_gpui::px(-10.));
     vcx.simulate_click(point, Default::default());
     vcx.run_until_parked();
     assert!(
@@ -665,7 +665,7 @@ fn clicks_without_travel_select_instead_of_editing(cx: &mut TestAppContext) {
     assert!(changes.borrow().is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn grid_exposes_cells_sources_and_labels_to_accessibility(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     let report = guiraffe_test::inspect::a11y_report(vcx);
@@ -724,7 +724,7 @@ fn grid_exposes_cells_sources_and_labels_to_accessibility(cx: &mut TestAppContex
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn custom_renderer_and_overflow_run_through_real_month_view(cx: &mut TestAppContext) {
     let rendered = Rc::new(Cell::new(0));
     let counter = rendered.clone();
@@ -736,7 +736,7 @@ fn custom_renderer_and_overflow_run_through_real_month_view(cx: &mut TestAppCont
             "source color reaches the renderer"
         );
         Some(
-            gpui_kit::div()
+            guiraffe_gpui::div()
                 .child(SharedString::from(format!(
                     "Custom: {}",
                     content.item.title
@@ -774,7 +774,7 @@ fn custom_renderer_and_overflow_run_through_real_month_view(cx: &mut TestAppCont
     custom_vcx.update(|_, cx| assert_eq!(host.read(cx).state.read(cx).overflow(), Some(date())));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn two_view_changes_in_one_update_settle_on_the_last(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     vcx.update(|_, cx| {
@@ -787,7 +787,7 @@ fn two_view_changes_in_one_update_settle_on_the_last(cx: &mut TestAppContext) {
     vcx.update(|_, cx| assert_eq!(state.read(cx).view(), CalendarViewKind::Day));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pointer_activation_does_not_capture_focus(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     let cell = vcx
@@ -803,7 +803,7 @@ fn pointer_activation_does_not_capture_focus(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn enter_on_a_focused_toolbar_button_presses_the_button(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     vcx.update(|_, cx| {
@@ -824,8 +824,8 @@ fn enter_on_a_focused_toolbar_button_presses_the_button(cx: &mut TestAppContext)
         vcx.run_until_parked();
     }
     vcx.simulate_keystrokes("enter");
-    vcx.simulate_event(gpui_kit::KeyUpEvent {
-        keystroke: gpui_kit::Keystroke::parse("enter").unwrap_or_else(|error| panic!("{error}")),
+    vcx.simulate_event(guiraffe_gpui::KeyUpEvent {
+        keystroke: guiraffe_gpui::Keystroke::parse("enter").unwrap_or_else(|error| panic!("{error}")),
     });
     vcx.run_until_parked();
     vcx.update(|_, cx| {
@@ -837,7 +837,7 @@ fn enter_on_a_focused_toolbar_button_presses_the_button(cx: &mut TestAppContext)
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_click_does_not_commit_a_keyboard_edit(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     vcx.update(|_, cx| {
@@ -854,7 +854,7 @@ fn a_click_does_not_commit_a_keyboard_edit(cx: &mut TestAppContext) {
     vcx.update(|_, cx| assert!(state.read(cx).keyboard_editing()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pointer_at_the_viewport_edge_scrolls_and_keeps_the_time_under_it(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
     let viewport = vcx.update(|_, cx| state.read(cx).scroll.bounds());
@@ -862,14 +862,14 @@ fn pointer_at_the_viewport_edge_scrolls_and_keeps_the_time_under_it(cx: &mut Tes
         .debug_bounds("calendar-day-2026-11-21")
         .unwrap_or_else(|| panic!("day column"));
     let x = column.center().x;
-    let start = gpui_kit::point(x, viewport.top() + gpui_kit::px(40.));
-    let edge = gpui_kit::point(x, viewport.bottom() - gpui_kit::px(3.));
-    let left = Some(gpui_kit::MouseButton::Left);
-    vcx.simulate_mouse_down(start, gpui_kit::MouseButton::Left, Default::default());
+    let start = guiraffe_gpui::point(x, viewport.top() + guiraffe_gpui::px(40.));
+    let edge = guiraffe_gpui::point(x, viewport.bottom() - guiraffe_gpui::px(3.));
+    let left = Some(guiraffe_gpui::MouseButton::Left);
+    vcx.simulate_mouse_down(start, guiraffe_gpui::MouseButton::Left, Default::default());
     for nudge in 0..4 {
-        let y = gpui_kit::px(nudge as f32 * 0.5);
+        let y = guiraffe_gpui::px(nudge as f32 * 0.5);
         vcx.simulate_mouse_move(
-            edge - gpui_kit::point(gpui_kit::px(0.), y),
+            edge - guiraffe_gpui::point(guiraffe_gpui::px(0.), y),
             left,
             Default::default(),
         );
@@ -896,7 +896,7 @@ fn pointer_at_the_viewport_edge_scrolls_and_keeps_the_time_under_it(cx: &mut Tes
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn live_clock_never_serves_a_stale_today(cx: &mut TestAppContext) {
     CLOCK.with(|clock| clock.set(instant(11, 30).timestamp()));
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
@@ -920,7 +920,7 @@ fn live_clock_never_serves_a_stale_today(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scrolling_to_the_current_hour_refreshes_a_stale_now_line(cx: &mut TestAppContext) {
     CLOCK.with(|clock| clock.set(instant(2, 0).timestamp()));
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
@@ -949,22 +949,22 @@ struct Clipped {
 
 impl Render for Clipped {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        gpui_kit::div()
+        guiraffe_gpui::div()
             .relative()
             .size_full()
             .overflow_hidden()
             .child(
-                gpui_kit::div()
+                guiraffe_gpui::div()
                     .absolute()
-                    .top(gpui_kit::px(if self.offscreen { 5_000. } else { 0. }))
+                    .top(guiraffe_gpui::px(if self.offscreen { 5_000. } else { 0. }))
                     .w_full()
-                    .h(gpui_kit::px(400.))
+                    .h(guiraffe_gpui::px(400.))
                     .child(Calendar::new(&self.state)),
             )
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn now_timer_stops_when_clipped_offscreen(cx: &mut TestAppContext) {
     CLOCK.with(|clock| clock.set(instant(11, 30).timestamp()));
     cx.update(init);
@@ -995,18 +995,18 @@ fn now_timer_stops_when_clipped_offscreen(cx: &mut TestAppContext) {
     assert!(!vcx.update(|_, cx| state.read(cx).now_timer_active()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn zero_size_viewport_recovers(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
-    vcx.simulate_resize(gpui_kit::size(gpui_kit::px(0.), gpui_kit::px(0.)));
+    vcx.simulate_resize(guiraffe_gpui::size(guiraffe_gpui::px(0.), guiraffe_gpui::px(0.)));
     vcx.run_until_parked();
-    vcx.simulate_resize(gpui_kit::size(gpui_kit::px(1_000.), gpui_kit::px(700.)));
+    vcx.simulate_resize(guiraffe_gpui::size(guiraffe_gpui::px(1_000.), guiraffe_gpui::px(700.)));
     vcx.run_until_parked();
     assert!(vcx.debug_bounds("calendar-day-2026-11-21").is_some());
     vcx.update(|_, cx| assert!(state.read(cx).viewport_minutes > 0));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn drag_movement_does_not_rerender_siblings(cx: &mut TestAppContext) {
     let (state, sibling, vcx) = open(cx, CalendarViewKind::Week);
     let before = sibling.get();
@@ -1024,7 +1024,7 @@ fn drag_movement_does_not_rerender_siblings(cx: &mut TestAppContext) {
     assert_eq!(sibling.get(), before);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn state_changes_repaint_inside_a_cached_host(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     vcx.update(|_, cx| state.update(cx, |state, cx| state.navigate(1, cx)));
@@ -1039,14 +1039,14 @@ fn state_changes_repaint_inside_a_cached_host(cx: &mut TestAppContext) {
 fn bounds_named(
     vcx: &mut VisualTestContext,
     name: &str,
-) -> Vec<gpui_kit::Bounds<gpui_kit::Pixels>> {
-    use gpui_kit::test::TestQueryExt;
+) -> Vec<guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>> {
+    use guiraffe_gpui::test::TestQueryExt;
     vcx.update(|window, _| {
         window
             .elements()
             .into_iter()
             .filter(|element| match element.path().last() {
-                Some(gpui_kit::ElementId::Name(id)) => id.as_ref() == name,
+                Some(guiraffe_gpui::ElementId::Name(id)) => id.as_ref() == name,
                 _ => false,
             })
             .map(|element| element.bounds())
@@ -1056,7 +1056,7 @@ fn bounds_named(
 
 /// the focus ring is the focused event's rect, whatever its
 /// duration, lane, continuation or scroll position.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn focus_ring_rect_equals_the_focused_event_rect(cx: &mut TestAppContext) {
     // (start, duration) in minutes from midnight of the 21st, and the focused index.
     let mut cases: Vec<(Vec<(i64, i64)>, usize)> = Vec::new();
@@ -1146,7 +1146,7 @@ fn focus_ring_rect_equals_the_focused_event_rect(cx: &mut TestAppContext) {
                     let block = bounds_named(vcx, &format!("timed-event-{}", id.0))
                         .into_iter()
                         .find(|bounds| {
-                            bounds.left() >= column.left() - gpui_kit::px(1.)
+                            bounds.left() >= column.left() - guiraffe_gpui::px(1.)
                                 && bounds.left() < column.right()
                         });
                     // A block scrolled wholly out of the virtual window has no element.
@@ -1169,7 +1169,7 @@ fn focus_ring_rect_equals_the_focused_event_rect(cx: &mut TestAppContext) {
 }
 
 /// focus and selection rings do not change layout.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cell_and_selection_rings_do_not_move_content(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     let before = bounds_named(vcx, "month-event-1");
@@ -1199,7 +1199,7 @@ fn cell_and_selection_rings_do_not_move_content(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_ring_marks_what_enter_selects_and_lets_clicks_through(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
     vcx.update(|window, cx| {
@@ -1231,7 +1231,7 @@ fn the_ring_marks_what_enter_selects_and_lets_clicks_through(cx: &mut TestAppCon
         })
     });
     vcx.run_until_parked();
-    let point = event[0].origin + gpui_kit::point(gpui_kit::px(20.), gpui_kit::px(10.));
+    let point = event[0].origin + guiraffe_gpui::point(guiraffe_gpui::px(20.), guiraffe_gpui::px(10.));
     vcx.simulate_click(point, Default::default());
     vcx.run_until_parked();
     assert_eq!(
@@ -1241,7 +1241,7 @@ fn the_ring_marks_what_enter_selects_and_lets_clicks_through(cx: &mut TestAppCon
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_collapsed_focused_event_is_ringed_on_its_count(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
     let items = (0..5u64).map(|index| {

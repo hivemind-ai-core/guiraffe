@@ -1,5 +1,5 @@
-use gpui_kit::{AppContext, Context, IntoElement, Render, Window, px, size};
-use gpui_kit::{ParentElement, Styled, div};
+use guiraffe_gpui::{AppContext, Context, IntoElement, Render, Window, px, size};
+use guiraffe_gpui::{ParentElement, Styled, div};
 use guiraffe_code::{
     Anchor, Annotation, AnnotationKind, CodeDocument, CodeHandle, CodeViewer, Fold, GutterColumn,
     Highlighted, Position, SourceRange, Trace,
@@ -170,7 +170,7 @@ fn code_surface_in_light_and_dark() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn shared_code_viewer_inside_markdown() -> Result<(), Box<dyn std::error::Error>> {
-    use gpui_kit::{
+    use guiraffe_gpui::{
         Entity,
         component::text::{MarkdownExtensions, TextView, TextViewState},
     };
@@ -231,7 +231,7 @@ impl Render for ScaleScene {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let initial_scroll = self.initial_line.take().map(|line| {
             let code = self.code.clone();
-            gpui_kit::canvas(
+            guiraffe_gpui::canvas(
                 move |_, _, cx| cx.defer(move |cx| code.scroll_to_line(line, cx)),
                 |_, _, _, _| {},
             )

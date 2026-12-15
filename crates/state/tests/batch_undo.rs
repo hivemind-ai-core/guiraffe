@@ -1,5 +1,5 @@
 //! `ActionBus::dispatch_batch` writes to a store with history as one undo step.
-use gpui_kit::{AppContext, Context, Empty, Entity, TestAppContext, VisualTestContext, Window};
+use guiraffe_gpui::{AppContext, Context, Empty, Entity, TestAppContext, VisualTestContext, Window};
 use guiraffe_core::{protocol::*, widget_value::Value};
 use guiraffe_state::{Event, Fx, Store};
 
@@ -28,7 +28,7 @@ struct Brush {
 }
 impl Observe for Brush {
     type Snapshot = ControlSnapshot;
-    fn snapshot(&self, _: &gpui_kit::App) -> ControlSnapshot {
+    fn snapshot(&self, _: &guiraffe_gpui::App) -> ControlSnapshot {
         ControlSnapshot::default()
     }
 }
@@ -62,7 +62,7 @@ struct Filler {
 }
 impl Observe for Filler {
     type Snapshot = ControlSnapshot;
-    fn snapshot(&self, _: &gpui_kit::App) -> ControlSnapshot {
+    fn snapshot(&self, _: &guiraffe_gpui::App) -> ControlSnapshot {
         ControlSnapshot::default()
     }
 }
@@ -149,7 +149,7 @@ fn undo(f: &Fixture, cx: &mut VisualTestContext) -> bool {
     undone
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drag_paint_batch_undoes_in_one_step(cx: &mut TestAppContext) {
     for now in [false, true] {
         let (f, vcx) = fixture(cx, now);
@@ -174,7 +174,7 @@ fn a_drag_paint_batch_undoes_in_one_step(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_rejected_action_mid_batch_leaves_one_consistent_step(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx, false);
     vcx.update(|window, cx| {
@@ -204,7 +204,7 @@ fn a_rejected_action_mid_batch_leaves_one_consistent_step(cx: &mut TestAppContex
     assert_eq!(painted(&f.store, vcx), [0, 1]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn single_dispatches_and_consecutive_batches_stay_separate_steps(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx, false);
     vcx.update(|window, cx| {
@@ -233,7 +233,7 @@ fn single_dispatches_and_consecutive_batches_stay_separate_steps(cx: &mut TestAp
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn nested_batches_are_one_step(cx: &mut TestAppContext) {
     let (f, vcx) = fixture(cx, false);
     vcx.update(|window, cx| {

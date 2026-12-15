@@ -2,7 +2,7 @@ use crate::{
     CommandAvailability, Commands,
     service::{InvocationSource, InvokeBinding, MenuRow, ShowCommands},
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window,
     component::{
         Sizable,
@@ -12,7 +12,7 @@ use gpui_kit::{
     prelude::*,
     px, uniform_list,
 };
-use gpui_kit::{assets::IconName, component::Icon};
+use guiraffe_gpui::{assets::IconName, component::Icon};
 use guiraffe_core::{CheckState, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 
 /// Stateless command-routing boundary. All focused descendants reuse their actual
@@ -20,7 +20,7 @@ use guiraffe_core::{CheckState, GuiraffeTheme, Size, StateKind, StyleContext, Va
 #[derive(IntoElement)]
 pub struct CommandScope {
     commands: Commands,
-    children: Vec<gpui_kit::AnyElement>,
+    children: Vec<guiraffe_gpui::AnyElement>,
     style: StyleRefinement,
 }
 impl CommandScope {
@@ -33,7 +33,7 @@ impl CommandScope {
     }
 }
 impl ParentElement for CommandScope {
-    fn extend(&mut self, elements: impl IntoIterator<Item = gpui_kit::AnyElement>) {
+    fn extend(&mut self, elements: impl IntoIterator<Item = guiraffe_gpui::AnyElement>) {
         self.children.extend(elements);
     }
 }
@@ -211,7 +211,7 @@ impl RenderOnce for Menu {
                                     .border_color(quiet.border.to_hsla())
                                     .tab_stop(tab_stop && enabled)
                                     .when_some(checked, |b, state| {
-                                        b.role(gpui_kit::Role::MenuItemCheckBox)
+                                        b.role(guiraffe_gpui::Role::MenuItemCheckBox)
                                             .toggle_state(state.toggled())
                                     })
                                     .accessibility_label(title.clone());

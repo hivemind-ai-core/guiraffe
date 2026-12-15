@@ -36,17 +36,17 @@
 > on-demand CDN loader instead of embedding the complete bundle.
 
 The shared icon names and assets for [GPUI Kit](https://gpui-kit.com), exposed as
-`gpui_kit::assets`. The crate depends on GPUI, not GPUI Component, so Base and
+`guiraffe_gpui::assets`. The crate depends on GPUI, not GPUI Component, so Base and
 alternative presentation layers can use its complete `IconName` catalog.
 
-`gpui_kit::assets::IconName` provides the complete shared catalog without a
-Component dependency. `gpui_kit::component::IconName` remains the original
+`guiraffe_gpui::assets::IconName` provides the complete shared catalog without a
+Component dependency. `guiraffe_gpui::component::IconName` remains the original
 compatibility enum: existing imports, exhaustive matches and `.view(cx)` calls
 continue to work without a new trait import. `Icon::new(...)` accepts either
 type. A legacy name converts into the shared name with `.into()`.
 
 For the new shared enum, use `Icon::new(name).view(cx)` when a component entity
-is needed, or import `gpui_kit::component::IconNameExt` to call `name.view(cx)`.
+is needed, or import `guiraffe_gpui::component::IconNameExt` to call `name.view(cx)`.
 
 The catalog contains all 1,818 Lucide 1.43.0 icons plus 12 retained GPUI Kit
 icons. `IconName::ALL` enumerates it; names are generated from bundled SVGs
@@ -57,8 +57,8 @@ at build time without network access or another crate's source directory.
 Keep the existing registration:
 
 ```rust
-use gpui_kit::assets::Assets;
-let app = gpui_kit::application().with_assets(Assets);
+use guiraffe_gpui::assets::Assets;
+let app = guiraffe_gpui::application().with_assets(Assets);
 ```
 
 On native platforms, this embeds only the original component icons listed in
@@ -72,7 +72,7 @@ For selecting bundled extras without copying SVG files, the optional macro
 creates a separate source:
 
 ```rust
-use gpui_kit::assets::icon_assets;
+use guiraffe_gpui::assets::icon_assets;
 icon_assets!(ExtraIcons, [Accessibility, AlarmClock]);
 ```
 

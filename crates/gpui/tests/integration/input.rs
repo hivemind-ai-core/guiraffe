@@ -16,8 +16,8 @@ mod lifecycle;
 #[path = "input/textarea.rs"]
 mod textarea;
 use gpui_component::input::{Input, InputState};
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{
+use guiraffe_gpui::test::TestWindowExt;
+use guiraffe_gpui::{
     AppContext, Context, Entity, TestAppContext, Window, WindowHandle, div, prelude::*, px,
 };
 
@@ -53,7 +53,7 @@ impl Render for Inputs {
             )
     }
 }
-fn inputs(cx: &mut TestAppContext) -> (WindowHandle<gpui_kit::base::Root>, Entity<Inputs>) {
+fn inputs(cx: &mut TestAppContext) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<Inputs>) {
     cx.update(gpui_component::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| Inputs {
@@ -67,7 +67,7 @@ fn inputs(cx: &mut TestAppContext) -> (WindowHandle<gpui_kit::base::Root>, Entit
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn text_goes_only_to_the_focused_input(cx: &mut TestAppContext) {
     let (handle, handle_content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -90,7 +90,7 @@ fn text_goes_only_to_the_focused_input(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn readonly_and_disabled_inputs_reject_native_typing(cx: &mut TestAppContext) {
     let (handle, handle_content) = inputs(cx);
     for disabled in [false, true] {
@@ -115,7 +115,7 @@ fn readonly_and_disabled_inputs_reject_native_typing(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn masked_input_handles_typing_without_reporting_secret_value(cx: &mut TestAppContext) {
     let (handle, handle_content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -146,7 +146,7 @@ impl Render for Cleanable {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clear_button_is_named(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, None, |window, cx| {
@@ -175,7 +175,7 @@ impl Render for Prompted {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn placeholder_is_read_from_the_editor_and_is_not_a_value(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, None, |window, cx| {
@@ -193,21 +193,21 @@ fn placeholder_is_read_from_the_editor_and_is_not_a_value(cx: &mut TestAppContex
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn masked_input_is_a_password_field(cx: &mut TestAppContext) {
     let (handle, _) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
         assert_eq!(
             window.find("secret").role(),
-            Some(gpui_kit::Role::PasswordInput)
+            Some(guiraffe_gpui::Role::PasswordInput)
         );
-        assert_eq!(window.find("first").role(), Some(gpui_kit::Role::TextInput));
+        assert_eq!(window.find("first").role(), Some(guiraffe_gpui::Role::TextInput));
     })
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn mask_toggle_is_named_for_the_action_it_takes(cx: &mut TestAppContext) {
     let (handle, _) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -225,7 +225,7 @@ fn mask_toggle_is_named_for_the_action_it_takes(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn existing_gpui_keyboard_editing_updates_observed_value(cx: &mut TestAppContext) {
     let (handle, handle_content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -277,7 +277,7 @@ impl Render for ScopedInputs {
 }
 fn scoped_inputs(
     cx: &mut TestAppContext,
-) -> (WindowHandle<gpui_kit::base::Root>, Entity<ScopedInputs>) {
+) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<ScopedInputs>) {
     cx.update(gpui_component::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| ScopedInputs {
@@ -287,14 +287,14 @@ fn scoped_inputs(
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scoped_keyboard_uses_the_focused_input_in_the_selected_scope(cx: &mut TestAppContext) {
     let (handle, _) = scoped_inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         for scope in ["left", "right"] {
             let name = window.within(scope).find("name");
-            assert_eq!(name.role(), Some(gpui_kit::Role::TextInput));
+            assert_eq!(name.role(), Some(guiraffe_gpui::Role::TextInput));
             assert_eq!(name.label(), Some("Contact name"));
             assert_eq!(name.value(), Some(""));
             assert_eq!(name.bounds().size.width, px(240.));
@@ -315,7 +315,7 @@ fn scoped_keyboard_uses_the_focused_input_in_the_selected_scope(cx: &mut TestApp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scoped_keyboard_rejects_focus_outside_the_selected_scope(cx: &mut TestAppContext) {
     let (handle, _) = scoped_inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {

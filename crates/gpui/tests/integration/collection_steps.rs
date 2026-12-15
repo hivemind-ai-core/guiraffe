@@ -1,11 +1,11 @@
 use crate::common;
 
-use gpui_kit::component::{
+use guiraffe_gpui::component::{
     IndexPath,
     list::{List, ListDelegate, ListItem, ListState},
 };
-use gpui_kit::test::{TestEventExt, TestQueryExt, TestSupportExt, TestWindowExt};
-use gpui_kit::{
+use guiraffe_gpui::test::{TestEventExt, TestQueryExt, TestSupportExt, TestWindowExt};
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, Focusable, Modifiers, MouseButton, TestAppContext, Window,
     div, prelude::*, px, size,
 };
@@ -73,10 +73,10 @@ impl Render for DocumentPicker {
 fn open_picker(
     cx: &mut TestAppContext,
 ) -> (
-    gpui_kit::WindowHandle<gpui_kit::base::Root>,
+    guiraffe_gpui::WindowHandle<guiraffe_gpui::base::Root>,
     Entity<DocumentPicker>,
 ) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     common::open_window(cx, Some(size(px(320.), px(240.))), |window, cx| {
         cx.new(|cx| {
             let list = cx.new(|cx| ListState::new(Documents::default(), window, cx));
@@ -86,7 +86,7 @@ fn open_picker(
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn list_activation_uses_modifiers_at_release_and_not_at_pointer_down(cx: &mut TestAppContext) {
     let (handle, picker) = open_picker(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -119,7 +119,7 @@ fn list_activation_uses_modifiers_at_release_and_not_at_pointer_down(cx: &mut Te
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn list_drag_out_release_does_not_activate_or_replace_selection(cx: &mut TestAppContext) {
     let (handle, picker) = open_picker(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -150,7 +150,7 @@ fn list_drag_out_release_does_not_activate_or_replace_selection(cx: &mut TestApp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn list_repeated_navigation_confirms_current_item_and_cancel_clears_selection(
     cx: &mut TestAppContext,
 ) {

@@ -1,7 +1,7 @@
 //! SegmentedControl, API conventions §12 / §12.2: no focus on click, opt-in keyboard, disabled,
 //! AccessKit roles, and layout that never moves on focus / click / selection.
 //! Regression: the showcase Grid knob ("4 / 6 / 12") grew by a 1px border on click/focus.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
     ParentElement, Render, Role, Styled, TestAppContext, VisualTestContext, Window,
     component::input::{Input, InputState},
@@ -71,7 +71,7 @@ fn seg(vcx: &mut VisualTestContext, host: &Entity<Host>) -> Entity<SegmentedCont
     host.read_with(vcx, |h, _| h.seg.clone())
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn click_selects_keeps_input_focus_and_layout(cx: &mut TestAppContext) {
     let (vcx, host, input) = setup(cx);
     let base = capture(vcx, &SELS);
@@ -89,7 +89,7 @@ fn click_selects_keeps_input_focus_and_layout(cx: &mut TestAppContext) {
     assert_same_bounds(vcx, &SELS, &base, "a segment is hovered");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_focus_shows_ring_without_moving_and_arrows_work(cx: &mut TestAppContext) {
     let (vcx, host, _) = setup(cx);
     let base = capture(vcx, &SELS);
@@ -118,7 +118,7 @@ fn tab_focus_shows_ring_without_moving_and_arrows_work(cx: &mut TestAppContext) 
     assert_same_bounds(vcx, &SELS, &base, "selection moved by keyboard");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn disabled_suppresses_pointer_and_keys(cx: &mut TestAppContext) {
     let (vcx, host, _) = setup(cx);
     let s = seg(vcx, &host);
@@ -136,7 +136,7 @@ fn disabled_suppresses_pointer_and_keys(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn radio_group_roles(cx: &mut TestAppContext) {
     let (vcx, _, _) = setup(cx);
     vcx.update(|window, cx| {

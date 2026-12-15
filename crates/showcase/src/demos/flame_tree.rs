@@ -3,7 +3,7 @@ use crate::{
     events::EventLog,
     knobs::{Knob, playground_with_update},
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled,
     Window, assets::IconName, component::Icon, div, px,
 };
@@ -264,7 +264,7 @@ struct TreeDemo<const P: bool> {
     style: Cell<RowStyle>,
     tall_header: Cell<bool>,
     editing: Cell<Editing>,
-    _subscription: gpui_kit::Subscription,
+    _subscription: guiraffe_gpui::Subscription,
 }
 
 impl<const P: bool> TreeDemo<P> {
@@ -429,7 +429,7 @@ fn tree<const P: bool>(window: &mut Window, cx: &mut App) -> AnyView {
     )
 }
 
-impl<const P: bool> gpui_kit::Render for TreeDemo<P> {
+impl<const P: bool> guiraffe_gpui::Render for TreeDemo<P> {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().child(self.view.clone()).child(self.log.clone())
     }

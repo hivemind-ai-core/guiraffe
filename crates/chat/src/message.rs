@@ -1,6 +1,6 @@
 use crate::{Message, Role, ToolCall, ToolStatus};
-use gpui_kit::base::{Avatar, AvatarFallback, TestSupportExt};
-use gpui_kit::{
+use guiraffe_gpui::base::{Avatar, AvatarFallback, TestSupportExt};
+use guiraffe_gpui::{
     component::text::{TextView, TextViewState},
     prelude::*,
     *,

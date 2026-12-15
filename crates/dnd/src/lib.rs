@@ -12,7 +12,7 @@ pub use ghost::{GhostStatus, GhostStyle, GhostTone};
 pub mod dock;
 pub mod sortable;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Bounds, Context, CursorStyle, Entity, FocusHandle,
     InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render, ScrollHandle,
     StatefulInteractiveElement, StyleRefinement, Styled, Subscription, WeakEntity, Window, div, px,
@@ -87,7 +87,7 @@ struct DragEndListeners(Vec<(Weak<()>, DragEnd)>);
 /// Ends one drop target's hover.
 type DragEnd = Rc<dyn Fn(&mut App)>;
 
-impl gpui_kit::Global for DragEndListeners {}
+impl guiraffe_gpui::Global for DragEndListeners {}
 
 /// Run `f` if Escape cancels the drag whose gesture is `gesture`.
 fn on_escape_cancel(gesture: Weak<()>, f: DragEnd, cx: &mut App) {
@@ -96,7 +96,7 @@ fn on_escape_cancel(gesture: Weak<()>, f: DragEnd, cx: &mut App) {
     listeners.0.push((gesture, f));
 }
 
-impl gpui_kit::Global for EscapeCancelsDrags {}
+impl guiraffe_gpui::Global for EscapeCancelsDrags {}
 
 /// Makes Escape cancel any GPUI drag in progress, in every window, whoever started it
 /// (`DragSource`, a board, or a plain `on_drag`). The key is consumed only when a drag
@@ -168,7 +168,7 @@ impl<T: 'static> DragSource<T> {
         element: E,
         status: GhostStatus,
         style: GhostStyle,
-        render: impl Fn(&T, &mut Window, &mut App) -> gpui_kit::AnyElement + 'static,
+        render: impl Fn(&T, &mut Window, &mut App) -> guiraffe_gpui::AnyElement + 'static,
     ) -> E {
         let render = Rc::new(render);
         self.attach_with(element, move |payload, grab, _, cx| {
@@ -450,7 +450,7 @@ impl Default for KeyboardDrag {
 
 /// Exposes a status message as a polite live region. Keep the element ID
 /// stable as the text changes and give the element an accessibility role.
-pub fn announce<E: StatefulInteractiveElement>(element: E, message: gpui_kit::SharedString) -> E {
+pub fn announce<E: StatefulInteractiveElement>(element: E, message: guiraffe_gpui::SharedString) -> E {
     element.a11y_synthetic_children(move |tree| {
         let node = tree.parent_node();
         node.set_live(accesskit::Live::Polite);
@@ -523,7 +523,7 @@ impl EdgeAutoScroll {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::{point, size};
+    use guiraffe_gpui::{point, size};
 
     #[test]
     fn edge_scroll_ramps_and_stops_outside_the_viewport() {
@@ -552,7 +552,7 @@ use guiraffe_core::widget_spec;
 mod widget_specs;
 
 /// Register the sortable board for document authoring.
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_core::init(cx);
     }

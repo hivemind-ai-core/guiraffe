@@ -4,7 +4,7 @@
 //! sidebar, and windows via the window manager. Styling comes from the theme and the
 //! layout (style context): widgets don't carry their own spacing.
 
-use gpui_kit::{App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, prelude::*, px};
+use guiraffe_gpui::{App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, prelude::*, px};
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_router::{Route, Router, routes};
@@ -93,7 +93,7 @@ impl Render for Shell {
 }
 
 fn main() {
-    gpui_kit::application().with_assets(guiraffe_icons::GuiraffeAssets::default()).run(|cx: &mut App| {
+    guiraffe_gpui::application().with_assets(guiraffe_icons::GuiraffeAssets::default()).run(|cx: &mut App| {
         guiraffe_components::init(cx);
         guiraffe_overlays::init(cx);
         guiraffe_windows::WindowManager::init(Default::default(), cx);

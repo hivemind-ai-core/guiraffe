@@ -21,11 +21,11 @@ impl CheckState {
         self != Self::Off
     }
     /// The accessibility tree's form of the state.
-    pub fn toggled(self) -> gpui_kit::Toggled {
+    pub fn toggled(self) -> guiraffe_gpui::Toggled {
         match self {
-            Self::Off => gpui_kit::Toggled::False,
-            Self::On => gpui_kit::Toggled::True,
-            Self::Mixed => gpui_kit::Toggled::Mixed,
+            Self::Off => guiraffe_gpui::Toggled::False,
+            Self::On => guiraffe_gpui::Toggled::True,
+            Self::Mixed => guiraffe_gpui::Toggled::Mixed,
         }
     }
 }
@@ -46,8 +46,8 @@ mod tests {
         assert_eq!(CheckState::from(false), CheckState::Off);
         assert!(!CheckState::Off.is_active());
         assert!(CheckState::On.is_active() && CheckState::Mixed.is_active());
-        assert_eq!(CheckState::Off.toggled(), gpui_kit::Toggled::False);
-        assert_eq!(CheckState::On.toggled(), gpui_kit::Toggled::True);
-        assert_eq!(CheckState::Mixed.toggled(), gpui_kit::Toggled::Mixed);
+        assert_eq!(CheckState::Off.toggled(), guiraffe_gpui::Toggled::False);
+        assert_eq!(CheckState::On.toggled(), guiraffe_gpui::Toggled::True);
+        assert_eq!(CheckState::Mixed.toggled(), guiraffe_gpui::Toggled::Mixed);
     }
 }

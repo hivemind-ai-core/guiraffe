@@ -3,9 +3,9 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gpui_kit::prelude::*;
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::test::TestWindowExt;
+use guiraffe_gpui::{
     Context, Entity, InputEvent as _, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels,
     Point, Render, Subscription, TestAppContext, Window, div, point, px,
 };
@@ -22,7 +22,7 @@ macro_rules! harness {
     }};
 }
 
-fn click_at(cx: &mut gpui_kit::VisualTestContext, position: Point<Pixels>) {
+fn click_at(cx: &mut guiraffe_gpui::VisualTestContext, position: Point<Pixels>) {
     cx.update(|window, cx| {
         window.dispatch_event(
             MouseDownEvent {
@@ -67,9 +67,9 @@ impl Render for SplitterHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dragging_the_divider_resizes_the_panes(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let state = cx.update(SplitterState::new);
     let resizes = Rc::new(Cell::new(0));
     let cx = harness!(
@@ -126,7 +126,7 @@ impl Render for SplitterParentHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_splitter_keeps_its_sizes_when_the_view_around_it_renders_again(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(SplitterState::new);
@@ -188,7 +188,7 @@ impl Render for ArrangementSplit {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn fixed_pane_keeps_its_dragged_height_when_the_container_resizes(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(SplitterState::new);
@@ -249,7 +249,7 @@ impl Render for ThreePaneHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_splitter_gives_every_pane_its_room(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(SplitterState::new);
@@ -287,7 +287,7 @@ impl Render for MinimumPaneHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_pane_does_not_become_narrower_than_its_minimum(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(SplitterState::new);
@@ -410,7 +410,7 @@ impl Render for CounterHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drag_that_changes_nothing_reports_no_resize_and_leaves_the_siblings_alone(
     cx: &mut TestAppContext,
 ) {
@@ -538,7 +538,7 @@ impl Render for ShellHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_button_in_the_navbar_can_collapse_it(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(|cx| {
@@ -579,7 +579,7 @@ impl Render for NarrowShellHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_narrow_window_collapses_the_navbar(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(|cx| {
@@ -612,7 +612,7 @@ impl Render for SizedHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_stack_keeps_its_gap(cx: &mut TestAppContext) {
     let cx = harness!(cx, SizedHarness);
 
@@ -682,7 +682,7 @@ impl Render for ReportingSplitterHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drag_reports_the_new_sizes_once(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(SplitterState::new);
@@ -708,7 +708,7 @@ fn a_drag_reports_the_new_sizes_once(cx: &mut TestAppContext) {
     assert_eq!(events.get(), 1, "the splitter emits one event");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_splitter_with_a_key_keeps_its_sizes_even_without_a_callback(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(SplitterState::new);
@@ -731,7 +731,7 @@ fn a_splitter_with_a_key_keeps_its_sizes_even_without_a_callback(cx: &mut TestAp
     assert_eq!(stored.get(0), Some(260.), "the size the user gave the pane");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_splitter_takes_the_sizes_it_kept_the_last_time_it_was_built(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     cx.update(|cx| {
@@ -752,7 +752,7 @@ fn a_splitter_takes_the_sizes_it_kept_the_last_time_it_was_built(cx: &mut TestAp
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_splitter_that_restores_the_sizes_of_another_number_of_panes_uses_sizes_that_fit(
     cx: &mut TestAppContext,
 ) {
@@ -800,7 +800,7 @@ impl LayoutPersist for CountingStore {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drag_that_changes_nothing_does_not_write_to_the_store(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let writes = Rc::new(Cell::new(0));
@@ -875,7 +875,7 @@ impl Render for CountingShellHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_main_content_is_not_rendered_again_when_the_navbar_collapses(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(AppShellState::new);
@@ -948,7 +948,7 @@ impl Render for EventWatcher {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_shell_tells_what_it_did(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(AppShellState::new);
@@ -992,7 +992,7 @@ impl Render for ResizableShellHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_user_can_drag_the_navbar_to_another_width(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(|cx| {
@@ -1068,7 +1068,7 @@ impl Render for AsideShellHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_narrow_window_collapses_the_aside(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(AppShellState::new);
@@ -1107,7 +1107,7 @@ impl Render for ManualShellHarness {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_toggle_the_user_made_is_not_undone_by_a_resize(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(AppShellState::new);
@@ -1159,7 +1159,7 @@ impl LayoutPersist for CountingPersist {
 
 /// The store is read when the splitter is built, not for every frame: a frame
 /// that changes nothing does not read it again.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_splitter_reads_the_store_once(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let loads = Rc::new(Cell::new(0));
@@ -1209,14 +1209,14 @@ impl Render for LimitedSplit {
     }
 }
 
-fn heights(cx: &mut gpui_kit::VisualTestContext) -> (Pixels, Pixels) {
+fn heights(cx: &mut guiraffe_gpui::VisualTestContext) -> (Pixels, Pixels) {
     (
         cx.debug_bounds("editor").expect("editor").size.height,
         cx.debug_bounds("mixer").expect("mixer").size.height,
     )
 }
 
-fn set_height(split: &Entity<LimitedSplit>, height: f32, cx: &mut gpui_kit::VisualTestContext) {
+fn set_height(split: &Entity<LimitedSplit>, height: f32, cx: &mut guiraffe_gpui::VisualTestContext) {
     cx.update(|window, cx| {
         split.update(cx, |split, cx| {
             split.height = px(height);
@@ -1229,7 +1229,7 @@ fn set_height(split: &Entity<LimitedSplit>, height: f32, cx: &mut gpui_kit::Visu
     cx.update(|window, cx| window.render_frame(cx));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_fixed_pane_gives_way_to_a_sibling_minimum(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(SplitterState::new);
@@ -1257,7 +1257,7 @@ fn a_fixed_pane_gives_way_to_a_sibling_minimum(cx: &mut TestAppContext) {
     assert_eq!(heights(cx), (px(400.), px(300.)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drag_stops_at_a_pane_minimum_and_maximum(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(SplitterState::new);

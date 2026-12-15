@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
 };
 use guiraffe_core::{
@@ -129,7 +129,7 @@ struct FlameState {
 fn build_graph(
     frames: &Value,
     window: &mut Window,
-    cx: &mut gpui_kit::Context<FlameState>,
+    cx: &mut guiraffe_gpui::Context<FlameState>,
 ) -> (Entity<FlameGraph>, Subscription) {
     let profile = Arc::new(Profile::new(frames));
     let graph = cx.new(|cx| {

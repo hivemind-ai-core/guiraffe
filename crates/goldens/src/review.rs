@@ -4,7 +4,7 @@ use crate::{
     diff::{DiffSummary, Pixels},
     discover::Golden,
 };
-use gpui_kit::SharedString;
+use guiraffe_gpui::SharedString;
 use guiraffe_state::{Event, Fx, KeyedList, store};
 use std::{collections::BTreeMap, sync::Arc};
 

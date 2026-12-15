@@ -2,7 +2,7 @@
 //! edits as bus actions, value and toggle channels, curve lanes and a keyboard-only flow.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement,
     Pixels, Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
@@ -131,14 +131,14 @@ impl Mounted<'_> {
             return;
         }
         self.vcx.simulate_mouse_move(p, None, modifiers);
-        self.vcx.simulate_event(gpui_kit::MouseDownEvent {
+        self.vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
             position: p,
             button: MouseButton::Left,
             modifiers,
             click_count: count,
             first_mouse: false,
         });
-        self.vcx.simulate_event(gpui_kit::MouseUpEvent {
+        self.vcx.simulate_event(guiraffe_gpui::MouseUpEvent {
             position: p,
             button: MouseButton::Left,
             modifiers,
@@ -161,7 +161,7 @@ impl Mounted<'_> {
 
 fn mount(cx: &mut TestAppContext, registered: bool) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
@@ -214,7 +214,7 @@ fn ctrl() -> Modifiers {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn each_pointer_edit_is_one_bus_action_and_one_event(cx: &mut TestAppContext) {
     let mut m = mount(cx, true);
     // Double-click an empty cell on the value row: insert, keeping the curve's value.
@@ -243,14 +243,14 @@ fn each_pointer_edit_is_one_bus_action_and_one_event(cx: &mut TestAppContext) {
     assert_eq!(m.doc().key(KeyRef::new(10, 3)).map(|k| k.key.t), Some(2.2));
     // Right-click the first segment: the next interpolation.
     let p = m.at(0.25, 0, 0.);
-    m.vcx.simulate_event(gpui_kit::MouseDownEvent {
+    m.vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
         position: p,
         button: MouseButton::Right,
         modifiers: Modifiers::default(),
         click_count: 1,
         first_mouse: false,
     });
-    m.vcx.simulate_event(gpui_kit::MouseUpEvent {
+    m.vcx.simulate_event(guiraffe_gpui::MouseUpEvent {
         position: p,
         button: MouseButton::Right,
         modifiers: Modifiers::default(),
@@ -338,7 +338,7 @@ fn each_pointer_edit_is_one_bus_action_and_one_event(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bus_clients_drive_the_same_edits(cx: &mut TestAppContext) {
     let mut m = mount(cx, true);
     let id = m.id.expect("registered");
@@ -415,7 +415,7 @@ fn bus_clients_drive_the_same_edits(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn host_writes_never_echo_and_selection_follows_ids(cx: &mut TestAppContext) {
     let mut m = mount(cx, true);
     m.vcx.update(|_, cx| {
@@ -457,11 +457,11 @@ fn host_writes_never_echo_and_selection_follows_ids(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_only_flow(cx: &mut TestAppContext) {
     let mut m = mount(cx, true);
     m.vcx.update(|window, cx| {
-        let handle = gpui_kit::Focusable::focus_handle(m.sheet.read(cx), cx);
+        let handle = guiraffe_gpui::Focusable::focus_handle(m.sheet.read(cx), cx);
         handle.focus(window, cx);
     });
     // Row cursor to the value row (already 0), step the playhead to 0.5, insert there.
@@ -518,7 +518,7 @@ fn keyboard_only_flow(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_expanded_channel_is_a_curve_lane_over_the_same_keys(cx: &mut TestAppContext) {
     let mut m = mount(cx, false);
     m.vcx.update(|_, cx| {
@@ -581,7 +581,7 @@ fn an_expanded_channel_is_a_curve_lane_over_the_same_keys(cx: &mut TestAppContex
 fn value_at_matches_the_drawn_segments() {
     let mut s = Snapshotter::new()
         .unwrap_or_else(|e| panic!("{e}"))
-        .with_setup(gpui_kit::component::init);
+        .with_setup(guiraffe_gpui::component::init);
     let width = 600.0;
     let length = 3.0;
     let mut bez = DopeKey::new(2, 1.0, 10.0, Interp::Bezier);
@@ -640,7 +640,7 @@ fn constant_linear_and_bezier_segments_light_and_dark() {
     for scheme in [Scheme::Light, Scheme::Dark] {
         let mut s = Snapshotter::new()
             .unwrap_or_else(|e| panic!("{e}"))
-            .with_setup(gpui_kit::component::init);
+            .with_setup(guiraffe_gpui::component::init);
         let img = s
             .render(size(px(640.), px(150.)), move |_, cx| {
                 apply(
@@ -691,7 +691,7 @@ fn constant_linear_and_bezier_segments_light_and_dark() {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn host_lock_and_secondary_click_policy(cx: &mut TestAppContext) {
     let mut m = mount(cx, true);
     m.vcx.update(|_, cx| {
@@ -722,9 +722,9 @@ fn host_lock_and_secondary_click_policy(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_row_slots_build_only_visible_channels(cx: &mut TestAppContext) {
-    use gpui_kit::prelude::*;
+    use guiraffe_gpui::prelude::*;
     let mut m = mount(cx, false);
     let headers = Rc::new(RefCell::new(Vec::new()));
     let overlays = Rc::new(RefCell::new(Vec::new()));
@@ -782,9 +782,9 @@ fn native_row_slots_build_only_visible_channels(cx: &mut TestAppContext) {
         assert!(seen.borrow().iter().all(|id| id.0 < 15));
         seen.borrow_mut().clear();
     }
-    m.vcx.simulate_event(gpui_kit::ScrollEvent {
+    m.vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: body.center(),
-        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-ROW_H * 20.))),
+        delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(0.), px(-ROW_H * 20.))),
         ..Default::default()
     });
     m.vcx.run_until_parked();
@@ -799,9 +799,9 @@ fn native_row_slots_build_only_visible_channels(cx: &mut TestAppContext) {
     assert_eq!(scrolled.origin, body.origin);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn telemetry_repaint_reuses_native_sheet_and_preserves_pointer_edits(cx: &mut TestAppContext) {
-    use gpui_kit::prelude::*;
+    use guiraffe_gpui::prelude::*;
     use guiraffe_timeline::plot::{Layer, PlotContext, Primitive};
     use std::cell::Cell;
     struct Counter(Rc<Cell<usize>>);
@@ -889,7 +889,7 @@ impl guiraffe_timeline::DopeContentHandler for Claimer {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
     use guiraffe_components::hit::HitTest;
     use guiraffe_timeline::dope_sheet::{DopeHit, DopeTarget};
@@ -954,7 +954,7 @@ fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_content_handler_claims_presses_and_hit_test_names_the_key(cx: &mut TestAppContext) {
     let mut m = mount(cx, true);
     let claims = Rc::new(Claims::default());

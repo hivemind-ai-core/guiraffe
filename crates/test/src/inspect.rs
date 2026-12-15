@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::rc::Rc;
 
-use gpui_kit::{App, Bounds, ElementId, Pixels, Role, VisualTestContext, Window};
+use guiraffe_gpui::{App, Bounds, ElementId, Pixels, Role, VisualTestContext, Window};
 use guiraffe_core::{ColorName, GuiraffeTheme, StyleContext, Variant, color::Rgb};
 use image::RgbaImage;
 use serde::{Deserialize, Serialize};
@@ -176,9 +176,9 @@ impl NodeIndex {
     /// Every observed element is a node; its id is the last element of its
     /// path, which is the id the widget carries.
     pub fn collect(window: &Window) -> Self {
-        use gpui_kit::test::TestQueryExt;
+        use guiraffe_gpui::test::TestQueryExt;
 
-        let texts = gpui_base::test_support::texts(window);
+        let texts = guiraffe_gpui::base::test_support::texts(window);
         let mut nodes: Vec<NodeFacts> = window
             .elements()
             .into_iter()
@@ -518,15 +518,15 @@ impl InspectTarget for VisualTestContext {
 /// The headless context has the renderer of the snapshots, so a capture of
 /// the window is a picture and not nothing.
 pub struct HeadlessTarget<'a> {
-    cx: &'a mut gpui_kit::HeadlessAppContext,
-    window: gpui_kit::AnyWindowHandle,
+    cx: &'a mut guiraffe_gpui::HeadlessAppContext,
+    window: guiraffe_gpui::AnyWindowHandle,
 }
 
 impl<'a> HeadlessTarget<'a> {
     /// The headless app and the window of it.
     pub fn new(
-        cx: &'a mut gpui_kit::HeadlessAppContext,
-        window: gpui_kit::AnyWindowHandle,
+        cx: &'a mut guiraffe_gpui::HeadlessAppContext,
+        window: guiraffe_gpui::AnyWindowHandle,
     ) -> Self {
         Self { cx, window }
     }

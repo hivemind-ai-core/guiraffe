@@ -15,7 +15,7 @@ use std::{
     sync::Arc,
 };
 
-use gpui_kit::{App, SharedString};
+use guiraffe_gpui::{App, SharedString};
 use guiraffe_core::{
     protocol::{Action, ActionError, bus_id},
     widget_value::Value,

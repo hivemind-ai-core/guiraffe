@@ -1,7 +1,7 @@
 //! WaveformView and SliceList: pointer and keyboard gestures, and visual goldens.
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
@@ -70,7 +70,7 @@ struct Harness<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Harness<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_timeline::init(cx);
         apply(Default::default(), cx);
     });
@@ -109,13 +109,13 @@ fn mount(cx: &mut TestAppContext) -> Harness<'_> {
 }
 
 impl Harness<'_> {
-    fn body(&mut self) -> gpui_kit::Bounds<gpui_kit::Pixels> {
+    fn body(&mut self) -> guiraffe_gpui::Bounds<guiraffe_gpui::Pixels> {
         self.vcx
             .debug_bounds("waveform-view")
             .expect("waveform body")
     }
     /// The window point over `frame`, `y` pixels from the top.
-    fn at(&mut self, frame: f64, y: f32) -> gpui_kit::Point<gpui_kit::Pixels> {
+    fn at(&mut self, frame: f64, y: f32) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
         let b = self.body();
         let axis = self.vcx.update(|_, cx| self.view.read(cx).axis());
         point(b.origin.x + px(axis.x(frame) as f32), b.origin.y + px(y))
@@ -123,7 +123,7 @@ impl Harness<'_> {
     fn frame_per_px(&mut self) -> f64 {
         self.vcx.update(|_, cx| self.view.read(cx).axis().scale)
     }
-    fn drag(&mut self, a: gpui_kit::Point<gpui_kit::Pixels>, b: gpui_kit::Point<gpui_kit::Pixels>) {
+    fn drag(&mut self, a: guiraffe_gpui::Point<guiraffe_gpui::Pixels>, b: guiraffe_gpui::Point<guiraffe_gpui::Pixels>) {
         self.vcx
             .simulate_mouse_down(a, MouseButton::Left, Modifiers::default());
         let mid = point((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
@@ -144,7 +144,7 @@ impl Harness<'_> {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn marker_drag_previews_then_commits_once(cx: &mut TestAppContext) {
     let mut h = mount(cx);
     let fpp = h.frame_per_px();
@@ -191,7 +191,7 @@ fn marker_drag_previews_then_commits_once(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn marker_drags_snap_and_stay_in_the_region(cx: &mut TestAppContext) {
     let mut h = mount(cx);
     h.vcx.update(|_, cx| {
@@ -243,7 +243,7 @@ fn marker_drags_snap_and_stay_in_the_region(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn locked_markers_refuse_drags_and_nudges(cx: &mut TestAppContext) {
     let mut h = mount(cx);
     let (from, to) = (h.at(30_000.0, 40.0), h.at(33_000.0, 40.0));
@@ -294,7 +294,7 @@ fn locked_markers_refuse_drags_and_nudges(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn fade_handles_set_length_and_bend_the_curve(cx: &mut TestAppContext) {
     let mut h = mount(cx);
     let fpp = h.frame_per_px();
@@ -336,7 +336,7 @@ fn fade_handles_set_length_and_bend_the_curve(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn crossfade_handle_sets_the_loop_crossfade(cx: &mut TestAppContext) {
     let mut h = mount(cx);
     let bottom = f32::from(h.body().size.height) - 3.0;
@@ -357,7 +357,7 @@ fn crossfade_handle_sets_the_loop_crossfade(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn click_seeks_drag_selects_escape_cancels(cx: &mut TestAppContext) {
     let mut h = mount(cx);
     let fpp = h.frame_per_px();
@@ -408,14 +408,14 @@ fn click_seeks_drag_selects_escape_cancels(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn wheel_zooms_at_the_pointer_and_scrolls(cx: &mut TestAppContext) {
     let mut h = mount(cx);
     let before = h.vcx.update(|_, cx| h.view.read(cx).axis());
     let p = h.at(24_000.0, 40.0);
-    h.vcx.simulate_event(gpui_kit::ScrollEvent {
+    h.vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: p,
-        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.0), px(400.0))),
+        delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(0.0), px(400.0))),
         modifiers: Modifiers {
             control: true,
             ..Default::default()
@@ -437,9 +437,9 @@ fn wheel_zooms_at_the_pointer_and_scrolls(cx: &mut TestAppContext) {
             ..
         }]
     ));
-    h.vcx.simulate_event(gpui_kit::ScrollEvent {
+    h.vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: p,
-        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.0), px(-100.0))),
+        delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(0.0), px(-100.0))),
         ..Default::default()
     });
     h.vcx.run_until_parked();
@@ -457,10 +457,10 @@ fn wheel_zooms_at_the_pointer_and_scrolls(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn slice_list_follows_markers_and_activates_rows(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         apply(Default::default(), cx);
     });
     let events = Rc::new(RefCell::new(Vec::new()));
@@ -613,7 +613,7 @@ fn waveform_editor_light_and_dark() {
     not(debug_assertions),
     ignore = "GPUI records debug selector bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
     use guiraffe_components::hit::HitTest;
     use guiraffe_timeline::WaveHit;

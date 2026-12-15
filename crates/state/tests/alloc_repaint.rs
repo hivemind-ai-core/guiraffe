@@ -3,7 +3,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window,
     div, px,
 };
@@ -43,7 +43,7 @@ impl Render for Field {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn warm_selected_view_repaint_stays_within_budget_and_does_not_grow(cx: &mut TestAppContext) {
     let store = cx.update(|cx| Store::new(App::default(), cx));
     let renders = Rc::new(Cell::new(0));

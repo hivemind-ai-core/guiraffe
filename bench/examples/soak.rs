@@ -9,11 +9,11 @@ mod warm_repaint {
         false
     }
 
-    pub fn measure(_: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> super::Result<()> {
+    pub fn measure(_: &mut guiraffe_gpui::Window, _: &mut guiraffe_gpui::App) -> super::Result<()> {
         Err("rebuild with --features warm-repaint-probe".into())
     }
 }
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Bounds, MouseButton, ScrollDelta, ScrollEvent, ScrollSource, TestAppContext,
     TestDispatcher, TouchPhase, VisualTestContext, WindowBounds, WindowOptions, point, px,
     test::TestWindowExt,
@@ -28,12 +28,12 @@ use guiraffe_geometry::axis::TimeFormat;
 use guiraffe_timeline::{Channel, DopeSheet};
 use std::time::{Duration, Instant};
 
-fn open_soak_window<V: gpui_kit::Render>(
+fn open_soak_window<V: guiraffe_gpui::Render>(
     options: WindowOptions,
-    cx: &mut gpui_kit::App,
-    build: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> gpui_kit::Entity<V>,
-) -> anyhow::Result<(gpui_kit::AnyWindowHandle, gpui_kit::Entity<V>)> {
-    use gpui_kit::{
+    cx: &mut guiraffe_gpui::App,
+    build: impl FnOnce(&mut guiraffe_gpui::Window, &mut guiraffe_gpui::App) -> guiraffe_gpui::Entity<V>,
+) -> anyhow::Result<(guiraffe_gpui::AnyWindowHandle, guiraffe_gpui::Entity<V>)> {
+    use guiraffe_gpui::{
         AnyView, AppContext, Context, IntoElement, Render, StyleRefinement, Styled, Window,
     };
 
@@ -47,11 +47,11 @@ fn open_soak_window<V: gpui_kit::Render>(
     }
 
     if !warm_repaint::enabled() {
-        return gpui_kit::open_window(options, cx, build);
+        return guiraffe_gpui::open_window(options, cx, build);
     }
 
     let mut view = None;
-    let (window, _) = gpui_kit::open_window(options, cx, |window, cx| {
+    let (window, _) = guiraffe_gpui::open_window(options, cx, |window, cx| {
         let child = build(window, cx);
         view = Some(child.clone());
         cx.new(|_| ReplayHost(child.into()))
@@ -81,7 +81,7 @@ fn finish_replay_frame(window: &mut VisualTestContext) {
     window.run_until_parked();
     // Text snapshots are test-only. A retained Fast root might not render
     // to clear them, so discard them at the replay boundary ourselves.
-    window.update(|window, _| gpui_kit::base::test_support::begin_frame(window));
+    window.update(|window, _| guiraffe_gpui::base::test_support::begin_frame(window));
 }
 
 /// `SOAK_SCALE=n` divides every dataset size by `n` (profiling under callgrind).
@@ -227,7 +227,7 @@ fn timeline(run: impl FnOnce(&mut dyn FnMut(usize) -> Result<()>)) -> Result<()>
             })
             .collect();
         let sheet = DopeSheet::new(channels, TimeFormat::Frames(24.), 1_000., cx);
-        gpui_kit::base::Root::new(sheet, window, cx)
+        guiraffe_gpui::base::Root::new(sheet, window, cx)
     });
     window.update(|window, cx| window.render_frame(cx));
     window.run_until_parked();
@@ -288,9 +288,9 @@ fn charts(
     let mount_started = Instant::now();
     let cx = TestAppContext::build(TestDispatcher::new(0), Some("charts_soak"));
     cx.update(|cx| {
-        gpui_kit::base::init(cx);
+        guiraffe_gpui::base::init(cx);
         guiraffe_charts::init(cx);
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let (handle, view) = cx.update(|cx| {
@@ -674,7 +674,7 @@ fn limit_report(mount: Duration, mut times: Vec<u128>) -> Result<()> {
 mod mounted {
     use super::{Instant, Result, finish_replay_frame, open_soak_window, scaled};
     pub mod mixed;
-    use gpui_kit::{
+    use guiraffe_gpui::{
         App, AppContext, Bounds, Context, ElementId, Entity, IntoElement, Modifiers, MouseButton,
         ParentElement, Pixels, Point, Render, ScrollDelta, ScrollEvent, ScrollSource, Styled,
         TestAppContext, TestDispatcher, TouchPhase, VisualTestContext, Window, WindowBounds,
@@ -1055,7 +1055,7 @@ mod mounted {
 
     /// Sample the process cost of the same window without fixture content.
     pub fn empty(run: impl FnOnce(Frame)) -> Result<()> {
-        let (mut window, _) = mount("empty_soak", |_| {}, |_, cx| cx.new(|_| gpui_kit::Empty))?;
+        let (mut window, _) = mount("empty_soak", |_| {}, |_, cx| cx.new(|_| guiraffe_gpui::Empty))?;
         run(&mut |_| {
             settle(&mut window);
             Ok(())
@@ -1297,20 +1297,20 @@ mod mounted {
         fn paint(
             &self,
             clip: &guiraffe_timeline::ClipPaint<'_>,
-            window: &mut gpui_kit::Window,
-            _: &mut gpui_kit::App,
+            window: &mut guiraffe_gpui::Window,
+            _: &mut guiraffe_gpui::App,
         ) {
             let b = clip.bounds;
             let w = f32::from(b.size.width) / RECTS as f32;
             let h = f32::from(b.size.height) / 12.0;
             for k in 0..RECTS {
                 let pitch = (k * 7 + clip.clip.id as usize) % 12;
-                window.paint_quad(gpui_kit::fill(
-                    gpui_kit::Bounds::new(
+                window.paint_quad(guiraffe_gpui::fill(
+                    guiraffe_gpui::Bounds::new(
                         b.origin + point(px(k as f32 * w), px(pitch as f32 * h)),
-                        gpui_kit::size(px((w - 1.0).max(1.0)), px(h.max(1.0))),
+                        guiraffe_gpui::size(px((w - 1.0).max(1.0)), px(h.max(1.0))),
                     ),
-                    gpui_kit::rgb(0x33_66_cc),
+                    guiraffe_gpui::rgb(0x33_66_cc),
                 ));
             }
         }
@@ -1848,7 +1848,7 @@ mod mounted {
 
     /// Sample Mermaid on the production executor with a window that draws to no display.
     pub fn mermaid(started: Instant, short: bool) -> Result<()> {
-        use gpui_kit::{WindowingRequest, application};
+        use guiraffe_gpui::{WindowingRequest, application};
         let nodes = scaled(500).max(2);
         let mut source = String::from("flowchart TD\n");
         for i in 0..nodes {
@@ -2006,7 +2006,7 @@ mod mounted {
     }
 
     fn mermaid_input(window: &mut Window, cx: &mut App, i: usize) {
-        use gpui_kit::{InputEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent};
+        use guiraffe_gpui::{InputEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent};
         let at = point(px(640.), px(380.))
             + point(
                 px(((i * 37) % 200) as f32 - 100.),
@@ -2189,7 +2189,7 @@ mod mounted {
             ChatHost, MarkdownHost, chat, chat_message, document, empty, finish_replay_frame,
             markdown, mount,
         };
-        use gpui_kit::{AppContext as _, test::TestWindowExt as _};
+        use guiraffe_gpui::{AppContext as _, test::TestWindowExt as _};
         use guiraffe_bench::allocator::count_allocations;
         use std::{process::Command, time::Instant};
 
@@ -2326,18 +2326,18 @@ mod mounted {
 
             window.update(|window, cx| {
                 window.render_frame(cx);
-                assert!(!gpui_kit::base::test_support::texts(window).is_empty());
+                assert!(!guiraffe_gpui::base::test_support::texts(window).is_empty());
             });
             finish_replay_frame(&mut window);
             window.update(|window, _| {
-                assert!(gpui_kit::base::test_support::texts(window).is_empty());
+                assert!(guiraffe_gpui::base::test_support::texts(window).is_empty());
             });
         }
 
         #[test]
         fn text_warm_repaint_work_does_not_grow_with_history() -> anyhow::Result<()> {
             // Count the draw with caches enabled, outside test-window dispatch.
-            let count_draw = |window: &mut gpui_kit::VisualTestContext| {
+            let count_draw = |window: &mut guiraffe_gpui::VisualTestContext| {
                 window.update(|window, cx| {
                     count_allocations(|| window.draw(cx).clear(cx)).map(|(_, counts)| counts)
                 })
@@ -2411,7 +2411,7 @@ mod mounted {
 #[cfg(test)]
 mod teardown_tests {
     use super::{Result, release};
-    use gpui_kit::{AppContext, TestAppContext, TestDispatcher};
+    use guiraffe_gpui::{AppContext, TestAppContext, TestDispatcher};
     use std::{cell::Cell, rc::Rc, time::Duration};
 
     struct Dropped(Rc<Cell<bool>>);

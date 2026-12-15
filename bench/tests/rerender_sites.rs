@@ -13,7 +13,7 @@
 //! notified without new data; or `store`, the plain view showing a keyed
 //! Store selection, its label edited through the Store each time.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, AppContext, Context, Entity, HeadlessAppContext, InteractiveElement, IntoElement,
     ParentElement, Render, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
     Window,
@@ -146,9 +146,9 @@ fn kinds() -> Vec<Kind> {
 }
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_components::init);
     app
 }
@@ -160,7 +160,7 @@ fn measure(
     app: &mut HeadlessAppContext,
     kind: Kind,
     iterations: usize,
-) -> (u64, u64, u64, gpui_kit::PatchStats) {
+) -> (u64, u64, u64, guiraffe_gpui::PatchStats) {
     let handle = app
         .open_window(
             size(px(WIDTH), px((ROWS + 1) as f32 * ROW_HEIGHT)),

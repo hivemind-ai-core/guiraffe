@@ -6,7 +6,7 @@
 //! does no other work; its rows are projected once per open, navigation or registry change.
 use super::model::{KeyOutcome, NavError, Navigator, RibbonKey, RibbonModel, Step};
 use crate::{Choices, Commands, ContextStack, InvocationSource, Param, ParamKind, params::Draft};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyDownEvent, ParentElement, Render, RenderOnce, SharedString,
     StatefulInteractiveElement, StyleRefinement, Styled, Subscription, Window,
@@ -161,11 +161,11 @@ pub struct RibbonState {
     focus: FocusHandle,
     restore: Option<FocusHandle>,
     /// The leader keystroke, matched by this window's keystroke interceptor.
-    leader: gpui_kit::Keystroke,
-    window: gpui_kit::WindowId,
+    leader: guiraffe_gpui::Keystroke,
+    window: guiraffe_gpui::WindowId,
     _leader: Subscription,
     /// Parsed once: building a key context per frame would allocate.
-    bar_context: gpui_kit::KeyContext,
+    bar_context: guiraffe_gpui::KeyContext,
     _registry: Subscription,
 }
 
@@ -239,7 +239,7 @@ impl RibbonState {
             leader: default_leader(cx),
             window: window_id,
             _leader: leader,
-            bar_context: gpui_kit::KeyContext::parse("GrRibbonBar").unwrap_or_default(),
+            bar_context: guiraffe_gpui::KeyContext::parse("GrRibbonBar").unwrap_or_default(),
             _registry: registry,
         }
     }
@@ -391,13 +391,13 @@ impl RibbonState {
 
     /// Change the leader (for example `"alt-space"`; `secondary-` resolves per OS).
     pub fn set_leader(&mut self, keys: &str, cx: &App) -> Result<(), crate::Error> {
-        self.leader = gpui_kit::Keystroke::parse_with_os(keys, cx.platform_info().os)
+        self.leader = guiraffe_gpui::Keystroke::parse_with_os(keys, cx.platform_info().os)
             .map_err(|e| crate::Error::InvalidBinding(e.to_string()))?;
         Ok(())
     }
 
     /// The window this ribbon belongs to.
-    pub fn window_id(&self) -> gpui_kit::WindowId {
+    pub fn window_id(&self) -> guiraffe_gpui::WindowId {
         self.window
     }
 
@@ -694,8 +694,8 @@ impl RibbonState {
 }
 
 thread_local! {
-    static SCOPE_CONTEXT: gpui_kit::KeyContext =
-        gpui_kit::KeyContext::parse(RIBBON_CONTEXT).unwrap_or_default();
+    static SCOPE_CONTEXT: guiraffe_gpui::KeyContext =
+        guiraffe_gpui::KeyContext::parse(RIBBON_CONTEXT).unwrap_or_default();
 }
 
 /// The root of a window that has a ribbon: a plain `div` carrying [`RIBBON_CONTEXT`], so the
@@ -704,7 +704,7 @@ thread_local! {
 ///
 /// No listeners, no wrapper element and a cached key context: with the ribbon closed, the
 /// window renders exactly what it would without one (gated in `tests/ribbon_alloc.rs`).
-pub fn ribbon_scope(_state: &Entity<RibbonState>) -> gpui_kit::Div {
+pub fn ribbon_scope(_state: &Entity<RibbonState>) -> guiraffe_gpui::Div {
     div().key_context(SCOPE_CONTEXT.with(Clone::clone))
 }
 
@@ -747,11 +747,11 @@ impl RenderOnce for CommandRibbon {
                     .h_0()
                     .flex_shrink_0()
                     .child(
-                        gpui_kit::deferred(
-                            gpui_kit::anchored()
-                                .position_mode(gpui_kit::AnchoredPositionMode::Local)
-                                .anchor(gpui_kit::Anchor::BottomLeft)
-                                .position(gpui_kit::point(px(0.), px(0.)))
+                        guiraffe_gpui::deferred(
+                            guiraffe_gpui::anchored()
+                                .position_mode(guiraffe_gpui::AnchoredPositionMode::Local)
+                                .anchor(guiraffe_gpui::Anchor::BottomLeft)
+                                .position(guiraffe_gpui::point(px(0.), px(0.)))
                                 .child(bar.w(width).shadow_lg()),
                         )
                         .with_priority(1),
@@ -763,7 +763,7 @@ impl RenderOnce for CommandRibbon {
 }
 
 impl CommandRibbon {
-    fn bar(self, cx: &mut App) -> gpui_kit::Stateful<gpui_kit::Div> {
+    fn bar(self, cx: &mut App) -> guiraffe_gpui::Stateful<guiraffe_gpui::Div> {
         let state = self.state.read(cx);
         if !state.open {
             return div().id("command-ribbon-closed");
@@ -862,7 +862,7 @@ impl CommandRibbon {
                             Button::new("ribbon-parent")
                                 .ghost()
                                 .xsmall()
-                                .icon(gpui_kit::assets::IconName::ArrowLeft)
+                                .icon(guiraffe_gpui::assets::IconName::ArrowLeft)
                                 .tooltip("Parent menu · Backspace")
                                 .accessibility_label("Parent menu")
                                 .tab_stop(false)
@@ -875,7 +875,7 @@ impl CommandRibbon {
                             Button::new("ribbon-root")
                                 .ghost()
                                 .xsmall()
-                                .icon(gpui_kit::assets::IconName::ArrowUp)
+                                .icon(guiraffe_gpui::assets::IconName::ArrowUp)
                                 .tooltip("Root menu · Escape")
                                 .accessibility_label("Root menu")
                                 .tab_stop(false)
@@ -942,8 +942,8 @@ fn row_view(
     props: &RibbonProps,
     lead_slot: bool,
     height: f32,
-    accent: gpui_kit::Hsla,
-    dimmed: gpui_kit::Hsla,
+    accent: guiraffe_gpui::Hsla,
+    dimmed: guiraffe_gpui::Hsla,
     gap: f32,
     cx: &App,
 ) -> impl IntoElement {
@@ -986,9 +986,9 @@ fn row_view(
                 }),
         )
         .role(if row.checked.is_some() {
-            gpui_kit::Role::MenuItemCheckBox
+            guiraffe_gpui::Role::MenuItemCheckBox
         } else {
-            gpui_kit::Role::MenuItem
+            guiraffe_gpui::Role::MenuItem
         })
         .when_some(row.checked, |b, state| b.toggle_state(state.toggled()))
         .accessibility_label(row.label.clone())
@@ -1004,8 +1004,8 @@ fn row_view(
     // The menu convention: an active toggle's check mark (a dash when mixed) takes the
     // leading slot, over its icon.
     let mark = active.map(|state| match state {
-        guiraffe_core::CheckState::Mixed => gpui_kit::assets::IconName::Minus,
-        _ => gpui_kit::assets::IconName::Check,
+        guiraffe_core::CheckState::Mixed => guiraffe_gpui::assets::IconName::Minus,
+        _ => guiraffe_gpui::assets::IconName::Check,
     });
     let icon_slot = div()
         .w(px(height * 0.75))
@@ -1034,7 +1034,7 @@ fn row_view(
                 div()
                     .w(px(height * 0.75))
                     .flex_shrink_0()
-                    .font_weight(gpui_kit::FontWeight::BOLD)
+                    .font_weight(guiraffe_gpui::FontWeight::BOLD)
                     .text_color(if enabled { accent } else { disabled_fg })
                     .child(row.key.clone()),
             )
@@ -1059,7 +1059,7 @@ fn row_view(
                     .flex_shrink_0()
                     .when(row.submenu, |m| {
                         m.child(
-                            Icon::new(gpui_kit::assets::IconName::ChevronRight)
+                            Icon::new(guiraffe_gpui::assets::IconName::ChevronRight)
                                 .xsmall()
                                 .text_color(dimmed),
                         )
@@ -1072,8 +1072,8 @@ fn prompt_view(
     prompt: &Prompt,
     state: &Entity<RibbonState>,
     height: f32,
-    accent: gpui_kit::Hsla,
-    dimmed: gpui_kit::Hsla,
+    accent: guiraffe_gpui::Hsla,
+    dimmed: guiraffe_gpui::Hsla,
     gap: f32,
     cx: &App,
 ) -> impl IntoElement {
@@ -1107,7 +1107,7 @@ fn prompt_view(
                             .hover(hover)
                             .foreground(surfaces.text.to_hsla()),
                     )
-                    .role(gpui_kit::Role::MenuItem)
+                    .role(guiraffe_gpui::Role::MenuItem)
                     .accessibility_label(row.label.clone())
                     .tab_stop(false)
                     .on_click(move |_, window, cx| {
@@ -1119,7 +1119,7 @@ fn prompt_view(
                             .gap(px(gap))
                             .child(
                                 div()
-                                    .font_weight(gpui_kit::FontWeight::BOLD)
+                                    .font_weight(guiraffe_gpui::FontWeight::BOLD)
                                     .text_color(accent)
                                     .child(row.key.clone()),
                             )
@@ -1177,8 +1177,8 @@ impl RenderOnce for RibbonButton {
     }
 }
 
-fn default_leader(cx: &App) -> gpui_kit::Keystroke {
-    gpui_kit::Keystroke::parse_with_os(RIBBON_LEADER, cx.platform_info().os).unwrap_or_default()
+fn default_leader(cx: &App) -> guiraffe_gpui::Keystroke {
+    guiraffe_gpui::Keystroke::parse_with_os(RIBBON_LEADER, cx.platform_info().os).unwrap_or_default()
 }
 
 impl Render for RibbonState {

@@ -2,7 +2,7 @@
 //! drawn as elements rather than plot primitives.
 
 use super::{Ink, Tint};
-use gpui_kit::Hsla;
+use guiraffe_gpui::Hsla;
 use guiraffe_core::{GuiraffeTheme, SurfaceKind};
 
 impl Ink {

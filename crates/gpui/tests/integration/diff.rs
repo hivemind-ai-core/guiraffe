@@ -2,7 +2,7 @@
 
 use crate::common;
 
-use gpui_kit::component::{
+use guiraffe_gpui::component::{
     button::Button,
     diff::{
         Diff, DiffAnnotation, DiffEvent, DiffFile, DiffLinePosition, DiffLineRange, DiffMode,
@@ -10,8 +10,8 @@ use gpui_kit::component::{
     },
     input::{Input, InputState},
 };
-use gpui_kit::test::{TestSupportExt as _, TestWindowExt as _};
-use gpui_kit::{
+use guiraffe_gpui::test::{TestSupportExt as _, TestWindowExt as _};
+use guiraffe_gpui::{
     App, AppContext, Context, ElementId, Entity, Focusable as _, InputEvent as _, Modifiers,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Role, ScrollDelta,
     TestAppContext, Window, WindowHandle, div, point, prelude::*, px, size,
@@ -69,7 +69,7 @@ fn review(
     context: Option<usize>,
     mode: DiffMode,
     annotations: Vec<DiffAnnotation>,
-) -> (WindowHandle<gpui_kit::base::Root>, Entity<DiffState>) {
+) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<DiffState>) {
     review_documents(cx, vec![patch_document(patch)], context, mode, annotations)
 }
 
@@ -79,8 +79,8 @@ fn review_documents(
     context: Option<usize>,
     mode: DiffMode,
     annotations: Vec<DiffAnnotation>,
-) -> (WindowHandle<gpui_kit::base::Root>, Entity<DiffState>) {
-    cx.update(gpui_kit::init);
+) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<DiffState>) {
+    cx.update(guiraffe_gpui::init);
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(480.))), |_, cx| {
         cx.new(|cx| Review {
             state: cx.new(|cx| {
@@ -145,7 +145,7 @@ fn assert_clipboard(cx: &mut App, expected: &str) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn gutter_keyboard_selection_copies_exact_source_and_survives_mode_change(cx: &mut TestAppContext) {
     let (handle, state) = review(
         cx,
@@ -174,7 +174,7 @@ fn gutter_keyboard_selection_copies_exact_source_and_survives_mode_change(cx: &m
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn double_click_on_a_later_source_line_copies_that_word(cx: &mut TestAppContext) {
     let (handle, state) = review(
         cx,
@@ -193,7 +193,7 @@ fn double_click_on_a_later_source_line_copies_that_word(cx: &mut TestAppContext)
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn split_text_drag_keeps_the_original_side_when_pointer_crosses_the_divider(
     cx: &mut TestAppContext,
 ) {
@@ -220,7 +220,7 @@ fn split_text_drag_keeps_the_original_side_when_pointer_crosses_the_divider(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_expansion_exposes_original_annotation_on_an_unchanged_unified_line(
     cx: &mut TestAppContext,
 ) {
@@ -262,7 +262,7 @@ fn keyboard_expansion_exposes_original_annotation_on_an_unchanged_unified_line(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shift_gutter_click_extends_from_anchor_and_resets_when_side_changes(cx: &mut TestAppContext) {
     let (handle, state) = review(
         cx,
@@ -306,9 +306,9 @@ fn shift_gutter_click_extends_from_anchor_and_resets_when_side_changes(cx: &mut 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn annotation_input_retains_focus_and_handles_its_own_text_commands(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
         cx.new(|cx| Review {
             state: cx.new(|cx| DiffState::new([patch_document("@@ -1 +1 @@\n-old\n+new\n")], cx)),
@@ -352,7 +352,7 @@ fn annotation_input_retains_focus_and_handles_its_own_text_commands(cx: &mut Tes
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn source_accessibility_labels_preserve_raw_tabs_unicode_and_trailing_spaces(
     cx: &mut TestAppContext,
 ) {
@@ -378,7 +378,7 @@ fn source_accessibility_labels_preserve_raw_tabs_unicode_and_trailing_spaces(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn files_share_one_list_and_select_lines_in_their_own_file(cx: &mut TestAppContext) {
     let documents = DiffFile::parse(
         "diff --git a/first.txt b/first.txt\n--- a/first.txt\n+++ b/first.txt\n@@ -1 +1 @@\n-one\n+uno\ndiff --git a/second.txt b/second.txt\n--- a/second.txt\n+++ b/second.txt\n@@ -1 +1 @@\n-two\n+dos\n",
@@ -432,8 +432,8 @@ impl Render for Interactions {
 fn interactions(
     cx: &mut TestAppContext,
     patch: &str,
-) -> (WindowHandle<gpui_kit::base::Root>, Entity<Interactions>) {
-    cx.update(gpui_kit::init);
+) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<Interactions>) {
+    cx.update(guiraffe_gpui::init);
     let file = patch_document(patch);
     common::open_window(cx, Some(size(px(800.), px(480.))), |_, cx| {
         cx.new(|cx| Interactions {
@@ -444,7 +444,7 @@ fn interactions(
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn add_annotation_offers_the_line_or_the_selection_containing_it(cx: &mut TestAppContext) {
     let (handle, view) = interactions(cx, "@@ -1,3 +1,3 @@\n one\n two\n three\n");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -487,7 +487,7 @@ fn add_annotation_offers_the_line_or_the_selection_containing_it(cx: &mut TestAp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn line_number_drag_selects_and_code_click_reports_the_line(cx: &mut TestAppContext) {
     let (handle, view) = interactions(cx, "@@ -1,3 +1,3 @@\n one\n two\n three\n");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -518,7 +518,7 @@ fn line_number_drag_selects_and_code_click_reports_the_line(cx: &mut TestAppCont
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn header_collapses_its_file_and_shows_file_annotations(cx: &mut TestAppContext) {
     let (handle, view) = interactions(cx, "@@ -1,2 +1,2 @@\n one\n-two\n+TWO\n");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -561,8 +561,8 @@ fn viewer(
     file: DiffFile,
     mode: DiffMode,
     soft_wrap: bool,
-) -> (WindowHandle<gpui_kit::base::Root>, Entity<DiffState>) {
-    cx.update(gpui_kit::init);
+) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<DiffState>) {
+    cx.update(guiraffe_gpui::init);
     let (handle, view) = common::open_window(cx, Some(size(px(480.), px(480.))), |_, cx| {
         cx.new(|cx| Viewer {
             state: cx.new(|cx| DiffState::new([file], cx).with_mode(mode)),
@@ -574,7 +574,7 @@ fn viewer(
     (handle, state)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn conflict_headings_resolve_from_their_buttons(cx: &mut TestAppContext) {
     let file = DiffFile::parse_conflicts(
         "merge.txt",
@@ -598,7 +598,7 @@ fn conflict_headings_resolve_from_their_buttons(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vertical_scrollbar_works_at_the_visible_edge_of_a_wide_diff(cx: &mut TestAppContext) {
     let text = (0..100)
         .map(|ix| format!("{} {ix}\n", "wide line ".repeat(50)))
@@ -609,8 +609,8 @@ fn vertical_scrollbar_works_at_the_visible_edge_of_a_wide_diff(cx: &mut TestAppC
                 viewer(cx, DiffFile::unchanged("wide.txt", &text), mode, soft_wrap);
             cx.update(|cx| state.update(cx, |state, cx| state.set_context_lines(None, cx)));
             cx.update(|cx| {
-                gpui_kit::component::Theme::set_scrollbar_mode(
-                    gpui_kit::component::scroll::ScrollbarMode::Always,
+                guiraffe_gpui::component::Theme::set_scrollbar_mode(
+                    guiraffe_gpui::component::scroll::ScrollbarMode::Always,
                     cx,
                 );
             });
@@ -634,7 +634,7 @@ fn vertical_scrollbar_works_at_the_visible_edge_of_a_wide_diff(cx: &mut TestAppC
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn soft_wrap_grows_rows_instead_of_scrolling(cx: &mut TestAppContext) {
     let long = "word ".repeat(60);
     let text = format!("short\n{long}\n");
@@ -655,7 +655,7 @@ fn soft_wrap_grows_rows_instead_of_scrolling(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clearing_gutter_selection_notifies_without_interrupting_shift_extension(
     cx: &mut TestAppContext,
 ) {
@@ -706,7 +706,7 @@ fn clearing_gutter_selection_notifies_without_interrupting_shift_extension(
     assert_eq!(changes.borrow().len(), 3);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn wheel_axes_stay_independent_when_code_overflows_in_both_directions(cx: &mut TestAppContext) {
     let line = "let long_line = ".repeat(40);
     let mut patch = String::from("@@ -1,60 +1,60 @@\n");
@@ -741,7 +741,7 @@ fn wheel_axes_stay_independent_when_code_overflows_in_both_directions(cx: &mut T
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn next_change_wraps_once_the_list_is_scrolled_to_its_end(cx: &mut TestAppContext) {
     let patch: String = (0..40)
         .map(|ix| {
@@ -783,9 +783,9 @@ fn next_change_wraps_once_the_list_is_scrolled_to_its_end(cx: &mut TestAppContex
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hidden_line_numbers_keep_wrapped_source_aligned_and_selectable(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let long = "changed word ".repeat(24);
     let patch = format!("@@ -1,3 +1,4 @@\n keep\n-old\n+{long}\n+extra\n tail\n");
     let file = patch_document(&patch);

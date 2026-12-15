@@ -2,7 +2,7 @@
 //! private state directly (scroll offset, an open picker, a finished search) so the image shows
 //! exactly one option per golden.
 use super::*;
-use gpui_kit::size;
+use guiraffe_gpui::size;
 use guiraffe_core::Scheme;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
@@ -172,8 +172,8 @@ fn golden_with<const P: bool>(
         let image = Snapshotter::new()
             .unwrap_or_else(|error| panic!("{error}"))
             .with_setup(move |cx| {
-                gpui_kit::base::init(cx);
-                gpui_kit::component::init(cx);
+                guiraffe_gpui::base::init(cx);
+                guiraffe_gpui::component::init(cx);
                 guiraffe_core::apply(
                     GuiraffeTheme {
                         scheme,
@@ -192,7 +192,7 @@ fn golden_with<const P: bool>(
                         view.set_expanded(9, true, cx);
                         build(view, window, cx)
                     });
-                    cx.new(|cx| gpui_kit::base::Root::new(view, window, cx))
+                    cx.new(|cx| guiraffe_gpui::base::Root::new(view, window, cx))
                 },
             )
             .unwrap_or_else(|error| panic!("{name}: {error:#}"));

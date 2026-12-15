@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, IntoElement, Render, TestAppContext, VisualTestContext, Window,
     WindowHandle, WindowOptions, div, px, size,
 };
@@ -46,7 +46,7 @@ fn init(cx: &mut TestAppContext, config: WindowConfig) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn reuse_returns_same_window_new_opens_another(cx: &mut TestAppContext) {
     init(cx, WindowConfig::default());
     let k = WindowKey::kind("main");
@@ -62,7 +62,7 @@ fn reuse_returns_same_window_new_opens_another(cx: &mut TestAppContext) {
     assert_eq!(ws[0].1, a.into());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn new_windows_of_same_key_are_cascaded(cx: &mut TestAppContext) {
     init(cx, WindowConfig::default());
     let k = WindowKey::kind("main");
@@ -77,7 +77,7 @@ fn new_windows_of_same_key_are_cascaded(cx: &mut TestAppContext) {
     assert_ne!(ba.origin, bb.origin);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn reuse_with_wrong_view_type_errors(cx: &mut TestAppContext) {
     init(cx, WindowConfig::default());
     let k = WindowKey::kind("main");
@@ -94,7 +94,7 @@ fn reuse_with_wrong_view_type_errors(cx: &mut TestAppContext) {
     assert!(r.is_err());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn close_guard_vetoes_then_allows(cx: &mut TestAppContext) {
     init(cx, WindowConfig::default());
     let k = WindowKey::kind("editor");
@@ -123,7 +123,7 @@ fn close_guard_vetoes_then_allows(cx: &mut TestAppContext) {
     assert!(cx.update(|cx| WindowManager::find(&k, cx)).is_none());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn every_guard_runs_and_any_veto_wins(cx: &mut TestAppContext) {
     init(cx, WindowConfig::default());
     let h = open(&WindowKey::kind("w"), OpenMode::Reuse, cx);
@@ -152,7 +152,7 @@ fn every_guard_runs_and_any_veto_wins(cx: &mut TestAppContext) {
 #[derive(Clone)]
 struct Ping(u32);
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bus_delivers_to_live_windows_only(cx: &mut TestAppContext) {
     init(cx, WindowConfig::default());
     let got = Rc::new(RefCell::new(Vec::new()));
@@ -188,7 +188,7 @@ fn bus_delivers_to_live_windows_only(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn reentrant_publish_reaches_the_busy_window(cx: &mut TestAppContext) {
     init(cx, WindowConfig::default());
     let a = open(&WindowKey::kind("a"), OpenMode::Reuse, cx);
@@ -220,7 +220,7 @@ fn reentrant_publish_reaches_the_busy_window(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn handler_may_close_its_window_mid_dispatch(cx: &mut TestAppContext) {
     init(cx, WindowConfig::default());
     let a = open(&WindowKey::kind("a"), OpenMode::Reuse, cx);
@@ -256,7 +256,7 @@ fn handler_may_close_its_window_mid_dispatch(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|cx| WindowManager::publish(Ping(3), cx)), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn layout_persists_and_restores(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().expect("tmp");
     let path = dir.path().join("layout.json");
@@ -287,7 +287,7 @@ fn layout_persists_and_restores(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn forgotten_window_layouts_do_not_return_after_reload(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().expect("tmp");
     let path = dir.path().join("layout.json");
@@ -323,7 +323,7 @@ fn forgotten_window_layouts_do_not_return_after_reload(cx: &mut TestAppContext) 
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn debounced_save_happens_without_flush(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().expect("tmp");
     let path = dir.path().join("layout.json");
@@ -344,7 +344,7 @@ fn debounced_save_happens_without_flush(cx: &mut TestAppContext) {
     assert!(path.exists());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn persistence_slot_passes_to_sibling(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().expect("tmp");
     init(
@@ -365,7 +365,7 @@ fn persistence_slot_passes_to_sibling(cx: &mut TestAppContext) {
     assert_eq!(saved.bounds.w, 555.0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn corrupt_layout_is_reported_not_fatal(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().expect("tmp");
     let path = dir.path().join("layout.json");
@@ -381,7 +381,7 @@ fn corrupt_layout_is_reported_not_fatal(cx: &mut TestAppContext) {
     open(&WindowKey::kind("main"), OpenMode::Reuse, cx);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn rapid_open_close_leaves_no_residue(cx: &mut TestAppContext) {
     init(cx, WindowConfig::default());
     for i in 0..50 {
@@ -401,7 +401,7 @@ fn rapid_open_close_leaves_no_residue(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|cx| WindowManager::publish(Ping(0), cx)), 0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn works_without_explicit_init(cx: &mut TestAppContext) {
     let h = open(&WindowKey::kind("main"), OpenMode::Reuse, cx);
     assert_eq!(

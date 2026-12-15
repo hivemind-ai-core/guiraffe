@@ -3,8 +3,8 @@
 //! slider steps by travel.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{
+use guiraffe_gpui::test::TestWindowExt as _;
+use guiraffe_gpui::{
     AnyView, App, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render,
     Styled, TestAppContext, VisualTestContext, Window, div, point, px,
 };
@@ -95,7 +95,7 @@ fn mount(
     (knob, field, log, vcx)
 }
 
-fn events<T: gpui_kit::EventEmitter<ValueEvent> + 'static>(
+fn events<T: guiraffe_gpui::EventEmitter<ValueEvent> + 'static>(
     vcx: &mut VisualTestContext,
     control: &Entity<T>,
 ) -> Rc<RefCell<Vec<ValueEvent>>> {
@@ -124,12 +124,12 @@ fn bus(vcx: &mut VisualTestContext, path: &str, name: &'static str, payload: Val
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_and_bus_steps_agree(cx: &mut TestAppContext) {
     let (knob, _, log, vcx) = mount(cx);
     let seen = events(vcx, &knob);
     vcx.update(|window, cx| {
-        window.focus(&gpui_kit::Focusable::focus_handle(knob.read(cx), cx), cx)
+        window.focus(&guiraffe_gpui::Focusable::focus_handle(knob.read(cx), cx), cx)
     });
     vcx.simulate_keystrokes("up");
     let by_key = vcx.update(|_, cx| knob.read(cx).value());
@@ -157,7 +157,7 @@ fn keyboard_and_bus_steps_agree(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drag_is_one_batch_and_matches_the_bus(cx: &mut TestAppContext) {
     let (knob, _, log, vcx) = mount(cx);
     let seen = events(vcx, &knob);
@@ -188,11 +188,11 @@ fn a_drag_is_one_batch_and_matches_the_bus(cx: &mut TestAppContext) {
     assert_eq!(vcx.update(|_, cx| knob.read(cx).value()), dragged);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn double_click_resets_to_the_default(cx: &mut TestAppContext) {
     let (knob, _, _, vcx) = mount(cx);
     bus(vcx, "synth/cutoff", names::SET_VALUE, Value::Num(5_000.0));
-    vcx.simulate_event(gpui_kit::MouseDownEvent {
+    vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
         position: point(px(20.), px(20.)),
         modifiers: Modifiers::default(),
         button: MouseButton::Left,
@@ -203,7 +203,7 @@ fn double_click_resets_to_the_default(cx: &mut TestAppContext) {
     assert_eq!(vcx.update(|_, cx| knob.read(cx).value()), 1_000.0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn typed_entry_parses_through_the_mapping(cx: &mut TestAppContext) {
     let (_, field, _, vcx) = mount(cx);
     let seen = events(vcx, &field);
@@ -237,7 +237,7 @@ fn typed_entry_parses_through_the_mapping(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn host_writes_never_emit(cx: &mut TestAppContext) {
     let (knob, field, _, vcx) = mount(cx);
     let knob_events = events(vcx, &knob);
@@ -265,7 +265,7 @@ fn host_writes_never_emit(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_log_slider_steps_by_travel_like_a_knob(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
@@ -295,7 +295,7 @@ fn a_log_slider_steps_by_travel_like_a_knob(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_fine_drag_moves_a_tenth_and_the_wheel_steps(cx: &mut TestAppContext) {
     let (knob, _, log, vcx) = mount(cx);
     let shift = Modifiers {
@@ -314,10 +314,10 @@ fn a_fine_drag_moves_a_tenth_and_the_wheel_steps(cx: &mut TestAppContext) {
     assert!((dragged - expected).abs() < 1e-6, "{dragged} vs {expected}");
     assert_eq!(*log.groups.borrow(), 1, "one undo step");
     // One wheel notch up is one increment, exactly as the bus sends it.
-    vcx.simulate_event(gpui_kit::ScrollEvent {
+    vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: point(px(20.), px(20.)),
-        delta: gpui_kit::ScrollDelta::Lines(point(0., 1.)),
-        ..gpui_kit::ScrollEvent::default()
+        delta: guiraffe_gpui::ScrollDelta::Lines(point(0., 1.)),
+        ..guiraffe_gpui::ScrollEvent::default()
     });
     vcx.run_until_parked();
     let wheeled = vcx.update(|_, cx| knob.read(cx).value());
@@ -347,7 +347,7 @@ where
     (control, log, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_control_click_resets_a_number_field_like_the_bus(cx: &mut TestAppContext) {
     let (field, log, vcx) = mount_alone(cx, |window, cx| {
         ValueControl::new()
@@ -395,7 +395,7 @@ fn a_control_click_resets_a_number_field_like_the_bus(cx: &mut TestAppContext) {
             .value(5_000.0)
             .build(window, cx)
     });
-    vcx.simulate_event(gpui_kit::MouseDownEvent {
+    vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
         position: point(px(10.), px(10.)),
         modifiers: Modifiers::default(),
         button: MouseButton::Left,
@@ -419,7 +419,7 @@ fn a_control_click_resets_a_number_field_like_the_bus(cx: &mut TestAppContext) {
     assert_eq!(vcx.update(|_, cx| plain.read(cx).value()), 1_000.0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn number_field_sizes_follow_the_shared_scale(cx: &mut TestAppContext) {
     use guiraffe_core::Size;
     for size in [Size::Xs, Size::Sm, Size::Md] {
@@ -435,14 +435,14 @@ fn number_field_sizes_follow_the_shared_scale(cx: &mut TestAppContext) {
         let bounds = vcx.update(|window, cx| {
             window.render_frame(cx);
             let id = field.read(cx).element_id();
-            gpui_kit::test::TestWindowExt::try_find(window, id).map(|e| e.bounds())
+            guiraffe_gpui::test::TestWindowExt::try_find(window, id).map(|e| e.bounds())
         });
         let height = bounds.map(|b| f32::from(b.size.height));
         assert_eq!(height, Some(size.control_height()), "{size:?}");
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_compact_knob_shows_its_value_only_while_dragging(cx: &mut TestAppContext) {
     let (knob, _, vcx) = mount_alone(cx, |window, cx| {
         ValueControl::new()
@@ -458,9 +458,9 @@ fn a_compact_knob_shows_its_value_only_while_dragging(cx: &mut TestAppContext) {
     let readout = |vcx: &mut VisualTestContext| {
         vcx.update(|window, cx| {
             window.render_frame(cx);
-            gpui_kit::test::TestWindowExt::try_find(
+            guiraffe_gpui::test::TestWindowExt::try_find(
                 window,
-                gpui_kit::SharedString::from("knob-drag-readout"),
+                guiraffe_gpui::SharedString::from("knob-drag-readout"),
             )
             .is_some()
         })

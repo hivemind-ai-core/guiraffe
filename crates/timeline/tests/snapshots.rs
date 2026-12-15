@@ -1,5 +1,5 @@
 //! Visual goldens for the four timeline views, light and dark, on the active backend.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
@@ -21,7 +21,7 @@ struct Scene {
 
 impl Render for Scene {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let cell = |e: gpui_kit::AnyView| div().h(px(180.)).w_full().overflow_hidden().child(e);
+        let cell = |e: guiraffe_gpui::AnyView| div().h(px(180.)).w_full().overflow_hidden().child(e);
         div()
             .bg(GuiraffeTheme::global(cx).surfaces().border.to_hsla())
             .size_full()
@@ -37,7 +37,7 @@ impl Render for Scene {
 }
 
 struct RulerScene {
-    strips: Vec<gpui_kit::AnyView>,
+    strips: Vec<guiraffe_gpui::AnyView>,
 }
 impl Render for RulerScene {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -64,7 +64,7 @@ fn musical_editors_and_loop_rulers() {
     for scheme in [Scheme::Light, Scheme::Dark] {
         let mut snapshotter = Snapshotter::new()
             .expect("snapshotter")
-            .with_setup(gpui_kit::component::init);
+            .with_setup(guiraffe_gpui::component::init);
         let image = snapshotter
             .render(size(px(640.), px(300.)), move |_, cx| {
                 apply(
@@ -140,7 +140,7 @@ fn timeline_views_light_and_dark() {
     for scheme in [Scheme::Light, Scheme::Dark] {
         let mut s = Snapshotter::new()
             .unwrap_or_else(|e| panic!("{e}"))
-            .with_setup(gpui_kit::component::init);
+            .with_setup(guiraffe_gpui::component::init);
         let img = s
             .render(size(px(900.), px(920.)), move |_, cx| {
                 apply(

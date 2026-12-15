@@ -1,4 +1,4 @@
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, Render, TestAppContext, Window, div,
     prelude::*, px, size,
 };
@@ -16,7 +16,7 @@ struct AppView {
     focus: FocusHandle,
 }
 impl Focusable for AppView {
-    fn focus_handle(&self, _: &gpui_kit::App) -> FocusHandle {
+    fn focus_handle(&self, _: &guiraffe_gpui::App) -> FocusHandle {
         self.focus.clone()
     }
 }
@@ -48,7 +48,7 @@ impl Render for Host {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppContext) {
     cx.update(|cx| {
         guiraffe_core::init(cx);
@@ -96,12 +96,12 @@ fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppCon
     vcx.simulate_keystrokes("ctrl-shift-i");
     vcx.run_until_parked();
     assert!(tools.is_open(), "default keybinding opens overlay");
-    let click = |vcx: &mut gpui_kit::VisualTestContext, id: &'static str| {
+    let click = |vcx: &mut guiraffe_gpui::VisualTestContext, id: &'static str| {
         let center = vcx
             .debug_bounds(id)
             .unwrap_or_else(|| panic!("missing {id}"))
             .center();
-        vcx.simulate_click(center, gpui_kit::Modifiers::default());
+        vcx.simulate_click(center, guiraffe_gpui::Modifiers::default());
         vcx.run_until_parked();
     };
     click(vcx, "devtools-highlight");
@@ -110,9 +110,9 @@ fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppCon
         .debug_bounds("editor")
         .unwrap_or_else(|| panic!("editor"));
     vcx.simulate_mouse_move(
-        gpui_kit::point(px(5.), px(100.)),
+        guiraffe_gpui::point(px(5.), px(100.)),
         None,
-        gpui_kit::Modifiers::default(),
+        guiraffe_gpui::Modifiers::default(),
     );
     assert_eq!(
         tools.inspect_at(editor.center()).map(|v| v.id.to_string()),
@@ -159,8 +159,8 @@ fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppCon
     // baseline separately; the zero-render assertion above covers tools-driven polling.
     let input_before = renders.get();
     vcx.simulate_click(
-        gpui_kit::point(px(5.), px(100.)),
-        gpui_kit::Modifiers::default(),
+        guiraffe_gpui::point(px(5.), px(100.)),
+        guiraffe_gpui::Modifiers::default(),
     );
     vcx.run_until_parked();
     let background_input_renders = renders.get() - input_before;
@@ -227,15 +227,15 @@ fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppCon
         .center();
     vcx.simulate_mouse_down(
         center,
-        gpui_kit::MouseButton::Left,
-        gpui_kit::Modifiers::default(),
+        guiraffe_gpui::MouseButton::Left,
+        guiraffe_gpui::Modifiers::default(),
     );
     vcx.executor().advance_clock(SAMPLE_INTERVAL * 2);
     vcx.run_until_parked();
     vcx.simulate_mouse_up(
         center,
-        gpui_kit::MouseButton::Left,
-        gpui_kit::Modifiers::default(),
+        guiraffe_gpui::MouseButton::Left,
+        guiraffe_gpui::Modifiers::default(),
     );
     vcx.run_until_parked();
     assert!(
@@ -244,7 +244,7 @@ fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppCon
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn store_interceptor_jump_and_eviction(cx: &mut TestAppContext) {
     cx.update(|cx| {
         let store = guiraffe_state::Store::new(0u32, cx);
@@ -365,7 +365,7 @@ fn panels_in_both_schemes() {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn root_focus_supports_shortcut_without_a_focused_app_control(cx: &mut TestAppContext) {
     cx.update(guiraffe_core::init);
     let mut handle = None;

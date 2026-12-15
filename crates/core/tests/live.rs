@@ -1,8 +1,8 @@
 //! Live values (#244): what the publisher notifies, from which threads, and
 //! when it runs on its own.
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, Render, TestAppContext, Window, div,
 };
 use guiraffe_core::live::{LiveCell, LivePublisher, LivePulse, LiveRing, PulseFrame};
@@ -42,7 +42,7 @@ fn publish(cx: &mut TestAppContext) -> usize {
     n
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn publish_notifies_only_the_readers_of_changed_cells(cx: &mut TestAppContext) {
     let (a, a_n) = reader(cx);
     let (b, b_n) = reader(cx);
@@ -76,7 +76,7 @@ fn publish_notifies_only_the_readers_of_changed_cells(cx: &mut TestAppContext) {
     assert_eq!(a_n.get(), 2);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn one_reader_of_many_cells_is_notified_once(cx: &mut TestAppContext) {
     let (owner, n) = reader(cx);
     let cells: Vec<_> = cx.update(|cx| {
@@ -95,7 +95,7 @@ fn one_reader_of_many_cells_is_notified_once(cx: &mut TestAppContext) {
     assert_eq!(n.get(), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn writes_from_another_thread_are_published(cx: &mut TestAppContext) {
     let (view, n) = reader(cx);
     let (cell, ring) = cx.update(|cx| {
@@ -120,7 +120,7 @@ fn writes_from_another_thread_are_published(cx: &mut TestAppContext) {
     assert_eq!(out, vec![2.0, 3.0]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_pulse_inside_one_frame_shows_for_one_frame(cx: &mut TestAppContext) {
     let (view, n) = reader(cx);
     let pulse = cx.update(|cx| {
@@ -168,7 +168,7 @@ fn a_pulse_inside_one_frame_shows_for_one_frame(cx: &mut TestAppContext) {
     assert_eq!(n.get(), before);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_held_pulse_stays_lit_for_its_hold(cx: &mut TestAppContext) {
     let pulse = cx.update(|cx| LivePulse::new(cx).with_hold(Duration::from_millis(80)));
     pulse.fire();
@@ -195,7 +195,7 @@ impl Render for Root {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_attached_publisher_runs_each_frame_then_sleeps_then_wakes(cx: &mut TestAppContext) {
     let reader_renders = Rc::new(Cell::new(0));
     let root_renders = Rc::new(Cell::new(0));
@@ -264,7 +264,7 @@ fn an_attached_publisher_runs_each_frame_then_sleeps_then_wakes(cx: &mut TestApp
     assert!(stats.dirty_frames >= 3, "{stats:?}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dropped_cells_are_freed_and_their_ids_reused(cx: &mut TestAppContext) {
     let (view, n) = reader(cx);
     cx.update(|cx: &mut App| {

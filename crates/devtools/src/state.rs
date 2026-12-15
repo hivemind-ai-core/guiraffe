@@ -1,5 +1,5 @@
 use crate::{StateDiff, diff};
-use gpui_kit::App;
+use guiraffe_gpui::App;
 use guiraffe_state::{Event, EventRecord, Fx, Interceptor, Store};
 use serde_json::Value;
 use std::{cell::RefCell, collections::VecDeque, fmt, rc::Rc, sync::Arc};
@@ -262,8 +262,8 @@ mod tests {
         assert_eq!(clamp_offset(24, 20, 8), 16);
         assert_eq!(clamp_offset(8, 8, 8), 0);
     }
-    #[gpui_kit::test]
-    fn rows_are_cached_until_a_new_event_and_hook_fires(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn rows_are_cached_until_a_new_event_and_hook_fires(cx: &mut guiraffe_gpui::TestAppContext) {
         cx.update(|cx| {
             let store = Store::new(0u32, cx);
             let describes = Rc::new(std::cell::Cell::new(0));

@@ -7,13 +7,13 @@
 //!
 //! gpui-fast draws a notified view again on its own, without running the views and elements
 //! around it, so no provider is on the stack then. The context is therefore also handed to the
-//! backend as one word ([`gpui_kit::InheritedState`]): it captures the word where each view is
+//! backend as one word ([`guiraffe_gpui::InheritedState`]): it captures the word where each view is
 //! laid out, pushes it back while the view is built again there, and lays a retained view out
 //! afresh when the context around it changed.
 
 use std::cell::{Cell, RefCell};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
     LayoutId, Pixels, Window,
 };
@@ -95,7 +95,7 @@ thread_local! {
 /// before any view it encloses is laid out.
 pub(crate) fn carry_context() {
     if !CARRIED.replace(true) {
-        gpui_kit::set_inherited_state(&Carried);
+        guiraffe_gpui::set_inherited_state(&Carried);
     }
 }
 
@@ -106,22 +106,22 @@ struct Carried;
 const SCOPE_SHIFT: u32 = 25;
 
 /// The scope a carried word names.
-pub(crate) fn scope_of_word(word: u64) -> Option<gpui_kit::GlobalScopeId> {
-    gpui_kit::GlobalScopeId::from_raw((word >> SCOPE_SHIFT) as u32)
+pub(crate) fn scope_of_word(word: u64) -> Option<guiraffe_gpui::GlobalScopeId> {
+    guiraffe_gpui::GlobalScopeId::from_raw((word >> SCOPE_SHIFT) as u32)
 }
 
-impl gpui_kit::InheritedState for Carried {
+impl guiraffe_gpui::InheritedState for Carried {
     fn capture(&self) -> u64 {
-        let scope = gpui_kit::active_global_scope().map_or(0, gpui_kit::GlobalScopeId::to_raw);
+        let scope = guiraffe_gpui::active_global_scope().map_or(0, guiraffe_gpui::GlobalScopeId::to_raw);
         StyleContext::current().to_word() | u64::from(scope) << SCOPE_SHIFT
     }
     fn enter(&self, state: u64) {
         STACK.with(|s| s.borrow_mut().push(StyleContext::from_word(state)));
         let scope = scope_of_word(state);
-        gpui_kit::enter_global_scope(scope);
+        guiraffe_gpui::enter_global_scope(scope);
     }
     fn leave(&self) {
-        gpui_kit::leave_global_scope();
+        guiraffe_gpui::leave_global_scope();
         STACK.with(|s| {
             s.borrow_mut().pop();
         });
@@ -351,7 +351,7 @@ impl Element for Provide {
         let mut child = self
             .child
             .take()
-            .unwrap_or_else(|| gpui_kit::Empty.into_any_element());
+            .unwrap_or_else(|| guiraffe_gpui::Empty.into_any_element());
         let id = child.request_layout(window, cx);
         (id, child)
     }
@@ -393,7 +393,7 @@ impl Element for Provide {
 /// Opt a subtree into Tab navigation (a form, dialog or settings page): non-text controls
 /// inside become tab stops and show focus rings for keyboard focus. Outside a scope,
 /// clicking a button, segment or chip never takes keyboard focus (API conventions §12.3).
-pub fn focus_scope(child: impl gpui_kit::IntoElement) -> Provide {
+pub fn focus_scope(child: impl guiraffe_gpui::IntoElement) -> Provide {
     provide(StylePatch::new().keyboard_nav(true), child)
 }
 
@@ -493,7 +493,7 @@ mod tests {
 
     #[test]
     fn carried_context_enters_and_leaves_over_the_stack() {
-        use gpui_kit::InheritedState;
+        use guiraffe_gpui::InheritedState;
         let carried = StyleContext::default()
             .with_control_size(Size::Lg)
             .with_density(Density::Compact);

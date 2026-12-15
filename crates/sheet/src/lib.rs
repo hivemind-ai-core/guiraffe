@@ -34,7 +34,7 @@ mod widget_specs;
 
 /// Install the Sheet keybindings and register the `sheet` kind for document authoring.
 /// Applications can replace the bindings in the [`CONTEXT`] key context.
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_core::init(cx);
     }

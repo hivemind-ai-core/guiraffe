@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{
+use guiraffe_gpui::test::TestWindowExt;
+use guiraffe_gpui::{
     AnyWindowHandle, AppContext as _, Bounds, Entity, Point, TestAppContext, WindowBounds,
     WindowOptions, px, size,
 };
@@ -13,7 +13,7 @@ use crate::{host::Host, view::Status};
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Host>) {
     cx.update(|cx| {
         guiraffe_core::init(cx);
-        gpui_kit::open_window(
+        guiraffe_gpui::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                     Point::default(),
@@ -44,7 +44,7 @@ fn settle(cx: &mut TestAppContext) {
     cx.executor().run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_flowchart_renders_to_a_visible_image(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -70,7 +70,7 @@ fn a_flowchart_renders_to_a_visible_image(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_invalid_diagram_shows_its_error_and_recovers_when_fixed(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -97,7 +97,7 @@ fn an_invalid_diagram_shows_its_error_and_recovers_when_fixed(cx: &mut TestAppCo
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn rapid_source_changes_publish_only_the_final_revision(cx: &mut TestAppContext) {
     let (_, host) = open(cx);
     settle(cx);
@@ -118,7 +118,7 @@ fn rapid_source_changes_publish_only_the_final_revision(cx: &mut TestAppContext)
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn zoom_buttons_change_scale_and_fit_restores_the_whole_diagram(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -139,7 +139,7 @@ fn zoom_buttons_change_scale_and_fit_restores_the_whole_diagram(cx: &mut TestApp
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn wheel_scrolling_over_the_view_zooms(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -149,7 +149,7 @@ fn wheel_scrolling_over_the_view_zooms(cx: &mut TestAppContext) {
     cx.update_window(handle, |_, window, cx| {
         window.scroll(
             "diagram",
-            gpui_kit::ScrollDelta::Lines(Point::new(0.0, 2.0)),
+            guiraffe_gpui::ScrollDelta::Lines(Point::new(0.0, 2.0)),
             cx,
         );
     })
@@ -158,7 +158,7 @@ fn wheel_scrolling_over_the_view_zooms(cx: &mut TestAppContext) {
     assert!(after > before, "{before} -> {after}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn double_click_fits_a_panned_diagram(cx: &mut TestAppContext) {
     let (handle, host) = open(cx);
     settle(cx);
@@ -179,7 +179,7 @@ fn double_click_fits_a_panned_diagram(cx: &mut TestAppContext) {
     assert!(cx.update(|cx| host.read(cx).diagram.read(cx).viewport().auto_fit()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_theme_change_redraws_the_diagram_in_the_new_palette(cx: &mut TestAppContext) {
     let (_, host) = open(cx);
     settle(cx);
@@ -202,7 +202,7 @@ fn a_theme_change_redraws_the_diagram_in_the_new_palette(cx: &mut TestAppContext
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn zooming_in_rerasterizes_sharp_once_zooming_settles(cx: &mut TestAppContext) {
     let (_handle, host) = open(cx);
     settle(cx);
@@ -260,7 +260,7 @@ fn zooming_in_rerasterizes_sharp_once_zooming_settles(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn returning_to_the_published_raster_size_cancels_pending_zoom_work(cx: &mut TestAppContext) {
     let (_handle, host) = open(cx);
     settle(cx);

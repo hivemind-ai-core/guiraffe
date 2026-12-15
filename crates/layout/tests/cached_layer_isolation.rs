@@ -1,8 +1,8 @@
 //! Three cached views stacked in one host, the shape `Layers` builds on
 //! (#225): notifying one re-renders it alone and splices it into last frame.
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     AnyView, Context, Entity, Hsla, Render, StyleRefinement, TestAppContext, Window, div, px,
 };
 use guiraffe_test::render::RenderCounter;
@@ -43,9 +43,9 @@ impl Render for Host {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn notifying_one_cached_layer_rebuilds_it_alone(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let counters: [RenderCounter; 3] = Default::default();
     let host_renders = RenderCounter::new();
     let layers = counters

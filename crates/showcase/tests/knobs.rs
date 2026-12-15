@@ -1,7 +1,7 @@
 //! Turning a knob updates and re-renders the preview entity.
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use gpui_kit::{AnyElement, App, IntoElement, TestAppContext, Window, div};
+use guiraffe_gpui::{AnyElement, App, IntoElement, TestAppContext, Window, div};
 use guiraffe_showcase::knobs::{Knob, KnobValues, playground_entity};
 
 static RENDERS: AtomicUsize = AtomicUsize::new(0);
@@ -10,13 +10,13 @@ fn render(
     _: &(),
     _: &KnobValues,
     _: &mut Window,
-    _: &mut gpui_kit::Context<guiraffe_showcase::knobs::Preview<()>>,
+    _: &mut guiraffe_gpui::Context<guiraffe_showcase::knobs::Preview<()>>,
 ) -> AnyElement {
     RENDERS.fetch_add(1, Ordering::SeqCst);
     div().into_any_element()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn knob_change_reaches_preview(cx: &mut TestAppContext) {
     cx.update(guiraffe_showcase::init);
     let (_root, vcx) = cx.add_window_view(|window, cx| {
@@ -50,12 +50,12 @@ fn knob_change_reaches_preview(cx: &mut TestAppContext) {
 }
 
 struct Root(
-    gpui_kit::Entity<guiraffe_showcase::knobs::Playground>,
-    gpui_kit::Entity<guiraffe_showcase::knobs::Preview<()>>,
+    guiraffe_gpui::Entity<guiraffe_showcase::knobs::Playground>,
+    guiraffe_gpui::Entity<guiraffe_showcase::knobs::Preview<()>>,
 );
 
-impl gpui_kit::Render for Root {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+impl guiraffe_gpui::Render for Root {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         self.0.clone()
     }
 }

@@ -3,7 +3,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Task, Window,
     component::{

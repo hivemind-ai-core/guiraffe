@@ -105,6 +105,7 @@ impl<T: Clone> Clone for LazyVec<T> {
 
 impl<T> LazyVec<T> {
     /// How many items it holds.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn len(&self) -> usize {
         self.0.as_ref().map_or(0, |items| items.len())
     }

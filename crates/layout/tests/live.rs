@@ -2,8 +2,8 @@
 //! repaints alone when its cell changes, and the spliced frame is what a full
 //! redraw draws. The workstation gate is `bench/tests/workstation.rs`.
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     AnyView, Bounds, Context, Entity, Hsla, Pixels, Render, TestAppContext, VisualTestContext,
     Window, div, fill, point, px, size,
 };
@@ -42,14 +42,14 @@ impl Render for Host {
                 region(&self.content).w(px(200.)).h(px(60.)).with_overlay(
                     self.playhead
                         .clone()
-                        .cached(gpui_kit::StyleRefinement::default().size_full()),
+                        .cached(guiraffe_gpui::StyleRefinement::default().size_full()),
                 ),
             )
             .child(
                 div().w(px(10.)).h(px(10.)).child(
                     self.light
                         .clone()
-                        .cached(gpui_kit::StyleRefinement::default().size_full()),
+                        .cached(guiraffe_gpui::StyleRefinement::default().size_full()),
                 ),
             )
     }
@@ -85,9 +85,9 @@ fn assert_frame_is_full_redraw(cx: &mut VisualTestContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_live_overlay_and_a_pulse_repaint_alone(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let host_renders = RenderCounter::new();
     let content_renders = RenderCounter::new();
     let paints = RenderCounter::new();

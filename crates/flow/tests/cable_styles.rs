@@ -1,6 +1,6 @@
 //! Edge line patterns (issue 150): solid, dashed and dotted edges at zoom 1 and 1.5 in both
 //! themes. The pattern is laid out in world units, so it scales with the zoom.
-use gpui_kit::{AppContext, IntoElement, ParentElement, Render, Styled, Window, div, px, size};
+use guiraffe_gpui::{AppContext, IntoElement, ParentElement, Render, Styled, Window, div, px, size};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowCanvas, FlowOptions, FlowState,
@@ -8,10 +8,10 @@ use guiraffe_flow::{
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
-struct View(gpui_kit::Entity<FlowState>);
+struct View(guiraffe_gpui::Entity<FlowState>);
 
 impl Render for View {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         div().size_full().child(FlowCanvas::new(&self.0))
     }
 }

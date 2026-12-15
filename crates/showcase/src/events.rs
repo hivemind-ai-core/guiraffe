@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render,
     SharedString, Styled, Subscription, Window, div, px,
 };

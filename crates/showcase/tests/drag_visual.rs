@@ -5,7 +5,7 @@
 //! card, move past the drag threshold, draw, capture.
 use std::sync::Arc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     HeadlessAppContext, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, PlatformInput,
     Point, point, px, size,
 };
@@ -18,7 +18,7 @@ use guiraffe_test::snapshot::{SnapshotConfig, assert_snapshot};
 const GRAB: (f32, f32) = (390., 327.);
 const OVER: (f32, f32) = (560., 268.);
 
-fn at((x, y): (f32, f32)) -> Point<gpui_kit::Pixels> {
+fn at((x, y): (f32, f32)) -> Point<guiraffe_gpui::Pixels> {
     point(px(x), px(y))
 }
 
@@ -34,11 +34,11 @@ fn kanban_mid_drag_preview_is_translucent() -> anyhow::Result<()> {
         .update_from_env();
     let mut failures = Vec::new();
     for scheme in [Scheme::Light, Scheme::Dark] {
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
             Arc::new(guiraffe_icons::GuiraffeAssets::default()),
-            gpui_kit::platform::current_headless_renderer,
+            guiraffe_gpui::platform::current_headless_renderer,
         );
         let window = cx.open_window(size(px(1100.), px(760.)), move |window, cx| {
             guiraffe_showcase::init(cx);

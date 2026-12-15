@@ -1,5 +1,5 @@
 //! The shared selection context menu on MarkdownView.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext as _, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement as _,
     Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px,
 };
@@ -45,10 +45,10 @@ fn copy_enabled(state: &Entity<MarkdownState>, vcx: &mut VisualTestContext) -> O
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn right_click_menu_copies_selection_select_all_and_escape(cx: &mut TestAppContext) {
     let (state, vcx) = mount(cx);
-    vcx.update(|_, cx| cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("x".into())));
+    vcx.update(|_, cx| cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string("x".into())));
     right_click(vcx);
     let menu = vcx.update(|_, cx| state.read(cx).context_menu().clone());
     assert!(menu.is_open());

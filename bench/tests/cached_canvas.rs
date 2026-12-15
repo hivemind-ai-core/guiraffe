@@ -5,7 +5,7 @@
 //! after a warm-up), with notes as the piano roll draws them: a rectangle, a clipped label
 //! and a short curve. The view shows the same notes whatever the count; the rest lie below.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render, Styled,
     Window, WindowHandle, div, hsla, px, size,
 };
@@ -31,9 +31,9 @@ const PAN: u64 = 20;
 const SLACK: u64 = 8;
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_components::init);
     app
 }
@@ -133,7 +133,7 @@ struct Scene {
 
 /// Median allocations of `step` and the frame it causes, after a warm-up, on a canvas of
 /// `count` notes.
-fn per_frame(count: u64, step: impl Fn(&Scene, usize, &mut gpui_kit::App)) -> u64 {
+fn per_frame(count: u64, step: impl Fn(&Scene, usize, &mut guiraffe_gpui::App)) -> u64 {
     let mut app = app();
     let (handle, canvas) = mount(&mut app, count);
     let root = app

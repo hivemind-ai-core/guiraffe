@@ -17,8 +17,8 @@
 //! ```
 use std::sync::LazyLock;
 
-pub use gpui_kit::{CursorBitmap, CustomCursor, CustomCursorError, CustomCursorId};
-use gpui_kit::{CursorStyle, InteractiveElement, Styled, point, px, size};
+pub use guiraffe_gpui::{CursorBitmap, CustomCursor, CustomCursorError, CustomCursorId};
+use guiraffe_gpui::{CursorStyle, InteractiveElement, Styled, point, px, size};
 
 /// A cursor image GUIraffe ships.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

@@ -3,7 +3,7 @@
 //! with an event and resets, and the hover readout appears and follows the value live.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, Modifiers, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
@@ -90,7 +90,7 @@ fn renders(m: &Mounted) -> (usize, usize) {
     (*m.host_renders.borrow(), *m.sibling_renders.borrow())
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_level_write_repaints_the_meter_alone(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx, MeterOptions::default());
     let before = renders(&m);
@@ -109,7 +109,7 @@ fn a_level_write_repaints_the_meter_alone(cx: &mut TestAppContext) {
     let _ = &m.host;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_release_animates_without_input_then_goes_idle(cx: &mut TestAppContext) {
     let options = MeterOptions {
         ballistics: Ballistics::default()
@@ -145,7 +145,7 @@ fn the_release_animates_without_input_then_goes_idle(cx: &mut TestAppContext) {
     assert_eq!(renders(&m), before, "the release renders no host");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_clip_light_latches_with_an_event_until_reset(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx, MeterOptions::default());
     let latched = Rc::new(RefCell::new(Vec::new()));
@@ -196,7 +196,7 @@ fn the_clip_light_latches_with_an_event_until_reset(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hovering_a_meter_shows_its_value_live(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx, MeterOptions::default());
     let feed = cell(&m.bank, 1, vcx);

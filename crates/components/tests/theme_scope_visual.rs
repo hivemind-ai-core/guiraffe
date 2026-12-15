@@ -5,7 +5,7 @@
 //! `GUIRAFFE_UPDATE_SNAPSHOTS=1 cargo test -p guiraffe-components --test theme_scope_visual`.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, RenderOnce, Styled, Window,
     div, px, size,
 };
@@ -46,7 +46,7 @@ const BROWN_FACE: ThemePatch = ThemePatch::new()
 struct Plate(&'static str, Vec<AnyView>);
 
 impl RenderOnce for Plate {
-    fn render(self, _: &mut Window, cx: &mut gpui_kit::App) -> impl IntoElement {
+    fn render(self, _: &mut Window, cx: &mut guiraffe_gpui::App) -> impl IntoElement {
         let s = GuiraffeTheme::global(cx).surfaces();
         div()
             .w(px(170.))
@@ -83,7 +83,7 @@ impl Render for Panel {
     }
 }
 
-fn controls(window: &mut Window, cx: &mut gpui_kit::App) -> Vec<AnyView> {
+fn controls(window: &mut Window, cx: &mut guiraffe_gpui::App) -> Vec<AnyView> {
     vec![
         ValueControl::new()
             .mapping(ValueMap::new(0.0, 1.0))

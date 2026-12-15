@@ -1,7 +1,7 @@
 //! Port shapes (#285): a port's marker can be a circle, square, diamond or triangle, filled
 //! or hollow; its hit area (the painted box and the connection pick) follows the shape.
 
-use gpui_kit::{Entity, TestAppContext, VisualTestContext, point, px, size, test::TestWindowExt};
+use guiraffe_gpui::{Entity, TestAppContext, VisualTestContext, point, px, size, test::TestWindowExt};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowOptions, FlowState,
@@ -62,14 +62,14 @@ fn open(cx: &mut TestAppContext) -> (Entity<FlowState>, &mut VisualTestContext) 
     (view, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_ports_painted_box_is_its_shapes_extent(cx: &mut TestAppContext) {
     let (_view, vcx) = open(cx);
     vcx.update(|window, _| {
         let mut side = |port: &str| {
             let b = window
                 .within(("flow-node", 1u64))
-                .find(gpui_kit::SharedString::from(format!("handle-{port}")))
+                .find(guiraffe_gpui::SharedString::from(format!("handle-{port}")))
                 .bounds();
             assert!((b.size.width - b.size.height).abs() < px(0.01));
             b.size.width.as_f32()
@@ -94,7 +94,7 @@ fn a_ports_painted_box_is_its_shapes_extent(cx: &mut TestAppContext) {
 
 /// A drag that starts just beyond the circle's pick radius but inside the diamond's starts
 /// a connection only from the diamond: the pick follows the shape, not a fixed radius.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_connection_pick_follows_the_shape(cx: &mut TestAppContext) {
     let (view, vcx) = open(cx);
     let connect = |vcx: &mut VisualTestContext, from: &str, dx: f32| {
@@ -158,7 +158,7 @@ fn port_shapes_and_dimmed_nodes_golden() -> anyhow::Result<()> {
                 );
             })
             .render(size(px(520.), px(300.)), move |_, cx| {
-                gpui_kit::AppContext::new(cx, |cx| {
+                guiraffe_gpui::AppContext::new(cx, |cx| {
                     let mut flow = FlowState::from_editor(editor, cx).options(options());
                     flow.set_node_emphasis(NodeEmphasis::Focus([1, 2].into()), cx);
                     flow

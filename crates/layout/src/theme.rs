@@ -3,7 +3,7 @@
 //! Every colour, size and width a widget draws comes from here, so the
 //! widgets themselves hold no constants of their own.
 
-use gpui_kit::{App, Hsla, px};
+use guiraffe_gpui::{App, Hsla, px};
 use guiraffe_core::{GuiraffeTheme, Size};
 
 /// The width of a hairline, in pixels.
@@ -39,7 +39,7 @@ pub(crate) fn font_size(cx: &App, size: Size) -> f32 {
 }
 
 /// The size of the text as a length.
-pub(crate) fn font_size_px(cx: &App, size: Size) -> gpui_kit::Pixels {
+pub(crate) fn font_size_px(cx: &App, size: Size) -> guiraffe_gpui::Pixels {
     px(font_size(cx, size))
 }
 
@@ -63,7 +63,7 @@ mod tests {
 
     #[test]
     fn the_font_size_follows_the_scale_of_the_theme() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let size = cx.update(|cx| font_size(cx, Size::Xs));
         assert_eq!(size, Size::Xs.font_size());
     }

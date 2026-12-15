@@ -1,6 +1,6 @@
 //! Bounded native geometry for the temporary flowchart overview.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, PathBuilder, Pixels, SharedString, TextAlign, TextRun, Window, fill, point, px,
     size,
 };
@@ -176,7 +176,7 @@ impl Overview {
                 bounds.size.height * mark.size.1,
             );
             let bounds = Bounds::new(at(mark.origin), size);
-            let mut color = gpui_kit::rgb(if size.width <= px(1.0) || size.height <= px(1.0) {
+            let mut color = guiraffe_gpui::rgb(if size.width <= px(1.0) || size.height <= px(1.0) {
                 mark.border
             } else {
                 mark.color
@@ -196,7 +196,7 @@ impl Overview {
                 path.line_to(at(end));
             }
             if let Ok(path) = path.build() {
-                let mut color = gpui_kit::rgb(lines.color);
+                let mut color = guiraffe_gpui::rgb(lines.color);
                 color.a = if lines.muted { 0.35 } else { 0.65 };
                 window.paint_path(path, color);
             }
@@ -217,8 +217,8 @@ impl Overview {
                     font,
                     &[TextRun {
                         len: label.text.len(),
-                        font: gpui_kit::Font::default(),
-                        color: gpui_kit::rgb(label.color).into(),
+                        font: guiraffe_gpui::Font::default(),
+                        color: guiraffe_gpui::rgb(label.color).into(),
                         background_color: None,
                         underline: None,
                         strikethrough: None,

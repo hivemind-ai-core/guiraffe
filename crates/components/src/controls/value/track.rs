@@ -3,7 +3,7 @@
 
 use super::dial::ModArc;
 use crate::style::{hsla, surfaces};
-use gpui_kit::{App, Bounds, Hsla, IntoElement, Pixels, Point, Styled, Window, canvas, point, px};
+use guiraffe_gpui::{App, Bounds, Hsla, IntoElement, Pixels, Point, Styled, Window, canvas, point, px};
 use guiraffe_core::GuiraffeTheme;
 
 /// The thumb's diameter.
@@ -119,12 +119,12 @@ impl TrackGeometry {
         if self.vertical {
             Bounds::new(
                 point(c.x + px(across - thickness / 2.0), bounds.bottom() - px(b)),
-                gpui_kit::size(px(thickness), px(b - a)),
+                guiraffe_gpui::size(px(thickness), px(b - a)),
             )
         } else {
             Bounds::new(
                 point(bounds.left() + px(a), c.y + px(across - thickness / 2.0)),
-                gpui_kit::size(px(b - a), px(thickness)),
+                guiraffe_gpui::size(px(b - a), px(thickness)),
             )
         }
     }
@@ -151,8 +151,8 @@ pub(super) fn paint_dot(
 ) {
     for (r, color) in [(radius + 1.0, halo), (radius, dot)] {
         window.paint_quad(
-            gpui_kit::fill(
-                Bounds::centered_at(at, gpui_kit::size(px(r * 2.0), px(r * 2.0))),
+            guiraffe_gpui::fill(
+                Bounds::centered_at(at, guiraffe_gpui::size(px(r * 2.0), px(r * 2.0))),
                 color,
             )
             .corner_radii(px(r)),
@@ -210,7 +210,7 @@ pub(super) fn track(
             let (thick, lane) = (g.rail, g.lane);
             let pill = |b: Bounds<Pixels>, color: Hsla, window: &mut Window| {
                 let r = b.size.width.min(b.size.height) / 2.0;
-                window.paint_quad(gpui_kit::fill(b, color.opacity(fade)).corner_radii(r));
+                window.paint_quad(guiraffe_gpui::fill(b, color.opacity(fade)).corner_radii(r));
             };
             pill(g.band(bounds, 0.0, 1.0, 0.0, thick), rail, window);
             let (from, to) = super::dial::value_span(travel, centre);
@@ -282,10 +282,10 @@ mod tests {
 
     #[test]
     fn local_coordinates_grow_with_the_value() {
-        let b = Bounds::new(point(px(10.), px(20.)), gpui_kit::size(px(100.), px(24.)));
+        let b = Bounds::new(point(px(10.), px(20.)), guiraffe_gpui::size(px(100.), px(24.)));
         let h = TrackGeometry::new(100.0, false);
         assert_eq!(h.local(b, point(px(30.), px(32.))), (20.0, 0.0));
-        let b = Bounds::new(point(px(10.), px(20.)), gpui_kit::size(px(24.), px(100.)));
+        let b = Bounds::new(point(px(10.), px(20.)), guiraffe_gpui::size(px(24.), px(100.)));
         let v = TrackGeometry::new(100.0, true);
         // 30 px above the bottom, 4 px right of the centreline.
         assert_eq!(v.local(b, point(px(26.), px(90.))), (30.0, 4.0));
@@ -300,7 +300,7 @@ mod tests {
             (g.usable(), g.offset_of(0.3))
         );
         assert!(thin.lane_offset(0) < g.lane_offset(0));
-        let red = gpui_kit::Hsla::default();
+        let red = guiraffe_gpui::Hsla::default();
         let arcs = [ModArc::new(0.2, 0.6, red)];
         assert_eq!(
             thin.mod_arc_at(&arcs, thin.offset_of(0.4), thin.lane_offset(0)),
@@ -313,7 +313,7 @@ mod tests {
     #[test]
     fn lanes_hit_their_own_band_and_span() {
         let g = TrackGeometry::new(216.0, false);
-        let red = gpui_kit::Hsla::default();
+        let red = guiraffe_gpui::Hsla::default();
         let arcs = [ModArc::new(0.2, 0.6, red), ModArc::new(0.5, 0.9, red)];
         let along = |t: f64| g.offset_of(t);
         assert_eq!(g.mod_arc_at(&arcs, along(0.4), g.lane_offset(0)), Some(0));

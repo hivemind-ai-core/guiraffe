@@ -6,7 +6,7 @@ use crate::{
     ruler_layers::{LocatorLayer, RulerLane, RulerStyle, Section, sections_into, shift_within},
     ruler_model::{Commit, LocatorId, RulerAction, RulerChange, RulerModel, SetRuler},
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton, Render,
     TestSupportExt, Window, canvas, div, prelude::*, px,
 };
@@ -53,7 +53,7 @@ pub enum LocatorGesture {
 pub struct LocatorEvent {
     pub id: LocatorId,
     pub gesture: LocatorGesture,
-    pub position: gpui_kit::Point<gpui_kit::Pixels>,
+    pub position: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
     pub source: Source,
 }
 
@@ -157,7 +157,7 @@ enum Part {
 }
 
 struct PartControl {
-    parent: gpui_kit::WeakEntity<TimeRuler>,
+    parent: guiraffe_gpui::WeakEntity<TimeRuler>,
     part: Part,
 }
 impl Observe for PartControl {
@@ -289,20 +289,20 @@ impl crate::Layer for RulerTicks {
 struct PlayheadPainter {
     cell: LiveCell<f64>,
     axis: Axis,
-    color: gpui_kit::Hsla,
+    color: guiraffe_gpui::Hsla,
 }
 impl Painter for PlayheadPainter {
-    fn paint(&mut self, b: gpui_kit::Bounds<gpui_kit::Pixels>, window: &mut Window, _: &mut App) {
+    fn paint(&mut self, b: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>, window: &mut Window, _: &mut App) {
         let x = self.axis.x(self.cell.get());
         if !(0.0..=self.axis.width).contains(&x) {
             return;
         }
         // `PaintView` paints this in a layer over the row, so a move is patched into last
         // frame (see docs/design/blocks/compositing.md).
-        window.paint_quad(gpui_kit::fill(
-            gpui_kit::Bounds::new(
-                gpui_kit::point(b.origin.x + px(x as f32), b.origin.y),
-                gpui_kit::size(px(1.), b.size.height),
+        window.paint_quad(guiraffe_gpui::fill(
+            guiraffe_gpui::Bounds::new(
+                guiraffe_gpui::point(b.origin.x + px(x as f32), b.origin.y),
+                guiraffe_gpui::size(px(1.), b.size.height),
             ),
             self.color,
         ));
@@ -645,7 +645,7 @@ impl TimeRuler {
             cx.emit(TimeSelectionEvent { range, source });
         }
     }
-    fn x(&self, position: gpui_kit::Pixels) -> f64 {
+    fn x(&self, position: guiraffe_gpui::Pixels) -> f64 {
         f64::from(f32::from(position - self.body.get().origin.x))
     }
     fn target(&self, x: f64, y: f64, model: &RulerModel) -> Target {
@@ -813,7 +813,7 @@ impl TimeRuler {
         &mut self,
         id: LocatorId,
         gesture: LocatorGesture,
-        position: gpui_kit::Point<gpui_kit::Pixels>,
+        position: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
         cx: &mut Context<Self>,
     ) {
         self.gesture = None;
@@ -886,7 +886,7 @@ impl Render for TimeRuler {
         let m = self.selected.get(cx);
         if !m.loop_enabled {
             let neutral = theme.surfaces().dimmed.to_hsla();
-            style.fill = gpui_kit::Hsla {
+            style.fill = guiraffe_gpui::Hsla {
                 a: style.fill.a,
                 ..neutral
             };
@@ -958,7 +958,7 @@ impl Render for TimeRuler {
             .w_full()
             .h(px(layers.height))
             .overflow_hidden()
-            .role(gpui_kit::Role::Group)
+            .role(guiraffe_gpui::Role::Group)
             .aria_label(match (layers.loop_range, layers.locators) {
                 (true, LocatorLayer::Hidden) => "Loop range",
                 (false, LocatorLayer::Sections) => "Sections",
@@ -974,7 +974,7 @@ impl Render for TimeRuler {
                 el.child(
                     self.ticks
                         .clone()
-                        .cached(gpui_kit::StyleRefinement::default().absolute().size_full()),
+                        .cached(guiraffe_gpui::StyleRefinement::default().absolute().size_full()),
                 )
             })
             .child(
@@ -986,7 +986,7 @@ impl Render for TimeRuler {
                 .size_full(),
             )
             .gestures(&self.gestures)
-            .on_mouse_move(cx.listener(|v, e: &gpui_kit::MouseMoveEvent, _, cx| {
+            .on_mouse_move(cx.listener(|v, e: &guiraffe_gpui::MouseMoveEvent, _, cx| {
                 let x = v.x(e.position.x);
                 let near = v.locator_at(x, &v.store.state(cx));
                 if v.hover_line != near {
@@ -1003,7 +1003,7 @@ impl Render for TimeRuler {
             }))
             .on_key_down({
                 let view = cx.weak_entity();
-                move |e: &gpui_kit::KeyDownEvent, window, cx| {
+                move |e: &guiraffe_gpui::KeyDownEvent, window, cx| {
                     let Some(v) = view.upgrade() else { return };
                     let this = v.read(cx);
                     let m = this.store.state(cx);
@@ -1091,13 +1091,13 @@ impl Render for TimeRuler {
                             if right <= left {
                                 continue;
                             }
-                            w.paint_quad(gpui_kit::fill(
-                                gpui_kit::Bounds::new(
-                                    gpui_kit::point(
+                            w.paint_quad(guiraffe_gpui::fill(
+                                guiraffe_gpui::Bounds::new(
+                                    guiraffe_gpui::point(
                                         b.origin.x + px(left as f32),
                                         b.origin.y + px(*top),
                                     ),
-                                    gpui_kit::size(px((right - left) as f32), px(*height)),
+                                    guiraffe_gpui::size(px((right - left) as f32), px(*height)),
                                 ),
                                 *color,
                             ));
@@ -1119,7 +1119,7 @@ impl Render for TimeRuler {
                         .w(px(2.))
                         .h(px(height))
                         .bg(style.border)
-                        .cursor(gpui_kit::CursorStyle::ResizeLeftRight),
+                        .cursor(guiraffe_gpui::CursorStyle::ResizeLeftRight),
                 );
             }
         }
@@ -1136,7 +1136,7 @@ impl Render for TimeRuler {
                         .w(px(4.))
                         .h(px(height))
                         .bg(style.border)
-                        .cursor(gpui_kit::CursorStyle::ResizeLeftRight),
+                        .cursor(guiraffe_gpui::CursorStyle::ResizeLeftRight),
                 );
             }
         }
@@ -1183,7 +1183,7 @@ impl Render for TimeRuler {
                     div()
                         .id(("ruler-section", id.0))
                         .debug_selector(move || format!("ruler-section-{}", id.0))
-                        .cursor(gpui_kit::CursorStyle::OpenHand)
+                        .cursor(guiraffe_gpui::CursorStyle::OpenHand)
                         .on_hover(cx.listener(move |v, hovered: &bool, _, cx| {
                             v.hover_section(id, *hovered, cx)
                         }))
@@ -1237,7 +1237,7 @@ impl Render for TimeRuler {
                     div()
                         .id(("ruler-locator", id.0))
                         .debug_selector(move || format!("ruler-locator-{}", id.0))
-                        .cursor(gpui_kit::CursorStyle::OpenHand)
+                        .cursor(guiraffe_gpui::CursorStyle::OpenHand)
                         .when(self.active == Some(id), |el| el.bg(style.fill))
                         .on_hover(cx.listener(move |v, hovered: &bool, _, cx| {
                             v.hover_section(id, *hovered, cx)
@@ -1281,12 +1281,12 @@ impl Render for TimeRuler {
                 div()
                     .id("ruler-loop-toggle")
                     .debug_selector(|| "ruler-loop-toggle".into())
-                    .role(gpui_kit::Role::Button)
+                    .role(guiraffe_gpui::Role::Button)
                     .aria_label("Loop")
                     .aria_toggled(if on {
-                        gpui_kit::Toggled::True
+                        guiraffe_gpui::Toggled::True
                     } else {
-                        gpui_kit::Toggled::False
+                        guiraffe_gpui::Toggled::False
                     })
                     .absolute()
                     .right_0()
@@ -1300,9 +1300,9 @@ impl Render for TimeRuler {
                     .bg(bg)
                     .when(!on, |el| el.hover(move |s| s.bg(hover)))
                     .text_color(fg)
-                    .cursor(gpui_kit::CursorStyle::PointingHand)
+                    .cursor(guiraffe_gpui::CursorStyle::PointingHand)
                     .child(
-                        gpui_kit::component::Icon::empty()
+                        guiraffe_gpui::component::Icon::empty()
                             .path("icons/repeat.svg")
                             .size(px(14.)),
                     )
@@ -1310,7 +1310,7 @@ impl Render for TimeRuler {
                     .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
                     .on_click({
                         let view = cx.weak_entity();
-                        move |_: &gpui_kit::ClickEvent, w, cx| {
+                        move |_: &guiraffe_gpui::ClickEvent, w, cx| {
                             if let Some(v) = view.upgrade() {
                                 Self::route(&v, RulerAction::ToggleLoop, Source::Pointer, w, cx);
                             }

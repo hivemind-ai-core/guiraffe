@@ -206,7 +206,7 @@ impl Inventory {
                 }
                 Item::Use(item) if matches!(item.vis, Visibility::Public(_)) => {
                     if let UseTree::Path(kit) = &item.tree
-                        && kit.ident == "gpui_kit"
+                        && kit.ident == "guiraffe_gpui"
                         && let UseTree::Path(component) = kit.tree.as_ref()
                         && component.ident == "component"
                     {

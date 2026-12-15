@@ -1,7 +1,7 @@
 //! Editing policy shared by the Gantt and track views: which edges resize, what a press at a
 //! pixel grabs, and the cursor that advertises it. Pure; unit-tested.
 
-use gpui_kit::CursorStyle;
+use guiraffe_gpui::CursorStyle;
 
 use crate::clips::Edge;
 
@@ -81,7 +81,7 @@ pub fn cursor_for(grab: Option<Grab>) -> CursorStyle {
 
 // ------------------------------------------------------------------ keyboard (API conventions §12)
 
-gpui_kit::actions!(
+guiraffe_gpui::actions!(
     guiraffe_timeline,
     [
         MoveEarlier,
@@ -103,8 +103,8 @@ pub const KEY_CONTEXT: &str = "GrTimelineEdit";
 /// (opt-in: inside a focus scope or `set_focusable(Some(true))`):
 /// ←/→ move by one step, Shift+←/→ resize the end, Alt+←/→ resize the start,
 /// ↑/↓ select the previous / next item.
-pub fn init(cx: &mut gpui_kit::App) {
-    use gpui_kit::KeyBinding;
+pub fn init(cx: &mut guiraffe_gpui::App) {
+    use guiraffe_gpui::KeyBinding;
     let c = Some(KEY_CONTEXT);
     cx.bind_keys([
         KeyBinding::new("menu", OpenClipMenu, Some("GrTracks")),

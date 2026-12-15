@@ -7,7 +7,7 @@
 //! the host. A press focuses the bar under the pointer. The focused bar draws a ring and the
 //! view announces "Bar i of n: value".
 use crate::{Axis, BarCurve, PlotSurface, ValueRange};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent,
     MouseButton, ParentElement, Pixels, Render, Role, SharedString, Styled, TestSupportExt, Window,
     canvas, div, prelude::*, px,
@@ -231,7 +231,7 @@ impl BarCurveView {
         }
     }
     /// A local point as (fractional bar, value).
-    fn pointer(&self, p: gpui_kit::Point<Pixels>) -> (f64, f64) {
+    fn pointer(&self, p: guiraffe_gpui::Point<Pixels>) -> (f64, f64) {
         let b = self.body.get();
         let w = f64::from(f32::from(b.size.width)).max(1.);
         let h = f64::from(f32::from(b.size.height)).max(1.);
@@ -296,9 +296,9 @@ impl Render for BarCurveView {
             .overflow_hidden()
             .bg(theme.surfaces().body.to_hsla())
             .cursor(if self.editable {
-                gpui_kit::CursorStyle::Crosshair
+                guiraffe_gpui::CursorStyle::Crosshair
             } else {
-                gpui_kit::CursorStyle::OperationNotAllowed
+                guiraffe_gpui::CursorStyle::OperationNotAllowed
             })
             .gestures(&self.gestures)
             .child(
@@ -348,13 +348,13 @@ impl Render for BarCurveView {
                             for (i, (low, high)) in extrema.enumerate() {
                                 let top = range.y(high).min(base);
                                 let bottom = range.y(low).max(base);
-                                window.paint_quad(gpui_kit::fill(
+                                window.paint_quad(guiraffe_gpui::fill(
                                     Bounds::new(
-                                        gpui_kit::point(
+                                        guiraffe_gpui::point(
                                             b.origin.x + px(i as f32 * w + inset),
                                             b.origin.y + px(top as f32),
                                         ),
-                                        gpui_kit::size(
+                                        guiraffe_gpui::size(
                                             px((w - 2. * inset).max(0.)),
                                             px((bottom - top).max(1.) as f32),
                                         ),
@@ -371,13 +371,13 @@ impl Render for BarCurveView {
                         // The focused bar's ring (keyboard focus only).
                         if let Some(i) = focused.filter(|i| *i < values.len()) {
                             let bw = width / values.len().max(1) as f32;
-                            window.paint_quad(gpui_kit::outline(
+                            window.paint_quad(guiraffe_gpui::outline(
                                 Bounds::new(
-                                    gpui_kit::point(b.origin.x + px(i as f32 * bw), b.origin.y),
-                                    gpui_kit::size(px(bw.max(1.)), b.size.height),
+                                    guiraffe_gpui::point(b.origin.x + px(i as f32 * bw), b.origin.y),
+                                    guiraffe_gpui::size(px(bw.max(1.)), b.size.height),
                                 ),
                                 ring.to_hsla(),
-                                gpui_kit::BorderStyle::Solid,
+                                guiraffe_gpui::BorderStyle::Solid,
                             ));
                         }
                     },

@@ -3,7 +3,7 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, px,
 };
@@ -65,7 +65,7 @@ fn count_repaint(vcx: &mut VisualTestContext) -> guiraffe_test::alloc::Counts {
     counts
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn settled_motion_repaint_stays_within_budget_and_does_not_grow(cx: &mut TestAppContext) {
     cx.update(init);
     let (_page, vcx) = cx.add_window_view(|_, cx| {

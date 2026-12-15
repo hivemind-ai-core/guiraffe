@@ -32,7 +32,7 @@
 
 use std::{collections::BTreeSet, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
     MouseButton, ParentElement, PathBuilder, Pixels, Render, Role, Styled, TestSupportExt,
     WeakEntity, Window, canvas, div, point, prelude::*, px,
@@ -603,7 +603,7 @@ impl DopeCurves {
         }
     }
 
-    fn local(&self, p: gpui_kit::Point<Pixels>) -> (f64, f64) {
+    fn local(&self, p: guiraffe_gpui::Point<Pixels>) -> (f64, f64) {
         let b = self.body.get();
         (
             f64::from(f32::from(p.x - b.origin.x)),
@@ -774,7 +774,7 @@ impl DopeCurves {
     fn step(view: &WeakEntity<Self>, step: GestureStep<()>, window: &mut Window, cx: &mut App) {
         let Some(this) = view.upgrade() else { return };
         let xy =
-            |p: gpui_kit::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
+            |p: guiraffe_gpui::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
         let action = this.update(cx, |this, cx| match step {
             GestureStep::Press(p) => {
                 let (x, y) = xy(p.position);
@@ -930,7 +930,7 @@ impl DopeCurves {
     /// range, Ctrl+A selects every shown key, Escape cancels a gesture.
     fn key_down(
         &mut self,
-        e: &gpui_kit::KeyDownEvent,
+        e: &guiraffe_gpui::KeyDownEvent,
         cx: &mut Context<Self>,
     ) -> Option<DopeAction> {
         let m = &e.keystroke.modifiers;
@@ -1012,7 +1012,7 @@ struct Scene {
     /// Channel curves as plot polylines, in pixels (painted under the keys).
     curves: Vec<Primitive>,
     /// `(x, y, selected, marked for erasing, colour)`.
-    keys: Vec<(f64, f64, bool, bool, gpui_kit::Hsla)>,
+    keys: Vec<(f64, f64, bool, bool, guiraffe_gpui::Hsla)>,
     overlay: Vec<Primitive>,
     /// The draw or erase stroke being made, as a plot polyline in pixels (painted on top).
     stroke: Vec<Primitive>,
@@ -1261,8 +1261,8 @@ impl Render for DopeCurves {
             "TimelineDopeCurves GrKeepsTab"
         };
         let cursor = match self.tool {
-            CurveTool::Select => gpui_kit::CursorStyle::Arrow,
-            CurveTool::Draw | CurveTool::Erase => gpui_kit::CursorStyle::Crosshair,
+            CurveTool::Select => guiraffe_gpui::CursorStyle::Arrow,
+            CurveTool::Draw | CurveTool::Erase => guiraffe_gpui::CursorStyle::Crosshair,
         };
         let paint_theme = theme.clone();
         let graph = div()
@@ -1273,7 +1273,7 @@ impl Render for DopeCurves {
             .flex_1()
             .overflow_hidden()
             .cursor(cursor)
-            .on_scroll(cx.listener(|this, e: &gpui_kit::ScrollEvent, _, cx| {
+            .on_scroll(cx.listener(|this, e: &guiraffe_gpui::ScrollEvent, _, cx| {
                 let d = e.delta.pixel_delta(px(16.));
                 let (x, y) = this.local(e.position);
                 let (dx, dy) = (f64::from(f32::from(d.x)), f64::from(f32::from(d.y)));
@@ -1336,7 +1336,7 @@ impl Render for DopeCurves {
             .when(tab, |el| {
                 let view = view.clone();
                 el.key_context(key_context).on_key_down(
-                    move |e: &gpui_kit::KeyDownEvent, window: &mut Window, cx: &mut App| {
+                    move |e: &guiraffe_gpui::KeyDownEvent, window: &mut Window, cx: &mut App| {
                         let Some(this) = view.upgrade() else { return };
                         if let Some(action) = this.update(cx, |this, cx| this.key_down(e, cx)) {
                             route(&view, action, Source::Keyboard, window, cx);
@@ -1374,7 +1374,7 @@ impl guiraffe_components::hit::HitTest for DopeCurves {
     type Target = DopeCurvesHit;
 
     /// `local` is relative to the graph body. Handles win over keys, as a press grabs them.
-    fn hit(&self, local: gpui_kit::Point<Pixels>, cx: &App) -> Option<DopeCurvesHit> {
+    fn hit(&self, local: guiraffe_gpui::Point<Pixels>, cx: &App) -> Option<DopeCurvesHit> {
         let (x, y) = (f64::from(f32::from(local.x)), f64::from(f32::from(local.y)));
         let size = self.body.get().size;
         if x < 0. || y < 0. || x > f64::from(f32::from(size.width)).max(self.surface.axis.width) {
@@ -1391,10 +1391,10 @@ impl guiraffe_components::hit::HitTest for DopeCurves {
     }
 
     /// The keys whose markers lie in body-local `rect`, as [`DopeCurvesHit::Key`].
-    fn hits_in(&self, rect: gpui_kit::Bounds<Pixels>, cx: &App, out: &mut Vec<DopeCurvesHit>) {
+    fn hits_in(&self, rect: guiraffe_gpui::Bounds<Pixels>, cx: &App, out: &mut Vec<DopeCurvesHit>) {
         let doc = self.doc(cx);
         let graph = self.graph();
-        let px = |p: gpui_kit::Pixels| f64::from(f32::from(p));
+        let px = |p: guiraffe_gpui::Pixels| f64::from(f32::from(p));
         let a = (px(rect.origin.x), px(rect.origin.y));
         let b = (px(rect.bottom_right().x), px(rect.bottom_right().y));
         let shown = self.shown_channels(doc);

@@ -4,7 +4,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use gpui_kit::SharedString;
+use guiraffe_gpui::SharedString;
 use guiraffe_core::{ColorName, Size};
 
 use crate::{

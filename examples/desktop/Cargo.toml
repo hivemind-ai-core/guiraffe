@@ -10,7 +10,7 @@ publish = false
 workspace = true
 
 [dependencies]
-gpui-kit.workspace = true
+guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-commands.workspace = true
 guiraffe-overlays = { workspace = true, features = ["desktop"] }

@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-gpui-kit.workspace = true
+guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-components.workspace = true
 guiraffe-motion.workspace = true
@@ -20,7 +20,7 @@ schemars = "1"
 
 [dev-dependencies]
 proptest = "1"
-gpui-kit = { workspace = true, features = ["test-support", "syntect"] }
+guiraffe-gpui = { workspace = true, features = ["test-support", "syntect"] }
 guiraffe-test = { workspace = true, features = ["snapshot", "render"] }
 
 [[bench]]

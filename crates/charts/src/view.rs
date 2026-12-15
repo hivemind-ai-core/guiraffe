@@ -2,7 +2,7 @@ use crate::{
     ChartSpec, DatumId, Domain, PreparedChart, Scene, SeriesId, paint,
     scene::{Hit, Position, Rect},
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, DispatchPhase, Entity, EventEmitter,
     HitboxBehavior, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseExitEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, Role, ScrollEvent,
@@ -197,7 +197,7 @@ impl PlotState {
 ///
 /// gpui-fast retains the chart-local overlay, so hover repaints on its own.
 pub fn init(cx: &mut App) {
-    if !cx.has_global::<gpui_kit::component::Theme>() {
+    if !cx.has_global::<guiraffe_gpui::component::Theme>() {
         guiraffe_core::init(cx);
     }
     document::register(cx);

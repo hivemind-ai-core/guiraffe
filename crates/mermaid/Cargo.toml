@@ -10,11 +10,11 @@ workspace = true
 
 [dependencies]
 futures-channel = "0.3"
-gpui-kit.workspace = true
+guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
-mermaid-rs-renderer = { version = "=0.3.1", default-features = false }
+mermaid-rs-renderer = { package = "guiraffe-mermaid-renderer", path = "../mermaid-renderer", version = "0.1.0", default-features = false }
 
 [dev-dependencies]
-gpui-kit = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { workspace = true, features = ["test-support"] }
 guiraffe-test = { workspace = true, features = ["snapshot"] }
 guiraffe-markdown = { workspace = true, features = ["mermaid"] }

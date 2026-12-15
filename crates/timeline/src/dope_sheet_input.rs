@@ -1,7 +1,7 @@
 //! The dope sheet's configurable input: which modifier starts which pointer gesture, and
 //! which key runs which command. Pure data, so hosts can rebind or switch off single keys.
 
-use gpui_kit::{Modifiers, SharedString};
+use guiraffe_gpui::{Modifiers, SharedString};
 use guiraffe_geometry::{Modifier, select::SelectModifiers};
 
 /// Which modifier changes the selection and which starts which pointer gesture on a key

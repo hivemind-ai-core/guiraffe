@@ -1,11 +1,11 @@
 use crate::common;
-use gpui_kit::component::{
+use guiraffe_gpui::component::{
     Disableable,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState, DateRangePreset, DateTime},
     time_field::{HourCycle, TimePrecision},
 };
-use gpui_kit::test::{TestAppContextExt, TestWindowExt};
-use gpui_kit::{
+use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};
+use guiraffe_gpui::{
     AppContext, Context, ElementId, Entity, TestAppContext, Window, div, prelude::*, px, size,
 };
 use std::time::Duration;
@@ -26,9 +26,9 @@ impl Render for Schedule {
         )
     }
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn date_picker_opens_selects_preset_clears_and_cancels(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let mut id: Option<ElementId> = None;
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| {
@@ -83,9 +83,9 @@ async fn date_picker_opens_selects_preset_clears_and_cancels(cx: &mut TestAppCon
     })
     .unwrap();
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn disabled_date_picker_does_not_open(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let mut id: Option<ElementId> = None;
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| {
@@ -109,7 +109,7 @@ fn disabled_date_picker_does_not_open(cx: &mut TestAppContext) {
 struct TimedSchedule {
     date: Entity<DatePickerState>,
     changes: Vec<DateTime>,
-    _subscription: gpui_kit::Subscription,
+    _subscription: guiraffe_gpui::Subscription,
 }
 impl TimedSchedule {
     fn new(date: Entity<DatePickerState>, cx: &mut Context<Self>) -> Self {
@@ -136,9 +136,9 @@ fn at(value: &str) -> chrono::NaiveDateTime {
     chrono::NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S").unwrap()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn date_time_picker_reports_each_edit_and_stays_open(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let mut id: Option<ElementId> = None;
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(600.))), |window, cx| {
         cx.new(|cx| {
@@ -200,9 +200,9 @@ fn date_time_picker_reports_each_edit_and_stays_open(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn twelve_hour_picker_types_the_period(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let mut id: Option<ElementId> = None;
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(600.))), |window, cx| {
         cx.new(|cx| {
@@ -243,9 +243,9 @@ fn twelve_hour_picker_types_the_period(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn range_picker_edits_dates_only(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let mut id: Option<ElementId> = None;
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(600.))), |window, cx| {
         cx.new(|cx| {

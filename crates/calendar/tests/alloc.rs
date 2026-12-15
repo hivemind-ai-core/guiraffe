@@ -9,7 +9,7 @@ use std::{
 };
 
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc, Weekday};
-use gpui_kit::{AppContext, Context, Entity, IntoElement, Render, TestAppContext, Window};
+use guiraffe_gpui::{AppContext, Context, Entity, IntoElement, Render, TestAppContext, Window};
 use guiraffe_calendar::{
     BusinessHours, Calendar, CalendarItem, CalendarLocale, CalendarModel, CalendarSource,
     CalendarState, CalendarViewKind, CalendarZone, EventId, SourceId, TimeFormat, hour_label,
@@ -133,7 +133,7 @@ impl Render for Host {
 
 /// A warm repaint of an unchanged calendar costs the same every frame (no
 /// growth, no deferred paint-sync work) and stays within its recorded budget.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn warm_repaints_are_stable_and_bounded(cx: &mut TestAppContext) {
     cx.update(guiraffe_calendar::init);
     let (host, vcx) = cx.add_window_view(|_, cx| {
@@ -209,8 +209,8 @@ struct Sibling;
 
 impl Render for Sibling {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        use gpui_kit::ParentElement as _;
-        gpui_kit::div().child("sibling")
+        use guiraffe_gpui::ParentElement as _;
+        guiraffe_gpui::div().child("sibling")
     }
 }
 
@@ -221,21 +221,21 @@ struct Shell {
 
 impl Render for Shell {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        use gpui_kit::{ParentElement as _, Styled as _};
-        gpui_kit::div()
+        use guiraffe_gpui::{ParentElement as _, Styled as _};
+        guiraffe_gpui::div()
             .size_full()
             .child(
-                gpui_kit::AnyView::from(self.calendar.clone()).cached(
-                    gpui_kit::StyleRefinement::default()
+                guiraffe_gpui::AnyView::from(self.calendar.clone()).cached(
+                    guiraffe_gpui::StyleRefinement::default()
                         .w_full()
-                        .h(gpui_kit::px(600.)),
+                        .h(guiraffe_gpui::px(600.)),
                 ),
             )
             .child(
-                gpui_kit::AnyView::from(self.sibling.clone()).cached(
-                    gpui_kit::StyleRefinement::default()
+                guiraffe_gpui::AnyView::from(self.sibling.clone()).cached(
+                    guiraffe_gpui::StyleRefinement::default()
                         .w_full()
-                        .h(gpui_kit::px(20.)),
+                        .h(guiraffe_gpui::px(20.)),
                 ),
             )
     }
@@ -243,7 +243,7 @@ impl Render for Shell {
 
 /// An unchanged calendar does no render work on unrelated repaints, and once
 /// its paint-time scroll/timer sync has settled, idle frames stay idle.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cached_calendar_is_not_rebuilt_by_unrelated_repaints(cx: &mut TestAppContext) {
     cx.update(guiraffe_calendar::init);
     let renders = std::rc::Rc::new(Cell::new(0));
@@ -288,21 +288,21 @@ fn cached_calendar_is_not_rebuilt_by_unrelated_repaints(cx: &mut TestAppContext)
     );
 }
 
-struct ReplayHost(gpui_kit::AnyView);
+struct ReplayHost(guiraffe_gpui::AnyView);
 
 impl Render for ReplayHost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        use gpui_kit::Styled as _;
+        use guiraffe_gpui::Styled as _;
         self.0
             .clone()
-            .cached(gpui_kit::StyleRefinement::default().size_full())
+            .cached(guiraffe_gpui::StyleRefinement::default().size_full())
     }
 }
 
 /// An unchanged repaint allocates nothing. Same definition as the bench
 /// mounted replay gate: viewport-sized cached view, nothing invalidated, eight
 /// consecutive draws after warm-up.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn unchanged_repaints_allocate_nothing(cx: &mut TestAppContext) {
     cx.update(guiraffe_calendar::init);
     for view in [
@@ -313,7 +313,7 @@ fn unchanged_repaints_allocate_nothing(cx: &mut TestAppContext) {
     ] {
         let mut mounted = None;
         let window = cx.update(|cx| {
-            let opened = gpui_kit::open_window(Default::default(), cx, |_, cx| {
+            let opened = guiraffe_gpui::open_window(Default::default(), cx, |_, cx| {
                 let state = cx.new(|cx| CalendarState::new(model(), date(), CalendarZone::Utc, cx));
                 mounted = Some(state.clone());
                 state.update(cx, |state, cx| {
@@ -330,7 +330,7 @@ fn unchanged_repaints_allocate_nothing(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let mut draw = || {
             let counted = window.update(cx, |_, window, cx| {
-                gpui_kit::base::test_support::begin_frame(window);
+                guiraffe_gpui::base::test_support::begin_frame(window);
                 let before = allocations();
                 window.draw(cx).clear(cx);
                 allocations() - before

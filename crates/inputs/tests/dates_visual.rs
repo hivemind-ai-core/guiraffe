@@ -1,7 +1,7 @@
 //! Date & time picker goldens in light and dark: closed states, and open popovers (range
 //! with presets, date-time with its time field).
 use chrono::{NaiveDate, NaiveTime};
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
@@ -41,7 +41,7 @@ fn snap(
     w: f32,
     h: f32,
     width: f32,
-    build: fn(&mut Window, &mut gpui_kit::App) -> Vec<AnyView>,
+    build: fn(&mut Window, &mut guiraffe_gpui::App) -> Vec<AnyView>,
 ) {
     let cfg = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
         .update_from_env();

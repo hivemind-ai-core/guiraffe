@@ -1,6 +1,6 @@
 //! Parse on a worker. Resolve styles only for the source range being shaped.
 use crate::CodeDocument;
-use gpui_kit::{
+use guiraffe_gpui::{
     HighlightStyle,
     component::highlighter::{HighlightTheme, SyntaxHighlighter},
 };

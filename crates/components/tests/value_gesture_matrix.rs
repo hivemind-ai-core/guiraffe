@@ -4,8 +4,8 @@
 //! 0.5 per pixel of a plain drag (0.05 fine), so each case reads the same on every look.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{
+use guiraffe_gpui::test::TestWindowExt as _;
+use guiraffe_gpui::{
     AnyView, Context, Entity, Focusable, IntoElement, Modifiers, MouseButton, MouseDownEvent,
     ParentElement, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled, TestAppContext,
     VisualTestContext, Window, div, point, px,
@@ -327,7 +327,7 @@ fn close(a: f64, b: f64) -> bool {
 
 // --- Fine ------------------------------------------------------------------------------
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn fine_drag_is_shift_or_alt_and_a_tenth_as_far(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, false);
@@ -340,7 +340,7 @@ fn fine_drag_is_shift_or_alt_and_a_tenth_as_far(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn changing_modifiers_mid_drag_changes_speed_without_a_jump(cx: &mut TestAppContext) {
     for kind in ALL {
         for fine in [SHIFT, ALT] {
@@ -368,7 +368,7 @@ fn changing_modifiers_mid_drag_changes_speed_without_a_jump(cx: &mut TestAppCont
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shift_wheel_steps_fine(cx: &mut TestAppContext) {
     // A pad takes no wheel.
     for kind in [Kind::Knob, Kind::Slider, Kind::Fader, Kind::Field] {
@@ -383,7 +383,7 @@ fn shift_wheel_steps_fine(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shift_arrows_step_fine(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, false);
@@ -398,7 +398,7 @@ fn shift_arrows_step_fine(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_plain_click_anywhere_is_a_no_op(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, false);
@@ -440,7 +440,7 @@ fn a_plain_click_anywhere_is_a_no_op(cx: &mut TestAppContext) {
 
 // --- Reset -----------------------------------------------------------------------------
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn control_click_resets_to_the_configured_default_once(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, false);
@@ -465,7 +465,7 @@ fn control_click_resets_to_the_configured_default_once(cx: &mut TestAppContext) 
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn alt_click_resets_at_release_and_alt_drag_stays_fine(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, false);
@@ -489,7 +489,7 @@ fn alt_click_resets_at_release_and_alt_drag_stays_fine(cx: &mut TestAppContext) 
 
 // --- Typed entry -------------------------------------------------------------------------
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn double_click_types_and_never_resets(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, false);
@@ -525,7 +525,7 @@ fn double_click_types_and_never_resets(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn enter_opens_entry_and_escape_cancels(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, false);
@@ -553,7 +553,7 @@ fn enter_opens_entry_and_escape_cancels(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn typed_entry_parses_through_the_mapping(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, false);
@@ -572,7 +572,7 @@ fn typed_entry_parses_through_the_mapping(cx: &mut TestAppContext) {
 
 // --- The right-click menu ----------------------------------------------------------------
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_right_click_menu_resets_and_types(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, false);
@@ -594,7 +594,7 @@ fn the_right_click_menu_resets_and_types(cx: &mut TestAppContext) {
 
 // --- Disabled ----------------------------------------------------------------------------
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_disabled_control_ignores_every_gesture(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount(cx, kind, true);
@@ -618,7 +618,7 @@ fn a_disabled_control_ignores_every_gesture(cx: &mut TestAppContext) {
 
 // --- Opt-in ------------------------------------------------------------------------------
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn classic_controls_keep_their_gestures(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut m = mount_with(cx, kind, false, GesturePreset::Classic);
@@ -651,7 +651,7 @@ fn classic_controls_keep_their_gestures(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn modulation_arcs_keep_their_gestures_first(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
@@ -665,7 +665,7 @@ fn modulation_arcs_keep_their_gestures_first(cx: &mut TestAppContext) {
             .value(50.0)
             .reset_value(30.0)
             .gesture_preset(GesturePreset::Unified)
-            .modulation_arcs(vec![ModArc::new(0.2, 0.8, gpui_kit::Hsla::default())])
+            .modulation_arcs(vec![ModArc::new(0.2, 0.8, guiraffe_gpui::Hsla::default())])
             .build(window, cx);
         built = Some(s.clone());
         Host(s.into())
@@ -715,7 +715,7 @@ fn observed(
     cx: &mut TestAppContext,
     kind: Kind,
     preset: GesturePreset,
-) -> Option<(Option<gpui_kit::Role>, Option<String>)> {
+) -> Option<(Option<guiraffe_gpui::Role>, Option<String>)> {
     cx.update(guiraffe_components::init);
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let view: AnyView = match kind {
@@ -760,9 +760,9 @@ fn observed(
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn unified_controls_keep_their_id_role_and_label_under_the_menu(cx: &mut TestAppContext) {
-    use gpui_kit::Role;
+    use guiraffe_gpui::Role;
     for kind in ALL {
         let (role, label) = match kind {
             Kind::Pad => (Role::Slider, "Mix: X 50, Y 50"),

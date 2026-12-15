@@ -5,7 +5,7 @@
 //! "then" join for sequences. Both share the same theme metrics, so a group next to a single
 //! `Kbd` lines up.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window,
     div, prelude::*, px,
 };

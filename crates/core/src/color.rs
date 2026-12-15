@@ -91,8 +91,8 @@ impl Rgb {
         }
     }
 
-    pub fn to_hsla(self) -> gpui_kit::Hsla {
-        let mut rgba = gpui_kit::rgb(self.to_u32());
+    pub fn to_hsla(self) -> guiraffe_gpui::Hsla {
+        let mut rgba = guiraffe_gpui::rgb(self.to_u32());
         rgba.a = f32::from(self.a) / 255.0;
         rgba.into()
     }

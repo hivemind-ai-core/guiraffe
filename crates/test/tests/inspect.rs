@@ -5,8 +5,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     Context, FocusHandle, IntoElement, Render, Role, TestAppContext, TestSupportExt,
     VisualTestContext, Window, div,
 };
@@ -63,7 +63,7 @@ fn mount(cx: &mut TestAppContext) -> (Rc<Cell<usize>>, &mut VisualTestContext) {
     (clicks, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_node_id_maps_to_the_bounds_and_the_accessibility_facts(cx: &mut TestAppContext) {
     let (_clicks, vcx) = mount(cx);
     let index = vcx.update(|window, _| NodeIndex::collect(window));
@@ -86,14 +86,14 @@ fn a_node_id_maps_to_the_bounds_and_the_accessibility_facts(cx: &mut TestAppCont
     assert!(ids.contains(&NodeId::new("caption")), "{ids:?}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_missing_node_is_not_invented(cx: &mut TestAppContext) {
     let (_clicks, vcx) = mount(cx);
     let index = vcx.update(|window, _| NodeIndex::collect(window));
     assert!(index.node(&NodeId::new("nope")).is_none());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_layout_of_a_node_answers_where_it_is(cx: &mut TestAppContext) {
     let (_clicks, vcx) = mount(cx);
     let mut inspector = Inspector::new(vcx);
@@ -108,7 +108,7 @@ fn the_layout_of_a_node_answers_where_it_is(cx: &mut TestAppContext) {
     assert!(all.nodes.len() >= 3, "every node is reported");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_accessibility_report_answers_the_tab_order(cx: &mut TestAppContext) {
     let (_clicks, vcx) = mount(cx);
     let mut inspector = Inspector::new(vcx);
@@ -127,7 +127,7 @@ fn the_accessibility_report_answers_the_tab_order(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_events_of_the_app_are_reported(cx: &mut TestAppContext) {
     let (_clicks, vcx) = mount(cx);
     let mut inspector = Inspector::new(vcx);
@@ -139,7 +139,7 @@ fn the_events_of_the_app_are_reported(cx: &mut TestAppContext) {
     assert_eq!(events[0].payload.as_deref(), Some("\"Save\""));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_style_report_answers_the_resolved_tokens(cx: &mut TestAppContext) {
     let (_clicks, vcx) = mount(cx);
     let mut inspector = Inspector::new(vcx);
@@ -156,7 +156,7 @@ fn the_style_report_answers_the_resolved_tokens(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_screenshot_is_offered_when_the_platform_can_render(cx: &mut TestAppContext) {
     let (_clicks, vcx) = mount(cx);
     let mut inspector = Inspector::new(vcx);

@@ -2,7 +2,7 @@
 
 use crate::gpui::IntoElement;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ParentElement as _, RenderOnce, StyleRefinement, Styled as _, Window, div, px,
 };
 
@@ -73,7 +73,7 @@ impl Container {
     }
 
     /// Adds a child.
-    pub fn child(mut self, child: impl gpui_kit::IntoElement) -> Self {
+    pub fn child(mut self, child: impl guiraffe_gpui::IntoElement) -> Self {
         self.children.push(child.into_any_element());
         self
     }
@@ -81,7 +81,7 @@ impl Container {
     /// Adds several children.
     pub fn children(
         mut self,
-        children: impl IntoIterator<Item = impl gpui_kit::IntoElement>,
+        children: impl IntoIterator<Item = impl guiraffe_gpui::IntoElement>,
     ) -> Self {
         self.children
             .extend(children.into_iter().map(|child| child.into_any_element()));
@@ -89,14 +89,14 @@ impl Container {
     }
 }
 
-impl gpui_kit::Styled for Container {
+impl guiraffe_gpui::Styled for Container {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
 impl RenderOnce for Container {
-    fn render(self, _: &mut Window, _: &mut App) -> impl gpui_kit::IntoElement {
+    fn render(self, _: &mut Window, _: &mut App) -> impl guiraffe_gpui::IntoElement {
         let mut element = div().mx_auto().w_full();
         element = match self.size.filter(|_| !self.fluid) {
             Some(size) => element.max_w(px(size.container_width())),
@@ -105,7 +105,7 @@ impl RenderOnce for Container {
         if self.padding > 0. {
             element = element.p(px(self.padding));
         }
-        element = gpui_kit::base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::base::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }

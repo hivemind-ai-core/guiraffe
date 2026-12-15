@@ -2,7 +2,7 @@
 
 use crate::gpui::IntoElement;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ElementId, ParentElement as _, RenderOnce, StyleRefinement, Styled as _,
     Window, div, px,
 };
@@ -93,7 +93,7 @@ impl Stack {
     }
 
     /// Adds a child.
-    pub fn child(mut self, child: impl gpui_kit::IntoElement) -> Self {
+    pub fn child(mut self, child: impl guiraffe_gpui::IntoElement) -> Self {
         self.children.push(child.into_any_element());
         self
     }
@@ -101,7 +101,7 @@ impl Stack {
     /// Adds several children.
     pub fn children(
         mut self,
-        children: impl IntoIterator<Item = impl gpui_kit::IntoElement>,
+        children: impl IntoIterator<Item = impl guiraffe_gpui::IntoElement>,
     ) -> Self {
         self.children
             .extend(children.into_iter().map(|child| child.into_any_element()));
@@ -109,21 +109,21 @@ impl Stack {
     }
 }
 
-impl gpui_kit::Styled for Stack {
+impl guiraffe_gpui::Styled for Stack {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
 impl RenderOnce for Stack {
-    fn render(self, _: &mut Window, _: &mut App) -> impl gpui_kit::IntoElement {
+    fn render(self, _: &mut Window, _: &mut App) -> impl guiraffe_gpui::IntoElement {
         let mut element = div().flex().flex_col().gap(px(self.gap));
         element = align_items(element, self.align);
         element = justify_content(element, self.justify);
         if self.grow {
             element = element.flex_grow_1();
         }
-        element = gpui_kit::base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::base::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }

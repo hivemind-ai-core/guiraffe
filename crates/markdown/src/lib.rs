@@ -12,7 +12,7 @@
 //!   feature, diagrams drawn where their fences are.
 //!
 //! ```no_run
-//! use gpui_kit::*;
+//! use guiraffe_gpui::*;
 //! use guiraffe_markdown::{MarkdownState, MarkdownView};
 //!
 //! fn reply(cx: &mut App) -> impl IntoElement {
@@ -54,7 +54,7 @@ use guiraffe_core::widget_spec;
 mod widget_specs;
 
 /// Register MarkdownView for document authoring.
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_core::init(cx);
     }

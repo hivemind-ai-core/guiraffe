@@ -1,6 +1,6 @@
 //! Issue 156: a dropdown and a context menu with the item under the pointer highlighted, in
 //! both themes. The highlight is the theme's menu highlight, which clears 3:1 against the menu.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, ElementId, Entity, IntoElement, ParentElement, Render, Styled, Window,
     component::menu::{PopupMenu, PopupMenuItem},
     div, px, size,
@@ -23,7 +23,7 @@ impl Render for Host {
 }
 
 /// A dropdown: checkable options under a section label.
-fn dropdown(window: &mut Window, cx: &mut gpui_kit::App) -> Entity<PopupMenu> {
+fn dropdown(window: &mut Window, cx: &mut guiraffe_gpui::App) -> Entity<PopupMenu> {
     PopupMenu::build(window, cx, |menu, _, _| {
         menu.min_w(px(200.))
             .label("Sort by")
@@ -34,7 +34,7 @@ fn dropdown(window: &mut Window, cx: &mut gpui_kit::App) -> Entity<PopupMenu> {
 }
 
 /// A context menu: Copy, Select all, then surface extras.
-fn context(window: &mut Window, cx: &mut gpui_kit::App) -> Entity<PopupMenu> {
+fn context(window: &mut Window, cx: &mut guiraffe_gpui::App) -> Entity<PopupMenu> {
     PopupMenu::build(window, cx, |menu, _, _| {
         menu.min_w(px(200.))
             .item(PopupMenuItem::new("Copy"))
@@ -47,7 +47,7 @@ fn context(window: &mut Window, cx: &mut gpui_kit::App) -> Entity<PopupMenu> {
 fn shoot(
     name: &str,
     scheme: Scheme,
-    build: fn(&mut Window, &mut gpui_kit::App) -> Entity<PopupMenu>,
+    build: fn(&mut Window, &mut guiraffe_gpui::App) -> Entity<PopupMenu>,
     hovered: u64,
 ) {
     let cfg = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))

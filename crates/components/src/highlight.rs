@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, HighlightStyle, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement,
     StyledText, Window, div, prelude::*, px,
 };

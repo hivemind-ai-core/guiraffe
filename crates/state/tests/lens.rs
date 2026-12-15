@@ -8,7 +8,7 @@ use std::{
     sync::Arc,
 };
 
-use gpui_kit::{Context, IntoElement, Render, TestAppContext, Window, div};
+use guiraffe_gpui::{Context, IntoElement, Render, TestAppContext, Window, div};
 use guiraffe_state::{
     Event, EventRecord, Fx, Interceptor, KeyedList, Lens, Selected, Source, Store, UndoEvent, store,
 };
@@ -77,7 +77,7 @@ impl Render for Probe {
 
 const WATCHED: [u64; 4] = [0, 1, 2, 3];
 
-fn fixture(cx: &mut TestAppContext, n: u64) -> (Store<Project>, Counts, gpui_kit::Entity<Probe>) {
+fn fixture(cx: &mut TestAppContext, n: u64) -> (Store<Project>, Counts, guiraffe_gpui::Entity<Probe>) {
     let store = cx.update(|cx| {
         Store::new(
             Project {
@@ -125,7 +125,7 @@ fn reset(counts: &Counts) {
     counts.title.set(0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_item_field_write_refreshes_that_item_and_its_prefixes_only(cx: &mut TestAppContext) {
     for n in [1_000, 10_000] {
         let (store, counts, probe) = fixture(cx, n);
@@ -148,7 +148,7 @@ fn an_item_field_write_refreshes_that_item_and_its_prefixes_only(cx: &mut TestAp
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn structural_edits_notify_the_list_and_the_item_only(cx: &mut TestAppContext) {
     for n in [1_000, 10_000] {
         let (store, counts, probe) = fixture(cx, n);
@@ -174,7 +174,7 @@ fn structural_edits_notify_the_list_and_the_item_only(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_unkeyed_write_refreshes_everything(cx: &mut TestAppContext) {
     let (store, counts, _probe) = fixture(cx, 100);
     reset(&counts);
@@ -195,7 +195,7 @@ impl Interceptor<Project> for Log {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn writes_carry_their_source_and_respect_validation_and_undo(cx: &mut TestAppContext) {
     let log = Rc::new(RefCell::new(Vec::new()));
     let store = cx.update(|cx| {

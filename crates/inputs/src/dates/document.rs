@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Weekday};
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ElementId, Entity, IntoElement, ParentElement, RenderOnce, SharedString,
     Subscription, Window, div,
 };

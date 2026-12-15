@@ -1,4 +1,4 @@
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render, Window, div,
 };
 
@@ -21,8 +21,8 @@ impl Render for KeyedRows {
 /// rendered and next frames hold for [element states, accesses, tab history,
 /// tab index, tab order].
 fn draw_rows(
-    rows: &gpui_kit::Entity<KeyedRows>,
-    window: &mut gpui_kit::VisualTestContext,
+    rows: &guiraffe_gpui::Entity<KeyedRows>,
+    window: &mut guiraffe_gpui::VisualTestContext,
     count: usize,
     frames: usize,
 ) -> [[usize; 5]; 2] {
@@ -46,7 +46,7 @@ fn draw_rows(
 /// After a large frame, the per-frame buffers keep their capacity while
 /// frames stay large or alternate, and give it back once frames have stayed
 /// small for a while (see gpui-fast's `fast::high_water`).
-fn peak_storage_is_given_back(cx: &mut gpui_kit::TestAppContext, peaks: &[usize]) {
+fn peak_storage_is_given_back(cx: &mut guiraffe_gpui::TestAppContext, peaks: &[usize]) {
     let (rows, window) = cx.add_window_view(|_, _| KeyedRows { focus: Vec::new() });
     let initial = draw_rows(&rows, window, 100, 2);
     println!(
@@ -71,13 +71,13 @@ fn peak_storage_is_given_back(cx: &mut gpui_kit::TestAppContext, peaks: &[usize]
     }
 }
 
-#[gpui_kit::test]
-fn frame_storage_shrinks_back_after_10k_rows(cx: &mut gpui_kit::TestAppContext) {
+#[guiraffe_gpui::test]
+fn frame_storage_shrinks_back_after_10k_rows(cx: &mut guiraffe_gpui::TestAppContext) {
     peak_storage_is_given_back(cx, &[10_000]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 #[ignore = "100k keyed rows, run with --ignored --nocapture"]
-fn frame_storage_shrinks_back_after_100k_rows(cx: &mut gpui_kit::TestAppContext) {
+fn frame_storage_shrinks_back_after_100k_rows(cx: &mut guiraffe_gpui::TestAppContext) {
     peak_storage_is_given_back(cx, &[10_000, 100_000]);
 }

@@ -1,6 +1,6 @@
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
     ParentElement, Render, Role, Styled, TestAppContext, Window, div, px, test::TestWindowExt,
 };
@@ -13,7 +13,7 @@ struct Host {
     timeline: Entity<EventTimelineState>,
     previous: FocusHandle,
     activated: Rc<Cell<Option<u64>>>,
-    _subscription: gpui_kit::Subscription,
+    _subscription: guiraffe_gpui::Subscription,
 }
 
 impl Render for Host {
@@ -55,7 +55,7 @@ fn model(count: u64) -> EventModel {
     EventModel::new(tracks, events, vec![]).unwrap_or_else(|error| panic!("{error}"))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn navigation_reveals_offscreen_events_and_pointer_preserves_focus(cx: &mut TestAppContext) {
     cx.update(|cx| {
         guiraffe_core::init(cx);
@@ -145,9 +145,9 @@ fn navigation_reveals_offscreen_events_and_pointer_preserves_focus(cx: &mut Test
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cached_timeline_is_retained_when_a_sibling_changes(cx: &mut TestAppContext) {
-    use gpui_kit::StyleRefinement;
+    use guiraffe_gpui::StyleRefinement;
 
     struct Sibling(u32, guiraffe_test::render::RenderCounter);
 
@@ -211,12 +211,12 @@ fn cached_timeline_is_retained_when_a_sibling_changes(cx: &mut TestAppContext) {
 }
 
 #[cfg(target_os = "linux")]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 #[ignore = "release-mode 100k-event soak; run explicitly"]
 fn soak_100k(cx: &mut TestAppContext) {
     use std::time::{Duration, Instant};
 
-    use gpui_kit::{KeyUpEvent, Keystroke, PlatformInput, ScrollDelta, ScrollEvent, point};
+    use guiraffe_gpui::{KeyUpEvent, Keystroke, PlatformInput, ScrollDelta, ScrollEvent, point};
     use guiraffe_timeline::{EventLink, LinkKind};
 
     fn rss_bytes() -> usize {

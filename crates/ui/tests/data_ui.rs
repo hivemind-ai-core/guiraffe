@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Entity, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window,
     div, px,
 };
@@ -152,7 +152,7 @@ struct Shell {
 }
 
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         // A dynamic document embedded inside a static layout.
         div()
             .flex()
@@ -192,7 +192,7 @@ fn status(ui: &Entity<DataUi>, vcx: &mut VisualTestContext) -> String {
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn real_click_flows_through_logic_into_view_data(cx: &mut TestAppContext) {
     let (ui, vcx) = mount(cx, &doc());
     assert_eq!(
@@ -204,12 +204,12 @@ fn real_click_flows_through_logic_into_view_data(cx: &mut TestAppContext) {
         .debug_bounds("refresh")
         .map(|b| b.center())
         .unwrap_or_else(|| panic!("button addressable by its document id"));
-    vcx.simulate_click(center, gpui_kit::Modifiers::default());
+    vcx.simulate_click(center, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
     assert_eq!(status(&ui, vcx), "refreshed 1×");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_patch_re_renders_only_the_nodes_bound_to_that_slot(cx: &mut TestAppContext) {
     let (ui, vcx) = mount(cx, &doc());
     let t = vcx.update(|_, cx| ui.read(cx).template());
@@ -254,7 +254,7 @@ fn a_patch_re_renders_only_the_nodes_bound_to_that_slot(cx: &mut TestAppContext)
     assert_eq!(counts(vcx).2, after.2, "an unchanged value is a no-op");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn stale_events_after_hot_reload_are_dropped(cx: &mut TestAppContext) {
     let (ui, vcx) = mount(cx, &doc());
     // Reload a document whose first event is now "delete": EventId(0) changes meaning.
@@ -284,7 +284,7 @@ fn stale_events_after_hot_reload_are_dropped(cx: &mut TestAppContext) {
     assert_eq!(status(&ui, vcx), "3 unread");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hot_reload_keeps_live_values_and_lets_logic_fill_new_slots(cx: &mut TestAppContext) {
     struct Filler;
     impl Logic for Filler {
@@ -336,7 +336,7 @@ fn hot_reload_keeps_live_values_and_lets_logic_fill_new_slots(cx: &mut TestAppCo
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn crate_owned_widgets_validate_compile_and_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_inputs::init);
     cx.update(guiraffe_layout::init);
@@ -395,7 +395,7 @@ fn ui_macro_accepts_the_layout_builders() {
     let _ = layout.into_element();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn extra_component_properties_validate_and_render(cx: &mut TestAppContext) {
     let doc = Document::new(
         Node::new("card")
@@ -429,9 +429,9 @@ fn extra_component_properties_validate_and_render(cx: &mut TestAppContext) {
     let _ = mount(cx, &doc);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn chip_click_updates_a_bound_selection_and_delivers_an_event(cx: &mut TestAppContext) {
-    use gpui_kit::test::TestWindowExt as _;
+    use guiraffe_gpui::test::TestWindowExt as _;
 
     #[derive(Default)]
     struct ChipLogic(
@@ -513,7 +513,7 @@ fn init_document_widgets(cx: &mut TestAppContext) {
     cx.update(guiraffe_calendar::init);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn installed_widget_metadata_matches_compiler_schemas(cx: &mut TestAppContext) {
     init_document_widgets(cx);
     cx.update(|cx| {
@@ -529,7 +529,7 @@ fn installed_widget_metadata_matches_compiler_schemas(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn every_catalogue_example_validates_compiles_and_renders(cx: &mut TestAppContext) {
     init_document_widgets(cx);
     let registry = cx.update(|cx| Arc::new(Registry::for_app(cx)));
@@ -552,7 +552,7 @@ fn every_catalogue_example_validates_compiles_and_renders(cx: &mut TestAppContex
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn overlay_document_validates_compiles_and_renders(cx: &mut TestAppContext) {
     cx.update(guiraffe_overlays::init);
     let doc = Document::new(
@@ -612,7 +612,7 @@ fn ui_macro_accepts_overlay_builders() {
     let _ = overlay.into_element();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn markdown_document_drives_source_and_view_options(cx: &mut TestAppContext) {
     cx.update(guiraffe_markdown::init);
     let doc = Document::new(
@@ -649,7 +649,7 @@ fn ui_macro_accepts_markdown_builders() {
     let _ = view.into_element();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn mermaid_document_validates_compiles_and_renders(cx: &mut TestAppContext) {
     cx.update(guiraffe_mermaid::init);
     let doc = Document::new(
@@ -673,7 +673,7 @@ fn ui_macro_accepts_mermaid_builders() {
     let _ = view.into_element();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn code_document_drives_view_options_and_annotations(cx: &mut TestAppContext) {
     cx.update(guiraffe_code::init);
     let doc = Document::new(
@@ -708,7 +708,7 @@ fn code_document_drives_view_options_and_annotations(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_accepts_a_code_viewer_handle() {
-    use gpui_kit::App;
+    use guiraffe_gpui::App;
     use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer};
 
     fn example(cx: &mut App) -> impl IntoElement {
@@ -730,7 +730,7 @@ fn document_validation_rejects_a_fold_without_hidden_lines() {
     assert_eq!(issues[0].property, "folds");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tree_documents_validate_and_render_property_grid_and_tree_list(cx: &mut TestAppContext) {
     cx.update(guiraffe_tree::init);
     let nodes = serde_json::json!([
@@ -773,7 +773,7 @@ fn tree_documents_validate_and_render_property_grid_and_tree_list(cx: &mut TestA
     window.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn range_tags_and_dropzone_documents_validate_and_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_inputs::init);
     let doc = Document::new(
@@ -823,7 +823,7 @@ fn range_tags_and_dropzone_documents_validate_and_render(cx: &mut TestAppContext
 
 #[test]
 fn ui_macro_can_embed_stateful_input_builders() {
-    use gpui_kit::App;
+    use guiraffe_gpui::App;
     use guiraffe_inputs::{ChipGroup, Dropzone, Range2, RangeSlider, TagRules, TagsInput};
 
     fn example(window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -839,7 +839,7 @@ fn ui_macro_can_embed_stateful_input_builders() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn button_document_validates_and_renders_builder_options(cx: &mut TestAppContext) {
     let doc = Document::new(
         Node::new("button")
@@ -872,7 +872,7 @@ fn button_document_validates_and_renders_builder_options(cx: &mut TestAppContext
     let _ = mount(cx, &doc);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn expanded_layout_documents_validate_and_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let doc = Document::new(
@@ -922,7 +922,7 @@ fn expanded_layout_documents_validate_and_render(cx: &mut TestAppContext) {
     window.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn stack_and_group_documents_drive_native_layout_builders(cx: &mut TestAppContext) {
     let doc = Document::new(
         Node::new("stack")
@@ -962,7 +962,7 @@ fn ui_macro_accepts_native_stack_and_group_builders() {
     };
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn datagrid_document_validates_and_renders_rows_and_columns(cx: &mut TestAppContext) {
     cx.update(guiraffe_datagrid::init);
     let doc = Document::new(
@@ -993,7 +993,7 @@ fn datagrid_document_validates_and_renders_rows_and_columns(cx: &mut TestAppCont
 
 #[test]
 fn ui_macro_accepts_a_grid_handle() {
-    use gpui_kit::App;
+    use guiraffe_gpui::App;
     use guiraffe_datagrid::{DataGrid, GridHandle, VecSource};
 
     fn example(cx: &mut App) -> impl IntoElement {
@@ -1003,7 +1003,7 @@ fn ui_macro_accepts_a_grid_handle() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn flame_graph_document_validates_and_renders_profile(cx: &mut TestAppContext) {
     cx.update(guiraffe_flamegraph::init);
     let doc = Document::new(
@@ -1030,7 +1030,7 @@ fn flame_graph_document_validates_and_renders_profile(cx: &mut TestAppContext) {
     window.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clip_timeline_document_validates_and_drives_tracks(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
     let doc = Document::new(
@@ -1065,7 +1065,7 @@ fn clip_timeline_document_validates_and_drives_tracks(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_can_embed_the_timeline_entity() {
-    use gpui_kit::App;
+    use guiraffe_gpui::App;
 
     use guiraffe_geometry::axis::TimeFormat;
     use guiraffe_timeline::TracksView;
@@ -1075,7 +1075,7 @@ fn ui_macro_can_embed_the_timeline_entity() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn sortable_board_document_validates_and_renders(cx: &mut TestAppContext) {
     cx.update(guiraffe_dnd::init);
     let doc = Document::new(
@@ -1097,7 +1097,7 @@ fn sortable_board_document_validates_and_renders(cx: &mut TestAppContext) {
     window.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn chart_document_validates_and_drives_layered_series(cx: &mut TestAppContext) {
     cx.update(guiraffe_charts::init);
     let doc = Document::new(
@@ -1139,7 +1139,7 @@ fn chart_document_validates_and_drives_layered_series(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_can_embed_a_chart_entity() {
-    use gpui_kit::App;
+    use guiraffe_gpui::App;
     use guiraffe_charts::{ChartOptions, ChartSpec, ChartView};
     fn example(cx: &mut App) -> impl IntoElement {
         ui! { div { {ChartView::from_spec(ChartSpec::new("Chart"), ChartOptions::default(), cx)} } }
@@ -1147,9 +1147,9 @@ fn ui_macro_can_embed_a_chart_entity() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn chat_document_drives_the_composer_and_receives_submits(cx: &mut TestAppContext) {
-    use gpui_kit::test::TestWindowExt as _;
+    use guiraffe_gpui::test::TestWindowExt as _;
 
     struct ChatLogic(
         Option<EventId>,
@@ -1204,7 +1204,7 @@ fn chat_document_drives_the_composer_and_receives_submits(cx: &mut TestAppContex
 
 #[test]
 fn ui_macro_accepts_a_conversation_entity() {
-    use gpui_kit::Entity;
+    use guiraffe_gpui::Entity;
     use guiraffe_chat::{Chat, ChatState};
     fn example(chat: &Entity<ChatState>) -> impl IntoElement {
         ui! { Chat(chat) }
@@ -1212,7 +1212,7 @@ fn ui_macro_accepts_a_conversation_entity() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_date_and_time_documents_validate_and_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_inputs::init);
     let doc = Document::new(
@@ -1260,7 +1260,7 @@ fn native_date_and_time_documents_validate_and_render(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_uses_native_date_and_time_builder_methods() {
-    use gpui_kit::component::{
+    use guiraffe_gpui::component::{
         Disableable, Sizable,
         date_picker::{DatePicker, DatePickerState},
         time_field::{TimeField, TimeFieldState},
@@ -1277,7 +1277,7 @@ fn ui_macro_uses_native_date_and_time_builder_methods() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn flow_document_accepts_and_renders_native_graph_records(cx: &mut TestAppContext) {
     cx.update(guiraffe_flow::init);
     let doc = Document::new(
@@ -1344,7 +1344,7 @@ fn ui_macro_accepts_a_native_flow_canvas() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dock_document_validates_and_mounts_native_panels(cx: &mut TestAppContext) {
     cx.update(guiraffe_dnd::init);
     let doc = Document::new(
@@ -1382,7 +1382,7 @@ fn dock_document_validates_and_mounts_native_panels(cx: &mut TestAppContext) {
     window.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn gantt_document_drives_native_tasks_and_edit_options(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
     let doc = Document::new(
@@ -1421,7 +1421,7 @@ fn ui_macro_accepts_a_native_gantt_view() {
     use guiraffe_geometry::axis::TimeFormat;
     use guiraffe_timeline::{GanttView, Task};
 
-    fn example(cx: &mut gpui_kit::App) -> impl IntoElement {
+    fn example(cx: &mut guiraffe_gpui::App) -> impl IntoElement {
         let tasks = vec![Task {
             id: 1,
             name: "Assemble".into(),
@@ -1434,7 +1434,7 @@ fn ui_macro_accepts_a_native_gantt_view() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn document_surface_and_typography_components_use_native_builders(cx: &mut TestAppContext) {
     let doc = Document::new(
         Node::new("paper")
@@ -1484,7 +1484,7 @@ fn ui_macro_accepts_surface_and_typography_component_builders() {
     };
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn document_toggles_accept_native_focus_accessibility_and_tooltip_options(cx: &mut TestAppContext) {
     let doc = Document::new(
         Node::new("stack")
@@ -1523,8 +1523,8 @@ fn document_toggles_accept_native_focus_accessibility_and_tooltip_options(cx: &m
 
 #[test]
 fn ui_macro_accepts_native_checkbox_and_switch_options() {
-    use gpui_kit::component::{FocusableExt, Sizable, checkbox::Checkbox, switch::Switch};
-    use gpui_kit::{Role, px};
+    use guiraffe_gpui::component::{FocusableExt, Sizable, checkbox::Checkbox, switch::Switch};
+    use guiraffe_gpui::{Role, px};
     use std::time::Duration;
 
     let _ = ui! {
@@ -1543,7 +1543,7 @@ fn ui_macro_accepts_native_checkbox_and_switch_options() {
     };
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_indicator_swatch_and_avatar_documents_render(cx: &mut TestAppContext) {
     let doc = Document::new(
         Node::new("stack")
@@ -1611,7 +1611,7 @@ fn ui_macro_accepts_native_indicator_swatch_and_avatar_builders() {
     };
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn timeline_editors_accept_structured_channels_and_bar_values(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
     let doc = Document::new(
@@ -1676,7 +1676,7 @@ fn ui_macro_accepts_dope_sheet_and_bar_curve_views() {
     use guiraffe_geometry::axis::TimeFormat;
     use guiraffe_timeline::{BarCurve, BarCurveView, Channel, DopeSheet};
 
-    fn example(cx: &mut gpui_kit::App) -> impl IntoElement {
+    fn example(cx: &mut guiraffe_gpui::App) -> impl IntoElement {
         let sheet = DopeSheet::new(
             vec![Channel::new("Position", vec![1.0, 2.0])],
             TimeFormat::Frames(24.0),
@@ -1691,7 +1691,7 @@ fn ui_macro_accepts_dope_sheet_and_bar_curve_views() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn curve_editor_document_drives_series_tangents_and_selection(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
     let doc = Document::new(
@@ -1731,7 +1731,7 @@ fn curve_editor_document_drives_series_tangents_and_selection(cx: &mut TestAppCo
 fn ui_macro_accepts_the_native_curve_editor() {
     use guiraffe_timeline::{Curve, CurveSeries, CurveView, Interp, Key, TangentMode};
 
-    fn example(cx: &mut gpui_kit::App) -> impl IntoElement {
+    fn example(cx: &mut guiraffe_gpui::App) -> impl IntoElement {
         let mut curve = Curve::default();
         curve.set(Key::new(0.0, 0.0, Interp::Linear));
         let view = CurveView::new(curve, 0.0, 10.0, 0.0, 1.0, cx);
@@ -1749,7 +1749,7 @@ fn ui_macro_accepts_the_native_curve_editor() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_navigation_loader_and_activity_documents_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let doc = Document::new(
@@ -1821,7 +1821,7 @@ fn ui_macro_accepts_activity_and_navigation_component_builders() {
     };
     use guiraffe_core::Size;
 
-    fn example(cx: &mut gpui_kit::App) -> impl IntoElement {
+    fn example(cx: &mut guiraffe_gpui::App) -> impl IntoElement {
         let burger = Burger::new(cx);
         burger.update(cx, |burger, cx| burger.set_open_instant(true, cx));
         let loader = Loader::new(cx);
@@ -1847,7 +1847,7 @@ fn ui_macro_accepts_activity_and_navigation_component_builders() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_disclosure_documents_drive_open_values_and_body_options(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let items = serde_json::json!([
@@ -1891,7 +1891,7 @@ fn ui_macro_accepts_native_disclosure_controls() {
         BodyHeight, ChevronPosition, Disclosure, DisclosureItem, DisclosureStyle, DisclosureVariant,
     };
 
-    fn example(cx: &mut gpui_kit::App) -> impl IntoElement {
+    fn example(cx: &mut guiraffe_gpui::App) -> impl IntoElement {
         let items = || {
             vec![DisclosureItem::new("Details", || {
                 "Content".into_any_element()
@@ -1923,9 +1923,9 @@ fn ui_macro_accepts_native_disclosure_controls() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn spotlight_document_activates_a_native_search_result(cx: &mut TestAppContext) {
-    use gpui_kit::test::TestWindowExt as _;
+    use guiraffe_gpui::test::TestWindowExt as _;
     use std::{cell::RefCell, rc::Rc};
 
     #[derive(Default)]
@@ -2036,9 +2036,9 @@ fn spotlight_document_activates_a_native_search_result(cx: &mut TestAppContext) 
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn picker_wrapper_and_event_timeline_documents_validate_and_mount(cx: &mut TestAppContext) {
-    use gpui_kit::AppContext as _;
+    use guiraffe_gpui::AppContext as _;
     use std::{cell::RefCell, rc::Rc};
 
     struct ErrorLogic {
@@ -2131,7 +2131,7 @@ fn picker_wrapper_and_event_timeline_documents_validate_and_mount(cx: &mut TestA
         let seen = Rc::new(RefCell::new(Vec::new()));
         let logic_seen = seen.clone();
         cx.update(|cx| {
-            cx.open_window(gpui_kit::WindowOptions::default(), |window, cx| {
+            cx.open_window(guiraffe_gpui::WindowOptions::default(), |window, cx| {
                 let registry = Arc::new(Registry::for_app(cx));
                 let template = Arc::new(Template::compile(&doc, &registry).expect("document"));
                 let ui = DataUi::from_template(
@@ -2159,7 +2159,7 @@ fn picker_wrapper_and_event_timeline_documents_validate_and_mount(cx: &mut TestA
 
 #[test]
 fn ui_macro_accepts_the_native_spotlight_entity() {
-    use gpui_kit::{AppContext, Context, Window};
+    use guiraffe_gpui::{AppContext, Context, Window};
     use guiraffe_overlays::{Spotlight, SpotlightAction, SpotlightState};
 
     fn example(window: &mut Window, cx: &mut Context<Shell>) -> impl IntoElement {
@@ -2174,7 +2174,7 @@ fn ui_macro_accepts_the_native_spotlight_entity() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_commands_icons_steps_and_splitter_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     cx.update(guiraffe_layout::init);
@@ -2227,7 +2227,7 @@ fn native_commands_icons_steps_and_splitter_render(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
-    use gpui_kit::{Entity, ParentElement, assets::IconName, div, px};
+    use guiraffe_gpui::{Entity, ParentElement, assets::IconName, div, px};
     use guiraffe_commands::{CommandScope, Commands, Menu};
     use guiraffe_components::{ActionIcon, ProgressRail, ProgressRailStyle, RailItem, ThemeIcon};
     use guiraffe_core::{ColorName, Size, Variant};
@@ -2260,7 +2260,7 @@ fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn responsive_document_layouts_validate_and_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_layout::init);
     let doc = Document::new(
@@ -2314,7 +2314,7 @@ fn responsive_document_layouts_validate_and_render(cx: &mut TestAppContext) {
     window.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_spoiler_speed_dial_and_card_sections_validate_and_render(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let doc = Document::new(
@@ -2369,7 +2369,7 @@ fn native_spoiler_speed_dial_and_card_sections_validate_and_render(cx: &mut Test
 
 #[test]
 fn ui_macro_accepts_native_responsive_grid_card_and_scoped_button() {
-    use gpui_kit::{Entity, ParentElement, component::button::Button, px};
+    use guiraffe_gpui::{Entity, ParentElement, component::button::Button, px};
     use guiraffe_components::{Card, CardSection, ScopedButton};
     use guiraffe_layout::{AppShell, AppShellState, Breakpoint, Col, Grid, Justify, Responsive};
     use guiraffe_ui::ui;
@@ -2392,9 +2392,9 @@ fn ui_macro_accepts_native_responsive_grid_card_and_scoped_button() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn modal_and_toast_documents_use_the_native_window_overlay_stack(cx: &mut TestAppContext) {
-    use gpui_kit::{AppContext as _, WindowOptions, test::TestWindowExt};
+    use guiraffe_gpui::{AppContext as _, WindowOptions, test::TestWindowExt};
     use guiraffe_overlays::{OverlayHost, stack::OverlayKind, toast::ToastPosition};
     use std::{cell::Cell, rc::Rc};
 
@@ -2499,7 +2499,7 @@ fn modal_and_toast_documents_use_the_native_window_overlay_stack(cx: &mut TestAp
 
 #[test]
 fn ui_macro_accepts_tree_board_flame_graph_and_disclosure_state() {
-    use gpui_kit::{App, AppContext as _, SharedString, assets::IconName};
+    use guiraffe_gpui::{App, AppContext as _, SharedString, assets::IconName};
     use guiraffe_components::{DialAction, DialLayout, SpeedDial, Spoiler};
     use guiraffe_dnd::{Card, SortableBoard};
     use guiraffe_flamegraph::{FlameGraph, FlameLayout};
@@ -2543,9 +2543,9 @@ fn ui_macro_accepts_tree_board_flame_graph_and_disclosure_state() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn kit_overlay_documents_validate_and_mount(cx: &mut TestAppContext) {
-    use gpui_kit::AppContext as _;
+    use guiraffe_gpui::AppContext as _;
     cx.update(guiraffe_overlays::init);
     let items = serde_json::json!([
         {"id":"save","label":"Save","icon":"icons/check.svg","checked":true},
@@ -2609,7 +2609,7 @@ fn kit_overlay_documents_validate_and_mount(cx: &mut TestAppContext) {
     let issues = validation::Validation::default().check(&doc);
     assert!(issues.is_empty(), "{issues:?}");
     cx.update(|cx| {
-        cx.open_window(gpui_kit::WindowOptions::default(), |window, cx| {
+        cx.open_window(guiraffe_gpui::WindowOptions::default(), |window, cx| {
             let ui = DataUi::new(&doc, Arc::new(Registry::for_app(cx)), NoLogic, cx)
                 .expect("native Kit overlay document");
             let screen = cx.new(|_| Shell { ui });
@@ -2620,7 +2620,7 @@ fn kit_overlay_documents_validate_and_mount(cx: &mut TestAppContext) {
     cx.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn calendar_document_validates_and_mounts_records(cx: &mut TestAppContext) {
     cx.update(guiraffe_calendar::init);
     let calendar = |items: serde_json::Value| {
@@ -2656,7 +2656,7 @@ fn calendar_document_validates_and_mounts_records(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_calls_reexported_overlay_builders() {
-    use gpui_kit::{Anchor, component::button::Button};
+    use guiraffe_gpui::{Anchor, component::button::Button};
     use guiraffe_overlays::{ContextMenuExt, DropdownMenu, HoverCard, Popover, Tooltip};
     use std::time::Duration;
     fn example() -> impl IntoElement {
@@ -2684,9 +2684,9 @@ fn ui_macro_calls_reexported_overlay_builders() {
     let _ = example;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn every_catalogue_property_validates_and_mounts_a_literal(cx: &mut TestAppContext) {
-    use gpui_kit::AppContext as _;
+    use guiraffe_gpui::AppContext as _;
     use serde_json::{Value as Json, json};
 
     fn literal(schema: &Json) -> Json {
@@ -2763,7 +2763,7 @@ fn every_catalogue_property_validates_and_mounts_a_literal(cx: &mut TestAppConte
         );
         let registry = registry.clone();
         cx.update(|cx| {
-            cx.open_window(gpui_kit::WindowOptions::default(), |window, cx| {
+            cx.open_window(guiraffe_gpui::WindowOptions::default(), |window, cx| {
                 let ui = DataUi::from_template(template, registry, NoLogic, cx);
                 let view = cx.new(|_| Shell { ui });
                 guiraffe_overlays::root(view, window, cx)
@@ -2774,7 +2774,7 @@ fn every_catalogue_property_validates_and_mounts_a_literal(cx: &mut TestAppConte
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn sheet_document_applies_options_and_reports_user_edits(cx: &mut TestAppContext) {
     #[derive(Default)]
     struct SheetLogic(
@@ -2828,12 +2828,12 @@ fn sheet_document_applies_options_and_reports_user_edits(cx: &mut TestAppContext
     });
     window.run_until_parked();
     let origin = window.update(|window, _| {
-        use gpui_kit::test::TestQueryExt as _;
+        use guiraffe_gpui::test::TestQueryExt as _;
         window.find_by_label("Spreadsheet").bounds().origin
     });
     // Past the row-number gutter and the header: cell A1.
     window.simulate_click(
-        origin + gpui_kit::point(px(90.), px(40.)),
+        origin + guiraffe_gpui::point(px(90.), px(40.)),
         Default::default(),
     );
     window.simulate_keystrokes("9 enter");
@@ -2849,7 +2849,7 @@ fn sheet_document_applies_options_and_reports_user_edits(cx: &mut TestAppContext
 
 #[test]
 fn ui_macro_accepts_sheet_builders() {
-    use gpui_kit::{App, AppContext as _};
+    use guiraffe_gpui::{App, AppContext as _};
     use guiraffe_sheet::{Sheet, SheetModel, SheetState};
 
     fn example(cx: &mut App) -> impl IntoElement {
@@ -2867,7 +2867,7 @@ fn ui_macro_accepts_sheet_builders() {
 
 /// Pointer input in a registered document and a script action by path produce the same
 /// logic run and the same view data, and both pass through bus interceptors.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn registered_document_events_flow_over_the_action_bus(cx: &mut TestAppContext) {
     use guiraffe_core::protocol::{Action, ActionBus, Recorder, Source};
     let (ui, vcx) = mount(cx, &doc());
@@ -2880,7 +2880,7 @@ fn registered_document_events_flow_over_the_action_bus(cx: &mut TestAppContext) 
         .debug_bounds("refresh")
         .map(|b| b.center())
         .unwrap_or_else(|| panic!("button addressable by its document id"));
-    vcx.simulate_click(center, gpui_kit::Modifiers::default());
+    vcx.simulate_click(center, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
     assert_eq!(status(&ui, vcx), "refreshed 1×");
     vcx.update(|window, cx| {

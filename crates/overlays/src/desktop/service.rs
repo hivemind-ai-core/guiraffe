@@ -1,7 +1,7 @@
 //! The system-notification service: ids, replace-in-place, close, and typed events.
 use std::{collections::HashMap, rc::Rc, sync::Arc};
 
-use gpui_kit::{App, AppContext, Context, Entity, EventEmitter, Global, Subscription, Task};
+use guiraffe_gpui::{App, AppContext, Context, Entity, EventEmitter, Global, Subscription, Task};
 
 use super::{
     CloseReason, DesktopNotification, NotificationId, PlatformBackend,
@@ -330,7 +330,7 @@ impl SystemNotifications {
 mod tests {
     use std::{cell::RefCell, rc::Rc, sync::Arc};
 
-    use gpui_kit::TestAppContext;
+    use guiraffe_gpui::TestAppContext;
 
     use super::*;
     use crate::desktop::{Timeout, mock::MockBackend};
@@ -354,7 +354,7 @@ mod tests {
         (service, events, sub)
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn not_initialized_is_an_error(cx: &mut TestAppContext) {
         cx.update(|cx| {
             assert_eq!(
@@ -364,7 +364,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn action_click_is_reported_as_a_typed_event(cx: &mut TestAppContext) {
         let mock = MockBackend::new();
         let (service, events, _sub) = setup(cx, &mock);
@@ -396,7 +396,7 @@ mod tests {
         cx.update(|cx| assert!(!service.entity().read(cx).is_open(id)));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn body_click_and_close_reasons(cx: &mut TestAppContext) {
         let mock = MockBackend::new();
         let (service, events, _sub) = setup(cx, &mock);
@@ -432,7 +432,7 @@ mod tests {
         );
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn update_replaces_in_place_and_keeps_the_handler(cx: &mut TestAppContext) {
         let mock = MockBackend::new();
         let (service, events, _sub) = setup(cx, &mock);
@@ -474,7 +474,7 @@ mod tests {
         assert_eq!(events.borrow().len(), 3);
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn update_without_replace_support_shows_a_new_one(cx: &mut TestAppContext) {
         let mock = MockBackend::with_capabilities(Capabilities {
             replace: false,
@@ -488,7 +488,7 @@ mod tests {
         assert_eq!(mock.deliveries()[1].replaces, None);
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn stale_outcome_after_update_is_ignored(cx: &mut TestAppContext) {
         // A backend that hands out a new platform id per delivery: the first one's late
         // response must not close the updated notification.
@@ -510,7 +510,7 @@ mod tests {
         assert!(events.borrow().iter().all(|e| !e.kind.is_terminal()));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn app_close_reports_reason_and_calls_backend(cx: &mut TestAppContext) {
         let mock = MockBackend::new();
         let (service, events, _sub) = setup(cx, &mock);
@@ -534,7 +534,7 @@ mod tests {
         );
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn delivery_errors_surface_as_events(cx: &mut TestAppContext) {
         let mock = MockBackend::new();
         let (service, events, _sub) = setup(cx, &mock);
@@ -551,7 +551,7 @@ mod tests {
         cx.update(|cx| assert!(service.entity().read(cx).open_ids().is_empty()));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn detached_platforms_stop_tracking_quietly(cx: &mut TestAppContext) {
         let mock = MockBackend::with_capabilities(Capabilities::NONE);
         let (service, events, _sub) = setup(cx, &mock);
@@ -563,7 +563,7 @@ mod tests {
         assert_eq!(events.borrow().len(), 1, "only Shown");
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn handlers_may_reenter_the_service(cx: &mut TestAppContext) {
         let mock = MockBackend::new();
         let (service, _events, _sub) = setup(cx, &mock);

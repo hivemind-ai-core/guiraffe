@@ -1,6 +1,6 @@
 //! Retained node entities, with GPUI paint reuse when layout and state match.
 use crate::NodeRenderer;
-use gpui_kit::{prelude::*, *};
+use guiraffe_gpui::{prelude::*, *};
 use guiraffe_components::{MarkerPaint, paint_marker};
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_flow_core::{
@@ -288,7 +288,7 @@ pub(crate) fn render_card(
                         return readout.view();
                     }
                     match &fallback {
-                        Some(tip) => gpui_kit::component::tooltip::Tooltip::new(tip.clone())
+                        Some(tip) => guiraffe_gpui::component::tooltip::Tooltip::new(tip.clone())
                             .build(window, cx),
                         None => cx.new(|_| EmptyView).into(),
                     }
@@ -298,7 +298,7 @@ pub(crate) fn render_card(
             (None, Some(tip)) => {
                 let tip = SharedString::from(tip.as_str().to_owned());
                 port.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                    guiraffe_gpui::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                 })
                 .into_any_element()
             }

@@ -25,10 +25,10 @@ mod paint;
 mod surface;
 pub use surface::*;
 /// Idempotently initialize theme and the Controls bridge.
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     data_ui::register(cx);
-    if !cx.has_global::<gpui_kit::component::Theme>() {
-        gpui_kit::component::init(cx);
+    if !cx.has_global::<guiraffe_gpui::component::Theme>() {
+        guiraffe_gpui::component::init(cx);
     }
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_core::apply(Default::default(), cx);

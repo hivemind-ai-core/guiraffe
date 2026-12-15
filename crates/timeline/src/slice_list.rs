@@ -6,7 +6,7 @@
 
 use std::ops::Range;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton, Render,
     SharedString, TestSupportExt, Window, div, prelude::*, px,
 };
@@ -194,7 +194,7 @@ impl Render for SliceList {
             div()
                 .id(("slice-row", i))
                 .debug_selector(move || format!("slice-row-{i}"))
-                .role(gpui_kit::Role::ListItem)
+                .role(guiraffe_gpui::Role::ListItem)
                 .aria_label(label)
                 .flex()
                 .items_center()
@@ -202,7 +202,7 @@ impl Render for SliceList {
                 .px(px(6.))
                 .h(px(22.))
                 .border_l_2()
-                .border_color(gpui_kit::transparent_black())
+                .border_color(guiraffe_gpui::transparent_black())
                 .when(self.selected == Some(i), |el| {
                     el.bg(selection.fill).border_color(selection.border)
                 })
@@ -226,7 +226,7 @@ impl Render for SliceList {
             .id("slice-list")
             .test_support()
             .debug_selector(|| "slice-list".into())
-            .role(gpui_kit::Role::List)
+            .role(guiraffe_gpui::Role::List)
             .aria_label("Slices")
             .track_focus(&self.focus.clone().tab_stop(true))
             .flex()
@@ -237,7 +237,7 @@ impl Render for SliceList {
             .text_color(theme.surfaces().text.to_hsla())
             .text_size(px(12.))
             .children(rows)
-            .on_key_down(cx.listener(|v, e: &gpui_kit::KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|v, e: &guiraffe_gpui::KeyDownEvent, _, cx| {
                 let n = v.rows.len();
                 if n == 0 || e.keystroke.modifiers != Default::default() {
                     return;

@@ -4860,7 +4860,6 @@ mod tests {
     /// Paints an input moved by its parent, then counts the views a draw with
     /// nothing else to do builds: a notify during a draw only marks a view
     /// dirty, for the next draw. Only GPUI Fast reuses a clean view.
-    #[cfg(feature = "gpui-fast")]
     #[gpui::test]
     fn an_input_moved_by_its_parent_is_dirty_only_while_focused(cx: &mut TestAppContext) {
         use std::{cell::Cell, rc::Rc};
@@ -4930,7 +4929,6 @@ mod tests {
     /// while painting would read as a change to what the page read, and the
     /// page would be built again on the next frame. Only GPUI Fast draws a
     /// view around another.
-    #[cfg(feature = "gpui-fast")]
     #[gpui::test]
     fn drawing_an_input_leaves_the_view_around_it_clean(cx: &mut TestAppContext) {
         use gpui::{

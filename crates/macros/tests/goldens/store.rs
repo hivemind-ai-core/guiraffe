@@ -17,7 +17,7 @@ impl ::core::default::Default for Settings {
 }
 impl Settings {
     /// A store holding the default state.
-    pub fn store(cx: &mut ::gpui_kit::App) -> ::guiraffe_state::Store<Settings> {
+    pub fn store(cx: &mut ::guiraffe_gpui::App) -> ::guiraffe_state::Store<Settings> {
         ::guiraffe_state::Store::new(
             <Settings as ::core::default::Default>::default(),
             cx,

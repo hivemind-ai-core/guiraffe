@@ -10,10 +10,10 @@ mod multi_window;
 pub use managed::DockDragOverlay;
 pub use multi_window::{DockAction, DockControl, DockablePanel};
 
-use gpui_kit::{App, Entity, SharedString, Subscription, Window};
+use guiraffe_gpui::{App, Entity, SharedString, Subscription, Window};
 use guiraffe_layout::LayoutStore;
 
-pub use gpui_kit::component::dock::{
+pub use guiraffe_gpui::component::dock::{
     DockArea, DockAreaState, DockEvent, DockPlacement, DockSkin, Panel, PanelBuildContext,
     PanelEvent, PanelRegistry, PanelState, panel_handle, register_panel,
 };

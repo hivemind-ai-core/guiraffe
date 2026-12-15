@@ -21,7 +21,7 @@ use std::{
     },
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyWindowHandle, App, AppContext, Bounds, ClipboardItem, Context, Entity,
     EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement, KeyBinding,
     KeyDownEvent, MouseButton, ParentElement, Pixels, Render, RenderOnce, Role, ScrollEvent,
@@ -60,7 +60,7 @@ use crate::{
 /// Key context of a focused grid.
 pub const CONTEXT: &str = "GrDataGrid";
 
-gpui_kit::actions!(
+guiraffe_gpui::actions!(
     guiraffe_datagrid,
     [
         MoveUp,
@@ -101,14 +101,14 @@ gpui_kit::actions!(
 /// Register key bindings (idempotent). Bindings are scoped to [`CONTEXT`]; apps may override.
 pub fn init(cx: &mut App) {
     crate::data_ui::register(cx);
-    if !cx.has_global::<gpui_kit::component::Theme>() {
-        gpui_kit::component::init(cx);
+    if !cx.has_global::<guiraffe_gpui::component::Theme>() {
+        guiraffe_gpui::component::init(cx);
     }
     if !cx.has_global::<GuiraffeTheme>() {
         guiraffe_core::apply(GuiraffeTheme::default(), cx);
     }
     struct Bound;
-    impl gpui_kit::Global for Bound {}
+    impl guiraffe_gpui::Global for Bound {}
     if cx.has_global::<Bound>() {
         return;
     }
@@ -729,8 +729,8 @@ pub(crate) struct Core {
     m: RefCell<Model>,
     focus: FocusHandle,
     events: Entity<GridEvents>,
-    view: RefCell<Option<gpui_kit::EntityId>>,
-    header_id: RefCell<Option<gpui_kit::EntityId>>,
+    view: RefCell<Option<guiraffe_gpui::EntityId>>,
+    header_id: RefCell<Option<guiraffe_gpui::EntityId>>,
     rows: RefCell<Vec<Entity<RowView>>>,
     shapes: Rc<RefCell<CellShapes>>,
     cell_text: RefCell<lru::LruCache<u64, SharedString>>,
@@ -1201,7 +1201,7 @@ impl GridHandle {
     }
 
     /// Row view entity currently showing view row `row`, if visible (for render tests).
-    pub fn row_view_id(&self, row: usize) -> Option<gpui_kit::EntityId> {
+    pub fn row_view_id(&self, row: usize) -> Option<guiraffe_gpui::EntityId> {
         let m = self.core.m.borrow();
         if !m.visible.contains(&row) {
             return None;
@@ -2352,7 +2352,7 @@ impl Core {
 
     /// One step of the left-button gesture (positions local to the grid).
     fn step(self: &Rc<Self>, step: GestureStep<()>, window: &mut Window, cx: &mut App) {
-        let xy = |p: gpui_kit::Point<Pixels>| (f32::from(p.x), f32::from(p.y));
+        let xy = |p: guiraffe_gpui::Point<Pixels>| (f32::from(p.x), f32::from(p.y));
         match step {
             GestureStep::Press(p) => {
                 let (x, y) = xy(p.position);
@@ -2803,7 +2803,7 @@ impl Render for HeaderView {
                 .gap(px(4.))
                 .when(end, |el| el.justify_end())
                 .overflow_hidden()
-                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD)
                 .text_color(hsla(pal.text))
                 .hover(move |s| s.bg(hsla(pal.hover)))
                 .when(def.is_some_and(|d| d.sortable), |el| el.cursor_pointer())
@@ -3134,10 +3134,10 @@ impl Render for GridView {
 
 const CELL_CACHE_CAPACITY: NonZeroUsize = NonZeroUsize::MIN.saturating_add(1023);
 
-type CellShapeKey = (u64, u32, u32, gpui_kit::Font);
+type CellShapeKey = (u64, u32, u32, guiraffe_gpui::Font);
 struct CellShape {
     text: SharedString,
-    layout: Arc<gpui_kit::LineLayout>,
+    layout: Arc<guiraffe_gpui::LineLayout>,
     len: usize,
 }
 type CellShapes = lru::LruCache<CellShapeKey, CellShape>;
@@ -3167,10 +3167,10 @@ fn paint_cell_labels(
     let text_system = window.text_system().clone();
     for label in labels {
         if let Some(background) = label.background {
-            window.paint_quad(gpui_kit::fill(
+            window.paint_quad(guiraffe_gpui::fill(
                 Bounds::new(
-                    bounds.origin + gpui_kit::point(label.x, px(0.)),
-                    gpui_kit::size(label.width, row_height),
+                    bounds.origin + guiraffe_gpui::point(label.x, px(0.)),
+                    guiraffe_gpui::size(label.width, row_height),
                 ),
                 background,
             ));
@@ -3205,7 +3205,7 @@ fn paint_cell_labels(
                         width,
                         "…",
                         std::slice::from_ref(&run),
-                        gpui_kit::TruncateFrom::End,
+                        guiraffe_gpui::TruncateFrom::End,
                     );
                 run.len = text.len();
                 layout = text_system.layout_line(
@@ -3236,12 +3236,12 @@ fn paint_cell_labels(
         };
         let origin = window.pixel_snap_point(
             bounds.origin
-                + gpui_kit::point(
+                + guiraffe_gpui::point(
                     label.x + pad + align_offset,
                     (row_height - line_height) / 2.,
                 ),
         );
-        let decorations = [gpui_kit::DecorationRun {
+        let decorations = [guiraffe_gpui::DecorationRun {
             len: shape.len as u32,
             color: style.color,
             background_color: style.background_color,
@@ -3661,7 +3661,7 @@ impl Styled for DataGrid {
 impl RenderOnce for DataGrid {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let mut el = div().size_full().min_h(px(0.));
-        gpui_kit::Refineable::refine(el.style(), &self.style);
+        guiraffe_gpui::Refineable::refine(el.style(), &self.style);
         el.child(self.handle.view.clone())
     }
 }

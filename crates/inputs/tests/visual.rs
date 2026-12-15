@@ -1,4 +1,4 @@
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
@@ -90,7 +90,7 @@ impl Render for FocusedRange {
 
 #[test]
 fn a_focused_range_keeps_a_solid_neutral_track_in_both_themes() {
-    use gpui_kit::Focusable;
+    use guiraffe_gpui::Focusable;
     let cfg = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
         .update_from_env();
     for scheme in [Scheme::Light, Scheme::Dark] {

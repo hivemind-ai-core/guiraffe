@@ -1,6 +1,6 @@
 use crate::common;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, Focusable, TestAppContext, Window, WindowHandle,
     base::Root,
     component::{
@@ -54,7 +54,7 @@ impl Render for InputFocus {
 }
 
 fn open_inputs(cx: &mut TestAppContext, buttons: bool) -> (WindowHandle<Root>, Entity<InputFocus>) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| InputFocus {
             inputs: std::array::from_fn(|_| cx.new(|cx| InputState::new(window, cx))),
@@ -106,7 +106,7 @@ fn assert_focus(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn semantic_owner_follows_the_keyboard_editor(cx: &mut TestAppContext) {
     let (handle, view) = open_inputs(cx, true);
     cx.update_window(handle.into(), |_, window, cx| window.click("third", cx))
@@ -130,7 +130,7 @@ fn semantic_owner_follows_the_keyboard_editor(cx: &mut TestAppContext) {
                 // A text node reports editor focus, not focus in an independent
                 // prefix/suffix control inside the enclosing input frame.
                 let named = window.find_by_label(INPUT_LABELS[ix]);
-                assert_eq!(named.role(), Some(gpui_kit::Role::TextInput));
+                assert_eq!(named.role(), Some(guiraffe_gpui::Role::TextInput));
                 assert_eq!(named.focused(), Some(id == expected), "{id}");
                 assert_eq!(window.find_all_by_label(INPUT_LABELS[ix]).len(), 1);
             }
@@ -139,7 +139,7 @@ fn semantic_owner_follows_the_keyboard_editor(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn reverse_tab_cycles_three_inputs_with_passive_addons(cx: &mut TestAppContext) {
     let order = INPUT_IDS;
     let (handle, view) = open_inputs(cx, false);
@@ -176,7 +176,7 @@ fn reverse_tab_cycles_three_inputs_with_passive_addons(cx: &mut TestAppContext) 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_cycles_keep_prefix_and_suffix_buttons_focused(cx: &mut TestAppContext) {
     let (handle, view) = open_inputs(cx, true);
     cx.update_window(handle.into(), |_, window, cx| window.click("third", cx))
@@ -277,7 +277,7 @@ impl Render for MultilineFocus {
 }
 
 fn exercise_multiline_body_focus(cx: &mut TestAppContext, code_editor: bool) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, view) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| MultilineFocus {
             previous: cx.new(|cx| InputState::new(window, cx)),
@@ -305,7 +305,7 @@ fn exercise_multiline_body_focus(cx: &mut TestAppContext, code_editor: bool) {
                 }
                 MultilineField::Editor(state) => (state.entity_id(), state.read(cx).text_bounds()),
             };
-            let id = gpui_kit::ElementId::from(("input", entity_id));
+            let id = guiraffe_gpui::ElementId::from(("input", entity_id));
             let body = body.expect("multiline text body must be laid out");
             assert!(body.size.width > px(8.) && body.size.height > px(8.));
             // Use measured text geometry, excluding the frame padding and the
@@ -324,7 +324,7 @@ fn exercise_multiline_body_focus(cx: &mut TestAppContext, code_editor: bool) {
         assert!(!view.read(cx).previous.focus_handle(cx).is_focused(window));
         assert_eq!(window.find(id.clone()).focused(), Some(true));
         let editor = window.find_by_label("Multiline field");
-        assert_eq!(editor.role(), Some(gpui_kit::Role::MultilineTextInput));
+        assert_eq!(editor.role(), Some(guiraffe_gpui::Role::MultilineTextInput));
         assert_eq!(editor.label(), Some("Multiline field"));
         assert_eq!(editor.focused(), Some(true));
         window.input("abcd", cx);
@@ -362,12 +362,12 @@ fn exercise_multiline_body_focus(cx: &mut TestAppContext, code_editor: bool) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn textarea_body_click_focuses_editor_and_supports_editing(cx: &mut TestAppContext) {
     exercise_multiline_body_focus(cx, false);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn editor_body_click_focuses_editor_and_supports_editing(cx: &mut TestAppContext) {
     exercise_multiline_body_focus(cx, true);
 }

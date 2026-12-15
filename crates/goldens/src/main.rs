@@ -37,7 +37,7 @@ fn main() {
             }
         }
     };
-    gpui_kit::application().run(move |cx| {
+    guiraffe_gpui::application().run(move |cx| {
         guiraffe_core::init(cx);
         guiraffe_windows::WindowManager::init(guiraffe_windows::WindowConfig::default(), cx);
         if let Err(e) = guiraffe_goldens::open(source, goldens, cx) {

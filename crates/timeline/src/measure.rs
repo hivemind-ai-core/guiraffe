@@ -4,7 +4,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{App, Bounds, EntityId, Pixels};
+use guiraffe_gpui::{App, Bounds, EntityId, Pixels};
 
 pub(crate) type BodyCell = Rc<Cell<Bounds<Pixels>>>;
 

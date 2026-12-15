@@ -4,7 +4,7 @@
 //! rectangle-only items without changing what it draws.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Bounds, ContentMask, Context, Entity, Hsla, IntoElement, ParentElement, Pixels, Quad, Render,
     Styled, TestAppContext, VisualTestContext, Window, canvas, div, fill, hsla, point, px, size,
 };
@@ -45,7 +45,7 @@ const COUNT: usize = 100;
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let (mode, quads, clip) = (self.mode, self.quads.clone(), self.clip);
-        let at = |r: Bounds<Pixels>, o: gpui_kit::Point<Pixels>| Bounds::new(r.origin + o, r.size);
+        let at = |r: Bounds<Pixels>, o: guiraffe_gpui::Point<Pixels>| Bounds::new(r.origin + o, r.size);
         div()
             .size_full()
             .flex()
@@ -144,7 +144,7 @@ fn redraw(host: &Entity<Host>, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_batch_draws_what_painting_its_quads_one_by_one_draws(cx: &mut TestAppContext) {
     let (_, vcx) = mount(cx, Mode::OneByOne);
     let one_by_one = painted(vcx);
@@ -162,7 +162,7 @@ fn a_batch_draws_what_painting_its_quads_one_by_one_draws(cx: &mut TestAppContex
     assert!(batched[COUNT + 1].order > batch);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_unchanged_batch_is_copied_and_an_invalidated_one_built_again(cx: &mut TestAppContext) {
     let (host, vcx) = mount(cx, Mode::Batched);
     assert_eq!(builds(&host, vcx), 1);
@@ -178,7 +178,7 @@ fn an_unchanged_batch_is_copied_and_an_invalidated_one_built_again(cx: &mut Test
     assert_eq!(drawn(&painted(vcx)), first);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_new_clip_builds_again_and_clips_every_quad(cx: &mut TestAppContext) {
     let (host, vcx) = mount(cx, Mode::Batched);
     let clip = Bounds::new(point(px(20.), px(25.)), size(px(100.), px(20.)));
@@ -204,7 +204,7 @@ fn a_new_clip_builds_again_and_clips_every_quad(cx: &mut TestAppContext) {
     assert_eq!(quads.len(), reaching + 2);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_batch_follows_its_canvas_when_layout_moves_it(cx: &mut TestAppContext) {
     let (host, vcx) = mount(cx, Mode::Batched);
     let before = painted(vcx);
@@ -261,7 +261,7 @@ fn item(i: u64) -> Sketch {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_cached_canvas_batches_runs_of_rect_only_items_in_order(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut state = None;
@@ -288,7 +288,7 @@ fn the_cached_canvas_batches_runs_of_rect_only_items_in_order(cx: &mut TestAppCo
         .map(|q| format!("{:?}", q.background))
         .collect();
     let expected: Vec<String> = (0..10)
-        .map(|i| format!("{:?}", gpui_kit::Background::from(color(i * 30))))
+        .map(|i| format!("{:?}", guiraffe_gpui::Background::from(color(i * 30))))
         .collect();
     assert_eq!(colors, expected);
     // That the second batch draws over item 5's label is checked in pixels in

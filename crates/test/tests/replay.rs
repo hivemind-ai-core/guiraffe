@@ -4,8 +4,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     Context, FocusHandle, IntoElement, Render, Role, TestAppContext, TestSupportExt,
     VisualTestContext, Window, div, px,
 };
@@ -75,7 +75,7 @@ fn script() -> Script {
     )
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_script_runs_again_and_its_assertions_hold(cx: &mut TestAppContext) {
     let (events, clicks, vcx) = mount(cx);
     let mut driver = Driver::new(vcx, events);
@@ -85,7 +85,7 @@ fn a_script_runs_again_and_its_assertions_hold(cx: &mut TestAppContext) {
     assert_eq!(result.steps.len(), 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_script_that_breaks_fails_with_the_reason(cx: &mut TestAppContext) {
     let (events, _clicks, vcx) = mount(cx);
     let mut driver = Driver::new(vcx, events);
@@ -112,7 +112,7 @@ fn a_script_that_breaks_fails_with_the_reason(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_script_is_a_json_document(cx: &mut TestAppContext) {
     let (events, _clicks, vcx) = mount(cx);
     let mut driver = Driver::new(vcx, events);

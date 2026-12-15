@@ -1,7 +1,7 @@
 //! The chip engine: rounded, outlined chips with gaps; the selected one is tinted and
 //! carries a check mark. Draws [`SegmentedStyle::CHIPS`] (single-select chips).
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, IntoElement, MouseButton, ParentElement, SharedString, TestSupportExt, Window,
     component::{Icon, IconName},
     div,
@@ -130,7 +130,7 @@ impl SegmentedControl {
                             div()
                                 .id(tab_close_id(id))
                                 .test_support()
-                                .role(gpui_kit::Role::Button)
+                                .role(guiraffe_gpui::Role::Button)
                                 .aria_label(SharedString::from(format!("Close {}", item.label)))
                                 .on_mouse_down(MouseButton::Left, |_, window, cx| {
                                     window.prevent_default();
@@ -181,9 +181,9 @@ impl SegmentedControl {
                 root.child(
                     OverflowRow::new(&self.row)
                         .axis(if vertical {
-                            gpui_kit::Axis::Vertical
+                            guiraffe_gpui::Axis::Vertical
                         } else {
-                            gpui_kit::Axis::Horizontal
+                            guiraffe_gpui::Axis::Horizontal
                         })
                         .spacing(gap)
                         .pins([pin, None])

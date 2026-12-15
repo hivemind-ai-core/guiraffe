@@ -3,7 +3,7 @@ use crate::{
     OverlayError, OverlayHost,
     toast::{Toast, ToastId},
 };
-use gpui_kit::{App, Window};
+use guiraffe_gpui::{App, Window};
 pub fn show(window: &mut Window, cx: &mut App, toast: Toast) -> Result<(), OverlayError> {
     OverlayHost::notify(window, cx, toast)
 }

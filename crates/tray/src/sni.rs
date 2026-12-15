@@ -3,7 +3,7 @@
 //! extension, and other SNI hosts. Tested on Linux.
 use std::sync::{Arc, Mutex};
 
-use gpui_kit::{App, Task};
+use guiraffe_gpui::{App, Task};
 use ksni::{
     Icon, MenuItem, Status, ToolTip, TrayMethods,
     menu::{CheckmarkItem, StandardItem, SubMenu},

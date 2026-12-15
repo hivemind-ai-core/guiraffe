@@ -1,6 +1,6 @@
 use crate::common;
-use gpui_kit::test::{TestSupportExt, TestWindowExt};
-use gpui_kit::{
+use guiraffe_gpui::test::{TestSupportExt, TestWindowExt};
+use guiraffe_gpui::{
     AppContext, Context, Entity, SharedString, TestAppContext, Window, div, prelude::*, px,
 };
 
@@ -33,7 +33,7 @@ impl Render for Host {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cached_child_hides_and_reappears_after_refresh(cx: &mut TestAppContext) {
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| Host {
@@ -59,7 +59,7 @@ fn cached_child_hides_and_reappears_after_refresh(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn unmount_and_remount_do_not_retain_old_metadata(cx: &mut TestAppContext) {
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| Host {
@@ -129,7 +129,7 @@ impl Render for Rows {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn composite_ids_follow_reordered_rows(cx: &mut TestAppContext) {
     let (handle, handle_content) =
         common::open_window(cx, None, |_, cx| cx.new(|_| Rows { reversed: false }));
@@ -152,7 +152,7 @@ fn composite_ids_follow_reordered_rows(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn closing_one_window_preserves_other_window_and_owned_snapshot(cx: &mut TestAppContext) {
     let (first, _) = common::open_window(cx, None, |_, cx| {
         cx.new(|_| Child {
@@ -184,7 +184,7 @@ fn closing_one_window_preserves_other_window_and_owned_snapshot(cx: &mut TestApp
 
 #[test]
 fn observation_preserves_accessibility_role_and_properties() {
-    use gpui_kit::{Element, Role};
+    use guiraffe_gpui::{Element, Role};
     let native = div()
         .id("control")
         .role(Role::Button)
@@ -198,8 +198,8 @@ fn observation_preserves_accessibility_role_and_properties() {
         .test_support();
     assert_eq!(Element::id(&native), Element::id(&observed));
     assert_eq!(native.a11y_role(), observed.a11y_role());
-    let mut expected = gpui_kit::accesskit::Node::new(Role::Button);
-    let mut actual = gpui_kit::accesskit::Node::new(Role::Button);
+    let mut expected = guiraffe_gpui::accesskit::Node::new(Role::Button);
+    let mut actual = guiraffe_gpui::accesskit::Node::new(Role::Button);
     native.write_a11y_info(&mut expected);
     observed.write_a11y_info(&mut actual);
     assert_eq!(actual.label(), expected.label());
@@ -212,7 +212,7 @@ impl Render for Described {
         div()
             .id("theme")
             .test_support()
-            .role(gpui_kit::Role::ComboBox)
+            .role(guiraffe_gpui::Role::ComboBox)
             .aria_label("Theme")
             .aria_description("Applies to every window")
             .aria_placeholder("Choose a theme")
@@ -220,7 +220,7 @@ impl Render for Described {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn snapshot_reads_description_and_placeholder(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Described));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -258,7 +258,7 @@ impl Render for Clipped {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clipped_center_does_not_bypass_native_hit_testing(cx: &mut TestAppContext) {
     let clicks = std::rc::Rc::new(std::cell::Cell::new(0));
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -274,7 +274,7 @@ fn clipped_center_does_not_bypass_native_hit_testing(cx: &mut TestAppContext) {
         assert_eq!(target.bounds().size.width, px(100.));
         window.click("partly-visible", cx);
         assert_eq!(clicks.get(), 0);
-        window.click_at("partly-visible", gpui_kit::point(px(10.), px(20.)), cx);
+        window.click_at("partly-visible", guiraffe_gpui::point(px(10.), px(20.)), cx);
     })
     .unwrap();
     assert_eq!(clicks.get(), 1);
@@ -299,7 +299,7 @@ impl Render for ManyRows {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn large_frame_removes_stale_records_when_list_shrinks(cx: &mut TestAppContext) {
     let (handle, handle_content) =
         common::open_window(cx, None, |_, cx| cx.new(|_| ManyRows { count: 1000 }));

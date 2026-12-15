@@ -5,8 +5,8 @@
 
 use std::time::Duration;
 
-use gpui_kit::assets::IconName;
-use gpui_kit::{
+use guiraffe_gpui::assets::IconName;
+use guiraffe_gpui::{
     App, AppContext, ClickEvent, ClipboardItem, Context, Entity, FocusHandle, Focusable,
     InteractiveElement, IntoElement, ParentElement, Render, SharedString, Styled, TestSupportExt,
     Window, div, prelude::*, px,
@@ -35,7 +35,7 @@ type OnCopy = Box<dyn Fn(&SharedString, &mut Window, &mut App) + 'static>;
 /// ```
 /// use guiraffe_components::CopyButton;
 ///
-/// # fn build(cx: &mut gpui_kit::App) {
+/// # fn build(cx: &mut guiraffe_gpui::App) {
 /// let copy = CopyButton::new(cx);
 /// copy.update(cx, |b, cx| b.set_value("npm install guiraffe", cx));
 /// # }

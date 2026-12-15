@@ -1,7 +1,7 @@
 use std::{rc::Rc, sync::Arc};
 
 use chrono::{Datelike, NaiveDate, Timelike};
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, ElementId, Entity, Hsla, InteractiveElement, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, RenderOnce, Role, SharedString,
     StatefulInteractiveElement, StyleRefinement, Styled, TestSupportExt, Window,
@@ -128,7 +128,7 @@ struct Frame<'a> {
 
 impl RenderOnce for Calendar {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        gpui_kit::ViewElement::new(CalendarView(self))
+        guiraffe_gpui::ViewElement::new(CalendarView(self))
     }
 }
 
@@ -136,8 +136,8 @@ impl RenderOnce for Calendar {
 /// hosting view dirty before the draw rather than from an observer after it.
 struct CalendarView(Calendar);
 
-impl gpui_kit::View for CalendarView {
-    fn entity_id(&self) -> Option<gpui_kit::EntityId> {
+impl guiraffe_gpui::View for CalendarView {
+    fn entity_id(&self) -> Option<guiraffe_gpui::EntityId> {
         Some(self.0.state.entity_id())
     }
 
@@ -227,8 +227,8 @@ impl Calendar {
 /// Element state of the hour grid. The frame drops it as soon as a frame omits
 /// the grid (cached reuse keeps it), which is when the now timer must stop.
 struct GridMount {
-    state: gpui_kit::WeakEntity<CalendarState>,
-    cx: gpui_kit::AsyncApp,
+    state: guiraffe_gpui::WeakEntity<CalendarState>,
+    cx: guiraffe_gpui::AsyncApp,
 }
 
 impl Drop for GridMount {
@@ -421,7 +421,7 @@ fn navigation_button(
 }
 
 /// Window `y` in hour-grid content coordinates, which survive scrolling mid-drag.
-fn content_y(state: &CalendarState, y: gpui_kit::Pixels) -> f32 {
+fn content_y(state: &CalendarState, y: guiraffe_gpui::Pixels) -> f32 {
     (y - state.scroll.bounds().origin.y - state.scroll.offset().y).into()
 }
 
@@ -586,13 +586,13 @@ fn timed_view(
                             for (start, end) in shading {
                                 let (start, end) = (start.max(grid_first), end.min(grid_last));
                                 if start < end {
-                                    window.paint_quad(gpui_kit::fill(
-                                        gpui_kit::Bounds::new(
-                                            gpui_kit::point(
+                                    window.paint_quad(guiraffe_gpui::fill(
+                                        guiraffe_gpui::Bounds::new(
+                                            guiraffe_gpui::point(
                                                 bounds.left(),
                                                 bounds.top() + px(start as f32 * per_minute),
                                             ),
-                                            gpui_kit::size(
+                                            guiraffe_gpui::size(
                                                 bounds.size.width,
                                                 px((end - start) as f32 * per_minute),
                                             ),
@@ -611,13 +611,13 @@ fn timed_view(
                                     } else {
                                         grid_color.opacity(0.5)
                                     };
-                                    window.paint_quad(gpui_kit::fill(
-                                        gpui_kit::Bounds::new(
-                                            gpui_kit::point(
+                                    window.paint_quad(guiraffe_gpui::fill(
+                                        guiraffe_gpui::Bounds::new(
+                                            guiraffe_gpui::point(
                                                 bounds.left(),
                                                 bounds.top() + px(minute as f32 * per_minute),
                                             ),
-                                            gpui_kit::size(bounds.size.width, px(1.)),
+                                            guiraffe_gpui::size(bounds.size.width, px(1.)),
                                         ),
                                         color,
                                     ));
@@ -1282,7 +1282,7 @@ fn overflow_affordance(
         .px(px(4.))
         .rounded(px(Size::Xs.radius()))
         .text_size(px(Size::Xs.font_size()))
-        .font_weight(gpui_kit::FontWeight::MEDIUM)
+        .font_weight(guiraffe_gpui::FontWeight::MEDIUM)
         .cursor_pointer()
         .hover(|style| style.underline())
         .child(format!("+{remaining} more"))
@@ -1355,7 +1355,7 @@ fn pointer_capture(state: &Entity<CalendarState>) -> AnyElement {
         |_, _, _| {},
         move |_, _, window, _| {
             window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                if phase != gpui_kit::DispatchPhase::Capture {
+                if phase != guiraffe_gpui::DispatchPhase::Capture {
                     return;
                 }
                 let current = movement.read(cx);
@@ -1378,7 +1378,7 @@ fn pointer_capture(state: &Entity<CalendarState>) -> AnyElement {
                 movement.update(cx, |state, cx| state.update_timed_drag(date, minute, cx));
             });
             window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-                if phase == gpui_kit::DispatchPhase::Capture
+                if phase == guiraffe_gpui::DispatchPhase::Capture
                     && release.read(cx).keyboard.is_none()
                     && release.read(cx).drag.is_some()
                 {
@@ -1416,7 +1416,7 @@ fn resize_handle(
         .h(px(4.))
         .when(top, |handle| handle.top_0())
         .when(!top, |handle| handle.bottom_0())
-        .cursor(gpui_kit::CursorStyle::ResizeUpDown)
+        .cursor(guiraffe_gpui::CursorStyle::ResizeUpDown)
         .on_mouse_down(
             MouseButton::Left,
             move |event: &MouseDownEvent, window, cx| {
@@ -1463,7 +1463,7 @@ fn day_resize_handle(
         .w(px(4.))
         .when(start, |handle| handle.left_0())
         .when(!start, |handle| handle.right_0())
-        .cursor(gpui_kit::CursorStyle::ResizeLeftRight)
+        .cursor(guiraffe_gpui::CursorStyle::ResizeLeftRight)
         .on_mouse_down(MouseButton::Left, move |_, window, cx| {
             window.prevent_default();
             cx.stop_propagation();
@@ -1497,7 +1497,7 @@ fn default_item_content(content: &ItemContent<'_>) -> AnyElement {
         .overflow_hidden()
         .whitespace_nowrap()
         .text_ellipsis()
-        .font_weight(gpui_kit::FontWeight::MEDIUM)
+        .font_weight(guiraffe_gpui::FontWeight::MEDIUM)
         .when_some(content.icon.clone(), |title, icon| {
             title.child(icon).child(" ")
         })
@@ -1651,7 +1651,7 @@ fn year_view(frame: &Frame<'_>, cx: &mut App) -> AnyElement {
                     number
                         .bg(today_colors.background.to_hsla())
                         .text_color(today_colors.foreground.to_hsla())
-                        .font_weight(gpui_kit::FontWeight::BOLD)
+                        .font_weight(guiraffe_gpui::FontWeight::BOLD)
                 })
                 .when(selected == date && !is_today, |number| {
                     number
@@ -1710,7 +1710,7 @@ fn year_view(frame: &Frame<'_>, cx: &mut App) -> AnyElement {
                         .compact()
                         .self_start()
                         .tab_stop(frame.tab)
-                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                        .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD)
                         .label(locale.month(month).to_string())
                         .on_click(move |_, _, cx| {
                             entity.update(cx, |state, cx| {
@@ -1878,7 +1878,7 @@ fn month_view(frame: &Frame<'_>, renderer: Option<&ItemRenderer>, cx: &mut App) 
                 number
                     .bg(today_colors.background.to_hsla())
                     .text_color(today_colors.foreground.to_hsla())
-                    .font_weight(gpui_kit::FontWeight::BOLD)
+                    .font_weight(guiraffe_gpui::FontWeight::BOLD)
             })
             .when(!is_today && selected == date, |number| {
                 number
@@ -2034,7 +2034,7 @@ fn month_chip(
                         .min_w_0()
                         .overflow_hidden()
                         .text_ellipsis()
-                        .font_weight(gpui_kit::FontWeight::MEDIUM)
+                        .font_weight(guiraffe_gpui::FontWeight::MEDIUM)
                         .child(title.clone()),
                 )
                 .into_any_element()
@@ -2217,7 +2217,7 @@ fn overflow_overlay(frame: &Frame<'_>, date: NaiveDate, cx: &App) -> AnyElement 
                 .pb(px(4.))
                 .child(
                     div()
-                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                        .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD)
                         .child(current.locale.date_label(date)),
                 )
                 .child(
@@ -2256,10 +2256,10 @@ fn resolved_color(color: ColorName, variant: Variant, cx: &App) -> guiraffe_core
 }
 
 fn bind_actions<E: InteractiveElement>(root: E, state: &Entity<CalendarState>) -> E {
-    fn on<A: gpui_kit::Action, E: InteractiveElement>(
+    fn on<A: guiraffe_gpui::Action, E: InteractiveElement>(
         root: E,
         state: &Entity<CalendarState>,
-        run: fn(&mut CalendarState, &mut gpui_kit::Context<CalendarState>),
+        run: fn(&mut CalendarState, &mut guiraffe_gpui::Context<CalendarState>),
     ) -> E {
         let state = state.clone();
         root.on_action(move |_: &A, window, cx| {

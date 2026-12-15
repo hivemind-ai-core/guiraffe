@@ -1,6 +1,6 @@
 //! guiraffe-components: typography, surfaces, icons, feedback.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Entity, FontWeight, IntoElement, ParentElement, Styled, Window,
     assets::IconName, div, px,
 };
@@ -13,7 +13,7 @@ use crate::events::EventLog;
 use crate::knobs::{
     Knob, KnobValues, SIZE_NAMES, playground_with, playground_with_update, with_knobs,
 };
-use gpui_kit::AnyElement;
+use guiraffe_gpui::AnyElement;
 
 const VARIANTS: [Variant; 5] = [
     Variant::Filled,
@@ -474,8 +474,8 @@ struct CellStrip {
     cells: MeterCells,
 }
 
-impl gpui_kit::Render for CellStrip {
-    fn render(&mut self, _: &mut Window, cx: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+impl guiraffe_gpui::Render for CellStrip {
+    fn render(&mut self, _: &mut Window, cx: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         let s = guiraffe_core::GuiraffeTheme::global(cx).surfaces();
         div()
             .flex()
@@ -492,8 +492,8 @@ impl gpui_kit::Render for CellStrip {
     }
 }
 
-impl gpui_kit::Render for MeterDemo {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+impl guiraffe_gpui::Render for MeterDemo {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         column([
             example(
                 "Mono, stereo, clipped, gain reduction, horizontal with LUFS",
@@ -621,8 +621,8 @@ struct PanelDemo {
     bank: Entity<MeterBank>,
 }
 
-impl gpui_kit::Render for PanelDemo {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+impl guiraffe_gpui::Render for PanelDemo {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         column([
             example(
                 "Transport: icon buttons with tooltips, latched Rec (on) and Arm (off)",
@@ -647,7 +647,7 @@ impl gpui_kit::Render for PanelDemo {
 }
 
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
-    use gpui_kit::component::IconName;
+    use guiraffe_gpui::component::IconName;
     use guiraffe_components::controls::{
         ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
         ToggleStyle, ValueControl, ValueStyle,
@@ -774,7 +774,7 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Ten editing tools in rows of three widths: what doesn't fit moves into the "…" menu.
 fn overflow_toolbar(_: &mut Window, cx: &mut App) -> AnyView {
-    use gpui_kit::component::{Sizable, button::Button};
+    use guiraffe_gpui::component::{Sizable, button::Button};
     const TOOLS: [&str; 10] = [
         "Select",
         "Draw",

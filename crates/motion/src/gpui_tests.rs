@@ -1,6 +1,6 @@
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div,
 };
@@ -54,7 +54,7 @@ struct Fixture {
     sibling_renders: Rc<Cell<usize>>,
 }
 
-fn fixture(cx: &mut TestAppContext) -> (Fixture, &mut gpui_kit::VisualTestContext) {
+fn fixture(cx: &mut TestAppContext) -> (Fixture, &mut guiraffe_gpui::VisualTestContext) {
     let seen = Rc::new(Cell::new(-1.0));
     let (lr, pr, sr) = (
         Rc::new(Cell::new(0)),
@@ -94,14 +94,14 @@ fn fixture(cx: &mut TestAppContext) -> (Fixture, &mut gpui_kit::VisualTestContex
 }
 
 /// Tests have no platform frame loop: deliver the next frame, then let the redraw happen.
-fn frame(vcx: &mut gpui_kit::VisualTestContext, ms: u64) -> usize {
+fn frame(vcx: &mut guiraffe_gpui::VisualTestContext, ms: u64) -> usize {
     vcx.executor().advance_clock(Duration::from_millis(ms));
     let n = vcx.update(|window, cx| window.simulate_next_frame(cx));
     vcx.run_until_parked();
     n
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn animation_reaches_target_and_only_the_leaf_rerenders(cx: &mut TestAppContext) {
     cx.update(init);
     let (f, vcx) = fixture(cx);
@@ -147,7 +147,7 @@ fn animation_reaches_target_and_only_the_leaf_rerenders(cx: &mut TestAppContext)
     assert_eq!(f.leaf_renders.get(), settled, "zero cost at rest");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn setting_same_target_is_noop(cx: &mut TestAppContext) {
     cx.update(init);
     let (f, vcx) = fixture(cx);
@@ -155,7 +155,7 @@ fn setting_same_target_is_noop(cx: &mut TestAppContext) {
     assert!(!changed);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn reduced_motion_jumps(cx: &mut TestAppContext) {
     cx.update(|cx| {
         init(cx);
@@ -178,7 +178,7 @@ fn reduced_motion_jumps(cx: &mut TestAppContext) {
     assert_eq!(f.seen.get(), 1.0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn init_keeps_existing_prefs(cx: &mut TestAppContext) {
     cx.update(|cx| {
         MotionPrefs::set(
@@ -193,7 +193,7 @@ fn init_keeps_existing_prefs(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn platform_reduce_motion_is_respected(cx: &mut TestAppContext) {
     cx.update(|cx| {
         init(cx);

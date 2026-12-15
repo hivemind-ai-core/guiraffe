@@ -2,7 +2,7 @@
 //! rebuilding anything around it. See `docs/design/compositing.md`.
 
 use super::region::{Region, region};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Element, ElementId, Entity, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, Pixels, Render, Style, Window, relative, size,
 };

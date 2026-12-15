@@ -8,7 +8,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,
     SharedString, Styled, Window, WindowHandle,
     component::{Sizable, badge::Badge, checkbox::Checkbox},
@@ -163,9 +163,9 @@ impl Mounted<'_> {
 }
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_components::init);
     app
 }

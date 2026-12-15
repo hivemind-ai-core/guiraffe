@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Window, div,
 };
@@ -40,10 +40,10 @@ pub fn entries() -> Vec<Entry> {
     ]
 }
 
-fn widget_reference(_: &mut Window, _: &mut App) -> gpui_kit::AnyElement {
+fn widget_reference(_: &mut Window, _: &mut App) -> guiraffe_gpui::AnyElement {
     ui! {
         div {
-            flex flex_col gap: gpui_kit::px(12.)
+            flex flex_col gap: guiraffe_gpui::px(12.)
             for widget in guiraffe_ui::catalog::all_widgets() {
                 {
                     let props = widget.props.iter().map(|prop| prop.name).collect::<Vec<_>>();
@@ -62,7 +62,7 @@ fn widget_reference(_: &mut Window, _: &mut App) -> gpui_kit::AnyElement {
     .into_any_element()
 }
 
-fn macro_demo(_: &mut Window, _: &mut App) -> gpui_kit::AnyElement {
+fn macro_demo(_: &mut Window, _: &mut App) -> guiraffe_gpui::AnyElement {
     let source = r#"ui! {
     div {
         flex flex_col gap_2
@@ -213,7 +213,7 @@ fn data_ui(_: &mut Window, cx: &mut App) -> AnyView {
 
 impl Render for DataUiDemo {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let mut body = div().max_w(gpui_kit::px(520.));
+        let mut body = div().max_w(guiraffe_gpui::px(520.));
         if let Some(ui) = &self.ui {
             body = body.child(ui.clone());
         }

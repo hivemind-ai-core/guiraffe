@@ -1,5 +1,5 @@
 //! Mounted 1,000-control fixture for the provisional protocol gates.
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,
     Window, WindowHandle, div, px, size,
 };
@@ -54,9 +54,9 @@ pub struct Fixture {
 pub const BATCH: usize = 8;
 impl Fixture {
     pub fn new(registered: bool) -> anyhow::Result<Self> {
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut app =
-            HeadlessAppContext::with_platform(text, Arc::new(gpui_kit::assets::Assets), || {
+            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui::assets::Assets), || {
                 Ok(None)
             });
         let mut id = None;
@@ -160,7 +160,7 @@ pub struct Controls {
     app: HeadlessAppContext,
     window: WindowHandle<ControlHost>,
 }
-struct ControlHost(Vec<gpui_kit::AnyView>);
+struct ControlHost(Vec<guiraffe_gpui::AnyView>);
 impl Render for ControlHost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().children(self.0.iter().cloned())
@@ -169,9 +169,9 @@ impl Render for ControlHost {
 impl Controls {
     pub fn new(bound: bool) -> anyhow::Result<Self> {
         use guiraffe_components::controls::*;
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut app =
-            HeadlessAppContext::with_platform(text, Arc::new(gpui_kit::assets::Assets), || {
+            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui::assets::Assets), || {
                 Ok(None)
             });
         app.update(guiraffe_components::init);
@@ -179,7 +179,7 @@ impl Controls {
             let views = (0..1000)
                 .map(|i| {
                     let path = (bound, format!("page/{i}"));
-                    let view: gpui_kit::AnyView = match i % 10 {
+                    let view: guiraffe_gpui::AnyView = match i % 10 {
                         0 => with_path(
                             ButtonControl::new().label("Go"),
                             path,
@@ -323,9 +323,9 @@ struct HostControls {
 impl HostWrites {
     pub fn new() -> anyhow::Result<Self> {
         use guiraffe_components::controls::*;
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut app =
-            HeadlessAppContext::with_platform(text, Arc::new(gpui_kit::assets::Assets), || {
+            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui::assets::Assets), || {
                 Ok(None)
             });
         app.update(guiraffe_components::init);

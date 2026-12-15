@@ -5,8 +5,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     Background, Context, Entity, Hsla, MouseButton, Pixels, Point, Render, TestAppContext,
     VisualTestContext, Window, div, point, px,
 };
@@ -94,7 +94,7 @@ struct Scene<'a> {
 /// Opens the scene, the drop target inline in the root (spliced path) or
 /// in a view of its own (reused path).
 fn open(cx: &mut TestAppContext, own_view: bool) -> Scene<'_> {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let dropped = Rc::new(Cell::new(0));
     let root_renders = RenderCounter::new();
     let zone_renders = RenderCounter::new();
@@ -220,12 +220,12 @@ fn drag_over_drop_and_preview_survive_reuse(cx: &mut TestAppContext, own_view: b
     assert!(!preview(scene.cx), "preview gone");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drop_target_in_a_spliced_ancestor_works_during_a_drag(cx: &mut TestAppContext) {
     drag_over_drop_and_preview_survive_reuse(cx, false);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drop_target_in_a_reused_view_works_during_a_drag(cx: &mut TestAppContext) {
     drag_over_drop_and_preview_survive_reuse(cx, true);
 }

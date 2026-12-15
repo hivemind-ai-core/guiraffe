@@ -2,7 +2,7 @@
 //! from it, unset types and writes go to the app's globals, scopes nest, ids are not reused.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Global, GlobalScope, TestAppContext, active_global_scope, enter_global_scope,
     leave_global_scope,
 };
@@ -12,7 +12,7 @@ impl Global for Paint {}
 struct Other;
 impl Global for Other {}
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scopes_override_reads_nest_and_fall_back(cx: &mut TestAppContext) {
     cx.update(|cx| {
         cx.set_global(Paint(1));

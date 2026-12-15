@@ -20,7 +20,7 @@
 //! [`CachedCanvas`](crate::CachedCanvas), which batches runs of rectangle-only items the
 //! same way. See `docs/guides/quad-batches.md`.
 
-use gpui_kit::{Pixels, Point, QuadBatch, QuadBatchBuilder, Window};
+use guiraffe_gpui::{Pixels, Point, QuadBatch, QuadBatchBuilder, Window};
 
 /// Rectangles painted as one batch and kept between frames. See the [module docs](self).
 #[derive(Debug, Clone, Default)]

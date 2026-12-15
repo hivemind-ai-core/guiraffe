@@ -9,7 +9,7 @@ use std::{
     time::Instant,
 };
 
-use gpui_kit::{Pixels, Point, point, px};
+use guiraffe_gpui::{Pixels, Point, point, px};
 
 use crate::{
     animated::Animated,

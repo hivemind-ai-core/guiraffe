@@ -4,7 +4,7 @@
 //! cross-platform `secondary-` modifier (⌘ on macOS, Ctrl elsewhere). [`binding`] and
 //! [`bind_keys`] parse with the host OS and report bad specs instead of crashing the app.
 
-use gpui_kit::{Action, App, KeyBinding};
+use guiraffe_gpui::{Action, App, KeyBinding};
 
 /// A key binding spec that could not be parsed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,7 +43,7 @@ pub fn binding<A: Action>(
     }
     let predicate = match context {
         Some(c) => Some(std::rc::Rc::new(
-            gpui_kit::KeyBindingContextPredicate::parse(c).map_err(|e| bad(e.to_string()))?,
+            guiraffe_gpui::KeyBindingContextPredicate::parse(c).map_err(|e| bad(e.to_string()))?,
         )),
         None => None,
     };
@@ -73,11 +73,11 @@ pub fn bind_keys(
 mod tests {
     use super::*;
 
-    gpui_kit::actions!(keys_test, [Probe]);
+    guiraffe_gpui::actions!(keys_test, [Probe]);
 
     #[test]
     fn invalid_specs_are_errors_not_panics_and_secondary_resolves() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         cx.update(|cx| {
             assert!(
                 binding("secondary-k", Probe, None, cx).is_ok(),

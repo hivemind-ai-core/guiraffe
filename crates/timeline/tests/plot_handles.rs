@@ -3,7 +3,7 @@
 //! handle (Popover::anchor_point) that keeps its Select open and returns focus to the handle.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
     Modifiers, MouseButton, ParentElement, Pixels, Point, Render, Styled, TestAppContext,
     TestSupportExt, VisualTestContext, Window,
@@ -69,7 +69,7 @@ impl Render for Host {
         let keys = self.keys.clone();
         div()
             .size_full()
-            .on_key_down(move |e: &gpui_kit::KeyDownEvent, _, _| {
+            .on_key_down(move |e: &guiraffe_gpui::KeyDownEvent, _, _| {
                 keys.borrow_mut().push(e.keystroke.key.clone())
             })
             .child(
@@ -151,7 +151,7 @@ fn mount_with(
     positions: Vec<(u64, (f64, f64))>,
 ) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
         guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
@@ -243,7 +243,7 @@ fn brackets(log: &Log) -> Vec<&'static str> {
         .collect()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drag_moves_the_handle_in_world_units_inside_one_begin_end_pair(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let none = Modifiers::default();
@@ -283,7 +283,7 @@ fn a_drag_moves_the_handle_in_world_units_inside_one_begin_end_pair(cx: &mut Tes
     assert_eq!(brackets(&m.log), ["begin", "end", "begin", "end"]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shift_is_fine_and_re_anchors_without_a_jump(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let none = Modifiers::default();
@@ -315,7 +315,7 @@ fn shift_is_fine_and_re_anchors_without_a_jump(cx: &mut TestAppContext) {
     assert!(fine_moves > 0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn alt_drag_is_the_secondary_axis_and_alt_or_ctrl_click_resets(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let alt = mods(false, true, false);
@@ -364,7 +364,7 @@ fn alt_drag_is_the_secondary_axis_and_alt_or_ctrl_click_resets(cx: &mut TestAppC
     assert!(brackets(&m.log).is_empty(), "a click starts no undo group");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_cancels_a_drag_and_restores_the_start(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let none = Modifiers::default();
@@ -382,7 +382,7 @@ fn escape_cancels_a_drag_and_restores_the_start(cx: &mut TestAppContext) {
     assert_eq!(drag, None);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_menu_resolves_the_pressed_handle_before_release(cx: &mut TestAppContext) {
     let m = mount(cx);
     let seen = Rc::new(RefCell::new(Vec::new()));
@@ -392,7 +392,7 @@ fn native_menu_resolves_the_pressed_handle_before_release(cx: &mut TestAppContex
             h.set_context_menu(
                 Some(Rc::new(move |key, menu, _, _| {
                     log.borrow_mut().push(key);
-                    menu.item(gpui_kit::component::menu::PopupMenuItem::new("Reset point"))
+                    menu.item(guiraffe_gpui::component::menu::PopupMenuItem::new("Reset point"))
                 })),
                 cx,
             )
@@ -405,7 +405,7 @@ fn native_menu_resolves_the_pressed_handle_before_release(cx: &mut TestAppContex
     assert_eq!(&*seen.borrow(), &[Some(2)]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppContext) {
     struct Editor(Entity<PlotHandlesState>);
     impl Render for Editor {
@@ -428,7 +428,7 @@ fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppC
         }
     }
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
         guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
@@ -443,7 +443,7 @@ fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppC
                 Some(Rc::new(move |key, menu, _, _| {
                     let picked = picked.clone();
                     menu.item(
-                        gpui_kit::component::menu::PopupMenuItem::new("Reset point")
+                        guiraffe_gpui::component::menu::PopupMenuItem::new("Reset point")
                             .on_click(move |_, _, _| picked.set(key)),
                     )
                 })),
@@ -459,7 +459,7 @@ fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppC
     vcx.run_until_parked();
     vcx.update(|w, cx| {
         w.render_frame(cx);
-        let (_, bounds) = gpui_kit::base::OverlayNode::surfaces(w, cx)
+        let (_, bounds) = guiraffe_gpui::base::OverlayNode::surfaces(w, cx)
             .into_iter()
             .find(|(depth, _)| *depth == 1)
             .expect("nested menu");
@@ -470,18 +470,18 @@ fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppC
     assert!(vcx.update(|w, _| w.try_find("nested-plot").is_some()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn wheel_right_click_and_keys_reach_the_host(cx: &mut TestAppContext) {
     let mut m = mount(cx);
-    m.vcx.simulate_event(gpui_kit::ScrollEvent {
+    m.vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: p(52., 49.),
-        delta: gpui_kit::ScrollDelta::Lines(point(0., 1.)),
-        ..gpui_kit::ScrollEvent::default()
+        delta: guiraffe_gpui::ScrollDelta::Lines(point(0., 1.)),
+        ..guiraffe_gpui::ScrollEvent::default()
     });
-    m.vcx.simulate_event(gpui_kit::ScrollEvent {
+    m.vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: p(5., 5.),
-        delta: gpui_kit::ScrollDelta::Lines(point(0., 1.)),
-        ..gpui_kit::ScrollEvent::default()
+        delta: guiraffe_gpui::ScrollDelta::Lines(point(0., 1.)),
+        ..guiraffe_gpui::ScrollEvent::default()
     });
     m.vcx
         .simulate_mouse_down(p(150., 20.), MouseButton::Right, Modifiers::default());
@@ -516,7 +516,7 @@ fn wheel_right_click_and_keys_reach_the_host(cx: &mut TestAppContext) {
     let _ = &mut m;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_walks_the_handles_and_the_ring_shows_only_for_keyboard_focus(cx: &mut TestAppContext) {
     let m = mount(cx);
     let ring = |m: &mut Mounted| {
@@ -567,7 +567,7 @@ fn tab_walks_the_handles_and_the_ring_shows_only_for_keyboard_focus(cx: &mut Tes
     assert_eq!(ring(&mut m), None);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_anchored_popover_opens_at_the_handle_keeps_its_select_and_returns_focus(
     cx: &mut TestAppContext,
 ) {
@@ -581,14 +581,14 @@ fn the_anchored_popover_opens_at_the_handle_keeps_its_select_and_returns_focus(
     // Double-click types: the popover opens beside handle 1 at (50, 50).
     let none = Modifiers::default();
     m.vcx.simulate_click(p(50., 50.), none);
-    m.vcx.simulate_event(gpui_kit::MouseDownEvent {
+    m.vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
         position: p(50., 50.),
         modifiers: none,
         button: MouseButton::Left,
         click_count: 2,
         first_mouse: false,
     });
-    m.vcx.simulate_event(gpui_kit::MouseUpEvent {
+    m.vcx.simulate_event(guiraffe_gpui::MouseUpEvent {
         position: p(50., 50.),
         modifiers: none,
         button: MouseButton::Left,
@@ -619,7 +619,7 @@ fn the_anchored_popover_opens_at_the_handle_keeps_its_select_and_returns_focus(
     m.vcx.run_until_parked();
     let list = m.vcx.update(|window, cx| {
         window.render_frame(cx);
-        gpui_kit::base::OverlayNode::surfaces(window, cx)
+        guiraffe_gpui::base::OverlayNode::surfaces(window, cx)
             .into_iter()
             .find(|(depth, _)| *depth == 1)
             .map(|(_, bounds)| bounds)
@@ -676,7 +676,7 @@ fn pure_drag_maps_pixels_to_world_and_clamps() {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hovering_a_handle_re_renders_the_handles_not_the_host(cx: &mut TestAppContext) {
     let m = mount(cx);
     let renders = m.vcx.update(|_, cx| m.host.read(cx).renders.clone());
@@ -694,7 +694,7 @@ fn hovering_a_handle_re_renders_the_handles_not_the_host(cx: &mut TestAppContext
     assert_eq!(renders.get(), before, "hover is the handles' view's own");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn handles_on_a_frequency_plot_sit_on_the_grid_lines_and_drag_in_hertz(cx: &mut TestAppContext) {
     use guiraffe_timeline::{
         FrequencyGrid, Layer,
@@ -780,7 +780,7 @@ fn events<T>(log: &Log, f: impl Fn(&PlotHandleEvent) -> Option<T>) -> Vec<T> {
     log.borrow().iter().filter_map(f).collect()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hover_changes_are_reported(cx: &mut TestAppContext) {
     let m = mount(cx);
     let none = Modifiers::default();
@@ -796,7 +796,7 @@ fn hover_changes_are_reported(cx: &mut TestAppContext) {
     assert_eq!(hovers, [Some(1), Some(2), None]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_fine_mode_slows_drags_wheel_and_arrows_without_shift(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let none = Modifiers::default();
@@ -830,10 +830,10 @@ fn the_fine_mode_slows_drags_wheel_and_arrows_without_shift(cx: &mut TestAppCont
 
     m.vcx
         .update(|_, cx| m.handles.update(cx, |h, cx| h.set_fine(true, cx)));
-    m.vcx.simulate_event(gpui_kit::ScrollEvent {
+    m.vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: p(150., 20.),
-        delta: gpui_kit::ScrollDelta::Lines(point(0., 1.)),
-        ..gpui_kit::ScrollEvent::default()
+        delta: guiraffe_gpui::ScrollDelta::Lines(point(0., 1.)),
+        ..guiraffe_gpui::ScrollEvent::default()
     });
     m.vcx.simulate_keystrokes("up");
     let log = m.log.borrow().clone();
@@ -847,7 +847,7 @@ fn the_fine_mode_slows_drags_wheel_and_arrows_without_shift(cx: &mut TestAppCont
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn per_handle_size_hollow_style_and_tooltip(cx: &mut TestAppContext) {
     use guiraffe_core::Size;
     use guiraffe_timeline::plot_handles::HandleStyle;
@@ -894,7 +894,7 @@ fn per_handle_size_hollow_style_and_tooltip(cx: &mut TestAppContext) {
         .simulate_mouse_up(p(70., 50.), MouseButton::Left, none);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_during_an_empty_area_drag_is_reported(cx: &mut TestAppContext) {
     let m = mount(cx);
     let none = Modifiers::default();
@@ -918,7 +918,7 @@ fn escape_during_an_empty_area_drag_is_reported(cx: &mut TestAppContext) {
     assert!(brackets(&m.log).is_empty(), "no handle gesture");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn home_and_end_reach_the_host(cx: &mut TestAppContext) {
     let m = mount(cx);
     let none = Modifiers::default();
@@ -937,15 +937,15 @@ fn home_and_end_reach_the_host(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_wheel_line_size_is_configurable(cx: &mut TestAppContext) {
     let m = mount(cx);
     m.vcx
         .update(|_, cx| m.handles.update(cx, |h, _| h.set_wheel_line_px(16.)));
-    m.vcx.simulate_event(gpui_kit::ScrollEvent {
+    m.vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: p(50., 50.),
-        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.), px(32.))),
-        ..gpui_kit::ScrollEvent::default()
+        delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(0.), px(32.))),
+        ..guiraffe_gpui::ScrollEvent::default()
     });
     let lines = events(&m.log, |e| match e {
         PlotHandleEvent::Wheel { lines, .. } => Some(*lines),
@@ -954,7 +954,7 @@ fn the_wheel_line_size_is_configurable(cx: &mut TestAppContext) {
     assert_eq!(lines, [2.]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_press_is_reported_on_its_frame_and_a_still_click_after_it(cx: &mut TestAppContext) {
     let m = mount(cx);
     let none = Modifiers::default();
@@ -984,7 +984,7 @@ fn a_press_is_reported_on_its_frame_and_a_still_click_after_it(cx: &mut TestAppC
     assert!(brackets(&m.log).is_empty(), "a still click begins no drag");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_locked_handle_moves_along_one_axis(cx: &mut TestAppContext) {
     use guiraffe_core::AxisLock;
     let mut m = mount(cx);
@@ -1037,7 +1037,7 @@ fn terminals(log: &Log) -> Vec<&'static str> {
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_before_the_threshold_sends_press_cancel(cx: &mut TestAppContext) {
     let m = mount(cx);
     let none = Modifiers::default();
@@ -1054,7 +1054,7 @@ fn escape_before_the_threshold_sends_press_cancel(cx: &mut TestAppContext) {
     }));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_right_drag_on_a_handle_is_an_area_drag_that_ends(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let none = Modifiers::default();
@@ -1086,7 +1086,7 @@ fn a_right_drag_on_a_handle_is_an_area_drag_that_ends(cx: &mut TestAppContext) {
     assert_eq!(terminals(&m.log), ["press", "area-begin", "area-cancel"]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn minimum_hit_diameter_changes_hits_and_virtual_bounds(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     let side = |m: &mut Mounted<'_>| {

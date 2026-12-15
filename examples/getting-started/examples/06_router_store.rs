@@ -5,7 +5,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, WindowOptions,
     component::{
@@ -218,7 +218,7 @@ impl Shell {
             })
     }
 
-    fn todos_page(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+    fn todos_page(&self, cx: &mut Context<Self>) -> guiraffe_gpui::AnyElement {
         let rows = self.todos.get(cx).iter().map(|todo| {
             let (id, store, router) = (todo.id, self.store.clone(), self.router.clone());
             let toggle = self.store.clone();
@@ -270,7 +270,7 @@ impl Shell {
             .into_any_element()
     }
 
-    fn todo_page(&self, id: u64, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+    fn todo_page(&self, id: u64, cx: &mut Context<Self>) -> guiraffe_gpui::AnyElement {
         let back = self.router.clone();
         let body = match self.todos.get(cx).iter().find(|t| t.id == id) {
             Some(todo) => div()
@@ -303,7 +303,7 @@ impl Shell {
             .into_any_element()
     }
 
-    fn settings_page(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+    fn settings_page(&self, cx: &mut Context<Self>) -> guiraffe_gpui::AnyElement {
         let history = self.router.history(cx);
         div()
             .flex()
@@ -391,7 +391,7 @@ fn devtools(store: &Store<AppState>, cx: &mut App) -> guiraffe_devtools::Devtool
 }
 
 fn main() {
-    gpui_kit::application()
+    guiraffe_gpui::application()
         .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(|cx: &mut App| {
             guiraffe_components::init(cx);
@@ -404,7 +404,7 @@ fn main() {
                 let shell = cx.new(|cx| Shell::new(store, window, cx));
                 #[cfg(feature = "devtools")]
                 shell.read(cx).devtools.clone().focus(window, cx);
-                cx.new(|cx| gpui_kit::component::Root::new(shell, window, cx))
+                cx.new(|cx| guiraffe_gpui::component::Root::new(shell, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the todos window: {error}");

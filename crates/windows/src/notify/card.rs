@@ -1,7 +1,7 @@
 //! The themed notification card. Usable on its own (in-app) and inside notification windows.
 use std::rc::Rc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, BoxShadow, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement,
     RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window,
     component::{
@@ -180,7 +180,7 @@ impl RenderOnce for NotificationCard {
                 div()
                     .h(px(line(TITLE)))
                     .text_size(px(TITLE.font_size()))
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD)
                     .text_color(surfaces.text.to_hsla())
                     .truncate()
                     .child(content.title.clone()),
@@ -327,7 +327,7 @@ impl RenderOnce for NotificationCard {
                     .hover(|s| s.bg(surfaces.hover.to_hsla()))
                     .on_click(move |_, window, cx| f(window, cx))
             });
-        gpui_kit::Refineable::refine(card.style(), &self.style);
+        guiraffe_gpui::Refineable::refine(card.style(), &self.style);
         card
     }
 }

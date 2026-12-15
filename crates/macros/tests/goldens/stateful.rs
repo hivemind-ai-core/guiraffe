@@ -14,7 +14,7 @@ pub struct __CounterControlled {
     count: ::core::option::Option<i32>,
     on_count_change: ::core::option::Option<
         ::std::rc::Rc<
-            dyn ::core::ops::Fn(&i32, &mut ::gpui_kit::Window, &mut ::gpui_kit::App),
+            dyn ::core::ops::Fn(&i32, &mut ::guiraffe_gpui::Window, &mut ::guiraffe_gpui::App),
         >,
     >,
 }
@@ -60,8 +60,8 @@ impl Counter {
         mut self,
         callback: impl ::core::ops::Fn(
             &i32,
-            &mut ::gpui_kit::Window,
-            &mut ::gpui_kit::App,
+            &mut ::guiraffe_gpui::Window,
+            &mut ::guiraffe_gpui::App,
         ) + 'static,
     ) -> Self {
         self.controlled.on_count_change = ::core::option::Option::Some(
@@ -94,8 +94,8 @@ impl ::guiraffe_ui::__macro::Stateful for CounterState {
     fn commit(
         &mut self,
         next: CounterFields,
-        window: &mut ::gpui_kit::Window,
-        cx: &mut ::gpui_kit::Context<Self>,
+        window: &mut ::guiraffe_gpui::Window,
+        cx: &mut ::guiraffe_gpui::Context<Self>,
     ) {
         let mut changed = false;
         if next.count != self.fields.count {
@@ -117,20 +117,20 @@ impl ::guiraffe_ui::__macro::Stateful for CounterState {
         }
     }
 }
-impl ::gpui_kit::Render for CounterState {
+impl ::guiraffe_gpui::Render for CounterState {
     fn render(
         &mut self,
-        _: &mut ::gpui_kit::Window,
-        cx: &mut ::gpui_kit::Context<Self>,
-    ) -> impl ::gpui_kit::IntoElement {
+        _: &mut ::guiraffe_gpui::Window,
+        cx: &mut ::guiraffe_gpui::Context<Self>,
+    ) -> impl ::guiraffe_gpui::IntoElement {
         let ::core::option::Option::Some(props) = ::core::clone::Clone::clone(
             &self.props,
         ) else {
-            return ::gpui_kit::IntoElement::into_any_element(::gpui_kit::Empty);
+            return ::guiraffe_gpui::IntoElement::into_any_element(::guiraffe_gpui::Empty);
         };
         let CounterFields { count } = ::core::clone::Clone::clone(&self.fields);
         let __CounterProps { step } = props;
-        ::gpui_kit::IntoElement::into_any_element(
+        ::guiraffe_gpui::IntoElement::into_any_element(
             Counter::__guiraffe_render(
                 ::guiraffe_ui::__macro::StateHandle::new(cx.weak_entity()),
                 count,
@@ -141,7 +141,7 @@ impl ::gpui_kit::Render for CounterState {
 }
 impl ::guiraffe_ui::__macro::Observe for CounterState {
     type Snapshot = ::guiraffe_ui::__macro::ControlSnapshot;
-    fn snapshot(&self, _: &::gpui_kit::App) -> ::guiraffe_ui::__macro::ControlSnapshot {
+    fn snapshot(&self, _: &::guiraffe_gpui::App) -> ::guiraffe_ui::__macro::ControlSnapshot {
         ::guiraffe_ui::__macro::ControlSnapshot {
             value: ::core::option::Option::Some(
                 ::guiraffe_ui::__macro::StateValue::to_value(&self.fields.count),
@@ -168,8 +168,8 @@ impl ::guiraffe_ui::__macro::Drive for CounterState {
     fn apply(
         &mut self,
         action: ::guiraffe_ui::__macro::Value,
-        window: &mut ::gpui_kit::Window,
-        cx: &mut ::gpui_kit::Context<Self>,
+        window: &mut ::guiraffe_gpui::Window,
+        cx: &mut ::guiraffe_gpui::Context<Self>,
     ) -> ::core::result::Result<(), ::guiraffe_ui::__macro::ActionError> {
         let mut next = ::core::clone::Clone::clone(&self.fields);
         next.count = <i32 as ::guiraffe_ui::__macro::StateValue>::from_value(&action)
@@ -180,16 +180,16 @@ impl ::guiraffe_ui::__macro::Drive for CounterState {
         ::core::result::Result::Ok(())
     }
 }
-impl ::gpui_kit::RenderOnce for Counter {
+impl ::guiraffe_gpui::RenderOnce for Counter {
     fn render(
         self,
-        window: &mut ::gpui_kit::Window,
-        cx: &mut ::gpui_kit::App,
-    ) -> impl ::gpui_kit::IntoElement {
+        window: &mut ::guiraffe_gpui::Window,
+        cx: &mut ::guiraffe_gpui::App,
+    ) -> impl ::guiraffe_gpui::IntoElement {
         let Self { id, props, initial, controlled } = self;
         let entity = window
             .use_keyed_state(
-                ::gpui_kit::ElementId::Name(::core::clone::Clone::clone(&id)),
+                ::guiraffe_gpui::ElementId::Name(::core::clone::Clone::clone(&id)),
                 cx,
                 move |_, _| CounterState {
                     fields: initial,
@@ -222,12 +222,12 @@ impl ::gpui_kit::RenderOnce for Counter {
                 cx,
             );
         }
-        ::gpui_kit::AnyView::from(entity)
+        ::guiraffe_gpui::AnyView::from(entity)
     }
 }
-impl ::gpui_kit::IntoElement for Counter {
-    type Element = ::gpui_kit::ViewElement<Self>;
+impl ::guiraffe_gpui::IntoElement for Counter {
+    type Element = ::guiraffe_gpui::ViewElement<Self>;
     fn into_element(self) -> Self::Element {
-        ::gpui_kit::ViewElement::new(self)
+        ::guiraffe_gpui::ViewElement::new(self)
     }
 }

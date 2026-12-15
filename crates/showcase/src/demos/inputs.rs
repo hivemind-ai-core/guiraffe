@@ -1,6 +1,6 @@
 //! guiraffe-inputs: chips, tags, range slider, password strength, dropzone.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, Entity, IntoElement, ParentElement, Styled, Window, div, px,
 };
 use guiraffe_components::Text;

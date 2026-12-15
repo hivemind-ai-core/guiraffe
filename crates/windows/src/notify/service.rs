@@ -2,7 +2,7 @@
 //! a screen corner, holding the card stack.
 use std::{collections::HashMap, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, Global, InteractiveElement,
     IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Task,
     Window, WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowHandle, WindowKind,
@@ -100,7 +100,7 @@ type Handler = Rc<dyn Fn(&WindowNotificationEvent, &mut App)>;
 
 /// The clock used by the service: the GPUI executor's, so test executors can advance it.
 struct ExecutorClock {
-    executor: gpui_kit::BackgroundExecutor,
+    executor: guiraffe_gpui::BackgroundExecutor,
     origin: std::time::Instant,
 }
 impl Clock for ExecutorClock {
@@ -435,7 +435,7 @@ fn open_layer(
     stack: Entity<NotificationStack>,
     cx: &mut App,
 ) -> anyhow::Result<WindowHandle<StackView>> {
-    use gpui_kit::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
+    use guiraffe_gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
     let ([top, right, bottom, left], [mt, mr, mb, ml]) = layer_anchor(&config.stack);
     let mut anchor = Anchor::empty();
     for (on, edge) in [
@@ -509,7 +509,7 @@ fn same_size(a: (f32, f32), b: (f32, f32)) -> bool {
     (a.0 - b.0).abs() < 0.5 && (a.1 - b.1).abs() < 0.5
 }
 
-fn input_region(layout: &StackLayout) -> Vec<Bounds<gpui_kit::Pixels>> {
+fn input_region(layout: &StackLayout) -> Vec<Bounds<guiraffe_gpui::Pixels>> {
     layout
         .slots
         .iter()
@@ -519,7 +519,7 @@ fn input_region(layout: &StackLayout) -> Vec<Bounds<gpui_kit::Pixels>> {
 
 fn set_input_region(
     handle: WindowHandle<StackView>,
-    rects: Vec<Bounds<gpui_kit::Pixels>>,
+    rects: Vec<Bounds<guiraffe_gpui::Pixels>>,
     cx: &mut App,
 ) {
     // Wayland only (elsewhere a no-op): clicks between cards reach the windows below.
@@ -787,13 +787,13 @@ impl NotificationWindows {
 #[cfg(test)]
 mod teardown_tests {
     use super::*;
-    use gpui_kit::TestAppContext;
+    use guiraffe_gpui::TestAppContext;
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn notification_owner_teardown_releases_queued_handlers(cx: &mut TestAppContext) {
         let payload = Rc::new("captured action".repeat(128));
         let service = cx.update(|cx| {
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::component::init(cx);
             let service = init(
                 NotificationWindowsConfig {
                     stack: StackConfig {

@@ -29,7 +29,7 @@ World units are the roll's own, as f64: beats across, pitch rows down. A `ViewTr
 the one viewport (#245) maps them to pixels; the canvas keeps no viewport of its own.
 
 ```rust
-use gpui_kit::{Entity, hsla, px};
+use guiraffe_gpui::{Entity, hsla, px};
 use guiraffe_components::cached_canvas::{
     CachedCanvas, CachedCanvasState, Sketch, ViewTransform, WorldPoint, WorldRect,
 };

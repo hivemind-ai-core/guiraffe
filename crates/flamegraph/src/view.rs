@@ -1,6 +1,6 @@
 use crate::strips::{Projection, RowStrips};
 use crate::{FlameLayout, Frame, FrameClicked, FrameId, FrameSource, LayoutError, Search};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, ContentMask, Context, DispatchPhase, Entity, EventEmitter,
     FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels,
     Point, Render, Role, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Task,
@@ -301,7 +301,7 @@ impl FlameGraph {
         }
     }
 
-    fn motion(&mut self, event: &gpui_kit::MouseMoveEvent, cx: &mut Context<Self>) {
+    fn motion(&mut self, event: &guiraffe_gpui::MouseMoveEvent, cx: &mut Context<Self>) {
         if let Some((previous, moved)) = self.drag {
             let dx = f64::from(f32::from(event.position.x - previous.x));
             if self.width() > 0. && (moved || dx.abs() >= 3.) {
@@ -549,13 +549,13 @@ impl Render for FlameGraph {
                     .bg(surface.body.to_hsla())
                     .on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(|this, event: &gpui_kit::MouseDownEvent, _, _| {
+                        cx.listener(|this, event: &guiraffe_gpui::MouseDownEvent, _, _| {
                             this.drag = Some((event.position, false))
                         }),
                     )
                     .on_mouse_up(
                         MouseButton::Left,
-                        cx.listener(|this, event: &gpui_kit::MouseUpEvent, _, cx| {
+                        cx.listener(|this, event: &guiraffe_gpui::MouseUpEvent, _, cx| {
                             if let Some((_, false)) = this.drag.take()
                                 && let Some(id) = this.hit(event.position)
                                 && let Some(clicked) = this.layout.click(id)
@@ -566,7 +566,7 @@ impl Render for FlameGraph {
                             }
                         }),
                     )
-                    .on_scroll(cx.listener(|this, event: &gpui_kit::ScrollEvent, _, cx| {
+                    .on_scroll(cx.listener(|this, event: &guiraffe_gpui::ScrollEvent, _, cx| {
                         let delta = event.delta.pixel_delta(px(24.));
                         let span = this.domain.end - this.domain.start;
                         let anchor = this.fraction(event.position);
@@ -668,9 +668,9 @@ impl Render for FlameGraph {
                                                     let line = window.text_system().shape_line(
                                                         text,
                                                         px(11.),
-                                                        &[gpui_kit::TextRun {
+                                                        &[guiraffe_gpui::TextRun {
                                                             len,
-                                                            font: gpui_kit::Font::default(),
+                                                            font: guiraffe_gpui::Font::default(),
                                                             color: style.foreground.to_hsla(),
                                                             background_color: None,
                                                             underline: None,
@@ -684,7 +684,7 @@ impl Render for FlameGraph {
                                                             let _ = line.paint(
                                                                 rect.origin + point(px(4.), px(2.)),
                                                                 px(16.),
-                                                                gpui_kit::TextAlign::Left,
+                                                                guiraffe_gpui::TextAlign::Left,
                                                                 None,
                                                                 window,
                                                                 cx,
@@ -706,7 +706,7 @@ impl Render for FlameGraph {
                             move |_, _, window, _| {
                                 let pointer = pointer.clone();
                                 window.on_mouse_event(
-                                    move |event: &gpui_kit::MouseMoveEvent, phase, _, cx| {
+                                    move |event: &guiraffe_gpui::MouseMoveEvent, phase, _, cx| {
                                         if phase == DispatchPhase::Bubble {
                                             let _ = pointer.update(cx, |this, cx| {
                                                 if this.bounds.contains(&event.position) {
@@ -783,8 +783,8 @@ impl Render for Tooltip {
 mod tests {
     use super::*;
     use crate::{Frame, FrameSource};
-    use gpui_kit::test::TestQueryExt;
-    use gpui_kit::{
+    use guiraffe_gpui::test::TestQueryExt;
+    use guiraffe_gpui::{
         Modifiers, ScrollDelta, ScrollEvent, ScrollSource, StyleRefinement, TestAppContext,
         TouchPhase,
     };
@@ -882,7 +882,7 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn deferred_source_validates_and_publishes_after_preview(cx: &mut TestAppContext) {
         for invalid_tail in [false, true] {
             let graph = cx.new(|cx| {
@@ -910,12 +910,12 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn plot_pointer_zoom_pan_focus_and_reset(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
+            guiraffe_gpui::base::init(cx);
             init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let renders = Rc::new(Cell::new(0));
@@ -934,7 +934,7 @@ mod tests {
             .detach();
             let host = cx.new(|_| Host(graph.clone(), renders.clone()));
             let container = cx.new(|_| Container(host));
-            gpui_kit::base::Root::new(container, window, cx)
+            guiraffe_gpui::base::Root::new(container, window, cx)
         });
         window.run_until_parked();
         window.update(|window, cx| window.draw(cx).clear(cx));

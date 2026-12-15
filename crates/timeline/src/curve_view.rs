@@ -6,7 +6,7 @@ use std::{
     rc::Rc,
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
     ModifiersChangedEvent, MouseButton, ParentElement, PathBuilder, Pixels, Render, Role, Styled,
     TestSupportExt, Window, canvas, div, point, prelude::*, px,
@@ -62,7 +62,7 @@ impl HitTest for CurveView {
     type Target = CurveHit;
 
     /// `local` is relative to the plot body (where time 0 of the view is x 0).
-    fn hit(&self, local: gpui_kit::Point<Pixels>, _: &App) -> Option<CurveHit> {
+    fn hit(&self, local: guiraffe_gpui::Point<Pixels>, _: &App) -> Option<CurveHit> {
         let (x, y) = (f64::from(f32::from(local.x)), f64::from(f32::from(local.y)));
         let size = self.body.get().size;
         if x < 0. || y < 0. || x > f64::from(f32::from(size.width)).max(self.surface.axis.width) {
@@ -72,7 +72,7 @@ impl HitTest for CurveView {
     }
 
     /// The keys whose markers lie in body-local `rect`, as [`CurveHit::Key`].
-    fn hits_in(&self, rect: gpui_kit::Bounds<Pixels>, _: &App, out: &mut Vec<CurveHit>) {
+    fn hits_in(&self, rect: guiraffe_gpui::Bounds<Pixels>, _: &App, out: &mut Vec<CurveHit>) {
         let map = self.axis_map();
         let axis = &self.surface.axis;
         let (x0, y0) = (
@@ -918,7 +918,7 @@ impl CurveView {
     /// apply live, so a cancel (Escape, a lost release) ends the drag where it is.
     fn step(&mut self, step: GestureStep<()>, cx: &mut Context<Self>) {
         let at =
-            |p: gpui_kit::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
+            |p: guiraffe_gpui::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
         match step {
             GestureStep::Press(p) => {
                 self.held = p.modifiers;
@@ -944,7 +944,7 @@ impl CurveView {
             GestureStep::PressCancel(_) => {}
         }
     }
-    fn local(&self, p: gpui_kit::Point<Pixels>) -> (f64, f64) {
+    fn local(&self, p: guiraffe_gpui::Point<Pixels>) -> (f64, f64) {
         let b = self.body.get();
         (
             f64::from(f32::from(p.x - b.origin.x)),
@@ -1004,8 +1004,8 @@ impl Render for CurveView {
             .relative()
             .overflow_hidden()
             .bg(theme.surfaces().body.to_hsla())
-            .cursor(gpui_kit::CursorStyle::Crosshair)
-            .on_scroll(cx.listener(|this, e: &gpui_kit::ScrollEvent, _, cx| {
+            .cursor(guiraffe_gpui::CursorStyle::Crosshair)
+            .on_scroll(cx.listener(|this, e: &guiraffe_gpui::ScrollEvent, _, cx| {
                 let d = e.delta.pixel_delta(px(16.));
                 let (x, _) = this.local(e.position);
                 if this.surface.navigate(
@@ -1072,10 +1072,10 @@ impl Render for CurveView {
                                         if let Ok(path) = path.build() {
                                             window.paint_path(path, stroke);
                                         }
-                                        window.paint_quad(gpui_kit::fill(
+                                        window.paint_quad(guiraffe_gpui::fill(
                                             Bounds::new(
                                                 point(p.x - px(3.), p.y - px(3.)),
-                                                gpui_kit::size(px(6.), px(6.)),
+                                                guiraffe_gpui::size(px(6.), px(6.)),
                                             ),
                                             stroke,
                                         ));
@@ -1083,7 +1083,7 @@ impl Render for CurveView {
                                 }
                                 if batch && !chosen {
                                     let mesh = diamonds
-                                        .get_or_insert_with(|| gpui_kit::Path::new(at(x, y)));
+                                        .get_or_insert_with(|| guiraffe_gpui::Path::new(at(x, y)));
                                     crate::plot::append_diamond(
                                         mesh,
                                         [
@@ -1186,7 +1186,7 @@ mod tests {
 
     #[test]
     fn dragging_a_key_moves_it_and_emits() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(curve(), 0.0, 2.0, 0.0, 1.0, cx));
         let events = Rc::new(std::cell::RefCell::new(Vec::new()));
         let ev = events.clone();
@@ -1212,7 +1212,7 @@ mod tests {
 
     #[test]
     fn the_hit_test_agrees_with_what_a_press_grabs_and_set_transform_round_trips() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(curve(), 0.0, 2.0, 0.0, 1.0, cx));
         view.update(&mut cx.clone(), |v, cx| {
             let (a, r) = (*v.axis(), *v.range());
@@ -1233,9 +1233,9 @@ mod tests {
             );
             assert_eq!(v.hit_at(a.x(t), on_line + 40.0), CurveHit::Empty);
             let mut out = Vec::new();
-            let all = gpui_kit::Bounds::new(
-                gpui_kit::point(gpui_kit::px(-1.), gpui_kit::px(-1.)),
-                gpui_kit::size(gpui_kit::px(1e4), gpui_kit::px(1e4)),
+            let all = guiraffe_gpui::Bounds::new(
+                guiraffe_gpui::point(guiraffe_gpui::px(-1.), guiraffe_gpui::px(-1.)),
+                guiraffe_gpui::size(guiraffe_gpui::px(1e4), guiraffe_gpui::px(1e4)),
             );
             v.hits_in(all, cx, &mut out);
             assert_eq!(out.len(), v.curve().keys().len());
@@ -1251,7 +1251,7 @@ mod tests {
 
     #[test]
     fn a_value_axis_maps_keys_and_keeps_the_shown_values() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let mut c = Curve::default();
         c.set(Key::new(0.0, 10.0, Interp::Linear));
         c.set(Key::new(1.0, 100.0, Interp::Linear));
@@ -1281,7 +1281,7 @@ mod tests {
 
     #[test]
     fn frame_keys_fits_time_and_value_and_set_value_window_round_trips() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(curve(), 0.0, 10.0, -5.0, 5.0, cx));
         view.update(&mut cx.clone(), |v, cx| {
             assert!(v.frame_keys(&[(0, 0), (0, 1)], cx));
@@ -1344,7 +1344,7 @@ mod tests {
 
     #[test]
     fn deep_zoom_re_traces_so_chords_stay_under_half_a_pixel() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(eased(), 0.0, 2.0, 0.0, 1.0, cx));
         view.update(&mut cx.clone(), |v, cx| {
             v.set_segment_curve(Some(Rc::new(Quartic)), cx);
@@ -1376,7 +1376,7 @@ mod tests {
 
     #[test]
     fn inserted_and_split_keys_land_on_the_host_curve() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(eased(), 0.0, 2.0, 0.0, 1.0, cx));
         view.update(&mut cx.clone(), |v, cx| {
             v.set_segment_curve(Some(Rc::new(Quartic)), cx);
@@ -1395,7 +1395,7 @@ mod tests {
 
     #[test]
     fn drag_preview_is_snapped_and_release_commits_the_preview() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(curve(), 0.0, 2.0, 0.0, 1.0, cx));
         let events = Rc::new(std::cell::RefCell::new(Vec::new()));
         let ev = events.clone();
@@ -1434,7 +1434,7 @@ mod tests {
     }
     #[test]
     fn bypass_frees_the_drag_and_toggling_it_updates_the_preview() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(curve(), 0.0, 2.0, 0.0, 1.0, cx));
         view.update(&mut cx.clone(), |v, cx| {
             v.set_snap(grid(0.5, 0.5), cx);
@@ -1469,7 +1469,7 @@ mod tests {
     }
     #[test]
     fn snap_applies_to_moves_and_insert_times_per_axis() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(curve(), 0.0, 2.0, 0.0, 1.0, cx));
         view.update(&mut cx.clone(), |v, cx| {
             // Time snaps to tenths; the value axis is free.
@@ -1508,7 +1508,7 @@ mod tests {
     }
     #[test]
     fn a_musical_time_grid_follows_the_host_meter() {
-        let cx = gpui_kit::TestAppContext::single();
+        let cx = guiraffe_gpui::TestAppContext::single();
         let view = cx.update(|cx| CurveView::new(curve(), 0.0, 20.0, 0.0, 1.0, cx));
         view.update(&mut cx.clone(), |v, cx| {
             v.set_snap(

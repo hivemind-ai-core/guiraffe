@@ -1,6 +1,6 @@
 //! A palette-only colour picker (issue 202) offers its featured colours alone: no extra
 //! palettes, no HSLA tab and no hex input, so a fixed-palette host gets only its swatches.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window,
     component::color_picker::{ColorPicker, ColorPickerState},
     div, hsla,
@@ -48,14 +48,14 @@ fn stops(cx: &mut TestAppContext, palette_only: bool) -> usize {
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn palette_only_offers_the_featured_colours_alone(cx: &mut TestAppContext) {
     let only = stops(cx, true);
     // The trigger and three swatches: no tabs, palette rows or hex input.
     assert_eq!(only, 4, "palette-only picker focus stops");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_full_picker_still_offers_its_palettes(cx: &mut TestAppContext) {
     let full = stops(cx, false);
     assert!(

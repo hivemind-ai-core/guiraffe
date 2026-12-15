@@ -6,7 +6,7 @@ Create `CodeHandle` once, keep it in your host, and render `CodeViewer::new(&han
 
 ```rust,no_run
 use std::sync::Arc;
-use gpui_kit::{App, IntoElement};
+use guiraffe_gpui::{App, IntoElement};
 use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer};
 fn code(cx: &mut App) -> impl IntoElement {
     let document = Arc::new(CodeDocument::new(Arc::<str>::from("fn main() {}\n")));

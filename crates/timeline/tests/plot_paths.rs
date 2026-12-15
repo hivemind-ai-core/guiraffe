@@ -3,7 +3,7 @@
 //! the chunk it touched.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window,
     div, px,
 };
@@ -41,7 +41,7 @@ fn polyline(n: usize, f: impl Fn(f64) -> f64) -> PathPoints {
 }
 
 struct Plot<'a> {
-    host: gpui_kit::Entity<Host>,
+    host: guiraffe_gpui::Entity<Host>,
     layers: Vec<Rc<RefCell<Vec<Primitive>>>>,
     cx: &'a mut VisualTestContext,
 }
@@ -83,7 +83,7 @@ fn plot(cx: &mut TestAppContext, layers: usize) -> Plot<'_> {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_unchanged_layer_replays_and_a_changed_one_paints_alone(cx: &mut TestAppContext) {
     let mut p = plot(cx, 4);
     let traces: Vec<_> = (0..4)
@@ -126,7 +126,7 @@ fn an_unchanged_layer_replays_and_a_changed_one_paints_alone(cx: &mut TestAppCon
     assert_eq!(ink.paths_built, 0, "{ink:?}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_pan_moves_paths_without_tessellating(cx: &mut TestAppContext) {
     let mut p = plot(cx, 2);
     let trace = polyline(4_000, |x| (x * 0.01).sin());
@@ -172,7 +172,7 @@ fn a_pan_moves_paths_without_tessellating(cx: &mut TestAppContext) {
     assert_eq!(p.frame().paths_built, first.paths_built);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_change_to_a_long_polyline_rebuilds_only_its_chunk(cx: &mut TestAppContext) {
     let mut p = plot(cx, 1);
     let mut points: Vec<_> = (0..10_000).map(|i| (i as f64, 0.)).collect();

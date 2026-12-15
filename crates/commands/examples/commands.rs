@@ -1,5 +1,5 @@
 //! `cargo run -p guiraffe-commands --example commands`
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, Styled, Window, WindowOptions, div, px,
 };
@@ -90,8 +90,8 @@ fn install(commands: &Commands, status: &Entity<Status>, cx: &mut App) -> Result
     Ok(())
 }
 fn main() {
-    gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+    guiraffe_gpui::application()
+        .with_assets(guiraffe_gpui::assets::Assets)
         .run(|cx| {
             guiraffe_commands::init(cx);
             if let Err(error) = cx.open_window(WindowOptions::default(), |window, cx| {

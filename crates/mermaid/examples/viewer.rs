@@ -2,9 +2,9 @@
 //!
 //! Run with `cargo run -p guiraffe-mermaid --example viewer`.
 
-use gpui_kit::component::Sizable as _;
-use gpui_kit::component::button::Button;
-use gpui_kit::{
+use guiraffe_gpui::component::Sizable as _;
+use guiraffe_gpui::component::button::Button;
+use guiraffe_gpui::{
     App, AppContext as _, Bounds, ClipboardItem, Context, Entity, IntoElement, ParentElement as _,
     Point, Render, Styled as _, Window, WindowBounds, WindowOptions, div, px, size,
 };
@@ -160,7 +160,7 @@ impl Render for Gallery {
                     .child(
                         div()
                             .text_size(px(Size::Lg.font_size()))
-                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .font_weight(guiraffe_gpui::FontWeight::SEMIBOLD)
                             .child(SAMPLES[self.sample].0),
                     )
                     .child(div().flex_1())
@@ -202,10 +202,10 @@ impl Render for Gallery {
 }
 
 fn main() {
-    gpui_kit::application().run(|cx: &mut App| {
+    guiraffe_gpui::application().run(|cx: &mut App| {
         guiraffe_core::init(cx);
         let bounds = Bounds::new(Point::default(), size(px(1000.0), px(720.0)));
-        gpui_kit::open_window(
+        guiraffe_gpui::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()

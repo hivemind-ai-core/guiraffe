@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui_kit::{App, Global};
+use guiraffe_gpui::{App, Global};
 
 use crate::{easing::Easing, spring::Spring};
 

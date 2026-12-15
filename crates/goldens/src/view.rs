@@ -11,7 +11,7 @@ use crate::{
         Decide, Decision, Export, LoadRequest, Loaded, LoadedGolden, Mode, Review, Row, Shared,
     },
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
     Hsla, ImageSource, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement,
     Pixels as Px, Render, RenderImage, SharedString, StatefulInteractiveElement, Styled,
@@ -100,7 +100,7 @@ pub fn load(source: &dyn Source, golden: &Golden) -> anyhow::Result<Loaded> {
 /// Run load requests on the background executor and feed results into the store.
 pub fn install_loader(store: &Store<Review>, source: Arc<dyn Source>, cx: &mut App) {
     store.on_effect(cx, |crate::review::CopySummary(summary), _, cx| {
-        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(summary));
+        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(summary));
     });
     store.on_effect(cx, move |LoadRequest(goldens), store, cx| {
         let weak = store.downgrade();
@@ -161,7 +161,7 @@ fn row_view(key: u32, row: &Row, selected: bool, cx: &App) -> AnyElement {
     let detail = format!("{} · {}", g.theme.label(), g.change.label());
     // A row click is a bus action on the list control, so pointer and keyboard selection
     // take the same path.
-    let select = move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
+    let select = move |_: &guiraffe_gpui::ClickEvent, window: &mut Window, cx: &mut App| {
         controls::dispatch(
             paths::LIST,
             names::SELECT,
@@ -466,7 +466,7 @@ fn compare_body(
 
 /// Ask the compare panel's dock control to pop out or dock back (a bus action on the panel,
 /// not a store event).
-fn dock(action: &'static str) -> impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut App) + 'static {
+fn dock(action: &'static str) -> impl Fn(&guiraffe_gpui::ClickEvent, &mut Window, &mut App) + 'static {
     move |_, window, cx| controls::dispatch(paths::COMPARE, action, Value::Null, window, cx)
 }
 
@@ -715,7 +715,7 @@ impl ReviewApp {
                 cx,
             );
             dock.set_center(
-                gpui_kit::component::dock::DockLayout::tabs()
+                guiraffe_gpui::component::dock::DockLayout::tabs()
                     .panel_view(panel_handle(compare.clone()), cx),
                 window,
                 cx,

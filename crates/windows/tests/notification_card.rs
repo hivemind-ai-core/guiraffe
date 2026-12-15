@@ -1,7 +1,7 @@
 //! Visual goldens for the notification card in both schemes.
 use std::sync::Arc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, HeadlessAppContext, IntoElement, ParentElement, Render, Styled, Window,
     div, px, size,
 };
@@ -56,14 +56,14 @@ fn notification_cards_in_both_schemes() {
     let config = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
         .update_from_env();
     for scheme in [Scheme::Light, Scheme::Dark] {
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
-            Arc::new(gpui_kit::assets::Assets),
-            gpui_kit::platform::current_headless_renderer,
+            Arc::new(guiraffe_gpui::assets::Assets),
+            guiraffe_gpui::platform::current_headless_renderer,
         );
         cx.update(|cx| {
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::component::init(cx);
             apply(
                 GuiraffeTheme {
                     scheme,

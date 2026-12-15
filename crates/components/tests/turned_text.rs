@@ -4,7 +4,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, InteractiveElement, IntoElement, Modifiers, ParentElement, Render,
     StatefulInteractiveElement, Styled, TestAppContext, Window, div, point, px,
 };
@@ -51,7 +51,7 @@ impl Render for Scene {
     }
 }
 
-fn mount(cx: &mut TestAppContext) -> (Rc<Cell<usize>>, &mut gpui_kit::VisualTestContext) {
+fn mount(cx: &mut TestAppContext) -> (Rc<Cell<usize>>, &mut guiraffe_gpui::VisualTestContext) {
     cx.update(guiraffe_components::init);
     let clicks = Rc::new(Cell::new(0));
     let scene_clicks = clicks.clone();
@@ -62,7 +62,7 @@ fn mount(cx: &mut TestAppContext) -> (Rc<Cell<usize>>, &mut gpui_kit::VisualTest
     (clicks, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_turned_line_takes_the_turned_size(cx: &mut TestAppContext) {
     let (_, vcx) = mount(cx);
     let upright = vcx.debug_bounds("upright").unwrap();
@@ -80,7 +80,7 @@ fn a_turned_line_takes_the_turned_size(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_truncated_turned_line_shrinks_along_the_turned_axis(cx: &mut TestAppContext) {
     let (_, vcx) = mount(cx);
     let upright = vcx.debug_bounds("upright").unwrap();
@@ -89,7 +89,7 @@ fn a_truncated_turned_line_shrinks_along_the_turned_axis(cx: &mut TestAppContext
     assert_eq!(cut.size.width, upright.size.height, "the line height stays");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pointer_hits_follow_the_turned_box(cx: &mut TestAppContext) {
     let (clicks, vcx) = mount(cx);
     let turned = vcx.debug_bounds("ccw").unwrap();
@@ -112,7 +112,7 @@ fn pointer_hits_follow_the_turned_box(cx: &mut TestAppContext) {
 // assets), so the public mapping is checked here too.
 #[test]
 fn quarter_turns_map_the_unturned_box_onto_the_turned_box() {
-    use gpui_kit::{Bounds, size};
+    use guiraffe_gpui::{Bounds, size};
     let turned = Bounds::new(point(px(10.), px(20.)), size(px(16.), px(100.)));
     let u = QuarterTurn::Ccw.unturned(turned);
     assert_eq!(u.size, size(px(100.), px(16.)));

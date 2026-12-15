@@ -1,6 +1,6 @@
 //! A channel button has a fixed size and one centered icon. Keep the native
 //! button's hitbox, tooltip, styles and accessibility on its single layout node.
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, Div, Element, ElementId, GlobalElementId, Hitbox, InspectorElementId,
     InteractiveElement, IntoElement, LayoutId, Pixels, Role, SharedString, Stateful, Window,
     accesskit, component::resolve_icon_path, size,
@@ -10,8 +10,8 @@ use guiraffe_core::control::A11yDisabled;
 pub(super) struct ChannelButton {
     pub inner: A11yDisabled<Stateful<Div>>,
     pub icon: SharedString,
-    pub foreground: gpui_kit::Hsla,
-    pub hover_foreground: Option<gpui_kit::Hsla>,
+    pub foreground: guiraffe_gpui::Hsla,
+    pub hover_foreground: Option<guiraffe_gpui::Hsla>,
 }
 
 impl IntoElement for ChannelButton {

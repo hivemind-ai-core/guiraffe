@@ -1,5 +1,5 @@
 //! ScrollArea::track_scroll lets the app jump to a child (section navigation).
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, IntoElement, ParentElement, Render, ScrollHandle, Styled, TestAppContext, Window, div,
     px,
 };
@@ -17,7 +17,7 @@ impl Render for Long {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scroll_to_item_moves_the_area(cx: &mut TestAppContext) {
     let handle = ScrollHandle::new();
     let h = handle.clone();

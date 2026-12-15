@@ -1,6 +1,6 @@
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{Context, IntoElement, ParentElement, Render, TestAppContext, Window, div};
+use guiraffe_gpui::{Context, IntoElement, ParentElement, Render, TestAppContext, Window, div};
 use guiraffe_state::Selected;
 
 use crate::*;
@@ -191,7 +191,7 @@ impl Render for Nav {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn navigation_history_and_selection(cx: &mut TestAppContext) {
     let router = cx.update(|cx| Router::new(AppRoute::Home, cx));
     let r = router.clone();
@@ -261,7 +261,7 @@ fn navigation_history_and_selection(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn guards_block_and_can_be_removed(cx: &mut TestAppContext) {
     let router = cx.update(|cx| Router::new(AppRoute::Home, cx));
     let dirty = Rc::new(Cell::new(true));
@@ -287,7 +287,7 @@ fn guards_block_and_can_be_removed(cx: &mut TestAppContext) {
     assert!(!router.remove_guard(id));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn history_restores_and_store_logs_navigation(cx: &mut TestAppContext) {
     let mut h = History::new(AppRoute::Home, 8);
     h.push(AppRoute::NewProject);
@@ -301,7 +301,7 @@ fn history_restores_and_store_logs_navigation(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn redirect_guard_and_reentrancy(cx: &mut TestAppContext) {
     let router = cx.update(|cx| Router::new(AppRoute::Home, cx));
     // Redirect anything under Search to Home-with-NewProject (e.g. "log in first").
@@ -356,7 +356,7 @@ fn redirect_guard_and_reentrancy(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn redirect_loops_are_blocked_and_unguarded_escape_hatch_works(cx: &mut TestAppContext) {
     let router = cx.update(|cx| Router::new(AppRoute::Home, cx));
     router.add_guard(|_, to, _| match to {
@@ -378,7 +378,7 @@ fn redirect_loops_are_blocked_and_unguarded_escape_hatch_works(cx: &mut TestAppC
     assert_eq!(cx.update(|cx| router.current(cx)), AppRoute::NewProject);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn back_forward_work_with_duplicate_neighbours(cx: &mut TestAppContext) {
     let router = cx.update(|cx| Router::new(AppRoute::Home, cx));
     cx.update(|cx| {

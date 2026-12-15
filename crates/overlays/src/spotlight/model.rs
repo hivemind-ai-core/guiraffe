@@ -7,7 +7,7 @@
 //! query that extends the previous one only rescans the previous matches.
 use super::action::SpotlightAction;
 use crate::search::{PreparedText, Workspace, normalize_into};
-use gpui_kit::SharedString;
+use guiraffe_gpui::SharedString;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;

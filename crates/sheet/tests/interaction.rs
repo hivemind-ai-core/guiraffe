@@ -1,7 +1,7 @@
-use gpui_kit::{Modifiers, TestAppContext, point, px, size};
+use guiraffe_gpui::{Modifiers, TestAppContext, point, px, size};
 use guiraffe_sheet::{Cell, CellPos, SheetModel, SheetState};
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn select_edit_and_undo(cx: &mut TestAppContext) {
     cx.update(guiraffe_core::init);
     let (sheet, window) = cx.add_window_view(|_, cx| {
@@ -43,7 +43,7 @@ fn select_edit_and_undo(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn fill_handle_extends_series_as_one_transaction(cx: &mut TestAppContext) {
     cx.update(guiraffe_core::init);
     let (sheet, window) = cx.add_window_view(|_, cx| {
@@ -63,7 +63,7 @@ fn fill_handle_extends_series_as_one_transaction(cx: &mut TestAppContext) {
     window.run_until_parked();
     let from = point(px(170.), px(75.));
     let to = point(px(170.), px(140.));
-    let button = gpui_kit::MouseButton::Left;
+    let button = guiraffe_gpui::MouseButton::Left;
     window.simulate_mouse_down(from, button, Modifiers::default());
     window.simulate_mouse_move(to, Some(button), Modifiers::default());
     window.simulate_mouse_up(to, button, Modifiers::default());
@@ -83,7 +83,7 @@ fn fill_handle_extends_series_as_one_transaction(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn whole_range_clipboard_paste_is_one_edit(cx: &mut TestAppContext) {
     cx.update(guiraffe_core::init);
     let (sheet, window) =
@@ -92,7 +92,7 @@ fn whole_range_clipboard_paste_is_one_edit(cx: &mut TestAppContext) {
     window.run_until_parked();
     window.simulate_click(point(px(85.), px(40.)), Modifiers::default());
     window.update(|_, cx| {
-        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("10\t11\n12\t13".into()));
+        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string("10\t11\n12\t13".into()));
     });
     window.simulate_keystrokes("ctrl-v shift-down shift-right ctrl-c");
     window.update(|_, cx| {
@@ -108,7 +108,7 @@ fn whole_range_clipboard_paste_is_one_edit(cx: &mut TestAppContext) {
     window.update(|_, cx| assert_eq!(sheet.read(cx).model().cells().count(), 0));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn user_edits_emit_events_and_builders_configure_state(cx: &mut TestAppContext) {
     use guiraffe_sheet::SheetEvent;
     use std::{cell::RefCell, rc::Rc};

@@ -5,7 +5,7 @@ pub trait ModifiersExt {
     fn to_modifiers(&self) -> guiraffe_geometry::Modifiers;
 }
 
-impl ModifiersExt for gpui_kit::Modifiers {
+impl ModifiersExt for guiraffe_gpui::Modifiers {
     fn to_modifiers(&self) -> guiraffe_geometry::Modifiers {
         guiraffe_geometry::Modifiers {
             shift: self.shift,
@@ -23,7 +23,7 @@ mod tests {
 
     #[test]
     fn every_key_converts() {
-        let m = gpui_kit::Modifiers {
+        let m = guiraffe_gpui::Modifiers {
             control: true,
             alt: false,
             shift: true,

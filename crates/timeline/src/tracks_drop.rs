@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{App, Bounds, Context, Div, Pixels, Point, Stateful, WeakEntity, Window};
+use guiraffe_gpui::{App, Bounds, Context, Div, Pixels, Point, Stateful, WeakEntity, Window};
 use guiraffe_dnd::{DropHover, DropTarget};
 
 use super::{TracksView, clip_rect};
@@ -53,7 +53,7 @@ pub struct TrimPreview {
 }
 
 /// The lanes element.
-type Lanes = gpui_kit::base::ObservedElement<Stateful<Div>>;
+type Lanes = guiraffe_gpui::base::ObservedElement<Stateful<Div>>;
 type Attach = dyn Fn(Lanes, &WeakEntity<TracksView>) -> Lanes;
 
 /// The view's external drop: the erased drop target and the live preview.

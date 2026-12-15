@@ -9,7 +9,7 @@
 
 use std::{cell::RefCell, collections::HashMap, hash::Hash, ops::Range, panic::Location, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, ElementId, Entity, IntoElement, ParentElement,
     Pixels, Render, RenderOnce, StyleRefinement, Styled, WeakEntity, Window,
 };
@@ -84,7 +84,7 @@ where
             .and_then(|holder| holder.read(cx).props.body.clone());
         match (body, &self.value) {
             (Some(body), Some(value)) => body(self.item, value, &self.store, window, cx),
-            _ => gpui_kit::Empty.into_any_element(),
+            _ => guiraffe_gpui::Empty.into_any_element(),
         }
     }
 }
@@ -313,7 +313,7 @@ where
                     .iter()
                     .map(|key| cached(rows.row(*key, cx), row_height))
                     .collect();
-                gpui_kit::div()
+                guiraffe_gpui::div()
                     .flex()
                     .flex_col()
                     .w_full()
@@ -324,7 +324,7 @@ where
                 let order = self.order.clone();
                 let rows = self.rows.clone();
                 let height = row_height;
-                gpui_kit::uniform_list(
+                guiraffe_gpui::uniform_list(
                     "bound-rows",
                     order.len(),
                     move |range: Range<usize>, _, cx| {
@@ -424,9 +424,9 @@ where
     K: Copy + Hash + Eq + 'static,
     T: Clone + PartialEq + 'static,
 {
-    type Element = gpui_kit::ViewElement<Self>;
+    type Element = guiraffe_gpui::ViewElement<Self>;
     fn into_element(self) -> Self::Element {
-        gpui_kit::ViewElement::new(self)
+        guiraffe_gpui::ViewElement::new(self)
     }
 }
 

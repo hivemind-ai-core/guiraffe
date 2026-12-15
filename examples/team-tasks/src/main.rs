@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, SharedString, StyleRefinement, Window,
     WindowOptions,
     component::{
@@ -222,8 +222,8 @@ impl Render for TeamTasks {
                                     div {
                                         flex flex_col gap_3 p_3
                                         for (label, width, color) in [
-                                            ("Open · 2", 128., gpui_kit::rgb(0x397dc5)),
-                                            ("Complete · 2", 128., gpui_kit::rgb(0x23876d)),
+                                            ("Open · 2", 128., guiraffe_gpui::rgb(0x397dc5)),
+                                            ("Complete · 2", 128., guiraffe_gpui::rgb(0x23876d)),
                                         ] {
                                             div {
                                                 flex items_center gap_3
@@ -254,7 +254,7 @@ fn init(scheme: Scheme, cx: &mut App) {
 }
 
 fn main() {
-    gpui_kit::application().run(|cx| {
+    guiraffe_gpui::application().run(|cx| {
         init(Scheme::Light, cx);
         let result = cx.open_window(WindowOptions::default(), |window, cx| {
             let tasks = cx.new(|cx| {
@@ -262,7 +262,7 @@ fn main() {
                 cx.observe(&tasks.title, |_, _, cx| cx.notify()).detach();
                 tasks
             });
-            cx.new(|cx| gpui_kit::component::Root::new(tasks, window, cx))
+            cx.new(|cx| guiraffe_gpui::component::Root::new(tasks, window, cx))
         });
         if let Err(error) = result {
             eprintln!("Could not open team tasks: {error}");
@@ -274,7 +274,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::size;
+    use guiraffe_gpui::size;
     use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
     #[test]
@@ -291,7 +291,7 @@ mod tests {
                     Snapshotter::new()?.render(size(px(940.), px(600.)), move |window, cx| {
                         init(scheme, cx);
                         let tasks = cx.new(|cx| TeamTasks::new(page, scheme, window, cx));
-                        cx.new(|cx| gpui_kit::component::Root::new(tasks, window, cx))
+                        cx.new(|cx| guiraffe_gpui::component::Root::new(tasks, window, cx))
                     })?;
                 assert_snapshot(&format!("{name}/{theme}"), &image, &config)?;
             }

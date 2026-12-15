@@ -13,7 +13,7 @@
 //! }))
 //! ```
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, Edges, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
     LayoutId, Length, Pixels, Position, Style, Window, px, relative, size,
 };

@@ -7,7 +7,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render, Styled,
     Window, div, px, size,
 };
@@ -34,9 +34,9 @@ const CHANGE: u64 = 100;
 const POINT: u64 = 75;
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_timeline::init);
     app
 }
@@ -72,7 +72,7 @@ fn trace(phase: f64) -> Primitive {
 /// Median allocations of `step` and its frame, with `layers` polyline layers.
 fn per_frame(
     layers: usize,
-    step: impl Fn(&Entity<Root>, &[Rc<RefCell<Primitive>>], usize, &mut gpui_kit::App),
+    step: impl Fn(&Entity<Root>, &[Rc<RefCell<Primitive>>], usize, &mut guiraffe_gpui::App),
 ) -> u64 {
     let mut app = app();
     let cells: Vec<_> = (0..layers)
@@ -115,7 +115,7 @@ fn plot_frames_cost_what_changed() {
     let notify = |root: &Entity<Root>,
                   _: &[Rc<RefCell<Primitive>>],
                   _: usize,
-                  cx: &mut gpui_kit::App| { cx.notify(root.entity_id()) };
+                  cx: &mut guiraffe_gpui::App| { cx.notify(root.entity_id()) };
     let steady_empty = per_frame(0, notify);
     let steady_full = per_frame(4, notify);
     // Two prebuilt traces, swapped into layer 0 in turn: the swap itself allocates nothing.

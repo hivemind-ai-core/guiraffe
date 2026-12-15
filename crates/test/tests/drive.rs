@@ -4,8 +4,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     Context, FocusHandle, IntoElement, Render, Role, TestAppContext, TestSupportExt,
     VisualTestContext, Window, div,
 };
@@ -68,7 +68,7 @@ fn mount(cx: &mut TestAppContext) -> (EventSink, Rc<Cell<usize>>, &mut VisualTes
     (events, clicks, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_click_runs_the_handler_and_reports_the_events(cx: &mut TestAppContext) {
     let (events, clicks, vcx) = mount(cx);
     let mut driver = Driver::new(vcx, events);
@@ -81,7 +81,7 @@ fn a_click_runs_the_handler_and_reports_the_events(cx: &mut TestAppContext) {
     assert_eq!(result.events[0].name, "save.clicked");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_click_on_a_missing_node_fails_with_a_reason(cx: &mut TestAppContext) {
     let (events, _clicks, vcx) = mount(cx);
     let mut driver = Driver::new(vcx, events);
@@ -93,7 +93,7 @@ fn a_click_on_a_missing_node_fails_with_a_reason(cx: &mut TestAppContext) {
     assert!(error.contains("nope"), "{error:?}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_key_moves_the_focus_and_the_result_says_so(cx: &mut TestAppContext) {
     let (events, _clicks, vcx) = mount(cx);
     let mut driver = Driver::new(vcx, events);
@@ -103,7 +103,7 @@ fn a_key_moves_the_focus_and_the_result_says_so(cx: &mut TestAppContext) {
     assert_eq!(result.focus.after, Some(NodeId::new("save")));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_focus_action_walks_the_focus_to_the_node(cx: &mut TestAppContext) {
     let (events, _clicks, vcx) = mount(cx);
     let mut driver = Driver::new(vcx, events);
@@ -114,7 +114,7 @@ fn a_focus_action_walks_the_focus_to_the_node(cx: &mut TestAppContext) {
     assert_eq!(result.focus.after, Some(NodeId::new("cancel")));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_hover_and_a_scroll_run(cx: &mut TestAppContext) {
     let (events, _clicks, vcx) = mount(cx);
     let mut driver = Driver::new(vcx, events);
@@ -130,7 +130,7 @@ fn a_hover_and_a_scroll_run(cx: &mut TestAppContext) {
     assert!(scrolled.ok, "{scrolled:?}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_resize_moves_the_nodes_that_follow_the_window(cx: &mut TestAppContext) {
     let (events, _clicks, vcx) = mount(cx);
     let mut driver = Driver::new(vcx, events);
@@ -141,7 +141,7 @@ fn a_resize_moves_the_nodes_that_follow_the_window(cx: &mut TestAppContext) {
     assert!(result.ok, "{result:?}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_theme_and_the_fixture_are_switched_through_the_hooks(cx: &mut TestAppContext) {
     let (events, _clicks, vcx) = mount(cx);
     let switched = Rc::new(RefCell::new(String::new()));
@@ -183,7 +183,7 @@ fn the_theme_and_the_fixture_are_switched_through_the_hooks(cx: &mut TestAppCont
     assert!(error.contains("theme"), "{error:?}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_type_action_writes_into_the_focused_node(cx: &mut TestAppContext) {
     let (events, _clicks, vcx) = mount(cx);
     let mut driver = Driver::new(vcx, events);

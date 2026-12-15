@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, Focusable, IntoElement, Modifiers, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px,
 };
@@ -29,7 +29,7 @@ struct Host {
 }
 
 impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         self.renders.hit();
         div().w(px(400.)).child(self.control.clone())
     }
@@ -81,7 +81,7 @@ fn frames(vcx: &mut VisualTestContext, n: usize) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn select_emits_once_and_clamps(cx: &mut TestAppContext) {
     let (control, _, vcx, events) = setup(cx, &["React", "Vue", "Svelte"]);
     vcx.update(|_, cx| control.update(cx, |c, cx| c.select(2, cx)));
@@ -91,7 +91,7 @@ fn select_emits_once_and_clamps(cx: &mut TestAppContext) {
     assert_eq!(*events.borrow(), vec![SegmentedEvent::Changed(2)]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_navigation(cx: &mut TestAppContext) {
     let (control, _, vcx, events) = setup(cx, &["A", "B", "C"]);
     vcx.update(|window, cx| {
@@ -121,7 +121,7 @@ fn keyboard_navigation(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn indicator_animation_does_not_rerender_the_host(cx: &mut TestAppContext) {
     let (control, renders, vcx, _) = setup(cx, &["One", "Two", "Three"]);
     frames(vcx, 3);
@@ -135,7 +135,7 @@ fn indicator_animation_does_not_rerender_the_host(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn items_can_change_and_empty_is_safe(cx: &mut TestAppContext) {
     let (control, _, vcx, events) = setup(cx, &["A", "B", "C"]);
     vcx.update(|_, cx| control.update(cx, |c, cx| c.select(2, cx)));
@@ -156,14 +156,14 @@ fn items_can_change_and_empty_is_safe(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_first_click_selects_without_taking_focus(cx: &mut TestAppContext) {
     let (control, _, vcx, events) = setup(cx, &["A", "B", "C"]);
     frames(vcx, 4);
-    let position = gpui_kit::point(px(333.), px(10.));
-    vcx.simulate_mouse_down(position, gpui_kit::MouseButton::Left, Default::default());
+    let position = guiraffe_gpui::point(px(333.), px(10.));
+    vcx.simulate_mouse_down(position, guiraffe_gpui::MouseButton::Left, Default::default());
     frames(vcx, 2);
-    vcx.simulate_mouse_up(position, gpui_kit::MouseButton::Left, Default::default());
+    vcx.simulate_mouse_up(position, guiraffe_gpui::MouseButton::Left, Default::default());
     frames(vcx, 2);
     assert_eq!(
         control.read_with(vcx, |c, cx| c.selected_index(cx).unwrap_or(0)),
@@ -176,7 +176,7 @@ fn the_first_click_selects_without_taking_focus(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_first_click_moves_the_painted_indicator_without_another_input(cx: &mut TestAppContext) {
     let (_, _, vcx, _) = setup(cx, &["A", "B", "C"]);
     for _ in 0..4 {
@@ -189,7 +189,7 @@ fn the_first_click_moves_the_painted_indicator_without_another_input(cx: &mut Te
     let before = vcx
         .debug_bounds("segment-indicator")
         .expect("initial indicator");
-    vcx.simulate_click(gpui_kit::point(px(333.), px(10.)), Default::default());
+    vcx.simulate_click(guiraffe_gpui::point(px(333.), px(10.)), Default::default());
     vcx.update(|w, cx| w.draw(cx).clear(cx));
     let scheduled = vcx.update(|w, cx| w.simulate_next_frame(cx));
     assert!(
@@ -255,7 +255,7 @@ fn next_frame(vcx: &mut VisualTestContext) -> usize {
     n
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn loader_animates_while_rendered(cx: &mut TestAppContext) {
     let (_loader, _scene, vcx) = loader_scene(cx);
     vcx.run_until_parked();
@@ -263,7 +263,7 @@ fn loader_animates_while_rendered(cx: &mut TestAppContext) {
     assert!(next_frame(vcx) > 0, "and keeps animating");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn loader_under_reduced_motion_requests_no_frames(cx: &mut TestAppContext) {
     cx.update(|cx| {
         guiraffe_components::init(cx);
@@ -281,7 +281,7 @@ fn loader_under_reduced_motion_requests_no_frames(cx: &mut TestAppContext) {
     assert_eq!(next_frame(vcx), 0, "and none later either");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn loader_animation_does_not_rerender_its_host(cx: &mut TestAppContext) {
     let (_loader, scene, vcx) = loader_scene(cx);
     vcx.run_until_parked();
@@ -295,7 +295,7 @@ fn loader_animation_does_not_rerender_its_host(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn loader_settings_are_idsempotent_and_clamped(cx: &mut TestAppContext) {
     let (loader, _scene, vcx) = loader_scene(cx);
     vcx.run_until_parked();
@@ -361,7 +361,7 @@ fn spoiler_scene(
     (out.unwrap_or_else(|| unreachable!()), scene, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn spoiler_toggles_on_click_and_animates_its_height(cx: &mut TestAppContext) {
     let (spoiler, _scene, vcx) = spoiler_scene(cx);
     vcx.run_until_parked();
@@ -398,7 +398,7 @@ fn spoiler_toggles_on_click_and_animates_its_height(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn spoiler_reduced_motion_expands_immediately(cx: &mut TestAppContext) {
     cx.update(|cx| {
         guiraffe_components::init(cx);
@@ -430,7 +430,7 @@ fn spoiler_reduced_motion_expands_immediately(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn spoiler_animates_only_itself_and_settles(cx: &mut TestAppContext) {
     let (spoiler, _scene, vcx) = spoiler_scene(cx);
     vcx.run_until_parked();
@@ -512,7 +512,7 @@ fn burger_scene(
     (out.unwrap_or_else(|| unreachable!()), scene, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn burger_click_toggles_and_animates(cx: &mut TestAppContext) {
     let (burger, scene, vcx) = burger_scene(cx);
     vcx.run_until_parked();
@@ -535,7 +535,7 @@ fn burger_click_toggles_and_animates(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn burger_reduced_motion_requests_no_frames(cx: &mut TestAppContext) {
     cx.update(|cx| {
         guiraffe_components::init(cx);
@@ -554,7 +554,7 @@ fn burger_reduced_motion_requests_no_frames(cx: &mut TestAppContext) {
     assert_eq!(next_frame(vcx), 0, "reduced motion: no animation frames");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn burger_set_open_is_idempotent(cx: &mut TestAppContext) {
     let (burger, _scene, vcx) = burger_scene(cx);
     vcx.run_until_parked();
@@ -604,7 +604,7 @@ fn copy_scene(
     (out.unwrap_or_else(|| unreachable!()), scene, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn copy_button_writes_the_value_and_confirms_for_two_seconds(cx: &mut TestAppContext) {
     let (copy, _scene, vcx) = copy_scene(cx);
     vcx.run_until_parked();
@@ -637,7 +637,7 @@ fn copy_button_writes_the_value_and_confirms_for_two_seconds(cx: &mut TestAppCon
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn copy_button_a_second_copy_restarts_the_timer(cx: &mut TestAppContext) {
     let (copy, _scene, vcx) = copy_scene(cx);
     vcx.run_until_parked();
@@ -664,7 +664,7 @@ fn copy_button_a_second_copy_restarts_the_timer(cx: &mut TestAppContext) {
     assert!(!vcx.update(|_, cx| copy.read(cx).copied()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn copy_button_disabled_copies_nothing_and_rerenders_only_itself(cx: &mut TestAppContext) {
     let (copy, scene, vcx) = copy_scene(cx);
     vcx.run_until_parked();

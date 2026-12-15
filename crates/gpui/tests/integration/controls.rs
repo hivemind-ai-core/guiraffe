@@ -1,5 +1,5 @@
 use crate::common;
-use gpui_kit::component::{
+use guiraffe_gpui::component::{
     Disableable, IndexPath,
     checkbox::Checkbox,
     radio::{Radio, RadioGroup},
@@ -8,8 +8,8 @@ use gpui_kit::component::{
     switch::Switch,
     tab::{Tab, TabBar},
 };
-use gpui_kit::test::{TestAppContextExt, TestQueryExt, TestWindowExt};
-use gpui_kit::{
+use guiraffe_gpui::test::{TestAppContextExt, TestQueryExt, TestWindowExt};
+use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, Role, SharedString, TestAppContext, Window,
     div, prelude::*, px, size,
 };
@@ -69,9 +69,9 @@ impl Render for Form {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn checkbox_switch_and_tabs_report_controlled_state(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| Form {
             agreed: false,
@@ -122,9 +122,9 @@ fn checkbox_switch_and_tabs_report_controlled_state(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| Form {
             agreed: false,
@@ -161,9 +161,9 @@ async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
     .await;
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     for searchable in [false, true] {
         let (handle, handle_content) =
             common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
@@ -194,7 +194,7 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
             let dismissed = events.clone();
             let confirmed = events.clone();
             [
-                cx.subscribe(&language, move |_, _: &gpui_kit::DismissEvent, _| {
+                cx.subscribe(&language, move |_, _: &guiraffe_gpui::DismissEvent, _| {
                     dismissed.borrow_mut().push("dismiss");
                 }),
                 cx.subscribe(
@@ -261,8 +261,8 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
 struct HoverHelp;
 impl Render for HoverHelp {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        use gpui_kit::component::{button::Button, hover_card::HoverCard};
-        use gpui_kit::test::TestSupportExt as _;
+        use guiraffe_gpui::component::{button::Button, hover_card::HoverCard};
+        use guiraffe_gpui::test::TestSupportExt as _;
         div().size_full().flex().flex_col().gap_8().children([
             HoverCard::new("help")
                 .open_delay(Duration::from_millis(30))
@@ -288,9 +288,9 @@ impl Render for HoverHelp {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn real_hover_card_opens_and_closes_after_pointer_delays(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |_window, cx| {
         let view = cx.new(|_| HoverHelp);
         view
@@ -326,9 +326,9 @@ impl Render for DisconnectedCheckbox {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn checkbox_click_cannot_fabricate_a_successful_state_change(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| DisconnectedCheckbox));
     cx.update_window(handle.into(), |_, window, cx| {
         window.click("agree", cx);
@@ -351,7 +351,7 @@ impl Render for SearchableLanguageForm {
 }
 
 fn open_searchable_language(cx: &mut TestAppContext) -> AnyWindowHandle {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| {
             let items = SearchableVec::new(vec!["Dutch", "English", "French", "Hungarian"]);
@@ -402,7 +402,7 @@ fn press_language_keys(cx: &mut TestAppContext, handle: AnyWindowHandle, keys: &
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn searchable_select_next_open_after_cancel_shows_all_items(cx: &mut TestAppContext) {
     let handle = open_searchable_language(cx);
 
@@ -417,7 +417,7 @@ async fn searchable_select_next_open_after_cancel_shows_all_items(cx: &mut TestA
     assert_eq!(select_value(cx, handle).as_deref(), Some("French"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 async fn searchable_select_next_open_after_confirm_shows_all_items(cx: &mut TestAppContext) {
     let handle = open_searchable_language(cx);
 
@@ -451,9 +451,9 @@ impl Render for Plans {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn radio_group_keeps_a_disabled_item_disabled(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (window, view) = common::open_window(cx, Some(size(px(320.), px(240.))), |_, cx| {
         cx.new(|_| Plans {
             group_disabled: false,
@@ -521,9 +521,9 @@ impl Render for BoolSettings {
 
 /// A setting's checkbox or switch has no visible text of its own, so it is named
 /// after the setting's title instead of being announced without a name.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bool_settings_are_named_after_their_titles(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(600.))), |_, cx| {
         cx.new(|_| BoolSettings)
     });
@@ -583,9 +583,9 @@ impl Render for ValueSettings {
 
 /// Dropdown, number and text settings are named after their titles as well. A
 /// dropdown's button shows only the selected option, so its name has both.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn value_settings_are_named_after_their_titles(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(600.))), |_, cx| {
         cx.new(|_| ValueSettings)
     });

@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, rc::Rc};
 
-use gpui_kit::{AnyElement, App, ElementId, Global, SharedString, Window};
+use guiraffe_gpui::{AnyElement, App, ElementId, Global, SharedString, Window};
 
 use crate::{
     ColorName, Size,

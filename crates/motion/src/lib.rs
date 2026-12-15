@@ -36,7 +36,7 @@ pub use timing::{LayoutMotion, MotionPrefs, MotionTokens, Timing, Transition};
 pub use transition::{Frame, TransitionKind};
 
 /// Install default motion preferences (idempotent; keeps existing preferences).
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<MotionPrefs>() {
         cx.set_global(MotionPrefs::default());
     }

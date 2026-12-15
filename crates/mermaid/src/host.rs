@@ -1,6 +1,6 @@
 //! Host used by the interaction tests: a diagram filling the window.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, Entity, IntoElement, ParentElement as _, Render, Styled as _, Window, div, px,
 };
 
@@ -39,13 +39,13 @@ impl Host {
     }
 }
 
-fn state_is_dark(cx: &gpui_kit::App) -> bool {
+fn state_is_dark(cx: &guiraffe_gpui::App) -> bool {
     guiraffe_core::GuiraffeTheme::global(cx).scheme == guiraffe_core::Scheme::Dark
 }
 
 impl Render for Host {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let source: gpui_kit::SharedString = self.source.clone().into();
+        let source: guiraffe_gpui::SharedString = self.source.clone().into();
         let is_dark = state_is_dark(cx);
         self.diagram
             .update(cx, |state, cx| state.set_source(source, is_dark, cx));

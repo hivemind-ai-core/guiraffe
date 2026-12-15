@@ -7,7 +7,7 @@ use std::{
 };
 
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, canvas, div, point, px,
 };
@@ -246,7 +246,7 @@ fn rss_pages() -> Option<usize> {
         .ok()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 #[ignore = "30-minute 10k-event soak; set GUIRAFFE_SOAK_SECONDS to override for smoke runs"]
 fn week_soak_has_flat_post_warmup_memory(cx: &mut TestAppContext) {
     let seconds = std::env::var("GUIRAFFE_SOAK_SECONDS")
@@ -327,7 +327,7 @@ fn assert_quiet(when: &str) -> f32 {
     load
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 #[ignore = "release-only 10k-event performance gate"]
 fn month_and_week_meet_ten_thousand_event_budgets(cx: &mut TestAppContext) {
     let before = assert_quiet("before measuring");

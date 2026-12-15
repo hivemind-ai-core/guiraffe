@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Anchor, App, Context, InteractiveElement, IntoElement, Keystroke, MouseButton, ParentElement,
     StatefulInteractiveElement, StyleRefinement, Styled, Window,
     component::{Icon, Side, button::Button, kbd::Kbd, menu::PopupMenuItem},
@@ -140,7 +140,7 @@ pub(crate) fn register(cx: &mut App) {
     );
 }
 
-fn text(node: &dyn WidgetNode, index: usize, default: &str) -> gpui_kit::SharedString {
+fn text(node: &dyn WidgetNode, index: usize, default: &str) -> guiraffe_gpui::SharedString {
     node.prop(index)
         .as_str()
         .unwrap_or(default)

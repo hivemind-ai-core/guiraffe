@@ -3,7 +3,7 @@
 //! The control owns an [`Animated`] open amount and samples it in its own view, so an animation
 //! frame re-renders only the burger. Reduced motion jumps to the end state.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Render, SharedString, Styled, TestSupportExt, Window, canvas, div,
     prelude::*, px,
@@ -36,7 +36,7 @@ type OnChange = Box<dyn Fn(bool, &mut Window, &mut App) + 'static>;
 /// ```
 /// use guiraffe_components::Burger;
 ///
-/// # fn build(cx: &mut gpui_kit::App) {
+/// # fn build(cx: &mut guiraffe_gpui::App) {
 /// let burger = Burger::new(cx);
 /// burger.update(cx, |b, cx| b.set_open(true, cx));
 /// # }
@@ -218,9 +218,9 @@ impl Render for Burger {
                             let angle = rotate.to_radians();
                             let half = length * scale_x / 2.0;
                             let (dx, dy) = (half * angle.cos(), half * angle.sin());
-                            let mut b = gpui_kit::PathBuilder::stroke(px(thickness));
-                            b.move_to(gpui_kit::point(c.x - px(dx), cy - px(dy)));
-                            b.line_to(gpui_kit::point(c.x + px(dx), cy + px(dy)));
+                            let mut b = guiraffe_gpui::PathBuilder::stroke(px(thickness));
+                            b.move_to(guiraffe_gpui::point(c.x - px(dx), cy - px(dy)));
+                            b.line_to(guiraffe_gpui::point(c.x + px(dx), cy + px(dy)));
                             if let Ok(path) = b.build() {
                                 window.paint_path(path, color);
                             }

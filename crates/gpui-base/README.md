@@ -46,8 +46,8 @@ For example, `Button::new("save")` has no padding, background, radius, or size b
 ## Installation
 
 Depend on `gpui-kit`, which pins the GPUI crates `gpui-base` was built
-against and re-exports them as `gpui_kit::gpui` and `gpui_kit::platform`, with
-`gpui-base` itself always available at `gpui_kit::base`. Turn off the default
+against and re-exports them as `guiraffe_gpui::gpui` and `guiraffe_gpui::platform`, with
+`gpui-base` itself always available at `guiraffe_gpui::base`. Turn off the default
 features to skip the styled layers:
 
 ```toml
@@ -66,21 +66,21 @@ GPUI in from somewhere other than `gpui-kit`.
 
 ## Initialization
 
-Call `gpui_kit::base::init(cx)` once before creating windows or using foundation controls. It installs the global theme and focus-trap infrastructure required by the base layer.
+Call `guiraffe_gpui::base::init(cx)` once before creating windows or using foundation controls. It installs the global theme and focus-trap infrastructure required by the base layer.
 
 ```rust
-use gpui_kit::*;
+use guiraffe_gpui::*;
 
 fn main() {
-    gpui_kit::application().run(|cx| {
-        gpui_kit::base::init(cx);
+    guiraffe_gpui::application().run(|cx| {
+        guiraffe_gpui::base::init(cx);
 
         // Create windows and views after initialization.
     });
 }
 ```
 
-If the application already calls `gpui_kit::init(cx)`, do not call `gpui_kit::base::init(cx)` again. The higher-level initializer includes base initialization.
+If the application already calls `guiraffe_gpui::init(cx)`, do not call `guiraffe_gpui::base::init(cx)` again. The higher-level initializer includes base initialization.
 
 ## Retained Rich-Text Selection
 
@@ -100,9 +100,9 @@ behavior does not pin rows unmounted by an outer virtual list.
 Foundation controls can be styled and given children like ordinary GPUI elements:
 
 ```rust
-use gpui_kit::prelude::*;
-use gpui_kit::{Context, IntoElement, Render, Window, px, rgb};
-use gpui_kit::base::Button;
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{Context, IntoElement, Render, Window, px, rgb};
+use guiraffe_gpui::base::Button;
 
 struct SaveButton;
 
@@ -128,9 +128,9 @@ An `ElementId` must remain stable within a view so GPUI can preserve focus and e
 `Checkbox`, `Radio`, `Switch`, and `Toggle` are controlled components. Their callbacks report the next value; the application updates its own state and passes that value back on the next render:
 
 ```rust
-use gpui_kit::prelude::*;
-use gpui_kit::{Context, IntoElement, Render, Window};
-use gpui_kit::base::{Checkbox, CheckboxIndicator};
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{Context, IntoElement, Render, Window};
+use guiraffe_gpui::base::{Checkbox, CheckboxIndicator};
 
 struct Settings {
     telemetry: bool,
@@ -146,7 +146,7 @@ impl Render for Settings {
             .accessibility_label("Send anonymous usage data")
             .on_change(move |state, _, cx| {
                 _ = settings.update(cx, |this, cx| {
-                    this.telemetry = state == gpui_kit::base::CheckboxState::Checked;
+                    this.telemetry = state == guiraffe_gpui::base::CheckboxState::Checked;
                     cx.notify();
                 });
             })
@@ -266,8 +266,8 @@ cargo run -p gpui-base-examples --bin motion
 The global base theme can be customized after initialization:
 
 ```rust
-use gpui_kit::{px, rgb};
-use gpui_kit::base::Theme;
+use guiraffe_gpui::{px, rgb};
+use guiraffe_gpui::base::Theme;
 
 let theme = Theme::global_mut(cx);
 theme.tokens.colors.primary = rgb(0x2563eb).into();
@@ -297,9 +297,9 @@ The crates target different abstraction levels and can be used in the same appli
 | Default presentation | None                                                             | Included                                                   |
 | Visual style owner   | Application                                                      | Component library, customizable through its Theme and APIs |
 | Best suited for      | Custom design systems, registry components, and foundation reuse | Building complete desktop applications quickly             |
-| Initialization       | `gpui_kit::base::init(cx)`                                       | `gpui_kit::init(cx)`, which includes base initialization   |
+| Initialization       | `guiraffe_gpui::base::init(cx)`                                       | `guiraffe_gpui::init(cx)`, which includes base initialization   |
 
-Do not migrate from `gpui-component` by mechanically replacing imports. For example, `gpui_kit::component::button::Button` is a fully styled higher-level component, while `gpui_kit::base::Button` requires the caller to provide its children and all presentation styles.
+Do not migrate from `gpui-component` by mechanically replacing imports. For example, `guiraffe_gpui::component::button::Button` is a fully styled higher-level component, while `guiraffe_gpui::base::Button` requires the caller to provide its children and all presentation styles.
 
 ## Platform Support
 

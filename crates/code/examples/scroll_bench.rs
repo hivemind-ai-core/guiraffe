@@ -1,6 +1,6 @@
 //! Deterministic headless draw smoke measurement (not a desktop input-latency benchmark).
 //! `cargo run -p guiraffe-code --example scroll_bench`
-use gpui_kit::{AppContext, Context, HeadlessAppContext, IntoElement, Render, Window, px, size};
+use guiraffe_gpui::{AppContext, Context, HeadlessAppContext, IntoElement, Render, Window, px, size};
 use guiraffe_code::{CodeDocument, CodeHandle, CodeOptions, CodeViewer};
 use std::{sync::Arc, time::Instant};
 struct Host(CodeHandle);
@@ -20,11 +20,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     })
     .join()
     .map_err(|_| "source worker panicked")?;
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = HeadlessAppContext::with_platform(
         text,
-        Arc::new(gpui_kit::assets::Assets),
-        gpui_kit::platform::current_headless_renderer,
+        Arc::new(guiraffe_gpui::assets::Assets),
+        guiraffe_gpui::platform::current_headless_renderer,
     );
     let mut control = None;
     let window = app.open_window(size(px(1200.), px(800.)), |_, cx| {

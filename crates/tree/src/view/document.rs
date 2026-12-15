@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext as _, Context, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window,
 };
 use guiraffe_core::{
@@ -417,8 +417,8 @@ fn replace_rows<const P: bool>(
 }
 
 #[cfg(test)]
-#[gpui_kit::test]
-fn document_tree_and_property_grid_release_replaced_rows(cx: &mut gpui_kit::TestAppContext) {
+#[guiraffe_gpui::test]
+fn document_tree_and_property_grid_release_replaced_rows(cx: &mut guiraffe_gpui::TestAppContext) {
     fn churn<const P: bool>(cx: &mut App) {
         let mut previous = Rc::new(DocumentRows::default());
         let tree = cx.new(|cx| TreeView::<P>::new(previous.clone(), cx));
@@ -463,9 +463,9 @@ fn document_tree_and_property_grid_release_replaced_rows(cx: &mut gpui_kit::Test
 }
 
 #[cfg(test)]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn document_rows_keep_only_state_vouched_for_by_unloaded_ancestors(
-    cx: &mut gpui_kit::TestAppContext,
+    cx: &mut guiraffe_gpui::TestAppContext,
 ) {
     fn snapshot(rows: &[(NodeId, Option<NodeId>, bool)]) -> Rc<DocumentRows> {
         let mut source = DocumentRows::default();
@@ -553,7 +553,7 @@ fn make_tree<const P: bool>(
     source: Rc<DocumentRows>,
     options: &InspectorOptions,
     window: &mut Window,
-    cx: &mut gpui_kit::Context<TreeDocumentState<P>>,
+    cx: &mut guiraffe_gpui::Context<TreeDocumentState<P>>,
 ) -> (Entity<TreeView<P>>, Subscription) {
     let node = cx.new(|cx| {
         let mut tree = TreeView::new(source.clone(), cx).row_heights(
@@ -669,8 +669,8 @@ impl<const P: bool> RenderOnce for DocumentTree<P> {
 }
 
 #[cfg(test)]
-#[gpui_kit::test]
-fn replacing_rows_moves_the_cursor_and_keeps_running_motion(cx: &mut gpui_kit::TestAppContext) {
+#[guiraffe_gpui::test]
+fn replacing_rows_moves_the_cursor_and_keeps_running_motion(cx: &mut guiraffe_gpui::TestAppContext) {
     let rows = |id: NodeId| {
         let mut source = DocumentRows::default();
         source.roots.push(id);

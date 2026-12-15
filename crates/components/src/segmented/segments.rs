@@ -1,7 +1,7 @@
 //! The segment engine: equal-height segments on a track, with a measured indicator layer
 //! that slides with a spring (or jumps). Draws [`SegmentedStyle::SEGMENTED`].
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, IntoElement, MouseButton, ParentElement, SharedString, TestSupportExt, Window, canvas,
     component::{
         Icon, IconName, Sizable,
@@ -108,9 +108,9 @@ impl SegmentedControl {
                 .aria_label(item.accessible_name().clone())
                 .aria_selected(on)
                 .aria_toggled(if on {
-                    gpui_kit::Toggled::True
+                    guiraffe_gpui::Toggled::True
                 } else {
-                    gpui_kit::Toggled::False
+                    guiraffe_gpui::Toggled::False
                 })
                 .aria_position_in_set(i + 1)
                 .aria_size_of_set(count)
@@ -170,7 +170,7 @@ impl SegmentedControl {
                         div()
                             .id(tab_close_id(id))
                             .test_support()
-                            .role(gpui_kit::Role::Button)
+                            .role(guiraffe_gpui::Role::Button)
                             .aria_label(SharedString::from(format!("Close {}", item.label)))
                             .rounded(px(3.))
                             .hover(move |st| st.bg(hsla(hover)))
@@ -288,9 +288,9 @@ impl SegmentedControl {
                     .child(
                         OverflowRow::new(&self.row)
                             .axis(if vertical {
-                                gpui_kit::Axis::Vertical
+                                guiraffe_gpui::Axis::Vertical
                             } else {
-                                gpui_kit::Axis::Horizontal
+                                guiraffe_gpui::Axis::Horizontal
                             })
                             .fill(self.style.full_width)
                             .pins([pin, None])

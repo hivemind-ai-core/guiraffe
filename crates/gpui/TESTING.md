@@ -2,11 +2,11 @@
 
 A UI integration test renders real components in a headless window, simulates
 clicks, keyboard input and scrolling, then checks state, focus, layout and owner
-callbacks. `#[gpui_kit::test]` runs the test; `gpui_kit::test` supplies the tools
+callbacks. `#[guiraffe_gpui::test]` runs the test; `guiraffe_gpui::test` supplies the tools
 to operate and inspect its UI.
 
 Enable `gpui-kit/test-support` under development dependencies and import
-`gpui_kit::test::{TestWindowExt, TestAppContextExt, TestSupportExt, ElementSnapshot}`.
+`guiraffe_gpui::test::{TestWindowExt, TestAppContextExt, TestSupportExt, ElementSnapshot}`.
 The implementation uses GPUI public APIs, with no fork, Cargo patch or separate crate.
 
 Read the [testing guide](../../website/docs/test.md) for
@@ -80,7 +80,7 @@ owning frame. Do not guess an editor from a fixed list of text roles.
 
 ## Inspect accessibility targets and individual events
 
-Import `gpui_kit::test::{TestQueryExt, TestEventExt}` for additional observation
+Import `guiraffe_gpui::test::{TestQueryExt, TestEventExt}` for additional observation
 and event control. `elements()` returns observed elements in the current frame;
 `find_by_label(label)`, `try_find_by_label(label)` and `find_all_by_label(label)`
 match exact, case-sensitive native accessibility labels. `find_all_by_role(role)` selects an
@@ -97,7 +97,7 @@ accessible-label queries cannot establish that text was actually drawn.
 For gestures whose intermediate state matters, dispatch each step explicitly:
 
 ```rust
-use gpui_kit::test::TestEventExt;
+use guiraffe_gpui::test::TestEventExt;
 
 let start = window.find("handle").bounds().center();
 window.pointer_down(start, MouseButton::Left, cx);
@@ -121,9 +121,9 @@ for typing. Leave the window update and wait for deferred results when needed.
 
 ## Exercise text composition through an input handler
 
-`gpui_kit::test::TestInput` bridges an explicit GPUI `InputHandler` to a window.
+`guiraffe_gpui::test::TestInput` bridges an explicit GPUI `InputHandler` to a window.
 For an entity implementing `EntityInputHandler`, construct the adapter with
-`gpui_kit::ElementInputHandler::new(bounds, entity.clone())`, then pass it to
+`guiraffe_gpui::ElementInputHandler::new(bounds, entity.clone())`, then pass it to
 `TestInput::new(handler, window)`. Keep the entity owned by the
 production view and use its actual input geometry. This bridge calls that
 handler directly; it does not select the focused control or run an OS IME.

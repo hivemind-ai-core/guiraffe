@@ -11,7 +11,7 @@
 //! to bring it back; use the tray menu's Quit to exit).
 use std::time::Duration;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions,
     component::button::Button, div, px,
 };
@@ -147,7 +147,7 @@ fn open_main(commands: Commands, cx: &mut App) {
         WindowKey::kind("main"),
         OpenMode::Reuse,
         WindowOptions {
-            titlebar: Some(gpui_kit::TitlebarOptions {
+            titlebar: Some(guiraffe_gpui::TitlebarOptions {
                 title: Some("GUIraffe desktop integration".into()),
                 ..Default::default()
             }),
@@ -193,10 +193,10 @@ fn register(commands: &Commands, cx: &mut App) {
 
 fn main() {
     let auto = std::env::args().any(|a| a == "--auto");
-    gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+    guiraffe_gpui::application()
+        .with_assets(guiraffe_gpui::assets::Assets)
         .run(move |cx| {
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::init(cx);
             guiraffe_commands::init(cx);
             desktop::init(cx);

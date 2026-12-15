@@ -26,7 +26,7 @@
 //!
 //! [`MeterBank`]: crate::MeterBank
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, Context, Entity, Hsla, IntoElement, ParentElement, Pixels, Render, SharedString,
     Styled, Window, div, point, prelude::*, px, relative, size,
 };
@@ -424,7 +424,7 @@ pub fn paint_level_bar(
     .max(1.0);
     let rect = |along: (f32, f32), across: (f32, f32), color: Hsla, window: &mut Window| {
         if let Some(r) = bar_rect(bounds, o.orientation, o.from_end, along, across) {
-            window.paint_quad(gpui_kit::fill(r, color));
+            window.paint_quad(guiraffe_gpui::fill(r, color));
         }
     };
     let mut track = colors.well;
@@ -569,7 +569,7 @@ pub fn scale_label(value: f32) -> SharedString {
 /// The scale column beside bars drawn with `o`: labels placed along the bar by fraction, so
 /// a filling bar's scale follows its size. The column is filled along its length, so a bar
 /// from its far end reads its scale the same way.
-fn scale_column(o: &LevelBarOptions, color: Hsla, marks: &[ScaleMark]) -> gpui_kit::Div {
+fn scale_column(o: &LevelBarOptions, color: Hsla, marks: &[ScaleMark]) -> guiraffe_gpui::Div {
     let vertical = o.orientation == Orientation::Vertical;
     let from_end = o.from_end;
     div()

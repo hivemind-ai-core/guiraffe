@@ -7,7 +7,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, px, size,
 };
@@ -144,7 +144,7 @@ fn semantic_button_variants_keep_their_colour() {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn selected_variant_follows_the_installed_theme(cx: &mut TestAppContext) {
     cx.update(|cx| {
         guiraffe_components::init(cx);
@@ -169,7 +169,7 @@ fn selected_variant_follows_the_installed_theme(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_tabs_colour_setter_is_window_free_and_notifies_only_on_change(cx: &mut TestAppContext) {
     let notified = Rc::new(Cell::new(0));
     let events = Rc::new(Cell::new(0));
@@ -257,7 +257,7 @@ fn selected_token_light_and_dark() {
         });
         let img = snap
             .render(size(px(520.), px(300.)), |window, cx| {
-                let tabs = |options: SegmentedStyle, cx: &mut gpui_kit::App| {
+                let tabs = |options: SegmentedStyle, cx: &mut guiraffe_gpui::App| {
                     let store = tabs_store(doc(), cx);
                     store.dispatch_now(SetSelected(Some(TabId(2))), cx);
                     AnyView::from(Tabs::with_store(store, options, cx))

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
 };
 use guiraffe_core::{
@@ -125,7 +125,7 @@ impl ChipDocument {
     fn build(
         &self,
         window: &mut Window,
-        cx: &mut gpui_kit::Context<ChipDocumentState>,
+        cx: &mut guiraffe_gpui::Context<ChipDocumentState>,
     ) -> (ChipControl, Subscription) {
         if self.multiple {
             let control = ChipGroup::new(self.options.clone(), cx);

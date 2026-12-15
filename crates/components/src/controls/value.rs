@@ -47,11 +47,11 @@ use super::{
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::style::{hsla, surfaces};
-use gpui_kit::TestSupportExt as _;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{
+use guiraffe_gpui::TestSupportExt as _;
+use guiraffe_gpui::component::input::{Input, InputEvent, InputState};
+use guiraffe_gpui::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
+use guiraffe_gpui::prelude::FluentBuilder;
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, DispatchPhase, ElementId, Entity, EventEmitter, FocusHandle,
     Focusable, Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, Role, ScrollDelta,
@@ -1252,7 +1252,7 @@ impl Render for ValueControl {
             .when(compact && appearance.readout && editing.is_none(), |el| {
                 let tip = text.clone();
                 el.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                    guiraffe_gpui::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                 })
             })
             .when(appearance.caption == ValueCaption::Above, |el| {
@@ -1286,7 +1286,7 @@ fn entry_box(
     entry: &Entity<InputState>,
     this: &WeakEntity<ValueControl>,
     fill: bool,
-) -> gpui_kit::Div {
+) -> guiraffe_gpui::Div {
     let this = this.clone();
     div()
         .when(fill, |el| el.flex_1())
@@ -1317,9 +1317,9 @@ impl ValueControl {
     /// label) and wrap it in the right-click menu; otherwise return it as it is.
     fn with_menu(
         &self,
-        el: gpui_kit::Stateful<gpui_kit::Div>,
+        el: guiraffe_gpui::Stateful<guiraffe_gpui::Div>,
         control: WeakEntity<Self>,
-    ) -> gpui_kit::AnyElement {
+    ) -> guiraffe_gpui::AnyElement {
         if !self.preset.has_menu() {
             return el.into_any_element();
         }
@@ -1348,10 +1348,10 @@ impl ValueControl {
 
     fn render_field(
         &mut self,
-        root: gpui_kit::Stateful<gpui_kit::Div>,
+        root: guiraffe_gpui::Stateful<guiraffe_gpui::Div>,
         text: SharedString,
         cx: &mut Context<Self>,
-    ) -> gpui_kit::AnyElement {
+    ) -> guiraffe_gpui::AnyElement {
         let s = surfaces(cx);
         let size = self.style.size;
         let border = if self.error.is_some() {
@@ -1427,8 +1427,8 @@ impl ValueControl {
                     div()
                         .absolute()
                         .bottom_0()
-                        .left(gpui_kit::relative(lo))
-                        .w(gpui_kit::relative((hi - lo).max(0.01)))
+                        .left(guiraffe_gpui::relative(lo))
+                        .w(guiraffe_gpui::relative((hi - lo).max(0.01)))
                         .h(px(2.))
                         .bg(primary),
                 )
@@ -1716,7 +1716,7 @@ mod tests {
 
     #[test]
     fn axes_grow_with_the_value() {
-        let p = gpui_kit::point(px(3.), px(5.));
+        let p = guiraffe_gpui::point(px(3.), px(5.));
         assert_eq!(Axis::Up.along(p), -5.0);
         assert_eq!(Axis::Right.along(p), 3.0);
         assert_eq!(Axis::UpRight.along(p), -2.0);

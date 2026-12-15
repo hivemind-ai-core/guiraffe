@@ -1,7 +1,7 @@
 //! guiraffe-commands: the command ribbon. A keyboard-first command bar over the same registry
 //! as shortcuts, menus and Spotlight; Ctrl+Space or the status-bar button opens it.
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Render, Styled, Window, component::button::Button, div, px,
 };
@@ -180,7 +180,7 @@ fn ribbon(window: &mut Window, cx: &mut App) -> AnyView {
             let state = commands.entity().read(cx);
             match RibbonModel::build(&empty, state.catalog(), &BTreeMap::new()) {
                 Ok(model) => Rc::new(model),
-                Err(_) => return cx.new(|_| gpui_kit::Empty).into(),
+                Err(_) => return cx.new(|_| guiraffe_gpui::Empty).into(),
             }
         }
     };

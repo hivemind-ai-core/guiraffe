@@ -6,7 +6,7 @@
 //! and delegates everything else to gpui-kit's assets:
 //!
 //! ```ignore
-//! gpui_kit::application().with_assets(guiraffe_icons::GuiraffeAssets::default()).run(|cx| { /* … */ });
+//! guiraffe_gpui::application().with_assets(guiraffe_icons::GuiraffeAssets::default()).run(|cx| { /* … */ });
 //! ```
 //!
 //! # Stroke width
@@ -19,7 +19,7 @@
 //!
 //! ```ignore
 //! let stroke = IconStroke::rendered(1.5, 16.);
-//! gpui_kit::application().with_assets(GuiraffeAssets::default().with_stroke(stroke));
+//! guiraffe_gpui::application().with_assets(GuiraffeAssets::default().with_stroke(stroke));
 //! // One icon heavier than the app default:
 //! Icon::empty().path(guiraffe_icons::stroked(IconName::Play.path().as_ref(), IconStroke::grid(3.)))
 //! ```
@@ -35,7 +35,7 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
-use gpui_kit::{AssetSource, Result, SharedString};
+use guiraffe_gpui::{AssetSource, Result, SharedString};
 
 include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 
@@ -259,12 +259,12 @@ impl AssetSource for GuiraffeAssets {
         };
         match found {
             Some(bytes) => Ok(Some(Cow::Borrowed(bytes))),
-            None => gpui_kit::assets::Assets.load(path),
+            None => guiraffe_gpui::assets::Assets.load(path),
         }
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        let mut out: Vec<SharedString> = gpui_kit::assets::Assets.list(path)?;
+        let mut out: Vec<SharedString> = guiraffe_gpui::assets::Assets.list(path)?;
         out.extend(
             ICONS
                 .iter()
@@ -293,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn icons_gpui_kit_lacks_are_served() {
+    fn icons_guiraffe_gpui_lacks_are_served() {
         assert!(count() > 2000, "{}", count());
         for name in [
             "sparkles",
@@ -332,9 +332,9 @@ mod tests {
     }
 
     #[test]
-    fn every_name_in_gpui_kits_icon_enum_resolves() {
+    fn every_name_in_guiraffe_gpuis_icon_enum_resolves() {
         // The enum's names are the Lucide set; spot-check across the alphabet.
-        use gpui_kit::assets::IconName as I;
+        use guiraffe_gpui::assets::IconName as I;
         for icon in [
             I::Activity,
             I::Bell,

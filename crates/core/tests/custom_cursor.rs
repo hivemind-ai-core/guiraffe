@@ -2,7 +2,7 @@
 //! with a standard-cursor fallback, and the built-in Loop cursor.
 use std::sync::Arc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, CursorStyle, InteractiveElement, IntoElement, Modifiers, ParentElement, Render,
     Styled, TestAppContext, Window, div, point, px, size,
 };
@@ -195,12 +195,12 @@ impl Render for Clip {
     }
 }
 
-fn hover(cx: &mut gpui_kit::VisualTestContext, y: f32) {
+fn hover(cx: &mut guiraffe_gpui::VisualTestContext, y: f32) {
     cx.simulate_mouse_move(point(px(10.), px(y)), None, Modifiers::default());
     cx.run_until_parked();
 }
 
-fn mount(cx: &mut TestAppContext) -> (&mut gpui_kit::VisualTestContext, CustomCursor) {
+fn mount(cx: &mut TestAppContext) -> (&mut guiraffe_gpui::VisualTestContext, CustomCursor) {
     let custom = CustomCursor::from_svg(
         BuiltinCursor::Loop.svg().as_bytes(),
         size(px(16.), px(16.)),
@@ -216,7 +216,7 @@ fn mount(cx: &mut TestAppContext) -> (&mut gpui_kit::VisualTestContext, CustomCu
     (vcx, custom)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn unsupported_platforms_show_the_fallback(cx: &mut TestAppContext) {
     let (vcx, custom) = mount(cx);
     hover(vcx, 10.);
@@ -236,7 +236,7 @@ fn unsupported_platforms_show_the_fallback(cx: &mut TestAppContext) {
     assert_eq!(vcx.active_cursor(), (CursorStyle::ResizeLeft, None));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn supported_platforms_show_the_image_and_switch_back(cx: &mut TestAppContext) {
     cx.set_custom_cursors_supported(true);
     let (vcx, custom) = mount(cx);
@@ -305,19 +305,19 @@ fn the_native_cursor_cache_evicts_only_what_is_off_screen_once_full() {
     for (key, value) in [(1, "a"), (2, "b"), (3, "c")] {
         cache.insert(key, value);
     }
-    let none = gpui_kit::evict_cursor_cache(&mut cache, 4, |_, _| false);
+    let none = guiraffe_gpui::evict_cursor_cache(&mut cache, 4, |_, _| false);
     assert!(none.is_empty(), "under the cap nothing goes");
     assert_eq!(cache.len(), 3);
 
     // Full: everything but the cursor on screen is returned for freeing.
     cache.insert(4, "d");
-    let mut evicted = gpui_kit::evict_cursor_cache(&mut cache, 4, |_, value| *value == "c");
+    let mut evicted = guiraffe_gpui::evict_cursor_cache(&mut cache, 4, |_, value| *value == "c");
     evicted.sort();
     assert_eq!(evicted, vec!["a", "b", "d"]);
     assert_eq!(cache.into_iter().collect::<Vec<_>>(), vec![(3, "c")]);
 
     // Every entry on screen: none is evicted, and the cache may exceed the cap by them.
     let mut busy: HashMap<u32, u32> = (0..3).map(|k| (k, k)).collect();
-    assert!(gpui_kit::evict_cursor_cache(&mut busy, 2, |_, _| true).is_empty());
+    assert!(guiraffe_gpui::evict_cursor_cache(&mut busy, 2, |_, _| true).is_empty());
     assert_eq!(busy.len(), 3);
 }

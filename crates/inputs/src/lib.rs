@@ -23,7 +23,7 @@ pub use widgets::{
 };
 
 /// Register key bindings (idempotent to call alongside other crates' init).
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     guiraffe_components::init(cx);
     widgets::init(cx);
     dates::init(cx);

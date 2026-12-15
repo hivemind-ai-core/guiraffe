@@ -4,7 +4,7 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
     ParentElement, Render, Role, Styled, TestAppContext, VisualTestContext, Window,
     component::input::{Input, InputState},
@@ -66,7 +66,7 @@ impl Render for Host {
     }
 }
 
-use gpui_kit::prelude::FluentBuilder as _;
+use guiraffe_gpui::prelude::FluentBuilder as _;
 
 struct Mounted<'a, V: PickerValue> {
     picker: Entity<Picker<V>>,
@@ -128,11 +128,11 @@ fn click_label(vcx: &mut VisualTestContext, label: &str) {
         window.render_frame(cx);
         window.find_by_label(label).bounds().center()
     });
-    vcx.simulate_click(center, gpui_kit::Modifiers::default());
+    vcx.simulate_click(center, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
 }
 
-fn click(vcx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) {
+fn click(vcx: &mut VisualTestContext, id: impl Into<guiraffe_gpui::ElementId>) {
     let id = id.into();
     vcx.update(|window, cx| window.click(id, cx));
     vcx.run_until_parked();
@@ -174,7 +174,7 @@ fn value<V: PickerValue>(m: &mut Mounted<'_, V>) -> Option<V> {
     m.vcx.update(|_, cx| p.read(cx).value())
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pointer_opens_and_picks_without_taking_focus(cx: &mut TestAppContext) {
     let mut m = mount::<NaiveDate>(cx, false, |p| p.label("Due date"));
     click(m.vcx, "gr-picker-trigger");
@@ -204,7 +204,7 @@ fn pointer_opens_and_picks_without_taking_focus(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn range_pick_orders_and_emits_once(cx: &mut TestAppContext) {
     let mut m = mount::<DateRange>(cx, false, |p| p.label("Stay"));
     click(m.vcx, "gr-picker-trigger");
@@ -238,7 +238,7 @@ fn range_pick_orders_and_emits_once(cx: &mut TestAppContext) {
     assert_eq!(value(&mut m), Some(next));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn presets_pick_ranges_and_custom_keeps_open(cx: &mut TestAppContext) {
     let mut m = mount::<DateRange>(cx, false, |p| {
         let presets = DatePreset::standard_ranges(&p.locale);
@@ -268,7 +268,7 @@ fn presets_pick_ranges_and_custom_keeps_open(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn presets_outside_the_bounds_are_disabled(cx: &mut TestAppContext) {
     let mut m = mount::<DateRange>(cx, false, |p| {
         let presets = DatePreset::standard_ranges(&p.locale);
@@ -288,7 +288,7 @@ fn presets_outside_the_bounds_are_disabled(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clear_button_clears_without_opening(cx: &mut TestAppContext) {
     let mut m = mount::<NaiveDate>(cx, false, |p| {
         p.default_value(d(2026, 3, 3)).clearable(true)
@@ -309,7 +309,7 @@ fn clear_button_clears_without_opening(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn disabled_read_only_and_excluded_suppress_input(cx: &mut TestAppContext) {
     let mut m = mount::<NaiveDate>(cx, true, |p| {
         p.default_value(d(2026, 3, 3))
@@ -377,7 +377,7 @@ fn disabled_read_only_and_excluded_suppress_input(cx: &mut TestAppContext) {
     assert!(changes(&m.events).is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_opens_navigates_picks_and_closes(cx: &mut TestAppContext) {
     let mut m = mount::<NaiveDate>(cx, true, |p| {
         p.label("When")
@@ -432,7 +432,7 @@ fn keyboard_opens_navigates_picks_and_closes(cx: &mut TestAppContext) {
     assert_eq!(value(&mut m), None, "Backspace clears a clearable picker");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_range_pick_and_bounds(cx: &mut TestAppContext) {
     let mut m = mount::<DateRange>(cx, true, |p| {
         p.min_date(d(2026, 3, 9)).max_date(d(2026, 3, 20))
@@ -454,7 +454,7 @@ fn keyboard_range_pick_and_bounds(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn month_navigation_stays_in_bounds(cx: &mut TestAppContext) {
     let m = mount::<NaiveDate>(cx, false, |p| p.min_date(d(2026, 3, 1)));
     click(m.vcx, "gr-picker-trigger");
@@ -474,7 +474,7 @@ fn month_navigation_stays_in_bounds(cx: &mut TestAppContext) {
     assert_eq!(shown, 4);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn out_of_range_values_are_clamped(cx: &mut TestAppContext) {
     let mut m = mount::<NaiveDate>(cx, false, |p| {
         p.default_value(d(2026, 1, 1))
@@ -490,7 +490,7 @@ fn out_of_range_values_are_clamped(cx: &mut TestAppContext) {
     assert!(changes(&m.events).is_empty(), "set_value does not emit");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn controlled_value_changes_only_through_the_owner(cx: &mut TestAppContext) {
     let seen = Rc::new(RefCell::new(Vec::new()));
     let s2 = seen.clone();
@@ -513,7 +513,7 @@ fn controlled_value_changes_only_through_the_owner(cx: &mut TestAppContext) {
     assert_eq!(value(&mut m), Some(d(2026, 3, 19)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn controlled_open_asks_the_owner(cx: &mut TestAppContext) {
     let mut m = mount::<NaiveDate>(cx, false, |p| p.open(false));
     click(m.vcx, "gr-picker-trigger");
@@ -525,7 +525,7 @@ fn controlled_open_asks_the_owner(cx: &mut TestAppContext) {
     assert!(is_open(&mut m));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn date_time_picker_keeps_open_for_the_time(cx: &mut TestAppContext) {
     let mut m = mount::<chrono::NaiveDateTime>(cx, true, |p| {
         p.default_time(t(9, 0)).hour_format(HourFormat::H24)
@@ -562,7 +562,7 @@ fn date_time_picker_keeps_open_for_the_time(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn date_time_range_edits_both_times(cx: &mut TestAppContext) {
     let mut m = mount::<DateTimeRange>(cx, false, |p| {
         p.default_time(t(9, 0)).hour_format(HourFormat::H24)
@@ -587,7 +587,7 @@ fn date_time_range_edits_both_times(cx: &mut TestAppContext) {
     assert!(!is_open(&mut m));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn time_picker_types_clamps_and_clears(cx: &mut TestAppContext) {
     let mut m = mount::<NaiveTime>(cx, false, |p| {
         p.clearable(true)
@@ -625,7 +625,7 @@ fn time_picker_types_clamps_and_clears(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn focus_ring_and_popover_never_move_layout(cx: &mut TestAppContext) {
     let sels = ["picker", "below"];
     let mut m = mount::<DateRange>(cx, true, |p| {
@@ -650,7 +650,7 @@ fn focus_ring_and_popover_never_move_layout(cx: &mut TestAppContext) {
     assert_same_bounds(m.vcx, &sels, &base, "keyboard-opened with a day cursor");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_open_popover_settles(cx: &mut TestAppContext) {
     let m = mount::<DateRange>(cx, false, |p| p.number_of_months(2));
     click(m.vcx, "gr-picker-trigger");
@@ -664,7 +664,7 @@ fn an_open_popover_settles(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn paging_months_and_hovering_days_do_not_rerender_the_host(cx: &mut TestAppContext) {
     // Driven through the API: the pointer helpers force full-window frames.
     let m = mount::<DateRange>(cx, false, |p| p);
@@ -696,7 +696,7 @@ fn paging_months_and_hovering_days_do_not_rerender_the_host(cx: &mut TestAppCont
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn locale_changes_names_and_week_start(cx: &mut TestAppContext) {
     let mut m = mount::<NaiveDate>(cx, false, |p| {
         p.locale(DateLocale::de()).default_value(d(2026, 3, 9))

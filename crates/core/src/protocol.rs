@@ -1,6 +1,6 @@
 //! Provisional control protocol. Persist paths; integer handles belong to one App.
 use crate::widget_value::Value;
-use gpui_kit::{App, Context, Entity, Global, Window, WindowId};
+use guiraffe_gpui::{App, Context, Entity, Global, Window, WindowId};
 use std::{cell::Cell, collections::HashMap, panic::Location, rc::Rc};
 
 mod record;
@@ -88,7 +88,7 @@ pub trait Observe {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Action {
-    pub name: gpui_kit::SharedString,
+    pub name: guiraffe_gpui::SharedString,
     pub payload: Value,
 }
 
@@ -336,7 +336,7 @@ trait Endpoint {
     ) -> Result<Outcome, ActionError>;
     fn snapshot(&self, cx: &App) -> Result<ControlSnapshot, ActionError>;
 }
-impl<T: Observe + Drive> Endpoint for gpui_kit::WeakEntity<T> {
+impl<T: Observe + Drive> Endpoint for guiraffe_gpui::WeakEntity<T> {
     fn apply(
         &self,
         action: &Action,
@@ -399,15 +399,15 @@ impl Capabilities {
 }
 
 struct Entry {
-    owner: gpui_kit::EntityId,
+    owner: guiraffe_gpui::EntityId,
     /// The entity whose life the registration shares: the control itself, or the parent
     /// of a derived control ([`ActionBus::register_child`]).
-    lifetime: gpui_kit::AnyWeakEntity,
+    lifetime: guiraffe_gpui::AnyWeakEntity,
     endpoint: Rc<dyn Endpoint>,
     kind: &'static str,
     capabilities: Capabilities,
     site: &'static Location<'static>,
-    _release: gpui_kit::Subscription,
+    _release: guiraffe_gpui::Subscription,
 }
 
 #[derive(Default)]
@@ -421,12 +421,12 @@ struct Reserved(HashMap<ControlId, Reservation>);
 impl Global for Reserved {}
 
 struct Reservation {
-    owner: gpui_kit::EntityId,
-    lifetime: gpui_kit::AnyWeakEntity,
+    owner: guiraffe_gpui::EntityId,
+    lifetime: guiraffe_gpui::AnyWeakEntity,
     /// The window it is registered in, once it rendered in one.
     window: Option<WindowId>,
     site: &'static Location<'static>,
-    _release: gpui_kit::Subscription,
+    _release: guiraffe_gpui::Subscription,
 }
 
 /// A registration of `id` was taken over from a control living as long as `lifetime`. That
@@ -438,7 +438,7 @@ struct Reservation {
 #[cfg_attr(not(debug_assertions), allow(unused_variables))]
 fn check_displaced(
     id: ControlId,
-    lifetime: gpui_kit::AnyWeakEntity,
+    lifetime: guiraffe_gpui::AnyWeakEntity,
     old: &'static Location<'static>,
     new: &'static Location<'static>,
     window: Option<&Window>,
@@ -547,7 +547,7 @@ impl ActionBus {
     fn register_in<T: Observe + Drive>(
         path: &str,
         entity: &Entity<T>,
-        lifetime: gpui_kit::AnyWeakEntity,
+        lifetime: guiraffe_gpui::AnyWeakEntity,
         kind: &'static str,
         capabilities: Capabilities,
         window: &Window,
@@ -610,7 +610,7 @@ impl ActionBus {
     fn reserve_in<T: 'static>(
         path: &str,
         entity: &Entity<T>,
-        lifetime: gpui_kit::AnyWeakEntity,
+        lifetime: guiraffe_gpui::AnyWeakEntity,
         cx: &mut App,
     ) -> ControlId {
         let id = ControlId::intern(path, cx);
@@ -651,7 +651,7 @@ impl ActionBus {
     /// Remove `owner`'s registration of `id` in `window`, if it is still the occupant.
     fn drop_entry(
         id: ControlId,
-        owner: gpui_kit::EntityId,
+        owner: guiraffe_gpui::EntityId,
         window: Option<WindowId>,
         cx: &mut App,
     ) {
@@ -706,7 +706,7 @@ impl ActionBus {
         }
         // The reservation's release removes the entry; the entry keeps no subscription of
         // its own.
-        let release = gpui_kit::Subscription::new(|| {});
+        let release = guiraffe_gpui::Subscription::new(|| {});
         Self::window_bus(window, cx).entries.insert(
             id,
             Entry {
@@ -759,7 +759,7 @@ impl ActionBus {
     /// longer holds (taken over by a rebuilt control) are left alone.
     pub fn release<T: 'static>(owner: &Entity<T>, cx: &mut App) -> usize {
         let owner = owner.entity_id();
-        let holds = |o: gpui_kit::EntityId, l: &gpui_kit::AnyWeakEntity| {
+        let holds = |o: guiraffe_gpui::EntityId, l: &guiraffe_gpui::AnyWeakEntity| {
             o == owner || l.entity_id() == owner
         };
         let mut ended = 0;
@@ -988,7 +988,7 @@ pub mod names {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::{AppContext, Empty, TestAppContext};
+    use guiraffe_gpui::{AppContext, Empty, TestAppContext};
 
     #[test]
     fn bus_ids_stop_below_two_to_the_53() {
@@ -1084,7 +1084,7 @@ mod tests {
             }
         }
     }
-    impl gpui_kit::EventEmitter<bool> for Toggle {}
+    impl guiraffe_gpui::EventEmitter<bool> for Toggle {}
     /// A typed outcome with its erased conversion.
     struct Toggled(bool);
     impl From<Toggled> for Outcome {
@@ -1113,7 +1113,7 @@ mod tests {
             Ok(Toggled(self.0))
         }
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn a_displaced_owners_release_leaves_the_new_occupant(cx: &mut TestAppContext) {
         let (_, vcx) = cx.add_window_view(|_, _| Empty);
         let old = vcx.update(|window, cx| {
@@ -1138,7 +1138,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn windows_share_path_identity_and_resolve_their_own_targets(cx: &mut TestAppContext) {
         let (_, first) = cx.add_window_view(|_, _| Empty);
         let (first_id, _keep_first) = first.update(|window, cx| {
@@ -1182,7 +1182,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn denied_dispatch_preserves_state_and_reports_outcome(cx: &mut TestAppContext) {
         struct Deny(std::cell::Cell<usize>);
         impl Interceptor for Deny {
@@ -1239,7 +1239,7 @@ mod tests {
         vcx.update(|window, cx| assert_eq!(ActionBus::describe(id, window, cx), None));
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn every_source_reaches_the_same_control(cx: &mut TestAppContext) {
         let (_, vcx) = cx.add_window_view(|_, _| Empty);
         let events = Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -1318,7 +1318,7 @@ mod tests {
         );
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn batch_is_one_group_and_hooks_see_outcomes_and_state(cx: &mut TestAppContext) {
         use std::cell::RefCell;
         #[derive(Default)]
@@ -1441,7 +1441,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn apply_sees_its_own_source_and_nested_dispatch_restores_it(cx: &mut TestAppContext) {
         use std::cell::RefCell;
         struct Probe {
@@ -1533,7 +1533,7 @@ mod tests {
         );
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn decode_for_sees_the_control_state(cx: &mut TestAppContext) {
         // A control whose wire actions depend on its state: `select` takes an item name.
         struct Items(Vec<&'static str>, Option<usize>);

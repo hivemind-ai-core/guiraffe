@@ -1,6 +1,6 @@
 use crate::chrome::{DropOutline, IndicatorStyle, Preview, set_indicators};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{
+use guiraffe_gpui::prelude::FluentBuilder;
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Axis, Bounds, ClickEvent, Context, CursorStyle, Entity,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Point,
     Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, WeakEntity, Window,
@@ -615,7 +615,7 @@ fn measure(zone: Rc<Zone>) -> impl FnOnce(Bounds<Pixels>, &mut Window, &mut App)
 }
 
 impl DockAreaRenderer for Renderer {
-    fn frame(&self, _: &mut Window, _: &mut App) -> Stateful<gpui_kit::Div> {
+    fn frame(&self, _: &mut Window, _: &mut App) -> Stateful<guiraffe_gpui::Div> {
         self.zones.borrow_mut().clear();
         self.grabs.borrow_mut().clear();
         div().id("managed-dock")
@@ -627,7 +627,7 @@ impl DockAreaRenderer for Renderer {
         _: Axis,
         _: &mut Window,
         _: &mut App,
-    ) -> Stateful<gpui_kit::Div> {
+    ) -> Stateful<guiraffe_gpui::Div> {
         div()
             .id(("dock-split", node.as_u64()))
             .on_prepaint(measure(self.zone(ZoneKind::Frame(node))))
@@ -698,7 +698,7 @@ impl TabGroupRenderer for Renderer {
         group: &TabGroupContext,
         _: &mut Window,
         _: &mut App,
-    ) -> Stateful<gpui_kit::Div> {
+    ) -> Stateful<guiraffe_gpui::Div> {
         div()
             .id(("dock-group", group.node().as_u64()))
             .on_prepaint(measure(self.zone(ZoneKind::Frame(group.node()))))
@@ -709,7 +709,7 @@ impl TabGroupRenderer for Renderer {
         group: &TabGroupContext,
         _: &mut Window,
         _: &mut App,
-    ) -> Stateful<gpui_kit::Div> {
+    ) -> Stateful<guiraffe_gpui::Div> {
         div()
             .id(("dock-content", group.node().as_u64()))
             .when(group.is_droppable(), |el| {
@@ -1018,7 +1018,7 @@ pub(super) fn new(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::{
+    use guiraffe_gpui::{
         EventEmitter, FocusHandle, Focusable, StyleRefinement, TestAppContext,
         component::dock::{BasePanel, DockLayout, Panel, PanelEvent, panel_handle},
         test::TestWindowExt,
@@ -1099,10 +1099,10 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     #[allow(
         clippy::unwrap_used,
-        reason = "gpui_kit::test bodies are tests; clippy does not see them as such"
+        reason = "guiraffe_gpui::test bodies are tests; clippy does not see them as such"
     )]
     fn detached_panel_restores_and_docks_back_with_same_entity(cx: &mut TestAppContext) {
         let (root, host) = cx.add_window_view(|window, cx| fixture(window, cx, Rc::default()));
@@ -1187,10 +1187,10 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     #[allow(
         clippy::unwrap_used,
-        reason = "gpui_kit::test bodies are tests; clippy does not see them as such"
+        reason = "guiraffe_gpui::test bodies are tests; clippy does not see them as such"
     )]
     fn detached_window_drives_dock_back_and_drop_never_orphans(cx: &mut TestAppContext) {
         use guiraffe_core::protocol::{Action, ActionBus, Source, names};
@@ -1217,7 +1217,7 @@ mod tests {
             payload: guiraffe_core::widget_value::Value::Null,
         };
         let child_key = WindowKey::instance("dock-panel", "test/panel");
-        let docked = |cx: &mut gpui_kit::VisualTestContext| {
+        let docked = |cx: &mut guiraffe_gpui::VisualTestContext| {
             cx.update(|_, cx| {
                 area.read(cx)
                     .layout(DockPlacement::Right)
@@ -1308,7 +1308,7 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn tabs_split_resize_merge_and_keep_the_cached_host(cx: &mut TestAppContext) {
         let renders = Rc::new(Cell::new(0));
         let counter = renders.clone();
@@ -1448,7 +1448,7 @@ mod tests {
     /// The center group's dock toggles are ActionIcon toggle buttons: pressed while the dock
     /// is open, named and described for assistive technology, and a click flips the dock
     /// without taking focus from the panel the user is working in (API conventions §12).
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn dock_toggles_are_pressed_buttons_that_keep_focus(cx: &mut TestAppContext) {
         cx.update(guiraffe_components::init);
         let (root, window) = cx.add_window_view(|window, cx| {
@@ -1501,7 +1501,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn focused_tab_reorders_from_the_keyboard(cx: &mut TestAppContext) {
         let (root, window) = cx.add_window_view(|window, cx| fixture(window, cx, Rc::default()));
         let first = window.update(|window, cx| {
@@ -1528,7 +1528,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn tabs_reorder_and_escape_keeps_the_layout(cx: &mut TestAppContext) {
         let (root, window) = cx.add_window_view(|window, cx| fixture(window, cx, Rc::default()));
         let (first, last) = window.update(|window, cx| {

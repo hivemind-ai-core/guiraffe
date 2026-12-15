@@ -1,5 +1,5 @@
 use super::*;
-use gpui_kit::{
+use guiraffe_gpui::{
     Bounds, TestAppContext, WindowBounds, WindowHandle, WindowOptions, base::Root, point, px, size,
     test::TestWindowExt,
 };
@@ -58,7 +58,7 @@ fn tick<V: Render>(cx: &mut TestAppContext, handle: WindowHandle<V>) {
         .advance_clock(Duration::from_millis(20));
     draw(cx, handle);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn enter_sends_shift_enter_newline_and_empty_is_ignored(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     let events = Rc::new(RefCell::new(Vec::new()));
@@ -94,7 +94,7 @@ fn enter_sends_shift_enter_newline_and_empty_is_ignored(cx: &mut TestAppContext)
     cx.run_until_parked();
     cx.update(|cx| assert_eq!(chat.read(cx).message_count(), 1));
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn completion_keyboard_and_attachment_removal(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -139,7 +139,7 @@ fn completion_keyboard_and_attachment_removal(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|cx| assert!(chat.read(cx).composer.read(cx).attachments.is_empty()));
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn stream_finishes_stops_and_rejects_stale_tokens(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     let (id, producer) = cx.update(|cx| chat.update(cx, |chat, cx| chat.begin_reply(cx)));
@@ -174,7 +174,7 @@ fn stream_finishes_stops_and_rejects_stale_tokens(cx: &mut TestAppContext) {
     assert!(producer.push("late".into()).is_err());
     cx.update(|cx| assert_eq!(chat.read(cx).message(id, cx).expect("message").text, ""));
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn conversations_are_isolated_and_ids_are_unique(cx: &mut TestAppContext) {
     let (_, a) = open(cx);
     let (_, b) = open(cx);
@@ -192,7 +192,7 @@ fn conversations_are_isolated_and_ids_are_unique(cx: &mut TestAppContext) {
         );
     });
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn edit_last_user_replaces_branch_and_copy_retry_emit(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     let events = Rc::new(RefCell::new(Vec::new()));
@@ -234,7 +234,7 @@ fn edit_last_user_replaces_branch_and_copy_retry_emit(cx: &mut TestAppContext) {
     assert!(events.borrow().contains(&ChatEvent::Retry(MessageId(2))));
     assert!(events.borrow().contains(&ChatEvent::Edited(MessageId(1))));
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn long_variable_history_virtualizes_and_jump_restores_tail(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     cx.update(|cx| {
@@ -310,7 +310,7 @@ fn long_variable_history_virtualizes_and_jump_restores_tail(cx: &mut TestAppCont
         assert!(h.list.is_following_tail());
     });
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn traversing_history_evicts_distant_text_and_restores_rows(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     let history = cx.update(|cx| {
@@ -347,7 +347,7 @@ fn traversing_history_evicts_distant_text_and_restores_rows(cx: &mut TestAppCont
         cx.update(|cx| {
             history.update(cx, |history, cx| {
                 history.list.pause_following_tail();
-                history.list.scroll_to(gpui_kit::ListOffset {
+                history.list.scroll_to(guiraffe_gpui::ListOffset {
                     item_ix: index,
                     offset_in_item: px(0.),
                 });
@@ -402,7 +402,7 @@ fn traversing_history_evicts_distant_text_and_restores_rows(cx: &mut TestAppCont
     });
     cx.update(|cx| {
         history.update(cx, |history, cx| {
-            history.list.scroll_to(gpui_kit::ListOffset {
+            history.list.scroll_to(guiraffe_gpui::ListOffset {
                 item_ix: 0,
                 offset_in_item: px(0.),
             });
@@ -416,13 +416,13 @@ fn traversing_history_evicts_distant_text_and_restores_rows(cx: &mut TestAppCont
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn streaming_retains_parent_and_previous_messages_without_composited_layers(
     cx: &mut TestAppContext,
 ) {
     stream_render_counts(cx, false);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn default_composited_layers_bound_redraws_to_visible_messages(cx: &mut TestAppContext) {
     stream_render_counts(cx, true);
 }
@@ -494,7 +494,7 @@ fn stream_render_counts(cx: &mut TestAppContext, composited_layers: bool) {
         )
     });
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tool_and_reasoning_toggle_with_keyboard_and_status_updates(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     cx.update(|cx| {
@@ -546,7 +546,7 @@ fn tool_and_reasoning_toggle_with_keyboard_and_status_updates(cx: &mut TestAppCo
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn header_history_and_composer_have_disjoint_bounds(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     cx.update(|cx| {
@@ -567,7 +567,7 @@ fn header_history_and_composer_have_disjoint_bounds(cx: &mut TestAppContext) {
     .expect("layout");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn wheel_detaches_streaming_tail_and_jump_reattaches(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     cx.update(|cx| {
@@ -589,7 +589,7 @@ fn wheel_detaches_streaming_tail_and_jump_reattaches(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, window, cx| {
         window.scroll(
             "chat-history",
-            gpui_kit::ScrollDelta::Pixels(point(px(0.), px(400.))),
+            guiraffe_gpui::ScrollDelta::Pixels(point(px(0.), px(400.))),
             cx,
         );
     })
@@ -617,7 +617,7 @@ fn wheel_detaches_streaming_tail_and_jump_reattaches(cx: &mut TestAppContext) {
     draw(cx, handle);
     cx.update(|cx| assert!(chat.read(cx).history.read(cx).list.is_following_tail()));
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn streamed_markdown_remeasures_growing_message(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     let (id, producer) = cx.update(|cx| chat.update(cx, |chat, cx| chat.begin_reply(cx)));
@@ -660,7 +660,7 @@ fn streamed_markdown_remeasures_growing_message(cx: &mut TestAppContext) {
         );
     });
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_code_copy_copies_only_the_fence_contents(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     cx.update(|cx| {
@@ -688,7 +688,7 @@ fn native_code_copy_copies_only_the_fence_contents(cx: &mut TestAppContext) {
     })
     .expect("code copy");
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cancelling_edit_preserves_history_and_releases_draft(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -711,7 +711,7 @@ fn cancelling_edit_preserves_history_and_releases_draft(cx: &mut TestAppContext)
         assert!(chat.composer.read(cx).input.read(cx).value().is_empty());
     });
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn replacement_stream_cancels_old_producer_without_late_writes(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     let (old_id, old) = cx.update(|cx| chat.update(cx, |chat, cx| chat.begin_reply(cx)));
@@ -729,7 +729,7 @@ fn replacement_stream_cancels_old_producer_without_late_writes(cx: &mut TestAppC
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn provider_reasoning_updates_and_removal_remeasure_the_row(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     let (id, _producer) = cx.update(|cx| chat.update(cx, |chat, cx| chat.begin_reply(cx)));
@@ -788,7 +788,7 @@ fn provider_reasoning_updates_and_removal_remeasure_the_row(cx: &mut TestAppCont
     .expect("reasoning removed");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tool_header_fills_its_button_from_the_left(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     chat.update(cx, |chat, cx| {
@@ -808,7 +808,7 @@ fn tool_header_fills_its_button_from_the_left(cx: &mut TestAppContext) {
         let button = window.find("toggle-tool").bounds();
         let label = window.find("tool-header-label").bounds();
         assert!(
-            label.left() < button.left() + gpui_kit::px(24.),
+            label.left() < button.left() + guiraffe_gpui::px(24.),
             "header content must start at button padding: {button:?} {label:?}"
         );
         assert!(
@@ -819,7 +819,7 @@ fn tool_header_fills_its_button_from_the_left(cx: &mut TestAppContext) {
     .expect("frame");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn reasoning_header_fills_its_button_from_the_left(cx: &mut TestAppContext) {
     let (handle, chat) = open(cx);
     chat.update(cx, |chat, cx| {
@@ -833,7 +833,7 @@ fn reasoning_header_fills_its_button_from_the_left(cx: &mut TestAppContext) {
         let button = window.find("toggle-reasoning").bounds();
         let label = window.find("reasoning-header-label").bounds();
         assert!(
-            label.left() < button.left() + gpui_kit::px(24.),
+            label.left() < button.left() + guiraffe_gpui::px(24.),
             "reasoning header must start at button padding: {button:?} {label:?}"
         );
         assert!(

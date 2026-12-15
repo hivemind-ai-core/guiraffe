@@ -5,7 +5,7 @@
 use crate::disclosure_motion;
 use std::rc::Rc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     base::{
         Accordion as KitAccordion, AccordionHeader, AccordionItem as KitItem, AccordionPanel,
         AccordionTrigger, MotionReveal,

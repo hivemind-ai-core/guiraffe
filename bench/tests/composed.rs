@@ -4,7 +4,7 @@ use std::{
     rc::Rc,
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, Focusable, HeadlessAppContext, InteractiveElement,
     IntoElement, Keystroke, Modifiers, MouseMoveEvent, ParentElement, PlatformInput, Render,
     SharedString, StyleRefinement, Styled, Window, WindowHandle,
@@ -277,7 +277,7 @@ impl Render for Page {
                 let store = self.store.clone();
                 let plain = self.plain.clone();
                 page.child(
-                    gpui_kit::uniform_list(
+                    guiraffe_gpui::uniform_list(
                         "bound-rows",
                         probe.rows.len().div_ceil(stride),
                         move |range, _, cx| {
@@ -339,9 +339,9 @@ impl Mounted<'_> {
 }
 
 fn app() -> HeadlessAppContext {
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(gpui_kit::assets::Assets));
+        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
     app.update(guiraffe_components::init);
     app
 }
@@ -655,16 +655,16 @@ fn patched_rows_hit_test_and_tab_like_a_full_redraw() {
         for down in [true, false] {
             window.update(|window, cx| {
                 let event = if down {
-                    PlatformInput::MouseDown(gpui_kit::MouseDownEvent {
-                        button: gpui_kit::MouseButton::Left,
+                    PlatformInput::MouseDown(guiraffe_gpui::MouseDownEvent {
+                        button: guiraffe_gpui::MouseButton::Left,
                         position: at,
                         modifiers: Modifiers::default(),
                         click_count: 1,
                         first_mouse: false,
                     })
                 } else {
-                    PlatformInput::MouseUp(gpui_kit::MouseUpEvent {
-                        button: gpui_kit::MouseButton::Left,
+                    PlatformInput::MouseUp(guiraffe_gpui::MouseUpEvent {
+                        button: guiraffe_gpui::MouseButton::Left,
                         position: at,
                         modifiers: Modifiers::default(),
                         click_count: 1,

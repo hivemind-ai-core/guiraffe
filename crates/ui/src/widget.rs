@@ -6,7 +6,7 @@
 
 use std::{collections::HashMap, rc::Rc, sync::Arc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Size};
@@ -159,10 +159,10 @@ impl NodeView<'_> {
                 .unwrap_or_else(|| id.clone())
         })
     }
-    pub fn element_id(&self) -> gpui_kit::ElementId {
+    pub fn element_id(&self) -> guiraffe_gpui::ElementId {
         match &self.spec.id {
-            Some(id) => gpui_kit::ElementId::Name(id.clone()),
-            None => gpui_kit::ElementId::Integer(self.index as u64),
+            Some(id) => guiraffe_gpui::ElementId::Name(id.clone()),
+            None => guiraffe_gpui::ElementId::Integer(self.index as u64),
         }
     }
 }
@@ -351,15 +351,15 @@ impl guiraffe_core::widget_catalog::WidgetNode for NodeView<'_> {
             .map(|handler| Rc::new(handler) as guiraffe_core::widget_catalog::EventHandler)
     }
 
-    fn element_id(&self) -> gpui_kit::ElementId {
+    fn element_id(&self) -> guiraffe_gpui::ElementId {
         self.element_id()
     }
 
-    fn state_id(&self) -> gpui_kit::ElementId {
+    fn state_id(&self) -> guiraffe_gpui::ElementId {
         let mut id = [0; 20];
         id[..8].copy_from_slice(&self.widget_namespace.to_le_bytes());
         id[8..16].copy_from_slice(&self.scope.to_le_bytes());
         id[16..].copy_from_slice(&self.index.to_le_bytes());
-        gpui_kit::ElementId::OpaqueId(id)
+        guiraffe_gpui::ElementId::OpaqueId(id)
     }
 }

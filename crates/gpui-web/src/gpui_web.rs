@@ -16,7 +16,7 @@ mod dispatcher;
 mod display;
 #[cfg(target_family = "wasm")]
 mod events;
-#[cfg(any(target_family = "wasm", test))]
+#[cfg(target_family = "wasm")]
 mod fast;
 #[cfg(any(target_family = "wasm", test))]
 mod glyph_cache;

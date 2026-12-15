@@ -2,7 +2,7 @@
 
 use std::{cmp::Ordering, ops::Range, sync::Arc};
 
-use gpui_kit::SharedString;
+use guiraffe_gpui::SharedString;
 
 use crate::source::CellRef;
 

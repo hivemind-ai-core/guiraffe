@@ -2,7 +2,7 @@
 
 use std::hash::{Hash, Hasher};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, ElementId, FontWeight, IntoElement, ParentElement, QuarterTurn, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, div, px,
 };

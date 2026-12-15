@@ -2,7 +2,7 @@
 //! scanline to the row height; labels and sparsely occupied rows stay on GPUI's
 //! quad path. Hit testing always uses the model.
 use crate::{ColourScheme, FlameLayout, Search, view::palette_index};
-use gpui_kit::{App, Bounds, Pixels, RenderImage, Window};
+use guiraffe_gpui::{App, Bounds, Pixels, RenderImage, Window};
 use guiraffe_core::Rgb;
 use std::{ops::Range, sync::Arc};
 

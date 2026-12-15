@@ -2,8 +2,8 @@
 //! paint view or a fused view renders that view alone; overlays pass input
 //! through. Allocation gates are in `bench/tests/compose.rs`.
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     App, Bounds, Context, Entity, Hsla, MouseButton, Pixels, Render, TestAppContext,
     VisualTestContext, Window, div, fill, point, px, size, uniform_list,
 };
@@ -148,7 +148,7 @@ impl Render for RegionHost {
 }
 
 fn region_case(cx: &mut TestAppContext, place: Place) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let host_renders = RenderCounter::new();
     let made: Vec<(Entity<Leaf>, RenderCounter)> = (0..3).map(|_| cx.update(leaf)).collect();
     let regions: Vec<Entity<Leaf>> = made.iter().map(|(e, _)| e.clone()).collect();
@@ -177,17 +177,17 @@ fn region_case(cx: &mut TestAppContext, place: Place) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_region_in_a_stack_renders_alone(cx: &mut TestAppContext) {
     region_case(cx, Place::Stack);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_region_in_a_scroll_area_renders_alone(cx: &mut TestAppContext) {
     region_case(cx, Place::Scroll);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_region_in_a_list_row_renders_alone(cx: &mut TestAppContext) {
     region_case(cx, Place::List);
 }
@@ -227,9 +227,9 @@ impl Render for PaintHost {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_paint_view_repaints_without_its_host_its_siblings_or_new_layout(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let paints = Rc::new(Cell::new(0));
     let playhead = cx.update(|cx| {
         PaintView::new(
@@ -278,7 +278,7 @@ struct Bank {
     renders: RenderCounter,
     fused: Fused,
     levels: Vec<f32>,
-    _watch: gpui_kit::Task<()>,
+    _watch: guiraffe_gpui::Task<()>,
 }
 
 impl Render for Bank {
@@ -323,9 +323,9 @@ impl Render for Rows {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_fused_view_paints_every_item_at_its_cell_without_rendering_the_rows(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let fused = Fused::new(3);
     let bank_renders = RenderCounter::new();
     let rows_renders = RenderCounter::new();
@@ -440,9 +440,9 @@ impl Render for Decorated {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_overlay_fills_its_element_passes_input_through_and_redraws_alone(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (overlay, overlay_renders) = cx.update(leaf);
     let clicks = Rc::new(Cell::new(0));
     let overlay_clicks = Rc::new(Cell::new(0));
@@ -457,7 +457,7 @@ fn an_overlay_fills_its_element_passes_input_through_and_redraws_alone(cx: &mut 
     let filled = quad_bounds(cx).contains(&Bounds::new(point(10., 10.), size(100., 40.)));
     assert!(filled, "the underlay is drawn at the element's bounds");
 
-    cx.simulate_click(point(px(50.), px(30.)), gpui_kit::Modifiers::none());
+    cx.simulate_click(point(px(50.), px(30.)), guiraffe_gpui::Modifiers::none());
     assert_eq!(
         (clicks.get(), overlay_clicks.get()),
         (1, 0),
@@ -479,7 +479,7 @@ fn an_overlay_fills_its_element_passes_input_through_and_redraws_alone(cx: &mut 
         })
     });
     frame(cx);
-    cx.simulate_click(point(px(50.), px(30.)), gpui_kit::Modifiers::none());
+    cx.simulate_click(point(px(50.), px(30.)), guiraffe_gpui::Modifiers::none());
     assert_eq!(
         (clicks.get(), overlay_clicks.get()),
         (1, 1),

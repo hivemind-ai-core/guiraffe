@@ -1,6 +1,6 @@
 //! The cell cursor (selected and editing) looks the same and never doubles a gridline or
 //! shifts the cell's text: goldens for both states, light and dark.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
@@ -18,7 +18,7 @@ impl Render for Scene {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let initial_scroll = self.initial_row.take().map(|row| {
             let grid = self.grid.clone();
-            gpui_kit::canvas(
+            guiraffe_gpui::canvas(
                 move |_, _, cx| {
                     cx.defer(move |cx| {
                         grid.set_scroll(0., row as f64 * f64::from(grid.row_height()), cx);
@@ -44,7 +44,7 @@ impl Render for Scene {
     }
 }
 
-fn grid(cx: &mut gpui_kit::App) -> GridHandle {
+fn grid(cx: &mut guiraffe_gpui::App) -> GridHandle {
     let rows: Vec<(String, i64)> = [
         ("Analyst", 3030),
         ("Admiral", 809),

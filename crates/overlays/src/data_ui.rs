@@ -1,6 +1,6 @@
 //! Adapters for document overlay nodes.
 
-use gpui_kit::{App, IntoElement, ParentElement};
+use guiraffe_gpui::{App, IntoElement, ParentElement};
 use guiraffe_core::{
     Variant,
     widget_catalog::{WidgetRegistration, WidgetRegistry},

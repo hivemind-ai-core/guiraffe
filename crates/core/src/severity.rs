@@ -1,5 +1,5 @@
 //! Message severity, shared by in-window toasts and desktop notification cards.
-use gpui_kit::component::IconName;
+use guiraffe_gpui::component::IconName;
 use serde::{Deserialize, Serialize};
 
 use crate::ColorName;
@@ -65,11 +65,11 @@ impl Severity {
     }
 
     /// The accessible role for a message of this severity.
-    pub fn role(self) -> gpui_kit::Role {
+    pub fn role(self) -> guiraffe_gpui::Role {
         if self.is_alert() {
-            gpui_kit::Role::Alert
+            guiraffe_gpui::Role::Alert
         } else {
-            gpui_kit::Role::Status
+            guiraffe_gpui::Role::Status
         }
     }
 }
@@ -91,7 +91,7 @@ mod tests {
     fn only_warning_and_error_are_alerts() {
         let alerts: Vec<_> = Severity::ALL.into_iter().filter(|s| s.is_alert()).collect();
         assert_eq!(alerts, [Severity::Warning, Severity::Error]);
-        assert_eq!(Severity::Error.role(), gpui_kit::Role::Alert);
-        assert_eq!(Severity::Info.role(), gpui_kit::Role::Status);
+        assert_eq!(Severity::Error.role(), guiraffe_gpui::Role::Alert);
+        assert_eq!(Severity::Info.role(), guiraffe_gpui::Role::Status);
     }
 }

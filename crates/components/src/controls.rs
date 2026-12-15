@@ -29,9 +29,9 @@
 //! Payloads: `set_value` takes a `Bool`, `Num` or `Str` matching the control.
 //! `select` and a menu's `activate` take a `Num` index. `increment` and
 //! `decrement` take `Null`.
-use gpui_kit::component::IconName;
-pub use gpui_kit::component::button::ButtonVariant;
-use gpui_kit::component::{
+use guiraffe_gpui::component::IconName;
+pub use guiraffe_gpui::component::button::ButtonVariant;
+use guiraffe_gpui::component::{
     Disableable, IndexPath, Selectable, Sizable, Size as KitSize,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
@@ -39,7 +39,7 @@ use gpui_kit::component::{
     select::{Select, SelectEvent, SelectState},
     switch::Switch,
 };
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, ElementId, Entity, EventEmitter, InteractiveElement,
     IntoElement, ParentElement, Render, SharedString, Styled, Subscription, WeakEntity, Window,
     div,
@@ -62,7 +62,7 @@ struct Identity {
     /// as, in the window it renders in.
     deferred: Option<(&'static str, Capabilities)>,
     /// The window a deferred control is registered in.
-    mounted: Option<gpui_kit::WindowId>,
+    mounted: Option<guiraffe_gpui::WindowId>,
     /// The window the control was built for or last rendered in, which a kit state
     /// subscription routes its input through ([`route_in`]).
     window: WindowCell,
@@ -500,7 +500,7 @@ pub fn selected_variant(variant: ButtonVariant, cx: &App) -> ButtonVariant {
     let sel = theme.selected_colors(None);
     let fill = sel.fill.to_hsla();
     ButtonVariant::Custom(
-        gpui_kit::component::button::ButtonCustomVariant::new(cx)
+        guiraffe_gpui::component::button::ButtonCustomVariant::new(cx)
             .color(fill)
             .foreground(sel.foreground.to_hsla())
             .hover(fill)

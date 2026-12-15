@@ -1,6 +1,6 @@
 //! Cached world-space tessellation with bounded storage and indexed culling.
 use crate::{Background, Gesture, Interaction};
-use gpui_kit::{Bounds, Path, PathBuilder, PathVertex, Pixels, Window, fill, point, px};
+use guiraffe_gpui::{Bounds, Path, PathBuilder, PathVertex, Pixels, Window, fill, point, px};
 use guiraffe_core::{GuiraffeTheme, Rgb, Surfaces};
 use guiraffe_flow_core::{
     Edge, EdgeId, EdgePath, Graph, Marker, Node, Point as WorldPoint, Rect, Scene, StrokeStyle,
@@ -41,8 +41,8 @@ const MAX_EDGE_MESH_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Clone)]
 struct EdgeVertex {
-    position: gpui_kit::Point<Pixels>,
-    uv: gpui_kit::Point<f32>,
+    position: guiraffe_gpui::Point<Pixels>,
+    uv: guiraffe_gpui::Point<f32>,
 }
 
 #[derive(Clone)]
@@ -165,7 +165,7 @@ pub(crate) struct MeshCache {
     pub edge_buffer: Vec<EdgeId>,
     mesh_bytes: usize,
     admission_limited: bool,
-    last_mesh_viewport: Option<(Viewport, gpui_kit::Size<Pixels>)>,
+    last_mesh_viewport: Option<(Viewport, guiraffe_gpui::Size<Pixels>)>,
     pub misses: usize,
     pub timings: (u128, u128, u128),
     /// Vertices each edge batch held last frame: normal, selected, then one per palette colour.
@@ -229,7 +229,7 @@ impl MeshCache {
         });
         self.mesh_bytes = self.entries.values().map(|(_, _, path)| path.bytes()).sum();
     }
-    fn begin_edges(&mut self, viewport: (Viewport, gpui_kit::Size<Pixels>), visible: &[EdgeId]) {
+    fn begin_edges(&mut self, viewport: (Viewport, guiraffe_gpui::Size<Pixels>), visible: &[EdgeId]) {
         if self.admission_limited && self.last_mesh_viewport != Some(viewport) {
             self.entries.retain(|id, (_, _, path)| {
                 if visible.binary_search(id).is_ok() {
@@ -280,7 +280,7 @@ struct ClosedMarkers {
     submissions: usize,
 }
 impl ClosedMarkers {
-    fn push(&mut self, vertices: [gpui_kit::Point<Pixels>; 3]) {
+    fn push(&mut self, vertices: [guiraffe_gpui::Point<Pixels>; 3]) {
         let [left, tip, right] = vertices;
         let uv = point(0., 1.);
         self.path
@@ -491,19 +491,19 @@ fn solid_stroke(points: impl IntoIterator<Item = WorldPoint>, width: f32) -> Opt
     }
     builder.build().ok()
 }
-fn pixel(p: WorldPoint) -> gpui_kit::Point<Pixels> {
+fn pixel(p: WorldPoint) -> guiraffe_gpui::Point<Pixels> {
     point(px(p.x), px(p.y))
 }
 fn transformed_mesh(
     path: &Path<Pixels>,
     viewport: Viewport,
-    origin: gpui_kit::Point<Pixels>,
+    origin: guiraffe_gpui::Point<Pixels>,
 ) -> Path<Pixels> {
     // GPUI owns the submitted triangles. Transform copies, preserving cached world vertices.
     let mut screen = Path::new(origin + pixel(viewport.pan));
     screen.bounds = Bounds::new(
         path.bounds.origin * viewport.zoom + origin + pixel(viewport.pan) - point(px(1.), px(1.)),
-        gpui_kit::size(
+        guiraffe_gpui::size(
             path.bounds.size.width * viewport.zoom + px(2.),
             path.bounds.size.height * viewport.zoom + px(2.),
         ),
@@ -520,11 +520,11 @@ fn append_transformed(
     output: &mut Path<Pixels>,
     path: &EdgeMesh,
     viewport: Viewport,
-    origin: gpui_kit::Point<Pixels>,
+    origin: guiraffe_gpui::Point<Pixels>,
 ) {
     let bounds = Bounds::new(
         path.bounds.origin * viewport.zoom + origin + pixel(viewport.pan) - point(px(1.), px(1.)),
-        gpui_kit::size(
+        guiraffe_gpui::size(
             path.bounds.size.width * viewport.zoom + px(2.),
             path.bounds.size.height * viewport.zoom + px(2.),
         ),
@@ -546,7 +546,7 @@ fn append_transformed(
 fn paint_mesh(
     path: &Path<Pixels>,
     viewport: Viewport,
-    origin: gpui_kit::Point<Pixels>,
+    origin: guiraffe_gpui::Point<Pixels>,
     window: &mut Window,
     color: Rgb,
 ) {
@@ -819,7 +819,7 @@ impl Frame {
                     window.paint_quad(fill(
                         Bounds::new(
                             p - point(radius, radius),
-                            gpui_kit::size(radius * 2., radius * 2.),
+                            guiraffe_gpui::size(radius * 2., radius * 2.),
                         ),
                         self.accent.to_hsla(),
                     ));
@@ -1029,17 +1029,17 @@ impl Frame {
             window.paint_quad(fill(
                 Bounds::new(
                     b.origin + pixel(min),
-                    gpui_kit::size(px(max.x - min.x), px(max.y - min.y)),
+                    guiraffe_gpui::size(px(max.x - min.x), px(max.y - min.y)),
                 ),
                 self.accent.alpha(0.27).to_hsla(),
             ));
-            window.paint_quad(gpui_kit::outline(
+            window.paint_quad(guiraffe_gpui::outline(
                 Bounds::new(
                     b.origin + pixel(min),
-                    gpui_kit::size(px(max.x - min.x), px(max.y - min.y)),
+                    guiraffe_gpui::size(px(max.x - min.x), px(max.y - min.y)),
                 ),
                 self.accent.to_hsla(),
-                gpui_kit::BorderStyle::default(),
+                guiraffe_gpui::BorderStyle::default(),
             ));
         }
     }
@@ -1068,7 +1068,7 @@ pub(crate) fn paint_gesture(
         window.paint_quad(fill(
             Bounds::new(
                 bounds.origin + pixel(r.origin),
-                gpui_kit::size(px(r.size.x), px(r.size.y)),
+                guiraffe_gpui::size(px(r.size.x), px(r.size.y)),
             ),
             accent.alpha(0.2).to_hsla(),
         ));
@@ -1115,11 +1115,11 @@ mod tests {
     use super::*;
     use guiraffe_flow_core::EdgeType;
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn canvas_paints_two_widths_and_the_legacy_width_in_the_same_frame(
-        cx: &mut gpui_kit::TestAppContext,
+        cx: &mut guiraffe_gpui::TestAppContext,
     ) {
-        use gpui_kit::test::TestWindowExt;
+        use guiraffe_gpui::test::TestWindowExt;
         let (window, view) = crate::tests::open(cx);
         view.update(cx, |view, cx| {
             view.edit(
@@ -1152,7 +1152,7 @@ mod tests {
             .expect("graph");
             view.set_selection([], [3], guiraffe_core::protocol::Source::Pointer, cx);
         });
-        let check_widths = |cx: &mut gpui_kit::TestAppContext, path_samples| {
+        let check_widths = |cx: &mut guiraffe_gpui::TestAppContext, path_samples| {
             window
                 .update(cx, |_, window, cx| {
                     window.render_frame(cx);
@@ -1302,7 +1302,7 @@ mod tests {
                     .bytes()
                 > MAX_EDGE_MESH_BYTES
         );
-        cache.begin_edges((Viewport::default(), gpui_kit::Size::default()), &[1]);
+        cache.begin_edges((Viewport::default(), guiraffe_gpui::Size::default()), &[1]);
         assert_eq!(cache.entries.len(), 1);
         let retained = cache
             .get(1, &route, EdgeStroke::SOLID)
@@ -1433,7 +1433,7 @@ mod tests {
         .expect("graph");
         let route = Arc::new(EdgePath::new(&graph, &graph.edges[&1], None, None).expect("route"));
         let mut cache = MeshCache::default();
-        let size = gpui_kit::size(px(800.), px(600.));
+        let size = guiraffe_gpui::size(px(800.), px(600.));
 
         // At 120 Hz this covers 30 minutes. Every fifteenth frame enters a
         // new region, interleaved with zooms and repaints of the same edges.
@@ -1494,10 +1494,10 @@ mod tests {
         let world = minimap_world(map.center(), size, bounds);
         assert!(world.distance(bounds.center()) < 0.001);
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     #[ignore = "materializes and indexes 10 million nodes; run separately from the workspace gate"]
-    fn ten_million_nodes_keep_detailed_viewport_work_constant(cx: &mut gpui_kit::TestAppContext) {
-        use gpui_kit::{AppContext, WindowOptions, test::TestWindowExt};
+    fn ten_million_nodes_keep_detailed_viewport_work_constant(cx: &mut guiraffe_gpui::TestAppContext) {
+        use guiraffe_gpui::{AppContext, WindowOptions, test::TestWindowExt};
 
         let mut results = Vec::new();
         for node_count in [10_000, 10_000_000] {
@@ -1514,7 +1514,7 @@ mod tests {
             .expect("graph");
             let (window, view) = cx.update(|cx| {
                 guiraffe_core::init(cx);
-                gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+                guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                     cx.new(|cx| {
                         crate::FlowViewport::new(graph, cx).expect("flow").options(
                             crate::FlowOptions {
@@ -1572,9 +1572,9 @@ mod tests {
         assert_eq!(results[0], results[1]);
     }
 
-    #[gpui_kit::test]
-    fn dense_minimap_bounds_submitted_vertices(cx: &mut gpui_kit::TestAppContext) {
-        use gpui_kit::{AppContext, WindowOptions, test::TestWindowExt};
+    #[guiraffe_gpui::test]
+    fn dense_minimap_bounds_submitted_vertices(cx: &mut guiraffe_gpui::TestAppContext) {
+        use guiraffe_gpui::{AppContext, WindowOptions, test::TestWindowExt};
         let graph = Graph::from_parts(
             (0..10_000).map(|id| {
                 Node::new(
@@ -1588,7 +1588,7 @@ mod tests {
         .expect("graph");
         let (window, view) = cx.update(|cx| {
             guiraffe_core::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
                         .expect("flow")
@@ -1614,9 +1614,9 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
-    fn intermediate_zoom_uses_overview_only_for_dense_viewports(cx: &mut gpui_kit::TestAppContext) {
-        use gpui_kit::{AppContext, WindowOptions, test::TestWindowExt};
+    #[guiraffe_gpui::test]
+    fn intermediate_zoom_uses_overview_only_for_dense_viewports(cx: &mut guiraffe_gpui::TestAppContext) {
+        use guiraffe_gpui::{AppContext, WindowOptions, test::TestWindowExt};
         let graph = Graph::from_parts(
             (0..5_000).map(|id| {
                 Node::new(
@@ -1630,7 +1630,7 @@ mod tests {
         .expect("graph");
         let (window, view) = cx.update(|cx| {
             guiraffe_core::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
                         .expect("flow")
@@ -1671,11 +1671,11 @@ mod tests {
 
     /// Visible (nodes, edges) after the first fit of a `nodes`-node grid with two edges each.
     fn fitted_counts(
-        cx: &mut gpui_kit::TestAppContext,
+        cx: &mut guiraffe_gpui::TestAppContext,
         nodes: u64,
         card_height: f32,
     ) -> (usize, usize) {
-        use gpui_kit::{AppContext, WindowOptions, test::TestWindowExt};
+        use guiraffe_gpui::{AppContext, WindowOptions, test::TestWindowExt};
         let graph = Graph::from_parts(
             (0..nodes).map(|id| {
                 Node::new(
@@ -1690,7 +1690,7 @@ mod tests {
         .expect("graph");
         let (window, view) = cx.update(|cx| {
             guiraffe_core::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
                         .expect("flow")
@@ -1715,19 +1715,19 @@ mod tests {
         })
     }
 
-    #[gpui_kit::test]
-    fn small_graph_at_fit_zoom_keeps_full_cards(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn small_graph_at_fit_zoom_keeps_full_cards(cx: &mut guiraffe_gpui::TestAppContext) {
         // Passage-sized chains: cards stay however small the fit makes them.
         assert_eq!(fitted_counts(cx, 50, 16.), (50, 100));
     }
 
-    #[gpui_kit::test]
-    fn many_illegible_cards_at_fit_zoom_draw_the_overview(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn many_illegible_cards_at_fit_zoom_draw_the_overview(cx: &mut guiraffe_gpui::TestAppContext) {
         assert_eq!(fitted_counts(cx, 1_024, 16.), (0, 0));
     }
 
-    #[gpui_kit::test]
-    fn zero_overview_card_height_keeps_cards(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn zero_overview_card_height_keeps_cards(cx: &mut guiraffe_gpui::TestAppContext) {
         assert_eq!(fitted_counts(cx, 1_024, 0.).0, 1_024);
     }
 
@@ -1784,14 +1784,14 @@ mod tests {
         );
         assert_eq!(frame.edges.as_ptr(), storage);
     }
-    #[gpui_kit::test]
-    fn review_13_selection_does_not_rebuild_minimap(cx: &mut gpui_kit::TestAppContext) {
-        use gpui_kit::{AppContext, WindowOptions, test::TestWindowExt};
+    #[guiraffe_gpui::test]
+    fn review_13_selection_does_not_rebuild_minimap(cx: &mut guiraffe_gpui::TestAppContext) {
+        use guiraffe_gpui::{AppContext, WindowOptions, test::TestWindowExt};
         let graph =
             Graph::from_parts([Node::new(1, "", WorldPoint::new(100., 100.))], []).expect("graph");
         let (w, v) = cx.update(|cx| {
             guiraffe_core::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| crate::FlowViewport::new(graph, cx).expect("flow"))
             })
             .expect("window")
@@ -1899,11 +1899,11 @@ mod tests {
             b.selected.iter().next().map(|id| id as *const u64)
         );
     }
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn review2_real_second_frame_over_2048_visible_edges_is_cached(
-        cx: &mut gpui_kit::TestAppContext,
+        cx: &mut guiraffe_gpui::TestAppContext,
     ) {
-        use gpui_kit::{AppContext, WindowOptions, test::TestWindowExt};
+        use guiraffe_gpui::{AppContext, WindowOptions, test::TestWindowExt};
         let graph = Graph::from_parts(
             [
                 Node::new(1, "", WorldPoint::new(100., 100.)),
@@ -1914,7 +1914,7 @@ mod tests {
         .expect("graph");
         let (w, v) = cx.update(|cx| {
             guiraffe_core::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
                         .expect("flow")

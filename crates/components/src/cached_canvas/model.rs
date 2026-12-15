@@ -8,7 +8,7 @@ use std::{
     rc::Rc,
 };
 
-use gpui_kit::{Hsla, Pixels, Point, SharedString};
+use guiraffe_gpui::{Hsla, Pixels, Point, SharedString};
 use guiraffe_geometry::{ViewTransform, WorldPoint, WorldRect};
 
 use super::CachedPath;
@@ -346,7 +346,7 @@ pub fn visible(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::{black, px, red};
+    use guiraffe_gpui::{black, px, red};
 
     fn note(x: f64, y: f64) -> Sketch {
         Sketch::new().rect(WorldRect::new(WorldPoint::new(x, y), (10.0, 5.0)), red())

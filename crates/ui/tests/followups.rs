@@ -1,4 +1,4 @@
-use gpui_kit::SharedString;
+use guiraffe_gpui::SharedString;
 use guiraffe_ui::*;
 use std::sync::Arc;
 
@@ -60,12 +60,12 @@ fn typed_bindings_report_missing_names_and_stay_inert() {
     assert_eq!(missing.get(&table), None);
 }
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div,
 };
 struct Scene {
-    view: gpui_kit::AnyView,
+    view: guiraffe_gpui::AnyView,
 }
 impl Render for Scene {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -90,8 +90,8 @@ fn mount_impl(
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let ui = DataUi::new(&doc, Arc::new(Registry::with_builtins()), logic, cx).expect("host");
         mounted = Some(ui.clone());
-        let view: gpui_kit::AnyView = if native_root {
-            cx.new(|cx| gpui_kit::component::Root::new(ui, window, cx))
+        let view: guiraffe_gpui::AnyView = if native_root {
+            cx.new(|cx| guiraffe_gpui::component::Root::new(ui, window, cx))
                 .into()
         } else {
             ui.into()
@@ -122,7 +122,7 @@ impl Logic for ListLogic {
         }
     }
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn splice_retains_keyed_entities_and_unrelated_renders(cx: &mut TestAppContext) {
     let d = Document::new(
         Node::new("stack")
@@ -183,7 +183,7 @@ fn splice_retains_keyed_entities_and_unrelated_renders(cx: &mut TestAppContext) 
         "host stayed retained"
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn when_switches_visibility(cx: &mut TestAppContext) {
     let d = Document::new(Node::new("stack").child(Node {
         id: Some("conditional".into()),
@@ -221,7 +221,7 @@ impl Logic for InputLogic {
         }
     }
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_checkbox_implied_change_optimistically_updates_and_can_veto(cx: &mut TestAppContext) {
     let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let d = Document::new(Node {
@@ -240,13 +240,13 @@ fn native_checkbox_implied_change_optimistically_updates_and_can_veto(cx: &mut T
         },
     );
     let center = vcx.debug_bounds("toggle").expect("checkbox").center();
-    vcx.simulate_click(center, gpui_kit::Modifiers::default());
+    vcx.simulate_click(center, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
     assert_eq!(*seen.borrow(), vec![Payload::Bool(true)]);
     assert_eq!(h.slot_value("enabled"), Some(Value::Bool(true)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn checkbox_veto_and_switch_disabled_guard(cx: &mut TestAppContext) {
     let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let d = Document::new(
@@ -275,12 +275,12 @@ fn checkbox_veto_and_switch_disabled_guard(cx: &mut TestAppContext) {
         },
     );
     let center = vcx.debug_bounds("toggle").expect("control").center();
-    vcx.simulate_click(center, gpui_kit::Modifiers::default());
+    vcx.simulate_click(center, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
     assert_eq!(h.slot_value("enabled"), Some(Value::Bool(false)));
     assert_eq!(*seen.borrow(), vec![Payload::Bool(true)]);
     let center = vcx.debug_bounds("disabled").expect("control").center();
-    vcx.simulate_click(center, gpui_kit::Modifiers::default());
+    vcx.simulate_click(center, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
     assert_eq!(seen.borrow().len(), 1);
 }
@@ -303,7 +303,7 @@ impl Logic for EditLogic {
         }
     }
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn text_input_normalises_and_veto_restores_native_state(cx: &mut TestAppContext) {
     let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let d = Document::new(Node {
@@ -321,7 +321,7 @@ fn text_input_normalises_and_veto_restores_native_state(cx: &mut TestAppContext)
         },
     );
     let center = vcx.debug_bounds("edit").expect("control").center();
-    vcx.simulate_click(center, gpui_kit::Modifiers::default());
+    vcx.simulate_click(center, guiraffe_gpui::Modifiers::default());
     vcx.simulate_input("hello");
     vcx.run_until_parked();
     assert_eq!(h.slot_value("title"), Some(Value::from("HELLO")));
@@ -344,7 +344,7 @@ fn text_input_normalises_and_veto_restores_native_state(cx: &mut TestAppContext)
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn select_uses_native_popup_and_returns_selection_payload(cx: &mut TestAppContext) {
     let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let d = Document::new(Node {
@@ -364,7 +364,7 @@ fn select_uses_native_popup_and_returns_selection_payload(cx: &mut TestAppContex
         true,
     );
     let center = vcx.debug_bounds("choose").expect("select").center();
-    vcx.simulate_click(center, gpui_kit::Modifiers::default());
+    vcx.simulate_click(center, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
     vcx.simulate_keystrokes("down enter");
     vcx.run_until_parked();
@@ -378,7 +378,7 @@ fn select_uses_native_popup_and_returns_selection_payload(cx: &mut TestAppContex
         Some(Value::from("Bravo"))
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn switch_change_updates_bound_value(cx: &mut TestAppContext) {
     let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let d = Document::new(Node {
@@ -397,12 +397,12 @@ fn switch_change_updates_bound_value(cx: &mut TestAppContext) {
         },
     );
     let center = vcx.debug_bounds("switch").expect("switch").center();
-    vcx.simulate_click(center, gpui_kit::Modifiers::default());
+    vcx.simulate_click(center, guiraffe_gpui::Modifiers::default());
     vcx.run_until_parked();
     assert_eq!(h.slot_value("enabled"), Some(Value::Bool(true)));
     assert_eq!(*seen.borrow(), vec![Payload::Bool(true)]);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn structural_splices_preserve_identity_and_unmoved_row_views(cx: &mut TestAppContext) {
     let d = Document::new(
         Node::new("stack")

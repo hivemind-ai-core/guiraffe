@@ -3,7 +3,7 @@
 //! (daw#1137: icon-only segments, tooltips, Up/Down), chips, and a restyle in place.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, Entity, Focusable, IntoElement, ParentElement, Render, Role, Styled, TestAppContext,
     VisualTestContext, Window,
     assets::IconName,
@@ -100,7 +100,7 @@ fn frames(vcx: &mut VisualTestContext, n: usize) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn every_preset_announces_its_role(cx: &mut TestAppContext) {
     let cases = [
         (SegmentedStyle::TABS, "tabs", Role::TabList, Role::Tab),
@@ -137,7 +137,7 @@ fn every_preset_announces_its_role(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn follows_focus_selects_on_arrows_in_a_row_and_a_column(cx: &mut TestAppContext) {
     for orientation in [Orientation::Horizontal, Orientation::Vertical] {
         let style = SegmentedStyle {
@@ -184,7 +184,7 @@ fn follows_focus_selects_on_arrows_in_a_row_and_a_column(cx: &mut TestAppContext
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn manual_activation_moves_focus_then_enter_selects_in_a_row_and_a_column(cx: &mut TestAppContext) {
     for orientation in [Orientation::Horizontal, Orientation::Vertical] {
         let style = SegmentedStyle {
@@ -216,7 +216,7 @@ fn manual_activation_moves_focus_then_enter_selects_in_a_row_and_a_column(cx: &m
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tabs_can_follow_focus_too(cx: &mut TestAppContext) {
     let style = SegmentedStyle {
         activation: SegmentedActivation::FollowsFocus,
@@ -232,7 +232,7 @@ fn tabs_can_follow_focus_too(cx: &mut TestAppContext) {
 }
 
 /// daw#1137: Passage's mixer density switch.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_vertical_segmented_radio_group_stacks_icon_segments_with_tooltips(cx: &mut TestAppContext) {
     let style = SegmentedStyle {
         orientation: Orientation::Vertical,
@@ -271,7 +271,7 @@ fn the_vertical_segmented_radio_group_stacks_icon_segments_with_tooltips(cx: &mu
     assert_eq!(selected(&mut m), Some(1));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn chips_select_one_and_take_set_value_by_index(cx: &mut TestAppContext) {
     let m = mount(
         cx,
@@ -304,7 +304,7 @@ fn chips_select_one_and_take_set_value_by_index(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_restyle_keeps_the_selection_and_never_emits(cx: &mut TestAppContext) {
     let mut m = mount(
         cx,

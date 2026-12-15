@@ -1,6 +1,6 @@
 //! The shared selection context menu on chat message text.
 use super::*;
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyWindowHandle, Bounds, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels,
     PlatformInput, Point, TestAppContext, WindowBounds, WindowOptions, point, px, size,
 };
@@ -53,7 +53,7 @@ fn clipboard(cx: &mut TestAppContext) -> Option<String> {
     cx.update(|cx| cx.read_from_clipboard().and_then(|c| c.text()))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn message_text_context_menu_copies_selection_and_message(cx: &mut TestAppContext) {
     cx.update(|cx| {
         init(cx);
@@ -153,7 +153,7 @@ fn message_text_context_menu_copies_selection_and_message(cx: &mut TestAppContex
     right_click(cx, handle, p);
     assert!(menu.is_open());
     cx.update_window(handle, |_, window, cx| {
-        use gpui_kit::test::TestWindowExt;
+        use guiraffe_gpui::test::TestWindowExt;
         window.press("escape", cx);
     })
     .expect("escape");

@@ -19,8 +19,8 @@ mod style;
 mod widget_specs;
 pub use composer::Composer;
 
-use gpui_kit::base::TestSupportExt;
-use gpui_kit::{
+use guiraffe_gpui::base::TestSupportExt;
+use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, Global, IntoElement, ParentElement, Render,
     RenderOnce, StyleRefinement, Styled, Task, Window, div, prelude::*, px,
 };

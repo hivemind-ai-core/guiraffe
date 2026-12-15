@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use gpui_kit::SharedString;
+use guiraffe_gpui::SharedString;
 use guiraffe_core::{
     protocol::{Action, ActionError},
     widget_value::Value,

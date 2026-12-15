@@ -10,10 +10,10 @@
 //! - per theme: [`set_menu_section_styles`] for light and dark.
 //!
 //! Unset fields fall through to the next level and finally to theme-derived defaults.
-use gpui_kit::App;
+use guiraffe_gpui::App;
 use std::cell::RefCell;
 
-pub use gpui_kit::component::menu::{MenuSectionAlign, MenuSectionStyle, MenuSectionStyles};
+pub use guiraffe_gpui::component::menu::{MenuSectionAlign, MenuSectionStyle, MenuSectionStyles};
 
 /// A registered scoped section style. Copy-sized, so the style context stays one word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -31,7 +31,7 @@ pub trait RegisterMenuSection {
 
 impl RegisterMenuSection for MenuSectionStyle {
     fn register(self) -> MenuSectionId {
-        gpui_kit::component::menu::set_menu_section_hook(scoped_style);
+        guiraffe_gpui::component::menu::set_menu_section_hook(scoped_style);
         REGISTRY.with(|r| {
             let mut r = r.borrow_mut();
             let max = usize::from(u16::MAX);

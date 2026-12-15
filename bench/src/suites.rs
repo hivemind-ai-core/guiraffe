@@ -873,8 +873,8 @@ pub fn ui_builder_tree() {
     draw_ui_tree::<false>();
 }
 
-fn build_ui_tree<const DECLARATIVE: bool>() -> gpui_kit::Div {
-    use gpui_kit::{div, prelude::*, px};
+fn build_ui_tree<const DECLARATIVE: bool>() -> guiraffe_gpui::Div {
+    use guiraffe_gpui::{div, prelude::*, px};
     use guiraffe_ui::ui;
 
     if DECLARATIVE {
@@ -889,28 +889,28 @@ fn build_ui_tree<const DECLARATIVE: bool>() -> gpui_kit::Div {
 
 struct UiTree<const DECLARATIVE: bool>;
 
-impl<const DECLARATIVE: bool> gpui_kit::Render for UiTree<DECLARATIVE> {
+impl<const DECLARATIVE: bool> guiraffe_gpui::Render for UiTree<DECLARATIVE> {
     fn render(
         &mut self,
-        _: &mut gpui_kit::Window,
-        _: &mut gpui_kit::Context<Self>,
-    ) -> impl gpui_kit::IntoElement {
+        _: &mut guiraffe_gpui::Window,
+        _: &mut guiraffe_gpui::Context<Self>,
+    ) -> impl guiraffe_gpui::IntoElement {
         build_ui_tree::<DECLARATIVE>()
     }
 }
 
 struct UiTreeFrame<const DECLARATIVE: bool> {
-    app: gpui_kit::HeadlessAppContext,
-    root: gpui_kit::WindowHandle<UiTree<DECLARATIVE>>,
+    app: guiraffe_gpui::HeadlessAppContext,
+    root: guiraffe_gpui::WindowHandle<UiTree<DECLARATIVE>>,
 }
 
 impl<const DECLARATIVE: bool> UiTreeFrame<DECLARATIVE> {
     fn new() -> anyhow::Result<Self> {
-        use gpui_kit::{AppContext, HeadlessAppContext, px, size};
-        let text = gpui_kit::platform::current_platform(true).text_system();
+        use guiraffe_gpui::{AppContext, HeadlessAppContext, px, size};
+        let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut app = HeadlessAppContext::with_platform(
             text,
-            std::sync::Arc::new(gpui_kit::assets::Assets),
+            std::sync::Arc::new(guiraffe_gpui::assets::Assets),
             || Ok(None),
         );
         let root = app.open_window(size(px(400.), px(600.)), |_, cx| cx.new(|_| UiTree))?;

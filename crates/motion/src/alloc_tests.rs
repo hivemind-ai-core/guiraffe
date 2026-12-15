@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window,
     div, px,
 };
@@ -101,7 +101,7 @@ fn frame(vcx: &mut VisualTestContext) -> usize {
     n
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn steady_animation_allocates_no_more_than_an_idle_rerender(cx: &mut TestAppContext) {
     cx.update(init);
     let (view, vcx) = cx.add_window_view(|_, _| View {
@@ -158,8 +158,8 @@ fn pure_steady_state_allocates_nothing() {
     let prefs = MotionPrefs::default();
     let t = Timing::tween(Duration::from_secs(10), Easing::Linear);
     let t0 = std::time::Instant::now();
-    let keys: Vec<gpui_kit::ElementId> = (0..64usize).map(Into::into).collect();
-    let mut list: FlipList<gpui_kit::ElementId> = FlipList::new(t);
+    let keys: Vec<guiraffe_gpui::ElementId> = (0..64usize).map(Into::into).collect();
+    let mut list: FlipList<guiraffe_gpui::ElementId> = FlipList::new(t);
     let mut size = SizeTrack::new(10.0, t);
     // Warm up: first layout, then a structural reorder that starts every item moving.
     list.begin(keys_hash(&keys), t);

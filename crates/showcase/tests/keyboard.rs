@@ -4,7 +4,7 @@
 //! focus left on the old page.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyWindowHandle, AppContext, Entity, Focusable, TestAppContext, WindowOptions,
     test::TestWindowExt,
 };
@@ -17,7 +17,7 @@ fn open(cx: &mut TestAppContext, start: &str) -> (AnyWindowHandle, Entity<Showca
     let handle = cx.update(move |cx| {
         guiraffe_core::init(cx);
         guiraffe_showcase::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, move |window, cx| {
+        guiraffe_gpui::open_window(WindowOptions::default(), cx, move |window, cx| {
             let view = cx.new(|cx| Showcase::new(Some(&start), window, cx));
             *s2.borrow_mut() = Some(view.clone());
             guiraffe_overlays::root(view, window, cx)
@@ -39,7 +39,7 @@ fn focus_search(cx: &mut TestAppContext, h: AnyWindowHandle, view: &Entity<Showc
     .expect("window");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_leaves_the_search_and_shift_tab_returns(cx: &mut TestAppContext) {
     let (h, view) = open(cx, "Grid");
     focus_search(cx, h, &view);
@@ -74,7 +74,7 @@ fn tab_leaves_the_search_and_shift_tab_returns(cx: &mut TestAppContext) {
     .expect("window");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn catalog_arrows_navigate(cx: &mut TestAppContext) {
     let (h, view) = open(cx, "Grid");
     let before = view.read_with(cx, |v, _| v.selected());
@@ -88,7 +88,7 @@ fn catalog_arrows_navigate(cx: &mut TestAppContext) {
     assert_eq!(view.read_with(cx, |v, _| v.selected()), before + 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn grid_knob_click_keeps_focus_and_layout(cx: &mut TestAppContext) {
     let (h, view) = open(cx, "Grid");
     focus_search(cx, h, &view);
@@ -116,7 +116,7 @@ fn grid_knob_click_keeps_focus_and_layout(cx: &mut TestAppContext) {
     .expect("window");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn navigating_releases_focus_left_on_the_old_page(cx: &mut TestAppContext) {
     let (h, view) = open(cx, "Grid");
     let v = view.clone();

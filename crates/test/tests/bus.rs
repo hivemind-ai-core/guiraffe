@@ -2,8 +2,8 @@
 //! events and state as the pointer path, and a recorded session replays to that state.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     App, Context, Entity, IntoElement, Render, TestAppContext, TestSupportExt, VisualTestContext,
     Window, div,
 };
@@ -92,7 +92,7 @@ fn mount(cx: &mut TestAppContext, events: EventSink) -> (Entity<Counter>, &mut V
     (counter, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn script_and_mcp_match_the_pointer_and_replay_restores_the_state(cx: &mut TestAppContext) {
     let events = EventSink::new();
     let (_counter, vcx) = mount(cx, events.clone());

@@ -9,8 +9,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
-use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, HeadlessAppContext, Render, Window, div, px, size};
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{Context, Entity, HeadlessAppContext, Render, Window, div, px, size};
 use guiraffe_test::drive::Driver;
 use guiraffe_test::inspect::{EventSink, HeadlessTarget, InspectTarget};
 use guiraffe_test::replay::Script;
@@ -79,9 +79,9 @@ fn with_app<R>(
     let app_events = events.clone();
     let assets = Arc::new(guiraffe_icons::GuiraffeAssets::default());
     let mut cx = HeadlessAppContext::with_platform(
-        gpui_kit::platform::current_platform(true).text_system(),
+        guiraffe_gpui::platform::current_platform(true).text_system(),
         assets,
-        gpui_kit::platform::current_headless_renderer,
+        guiraffe_gpui::platform::current_headless_renderer,
     );
     let window = cx
         .open_window(size(px(1280.), px(800.)), move |window, app| {
@@ -109,7 +109,7 @@ struct AppRoot {
 }
 
 impl Render for AppRoot {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl gpui_kit::IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl guiraffe_gpui::IntoElement {
         let _ = &self.events;
         match &self.ui {
             Some(ui) => div().size_full().child(ui.clone()),

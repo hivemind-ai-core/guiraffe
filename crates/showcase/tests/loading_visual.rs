@@ -1,5 +1,5 @@
 //! Loading must dim the surface while leaving its contents visible.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
@@ -12,8 +12,8 @@ impl Render for Backdrop {
             .relative()
             .size_full()
             .flex()
-            .child(div().w_1_2().h_full().bg(gpui_kit::rgb(0xff0000)))
-            .child(div().w_1_2().h_full().bg(gpui_kit::rgb(0x0000ff)))
+            .child(div().w_1_2().h_full().bg(guiraffe_gpui::rgb(0xff0000)))
+            .child(div().w_1_2().h_full().bg(guiraffe_gpui::rgb(0x0000ff)))
             .child(LoadingOverlay::new())
     }
 }

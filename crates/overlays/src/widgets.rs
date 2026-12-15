@@ -1,7 +1,7 @@
 //! Small token-styled overlay elements.
-use gpui_kit::base::TestSupportExt;
-use gpui_kit::component::{StyledExt, spinner::Spinner};
-use gpui_kit::{
+use guiraffe_gpui::base::TestSupportExt;
+use guiraffe_gpui::component::{StyledExt, spinner::Spinner};
+use guiraffe_gpui::{
     AnyElement, App, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled, Window,
     div, px,
 };
@@ -15,7 +15,7 @@ pub struct LoadingOverlay {
     size: Size,
     color: Option<ColorName>,
     variant: Variant,
-    style: gpui_kit::StyleRefinement,
+    style: guiraffe_gpui::StyleRefinement,
 }
 impl Default for LoadingOverlay {
     fn default() -> Self {
@@ -98,7 +98,7 @@ pub struct Affix {
     side: crate::toast::ToastPosition,
     offset: Size,
     children: Vec<AnyElement>,
-    style: gpui_kit::StyleRefinement,
+    style: guiraffe_gpui::StyleRefinement,
 }
 impl Affix {
     pub fn new() -> Self {
@@ -132,12 +132,12 @@ impl RenderOnce for Affix {
 }
 
 impl Styled for LoadingOverlay {
-    fn style(&mut self) -> &mut gpui_kit::StyleRefinement {
+    fn style(&mut self) -> &mut guiraffe_gpui::StyleRefinement {
         &mut self.style
     }
 }
 impl Styled for Affix {
-    fn style(&mut self) -> &mut gpui_kit::StyleRefinement {
+    fn style(&mut self) -> &mut guiraffe_gpui::StyleRefinement {
         &mut self.style
     }
 }
@@ -169,10 +169,10 @@ impl IntoElement for KeyboardShield {
         self
     }
 }
-impl gpui_kit::Element for KeyboardShield {
-    type RequestLayoutState = gpui_kit::LayoutId;
+impl guiraffe_gpui::Element for KeyboardShield {
+    type RequestLayoutState = guiraffe_gpui::LayoutId;
     type PrepaintState = ();
-    fn id(&self) -> Option<gpui_kit::ElementId> {
+    fn id(&self) -> Option<guiraffe_gpui::ElementId> {
         Some("guiraffe-loading-keyboard-shield".into())
     }
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
@@ -180,16 +180,16 @@ impl gpui_kit::Element for KeyboardShield {
     }
     fn request_layout(
         &mut self,
-        _: Option<&gpui_kit::GlobalElementId>,
-        _: Option<&gpui_kit::InspectorElementId>,
+        _: Option<&guiraffe_gpui::GlobalElementId>,
+        _: Option<&guiraffe_gpui::InspectorElementId>,
         window: &mut Window,
         cx: &mut App,
-    ) -> (gpui_kit::LayoutId, Self::RequestLayoutState) {
+    ) -> (guiraffe_gpui::LayoutId, Self::RequestLayoutState) {
         let child = self.child.request_layout(window, cx);
         let layout = window.request_layout(
-            gpui_kit::Style {
-                position: gpui_kit::Position::Absolute,
-                inset: gpui_kit::Edges::all(px(0.).into()),
+            guiraffe_gpui::Style {
+                position: guiraffe_gpui::Position::Absolute,
+                inset: guiraffe_gpui::Edges::all(px(0.).into()),
                 ..Default::default()
             },
             [child],
@@ -199,9 +199,9 @@ impl gpui_kit::Element for KeyboardShield {
     }
     fn prepaint(
         &mut self,
-        id: Option<&gpui_kit::GlobalElementId>,
-        _: Option<&gpui_kit::InspectorElementId>,
-        _: gpui_kit::Bounds<gpui_kit::Pixels>,
+        id: Option<&guiraffe_gpui::GlobalElementId>,
+        _: Option<&guiraffe_gpui::InspectorElementId>,
+        _: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
         _: &mut Self::RequestLayoutState,
         window: &mut Window,
         cx: &mut App,
@@ -209,7 +209,7 @@ impl gpui_kit::Element for KeyboardShield {
         let Some(id) = id else {
             return;
         };
-        window.with_element_state(id, |state: Option<gpui_kit::Subscription>, window| {
+        window.with_element_state(id, |state: Option<guiraffe_gpui::Subscription>, window| {
             let window_id = window.window_handle().window_id();
             let subscription = state.unwrap_or_else(|| {
                 cx.intercept_keystrokes(move |_, window, cx| {
@@ -224,9 +224,9 @@ impl gpui_kit::Element for KeyboardShield {
     }
     fn paint(
         &mut self,
-        _: Option<&gpui_kit::GlobalElementId>,
-        _: Option<&gpui_kit::InspectorElementId>,
-        _: gpui_kit::Bounds<gpui_kit::Pixels>,
+        _: Option<&guiraffe_gpui::GlobalElementId>,
+        _: Option<&guiraffe_gpui::InspectorElementId>,
+        _: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
         _: &mut Self::RequestLayoutState,
         _: &mut Self::PrepaintState,
         window: &mut Window,

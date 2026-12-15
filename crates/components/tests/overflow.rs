@@ -4,7 +4,7 @@
 //! clipped row in both themes.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, ElementId, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px, size, test::TestWindowExt,
 };
@@ -148,7 +148,7 @@ fn overflowed(m: &mut Mounted<'_>) -> Vec<u64> {
 
 const ALL: [u64; 5] = [1, 2, 3, 4, 5];
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn resizing_moves_tabs_in_and_out_without_rerendering_the_row(cx: &mut TestAppContext) {
     let mut m = mount(cx, SegmentedStyle::TABS, None, 800.);
     assert_eq!(overflowed(&mut m), Vec::<u64>::new());
@@ -193,7 +193,7 @@ fn resizing_moves_tabs_in_and_out_without_rerendering_the_row(cx: &mut TestAppCo
     assert!(m.events.borrow().is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_selected_tab_is_swapped_into_the_row(cx: &mut TestAppContext) {
     let mut m = mount(cx, SegmentedStyle::TABS, None, 260.);
     let hidden = overflowed(&mut m);
@@ -219,7 +219,7 @@ fn the_selected_tab_is_swapped_into_the_row(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_menu_selects_a_hidden_tab(cx: &mut TestAppContext) {
     let mut m = mount(cx, SegmentedStyle::TABS, None, 260.);
     let hidden = overflowed(&mut m);
@@ -238,7 +238,7 @@ fn the_menu_selects_a_hidden_tab(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_hidden_tab_is_driven_over_the_bus(cx: &mut TestAppContext) {
     let mut m = mount(cx, SegmentedStyle::TABS, None, 260.);
     assert!(overflowed(&mut m).contains(&5));
@@ -257,7 +257,7 @@ fn a_hidden_tab_is_driven_over_the_bus(cx: &mut TestAppContext) {
     assert_eq!(*m.events.borrow(), [TabsEvent::Selected(TabId(5))]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn arrowing_past_the_last_visible_tab_brings_the_next_one_in(cx: &mut TestAppContext) {
     let m = mount(cx, SegmentedStyle::TABS, None, 260.);
     let tabs = m.tabs.clone();
@@ -274,7 +274,7 @@ fn arrowing_past_the_last_visible_tab_brings_the_next_one_in(cx: &mut TestAppCon
     assert_eq!(*m.events.borrow(), [TabsEvent::Selected(TabId(5))]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_vertical_strip_overflows_into_the_menu_too(cx: &mut TestAppContext) {
     let mut m = mount(cx, SegmentedStyle::TABS_VERTICAL, Some(110.), 400.);
     let hidden = overflowed(&mut m);
@@ -296,7 +296,7 @@ fn a_vertical_strip_overflows_into_the_menu_too(cx: &mut TestAppContext) {
     assert_eq!(*m.events.borrow(), [TabsEvent::Selected(TabId(hidden[0]))]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn overflow_off_shows_no_button(cx: &mut TestAppContext) {
     let mut m = mount(
         cx,
@@ -345,7 +345,7 @@ impl Render for Bar {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_toolbar_row_hides_buttons_that_stay_on_the_bus(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let log = Rc::new(RefCell::new(Vec::new()));

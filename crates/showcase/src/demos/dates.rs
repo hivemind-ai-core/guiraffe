@@ -3,7 +3,7 @@
 //! calendar and the presets look the same on every run (and in the goldens).
 
 use chrono::{Datelike, NaiveDate, NaiveDateTime, NaiveTime, Weekday};
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, Context, Entity, IntoElement, ParentElement, Styled, Window, div, px,
 };
 use guiraffe_core::{ColorName, Size};

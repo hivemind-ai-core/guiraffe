@@ -1,5 +1,5 @@
 use crate::*;
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, Styled, TestAppContext, Window, WindowBounds, WindowHandle, WindowOptions, base::Root,
     div, point, px, size, test::TestWindowExt,
@@ -66,7 +66,7 @@ fn counted(
         move |_: &Payload, _: &mut Window, _: &mut App| counter.set(counter.get() + 1),
     )
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_shortcut_runs_once_and_chords_wait_for_completion(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let single = Rc::new(Cell::new(0));
@@ -98,7 +98,7 @@ fn native_shortcut_runs_once_and_chords_wait_for_completion(cx: &mut TestAppCont
     assert_eq!(single.get(), 1);
     assert_eq!(chord.get(), 1);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_focus_context_and_disabled_guard_block_execution(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let blocked = Rc::new(Cell::new(0));
@@ -139,7 +139,7 @@ fn native_focus_context_and_disabled_guard_block_execution(cx: &mut TestAppConte
     assert_eq!(blocked.get(), 0);
     assert_eq!(allowed.get(), 1);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn menu_click_runs_handler_and_disabled_entry_cannot_run(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let count = Rc::new(Cell::new(0));
@@ -170,7 +170,7 @@ fn menu_click_runs_handler_and_disabled_entry_cannot_run(cx: &mut TestAppContext
     assert_eq!(count.get(), 1);
     assert_eq!(disabled.get(), 0);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn noop_and_failed_mutations_do_not_notify_registry(cx: &mut TestAppContext) {
     let (_, commands) = open(cx, "Editor");
     cx.update(|cx| commands.register(counted("save", "Save", Rc::default()), cx))
@@ -213,7 +213,7 @@ fn noop_and_failed_mutations_do_not_notify_registry(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(notifications.get(), 1);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn rebinding_unregister_and_conflict_fallback_resolve_current_catalog(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let a = Rc::new(Cell::new(0));
@@ -269,7 +269,7 @@ fn rebinding_unregister_and_conflict_fallback_resolve_current_catalog(cx: &mut T
         .expect("stale route");
     assert_eq!(b.get(), 2);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn handlers_can_mutate_the_registry_reentrantly(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let service = commands.clone();
@@ -298,7 +298,7 @@ fn handlers_can_mutate_the_registry_reentrantly(cx: &mut TestAppContext) {
     .expect("reentrant handler");
     assert_eq!(counter.get(), 1);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn services_are_window_local_and_init_preserves_the_default(cx: &mut TestAppContext) {
     let (a, first) = open(cx, "Editor");
     let (b, second) = open(cx, "Editor");
@@ -334,7 +334,7 @@ fn services_are_window_local_and_init_preserves_the_default(cx: &mut TestAppCont
         .expect("second key");
     assert_eq!(two.get(), 1);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn spotlight_snapshot_uses_legacy_type_and_live_execution_guard(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let count = Rc::new(Cell::new(0));
@@ -368,7 +368,7 @@ fn spotlight_snapshot_uses_legacy_type_and_live_execution_guard(cx: &mut TestApp
         assert!(command.disabled);
     });
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pure_predicates_agree_with_native_gpui_for_supported_contexts(cx: &mut TestAppContext) {
     let _ = cx;
     for frames in [
@@ -381,7 +381,7 @@ fn pure_predicates_agree_with_native_gpui_for_supported_contexts(cx: &mut TestAp
         let mut native = Vec::new();
         for frame in frames {
             pure.push(WhenContext::parse(frame).expect("pure frame"));
-            native.push(gpui_kit::KeyContext::parse(frame).expect("native frame"));
+            native.push(guiraffe_gpui::KeyContext::parse(frame).expect("native frame"));
         }
         for query in [
             "Editor",
@@ -394,7 +394,7 @@ fn pure_predicates_agree_with_native_gpui_for_supported_contexts(cx: &mut TestAp
             "mode != vim",
             "(Editor || Terminal) && !Readonly",
         ] {
-            let expected = gpui_kit::KeyBindingContextPredicate::parse(query)
+            let expected = guiraffe_gpui::KeyBindingContextPredicate::parse(query)
                 .expect("native predicate")
                 .depth_of(&native)
                 .is_some();
@@ -424,8 +424,8 @@ impl Render for Leaf {
     }
 }
 struct Probe {
-    consumer: gpui_kit::Entity<Consumer>,
-    leaf: gpui_kit::Entity<Leaf>,
+    consumer: guiraffe_gpui::Entity<Consumer>,
+    leaf: guiraffe_gpui::Entity<Leaf>,
 }
 impl Render for Probe {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -435,7 +435,7 @@ impl Render for Probe {
             .child(self.leaf.clone())
     }
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn noop_registry_writes_do_not_invalidate_consumers_on_unrelated_frames(cx: &mut TestAppContext) {
     let commands = cx.update(Commands::new);
     cx.update(|cx| commands.register(counted("save", "Save", Rc::default()), cx))
@@ -478,7 +478,7 @@ fn noop_registry_writes_do_not_invalidate_consumers_on_unrelated_frames(cx: &mut
     assert!(renders.get() > before, "a changed command redraws its menu");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn native_predicate_precedence_and_ancestor_matching_exhaustive(cx: &mut TestAppContext) {
     let _ = cx;
     let queries = [
@@ -513,27 +513,27 @@ fn native_predicate_precedence_and_ancestor_matching_exhaustive(cx: &mut TestApp
                 text.push_str(" mode=vim");
             }
             pure.push(frame);
-            native.push(gpui_kit::KeyContext::parse(&text).expect("native frame"));
+            native.push(guiraffe_gpui::KeyContext::parse(&text).expect("native frame"));
         }
         for query in queries {
             let expression = When::parse(query).expect("pure query");
-            let expected = gpui_kit::KeyBindingContextPredicate::parse(query)
+            let expected = guiraffe_gpui::KeyBindingContextPredicate::parse(query)
                 .expect("native query")
                 .depth_of(&native)
                 .is_some();
             assert_eq!(expression.matches(&pure), expected, "{query}: {bits}");
-            let canonical = gpui_kit::KeyBindingContextPredicate::parse(expression.as_str())
+            let canonical = guiraffe_gpui::KeyBindingContextPredicate::parse(expression.as_str())
                 .expect("canonical native syntax");
             assert_eq!(canonical.depth_of(&native).is_some(), expected);
         }
     }
     for invalid in ["!A == B", "A == B == C", "(A && B) == C"] {
         assert!(When::parse(invalid).is_err());
-        assert!(gpui_kit::KeyBindingContextPredicate::parse(invalid).is_err());
+        assert!(guiraffe_gpui::KeyBindingContextPredicate::parse(invalid).is_err());
     }
 }
 
-gpui_kit::actions!(commands_test, [AppAction]);
+guiraffe_gpui::actions!(commands_test, [AppAction]);
 /// A host with an application-owned action, to prove command routes never break app keys.
 struct AppHost {
     commands: Commands,
@@ -562,7 +562,7 @@ fn open_app(cx: &mut TestAppContext, app: Rc<Cell<usize>>) -> (WindowHandle<AppH
     cx.update(|cx| {
         // A workspace-level application binding: shallower than the command scope, so a
         // command route is tried first and must propagate when it does not handle the key.
-        cx.bind_keys([gpui_kit::KeyBinding::new(
+        cx.bind_keys([guiraffe_gpui::KeyBinding::new(
             "ctrl-d",
             AppAction,
             Some("Workspace"),
@@ -597,7 +597,7 @@ fn routes(cx: &App, binding: &str) -> usize {
         })
         .count()
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn most_specific_context_wins_and_disabled_winner_falls_through(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let global = Rc::new(Cell::new(0));
@@ -636,7 +636,7 @@ fn most_specific_context_wins_and_disabled_winner_falls_through(cx: &mut TestApp
         "the disabled winner does not swallow the key"
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn disabled_command_lets_application_bindings_fire(cx: &mut TestAppContext) {
     let app = Rc::new(Cell::new(0));
     let (handle, commands) = open_app(cx, app.clone());
@@ -664,7 +664,7 @@ fn disabled_command_lets_application_bindings_fire(cx: &mut TestAppContext) {
         "enabled command consumes it"
     );
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn routes_are_refcounted_and_removed_without_touching_app_bindings(cx: &mut TestAppContext) {
     let app = Rc::new(Cell::new(0));
     let (handle, commands) = open_app(cx, app.clone());
@@ -724,7 +724,7 @@ fn routes_are_refcounted_and_removed_without_touching_app_bindings(cx: &mut Test
     .expect("press");
     assert_eq!((cmd.get(), app.get()), (1, 2));
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn secondary_binding_routes_through_the_host_platform(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let hits = Rc::new(Cell::new(0));
@@ -755,7 +755,7 @@ fn secondary_binding_routes_through_the_host_platform(cx: &mut TestAppContext) {
         .expect("press");
     assert_eq!(hits.get(), 1);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn conflict_report_lists_exact_and_prefix_conflicts(cx: &mut TestAppContext) {
     let (_handle, commands) = open(cx, "Editor");
     let n = Rc::new(Cell::new(0));
@@ -777,7 +777,7 @@ fn conflict_report_lists_exact_and_prefix_conflicts(cx: &mut TestAppContext) {
         assert_eq!(report.prefixes[0].chord_command, id("b"));
     });
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn menu_rows_are_built_lazily_once_per_revision(cx: &mut TestAppContext) {
     let (_handle, commands) = open(cx, "Editor");
     let n = Rc::new(Cell::new(0));
@@ -798,7 +798,7 @@ fn menu_rows_are_built_lazily_once_per_revision(cx: &mut TestAppContext) {
         assert_eq!(state.rows(false).len(), 2, "rebuilt after the change");
     });
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn open_spotlight_follows_registry_changes(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let count = Rc::new(Cell::new(0));
@@ -817,7 +817,7 @@ fn open_spotlight_follows_registry_changes(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(count.get(), 1, "a command added after opening is listed");
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn spotlight_actions_carry_group_and_shortcut_chips_and_recents_persist(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let count = Rc::new(Cell::new(0));
@@ -851,7 +851,7 @@ fn spotlight_actions_carry_group_and_shortcut_chips_and_recents_persist(cx: &mut
     assert_eq!(count.get(), 1);
     cx.update(|cx| {
         let recents = commands.entity().read(cx).spotlight_recents().to_vec();
-        assert_eq!(recents, [gpui_kit::SharedString::from("save")]);
+        assert_eq!(recents, [guiraffe_gpui::SharedString::from("save")]);
     });
     // The next palette lists it under Recent.
     cx.update_window(handle.into(), |_, window, cx| {
@@ -860,7 +860,7 @@ fn spotlight_actions_carry_group_and_shortcut_chips_and_recents_persist(cx: &mut
     })
     .expect("reopen");
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn control_actions_run_from_shortcut_and_spotlight_like_the_pointer(cx: &mut TestAppContext) {
     use guiraffe_core::protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Recorder,
@@ -986,7 +986,7 @@ fn control_actions_run_from_shortcut_and_spotlight_like_the_pointer(cx: &mut Tes
 fn description(
     cx: &mut TestAppContext,
     handle: WindowHandle<Root>,
-    element: gpui_kit::ElementId,
+    element: guiraffe_gpui::ElementId,
 ) -> (Option<bool>, Option<String>) {
     cx.update_window(handle.into(), |_, window, cx| {
         window.refresh();
@@ -996,7 +996,7 @@ fn description(
     })
     .expect("find")
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn menu_shows_the_disabled_reason_and_follows_it_without_rebuilding(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     let ran = Rc::new(Cell::new(0));
@@ -1010,7 +1010,7 @@ fn menu_shows_the_disabled_reason_and_follows_it_without_rebuilding(cx: &mut Tes
             )
             .expect("register");
     });
-    let row: gpui_kit::ElementId = "clip.split".into();
+    let row: guiraffe_gpui::ElementId = "clip.split".into();
     assert_eq!(
         description(cx, handle, row.clone()),
         (Some(true), Some("Select a clip first".to_owned()))
@@ -1042,7 +1042,7 @@ fn menu_shows_the_disabled_reason_and_follows_it_without_rebuilding(cx: &mut Tes
     cx.run_until_parked();
     assert_eq!(ran.get(), 1);
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn open_palette_shows_the_reason_and_patches_it_in_place(cx: &mut TestAppContext) {
     let (handle, commands) = open(cx, "Editor");
     cx.update(|cx| {
@@ -1066,7 +1066,7 @@ fn open_palette_shows_the_reason_and_patches_it_in_place(cx: &mut TestAppContext
     cx.run_until_parked();
     // Row 1 is "Split" (no categories, so no headers): listed, inert, the reason as its
     // accessible description and tooltip.
-    let row: gpui_kit::ElementId = ("spotlight-row", 1_usize).into();
+    let row: guiraffe_gpui::ElementId = ("spotlight-row", 1_usize).into();
     assert_eq!(
         description(cx, handle, row.clone()),
         (Some(true), Some("Select a clip first".to_owned()))
@@ -1115,8 +1115,8 @@ fn open_palette_shows_the_reason_and_patches_it_in_place(cx: &mut TestAppContext
 fn toggled(
     cx: &mut TestAppContext,
     handle: WindowHandle<Root>,
-    element: gpui_kit::ElementId,
-) -> Option<gpui_kit::Toggled> {
+    element: guiraffe_gpui::ElementId,
+) -> Option<guiraffe_gpui::Toggled> {
     cx.update_window(handle.into(), |_, window, cx| {
         window.refresh();
         window.render_frame(cx);
@@ -1124,7 +1124,7 @@ fn toggled(
     })
     .expect("find")
 }
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn toggle_commands_show_their_state_in_the_palette_and_menu_and_patch_in_place(
     cx: &mut TestAppContext,
 ) {
@@ -1143,10 +1143,10 @@ fn toggle_commands_show_their_state_in_the_palette_and_menu_and_patch_in_place(
             .expect("register");
     });
     // The menu row: a check-box item, toggled on.
-    let item: gpui_kit::ElementId = "transport.loop".into();
+    let item: guiraffe_gpui::ElementId = "transport.loop".into();
     assert_eq!(
         toggled(cx, handle, item.clone()),
-        Some(gpui_kit::Toggled::True)
+        Some(guiraffe_gpui::Toggled::True)
     );
     assert_eq!(toggled(cx, handle, "alpha".into()), None, "a plain command");
     let palette = cx
@@ -1156,10 +1156,10 @@ fn toggle_commands_show_their_state_in_the_palette_and_menu_and_patch_in_place(
         .expect("open");
     cx.run_until_parked();
     // Palette row 1 is "Loop" (no categories, so no headers).
-    let row: gpui_kit::ElementId = ("spotlight-row", 1_usize).into();
+    let row: guiraffe_gpui::ElementId = ("spotlight-row", 1_usize).into();
     assert_eq!(
         toggled(cx, handle, row.clone()),
-        Some(gpui_kit::Toggled::True)
+        Some(guiraffe_gpui::Toggled::True)
     );
     assert_eq!(
         toggled(cx, handle, ("spotlight-row", 0_usize).into()),
@@ -1198,11 +1198,11 @@ fn toggle_commands_show_their_state_in_the_palette_and_menu_and_patch_in_place(
     );
     assert_eq!(
         toggled(cx, handle, row.clone()),
-        Some(gpui_kit::Toggled::Mixed)
+        Some(guiraffe_gpui::Toggled::Mixed)
     );
     assert_eq!(
         toggled(cx, handle, item.clone()),
-        Some(gpui_kit::Toggled::Mixed)
+        Some(guiraffe_gpui::Toggled::Mixed)
     );
     cx.update(|cx| {
         assert!(
@@ -1218,7 +1218,7 @@ fn toggle_commands_show_their_state_in_the_palette_and_menu_and_patch_in_place(
     });
     assert_eq!(
         toggled(cx, handle, row.clone()),
-        Some(gpui_kit::Toggled::False)
+        Some(guiraffe_gpui::Toggled::False)
     );
     cx.update(|cx| {
         commands
@@ -1237,14 +1237,14 @@ fn toggle_commands_show_their_state_in_the_palette_and_menu_and_patch_in_place(
         .expect("click");
     cx.run_until_parked();
     assert_eq!(ran.get(), 1);
-    assert_eq!(toggled(cx, handle, item), Some(gpui_kit::Toggled::True));
+    assert_eq!(toggled(cx, handle, item), Some(guiraffe_gpui::Toggled::True));
 }
 
 pub(crate) fn toggled_of(
-    found: &gpui_kit::base::test_support::ElementSnapshot,
-) -> Option<gpui_kit::Toggled> {
+    found: &guiraffe_gpui::base::test_support::ElementSnapshot,
+) -> Option<guiraffe_gpui::Toggled> {
     match (found.indeterminate(), found.checked()) {
-        (Some(true), _) => Some(gpui_kit::Toggled::Mixed),
+        (Some(true), _) => Some(guiraffe_gpui::Toggled::Mixed),
         (_, Some(on)) => Some(on.into()),
         _ => None,
     }

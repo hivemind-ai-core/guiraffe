@@ -1,8 +1,8 @@
 use crate::common;
 
-use gpui_kit::component::radio::{Radio, RadioGroup};
-use gpui_kit::test::{TestQueryExt, TestWindowExt};
-use gpui_kit::{AppContext, Context, Role, TestAppContext, Window, div, prelude::*, px, size};
+use guiraffe_gpui::component::radio::{Radio, RadioGroup};
+use guiraffe_gpui::test::{TestQueryExt, TestWindowExt};
+use guiraffe_gpui::{AppContext, Context, Role, TestAppContext, Window, div, prelude::*, px, size};
 
 struct DeliveryPreferences {
     selected: [Option<usize>; 2],
@@ -37,11 +37,11 @@ impl Render for DeliveryPreferences {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scoped_radio_queries_follow_controlled_selection_without_changing_other_groups(
     cx: &mut TestAppContext,
 ) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, view) = common::open_window(cx, Some(size(px(400.), px(400.))), |_, cx| {
         cx.new(|_| DeliveryPreferences {
             selected: [Some(0), Some(0)],
@@ -88,9 +88,9 @@ fn scoped_radio_queries_follow_controlled_selection_without_changing_other_group
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scoped_radio_activation_respects_item_and_group_disabled_states(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, view) = common::open_window(cx, Some(size(px(400.), px(400.))), |_, cx| {
         cx.new(|_| DeliveryPreferences {
             selected: [Some(0), Some(0)],

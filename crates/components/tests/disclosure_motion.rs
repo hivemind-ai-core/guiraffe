@@ -1,7 +1,7 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use gpui_kit::test::TestQueryExt;
-use gpui_kit::{
+use guiraffe_gpui::test::TestQueryExt;
+use guiraffe_gpui::{
     Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, assets::IconName, div, point, px,
 };
@@ -43,7 +43,7 @@ fn tap_enter(cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn expanding_list_preset_opens_and_returns_siblings_to_their_original_bounds(
     cx: &mut TestAppContext,
 ) {
@@ -133,7 +133,7 @@ fn expanding_list_preset_opens_and_returns_siblings_to_their_original_bounds(
     assert_eq!(window.debug_bounds("expanding-trigger-1"), Some(second));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dial_keeps_anchor_stable_and_closes_on_action_or_outside_press(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (host, window) = cx.add_window_view(|_, cx| Host {
@@ -188,7 +188,7 @@ fn dial_keeps_anchor_stable_and_closes_on_action_or_outside_press(cx: &mut TestA
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn accordion_preset_controlled_requests_leave_the_authoritative_value_in_place(
     cx: &mut TestAppContext,
 ) {
@@ -234,7 +234,7 @@ fn accordion_preset_controlled_requests_leave_the_authoritative_value_in_place(
     assert_eq!(window.update(|_, cx| control.read(cx).open().to_vec()), [0]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dial_keyboard_navigation_activates_actions_and_escape_dismisses(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (host, window) = cx.add_window_view(|_, cx| Host {

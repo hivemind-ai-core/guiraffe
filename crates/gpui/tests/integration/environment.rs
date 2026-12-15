@@ -1,6 +1,6 @@
 use crate::common;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, Render, TestAppContext, Window,
     component::{
         button::Button,
@@ -38,9 +38,9 @@ impl Render for Editor {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn resize_and_display_scale_keep_input_state_and_pointer_targets(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, editor) = common::open_window(cx, Some(size(px(640.), px(360.))), |window, cx| {
         cx.new(|cx| Editor {
             input: cx.new(|cx| InputState::new(window, cx)),
@@ -75,9 +75,9 @@ fn resize_and_display_scale_keep_input_state_and_pointer_targets(cx: &mut TestAp
     cx.update(|cx| assert_eq!(editor.read(cx).saves, 3));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clipboard_transfers_between_windows_without_sharing_editor_state(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (source, source_editor) =
         common::open_window(cx, Some(size(px(400.), px(200.))), |window, cx| {
             cx.new(|cx| Editor {
@@ -153,9 +153,9 @@ impl Render for DocumentationLink {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn link_pointer_activation_opens_url_and_notifies_owner(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, link) = common::open_window(cx, Some(size(px(320.), px(120.))), |_, cx| {
         cx.new(|_| DocumentationLink { activations: 0 })
     });

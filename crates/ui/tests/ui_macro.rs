@@ -1,12 +1,12 @@
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{App, EntityId, StyleRefinement, TestAppContext, Window, div, prelude::*, px};
+use guiraffe_gpui::{App, EntityId, StyleRefinement, TestAppContext, Window, div, prelude::*, px};
 use guiraffe_test::render::RenderCounter;
 use guiraffe_ui::{component, ui};
 
 #[component]
 fn Label(text: &'static str, #[prop(default)] bold: bool) -> impl IntoElement {
-    ui! { div { .when(bold, |node| node.font_weight(gpui_kit::FontWeight::BOLD)) {text} } }
+    ui! { div { .when(bold, |node| node.font_weight(guiraffe_gpui::FontWeight::BOLD)) {text} } }
 }
 
 struct Layout;
@@ -31,7 +31,7 @@ impl Render for Layout {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn layout_matches_builder(cx: &mut TestAppContext) {
     let (_, window) = cx.add_window_view(|_, _| Layout);
     window.run_until_parked();
@@ -46,10 +46,10 @@ type Seen = Rc<RefCell<Vec<(usize, EntityId)>>>;
 struct RowProbe(usize, Seen);
 
 impl IntoElement for RowProbe {
-    type Element = gpui_kit::ViewElement<Self>;
+    type Element = guiraffe_gpui::ViewElement<Self>;
 
     fn into_element(self) -> Self::Element {
-        gpui_kit::ViewElement::new(self)
+        guiraffe_gpui::ViewElement::new(self)
     }
 }
 
@@ -80,11 +80,11 @@ impl Render for Rows {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyed_rows_retain_state_after_reorder(cx: &mut TestAppContext) {
     let seen = Seen::default();
     let (rows, window) = cx.add_window_view(|_, _| Rows([1, 2], seen.clone()));
-    let draw = |window: &mut gpui_kit::VisualTestContext| {
+    let draw = |window: &mut guiraffe_gpui::VisualTestContext| {
         window.update(|window, cx| {
             // The fast backend can reuse a whole frame if no view is dirty.
             window.refresh();
@@ -116,7 +116,7 @@ impl Render for Leaf {
 }
 
 struct Host {
-    leaf: gpui_kit::Entity<Leaf>,
+    leaf: guiraffe_gpui::Entity<Leaf>,
     host: RenderCounter,
     cache: RenderCounter,
 }
@@ -137,7 +137,7 @@ impl Render for Host {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cached_boundary_and_view_notifications(cx: &mut TestAppContext) {
     let host_count = RenderCounter::new();
     let leaf_count = RenderCounter::new();
@@ -194,7 +194,7 @@ impl Render for CachedRows {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyed_components_render_distinct_cached_bodies(cx: &mut TestAppContext) {
     let (_, window) = cx.add_window_view(|_, _| CachedRows);
     window.run_until_parked();

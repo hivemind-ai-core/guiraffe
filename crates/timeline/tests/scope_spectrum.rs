@@ -3,7 +3,7 @@
 //! host stops feeding, and goldens in both themes.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, px, size,
 };
@@ -63,7 +63,7 @@ fn scope_in_window<'a>(
     buffer: &LiveRing<f32>,
     options: ScopeOptions,
 ) -> (
-    gpui_kit::Entity<Scope>,
+    guiraffe_gpui::Entity<Scope>,
     Rc<RefCell<usize>>,
     &'a mut VisualTestContext,
 ) {
@@ -84,7 +84,7 @@ fn scope_in_window<'a>(
     (scope, renders, vcx)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_publish_repaints_the_trace_alone(cx: &mut TestAppContext) {
     let buffer = cx.update(|cx| LiveRing::<f32>::new(8192, cx));
     let (scope, host_renders, vcx) =
@@ -127,7 +127,7 @@ fn a_publish_repaints_the_trace_alone(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_click_and_the_bus_freeze_the_scope(cx: &mut TestAppContext) {
     let buffer = cx.update(|cx| LiveRing::<f32>::new(1024, cx));
     let (scope, _, vcx) = scope_in_window(
@@ -206,7 +206,7 @@ fn a_click_and_the_bus_freeze_the_scope(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn host_setters_need_no_window_and_a_dropped_scope_detaches(cx: &mut TestAppContext) {
     let buffer = cx.update(|cx| LiveRing::<f32>::new(64, cx));
     let scope =
@@ -258,7 +258,7 @@ fn tone(bins: usize, at: usize) -> Vec<f32> {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_click_and_the_bus_reset_the_spectrum_peaks(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
     let bins = cx.update(|cx| LiveRing::<f32>::new(1025, cx));
@@ -329,7 +329,7 @@ fn a_click_and_the_bus_reset_the_spectrum_peaks(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn smoothing_keeps_falling_after_the_host_stops_publishing(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
     let bins = cx.update(|cx| LiveRing::<f32>::new(257, cx));
@@ -376,7 +376,7 @@ fn smoothing_keeps_falling_after_the_host_stops_publishing(cx: &mut TestAppConte
     assert_eq!(*renders.borrow(), host_before, "the host never renders");
 }
 
-fn snapshot(name: &str, build: impl Fn(&mut gpui_kit::App) -> Vec<AnyView> + Copy + 'static) {
+fn snapshot(name: &str, build: impl Fn(&mut guiraffe_gpui::App) -> Vec<AnyView> + Copy + 'static) {
     let cfg = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
         .update_from_env();
     for scheme in [Scheme::Light, Scheme::Dark] {

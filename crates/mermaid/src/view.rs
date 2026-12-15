@@ -12,7 +12,7 @@ use std::sync::{
 };
 
 use futures_channel::oneshot;
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext as _, Context, CursorStyle, Div, ElementId, Entity,
     ImageSource, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, ParentElement as _, Render, RenderOnce, ScrollDelta, ScrollEvent, SharedString,
@@ -75,7 +75,7 @@ pub struct MermaidViewState {
     awaiting: Option<u64>,
     cancel_render: Option<Arc<AtomicBool>>,
     /// Pending re-render after zooming settles (dropping it cancels).
-    zoom_refresh: Option<gpui_kit::Task<()>>,
+    zoom_refresh: Option<guiraffe_gpui::Task<()>>,
     density: f32,
     dragging: Option<Point>,
     message: Option<SharedString>,
@@ -657,7 +657,7 @@ impl Render for MermaidViewState {
 /// The standalone Mermaid viewer element.
 ///
 /// ```no_run
-/// # use gpui_kit::*;
+/// # use guiraffe_gpui::*;
 /// # use guiraffe_mermaid::MermaidView;
 /// # fn f() -> impl IntoElement {
 /// div().h(px(320.0)).child(

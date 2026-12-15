@@ -9,7 +9,7 @@
 
 use super::paths::{PathPoints, Stroke, Tint, area_outline, chunk_changed, chunk_ranges};
 use super::{Ink, Primitive};
-use gpui_kit::{Bounds, Hsla, PaintRecord, Path, PathBuilder, Pixels, Point, Window, point, px};
+use guiraffe_gpui::{Bounds, Hsla, PaintRecord, Path, PathBuilder, Pixels, Point, Window, point, px};
 use guiraffe_core::{GuiraffeTheme, Rgb};
 use guiraffe_geometry::ViewTransform;
 
@@ -129,7 +129,7 @@ impl PlotCache {
         mut layer: impl FnMut(usize, &mut Vec<Primitive>),
         frame: &Frame,
         window: &mut Window,
-        cx: &mut gpui_kit::App,
+        cx: &mut guiraffe_gpui::App,
     ) {
         let mut stats = if range.start == 0 {
             PlotPaintStats::default()
@@ -190,7 +190,7 @@ pub(crate) fn paint_primitives(
     frame: &Frame,
     stats: &mut PlotPaintStats,
     window: &mut Window,
-    cx: &mut gpui_kit::App,
+    cx: &mut guiraffe_gpui::App,
 ) {
     if let Some(kept) = kept.as_deref_mut() {
         kept.resize_with(primitives.len(), || None);
@@ -220,10 +220,10 @@ pub(crate) fn paint_primitives(
         match primitive {
             Primitive::Line { from, to, ink } => line(window, *from, *to, color(*ink)),
             Primitive::Rect { x, y, w, h, ink } => {
-                window.paint_quad(gpui_kit::fill(
+                window.paint_quad(guiraffe_gpui::fill(
                     Bounds::new(
                         at(*x, *y),
-                        gpui_kit::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
+                        guiraffe_gpui::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
                     ),
                     color(*ink),
                 ));
@@ -242,10 +242,10 @@ pub(crate) fn paint_primitives(
                     super::HANDLE_GRIP
                 };
                 window.paint_quad(
-                    gpui_kit::fill(
+                    guiraffe_gpui::fill(
                         Bounds::new(
                             at(grip.0 - r, grip.1 - r),
-                            gpui_kit::size(px((2. * r) as f32), px((2. * r) as f32)),
+                            guiraffe_gpui::size(px((2. * r) as f32), px((2. * r) as f32)),
                         ),
                         c,
                     )
@@ -257,9 +257,9 @@ pub(crate) fn paint_primitives(
                 let shaped = window.text_system().shape_line(
                     text.clone(),
                     px(11.),
-                    &[gpui_kit::TextRun {
+                    &[guiraffe_gpui::TextRun {
                         len: text.len(),
-                        font: gpui_kit::Font::default(),
+                        font: guiraffe_gpui::Font::default(),
                         color: c,
                         background_color: None,
                         underline: None,
@@ -270,7 +270,7 @@ pub(crate) fn paint_primitives(
                 let _ = shaped.paint(
                     at(*x, *y),
                     px(16.),
-                    gpui_kit::TextAlign::Left,
+                    guiraffe_gpui::TextAlign::Left,
                     None,
                     window,
                     cx,

@@ -2,7 +2,7 @@
 //!
 //! `cargo run -p getting-started-examples --example 01_hello`
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions,
     div, px,
 };
@@ -30,14 +30,14 @@ impl Render for Hello {
 }
 
 fn main() {
-    gpui_kit::application()
+    guiraffe_gpui::application()
         .with_assets(guiraffe_icons::GuiraffeAssets::default())
         .run(|cx: &mut App| {
             // Installs GPUI Controls and the GUIraffe theme (idempotent).
             guiraffe_components::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let hello = cx.new(|_| Hello);
-                cx.new(|cx| gpui_kit::component::Root::new(hello, window, cx))
+                cx.new(|cx| guiraffe_gpui::component::Root::new(hello, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the window: {error}");

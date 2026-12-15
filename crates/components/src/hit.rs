@@ -6,7 +6,7 @@
 //! The same answer feeds the gesture block: `Gestures::hit(move |p, cx| view.read(cx).hit(p,
 //! cx))`, so a view's own drags and an app's overlay agree on what is under the pointer.
 
-use gpui_kit::{App, Bounds, Pixels, Point};
+use guiraffe_gpui::{App, Bounds, Pixels, Point};
 
 /// What a view-local point is over.
 pub trait HitTest {

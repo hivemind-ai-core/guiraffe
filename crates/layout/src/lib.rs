@@ -52,7 +52,7 @@
 /// The `IntoElement` derive that ships with GPUI expands to paths that start
 /// at `gpui::`, so the crate has to answer to that name. `gpui-kit` re-exports
 /// GPUI in full, which is what this alias points at.
-pub(crate) use gpui_kit as gpui;
+pub(crate) use guiraffe_gpui as gpui;
 
 mod align;
 mod app_shell;
@@ -87,7 +87,7 @@ use guiraffe_core::widget_spec;
 /// so this installs that theme. It also installs the store the layout
 /// widgets keep their sizes in, unless the application has installed one of
 /// its own. It is idempotent: calling it twice changes nothing.
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     guiraffe_core::init(cx);
     data_ui::register(cx);
     if cx.try_global::<LayoutStore>().is_none() {

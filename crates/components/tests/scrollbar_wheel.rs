@@ -2,7 +2,7 @@
 //! plain `overflow_y_scroll`, and the wrapped element keeps its id (issue 206).
 use std::{cell::Cell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, InteractiveElement, IntoElement, ParentElement, Render, ScrollDelta, ScrollEvent,
     StatefulInteractiveElement, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window,
     component::scroll::ScrollableElement, div, point, px, test::TestWindowExt,
@@ -66,24 +66,24 @@ fn wheel_on_ring(cx: &mut TestAppContext, scrollbar: bool) -> (usize, bool) {
     (hits.get(), found)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn plain_overflow_scroll_delivers_the_wheel_to_a_descendant(cx: &mut TestAppContext) {
     assert_eq!(wheel_on_ring(cx, false).0, 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn overflow_y_scrollbar_delivers_the_wheel_to_a_descendant(cx: &mut TestAppContext) {
     assert_eq!(wheel_on_ring(cx, true).0, 1);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn overflow_y_scrollbar_keeps_the_element_id(cx: &mut TestAppContext) {
     assert!(wheel_on_ring(cx, true).1);
 }
 
 /// Wheeling over plain content scrolls the area by the delta once: the inner
 /// area and the bounce around it do not both apply it.
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn overflow_y_scrollbar_scrolls_once_per_wheel(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_, vcx) = cx.add_window_view(|_, _| Body {

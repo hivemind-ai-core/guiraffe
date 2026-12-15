@@ -2,8 +2,8 @@
 //! user edits as bus actions; host writes without echo; a clip painter and header modes.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, IntoElement, MouseButton, ParentElement, Pixels,
     Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
@@ -140,9 +140,9 @@ impl Mounted<'_> {
     }
     fn wheel(&mut self, dy: f32) {
         let body = self.body();
-        self.vcx.simulate_event(gpui_kit::ScrollEvent {
+        self.vcx.simulate_event(guiraffe_gpui::ScrollEvent {
             position: body.center(),
-            delta: gpui_kit::ScrollDelta::Pixels(point(px(0.0), px(dy))),
+            delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(0.0), px(dy))),
             ..Default::default()
         });
         self.vcx.run_until_parked();
@@ -151,7 +151,7 @@ impl Mounted<'_> {
 
 fn mount(cx: &mut TestAppContext, rows: usize, registered: bool) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
@@ -191,7 +191,7 @@ fn mount(cx: &mut TestAppContext, rows: usize, registered: bool) -> Mounted<'_> 
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn mixed_heights_lay_out_hit_test_and_scroll(cx: &mut TestAppContext) {
     let mut m = mount(cx, 8, true);
     // Content tops: 0, 40, 160, 190, 270, 310, 430, 460 (total 540; the body is ~236 tall).
@@ -239,7 +239,7 @@ fn mixed_heights_lay_out_hit_test_and_scroll(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_resize_drag_is_one_bus_batch_and_one_undo_step(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     let original = m.vcx.update(|_, cx| m.view.read(cx).layout().version());
@@ -297,7 +297,7 @@ fn a_resize_drag_is_one_bus_batch_and_one_undo_step(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pointer_and_bus_paths_are_identical(cx: &mut TestAppContext) {
     let clip = ClipRef::new(100, 1);
     let mut pointer = mount(cx, 3, true);
@@ -372,7 +372,7 @@ fn pointer_and_bus_paths_are_identical(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_wheel_pan_is_clamped_to_the_minimum_time_before_the_next_frame(cx: &mut TestAppContext) {
     let mut m = mount(cx, 2, false);
     let body = m.body();
@@ -394,9 +394,9 @@ fn a_wheel_pan_is_clamped_to_the_minimum_time_before_the_next_frame(cx: &mut Tes
         // Dispatch the wheel and read the axis in one update: no frame runs in between.
         let start = m.vcx.update(|window, cx| {
             window.dispatch_event(
-                gpui_kit::PlatformInput::Scroll(gpui_kit::ScrollEvent {
+                guiraffe_gpui::PlatformInput::Scroll(guiraffe_gpui::ScrollEvent {
                     position: body.center(),
-                    delta: gpui_kit::ScrollDelta::Pixels(point(px(dx), px(0.0))),
+                    delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(dx), px(0.0))),
                     ..Default::default()
                 }),
                 cx,
@@ -420,7 +420,7 @@ fn a_wheel_pan_is_clamped_to_the_minimum_time_before_the_next_frame(cx: &mut Tes
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn unregistered_pointer_input_applies_the_same_actions(cx: &mut TestAppContext) {
     let mut m = mount(cx, 2, false);
     let p = m.at(2.0, 20.0);
@@ -442,7 +442,7 @@ fn unregistered_pointer_input_applies_the_same_actions(cx: &mut TestAppContext) 
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn host_writes_never_echo_and_zoom_survives_track_updates(cx: &mut TestAppContext) {
     let mut m = mount(cx, 3, true);
     let view = ViewRange {
@@ -529,12 +529,12 @@ impl ClipPainter for Bars {
             .push((clip.track, clip.clip.id, clip.selected));
         let b = clip.bounds;
         let dx = (clip.axis.x(clip.clip.start + 0.25) - clip.axis.x(clip.clip.start)) as f32;
-        window.paint_quad(gpui_kit::fill(
+        window.paint_quad(guiraffe_gpui::fill(
             Bounds::new(
                 point(b.origin.x + px(dx), b.origin.y + px(4.)),
                 size(px(6.), (b.size.height - px(8.)).max(px(1.))),
             ),
-            gpui_kit::rgb(0x22_88_cc),
+            guiraffe_gpui::rgb(0x22_88_cc),
         ));
     }
 }
@@ -543,7 +543,7 @@ impl ClipPainter for Bars {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_painter_runs_for_visible_clips_only(cx: &mut TestAppContext) {
     let m = mount(cx, 8, true);
     let calls = Rc::new(RefCell::new(Vec::new()));
@@ -586,7 +586,7 @@ fn tracks_selection_light_and_dark() {
         let render = |clips: Vec<ClipRef>| {
             let mut s = Snapshotter::new()
                 .unwrap_or_else(|e| panic!("{e}"))
-                .with_setup(gpui_kit::component::init);
+                .with_setup(guiraffe_gpui::component::init);
             s.render(size(px(640.), px(240.)), move |_, cx| {
                 apply(
                     GuiraffeTheme {
@@ -619,7 +619,7 @@ fn tracks_selection_light_and_dark() {
                                     .flex()
                                     .items_center()
                                     .when(row.selected, |d| {
-                                        d.font_weight(gpui_kit::FontWeight::BOLD)
+                                        d.font_weight(guiraffe_gpui::FontWeight::BOLD)
                                     })
                                     .child(row.row.name.clone())
                                     .into_any_element()
@@ -662,7 +662,7 @@ fn tracks_selection_light_and_dark() {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn header_modes_size_the_column(cx: &mut TestAppContext) {
     let mut m = mount(cx, 2, false);
     assert_eq!(
@@ -692,7 +692,7 @@ fn header_modes_size_the_column(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn track_inserts_removes_and_moves_keep_state_with_the_key(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true); // keys 100..=103, heights 40, 120, 30, 80
     let selected = ClipRef::new(102, 1);
@@ -797,7 +797,7 @@ fn track_inserts_removes_and_moves_keep_state_with_the_key(cx: &mut TestAppConte
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clip_locks_follow_the_track_key(cx: &mut TestAppContext) {
     let mut m = mount(cx, 3, true); // keys 100, 101, 102
     let locked = ClipRef::new(101, 1);
@@ -866,7 +866,7 @@ fn clip_locks_follow_the_track_key(cx: &mut TestAppContext) {
     assert_eq!(m.model().clip(free).map(|c| c.start), Some(1.5));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn context_menu_selects_clip_and_reports_window_position(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     let at = ClipRef::new(
@@ -924,7 +924,7 @@ fn context_menu_selects_clip_and_reports_window_position(cx: &mut TestAppContext
     assert_eq!(m.model().selection, Some(at));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn multi_selection_follows_pointer_marquee_host_and_context_menu(cx: &mut TestAppContext) {
     for registered in [false, true] {
         let mut m = mount(cx, 4, registered);
@@ -933,7 +933,7 @@ fn multi_selection_follows_pointer_marquee_host_and_context_menu(cx: &mut TestAp
         let first = m.at(2., 15.);
         let second = m.at(2., 75.);
         m.click(first);
-        let shift = gpui_kit::Modifiers {
+        let shift = guiraffe_gpui::Modifiers {
             shift: true,
             ..Default::default()
         };
@@ -949,7 +949,7 @@ fn multi_selection_follows_pointer_marquee_host_and_context_menu(cx: &mut TestAp
         );
         m.vcx.simulate_click(
             first,
-            gpui_kit::Modifiers {
+            guiraffe_gpui::Modifiers {
                 control: true,
                 ..Default::default()
             },
@@ -1047,7 +1047,7 @@ fn kinds(notes: &Notes) -> Vec<&'static str> {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_consumed_press_never_moves_the_clip_and_the_handler_keeps_the_gesture(
     cx: &mut TestAppContext,
 ) {
@@ -1089,7 +1089,7 @@ fn a_consumed_press_never_moves_the_clip_and_the_handler_keeps_the_gesture(
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_refused_press_moves_the_clip_as_before(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     let notes = with_editor(&mut m, false);
@@ -1116,7 +1116,7 @@ fn a_refused_press_moves_the_clip_as_before(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clip_edges_still_trim_with_a_handler_set(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     let notes = with_editor(&mut m, true);
@@ -1137,7 +1137,7 @@ fn clip_edges_still_trim_with_a_handler_set(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hover_and_right_press_are_offered_and_a_consumed_right_press_opens_no_menu(
     cx: &mut TestAppContext,
 ) {
@@ -1181,7 +1181,7 @@ fn hover_and_right_press_are_offered_and_a_consumed_right_press_opens_no_menu(
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn window_hit_tests_and_bounds_follow_rows_and_scroll(cx: &mut TestAppContext) {
     let mut m = mount(cx, 8, true);
     let body = m.body();
@@ -1230,7 +1230,7 @@ fn window_hit_tests_and_bounds_follow_rows_and_scroll(cx: &mut TestAppContext) {
     );
 }
 
-fn drag_with(m: &mut Mounted<'_>, a: Point<Pixels>, b: Point<Pixels>, mods: gpui_kit::Modifiers) {
+fn drag_with(m: &mut Mounted<'_>, a: Point<Pixels>, b: Point<Pixels>, mods: guiraffe_gpui::Modifiers) {
     m.vcx
         .simulate_mouse_down(a, MouseButton::Left, Default::default());
     m.vcx.simulate_mouse_move(b, Some(MouseButton::Left), mods);
@@ -1249,7 +1249,7 @@ fn starts(m: &mut Mounted<'_>, row: usize) -> Vec<(u32, f64)> {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     // Show 0..10 s across the 1000 px body.
@@ -1286,7 +1286,7 @@ fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
     m.vcx.update(|_, cx| {
         m.view.update(cx, |v, cx| {
             v.set_ghost_style(
-                Some(Rc::new(move |drop: &ClipDrop, cx: &gpui_kit::App| {
+                Some(Rc::new(move |drop: &ClipDrop, cx: &guiraffe_gpui::App| {
                     seen.borrow_mut().push(*drop);
                     Some(guiraffe_timeline::SelectionStyle::colored(
                         guiraffe_core::GuiraffeTheme::global(cx),
@@ -1364,7 +1364,7 @@ fn clips_drag_and_copy_across_tracks_as_one_action(cx: &mut TestAppContext) {
     assert_eq!(starts(&mut m, 2), [(1, 1.0), (2, 5.0)]);
 
     // Alt held during the drag copies: clip 2 of row 1 (5..6 s) onto row 3 at 8 s.
-    let alt = gpui_kit::Modifiers {
+    let alt = guiraffe_gpui::Modifiers {
         alt: true,
         ..Default::default()
     };
@@ -1423,14 +1423,14 @@ fn show_ten_seconds(m: &mut Mounted<'_>) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drop_filter_refuses_tracks_while_the_preview_follows_the_pointer(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     show_ten_seconds(&mut m);
     let seen = Rc::new(RefCell::new(Vec::new()));
     let log = seen.clone();
     // Row 2 (track 102) is the wrong kind of track for every clip.
-    let filter: DropFilter = Rc::new(move |drop: &ClipDrop, _: &gpui_kit::App| {
+    let filter: DropFilter = Rc::new(move |drop: &ClipDrop, _: &guiraffe_gpui::App| {
         log.borrow_mut().push(*drop);
         drop.track != TrackId(102)
     });
@@ -1532,7 +1532,7 @@ fn a_drop_filter_refuses_tracks_while_the_preview_follows_the_pointer(cx: &mut T
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_multi_track_selection_drags_across_tracks_as_one_edit(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     show_ten_seconds(&mut m);
@@ -1639,7 +1639,7 @@ fn a_multi_track_selection_drags_across_tracks_as_one_edit(cx: &mut TestAppConte
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn host_snap_targets_beat_the_grid_and_snap_a_group_as_one(cx: &mut TestAppContext) {
     use guiraffe_geometry::snap::{Snap, SnapSource, SnapTargets};
     let mut m = mount(cx, 4, true);
@@ -1661,12 +1661,12 @@ fn host_snap_targets_beat_the_grid_and_snap_a_group_as_one(cx: &mut TestAppConte
             v.set_snap_targets(targets(&[4.45, 7.43]));
         })
     });
-    let shift = gpui_kit::Modifiers {
+    let shift = guiraffe_gpui::Modifiers {
         shift: true,
         ..Default::default()
     };
     // Clip 1 of row 0 (1..3 s) grabbed at 2 s and carried to 3.4 s: raw start 2.4 s.
-    let move_to = |m: &mut Mounted<'_>, modifiers: gpui_kit::Modifiers| {
+    let move_to = |m: &mut Mounted<'_>, modifiers: guiraffe_gpui::Modifiers| {
         let (a, b) = (m.at(2.0, 20.0), m.at(3.4, 20.0));
         m.vcx
             .simulate_mouse_down(a, MouseButton::Left, Default::default());
@@ -1746,7 +1746,7 @@ fn host_snap_targets_beat_the_grid_and_snap_a_group_as_one(cx: &mut TestAppConte
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_left_edge_extends_a_trimmed_clip_back_to_its_source_offset(cx: &mut TestAppContext) {
     let mut m = mount(cx, 1, true);
     show_ten_seconds(&mut m);
@@ -1783,14 +1783,14 @@ fn the_left_edge_extends_a_trimmed_clip_back_to_its_source_offset(cx: &mut TestA
 
 fn double_click(m: &mut Mounted<'_>, p: Point<Pixels>) {
     for click_count in [1, 2] {
-        m.vcx.simulate_event(gpui_kit::MouseDownEvent {
+        m.vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
             button: MouseButton::Left,
             position: p,
             modifiers: Default::default(),
             click_count,
             first_mouse: false,
         });
-        m.vcx.simulate_event(gpui_kit::MouseUpEvent {
+        m.vcx.simulate_event(guiraffe_gpui::MouseUpEvent {
             button: MouseButton::Left,
             position: p,
             modifiers: Default::default(),
@@ -1804,7 +1804,7 @@ fn double_click(m: &mut Mounted<'_>, p: Point<Pixels>) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_double_click_on_empty_space_reports_the_track_and_time(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     let p = m.at(4.0, 60.0);
@@ -1845,7 +1845,7 @@ fn a_double_click_on_empty_space_reports_the_track_and_time(cx: &mut TestAppCont
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn time_and_row_scrollbars_pan_page_zoom_and_scroll(cx: &mut TestAppContext) {
     let mut m = mount(cx, 8, true);
     m.vcx.update(|_, cx| {
@@ -1926,9 +1926,9 @@ fn time_and_row_scrollbars_pan_page_zoom_and_scroll(cx: &mut TestAppContext) {
     assert!(scroll > 0.0, "paged down");
     // Wheel over the time bar pans time even though the rows overflow.
     let before = range(&mut m);
-    m.vcx.simulate_event(gpui_kit::ScrollEvent {
+    m.vcx.simulate_event(guiraffe_gpui::ScrollEvent {
         position: point(x(50.0), mid),
-        delta: gpui_kit::ScrollDelta::Pixels(point(px(0.0), px(-40.0))),
+        delta: guiraffe_gpui::ScrollDelta::Pixels(point(px(0.0), px(-40.0))),
         ..Default::default()
     });
     m.vcx.run_until_parked();
@@ -1940,7 +1940,7 @@ fn time_and_row_scrollbars_pan_page_zoom_and_scroll(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_pending_trim_is_readable_while_the_edge_is_dragged(cx: &mut TestAppContext) {
     let mut m = mount(cx, 1, true);
     show_ten_seconds(&mut m);
@@ -1969,8 +1969,8 @@ fn a_pending_trim_is_readable_while_the_edge_is_dragged(cx: &mut TestAppContext)
     );
 }
 
-fn ctrl() -> gpui_kit::Modifiers {
-    gpui_kit::Modifiers {
+fn ctrl() -> guiraffe_gpui::Modifiers {
+    guiraffe_gpui::Modifiers {
         control: true,
         ..Default::default()
     }
@@ -1980,7 +1980,7 @@ fn ctrl() -> gpui_kit::Modifiers {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shift_during_a_clip_drag_bypasses_the_snap_grid_live(cx: &mut TestAppContext) {
     let mut m = mount(cx, 1, true);
     let view = m.view.clone();
@@ -1989,7 +1989,7 @@ fn shift_during_a_clip_drag_bypasses_the_snap_grid_live(cx: &mut TestAppContext)
             v.set_snap(guiraffe_geometry::snap::Snap::every(0.5))
         })
     });
-    let shift = gpui_kit::Modifiers::shift();
+    let shift = guiraffe_gpui::Modifiers::shift();
     let start = |m: &mut Mounted<'_>| {
         let v = m.view.clone();
         m.vcx
@@ -2028,7 +2028,7 @@ fn shift_during_a_clip_drag_bypasses_the_snap_grid_live(cx: &mut TestAppContext)
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shift_double_click_on_empty_space_reports_the_raw_time(cx: &mut TestAppContext) {
     let mut m = mount(cx, 1, true);
     let view = m.view.clone();
@@ -2049,7 +2049,7 @@ fn shift_double_click_on_empty_space_reports_the_raw_time(cx: &mut TestAppContex
     };
     let p = m.at(4.13, 20.0);
     m.vcx.simulate_click(p, Default::default());
-    m.vcx.simulate_event(gpui_kit::MouseDownEvent {
+    m.vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
         position: p,
         button: MouseButton::Left,
         modifiers: Default::default(),
@@ -2058,15 +2058,15 @@ fn shift_double_click_on_empty_space_reports_the_raw_time(cx: &mut TestAppContex
     });
     m.vcx
         .simulate_mouse_up(p, MouseButton::Left, Default::default());
-    m.vcx.simulate_event(gpui_kit::MouseDownEvent {
+    m.vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
         position: p,
         button: MouseButton::Left,
-        modifiers: gpui_kit::Modifiers::shift(),
+        modifiers: guiraffe_gpui::Modifiers::shift(),
         click_count: 2,
         first_mouse: false,
     });
     m.vcx
-        .simulate_mouse_up(p, MouseButton::Left, gpui_kit::Modifiers::shift());
+        .simulate_mouse_up(p, MouseButton::Left, guiraffe_gpui::Modifiers::shift());
     m.vcx.run_until_parked();
     let times = times(&m);
     assert_eq!(times.len(), 2, "{times:?}");
@@ -2082,7 +2082,7 @@ fn shift_double_click_on_empty_space_reports_the_raw_time(cx: &mut TestAppContex
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut TestAppContext) {
     let mut m = mount(cx, 3, true);
     let clip = |track: u64, clip: u32| ClipRef::new(track, clip);
@@ -2093,7 +2093,7 @@ fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut Tes
     assert_eq!(selected(&mut m), [clip(100, 1)]);
     // Shift-click on row 2's later clip: every clip starting in 1..=5 s on rows 0..=2.
     let last = m.at(5.5, 175.0);
-    m.vcx.simulate_click(last, gpui_kit::Modifiers::shift());
+    m.vcx.simulate_click(last, guiraffe_gpui::Modifiers::shift());
     m.vcx.run_until_parked();
     let got = selected(&mut m);
     assert_eq!(
@@ -2108,7 +2108,7 @@ fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut Tes
     assert_eq!(sorted, want);
     // A second Shift-click re-ranges from the same anchor (not the last click).
     let middle = m.at(2.0, 100.0);
-    m.vcx.simulate_click(middle, gpui_kit::Modifiers::shift());
+    m.vcx.simulate_click(middle, guiraffe_gpui::Modifiers::shift());
     m.vcx.run_until_parked();
     let mut got = selected(&mut m);
     got.sort();
@@ -2129,7 +2129,7 @@ fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut Tes
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_wobble_under_the_drag_slop_selects_without_an_edit(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     let a = m.at(2.0, 20.0);
@@ -2180,13 +2180,13 @@ impl guiraffe_timeline::ClipZones for GainAndRepeat {
         if local.y < px(6.0) {
             Some(ClipZone {
                 kind: 1,
-                cursor: gpui_kit::CursorStyle::ResizeUpDown.into(),
+                cursor: guiraffe_gpui::CursorStyle::ResizeUpDown.into(),
                 target: ZoneTarget::Host,
             })
         } else if local.x > clip.size.width - px(20.0) {
             Some(ClipZone {
                 kind: 2,
-                cursor: gpui_kit::CursorStyle::ResizeLeftRight.into(),
+                cursor: guiraffe_gpui::CursorStyle::ResizeLeftRight.into(),
                 target: ZoneTarget::Trim(Edge::End),
             })
         } else {
@@ -2218,7 +2218,7 @@ impl guiraffe_timeline::ClipZones for GainAndRepeat {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn host_zones_take_presses_before_move_and_trim(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     let calls = Rc::new(RefCell::new(Vec::new()));
@@ -2287,7 +2287,7 @@ impl guiraffe_timeline::ClipZones for RepeatOverTrim {
         } else {
             ClipZone {
                 kind: 2,
-                cursor: gpui_kit::CursorStyle::ResizeLeftRight.into(),
+                cursor: guiraffe_gpui::CursorStyle::ResizeLeftRight.into(),
                 target: ZoneTarget::Trim(Edge::End),
             }
         })
@@ -2308,7 +2308,7 @@ impl guiraffe_timeline::ClipZones for RepeatOverTrim {
 fn edge_cursors(
     cx: &mut TestAppContext,
     images: bool,
-) -> [(gpui_kit::CursorStyle, Option<gpui_kit::CustomCursorId>); 2] {
+) -> [(guiraffe_gpui::CursorStyle, Option<guiraffe_gpui::CustomCursorId>); 2] {
     cx.set_custom_cursors_supported(images);
     let mut m = mount(cx, 4, true);
     let zones: Rc<dyn guiraffe_timeline::ClipZones> = Rc::new(RepeatOverTrim);
@@ -2325,7 +2325,7 @@ fn edge_cursors(
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn zones_on_one_edge_show_the_loop_image_above_and_a_trim_cursor_below(cx: &mut TestAppContext) {
     use guiraffe_core::cursor::BuiltinCursor;
     let loop_id = BuiltinCursor::Loop.cursor().map(|c| c.id());
@@ -2334,16 +2334,16 @@ fn zones_on_one_edge_show_the_loop_image_above_and_a_trim_cursor_below(cx: &mut 
     assert_eq!(upper.1, loop_id, "the upper half shows the Loop image");
     assert_eq!(
         lower,
-        (gpui_kit::CursorStyle::ResizeLeftRight, None),
+        (guiraffe_gpui::CursorStyle::ResizeLeftRight, None),
         "the lower half shows the standard trim cursor"
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn without_image_support_the_loop_zone_shows_its_fallback(cx: &mut TestAppContext) {
     let [upper, lower] = edge_cursors(cx, false);
-    assert_eq!(upper, (gpui_kit::CursorStyle::ResizeLeftRight, None));
-    assert_eq!(lower, (gpui_kit::CursorStyle::ResizeLeftRight, None));
+    assert_eq!(upper, (guiraffe_gpui::CursorStyle::ResizeLeftRight, None));
+    assert_eq!(lower, (guiraffe_gpui::CursorStyle::ResizeLeftRight, None));
 }
 
 struct Lanes(Rc<RefCell<Vec<(usize, f32)>>>);
@@ -2356,7 +2356,7 @@ impl guiraffe_timeline::LanePainter for Lanes {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_lane_painter_runs_for_visible_rows_only(cx: &mut TestAppContext) {
     let m = mount(cx, 8, true);
     let calls = Rc::new(RefCell::new(Vec::new()));
@@ -2375,7 +2375,7 @@ fn the_lane_painter_runs_for_visible_rows_only(cx: &mut TestAppContext) {
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn allow_commits_free_crossings_but_clamp_stops_at_neighbours(cx: &mut TestAppContext) {
     use guiraffe_timeline::OverlapPolicy;
     let mut m = mount(cx, 4, true);
@@ -2429,7 +2429,7 @@ fn allow_commits_free_crossings_but_clamp_stops_at_neighbours(cx: &mut TestAppCo
     not(debug_assertions),
     ignore = "GPUI records debug bounds in debug builds"
 )]
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn allow_overlap_previews_and_reports_what_a_drag_covers(cx: &mut TestAppContext) {
     use guiraffe_timeline::{OverlapPolicy, tracks_model::Overlap};
     let mut m = mount(cx, 4, true);

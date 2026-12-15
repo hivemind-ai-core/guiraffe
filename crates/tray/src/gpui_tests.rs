@@ -1,7 +1,7 @@
 //! Service tests on the mock backend: no D-Bus, no tray host.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, IntoElement, Render, TestAppContext, Window, WindowOptions, div,
 };
 use guiraffe_commands::{Command, CommandId, Commands, Payload};
@@ -15,7 +15,7 @@ use crate::{
 fn events(
     tray: &Tray,
     cx: &mut TestAppContext,
-) -> (Rc<RefCell<Vec<TrayEvent>>>, gpui_kit::Subscription) {
+) -> (Rc<RefCell<Vec<TrayEvent>>>, guiraffe_gpui::Subscription) {
     let log = Rc::new(RefCell::new(Vec::new()));
     let sink = log.clone();
     let sub = cx.update(|cx| tray.subscribe(cx, move |e, _| sink.borrow_mut().push(e.clone())));
@@ -38,7 +38,7 @@ fn mock_tray(cx: &mut TestAppContext) -> (Tray, MockTray) {
     (tray, mock)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn connects_and_pushes_snapshots_only_on_change(cx: &mut TestAppContext) {
     let (tray, mock) = mock_tray(cx);
     let (log, _sub) = events(&tray, cx);
@@ -55,7 +55,7 @@ fn connects_and_pushes_snapshots_only_on_change(cx: &mut TestAppContext) {
     assert_eq!(mock.last().map(|s| s.badge), Some(Badge::Count(2)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clicks_and_double_clicks(cx: &mut TestAppContext) {
     let (tray, mock) = mock_tray(cx);
     cx.run_until_parked();
@@ -88,7 +88,7 @@ fn clicks_and_double_clicks(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn connect_failure_is_reported(cx: &mut TestAppContext) {
     let mock = MockTray::failing(TrayError::Unavailable("no host".into()));
     let tray = cx
@@ -104,7 +104,7 @@ fn connect_failure_is_reported(cx: &mut TestAppContext) {
     assert!(mock.states().is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn no_backend_is_unsupported(cx: &mut TestAppContext) {
     let tray = cx.update(|cx| Tray::with_backend(TrayOptions::default(), None, cx));
     cx.run_until_parked();
@@ -121,7 +121,7 @@ impl Render for Empty {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn menu_from_commands_routes_clicks_to_handlers(cx: &mut TestAppContext) {
     let ran = Rc::new(RefCell::new(Vec::<String>::new()));
     let log = ran.clone();
@@ -134,7 +134,7 @@ fn menu_from_commands_routes_clicks_to_handlers(cx: &mut TestAppContext) {
                 Command::new(
                     id,
                     "Sync now",
-                    move |p: &Payload, _: &mut Window, _: &mut gpui_kit::App| {
+                    move |p: &Payload, _: &mut Window, _: &mut guiraffe_gpui::App| {
                         log.borrow_mut().push(p.id.to_string())
                     },
                 )
@@ -147,7 +147,7 @@ fn menu_from_commands_routes_clicks_to_handlers(cx: &mut TestAppContext) {
                 Command::new(
                     CommandId::parse("sync.off").expect("id"),
                     "Disabled",
-                    |_: &Payload, _: &mut Window, _: &mut gpui_kit::App| {},
+                    |_: &Payload, _: &mut Window, _: &mut guiraffe_gpui::App| {},
                 )
                 .enabled(false),
                 cx,
@@ -195,7 +195,7 @@ fn menu_from_commands_routes_clicks_to_handlers(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn minimize_to_tray_hides_on_close_and_restores_on_click(cx: &mut TestAppContext) {
     let (tray, mock) = mock_tray(cx);
     cx.run_until_parked();
@@ -262,7 +262,7 @@ fn minimize_to_tray_hides_on_close_and_restores_on_click(cx: &mut TestAppContext
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn without_a_tray_host_closing_works_normally(cx: &mut TestAppContext) {
     let tray = cx.update(|cx| {
         Tray::with_backend(
@@ -300,7 +300,7 @@ fn without_a_tray_host_closing_works_normally(cx: &mut TestAppContext) {
     assert!(cx.update(|cx| WindowManager::request_close(handle.into(), cx)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn remove_shuts_the_backend_down(cx: &mut TestAppContext) {
     let (tray, mock) = mock_tray(cx);
     cx.run_until_parked();

@@ -2,7 +2,7 @@
 //! step per drag through a store, virtual items on the bus and in the accessibility tree.
 use std::{cell::RefCell, rc::Rc, time::Instant};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Bounds, Context, CursorStyle, Entity, Focusable, IntoElement, Modifiers, MouseButton,
     ParentElement, Pixels, Point, Render, Role, Styled, TestAppContext, VisualTestContext, Window,
     div, point, px, size,
@@ -96,7 +96,7 @@ fn local(x: f32, y: f32) -> Point<Pixels> {
     point(px(x), px(y))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn hover_reports_item_changes_and_moving_within_an_item_rerenders_nothing(cx: &mut TestAppContext) {
     let (_, renders, log, vcx) = mount(cx);
     vcx.simulate_mouse_move(at(5., 5.), None, Modifiers::default());
@@ -124,7 +124,7 @@ fn hover_reports_item_changes_and_moving_within_an_item_rerenders_nothing(cx: &m
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_short_press_clicks_and_a_long_one_drags_in_local_coordinates(cx: &mut TestAppContext) {
     let (_, _, log, vcx) = mount(cx);
     vcx.simulate_mouse_down(at(5., 5.), MouseButton::Left, Modifiers::default());
@@ -211,7 +211,7 @@ fn a_short_press_clicks_and_a_long_one_drags_in_local_coordinates(cx: &mut TestA
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_cancels_a_drag(cx: &mut TestAppContext) {
     let (state, _, log, vcx) = mount(cx);
     vcx.simulate_mouse_down(at(5., 5.), MouseButton::Left, Modifiers::default());
@@ -240,7 +240,7 @@ fn escape_cancels_a_drag(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_cursor_follows_the_hovered_item_and_the_drag(cx: &mut TestAppContext) {
     let (state, _, _, vcx) = mount(cx);
     let cursor = |vcx: &mut VisualTestContext| {
@@ -275,7 +275,7 @@ impl Event<Note> for MoveTo {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_drag_is_one_undo_step(cx: &mut TestAppContext) {
     let (state, _, _, vcx) = mount(cx);
     let store = vcx.update(|_, cx| {
@@ -330,7 +330,7 @@ fn cells(n: u64) -> Vec<VirtualItem> {
         .collect()
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn items_register_on_the_bus_reach_the_host_and_unregister(cx: &mut TestAppContext) {
     let (state, _, log, vcx) = mount(cx);
     let seen: Rc<RefCell<Vec<(u64, String, Source)>>> = Rc::default();
@@ -401,7 +401,7 @@ fn items_register_on_the_bus_reach_the_host_and_unregister(cx: &mut TestAppConte
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn arrow_keys_move_focus_between_items_in_host_order(cx: &mut TestAppContext) {
     let (state, _, _, vcx) = mount(cx);
     let activated: Rc<RefCell<Vec<(u64, Source)>>> = Rc::default();
@@ -437,7 +437,7 @@ fn arrow_keys_move_focus_between_items_in_host_order(cx: &mut TestAppContext) {
     assert_eq!(*activated.borrow(), [(1, Source::Keyboard)]);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn items_are_accessibility_nodes_with_roles_and_labels(cx: &mut TestAppContext) {
     let (state, _, _, vcx) = mount(cx);
     vcx.update(|_, cx| state.update(cx, |c, cx| c.set_items(cells(3), cx)));
@@ -452,7 +452,7 @@ fn items_are_accessibility_nodes_with_roles_and_labels(cx: &mut TestAppContext) 
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn ten_thousand_items_register_and_page(cx: &mut TestAppContext) {
     let (state, _, _, vcx) = mount(cx);
     let items: Vec<VirtualItem> = (0..10_000u64)
@@ -503,14 +503,14 @@ use guiraffe_components::canvas::{Direction, ItemKeyOutcome, ItemNavigation};
 
 /// A focusable neighbour, a canvas of three cells, then another neighbour.
 struct Row {
-    before: gpui_kit::FocusHandle,
+    before: guiraffe_gpui::FocusHandle,
     state: Entity<CanvasState<u32>>,
-    after: gpui_kit::FocusHandle,
+    after: guiraffe_gpui::FocusHandle,
 }
 
 impl Render for Row {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        use gpui_kit::InteractiveElement;
+        use guiraffe_gpui::InteractiveElement;
         div()
             .flex()
             .child(
@@ -586,7 +586,7 @@ fn canvas_focused(row: &Entity<Row>, vcx: &mut VisualTestContext) -> bool {
     vcx.update(|w, cx| row.read(cx).state.read(cx).focus_handle(cx).is_focused(w))
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tab_mode_moves_between_items_leaves_at_the_ends_and_gives_arrows_to_the_host(
     cx: &mut TestAppContext,
 ) {
@@ -621,7 +621,7 @@ fn tab_mode_moves_between_items_leaves_at_the_ends_and_gives_arrows_to_the_host(
     assert!(vcx.update(|w, cx| row.read(cx).before.is_focused(w)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn arrows_mode_navigates_unless_the_host_handles_the_key(cx: &mut TestAppContext) {
     let (row, keys, vcx) = mount_row(cx, ItemNavigation::Arrows, &["delete", "shift-left"]);
     vcx.simulate_keystrokes("right right");
@@ -643,7 +643,7 @@ fn arrows_mode_navigates_unless_the_host_handles_the_key(cx: &mut TestAppContext
     assert_eq!(focused_item(&row, vcx), Some(2));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn along_mode_moves_along_the_axis_and_repeats_reach_the_host(cx: &mut TestAppContext) {
     let (row, keys, vcx) = mount_row(
         cx,
@@ -653,12 +653,12 @@ fn along_mode_moves_along_the_axis_and_repeats_reach_the_host(cx: &mut TestAppCo
     vcx.simulate_keystrokes("right right left");
     assert_eq!(focused_item(&row, vcx), Some(0));
     vcx.simulate_keystrokes("up");
-    let held = gpui_kit::Keystroke::parse("up").unwrap_or_else(|_| panic!("a key"));
+    let held = guiraffe_gpui::Keystroke::parse("up").unwrap_or_else(|_| panic!("a key"));
     for _ in 0..3 {
         let held = held.clone();
         vcx.update(move |w, cx| {
             w.dispatch_event(
-                gpui_kit::PlatformInput::KeyDown(gpui_kit::KeyDownEvent {
+                guiraffe_gpui::PlatformInput::KeyDown(guiraffe_gpui::KeyDownEvent {
                     keystroke: held,
                     is_held: true,
                     prefer_character_input: false,
@@ -685,7 +685,7 @@ fn along_mode_moves_along_the_axis_and_repeats_reach_the_host(cx: &mut TestAppCo
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn an_arrow_target_replaces_host_order(cx: &mut TestAppContext) {
     let (row, _, vcx) = mount_row(cx, ItemNavigation::Arrows, &[]);
     vcx.update(|_, cx| {
@@ -700,7 +700,7 @@ fn an_arrow_target_replaces_host_order(cx: &mut TestAppContext) {
     assert_eq!(focused_item(&row, vcx), Some(2), "no target keeps focus");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_spatial_index_serves_arrow_navigation(cx: &mut TestAppContext) {
     use guiraffe_geometry::{WorldPoint, WorldRect, spatial::RectIndex};
     // Items 0, 1, 2 on a row; host order would be 0, 1, 2, but the index puts 2 left of 0.
@@ -730,7 +730,7 @@ fn a_spatial_index_serves_arrow_navigation(cx: &mut TestAppContext) {
     assert_eq!(focused_item(&row, vcx), Some(2));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_keyboard_indicator_rings_only_after_keyboard_input(cx: &mut TestAppContext) {
     let (row, _, vcx) = mount_row(cx, ItemNavigation::Tab, &[]);
     let ring = |vcx: &mut VisualTestContext| {
@@ -769,7 +769,7 @@ fn a_keyboard_indicator_rings_only_after_keyboard_input(cx: &mut TestAppContext)
     assert!(!ring(vcx));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_press_is_an_event_on_its_own_frame(cx: &mut TestAppContext) {
     let (_, _, log, vcx) = mount(cx);
     vcx.simulate_mouse_down(at(5., 5.), MouseButton::Left, Modifiers::default());
@@ -785,7 +785,7 @@ fn a_press_is_an_event_on_its_own_frame(cx: &mut TestAppContext) {
     vcx.simulate_mouse_up(at(5., 5.), MouseButton::Left, Modifiers::default());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn jump_keys_off_leaves_home_and_end_to_the_host(cx: &mut TestAppContext) {
     let (row, keys, vcx) = mount_row(cx, ItemNavigation::Tab, &[]);
     vcx.simulate_keystrokes("tab tab");
@@ -803,7 +803,7 @@ fn jump_keys_off_leaves_home_and_end_to_the_host(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_before_the_threshold_ends_the_press_with_a_press_cancel(cx: &mut TestAppContext) {
     let (_, _, log, vcx) = mount(cx);
     vcx.simulate_mouse_down(at(5., 5.), MouseButton::Left, Modifiers::default());

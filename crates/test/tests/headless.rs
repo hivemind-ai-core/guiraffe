@@ -5,8 +5,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     Context, FocusHandle, HeadlessAppContext, IntoElement, Render, Role, TestAppContext,
     TestSupportExt, Window, div, px, size,
 };
@@ -47,7 +47,7 @@ impl Render for App {
 /// window of the app.
 fn headless() -> (
     HeadlessAppContext,
-    gpui_kit::AnyWindowHandle,
+    guiraffe_gpui::AnyWindowHandle,
     EventSink,
     Rc<Cell<usize>>,
 ) {
@@ -56,9 +56,9 @@ fn headless() -> (
     let app_events = events.clone();
     let app_clicks = clicks.clone();
     let mut cx = HeadlessAppContext::with_platform(
-        gpui_kit::platform::current_platform(true).text_system(),
+        guiraffe_gpui::platform::current_platform(true).text_system(),
         Arc::new(guiraffe_icons::GuiraffeAssets::default()),
-        gpui_kit::platform::current_headless_renderer,
+        guiraffe_gpui::platform::current_headless_renderer,
     );
     let window = cx
         .open_window(size(px(400.), px(300.)), move |_, app| {
@@ -72,7 +72,7 @@ fn headless() -> (
     (cx, window.into(), events, clicks)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_headless_app_serves_a_picture_and_runs_a_script(cx: &mut TestAppContext) {
     let _ = cx;
     let (mut cx, window, events, clicks) = headless();
@@ -107,7 +107,7 @@ fn the_headless_app_serves_a_picture_and_runs_a_script(cx: &mut TestAppContext) 
     assert_eq!(clicks.get(), 1, "the action ran");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_headless_app_answers_the_inspection(cx: &mut TestAppContext) {
     let _ = cx;
     let (mut cx, window, events, _clicks) = headless();

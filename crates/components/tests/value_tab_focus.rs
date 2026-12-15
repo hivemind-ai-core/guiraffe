@@ -1,4 +1,4 @@
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement, Render,
     Styled, TestAppContext, VisualTestContext, Window, base::Root, component::button::Button, div,
 };
@@ -42,7 +42,7 @@ fn mount(
     FocusHandle,
 ) {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_components::init(cx);
     });
     let mut parts = None;
@@ -75,7 +75,7 @@ fn mount(
     (vcx, value, before, after)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn opted_in_dial_and_field_join_tab_order_and_edit_with_arrows(cx: &mut TestAppContext) {
     for style in [ValueStyle::KNOB, ValueStyle::NUMBER_FIELD] {
         let (vcx, value, _, after) = mount(cx, style, true);
@@ -91,7 +91,7 @@ fn opted_in_dial_and_field_join_tab_order_and_edit_with_arrows(cx: &mut TestAppC
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn legacy_dial_and_field_skip_tab_but_keep_keyboard_editing_when_focused(cx: &mut TestAppContext) {
     for style in [ValueStyle::KNOB, ValueStyle::NUMBER_FIELD] {
         let (vcx, value, before, after) = mount(cx, style, false);

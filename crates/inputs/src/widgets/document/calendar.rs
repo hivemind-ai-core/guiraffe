@@ -1,7 +1,7 @@
 //! Native date and time controls for screen documents.
 
 use chrono::{Datelike as _, NaiveDate, NaiveDateTime, NaiveTime, Weekday};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
     component::{
         Disableable, FocusableExt, Sizable,
@@ -213,9 +213,9 @@ struct DateState {
 fn build_date(
     config: &DateConfig,
     window: &mut Window,
-    cx: &mut gpui_kit::Context<DateState>,
+    cx: &mut guiraffe_gpui::Context<DateState>,
 ) -> (Entity<DatePickerState>, Subscription) {
-    use gpui_kit::AppContext as _;
+    use guiraffe_gpui::AppContext as _;
     let picker = cx.new(|cx| {
         let state = if config.range {
             DatePickerState::range(window, cx)
@@ -362,7 +362,7 @@ struct TimeState {
 
 impl RenderOnce for TimeDocument {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        use gpui_kit::AppContext as _;
+        use guiraffe_gpui::AppContext as _;
         let state = window.use_keyed_state(self.key, cx, |window, cx| {
             let editor = cx.new(|cx| {
                 TimeFieldState::new(window, cx)

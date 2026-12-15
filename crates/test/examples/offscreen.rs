@@ -1,5 +1,5 @@
 //! Throwaway investigation of GPUI 0.3.12's Linux WGPU offscreen path.
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, HeadlessAppContext, IntoElement, Render, Styled, Window, div, prelude::*,
     px, rgb, size,
 };
@@ -32,13 +32,13 @@ fn main() -> anyhow::Result<()> {
             .ok_or_else(|| anyhow::anyhow!("output directory required"))?,
     );
     std::fs::create_dir_all(&output)?;
-    let text = gpui_kit::platform::current_platform(true).text_system();
+    let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut baseline = None;
     for frame in 0..5 {
         let mut cx = HeadlessAppContext::with_platform(
             text.clone(),
             Arc::new(()),
-            gpui_kit::platform::current_headless_renderer,
+            guiraffe_gpui::platform::current_headless_renderer,
         );
         let window = cx.open_window(size(px(320.), px(200.)), |_, cx| cx.new(|_| Scene))?;
         cx.update_window(window.into(), |_, window, cx| {

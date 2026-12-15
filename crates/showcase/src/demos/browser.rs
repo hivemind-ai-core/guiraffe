@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render,
     Styled, Window, div, px,
 };
@@ -180,7 +180,7 @@ struct Browser {
     tracks: Entity<TracksView>,
     filter: Entity<SegmentedControl>,
     log: Entity<EventLog>,
-    _subscription: gpui_kit::Subscription,
+    _subscription: guiraffe_gpui::Subscription,
 }
 
 fn browser(_: &mut Window, cx: &mut App) -> AnyView {

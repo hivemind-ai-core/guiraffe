@@ -1,4 +1,4 @@
-use gpui_kit::{App, EntityId, Window};
+use guiraffe_gpui::{App, EntityId, Window};
 use guiraffe_core::{GuiraffeTheme, PressColors, Variant};
 use guiraffe_motion::{Animated, MotionPrefs};
 

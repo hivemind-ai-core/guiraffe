@@ -4,7 +4,7 @@ use crate::{
     review::{Decision, LoadGoldens, Mode, Review},
     view::ReviewApp,
 };
-use gpui_kit::{AppContext, Entity, TestAppContext, VisualTestContext, test::TestWindowExt};
+use guiraffe_gpui::{AppContext, Entity, TestAppContext, VisualTestContext, test::TestWindowExt};
 use guiraffe_core::protocol::{Action, ActionBus, ControlId, Recorder, Source, names};
 use guiraffe_state::{EventRecord, Interceptor};
 use std::{cell::RefCell, rc::Rc, sync::Arc};
@@ -76,7 +76,7 @@ fn reviewed(s: &Review) -> (u32, Vec<(String, Decision, String)>, Mode, String) 
     )
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pointer_and_mcp_produce_the_same_events_and_state(cx: &mut TestAppContext) {
     // Pointer: click a row and Accept; type a reason; Reject.
     let (pointer_app, pointer_events, vcx) = mount(cx, None);
@@ -214,7 +214,7 @@ fn pointer_and_mcp_produce_the_same_events_and_state(cx: &mut TestAppContext) {
     assert!(recorder.take().iter().all(|r| r.source == Source::Mcp));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_only_review(cx: &mut TestAppContext) {
     let (app, _, vcx) = mount(cx, None);
     let recorder = Recorder::new();
@@ -249,7 +249,7 @@ fn keyboard_only_review(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn compare_pops_out_and_docks_back_over_the_bus(cx: &mut TestAppContext) {
     let (app, _, vcx) = mount(cx, None);
     let windows = vcx.update(|_, cx| cx.windows().len());
@@ -273,7 +273,7 @@ fn compare_pops_out_and_docks_back_over_the_bus(cx: &mut TestAppContext) {
     assert_eq!(vcx.update(|_, cx| cx.windows().len()), windows);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_golden_list_is_virtualised(cx: &mut TestAppContext) {
     let many: Vec<_> = (0..10_000)
         .filter_map(|i| {
@@ -294,7 +294,7 @@ fn the_golden_list_is_virtualised(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pixel_inspection_and_loads_stay_off_the_ui_thread(cx: &mut TestAppContext) {
     let (app, _, vcx) = mount(cx, None);
     let s = state(&app, vcx);
@@ -320,7 +320,7 @@ fn pixel_inspection_and_loads_stay_off_the_ui_thread(cx: &mut TestAppContext) {
     assert_eq!(state(&app, vcx).inspect, Some((9, 12)));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_ribbon_runs_review_commands_on_the_bus(cx: &mut TestAppContext) {
     let (app, _, vcx) = mount(cx, None);
     let recorder = Recorder::new();

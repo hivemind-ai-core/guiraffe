@@ -4,7 +4,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
     Pixels, Point, Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window, div,
     point, px, test::TestWindowExt,
@@ -66,7 +66,7 @@ impl Render for Host {
     }
 }
 
-fn open(cx: &mut TestAppContext) -> (gpui_kit::Entity<Host>, Log, &mut VisualTestContext) {
+fn open(cx: &mut TestAppContext) -> (guiraffe_gpui::Entity<Host>, Log, &mut VisualTestContext) {
     cx.update(guiraffe_dnd::init);
     let log = Log::default();
     let (host, vcx) = cx.add_window_view(|_, _| Host {
@@ -77,7 +77,7 @@ fn open(cx: &mut TestAppContext) -> (gpui_kit::Entity<Host>, Log, &mut VisualTes
     (host, log, vcx)
 }
 
-fn centre(vcx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) -> Point<Pixels> {
+fn centre(vcx: &mut VisualTestContext, id: impl Into<guiraffe_gpui::ElementId>) -> Point<Pixels> {
     let id = id.into();
     vcx.update(|window, _| window.find(id).bounds().center())
 }
@@ -97,7 +97,7 @@ fn take(log: &Log) -> Vec<Seen> {
     std::mem::take(&mut *log.borrow_mut())
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn the_hover_follows_the_pointer_and_ends_once_on_leave_and_drop(cx: &mut TestAppContext) {
     let (host, log, vcx) = open(cx);
     let target = centre(vcx, "target");
@@ -128,7 +128,7 @@ fn the_hover_follows_the_pointer_and_ends_once_on_leave_and_drop(cx: &mut TestAp
     assert!(!host.read_with(vcx, |host, _| host.hover.is_hovered()));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_ends_the_hover_and_refused_payloads_never_hover(cx: &mut TestAppContext) {
     let (host, log, vcx) = open(cx);
     let target = centre(vcx, "target");

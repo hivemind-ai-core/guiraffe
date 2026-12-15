@@ -192,7 +192,7 @@ impl DesktopNotification {
 
     /// Fire-and-forget delivery off the foreground thread; await the task for delivery errors.
     /// Use [`SystemNotifications`] to receive clicks, actions and close events.
-    pub fn show_async(&self, cx: &gpui_kit::App) -> gpui_kit::Task<Result<(), DesktopError>> {
+    pub fn show_async(&self, cx: &guiraffe_gpui::App) -> guiraffe_gpui::Task<Result<(), DesktopError>> {
         let note = self.clone();
         deliver_async(cx, move || note.show())
     }
@@ -228,9 +228,9 @@ pub fn escape_markup(text: &str) -> String {
 }
 
 fn deliver_async(
-    cx: &gpui_kit::App,
+    cx: &guiraffe_gpui::App,
     delivery: impl FnOnce() -> Result<(), DesktopError> + Send + 'static,
-) -> gpui_kit::Task<Result<(), DesktopError>> {
+) -> guiraffe_gpui::Task<Result<(), DesktopError>> {
     cx.background_executor().spawn(async move { delivery() })
 }
 
@@ -289,8 +289,8 @@ mod review_tests {
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
-    #[gpui_kit::test]
-    async fn review_11_delivery_is_deferred_to_background(cx: &mut gpui_kit::TestAppContext) {
+    #[guiraffe_gpui::test]
+    async fn review_11_delivery_is_deferred_to_background(cx: &mut guiraffe_gpui::TestAppContext) {
         let calls = Arc::new(AtomicUsize::new(0));
         let delivery = calls.clone();
         let task = cx.update(|cx| {

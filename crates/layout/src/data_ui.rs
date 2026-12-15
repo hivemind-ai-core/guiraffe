@@ -1,6 +1,6 @@
 //! Render document layout nodes using their ordinary Rust builders.
 
-use gpui_kit::{App, IntoElement, px};
+use guiraffe_gpui::{App, IntoElement, px};
 use guiraffe_core::widget_catalog::{WidgetNode, WidgetRegistration, WidgetRegistry};
 
 use crate::{
@@ -204,14 +204,14 @@ pub(crate) fn register(cx: &mut App) {
                 schema: guiraffe_core::widget_schema!(&widget_specs::APP_SHELL),
                 render: |node, children, window, cx| {
                     use crate::{AppShell, AppShellEvent, AppShellState};
-                    use gpui_kit::{ParentElement as _, div};
+                    use guiraffe_gpui::{ParentElement as _, div};
 
                     struct DocumentShell {
-                        shell: gpui_kit::Entity<AppShellState>,
+                        shell: guiraffe_gpui::Entity<AppShellState>,
                         handlers: [Option<guiraffe_core::widget_catalog::EventHandler>; 4],
                         collapsed: [Option<bool>; 2],
                         widths: [Option<f64>; 2],
-                        _subscription: gpui_kit::Subscription,
+                        _subscription: guiraffe_gpui::Subscription,
                     }
 
                     let state = window.use_keyed_state(node.state_id(), cx, |window, cx| {

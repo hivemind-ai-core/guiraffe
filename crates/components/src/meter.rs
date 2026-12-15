@@ -49,7 +49,7 @@ use crate::level_bar::{
     LevelBarOptions, LevelColors, LevelReading, LevelScale, LevelZone, ScaleSide, paint_level_bar,
 };
 use crate::live_readout::{LiveReadout, Probe};
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Element, ElementId, Entity, EventEmitter, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, Length, MouseButton, ParentElement, Pixels, Render,
     SharedString, Style, Styled, WeakEntity, Window, div, point, prelude::*, px, relative, size,
@@ -572,7 +572,7 @@ pub fn default_readout(r: &MeterReadout) -> SharedString {
 }
 
 /// The hovered meter and where the pointer entered it.
-type Hover = Rc<Cell<Option<(MeterKey, gpui_kit::Point<Pixels>)>>>;
+type Hover = Rc<Cell<Option<(MeterKey, guiraffe_gpui::Point<Pixels>)>>>;
 
 /// What the bank paints for one meter this frame (copied; no allocation).
 #[derive(Clone, Copy)]
@@ -593,7 +593,7 @@ struct MeterSlot {
 
 impl MeterSlot {
     /// A silent meter whose cells `bank` watches.
-    fn new(options: &MeterOptions, bank: gpui_kit::EntityId, cx: &mut App) -> Self {
+    fn new(options: &MeterOptions, bank: guiraffe_gpui::EntityId, cx: &mut App) -> Self {
         let levels = LiveCell::new(MeterLevels::SILENT, cx);
         levels.watch(bank, cx);
         let lufs = options.lufs.then(|| {
@@ -615,7 +615,7 @@ impl MeterSlot {
     }
 
     /// Stops repainting `bank` and the readout for this meter's cells.
-    fn release(&self, bank: gpui_kit::EntityId, cx: &mut App) {
+    fn release(&self, bank: guiraffe_gpui::EntityId, cx: &mut App) {
         self.levels.unwatch(bank, cx);
         if let Some((cell, label)) = &self.lufs {
             cell.unwatch(label.entity_id(), cx);
@@ -809,7 +809,7 @@ pub struct MeterBank {
     bars_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     id: Option<ControlId>,
     /// Repaints the bars when a placed cell moves or goes away.
-    _watch: Option<gpui_kit::Task<()>>,
+    _watch: Option<guiraffe_gpui::Task<()>>,
     /// The shared scale view, made on first use ([`MeterBank::scale`]).
     scale: Option<Entity<LevelScale>>,
     /// Where the bank draws its scale beside its meters, if at all.
@@ -990,7 +990,7 @@ impl MeterBank {
     /// Meter `key`'s LUFS readout, for a host that places cells ([`MeterBank::cells`]) to
     /// put beside its cell; `None` without [`MeterOptions::lufs`]. It renders only when its
     /// cell ([`MeterBank::lufs_cell`]) changes.
-    pub fn lufs_readout(&self, key: MeterKey) -> Option<gpui_kit::AnyView> {
+    pub fn lufs_readout(&self, key: MeterKey) -> Option<guiraffe_gpui::AnyView> {
         let index = self.shared.index_of(key)?;
         let slots = self.shared.slots.borrow();
         let (_, label) = slots.get(index)?.lufs.as_ref()?;
@@ -1122,7 +1122,7 @@ impl MeterBank {
     /// changes.
     fn set_hover(
         &mut self,
-        hover: Option<(MeterKey, gpui_kit::Point<Pixels>)>,
+        hover: Option<(MeterKey, guiraffe_gpui::Point<Pixels>)>,
         cx: &mut Context<Self>,
     ) {
         if self.hovered() != hover.map(|(key, _)| key) {
@@ -1136,7 +1136,7 @@ impl MeterBank {
         owner: &WeakEntity<Self>,
         hover: &Hover,
         key: Option<MeterKey>,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         cx: &mut App,
     ) {
         if hover.get().map(|(k, _)| k) == key {
@@ -1149,7 +1149,7 @@ impl MeterBank {
 
     /// While a meter is hovered, wake the readout (it formats only on change) and hand its
     /// view to the bars to show.
-    fn update_readout(&mut self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyView> {
+    fn update_readout(&mut self, cx: &mut Context<Self>) -> Option<guiraffe_gpui::AnyView> {
         self.readout.borrow().as_ref()?;
         self.hovered()?;
         self.tip.wake(cx);
@@ -1356,7 +1356,7 @@ impl Render for MeterBank {
         let scale = side.map(|_| self.scale_view(cx));
         let o = &*shared.options;
         let vertical = o.orientation == Orientation::Vertical;
-        let filled = |d: gpui_kit::Div| match (o.fill, vertical) {
+        let filled = |d: guiraffe_gpui::Div| match (o.fill, vertical) {
             (false, _) => d,
             (true, true) => d.h_full(),
             (true, false) => d.w_full(),
@@ -1412,7 +1412,7 @@ struct BankElement {
     painted: Rc<Cell<Option<Bounds<Pixels>>>>,
     hover: Hover,
     /// The hover readout's tooltip, while a meter is hovered.
-    tip: Option<gpui_kit::AnyView>,
+    tip: Option<guiraffe_gpui::AnyView>,
 }
 
 /// Depth of a meter's clip area from its top (vertical) or right end (horizontal).
@@ -1490,7 +1490,7 @@ impl Element for BankElement {
     ) -> (LayoutId, ()) {
         if self.placed.is_some() {
             let style = Style {
-                position: gpui_kit::Position::Absolute,
+                position: guiraffe_gpui::Position::Absolute,
                 size: size(px(0.).into(), px(0.).into()),
                 ..Style::default()
             };
@@ -1525,7 +1525,7 @@ impl Element for BankElement {
         // The hover readout: a window tooltip over the hovered meter, repainted alone.
         if let (Some(view), Some((_, mouse_position))) = (self.tip.take(), self.hover.get()) {
             let hover = self.hover.clone();
-            window.set_tooltip(gpui_kit::AnyTooltip {
+            window.set_tooltip(guiraffe_gpui::AnyTooltip {
                 view,
                 mouse_position,
                 check_visible_and_update: Rc::new(move |_, _, _| hover.get().is_some()),
@@ -1580,21 +1580,21 @@ impl Element for BankElement {
             Orientation::Vertical => bounds.size.height,
             Orientation::Horizontal => bounds.size.width,
         });
-        let local = move |p: gpui_kit::Point<Pixels>| {
+        let local = move |p: guiraffe_gpui::Point<Pixels>| {
             (
                 f32::from(p.x - bounds.origin.x),
                 f32::from(p.y - bounds.origin.y),
             )
         };
         window.on_any_mouse_event(move |event, phase, window, cx| {
-            if phase != gpui_kit::DispatchPhase::Bubble {
+            if phase != guiraffe_gpui::DispatchPhase::Bubble {
                 return;
             }
             let key_at = |index: usize, cx: &App| {
                 let bank = owner.upgrade()?;
                 bank.read(cx).shared.keys.borrow().get(index).copied()
             };
-            if let Some(e) = event.downcast_ref::<gpui_kit::MouseDownEvent>() {
+            if let Some(e) = event.downcast_ref::<guiraffe_gpui::MouseDownEvent>() {
                 if e.button != MouseButton::Left || !bounds.contains(&e.position) {
                     return;
                 }
@@ -1602,7 +1602,7 @@ impl Element for BankElement {
                 if let Some(key) = hit.and_then(|i| key_at(i, cx)) {
                     MeterBank::route_reset(&owner, key, window, cx);
                 }
-            } else if let Some(e) = event.downcast_ref::<gpui_kit::MouseMoveEvent>() {
+            } else if let Some(e) = event.downcast_ref::<guiraffe_gpui::MouseMoveEvent>() {
                 let index = bounds
                     .contains(&e.position)
                     .then(|| {
@@ -1663,7 +1663,7 @@ impl IntoElement for MeterBankCell {
 
 impl Element for MeterBankCell {
     type RequestLayoutState = ();
-    type PrepaintState = Option<gpui_kit::Hitbox>;
+    type PrepaintState = Option<guiraffe_gpui::Hitbox>;
     fn id(&self) -> Option<ElementId> {
         Some(self.cells.placed.cell_id(self.key))
     }
@@ -1703,13 +1703,13 @@ impl Element for MeterBankCell {
         _: &mut (),
         window: &mut Window,
         _: &mut App,
-    ) -> Option<gpui_kit::Hitbox> {
+    ) -> Option<guiraffe_gpui::Hitbox> {
         let global_id = global_id?;
         self.cells.placed.index_of(self.key)?;
         self.cells
             .placed
             .record(self.key, global_id, bounds, window);
-        Some(window.insert_hitbox(bounds, gpui_kit::HitboxBehavior::Normal))
+        Some(window.insert_hitbox(bounds, guiraffe_gpui::HitboxBehavior::Normal))
     }
     fn paint(
         &mut self,
@@ -1717,7 +1717,7 @@ impl Element for MeterBankCell {
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _: &mut (),
-        hitbox: &mut Option<gpui_kit::Hitbox>,
+        hitbox: &mut Option<guiraffe_gpui::Hitbox>,
         window: &mut Window,
         _: &mut App,
     ) {
@@ -1729,8 +1729,8 @@ impl Element for MeterBankCell {
         let owner = self.cells.owner.clone();
         let key = self.key;
         let orientation = self.cells.options.orientation;
-        window.on_mouse_event(move |e: &gpui_kit::MouseDownEvent, phase, window, cx| {
-            if phase != gpui_kit::DispatchPhase::Bubble
+        window.on_mouse_event(move |e: &guiraffe_gpui::MouseDownEvent, phase, window, cx| {
+            if phase != guiraffe_gpui::DispatchPhase::Bubble
                 || e.button != MouseButton::Left
                 || !hitbox.is_hovered(window)
             {
@@ -1744,8 +1744,8 @@ impl Element for MeterBankCell {
         // gives it up when it leaves.
         let owner = self.cells.owner.clone();
         let hover = self.cells.hover.clone();
-        window.on_mouse_event(move |e: &gpui_kit::MouseMoveEvent, phase, window, cx| {
-            if phase != gpui_kit::DispatchPhase::Bubble {
+        window.on_mouse_event(move |e: &guiraffe_gpui::MouseMoveEvent, phase, window, cx| {
+            if phase != guiraffe_gpui::DispatchPhase::Bubble {
                 return;
             }
             let current = hover.get().map(|(k, _)| k);

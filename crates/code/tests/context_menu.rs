@@ -1,6 +1,6 @@
 //! The shared selection context menu on the code viewer: right-click, keyboard, Copy,
 //! Select all, Copy with line numbers, Go to definition, Escape/outside dismissal.
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, IntoElement, Modifiers, MouseButton, Render, TestAppContext, VisualTestContext,
     Window, point, px,
 };
@@ -32,11 +32,11 @@ fn mount(cx: &mut TestAppContext) -> (CodeHandle, &mut VisualTestContext) {
     vcx.run_until_parked();
     (handle.unwrap_or_else(|| panic!("handle")), vcx)
 }
-fn at(code: &CodeHandle, line: usize, column: usize) -> gpui_kit::Point<gpui_kit::Pixels> {
+fn at(code: &CodeHandle, line: usize, column: usize) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
     code.anchor_in_window(Position::new(line, column))
         .unwrap_or_else(|| panic!("anchor {line}:{column}"))
 }
-fn right_click(vcx: &mut VisualTestContext, p: gpui_kit::Point<gpui_kit::Pixels>) {
+fn right_click(vcx: &mut VisualTestContext, p: guiraffe_gpui::Point<guiraffe_gpui::Pixels>) {
     vcx.simulate_mouse_down(p, MouseButton::Right, Modifiers::default());
     vcx.simulate_mouse_up(p, MouseButton::Right, Modifiers::default());
     vcx.run_until_parked();
@@ -52,7 +52,7 @@ fn enabled(code: &CodeHandle, label: &str) -> Option<bool> {
         .map(|(_, e)| e)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn right_click_opens_at_pointer_and_copy_copies_exactly_the_selection(cx: &mut TestAppContext) {
     let (code, vcx) = mount(cx);
     let sum = SourceRange::new(Position::new(1, 8), Position::new(1, 11));
@@ -81,10 +81,10 @@ fn right_click_opens_at_pointer_and_copy_copies_exactly_the_selection(cx: &mut T
     assert_eq!(clipboard(vcx).as_deref(), Some("sum"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn copy_is_disabled_without_a_selection(cx: &mut TestAppContext) {
     let (code, vcx) = mount(cx);
-    vcx.update(|_, cx| cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("before".into())));
+    vcx.update(|_, cx| cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string("before".into())));
     right_click(vcx, at(&code, 2, 4));
     let menu = code.context_menu().clone();
     assert!(menu.is_open());
@@ -94,7 +94,7 @@ fn copy_is_disabled_without_a_selection(cx: &mut TestAppContext) {
     assert_eq!(clipboard(vcx).as_deref(), Some("before"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn select_all_then_copy_with_line_numbers(cx: &mut TestAppContext) {
     let (code, vcx) = mount(cx);
     right_click(vcx, at(&code, 0, 3));
@@ -123,7 +123,7 @@ fn select_all_then_copy_with_line_numbers(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn escape_and_outside_click_close_and_focus_returns(cx: &mut TestAppContext) {
     let (code, vcx) = mount(cx);
     vcx.update(|window, cx| code.focus(window, cx));
@@ -148,7 +148,7 @@ fn escape_and_outside_click_close_and_focus_returns(cx: &mut TestAppContext) {
     assert!(!code.context_menu().is_open());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clicking_the_rendered_copy_item_copies(cx: &mut TestAppContext) {
     let (code, vcx) = mount(cx);
     vcx.update(|_, cx| {
@@ -166,7 +166,7 @@ fn clicking_the_rendered_copy_item_copies(cx: &mut TestAppContext) {
     assert_eq!(clipboard(vcx).as_deref(), Some("total"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn go_to_definition_appears_with_a_handler_and_symbol(cx: &mut TestAppContext) {
     let (code, vcx) = mount(cx);
     let hit = Rc::new(RefCell::new(None));

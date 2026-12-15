@@ -1,6 +1,6 @@
 //! Shared styling helpers.
 
-use gpui_kit::Styled;
+use guiraffe_gpui::Styled;
 
 use crate::align::{Align, Justify};
 

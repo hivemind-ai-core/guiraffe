@@ -69,9 +69,9 @@ pub use tokens::{ShadowLayer, Size, shadow};
 pub use variant::{Variant, VariantColors};
 
 /// Initialize Controls (if not done) and install the default GUIraffe theme.
-pub fn init(cx: &mut gpui_kit::App) {
-    if !cx.has_global::<gpui_kit::component::theme::Theme>() {
-        gpui_kit::component::init(cx);
+pub fn init(cx: &mut guiraffe_gpui::App) {
+    if !cx.has_global::<guiraffe_gpui::component::theme::Theme>() {
+        guiraffe_gpui::component::init(cx);
     }
     apply(GuiraffeTheme::default(), cx);
     theme_scope::init(cx);

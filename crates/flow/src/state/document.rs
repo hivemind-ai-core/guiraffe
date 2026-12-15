@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, ElementId, Entity, IntoElement, ParentElement as _, RenderOnce, Subscription,
     Window, div,
 };
@@ -38,7 +38,7 @@ fn editor(value: &Value) -> Result<Editor, String> {
     editor_for_view(graph).map_err(|error| error.to_string())
 }
 
-fn arrange(flow: &mut FlowState, value: &Value, cx: &mut gpui_kit::Context<FlowState>) {
+fn arrange(flow: &mut FlowState, value: &Value, cx: &mut guiraffe_gpui::Context<FlowState>) {
     use crate::core::{
         AutoLayout, LayoutConstraint, LayoutDirection, LayoutOptions, LayoutRouting,
     };
@@ -233,7 +233,7 @@ fn mount_flow(
     options: FlowOptions,
     policy: ConnectionPolicy,
     window: &mut Window,
-    cx: &mut gpui_kit::Context<FlowDocumentState>,
+    cx: &mut guiraffe_gpui::Context<FlowDocumentState>,
 ) -> (Entity<FlowState>, Subscription) {
     let flow = cx.new(|cx| {
         FlowState::from_editor(editor, cx)

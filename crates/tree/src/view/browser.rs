@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, Context, Div, IntoElement, ParentElement, Pixels, Point, SharedString,
     Stateful, Styled, div, px,
 };
@@ -18,12 +18,12 @@ use crate::NodeId;
 /// stay listed as its path. It runs in bounded steps on the UI thread, so keep it cheap.
 pub type RowFilter = Rc<dyn Fn(NodeId) -> bool>;
 
-pub(super) type Row = gpui_kit::base::ObservedElement<Stateful<Div>>;
+pub(super) type Row = guiraffe_gpui::base::ObservedElement<Stateful<Div>>;
 type PressPosition = Rc<dyn Fn(&App) -> Option<Point<Pixels>>>;
 #[derive(Clone)]
 pub(super) struct NativeRow {
     pub press: PressPosition,
-    pub render: Rc<dyn Fn(&mut App) -> gpui_kit::AnyElement>,
+    pub render: Rc<dyn Fn(&mut App) -> guiraffe_gpui::AnyElement>,
 }
 
 struct Lift<T> {
@@ -34,10 +34,10 @@ struct Lift<T> {
     offset: Point<Pixels>,
 }
 
-impl<T: 'static> gpui_kit::Render for Lift<T> {
+impl<T: 'static> guiraffe_gpui::Render for Lift<T> {
     fn render(
         &mut self,
-        window: &mut gpui_kit::Window,
+        window: &mut guiraffe_gpui::Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         if let Some(target) = (self.destination)(&self.payload, window, cx) {
@@ -57,7 +57,7 @@ impl<T: 'static> gpui_kit::Render for Lift<T> {
 }
 type AttachDrag = dyn Fn(Row, NodeId, SharedString, Option<NativeRow>, &App) -> Row;
 type Destination<T> =
-    Rc<dyn Fn(&T, &mut gpui_kit::Window, &mut App) -> Option<gpui_kit::AnyElement>>;
+    Rc<dyn Fn(&T, &mut guiraffe_gpui::Window, &mut App) -> Option<guiraffe_gpui::AnyElement>>;
 
 /// The erased row drag: attaches a `DragSource<T>` to a row element.
 pub(super) struct RowDrag {
@@ -96,7 +96,7 @@ impl<const P: bool> TreeView<P> {
     pub fn set_native_row_drag<T: 'static>(
         &mut self,
         payload: impl Fn(NodeId, &App) -> Option<T> + 'static,
-        destination: impl Fn(&T, &mut gpui_kit::Window, &mut App) -> Option<gpui_kit::AnyElement>
+        destination: impl Fn(&T, &mut guiraffe_gpui::Window, &mut App) -> Option<guiraffe_gpui::AnyElement>
         + 'static,
         cx: &mut Context<Self>,
     ) {
@@ -183,7 +183,7 @@ impl<const P: bool> TreeView<P> {
         let bottom = self
             .display_rank(id)
             .map_or(0., |rank| self.row_top(rank + 1) - self.scroll);
-        self.origin.get() + gpui_kit::point(px((depth * 16 + 32) as f32), px(bottom as f32))
+        self.origin.get() + guiraffe_gpui::point(px((depth * 16 + 32) as f32), px(bottom as f32))
     }
 }
 
@@ -247,7 +247,7 @@ fn row_drag<T: 'static>(
 mod tests {
     use std::{cell::RefCell, time::Duration};
 
-    use gpui_kit::{
+    use guiraffe_gpui::{
         AppContext, Entity, InteractiveElement, Modifiers, MouseButton, Render, TestAppContext,
         TestSupportExt, VisualTestContext, Window, point, test::TestWindowExt,
     };
@@ -287,7 +287,7 @@ mod tests {
         fn icon(&self, id: NodeId) -> Option<&str> {
             (id == 1).then_some("♪")
         }
-        fn trailing_element(&self, id: NodeId) -> Option<gpui_kit::AnyElement> {
+        fn trailing_element(&self, id: NodeId) -> Option<guiraffe_gpui::AnyElement> {
             (id == 1).then(|| {
                 div()
                     .id("missing-kick")
@@ -334,8 +334,8 @@ mod tests {
         &mut VisualTestContext,
     ) {
         cx.update(|cx| {
-            gpui_kit::base::init(cx);
-            gpui_kit::component::init(cx);
+            guiraffe_gpui::base::init(cx);
+            guiraffe_gpui::component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
             guiraffe_dnd::init(cx);
         });
@@ -358,7 +358,7 @@ mod tests {
                 tree: view.clone(),
                 dropped: dropped.clone(),
             });
-            gpui_kit::base::Root::new(panel, window, cx)
+            guiraffe_gpui::base::Root::new(panel, window, cx)
         });
         window.run_until_parked();
         (view, events, dropped, window)
@@ -368,7 +368,7 @@ mod tests {
         window.update(|window, _| window.find(("tree-row", id as usize)).bounds().center())
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn filtered_label_click_focuses_tree_and_arrows_keep_selection(cx: &mut TestAppContext) {
         let (view, events, _, window) = open(cx, |tree| tree.focusable(true));
         view.update(window, |tree, cx| {
@@ -400,14 +400,14 @@ mod tests {
         assert_eq!(*events.borrow(), [TreeEvent::CursorMoved { node: 1 }]);
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn host_ranges_paint_discontiguous_label_spans(cx: &mut TestAppContext) {
         let (view, _, _, window) = open(cx, |tree| tree);
         let marks = |window: &mut VisualTestContext| {
             settle(window);
             window.update(|window, cx| {
                 let background =
-                    gpui_kit::Background::from(GuiraffeTheme::global(cx).surfaces().mark.to_hsla());
+                    guiraffe_gpui::Background::from(GuiraffeTheme::global(cx).surfaces().mark.to_hsla());
                 let mut marks = window
                     .painted_quads()
                     .into_iter()
@@ -457,7 +457,7 @@ mod tests {
         assert!(marks(window).is_empty());
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn filtered_native_row_lifts_and_returns_after_leaving_target(cx: &mut TestAppContext) {
         let (view, _, dropped, window) = open(cx, |tree| tree.focusable(true));
         let target = window.update(|w, _| w.find("arrange").bounds());
@@ -505,7 +505,7 @@ mod tests {
         assert_eq!(*dropped.borrow(), [1]);
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn rows_drag_typed_payloads_to_other_views(cx: &mut TestAppContext) {
         let (view, _, dropped, window) =
             open(cx, |tree| tree.row_drag(|id, _| (id != 0).then_some(id)));
@@ -527,7 +527,7 @@ mod tests {
         assert_eq!(*dropped.borrow(), [1]);
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn enter_double_click_and_right_click_report_their_source(cx: &mut TestAppContext) {
         let (view, events, _, window) = open(cx, |tree| tree.focusable(true));
         window.update(|window, cx| {
@@ -558,14 +558,14 @@ mod tests {
         let pad = row(window, 4);
         window.simulate_click(pad, Modifiers::default());
         // The second press of a double-click.
-        window.simulate_event(gpui_kit::MouseDownEvent {
+        window.simulate_event(guiraffe_gpui::MouseDownEvent {
             button: MouseButton::Left,
             position: pad,
             modifiers: Modifiers::default(),
             click_count: 2,
             first_mouse: false,
         });
-        window.simulate_event(gpui_kit::MouseUpEvent {
+        window.simulate_event(guiraffe_gpui::MouseUpEvent {
             button: MouseButton::Left,
             position: pad,
             modifiers: Modifiers::default(),
@@ -637,7 +637,7 @@ mod tests {
         );
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn trailing_elements_sit_in_their_row(cx: &mut TestAppContext) {
         let (_, _, _, window) = open(cx, |tree| tree);
         window.update(|window, _| {
@@ -665,7 +665,7 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn a_host_filter_keeps_matches_with_their_paths(cx: &mut TestAppContext) {
         let (view, _, _, window) = open(cx, |tree| tree);
         view.update(window, |view, cx| view.set_expanded(3, false, cx));
@@ -691,7 +691,7 @@ mod tests {
         assert_eq!(visible(&view, window), [0, 1, 2, 3, 4]);
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn left_folds_a_filtered_group_and_right_shows_its_matches_again(cx: &mut TestAppContext) {
         let (view, _, _, window) = open(cx, |tree| tree.focusable(true));
         window.update(|window, cx| {

@@ -3,8 +3,8 @@ use crate::{
     message::{Disclosures, MessageView, RowLayout},
     scroll::Stickiness,
 };
-use gpui_kit::base::TestSupportExt;
-use gpui_kit::{prelude::*, *};
+use guiraffe_gpui::base::TestSupportExt;
+use guiraffe_gpui::{prelude::*, *};
 use guiraffe_core::{Size, StyleContext, Variant};
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
@@ -359,7 +359,7 @@ impl Render for History {
 mod tests {
     use super::{History, RETAINED_ROWS, RowCache};
     use crate::{Message, MessageId, Role};
-    use gpui_kit::{
+    use guiraffe_gpui::{
         AppContext, Entity, ListOffset, Modifiers, MouseButton, Pixels, Point, TestAppContext,
         VisualTestContext, base::TextSelection, point, px,
     };
@@ -500,7 +500,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     #[ignore = "100k-row selection retention probe, run with --ignored --nocapture"]
     fn selection_retention_across_one_hundred_thousand_rows(cx: &mut TestAppContext) {
         for probe in [
@@ -512,7 +512,7 @@ mod tests {
         }
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn an_offscreen_reply_does_not_evict_the_row_being_read(cx: &mut TestAppContext) {
         let (_, chat) = crate::gpui_tests::open(cx);
         let history = cx.update(|cx| chat.read(cx).history.clone());
@@ -552,7 +552,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn superseded_offscreen_replies_respect_the_row_cache(cx: &mut TestAppContext) {
         let (_, chat) = crate::gpui_tests::open(cx);
         let history = cx.update(|cx| chat.read(cx).history.clone());
@@ -578,7 +578,7 @@ mod tests {
         });
     }
 
-    #[gpui_kit::test]
+    #[guiraffe_gpui::test]
     fn ended_pins_evict_without_entering_another_row(cx: &mut TestAppContext) {
         let (_, chat) = crate::gpui_tests::open(cx);
         let history = cx.update(|cx| chat.read(cx).history.clone());
@@ -596,7 +596,7 @@ mod tests {
                 row.update(cx, |row, cx| {
                     if index == 0 {
                         let text = cx.new(|cx| {
-                            gpui_kit::component::text::TextViewState::markdown("message", cx)
+                            guiraffe_gpui::component::text::TextViewState::markdown("message", cx)
                         });
                         text.update(cx, |text, cx| text.select_all(cx));
                         row.markdown = Some(text);

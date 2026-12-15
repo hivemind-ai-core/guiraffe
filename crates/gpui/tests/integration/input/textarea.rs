@@ -1,5 +1,5 @@
 //! Application-facing multiline editing and viewport regressions.
-use gpui_kit::{
+use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, ElementId, Entity, InputEvent as _, Modifiers,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta,
     Subscription, TestAppContext, Window, WindowHandle,
@@ -55,11 +55,11 @@ fn composer(
     cx: &mut TestAppContext,
     configure: impl FnOnce(TextareaState) -> TextareaState,
 ) -> (
-    WindowHandle<gpui_kit::base::Root>,
+    WindowHandle<guiraffe_gpui::base::Root>,
     Entity<Composer>,
     Entity<TextareaState>,
 ) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (window, view) = common::open_window(cx, Some(size(px(480.), px(480.))), |window, cx| {
         cx.new(|cx| {
             let text = cx.new(|cx| configure(TextareaState::new(window, cx)));
@@ -154,7 +154,7 @@ fn assert_caret_visible(state: &TextareaState) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn enter_and_shift_enter_insert_plain_newlines(cx: &mut TestAppContext) {
     let (handle, owner, text) = composer(cx, |state| state.rows(4));
     for (key, typed, expected) in [
@@ -185,7 +185,7 @@ fn enter_and_shift_enter_insert_plain_newlines(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn submit_on_enter_preserves_text_but_shift_enter_inserts(cx: &mut TestAppContext) {
     let (handle, owner, text) = composer(cx, |state| state.submit_on_enter(true));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -216,7 +216,7 @@ fn submit_on_enter_preserves_text_but_shift_enter_inserts(cx: &mut TestAppContex
     });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn keyboard_selection_cuts_and_pastes_across_unicode_lines(cx: &mut TestAppContext) {
     let (handle, _, text) = composer(cx, |state| state.default_value("a🦀\n中b"));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -245,7 +245,7 @@ fn keyboard_selection_cuts_and_pastes_across_unicode_lines(cx: &mut TestAppConte
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pasted_crlf_is_one_navigation_and_deletion_boundary(cx: &mut TestAppContext) {
     let (handle, _, text) = composer(cx, |state| state);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -265,7 +265,7 @@ fn pasted_crlf_is_one_navigation_and_deletion_boundary(cx: &mut TestAppContext) 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vertical_arrows_follow_soft_wrapped_rows(cx: &mut TestAppContext) {
     let value = "word ".repeat(80);
     let (handle, _, text) = composer(cx, |state| state.rows(6).default_value(value.clone()));
@@ -291,7 +291,7 @@ fn vertical_arrows_follow_soft_wrapped_rows(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn selection_across_soft_wraps_copies_and_replaces_buffer_text(cx: &mut TestAppContext) {
     let value = "中🦀 word ".repeat(80);
     let (handle, _, text) = composer(cx, |state| state.rows(6).default_value(value.clone()));
@@ -334,7 +334,7 @@ fn selection_across_soft_wraps_copies_and_replaces_buffer_text(cx: &mut TestAppC
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn wrapped_selection_repeats_and_reverses_across_its_anchor(cx: &mut TestAppContext) {
     let value = "中🦀 word ".repeat(80);
     let (handle, _, text) = composer(cx, |state| state.rows(6).default_value(value.clone()));
@@ -385,7 +385,7 @@ fn wrapped_selection_repeats_and_reverses_across_its_anchor(cx: &mut TestAppCont
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vertical_selection_preserves_column_across_short_and_empty_lines(cx: &mut TestAppContext) {
     let value = "abcdefghij\nx\n\nabcdefghij";
     let (handle, _, text) = composer(cx, |state| state.rows(4).default_value(value));
@@ -422,7 +422,7 @@ fn vertical_selection_preserves_column_across_short_and_empty_lines(cx: &mut Tes
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn document_navigation_reveals_both_ends_of_a_fixed_viewport(cx: &mut TestAppContext) {
     let value = (0..40).map(|n| format!("line {n}\n")).collect::<String>();
     let (handle, _, text) = composer(cx, |state| state.rows(3).default_value(value.clone()));
@@ -446,7 +446,7 @@ fn document_navigation_reveals_both_ends_of_a_fixed_viewport(cx: &mut TestAppCon
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn typing_reveals_caret_after_user_scrolls_away(cx: &mut TestAppContext) {
     let value = (0..40).map(|n| format!("line {n}\n")).collect::<String>();
     let (handle, _, text) = composer(cx, |state| {
@@ -475,7 +475,7 @@ fn typing_reveals_caret_after_user_scrolls_away(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn typing_keeps_an_interior_caret_visible_in_one_row_viewports(cx: &mut TestAppContext) {
     let value = (0..20).map(|n| format!("line {n}\n")).collect::<String>();
     let offset = value.find("line 8").unwrap();
@@ -520,7 +520,7 @@ fn typing_keeps_an_interior_caret_visible_in_one_row_viewports(cx: &mut TestAppC
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn horizontal_movement_does_not_scroll_a_fully_visible_row(cx: &mut TestAppContext) {
     let value = (0..20).map(|n| format!("line {n}\n")).collect::<String>();
     let offset = value.find("line 8").unwrap();
@@ -546,7 +546,7 @@ fn horizontal_movement_does_not_scroll_a_fully_visible_row(cx: &mut TestAppConte
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn reflow_keeps_a_visible_caret_without_undoing_manual_scroll(cx: &mut TestAppContext) {
     let value = "日本語 word ".repeat(80);
     let (handle, _, text) = composer(cx, |state| state.rows(3).default_value(value.clone()));
@@ -583,7 +583,7 @@ fn reflow_keeps_a_visible_caret_without_undoing_manual_scroll(cx: &mut TestAppCo
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shrinking_a_host_sized_textarea_keeps_its_caret_visible(cx: &mut TestAppContext) {
     let value = (0..20).map(|n| format!("line {n}\n")).collect::<String>();
     let (handle, owner, text) = composer(cx, |state| state.rows(1).default_value(value.clone()));
@@ -611,7 +611,7 @@ fn shrinking_a_host_sized_textarea_keeps_its_caret_visible(cx: &mut TestAppConte
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shrinking_preserves_trailing_wrap_affinity_outside_the_shaped_range(cx: &mut TestAppContext) {
     let prefix = "prefix\n".repeat(6);
     let mut value = format!("{prefix}{}\ntail", "x".repeat(1000));
@@ -671,7 +671,7 @@ fn shrinking_preserves_trailing_wrap_affinity_outside_the_shaped_range(cx: &mut 
 fn horizontally_scrolled_composer(
     cx: &mut TestAppContext,
 ) -> (
-    WindowHandle<gpui_kit::base::Root>,
+    WindowHandle<guiraffe_gpui::base::Root>,
     Entity<Composer>,
     Entity<TextareaState>,
 ) {
@@ -703,7 +703,7 @@ fn horizontally_scrolled_composer(
     (handle, owner, text)
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shrinking_preserves_horizontal_scroll_and_resize_respects_wheel_away(cx: &mut TestAppContext) {
     let (handle, owner, text) = horizontally_scrolled_composer(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -755,7 +755,7 @@ fn shrinking_preserves_horizontal_scroll_and_resize_respects_wheel_away(cx: &mut
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_wheel_packet_cancels_pending_resize_reveal_before_repaint(cx: &mut TestAppContext) {
     let (handle, owner, text) = horizontally_scrolled_composer(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -778,10 +778,10 @@ fn a_wheel_packet_cancels_pending_resize_reveal_before_repaint(cx: &mut TestAppC
             cx,
         );
         window.dispatch_event(
-            gpui_kit::ScrollEvent {
+            guiraffe_gpui::ScrollEvent {
                 position,
                 delta: ScrollDelta::Lines(point(1000., 0.)),
-                touch_phase: gpui_kit::TouchPhase::Moved,
+                touch_phase: guiraffe_gpui::TouchPhase::Moved,
                 ..Default::default()
             }
             .to_platform_input(),
@@ -806,7 +806,7 @@ fn a_wheel_packet_cancels_pending_resize_reveal_before_repaint(cx: &mut TestAppC
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn auto_grow_obeys_minimum_and_maximum_then_shrinks_after_delete(cx: &mut TestAppContext) {
     let (handle, _, text) = composer(cx, |state| state.auto_grow(2, 4));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -835,7 +835,7 @@ fn auto_grow_obeys_minimum_and_maximum_then_shrinks_after_delete(cx: &mut TestAp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn resizing_reflows_auto_grow_without_changing_text_or_caret(cx: &mut TestAppContext) {
     let value = "word ".repeat(32);
     let (handle, _, text) = composer(cx, |state| {
@@ -868,7 +868,7 @@ fn resizing_reflows_auto_grow_without_changing_text_or_caret(cx: &mut TestAppCon
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vertical_selection_reaches_document_edges_from_inside_the_only_row(cx: &mut TestAppContext) {
     let (handle, _, text) = composer(cx, |state| state.rows(4).default_value("abcdef"));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -894,7 +894,7 @@ fn vertical_selection_reaches_document_edges_from_inside_the_only_row(cx: &mut T
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn horizontal_selection_sets_the_column_for_vertical_extension(cx: &mut TestAppContext) {
     let (handle, _, text) = composer(cx, |state| state.rows(4).default_value("abcdef\nabcdef"));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -920,7 +920,7 @@ fn horizontal_selection_sets_the_column_for_vertical_extension(cx: &mut TestAppC
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn arrows_recover_preferred_column_after_short_rows_and_reset_it_after_horizontal_motion(
     cx: &mut TestAppContext,
 ) {
@@ -962,7 +962,7 @@ fn arrows_recover_preferred_column_after_short_rows_and_reset_it_after_horizonta
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn document_selection_reverses_across_anchor_and_deletes_only_selected_text(
     cx: &mut TestAppContext,
 ) {
@@ -995,7 +995,7 @@ fn document_selection_reverses_across_anchor_and_deletes_only_selected_text(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn word_navigation_selection_and_deletion_preserve_adjacent_lines(cx: &mut TestAppContext) {
     let (handle, _, text) = composer(cx, |state| {
         state.rows(3).default_value("one two\nthree four")
@@ -1028,7 +1028,7 @@ fn word_navigation_selection_and_deletion_preserve_adjacent_lines(cx: &mut TestA
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn pointer_drag_across_unicode_rows_preserves_direction_and_replaces_selection(
     cx: &mut TestAppContext,
 ) {
@@ -1067,7 +1067,7 @@ fn pointer_drag_across_unicode_rows_preserves_direction_and_replaces_selection(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn page_navigation_preserves_column_and_clamps_at_document_boundaries(cx: &mut TestAppContext) {
     let value = vec!["abcdef"; 30].join("\n");
     let (handle, _, text) = composer(cx, |state| state.rows(4).default_value(value.clone()));
@@ -1106,7 +1106,7 @@ fn page_navigation_preserves_column_and_clamps_at_document_boundaries(cx: &mut T
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn empty_document_navigation_and_forward_crlf_deletion_respect_scalar_boundaries(
     cx: &mut TestAppContext,
 ) {
@@ -1158,7 +1158,7 @@ fn empty_document_navigation_and_forward_crlf_deletion_respect_scalar_boundaries
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn wrapped_logical_line_end_and_last_row_selection_reach_document_end(cx: &mut TestAppContext) {
     let value = "word ".repeat(80);
     let (handle, _, text) = composer(cx, |state| state.rows(6).default_value(value.clone()));
@@ -1185,7 +1185,7 @@ fn wrapped_logical_line_end_and_last_row_selection_reach_document_end(cx: &mut T
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn line_boundary_selection_reverses_without_consuming_crlf(cx: &mut TestAppContext) {
     let value = "first\r\na中🦀z\r\nlast";
     let (handle, _, text) = composer(cx, |state| state.rows(4).default_value(value));
@@ -1220,7 +1220,7 @@ fn line_boundary_selection_reverses_without_consuming_crlf(cx: &mut TestAppConte
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shift_click_extends_and_reverses_multiline_selection_from_the_original_anchor(
     cx: &mut TestAppContext,
 ) {
@@ -1250,7 +1250,7 @@ fn shift_click_extends_and_reverses_multiline_selection_from_the_original_anchor
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn double_click_selects_a_word_and_triple_click_selects_the_whole_wrapped_paragraph(
     cx: &mut TestAppContext,
 ) {
@@ -1291,7 +1291,7 @@ fn double_click_selects_a_word_and_triple_click_selects_the_whole_wrapped_paragr
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn dragging_beyond_viewport_autoscrolls_selection_and_release_stops_it(cx: &mut TestAppContext) {
     let value = vec!["abcdef"; 80].join("\n");
     let (handle, _, text) = composer(cx, |state| {
@@ -1396,7 +1396,7 @@ fn dragging_beyond_viewport_autoscrolls_selection_and_release_stops_it(cx: &mut 
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn shift_line_end_then_down_retains_wrapped_textarea_selection_and_caret(cx: &mut TestAppContext) {
     let value = "x".repeat(600);
     let (handle, _, text) = composer(cx, |state| {
@@ -1450,9 +1450,9 @@ impl Render for RowCounts {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn rows_set_the_minimum_height_of_a_plain_textarea(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, _) = common::open_window(cx, Some(size(px(480.), px(480.))), |window, cx| {
         let one = cx.new(|cx| TextareaState::new(window, cx).rows(1));
         let two = cx.new(|cx| TextareaState::new(window, cx).rows(2));
@@ -1468,7 +1468,7 @@ fn rows_set_the_minimum_height_of_a_plain_textarea(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn plain_rows_one_reports_content_rows_without_growing(cx: &mut TestAppContext) {
     let (handle, _, text) = composer(cx, |state| state.rows(1));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1507,15 +1507,15 @@ impl Render for PreferredRows {
                 .h(px(rows as f32 * 24. + 32.))
                 .min_h(px(0.))
                 .flex_shrink(1.)
-                .child(Textarea::new(&self.text).w_full().h(gpui_kit::relative(1.)))
+                .child(Textarea::new(&self.text).w_full().h(guiraffe_gpui::relative(1.)))
                 .test_support(),
         )
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cached_rows_support_host_preferred_height_shrink_and_internal_scroll(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
+    cx.update(guiraffe_gpui::init);
     let (handle, view) = common::open_window(cx, Some(size(px(480.), px(480.))), |window, cx| {
         let text = cx.new(|cx| TextareaState::new(window, cx).rows(1));
         cx.new(|_| PreferredRows { text })
@@ -1560,7 +1560,7 @@ fn cached_rows_support_host_preferred_height_shrink_and_internal_scroll(cx: &mut
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn cached_visual_rows_follow_unicode_wrapping_and_resize(cx: &mut TestAppContext) {
     let value = "日本語 e\u{301} 👩‍👩‍👧‍👦 ".repeat(20);
     let (handle, _, text) = composer(cx, |state| state.rows(1).default_value(value.clone()));
@@ -1597,7 +1597,7 @@ fn cached_visual_rows_follow_unicode_wrapping_and_resize(cx: &mut TestAppContext
 /// A textarea partway down a page that scrolls.
 struct ScrollingPage {
     text: Entity<TextareaState>,
-    page: gpui_kit::ScrollHandle,
+    page: guiraffe_gpui::ScrollHandle,
 }
 
 impl Render for ScrollingPage {
@@ -1617,12 +1617,12 @@ fn scrolling_page(
     cx: &mut TestAppContext,
     value: String,
 ) -> (
-    WindowHandle<gpui_kit::base::Root>,
+    WindowHandle<guiraffe_gpui::base::Root>,
     Entity<TextareaState>,
-    gpui_kit::ScrollHandle,
+    guiraffe_gpui::ScrollHandle,
 ) {
-    cx.update(gpui_kit::init);
-    let page = gpui_kit::ScrollHandle::new();
+    cx.update(guiraffe_gpui::init);
+    let page = guiraffe_gpui::ScrollHandle::new();
     let (handle, view) = common::open_window(cx, Some(size(px(480.), px(480.))), {
         let page = page.clone();
         move |window, cx| {
@@ -1639,7 +1639,7 @@ fn scroll_over(
     window: &mut Window,
     text: &Entity<TextareaState>,
     dy: f32,
-    phase: gpui_kit::TouchPhase,
+    phase: guiraffe_gpui::TouchPhase,
     cx: &mut App,
 ) {
     let position = window.find(target(text)).bounds().center();
@@ -1652,7 +1652,7 @@ fn scroll_over(
         cx,
     );
     window.dispatch_event(
-        gpui_kit::ScrollEvent {
+        guiraffe_gpui::ScrollEvent {
             position,
             delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
             touch_phase: phase,
@@ -1664,9 +1664,9 @@ fn scroll_over(
     window.render_frame(cx);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scrolling_past_the_end_of_a_textarea_does_not_scroll_the_page(cx: &mut TestAppContext) {
-    use gpui_kit::TouchPhase::{Ended, Moved, Started};
+    use guiraffe_gpui::TouchPhase::{Ended, Moved, Started};
 
     let value = (0..40).map(|n| format!("line {n}\n")).collect::<String>();
     let (handle, text, page) = scrolling_page(cx, value);
@@ -1692,12 +1692,12 @@ fn scrolling_past_the_end_of_a_textarea_does_not_scroll_the_page(cx: &mut TestAp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scrolling_over_a_textarea_whose_text_fits_scrolls_the_page(cx: &mut TestAppContext) {
     let (handle, text, page) = scrolling_page(cx, "one line".into());
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        scroll_over(window, &text, -40., gpui_kit::TouchPhase::Moved, cx);
+        scroll_over(window, &text, -40., guiraffe_gpui::TouchPhase::Moved, cx);
         assert!(page.offset().y < px(0.), "the page scrolls");
     })
     .unwrap();
@@ -1705,7 +1705,7 @@ fn scrolling_over_a_textarea_whose_text_fits_scrolls_the_page(cx: &mut TestAppCo
 
 struct SingleLinePage {
     input: Entity<InputState>,
-    page: gpui_kit::ScrollHandle,
+    page: guiraffe_gpui::ScrollHandle,
 }
 
 impl Render for SingleLinePage {
@@ -1721,10 +1721,10 @@ impl Render for SingleLinePage {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scrolling_vertically_over_a_single_line_input_scrolls_the_page(cx: &mut TestAppContext) {
-    cx.update(gpui_kit::init);
-    let page = gpui_kit::ScrollHandle::new();
+    cx.update(guiraffe_gpui::init);
+    let page = guiraffe_gpui::ScrollHandle::new();
     let (handle, view) = common::open_window(cx, Some(size(px(480.), px(480.))), {
         let page = page.clone();
         move |window, cx| {
@@ -1751,10 +1751,10 @@ fn scrolling_vertically_over_a_single_line_input_scrolls_the_page(cx: &mut TestA
         // A trackpad swipe that is mostly vertical still drifts sideways,
         // here toward the start the text already sits at.
         window.dispatch_event(
-            gpui_kit::ScrollEvent {
+            guiraffe_gpui::ScrollEvent {
                 position,
                 delta: ScrollDelta::Pixels(point(px(2.), px(-40.))),
-                touch_phase: gpui_kit::TouchPhase::Moved,
+                touch_phase: guiraffe_gpui::TouchPhase::Moved,
                 ..Default::default()
             }
             .to_platform_input(),

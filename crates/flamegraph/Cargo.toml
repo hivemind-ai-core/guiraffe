@@ -10,10 +10,10 @@ workspace = true
 
 [dependencies]
 image = { version = "0.25", default-features = false }
-gpui-kit.workspace = true
+guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 
 [dev-dependencies]
-gpui-kit = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { workspace = true, features = ["test-support"] }
 proptest = "1"
 

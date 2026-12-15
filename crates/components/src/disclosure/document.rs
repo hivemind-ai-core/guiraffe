@@ -1,7 +1,7 @@
 //! DataUi adapters for the disclosure document kinds: `accordion` maps to
 //! [`DisclosureStyle::ACCORDION`] and `expanding-list` to [`DisclosureStyle::EXPANDING_LIST`].
 
-use gpui_kit::{App, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window};
+use guiraffe_gpui::{App, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,

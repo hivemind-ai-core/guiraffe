@@ -17,7 +17,7 @@ use guiraffe_core::widget_spec;
 mod widget_specs;
 
 /// Register the flame and icicle plot for document authoring.
-pub fn init(cx: &mut gpui_kit::App) {
+pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_core::init(cx);
     }

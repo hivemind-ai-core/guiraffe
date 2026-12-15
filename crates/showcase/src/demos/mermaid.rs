@@ -1,7 +1,7 @@
 //! guiraffe-mermaid: native Mermaid diagrams with pan, zoom and fit.
 
-use gpui_kit::component::{Sizable, button::Button};
-use gpui_kit::{
+use guiraffe_gpui::component::{Sizable, button::Button};
+use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     div, px,
 };
@@ -44,7 +44,7 @@ struct MermaidDemo {
     sequence: Entity<MermaidViewState>,
     /// Scheme each diagram was last drawn for (`None` until it has been laid out).
     drawn: [Option<bool>; 2],
-    _observe: [gpui_kit::Subscription; 2],
+    _observe: [guiraffe_gpui::Subscription; 2],
 }
 
 fn mermaid(_: &mut Window, cx: &mut App) -> AnyView {

@@ -1,7 +1,7 @@
 //! SegmentedControl overflow modes, measured minimum width and bus registration (issue 20).
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, ElementId, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px, size, test::TestWindowExt,
 };
@@ -141,8 +141,8 @@ fn bounds(
     vcx: &mut VisualTestContext,
     i: usize,
 ) -> (
-    gpui_kit::Bounds<gpui_kit::Pixels>,
-    Option<gpui_kit::Bounds<gpui_kit::Pixels>>,
+    guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
+    Option<guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>>,
 ) {
     vcx.update(|w, _| {
         (
@@ -167,7 +167,7 @@ fn focus(m: &mut Mounted<'_>) {
         .update(|window, cx| control.read(cx).focus_handle(cx).focus(window, cx));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn min_width_equals_the_laid_out_width(cx: &mut TestAppContext) {
     let m = mount(cx, SegmentedOverflow::Clip, 880.);
     let control = m.control.clone();
@@ -197,7 +197,7 @@ fn min_width_equals_the_laid_out_width(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn clip_paints_nothing_outside_the_bounds(cx: &mut TestAppContext) {
     let m = mount(cx, SegmentedOverflow::Clip, 240.);
     let (outer, _) = bounds(m.vcx, 0);
@@ -208,14 +208,14 @@ fn clip_paints_nothing_outside_the_bounds(cx: &mut TestAppContext) {
     // Its root clips (overflow hidden): the last segment is laid out past the edge but its
     // hitbox is masked, so a click past the bounds selects nothing.
     m.vcx.simulate_click(
-        gpui_kit::point(outer.right() + px(20.), outer.center().y),
+        guiraffe_gpui::point(outer.right() + px(20.), outer.center().y),
         Default::default(),
     );
     m.vcx.run_until_parked();
     assert!(m.selected.borrow().is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn menu_keyboard_keeps_the_selection_visible_and_the_menu_selects(cx: &mut TestAppContext) {
     let mut m = mount(cx, SegmentedOverflow::Menu, 260.);
     assert!(
@@ -277,7 +277,7 @@ fn menu_keyboard_keeps_the_selection_visible_and_the_menu_selects(cx: &mut TestA
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn scroll_keyboard_keeps_the_selection_visible(cx: &mut TestAppContext) {
     let mut m = mount(cx, SegmentedOverflow::Scroll, 260.);
     focus(&mut m);
@@ -314,7 +314,7 @@ fn scroll_keyboard_keeps_the_selection_visible(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn wrap_puts_every_segment_inside_on_more_rows(cx: &mut TestAppContext) {
     let m = mount(cx, SegmentedOverflow::Wrap, 260.);
     let (outer, _) = bounds(m.vcx, 0);
@@ -343,7 +343,7 @@ fn wrap_puts_every_segment_inside_on_more_rows(cx: &mut TestAppContext) {
     assert!((f32::from(indicator.left() - seg.left())).abs() < 1.);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn bus_select_equals_pointer_selection_and_host_writes_dont_echo(cx: &mut TestAppContext) {
     let pointer = {
         let m = mount(cx, SegmentedOverflow::Clip, 880.);
@@ -435,7 +435,7 @@ fn bus_select_equals_pointer_selection_and_host_writes_dont_echo(cx: &mut TestAp
     assert_eq!(snap.label.as_deref(), Some("Leads"));
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_resize_that_keeps_the_split_rerenders_nothing(cx: &mut TestAppContext) {
     let m = mount(cx, SegmentedOverflow::Menu, 260.);
     let notified = Rc::new(std::cell::Cell::new(0));

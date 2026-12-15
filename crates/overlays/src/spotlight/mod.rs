@@ -10,8 +10,8 @@
 //! Rows of [`SpotlightAction::draggable`] actions can be dragged out as a [`SpotlightDrag`].
 //!
 //! ```no_run
-//! use gpui_kit::{AppContext, Window, App};
-//! use gpui_kit::assets::IconName;
+//! use guiraffe_gpui::{AppContext, Window, App};
+//! use guiraffe_gpui::assets::IconName;
 //! use guiraffe_overlays::spotlight::{SpotlightAction, SpotlightState};
 //!
 //! fn open_palette(window: &mut Window, cx: &mut App) {
@@ -50,13 +50,13 @@ use crate::{
     OverlayError, OverlayHost, search,
     stack::{OverlayId, OverlayKind, Policy},
 };
-use gpui_kit::assets::IconName;
-use gpui_kit::base::TestSupportExt;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{Sizable, StyledExt};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{
+use guiraffe_gpui::assets::IconName;
+use guiraffe_gpui::base::TestSupportExt;
+use guiraffe_gpui::component::input::{Input, InputEvent, InputState};
+use guiraffe_gpui::component::tooltip::Tooltip;
+use guiraffe_gpui::component::{Sizable, StyledExt};
+use guiraffe_gpui::prelude::FluentBuilder;
+use guiraffe_gpui::{
     AnyElement, App, AppContext, BoxShadow, ClickEvent, Context, Entity, EventEmitter, FontWeight,
     HighlightStyle, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Render,
     RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
@@ -66,7 +66,7 @@ use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, State
 use guiraffe_motion::TransitionKind;
 use std::rc::Rc;
 
-gpui_kit::actions!(
+guiraffe_gpui::actions!(
     guiraffe_spotlight,
     [
         NextCommand,
@@ -86,15 +86,15 @@ pub(crate) fn init(cx: &mut App) {
     for context in ["GrSpotlight", "GrSpotlight > Input"] {
         let context = Some(context);
         cx.bind_keys([
-            gpui_kit::KeyBinding::new("down", NextCommand, context),
-            gpui_kit::KeyBinding::new("ctrl-n", NextCommand, context),
-            gpui_kit::KeyBinding::new("up", PreviousCommand, context),
-            gpui_kit::KeyBinding::new("ctrl-p", PreviousCommand, context),
-            gpui_kit::KeyBinding::new("pagedown", PageDown, context),
-            gpui_kit::KeyBinding::new("pageup", PageUp, context),
-            gpui_kit::KeyBinding::new("tab", NextGroup, context),
-            gpui_kit::KeyBinding::new("shift-tab", PreviousGroup, context),
-            gpui_kit::KeyBinding::new("enter", SubmitCommand, context),
+            guiraffe_gpui::KeyBinding::new("down", NextCommand, context),
+            guiraffe_gpui::KeyBinding::new("ctrl-n", NextCommand, context),
+            guiraffe_gpui::KeyBinding::new("up", PreviousCommand, context),
+            guiraffe_gpui::KeyBinding::new("ctrl-p", PreviousCommand, context),
+            guiraffe_gpui::KeyBinding::new("pagedown", PageDown, context),
+            guiraffe_gpui::KeyBinding::new("pageup", PageUp, context),
+            guiraffe_gpui::KeyBinding::new("tab", NextGroup, context),
+            guiraffe_gpui::KeyBinding::new("shift-tab", PreviousGroup, context),
+            guiraffe_gpui::KeyBinding::new("enter", SubmitCommand, context),
         ]);
     }
 }
@@ -133,9 +133,9 @@ pub struct SpotlightState {
     on_activate: Option<ActivateFn>,
     overlay: Option<OverlayId>,
     /// Window position of an open anchored popover.
-    anchor: Option<gpui_kit::Point<Pixels>>,
+    anchor: Option<guiraffe_gpui::Point<Pixels>>,
     /// Focus to restore when the anchored popover closes.
-    restore: Option<gpui_kit::FocusHandle>,
+    restore: Option<guiraffe_gpui::FocusHandle>,
     loading: bool,
     width: Option<Pixels>,
     max_list_height: Option<Pixels>,
@@ -459,7 +459,7 @@ impl SpotlightState {
         self.overlay.is_some() || self.anchor.is_some()
     }
     /// The position of an open anchored popover.
-    pub fn anchor(&self) -> Option<gpui_kit::Point<Pixels>> {
+    pub fn anchor(&self) -> Option<guiraffe_gpui::Point<Pixels>> {
         self.anchor
     }
 
@@ -469,7 +469,7 @@ impl SpotlightState {
     /// of the window stays interactive, so rows can be dragged out onto it.
     pub fn open_at(
         &mut self,
-        position: gpui_kit::Point<Pixels>,
+        position: guiraffe_gpui::Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -479,7 +479,7 @@ impl SpotlightState {
         let reopened = self.anchor.is_some();
         self.anchor = Some(position);
         if !reopened {
-            let input_focus = gpui_kit::Focusable::focus_handle(self.input.read(cx), cx);
+            let input_focus = guiraffe_gpui::Focusable::focus_handle(self.input.read(cx), cx);
             self.restore = window.focused(cx).filter(|f| *f != input_focus);
             self.input.update(cx, |input, cx| {
                 input.set_value("", window, cx);
@@ -553,7 +553,7 @@ impl SpotlightState {
                     .p_0()
                     .gap_0()
                     .border_0()
-                    .bg(gpui_kit::transparent_black())
+                    .bg(guiraffe_gpui::transparent_black())
                     .rounded(px(Size::Md.radius()))
                     .on_close(move |_, _, cx| {
                         let _ = weak.update(cx, |this, cx| {
@@ -771,7 +771,7 @@ fn shadows(theme: &GuiraffeTheme) -> Vec<BoxShadow> {
 }
 
 /// A keycap chip (`Ctrl`, `K`, `↵`).
-fn key_chip(label: SharedString, p: &Palette) -> gpui_kit::Div {
+fn key_chip(label: SharedString, p: &Palette) -> guiraffe_gpui::Div {
     div()
         .flex()
         .items_center()
@@ -789,7 +789,7 @@ fn key_chip(label: SharedString, p: &Palette) -> gpui_kit::Div {
         .child(label)
 }
 
-fn shortcut_chips(shortcut: &Shortcut, p: &Palette) -> gpui_kit::Div {
+fn shortcut_chips(shortcut: &Shortcut, p: &Palette) -> guiraffe_gpui::Div {
     div()
         .flex()
         .flex_none()
@@ -804,7 +804,7 @@ fn shortcut_chips(shortcut: &Shortcut, p: &Palette) -> gpui_kit::Div {
         }))
 }
 
-fn icon(name: IconName, size: f32, color: Rgb) -> gpui_kit::Svg {
+fn icon(name: IconName, size: f32, color: Rgb) -> guiraffe_gpui::Svg {
     svg()
         .path(name.path())
         .flex_none()
@@ -894,7 +894,7 @@ impl SpotlightState {
                             div()
                                 .id(("spotlight-group", section as usize))
                                 .test_support()
-                                .role(gpui_kit::Role::Heading)
+                                .role(guiraffe_gpui::Role::Heading)
                                 .aria_label(label.clone())
                                 .child(label),
                         )
@@ -916,7 +916,7 @@ impl SpotlightState {
                         let style = HighlightStyle {
                             color: Some(p.highlight.to_hsla()),
                             font_weight: Some(FontWeight::BOLD),
-                            underline: Some(gpui_kit::UnderlineStyle {
+                            underline: Some(guiraffe_gpui::UnderlineStyle {
                                 thickness: px(1.),
                                 color: Some(p.highlight.to_hsla()),
                                 wavy: false,
@@ -934,7 +934,7 @@ impl SpotlightState {
                     .id(("spotlight-row", row))
                     .a11y_disabled(disabled)
                     .test_support()
-                    .role(gpui_kit::Role::ListBoxOption)
+                    .role(guiraffe_gpui::Role::ListBoxOption)
                     .aria_label(action.title.clone())
                     .aria_selected(selected)
                     .when_some(action.checked, |o, state| o.aria_toggled(state.toggled()))
@@ -1090,7 +1090,7 @@ impl SpotlightState {
         div()
             .id("spotlight-results")
             .test_support()
-            .role(gpui_kit::Role::ListBox)
+            .role(guiraffe_gpui::Role::ListBox)
             .aria_label(self.labels.name.clone())
             .h(px(height))
             .overflow_y_scroll()
@@ -1244,7 +1244,7 @@ impl Render for SpotlightState {
             )
             // The anchored popover is not in the overlay stack: it handles Escape itself,
             // before the input sees it.
-            .capture_key_down(cx.listener(|this, e: &gpui_kit::KeyDownEvent, window, cx| {
+            .capture_key_down(cx.listener(|this, e: &guiraffe_gpui::KeyDownEvent, window, cx| {
                 if this.anchor.is_some() && e.keystroke.key == "escape" {
                     this.close_anchored(window, cx);
                     cx.stop_propagation();
@@ -1312,7 +1312,7 @@ impl Render for DragGhost {
 }
 
 /// Hosts a row's Kit tooltip under a stable test id, so tests can see it appear.
-struct RowTooltip(gpui_kit::AnyView);
+struct RowTooltip(guiraffe_gpui::AnyView);
 
 impl Render for RowTooltip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -1405,8 +1405,8 @@ impl RenderOnce for Spotlight {
         match (self.presentation, anchor) {
             (SpotlightPresentation::Anchored, Some(anchor)) => {
                 let close = self.state.downgrade();
-                gpui_kit::deferred(
-                    gpui_kit::anchored()
+                guiraffe_gpui::deferred(
+                    guiraffe_gpui::anchored()
                         .position(anchor)
                         .snap_to_window_with_margin(px(Size::Xs.spacing()))
                         .child(

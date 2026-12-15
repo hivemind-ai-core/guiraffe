@@ -3,7 +3,7 @@
 //! sibling's list does not.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext as _, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Pixels, Render, Styled, TestAppContext, TestSupportExt, VisualTestContext,
     Window,
@@ -126,7 +126,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_kit::component::init(cx);
+        guiraffe_gpui::component::init(cx);
         guiraffe_components::init(cx);
     });
     let log = Log::default();
@@ -207,13 +207,13 @@ impl Mounted<'_> {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_select_opened_from_the_keyboard_is_inside_the_popover(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_editor();
     let select = m.select.clone();
     m.vcx.update(|window, cx| {
-        let handle = gpui_kit::Focusable::focus_handle(select.read(cx), cx);
+        let handle = guiraffe_gpui::Focusable::focus_handle(select.read(cx), cx);
         handle.focus(window, cx)
     });
     m.vcx.run_until_parked();
@@ -230,13 +230,13 @@ fn a_select_opened_from_the_keyboard_is_inside_the_popover(cx: &mut TestAppConte
     assert!(m.surfaces(1).is_empty(), "and closes the list");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_combobox_opened_from_the_keyboard_is_inside_the_popover(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_editor();
     let combo = m.combo.clone();
     m.vcx.update(|window, cx| {
-        let handle = gpui_kit::Focusable::focus_handle(combo.read(cx), cx);
+        let handle = guiraffe_gpui::Focusable::focus_handle(combo.read(cx), cx);
         handle.focus(window, cx)
     });
     m.vcx.run_until_parked();
@@ -252,7 +252,7 @@ fn a_combobox_opened_from_the_keyboard_is_inside_the_popover(cx: &mut TestAppCon
     assert!(m.editor_open(), "a pick in it keeps the popover");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_context_menu_opened_inside_the_popover_is_inside_it(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_editor();
@@ -265,7 +265,7 @@ fn a_context_menu_opened_inside_the_popover_is_inside_it(cx: &mut TestAppContext
     assert!(m.editor_open(), "the pick keeps the popover");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_dropdown_opened_while_focus_is_outside_is_still_inside(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_editor();
@@ -284,13 +284,13 @@ fn a_dropdown_opened_while_focus_is_outside_is_still_inside(cx: &mut TestAppCont
     assert!(m.editor_open(), "the pick keeps the popover");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_press_on_a_sibling_list_closes_the_popover(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_editor();
     let sibling = m.sibling.clone();
     m.vcx.update(|window, cx| {
-        let handle = gpui_kit::Focusable::focus_handle(sibling.read(cx), cx);
+        let handle = guiraffe_gpui::Focusable::focus_handle(sibling.read(cx), cx);
         handle.focus(window, cx)
     });
     m.vcx.run_until_parked();
@@ -313,7 +313,7 @@ fn a_press_on_a_sibling_list_closes_the_popover(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_nested_popover_opened_while_focus_is_outside_is_still_inside(cx: &mut TestAppContext) {
     let mut m = mount(cx);
     m.open_editor();

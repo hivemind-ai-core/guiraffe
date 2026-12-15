@@ -3,8 +3,8 @@
 //! Document values are applied when they change, so the live palette keeps its own query,
 //! selection and recently run actions between renders.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::{
+use guiraffe_gpui::assets::IconName;
+use guiraffe_gpui::{
     App, AppContext, Context, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
     RenderOnce, SharedString, Subscription, Window, div, px,
 };

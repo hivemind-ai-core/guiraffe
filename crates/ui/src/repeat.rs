@@ -3,7 +3,7 @@ use crate::{
     Value,
     position::{Position, Positions},
 };
-use gpui_kit::SharedString;
+use guiraffe_gpui::SharedString;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     ops::Range,

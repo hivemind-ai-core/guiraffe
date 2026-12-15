@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px,
 };
@@ -54,7 +54,7 @@ fn mount(cx: &mut TestAppContext) -> (Entity<Host>, &mut VisualTestContext) {
     })
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn tags_from_typing_enter_backspace_and_rejections(cx: &mut TestAppContext) {
     let (host, vcx) = mount(cx);
     let tags = vcx.update(|_, cx| host.read(cx).tags.clone());
@@ -97,7 +97,7 @@ fn tags_from_typing_enter_backspace_and_rejections(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn range_slider_keyboard_and_pointer(cx: &mut TestAppContext) {
     let (host, vcx) = mount(cx);
     let range = vcx.update(|_, cx| host.read(cx).range.clone());
@@ -112,16 +112,16 @@ fn range_slider_keyboard_and_pointer(cx: &mut TestAppContext) {
     let b = vcx
         .debug_bounds("range")
         .unwrap_or_else(|| panic!("range bounds"));
-    let at = |f: f32| gpui_kit::point(b.origin.x + b.size.width * f, b.center().y);
+    let at = |f: f32| guiraffe_gpui::point(b.origin.x + b.size.width * f, b.center().y);
     vcx.simulate_mouse_down(
         at(0.95),
-        gpui_kit::MouseButton::Left,
-        gpui_kit::Modifiers::default(),
+        guiraffe_gpui::MouseButton::Left,
+        guiraffe_gpui::Modifiers::default(),
     );
     vcx.simulate_mouse_up(
         at(0.95),
-        gpui_kit::MouseButton::Left,
-        gpui_kit::Modifiers::default(),
+        guiraffe_gpui::MouseButton::Left,
+        guiraffe_gpui::Modifiers::default(),
     );
     let (lo, hi) = vcx.update(|_, cx| range.read(cx).values());
     assert_eq!(lo, 22.0, "low thumb untouched");
@@ -131,7 +131,7 @@ fn range_slider_keyboard_and_pointer(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn chips_and_dropzone(cx: &mut TestAppContext) {
     let (host, vcx) = mount(cx);
     let chips = vcx.update(|_, cx| host.read(cx).chips.clone());

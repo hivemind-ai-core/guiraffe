@@ -4,9 +4,8 @@
 //! See `docs/design/layers.md`.
 
 use crate::Decorated;
-use crate::gpui;
-use gpui_kit::prelude::*;
-use gpui_kit::{
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
     AnyElement, App, Bounds, Context, Element, ElementId, Entity, EventEmitter, FocusHandle,
     GlobalElementId, InspectorElementId, LayoutId, Pixels, Render, StyleRefinement, Window, div,
 };
@@ -196,7 +195,7 @@ pub fn layer_view<V: Render>(view: &Entity<V>) -> crate::Region {
 /// `Layers` adds no clip: the layers share its bounds and draw as they like.
 ///
 /// ```
-/// use gpui_kit::{App, AppContext, Context, Entity, IntoElement, Render, Window, div};
+/// use guiraffe_gpui::{App, AppContext, Context, Entity, IntoElement, Render, Window, div};
 /// use guiraffe_layout::{LayerSlot, Layers, LayersState, layer_view};
 ///
 /// struct Curves;
@@ -268,7 +267,7 @@ impl RenderOnce for Layers {
         let state = self.state.read(cx);
         let routing = state.routing;
         let [underlay, content, overlay] = self.slots;
-        let layer = |slot: LayerSlot, layer: gpui_kit::Stateful<gpui_kit::Div>| {
+        let layer = |slot: LayerSlot, layer: guiraffe_gpui::Stateful<guiraffe_gpui::Div>| {
             if state.own_focus[slot.index()] {
                 layer.track_focus(&state.focus[slot.index()])
             } else {

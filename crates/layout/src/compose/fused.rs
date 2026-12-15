@@ -3,7 +3,7 @@
 //! generic. See `docs/design/compositing.md`.
 
 use crate::gpui;
-use gpui_kit::{
+use guiraffe_gpui::{
     App, Bounds, ContentMask, Context, Element, ElementId, GlobalElementId, InspectorElementId,
     IntoElement, LayoutId, Pixels, Refineable, Style, StyleRefinement, Styled, Task, Window,
 };
@@ -519,7 +519,7 @@ where
 pub(crate) fn nothing() -> Style {
     Style {
         position: gpui::Position::Absolute,
-        size: gpui_kit::size(gpui_kit::px(0.).into(), gpui_kit::px(0.).into()),
+        size: guiraffe_gpui::size(guiraffe_gpui::px(0.).into(), guiraffe_gpui::px(0.).into()),
         ..Style::default()
     }
 }
@@ -527,7 +527,7 @@ pub(crate) fn nothing() -> Style {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::{point, px, size};
+    use guiraffe_gpui::{point, px, size};
 
     fn place(x: f32) -> FusedPlace {
         let bounds = Bounds::new(point(px(x), px(0.)), size(px(4.), px(10.)));

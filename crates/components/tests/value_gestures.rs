@@ -3,8 +3,8 @@
 //! Control-click restores the reset value once, on knobs, sliders, faders and fields.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{
+use guiraffe_gpui::test::TestWindowExt as _;
+use guiraffe_gpui::{
     AnyView, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
 };
@@ -94,7 +94,7 @@ fn knob_drag(
     vcx.update(|_, cx| k.read(cx).value()) - before
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn knob_alt_drag_is_fine_like_shift(cx: &mut TestAppContext) {
     let (k, vcx) = knob(cx, false);
     let plain = knob_drag(vcx, &k, 40., NONE);
@@ -105,7 +105,7 @@ fn knob_alt_drag_is_fine_like_shift(cx: &mut TestAppContext) {
     assert!((shift - alt).abs() < 1e-9, "{shift} vs {alt}");
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn knob_modifier_changes_mid_drag_do_not_jump(cx: &mut TestAppContext) {
     let (k, vcx) = knob(cx, false);
     let at = point(px(20.), px(20.));
@@ -131,7 +131,7 @@ fn knob_modifier_changes_mid_drag_do_not_jump(cx: &mut TestAppContext) {
     assert!((vcx.update(|_, cx| k.read(cx).value()) - 71.0).abs() < 1e-6);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn knob_control_click_resets_once_without_dragging(cx: &mut TestAppContext) {
     let (k, vcx) = knob(cx, false);
     let seen = knob_events(vcx, &k);
@@ -150,7 +150,7 @@ fn knob_control_click_resets_once_without_dragging(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_disabled_knob_ignores_the_gestures(cx: &mut TestAppContext) {
     let (k, vcx) = knob(cx, true);
     let seen = knob_events(vcx, &k);
@@ -305,12 +305,12 @@ fn slider_fine_drag(cx: &mut TestAppContext, vertical: bool) {
     assert_eq!(committed(vcx, &s), 53.0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn horizontal_slider_alt_drag_is_fine(cx: &mut TestAppContext) {
     slider_fine_drag(cx, false);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vertical_fader_alt_drag_is_fine(cx: &mut TestAppContext) {
     slider_fine_drag(cx, true);
 }
@@ -340,17 +340,17 @@ fn slider_reset(cx: &mut TestAppContext, vertical: bool) {
     assert_eq!(committed(vcx, &s), if vertical { 30.0 } else { 90.0 });
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn horizontal_slider_control_click_resets(cx: &mut TestAppContext) {
     slider_reset(cx, false);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn vertical_fader_control_click_resets(cx: &mut TestAppContext) {
     slider_reset(cx, true);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_disabled_slider_ignores_the_gestures(cx: &mut TestAppContext) {
     let (s, vcx) = slider(cx, false, true);
     let seen = slider_events(vcx, &s);
@@ -364,7 +364,7 @@ fn a_disabled_slider_ignores_the_gestures(cx: &mut TestAppContext) {
     assert!(seen.borrow().is_empty());
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_mapped_fader_resets_to_its_mapping_default(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
@@ -388,14 +388,14 @@ fn a_mapped_fader_resets_to_its_mapping_default(cx: &mut TestAppContext) {
     assert_eq!(committed(vcx, &s), 0.0);
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn slider_double_click_on_the_thumb_resets_with_one_change(cx: &mut TestAppContext) {
     for vertical in [false, true] {
         let (s, vcx) = slider(cx, vertical, false);
         let seen = slider_events(vcx, &s);
         let (thumb, _) = on_track(vcx, &s, vertical, 50.0);
         for count in [1, 2] {
-            vcx.simulate_event(gpui_kit::MouseDownEvent {
+            vcx.simulate_event(guiraffe_gpui::MouseDownEvent {
                 position: thumb,
                 modifiers: NONE,
                 button: MouseButton::Left,
@@ -415,7 +415,7 @@ fn slider_double_click_on_the_thumb_resets_with_one_change(cx: &mut TestAppConte
 
 // --- Number field ----------------------------------------------------------------------
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn number_field_alt_drag_is_fine_and_control_click_resets(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
@@ -448,7 +448,7 @@ fn number_field_alt_drag_is_fine_and_control_click_resets(cx: &mut TestAppContex
 
 // --- Modulation in every look ------------------------------------------------------------
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn slider_mod_lanes_take_depth_drags(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
@@ -460,7 +460,7 @@ fn slider_mod_lanes_take_depth_drags(cx: &mut TestAppContext) {
             })
             .mapping(ValueMap::new(0.0, 100.0))
             .value(50.0)
-            .modulation_arcs(vec![ModArc::new(0.2, 0.8, gpui_kit::Hsla::default())])
+            .modulation_arcs(vec![ModArc::new(0.2, 0.8, guiraffe_gpui::Hsla::default())])
             .build(window, cx);
         built = Some(s.clone());
         Host(vec![s.into()])

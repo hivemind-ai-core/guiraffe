@@ -4,10 +4,6 @@
 //! [`Assets`] for the default component bundle, or [`AllAssets`] for the full
 //! catalog. Applications can provide their own source for additional icons.
 
-#[cfg(feature = "gpui-fast")]
-extern crate gpui_fast as gpui;
-#[cfg(all(feature = "gpui-fast", test))]
-extern crate gpui_fast_platform as gpui_platform;
 
 mod icon;
 pub use icon::{IconName, IconNamed};
@@ -19,7 +15,7 @@ pub use icon::{IconName, IconNamed};
 /// ## Usage
 ///
 /// ```rust,no_run
-/// use gpui_kit_assets::Assets;
+/// use guiraffe_gpui_assets::Assets;
 ///
 /// let app = gpui_platform::application().with_assets(Assets);
 /// ```
@@ -58,9 +54,9 @@ pub mod __private {
 /// Embed only the selected icons in a native or WebAssembly application.
 ///
 /// ```ignore
-/// use gpui_kit::assets::{icon_assets, IconName};
+/// use guiraffe_gpui::assets::{icon_assets, IconName};
 /// icon_assets!(AppAssets, [Search, Check]);
-/// // gpui_kit::application().with_assets(AppAssets)
+/// // guiraffe_gpui::application().with_assets(AppAssets)
 /// ```
 ///
 /// Unlisted paths return `Ok(None)`. The selected SVG bytes are borrowed from

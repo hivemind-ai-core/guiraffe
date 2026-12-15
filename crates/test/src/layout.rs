@@ -5,7 +5,7 @@
 //! so a resized control or a moved neighbour both show up), capture once, change state,
 //! then compare.
 
-use gpui_kit::{Bounds, Pixels, VisualTestContext};
+use guiraffe_gpui::{Bounds, Pixels, VisualTestContext};
 
 /// Laid-out bounds of each debug selector in the last frame.
 pub fn capture(vcx: &mut VisualTestContext, selectors: &[&'static str]) -> Vec<Bounds<Pixels>> {

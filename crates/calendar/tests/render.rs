@@ -1,7 +1,7 @@
 use std::{rc::Rc, sync::Arc};
 
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc};
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
     prelude::FluentBuilder, px, size,
 };
@@ -186,7 +186,7 @@ fn every_view_in_both_schemes() -> anyhow::Result<()> {
     Ok(())
 }
 
-type Setup = fn(&mut CalendarState, &mut gpui_kit::Context<CalendarState>);
+type Setup = fn(&mut CalendarState, &mut guiraffe_gpui::Context<CalendarState>);
 
 /// Knob and state coverage beyond the defaults: overflow
 /// open, ISO weeks, Monday start and 24-hour time; dense overlap with a drag

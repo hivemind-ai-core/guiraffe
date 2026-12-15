@@ -43,7 +43,7 @@
 
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle,
     Focusable, IntoElement, KeyBinding, ParentElement, Pixels, Render, Role, ScrollHandle,
     SharedString, Stateful, Styled, TestSupportExt, TextRun, WeakEntity, Window, actions,
@@ -404,7 +404,7 @@ pub struct SegmentedControl {
     id: Option<ControlId>,
     /// Built with [`SegmentedControl::register_later`]: registers where it renders.
     deferred: bool,
-    mounted: Option<gpui_kit::WindowId>,
+    mounted: Option<guiraffe_gpui::WindowId>,
     /// The source of a direct (unregistered) input while it applies.
     direct: Option<Source>,
 }
@@ -973,9 +973,9 @@ impl SegmentedControl {
     /// Role, focus, key context and the keyboard, shared by every engine's root.
     fn decorate(
         &self,
-        root: Stateful<gpui_kit::Div>,
+        root: Stateful<guiraffe_gpui::Div>,
         cx: &mut Context<Self>,
-    ) -> impl gpui_kit::StatefulInteractiveElement + ParentElement + Styled + IntoElement + use<>
+    ) -> impl guiraffe_gpui::StatefulInteractiveElement + ParentElement + Styled + IntoElement + use<>
     {
         let tab = !self.disabled && self.focus_policy(cx).tab;
         root.a11y_disabled(self.disabled)
@@ -1032,7 +1032,7 @@ impl SegmentedControl {
                         activate(&view, id, Source::Pointer, window, cx)
                     });
                 if let Some(path) = icon {
-                    item = item.icon(gpui_kit::component::Icon::empty().path(path));
+                    item = item.icon(guiraffe_gpui::component::Icon::empty().path(path));
                 }
                 menu = menu.item(item);
             }
@@ -1242,7 +1242,7 @@ impl Render for SegmentedControl {
 }
 
 /// Hosts the Kit tooltip under a stable debug selector, so tests can see it appear.
-struct SegmentTooltip(gpui_kit::AnyView);
+struct SegmentTooltip(guiraffe_gpui::AnyView);
 
 impl Render for SegmentTooltip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -1253,9 +1253,9 @@ impl Render for SegmentTooltip {
 }
 
 /// A tooltip builder for `tip`, under the `segment-tooltip` debug selector.
-fn tooltip(tip: SharedString) -> impl Fn(&mut Window, &mut App) -> gpui_kit::AnyView + 'static {
+fn tooltip(tip: SharedString) -> impl Fn(&mut Window, &mut App) -> guiraffe_gpui::AnyView + 'static {
     move |window, cx| {
-        let inner = gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx);
+        let inner = guiraffe_gpui::component::tooltip::Tooltip::new(tip.clone()).build(window, cx);
         cx.new(|_| SegmentTooltip(inner)).into()
     }
 }

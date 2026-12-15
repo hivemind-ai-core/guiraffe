@@ -1,7 +1,7 @@
 //! Regression guard: icons must render in headless snapshots. (They once appeared blank because
 //! the snapshot helper passed an empty asset source — a GUIraffe bug, not a renderer limit.)
 
-use gpui_kit::{
+use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, rgb, size,
     svg,
 };

@@ -26,7 +26,7 @@ use crate::metal_renderer::{InstanceBufferPool, MetalRenderer};
 
 const TILE: u32 = 512;
 
-#[path = "../../../../gpui/src/fast/rounded_clip_fixtures.rs"]
+#[path = "../../../../gpui-core/src/fast/rounded_clip_fixtures.rs"]
 mod rounded_clip_tests;
 
 #[gpui::test]

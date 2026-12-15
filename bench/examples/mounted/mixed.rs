@@ -1,6 +1,6 @@
 use super::*;
 use crate::{flow_graph, memory_kib, streaming_spec};
-use gpui_kit::AnyView;
+use guiraffe_gpui::AnyView;
 use guiraffe_charts::{ChartOptions, ChartSource, ChartView, Stream};
 use guiraffe_chat::{ChatState, Message, MessageId, Role};
 use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer, Position, SourceRange};
@@ -194,7 +194,7 @@ pub fn run(short: bool) -> Result<()> {
     let branches = scaled(10_000);
     let groups = scaled(1_000);
     let rows = scaled(1_000_000);
-    let markdown_seed: gpui_kit::SharedString = document(scaled(5_000)).into();
+    let markdown_seed: guiraffe_gpui::SharedString = document(scaled(5_000)).into();
     let chat_seed = scaled(1_000);
     let mut stream = Stream::default();
     stream.append((0..RATE).collect());

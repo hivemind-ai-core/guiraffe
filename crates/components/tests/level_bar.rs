@@ -1,7 +1,7 @@
 //! LevelBar (#253): a general progress or level bar fed by a `LiveCell` written from another
 //! thread repaints alone (its host never renders), and painting it attaches the live publisher
 //! to its window without the app asking.
-use gpui_kit::{Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window, div};
+use guiraffe_gpui::{Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window, div};
 use guiraffe_components::{LevelBar, LevelBarOptions, LevelReading, LevelZone};
 use guiraffe_core::{
     ColorName,
@@ -23,7 +23,7 @@ impl Render for Host {
     }
 }
 
-#[gpui_kit::test]
+#[guiraffe_gpui::test]
 fn a_bar_written_from_another_thread_repaints_alone(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let options = LevelBarOptions::default()
