@@ -1639,7 +1639,9 @@ mod tests {
             let mut m = model();
             let key = ClipRef::new(10, id);
             m.replace_selection([key]);
-            let original = *m.clip(key).unwrap();
+            let Some(&original) = m.clip(key) else {
+                panic!("clip {id} is missing");
+            };
             let expected = Clip { start, ..original };
             assert_eq!(
                 m.apply(xfer(&[key], 0, dt, false)),
@@ -1665,7 +1667,7 @@ mod tests {
             m.apply(xfer(&[key], 0, 3., false)),
             Some(TracksChange::ClipChanged { .. })
         ));
-        assert_eq!(m.clip(key).unwrap().start, 3.);
+        assert_eq!(m.clip(key).map(|c| c.start), Some(3.));
     }
 
     #[test]
