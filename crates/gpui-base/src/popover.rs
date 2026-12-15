@@ -428,35 +428,35 @@ impl RenderOnce for Popover {
             self.id,
             crate::overlay_stack::TriggerNode::new(trigger_node, trigger(open, window, cx)),
         )
-            .when_some(anchor_point, |this, p| {
-                this.absolute().left(p.x).top(p.y).size_0()
-            })
-            .refine_style(&self.style)
-            .anchor(self.anchor)
-            .offset(self.offset)
-            .when_some(self.on_position, |this, callback| {
-                this.on_position(callback)
-            })
-            .key_context(CONTEXT)
-            .on_action({
-                let state = state.clone();
-                move |_: &Confirm, window, cx| {
-                    state.update(cx, |state, cx| state.toggle_open(window, cx));
-                    cx.notify(parent_view_id);
-                }
-            })
-            .on_mouse_down(self.mouse_button, {
-                let state = state.clone();
-                move |_, window, cx| {
-                    cx.stop_propagation();
-                    state.update(cx, |state, cx| {
-                        if state.is_open() == open {
-                            state.toggle_open(window, cx);
-                        }
-                    });
-                    cx.notify(parent_view_id);
-                }
-            });
+        .when_some(anchor_point, |this, p| {
+            this.absolute().left(p.x).top(p.y).size_0()
+        })
+        .refine_style(&self.style)
+        .anchor(self.anchor)
+        .offset(self.offset)
+        .when_some(self.on_position, |this, callback| {
+            this.on_position(callback)
+        })
+        .key_context(CONTEXT)
+        .on_action({
+            let state = state.clone();
+            move |_: &Confirm, window, cx| {
+                state.update(cx, |state, cx| state.toggle_open(window, cx));
+                cx.notify(parent_view_id);
+            }
+        })
+        .on_mouse_down(self.mouse_button, {
+            let state = state.clone();
+            move |_, window, cx| {
+                cx.stop_propagation();
+                state.update(cx, |state, cx| {
+                    if state.is_open() == open {
+                        state.toggle_open(window, cx);
+                    }
+                });
+                cx.notify(parent_view_id);
+            }
+        });
         if !open {
             return popup.into_any_element();
         }

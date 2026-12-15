@@ -1,8 +1,8 @@
 use crate::paint::ShapeCache;
 use crate::*;
 use crate::{Decorations, Position};
-use guiraffe_gpui::*;
 use guiraffe_core::{GuiraffeTheme, Scheme, Size, StyleContext};
+use guiraffe_gpui::*;
 use guiraffe_markdown::{MarkdownState, MarkdownView};
 use std::{
     cell::{Cell, RefCell},

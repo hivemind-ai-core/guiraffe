@@ -29,11 +29,12 @@ struct CompatibleSelectionView {
 impl CompatibleSelectionView {
     fn new(cx: &mut Context<Self>) -> Self {
         let source = format!("# `{COMPATIBLE_SELECTION_CODE}`");
-        let style =
-            guiraffe_gpui::base::TextViewStyle::default().with_inline_code(guiraffe_gpui::HighlightStyle {
+        let style = guiraffe_gpui::base::TextViewStyle::default().with_inline_code(
+            guiraffe_gpui::HighlightStyle {
                 background_color: Some(guiraffe_gpui::rgb(COMPATIBLE_SELECTION_COLOR).into()),
                 ..Default::default()
-            });
+            },
+        );
         Self {
             text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             width: px(640.),
@@ -115,7 +116,9 @@ fn copy_selection(cx: &mut VisualTestContext) -> String {
     // TestAppContext's platform owns this clipboard. Poison it for every
     // dispatch so an unhandled Copy cannot pass using a previous payload.
     cx.update(|window, cx| {
-        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(COPY_SENTINEL.into()));
+        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(
+            COPY_SENTINEL.into(),
+        ));
         window.dispatch_action(Box::new(component::input::Copy), cx);
     });
     cx.run_until_parked();
@@ -539,7 +542,11 @@ fn window_selected_text(cx: &mut VisualTestContext) -> String {
     cx.update(|window, cx| TextSelection::selected_text(window, cx))
 }
 
-fn drag(cx: &mut VisualTestContext, from: guiraffe_gpui::Point<Pixels>, to: guiraffe_gpui::Point<Pixels>) {
+fn drag(
+    cx: &mut VisualTestContext,
+    from: guiraffe_gpui::Point<Pixels>,
+    to: guiraffe_gpui::Point<Pixels>,
+) {
     cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.simulate_mouse_move(to, Some(MouseButton::Left), Modifiers::default());

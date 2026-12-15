@@ -1,16 +1,16 @@
 //! Built-in document widgets, mapped onto GUIraffe components and GPUI Controls.
 //! Spacing comes from the inherited style context, not from the document.
 
-use guiraffe_gpui::{
-    AnyElement, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, component::button::Button, div, px,
-};
 use guiraffe_components::{
     AvatarGroup, Blockquote, Card, CardSection, ColorSwatch, Highlight, Indicator,
     IndicatorPosition, KbdGroup, KbdSeparator, Mark, Paper, Person, Pill, RingProgress,
     ScopedButton, SwatchSelected, Text, Title,
 };
 use guiraffe_core::{ColorName, Rgb, Size, StyleContext, Variant};
+use guiraffe_gpui::{
+    AnyElement, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, component::button::Button, div, px,
+};
 use guiraffe_layout::{Align, Group, Justify, Stack};
 
 use crate::widget::{NodeView, Registry, widget};
@@ -618,7 +618,8 @@ pub fn register(r: &mut Registry) {
                     step = step.description(description.to_owned());
                 }
                 if let Some(icon) = entry.field(&icon).as_str() {
-                    step = step.bullet(guiraffe_gpui::component::Icon::default().path(icon.to_owned()));
+                    step = step
+                        .bullet(guiraffe_gpui::component::Icon::default().path(icon.to_owned()));
                 }
                 Some(step)
             });

@@ -9,6 +9,11 @@
 
 use std::collections::HashMap;
 
+use guiraffe_components::{ActionIcon, Text, Title};
+use guiraffe_core::{
+    ColorName, GuiraffeTheme, Scheme, Size, StateKind, Variant, focus_ring, focus_scope,
+    release_focus_within, ring_visible, set_scheme,
+};
 use guiraffe_gpui::{
     AnyView, App, Context, Entity, FocusHandle, IntoElement, KeyBinding, MouseButton,
     ParentElement, Render, Role, SharedString, TestSupportExt, Window, actions,
@@ -16,11 +21,6 @@ use guiraffe_gpui::{
     div,
     prelude::*,
     px,
-};
-use guiraffe_components::{ActionIcon, Text, Title};
-use guiraffe_core::{
-    ColorName, GuiraffeTheme, Scheme, Size, StateKind, Variant, focus_ring, focus_scope,
-    release_focus_within, ring_visible, set_scheme,
 };
 
 use crate::catalog::{Entry, entries, matches};

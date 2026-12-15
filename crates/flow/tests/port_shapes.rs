@@ -1,7 +1,6 @@
 //! Port shapes (#285): a port's marker can be a circle, square, diamond or triangle, filled
 //! or hollow; its hit area (the painted box and the connection pick) follows the shape.
 
-use guiraffe_gpui::{Entity, TestAppContext, VisualTestContext, point, px, size, test::TestWindowExt};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowOptions, FlowState,
@@ -9,6 +8,9 @@ use guiraffe_flow::{
         Edge, Editor, Graph, Handle, HandleKind, MarkerShape, Node, NodeEmphasis, Point, PortRing,
         Side,
     },
+};
+use guiraffe_gpui::{
+    Entity, TestAppContext, VisualTestContext, point, px, size, test::TestWindowExt,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 

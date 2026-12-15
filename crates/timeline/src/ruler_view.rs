@@ -6,10 +6,6 @@ use crate::{
     ruler_layers::{LocatorLayer, RulerLane, RulerStyle, Section, sections_into, shift_within},
     ruler_model::{Commit, LocatorId, RulerAction, RulerChange, RulerModel, SetRuler},
 };
-use guiraffe_gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton, Render,
-    TestSupportExt, Window, canvas, div, prelude::*, px,
-};
 use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
 use guiraffe_core::live::LiveCell;
 use guiraffe_core::{
@@ -22,6 +18,10 @@ use guiraffe_core::{
 };
 use guiraffe_geometry::Modifiers;
 use guiraffe_geometry::snap::{FixedMeter, MeterMap, Snap, SnapTargets};
+use guiraffe_gpui::{
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton, Render,
+    TestSupportExt, Window, canvas, div, prelude::*, px,
+};
 use guiraffe_layout::{PaintView, Painter, paint_view};
 use guiraffe_state::{Selected, Store};
 use std::{collections::BTreeMap, ops::Range};
@@ -292,7 +292,12 @@ struct PlayheadPainter {
     color: guiraffe_gpui::Hsla,
 }
 impl Painter for PlayheadPainter {
-    fn paint(&mut self, b: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>, window: &mut Window, _: &mut App) {
+    fn paint(
+        &mut self,
+        b: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
+        window: &mut Window,
+        _: &mut App,
+    ) {
         let x = self.axis.x(self.cell.get());
         if !(0.0..=self.axis.width).contains(&x) {
             return;
@@ -972,9 +977,11 @@ impl Render for TimeRuler {
             .text_size(px(11.))
             .when(layers.ticks || layers.numbers, |el| {
                 el.child(
-                    self.ticks
-                        .clone()
-                        .cached(guiraffe_gpui::StyleRefinement::default().absolute().size_full()),
+                    self.ticks.clone().cached(
+                        guiraffe_gpui::StyleRefinement::default()
+                            .absolute()
+                            .size_full(),
+                    ),
                 )
             })
             .child(

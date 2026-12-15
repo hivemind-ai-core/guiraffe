@@ -3,12 +3,12 @@
 
 use std::rc::Rc;
 
+use guiraffe_components::{SegmentedControl, SegmentedEvent};
+use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render,
     Styled, Window, div, px,
 };
-use guiraffe_components::{SegmentedControl, SegmentedEvent};
-use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 
 use guiraffe_geometry::axis::TimeFormat;
 use guiraffe_timeline::{

@@ -8,8 +8,8 @@ use std::{
     rc::Rc,
 };
 
-use guiraffe_gpui::{Hsla, Pixels, Point, SharedString};
 use guiraffe_geometry::{ViewTransform, WorldPoint, WorldRect};
+use guiraffe_gpui::{Hsla, Pixels, Point, SharedString};
 
 use super::CachedPath;
 use crate::canvas::ItemKey;

@@ -1,10 +1,10 @@
 //! Service tests on the mock backend: no D-Bus, no tray host.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
+use guiraffe_commands::{Command, CommandId, Commands, Payload};
 use guiraffe_gpui::{
     AppContext, Context, IntoElement, Render, TestAppContext, Window, WindowOptions, div,
 };
-use guiraffe_commands::{Command, CommandId, Commands, Payload};
 use guiraffe_windows::{OpenMode, QuitPolicy, WindowKey, WindowManager};
 
 use crate::{

@@ -4,14 +4,14 @@
 //! 0.5 per pixel of a plain drag (0.05 fine), so each case reads the same on every look.
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::controls::*;
+use guiraffe_components::mapping::ValueMap;
 use guiraffe_gpui::test::TestWindowExt as _;
 use guiraffe_gpui::{
     AnyView, Context, Entity, Focusable, IntoElement, Modifiers, MouseButton, MouseDownEvent,
     ParentElement, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled, TestAppContext,
     VisualTestContext, Window, div, point, px,
 };
-use guiraffe_components::controls::*;
-use guiraffe_components::mapping::ValueMap;
 
 struct Host(AnyView);
 impl Render for Host {

@@ -12,13 +12,13 @@ use std::sync::{
 };
 
 use futures_channel::oneshot;
+use guiraffe_core::{GuiraffeTheme, Scheme};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext as _, Context, CursorStyle, Div, ElementId, Entity,
     ImageSource, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, ParentElement as _, Render, RenderOnce, ScrollDelta, ScrollEvent, SharedString,
     StyleRefinement, Styled as _, TestSupportExt as _, WeakEntity, Window, canvas, div, img, px,
 };
-use guiraffe_core::{GuiraffeTheme, Scheme};
 
 use crate::{
     engine::{Engine, Image, RenderError, Request, StagedImage, StagedPreview},

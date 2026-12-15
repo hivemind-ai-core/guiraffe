@@ -27,11 +27,6 @@ use crate::{
     plot::{Ink, Layer, PlotContext, PlotSurface, Primitive},
     signal::line_runs,
 };
-use guiraffe_gpui::{
-    App, AppContext, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
-    IntoElement, MouseButton, ParentElement, Render, SharedString, Styled, WeakEntity, Window, div,
-    point, prelude::FluentBuilder, px, size,
-};
 use guiraffe_components::mapping::{Unit, ValueMap, ValueMapping as _};
 use guiraffe_core::live::{LivePublisher, LiveRing};
 use guiraffe_core::{
@@ -41,6 +36,11 @@ use guiraffe_core::{
         Source, names,
     },
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, AppContext, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
+    IntoElement, MouseButton, ParentElement, Render, SharedString, Styled, WeakEntity, Window, div,
+    point, prelude::FluentBuilder, px, size,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -955,7 +955,9 @@ impl Render for SpectrumTrace {
         };
         let state = self.state.clone();
         FillPaint::new(
-            move |bounds: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>, window: &mut Window, _: &mut App| {
+            move |bounds: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
+                  window: &mut Window,
+                  _: &mut App| {
                 let Ok(mut state) = state.try_borrow_mut() else {
                     return;
                 };
@@ -1013,8 +1015,10 @@ impl Spectrum {
             let trace_id = trace.entity_id();
             bins.watch(trace_id, cx);
             let ring = bins.clone();
-            guiraffe_gpui::App::observe_release(cx, &trace, move |_, cx| ring.unwatch(trace_id, cx))
-                .detach();
+            guiraffe_gpui::App::observe_release(cx, &trace, move |_, cx| {
+                ring.unwatch(trace_id, cx)
+            })
+            .detach();
             Self {
                 bins: bins.clone(),
                 shared,

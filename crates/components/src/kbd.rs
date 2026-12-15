@@ -5,11 +5,11 @@
 //! "then" join for sequences. Both share the same theme metrics, so a group next to a single
 //! `Kbd` lines up.
 
+use guiraffe_core::{ColorName, Size, Variant};
 use guiraffe_gpui::{
     App, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window,
     div, prelude::*, px,
 };
-use guiraffe_core::{ColorName, Size, Variant};
 
 use crate::style::{hsla, metrics, radius, theme, variant};
 

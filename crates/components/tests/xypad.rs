@@ -4,16 +4,16 @@
 use guiraffe_core::live::LivePublisher;
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    App, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render,
-    TestAppContext, VisualTestContext, Window, div, point, px,
-};
 use guiraffe_components::controls::*;
 use guiraffe_components::mapping::{Unit, ValueMap};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, ControlId, Group, Interceptor, Outcome, Source, names,
 };
 use guiraffe_core::widget_value::Value;
+use guiraffe_gpui::{
+    App, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render,
+    TestAppContext, VisualTestContext, Window, div, point, px,
+};
 
 struct Host(Entity<XyPadControl>);
 impl Render for Host {
@@ -165,7 +165,12 @@ fn grid_snaps_drags_and_nudges(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     // (0.3, 0.7) travel snaps to (0.25, 0.75).
     assert!(close(value(vcx, &pad), (0.25, 0.5)));
-    vcx.update(|window, cx| window.focus(&guiraffe_gpui::Focusable::focus_handle(pad.read(cx), cx), cx));
+    vcx.update(|window, cx| {
+        window.focus(
+            &guiraffe_gpui::Focusable::focus_handle(pad.read(cx), cx),
+            cx,
+        )
+    });
     vcx.simulate_keystrokes("right up");
     assert!(close(value(vcx, &pad), (0.5, 1.0)));
     vcx.simulate_keystrokes("shift-left");
@@ -178,7 +183,12 @@ fn grid_snaps_drags_and_nudges(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn keyboard_and_bus_agree_and_double_click_resets(cx: &mut TestAppContext) {
     let (pad, seen, _, vcx) = mount_with(cx, None);
-    vcx.update(|window, cx| window.focus(&guiraffe_gpui::Focusable::focus_handle(pad.read(cx), cx), cx));
+    vcx.update(|window, cx| {
+        window.focus(
+            &guiraffe_gpui::Focusable::focus_handle(pad.read(cx), cx),
+            cx,
+        )
+    });
     vcx.simulate_keystrokes("right down");
     let by_key = value(vcx, &pad);
     assert!(by_key.0 > 0.5 && by_key.1 < 0.0, "{by_key:?}");

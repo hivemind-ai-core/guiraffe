@@ -5,7 +5,6 @@
 //! does for a pointer drag. `move_nodes` moves several nodes as one edit (one undo step).
 use std::{collections::BTreeMap, sync::Arc};
 
-use guiraffe_gpui::{App, Context, Entity, SharedString, Window};
 use guiraffe_core::{
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
@@ -13,6 +12,7 @@ use guiraffe_core::{
     },
     widget_value::Value,
 };
+use guiraffe_gpui::{App, Context, Entity, SharedString, Window};
 
 use crate::{FlowState, core};
 use core::Point as WorldPoint;

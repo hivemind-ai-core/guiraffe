@@ -4,6 +4,11 @@
 //! layout.
 use std::{cell::Cell, rc::Rc};
 
+use guiraffe_components::{
+    Burger, ColorSwatch, CopyButton, Loader, ProgressRail, ProgressRailStyle, RailItem, Spoiler,
+    SwatchSelected,
+};
+use guiraffe_core::{ColorName, focus_scope};
 use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
     ParentElement, Render, Role, Styled, TestAppContext, VisualTestContext, Window,
@@ -11,11 +16,6 @@ use guiraffe_gpui::{
     div, px,
     test::{TestQueryExt, TestWindowExt},
 };
-use guiraffe_components::{
-    Burger, ColorSwatch, CopyButton, Loader, ProgressRail, ProgressRailStyle, RailItem, Spoiler,
-    SwatchSelected,
-};
-use guiraffe_core::{ColorName, focus_scope};
 use guiraffe_test::layout::{assert_same_bounds, capture};
 
 struct Host {

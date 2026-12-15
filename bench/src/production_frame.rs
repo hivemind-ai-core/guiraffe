@@ -1,10 +1,10 @@
 //! Warmed, measured viewport updates for the production-scale controls.
 use anyhow::{Context as _, Result};
+use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer};
+use guiraffe_datagrid::{CellRef, ColumnDef, DataGrid, FnSource, GridHandle};
 use guiraffe_gpui::{
     AppContext, Context, HeadlessAppContext, IntoElement, Render, Window, WindowHandle, px, size,
 };
-use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer};
-use guiraffe_datagrid::{CellRef, ColumnDef, DataGrid, FnSource, GridHandle};
 use std::sync::Arc;
 
 #[derive(Clone, Copy)]
@@ -50,10 +50,11 @@ impl Frame {
             _ => None,
         };
         let text = guiraffe_gpui::platform::current_platform(true).text_system();
-        let mut app =
-            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui::assets::Assets), || {
-                Ok(None)
-            });
+        let mut app = HeadlessAppContext::with_platform(
+            text,
+            Arc::new(guiraffe_gpui::assets::Assets),
+            || Ok(None),
+        );
         let mut host = None;
         let window = app.open_window(size(px(1200.), px(800.)), |_, cx| {
             if matches!(component, Component::Calendar) {

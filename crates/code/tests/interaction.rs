@@ -1,9 +1,9 @@
-use guiraffe_gpui::{Context, IntoElement, Render, TestAppContext, VisualTestContext, Window};
 use guiraffe_code::{
     Anchor, Annotation, AnnotationKind, CodeDocument, CodeHandle, CodeOptions, CodeViewer, Fold,
     Position, SourceRange, SymbolInfo, Trace,
 };
 use guiraffe_core::ColorName;
+use guiraffe_gpui::{Context, IntoElement, Render, TestAppContext, VisualTestContext, Window};
 use std::{cell::Cell, rc::Rc, sync::Arc};
 struct Host {
     code: CodeHandle,
@@ -314,8 +314,8 @@ fn mouse_hover_drag_and_minimap_click_use_source_coordinates(cx: &mut TestAppCon
 
 #[guiraffe_gpui::test]
 fn cross_view_traces_follow_scroll_and_keep_both_text_layers_retained(cx: &mut TestAppContext) {
-    use guiraffe_gpui::{ParentElement, Styled, div};
     use guiraffe_code::{TraceHandle, Viewport};
+    use guiraffe_gpui::{ParentElement, Styled, div};
     struct Pair {
         left: CodeHandle,
         right: CodeHandle,

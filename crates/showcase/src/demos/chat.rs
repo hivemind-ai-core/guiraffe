@@ -2,14 +2,14 @@
 
 use std::time::Duration;
 
+use guiraffe_chat::{
+    Attachment, Chat, ChatEvent, ChatProps, ChatState, Message, MessageId, Role, ToolCall,
+    ToolStatus, stream::PushError,
+};
 use guiraffe_gpui::component::{Sizable, button::Button};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, div, px,
-};
-use guiraffe_chat::{
-    Attachment, Chat, ChatEvent, ChatProps, ChatState, Message, MessageId, Role, ToolCall,
-    ToolStatus, stream::PushError,
 };
 
 use super::{column, example};

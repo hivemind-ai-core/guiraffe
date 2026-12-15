@@ -50,6 +50,7 @@ use crate::{
     OverlayError, OverlayHost, search,
     stack::{OverlayId, OverlayKind, Policy},
 };
+use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, StateKind, Variant};
 use guiraffe_gpui::assets::IconName;
 use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::component::input::{Input, InputEvent, InputState};
@@ -62,7 +63,6 @@ use guiraffe_gpui::{
     RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
     StyledText, Subscription, Task, Window, div, point, px, svg,
 };
-use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, StateKind, Variant};
 use guiraffe_motion::TransitionKind;
 use std::rc::Rc;
 
@@ -1244,12 +1244,14 @@ impl Render for SpotlightState {
             )
             // The anchored popover is not in the overlay stack: it handles Escape itself,
             // before the input sees it.
-            .capture_key_down(cx.listener(|this, e: &guiraffe_gpui::KeyDownEvent, window, cx| {
-                if this.anchor.is_some() && e.keystroke.key == "escape" {
-                    this.close_anchored(window, cx);
-                    cx.stop_propagation();
-                }
-            }))
+            .capture_key_down(
+                cx.listener(|this, e: &guiraffe_gpui::KeyDownEvent, window, cx| {
+                    if this.anchor.is_some() && e.keystroke.key == "escape" {
+                        this.close_anchored(window, cx);
+                        cx.stop_propagation();
+                    }
+                }),
+            )
             .w_full()
             .flex()
             .flex_col()

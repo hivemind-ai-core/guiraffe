@@ -1,12 +1,12 @@
 //! guiraffe-layout: placement primitives. Spacing comes from Size tokens and context, never
 //! from per-child margins.
 
+use guiraffe_components::Text;
+use guiraffe_core::{ColorName, Size};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     div, prelude::*, px,
 };
-use guiraffe_components::Text;
-use guiraffe_core::{ColorName, Size};
 use guiraffe_layout::*;
 
 use super::{column, example, tile};

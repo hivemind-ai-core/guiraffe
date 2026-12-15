@@ -8,14 +8,14 @@
 use std::sync::Arc;
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Weekday};
-use guiraffe_gpui::{
-    AnyElement, App, ElementId, Entity, IntoElement, ParentElement, RenderOnce, SharedString,
-    Subscription, Window, div,
-};
 use guiraffe_core::{
     Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    AnyElement, App, ElementId, Entity, IntoElement, ParentElement, RenderOnce, SharedString,
+    Subscription, Window, div,
 };
 
 use super::{

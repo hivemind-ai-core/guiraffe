@@ -1,9 +1,9 @@
 use crate::{
     Command, CommandAvailability, CommandId, ContextStack, Error, Keybinding, Platform, model,
 };
-use guiraffe_gpui::{App, AppContext, BorrowAppContext, Entity, Global, KeyBinding, Window};
 use guiraffe_core::keys;
 use guiraffe_core::protocol::{Action, Source};
+use guiraffe_gpui::{App, AppContext, BorrowAppContext, Entity, Global, KeyBinding, Window};
 use std::{cell::OnceCell, collections::HashMap, rc::Rc};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

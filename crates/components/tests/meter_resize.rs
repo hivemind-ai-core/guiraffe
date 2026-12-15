@@ -1,12 +1,12 @@
 //! A MeterBank resized in place (#241): `set_cells` adds and removes meters by key, the
 //! survivors keep their peak hold, clip latch and feeds, and only the bank is drawn again:
 //! the view holding it renders 0 times and no other view is built.
+use guiraffe_components::{Level, MeterBank, MeterKey, MeterLevels, MeterOptions};
+use guiraffe_core::live::LivePublisher;
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, px,
 };
-use guiraffe_components::{Level, MeterBank, MeterKey, MeterLevels, MeterOptions};
-use guiraffe_core::live::LivePublisher;
 use guiraffe_layout::region;
 use guiraffe_test::render::RenderCounter;
 

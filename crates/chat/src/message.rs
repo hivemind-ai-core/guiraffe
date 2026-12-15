@@ -1,12 +1,12 @@
 use crate::{Message, Role, ToolCall, ToolStatus};
+use guiraffe_components::Text;
+use guiraffe_core::{ColorName, GuiraffeTheme, Size, StyleContext, Variant};
 use guiraffe_gpui::base::{Avatar, AvatarFallback, TestSupportExt};
 use guiraffe_gpui::{
     component::text::{TextView, TextViewState},
     prelude::*,
     *,
 };
-use guiraffe_components::Text;
-use guiraffe_core::{ColorName, GuiraffeTheme, Size, StyleContext, Variant};
 use guiraffe_motion::{
     MotionPrefs, Presence, PresenceFrame, Transition, TransitionKind, set_presence,
 };

@@ -4,8 +4,8 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use guiraffe_gpui::SharedString;
 use guiraffe_core::{ColorName, Size};
+use guiraffe_gpui::SharedString;
 
 use crate::{
     ir::{Document, FORMAT_VERSION, Node},

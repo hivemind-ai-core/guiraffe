@@ -4,6 +4,8 @@ use crate::{
     Payload, Value,
     widget::{NodeView, Registry, Schema, Widget},
 };
+use guiraffe_components::controls::{ToggleLook, ToggleStyle};
+use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use guiraffe_gpui::component::{
     Disableable, FocusableExt, Sizable,
     checkbox::Checkbox,
@@ -15,8 +17,6 @@ use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Role,
     SharedString, Styled, Subscription, Window, div, px,
 };
-use guiraffe_components::controls::{ToggleLook, ToggleStyle};
-use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, HashMap},

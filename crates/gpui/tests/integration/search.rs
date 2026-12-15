@@ -5,7 +5,9 @@ use guiraffe_gpui::component::{
     command::{Command, CommandGroup, CommandItem, CommandState},
 };
 use guiraffe_gpui::test::{TestSupportExt, TestWindowExt};
-use guiraffe_gpui::{AppContext, Context, Entity, TestAppContext, Window, div, prelude::*, px, size};
+use guiraffe_gpui::{
+    AppContext, Context, Entity, TestAppContext, Window, div, prelude::*, px, size,
+};
 
 guiraffe_gpui::actions!(search_test, [Save]);
 

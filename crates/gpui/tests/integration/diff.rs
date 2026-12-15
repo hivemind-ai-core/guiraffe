@@ -432,7 +432,10 @@ impl Render for Interactions {
 fn interactions(
     cx: &mut TestAppContext,
     patch: &str,
-) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<Interactions>) {
+) -> (
+    WindowHandle<guiraffe_gpui::base::Root>,
+    Entity<Interactions>,
+) {
     cx.update(guiraffe_gpui::init);
     let file = patch_document(patch);
     common::open_window(cx, Some(size(px(800.), px(480.))), |_, cx| {

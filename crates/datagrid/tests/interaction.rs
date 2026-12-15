@@ -4,15 +4,15 @@
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
+use guiraffe_datagrid::{
+    CellPos, CellRef, ColumnDef, DataGrid, EditError, FnSource, GridEvent, GridHandle, GridOptions,
+    GridSource, Pin, SelectionMode, SortDir, SortKey, VecSource,
+};
 use guiraffe_gpui::{
     Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement, Point, Render,
     Role, ScrollDelta, ScrollEvent, Styled, TestAppContext, TouchPhase, VisualTestContext, Window,
     div, point, px, size,
     test::{TestQueryExt, TestWindowExt},
-};
-use guiraffe_datagrid::{
-    CellPos, CellRef, ColumnDef, DataGrid, EditError, FnSource, GridEvent, GridHandle, GridOptions,
-    GridSource, Pin, SelectionMode, SortDir, SortKey, VecSource,
 };
 use guiraffe_test::render::RenderCounter;
 

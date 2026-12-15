@@ -2,6 +2,7 @@
 //!
 //! `cargo run -p getting-started-examples --example 02_counter`
 
+use guiraffe_components::{Card, Text, Title};
 use guiraffe_gpui::{
     App, AppContext, Context, IntoElement, Render, SharedString, Window, WindowOptions,
     component::{
@@ -11,7 +12,6 @@ use guiraffe_gpui::{
     div,
     prelude::*,
 };
-use guiraffe_components::{Card, Text, Title};
 use guiraffe_ui::{component, ui};
 
 /// A stateless component: props in, elements out. `#[component]` generates

@@ -1,14 +1,14 @@
 //! Shared, chart-independent plot composition. Layers see only visible coordinates.
 use crate::{Axis, TimeFormat, ValueRange};
-use guiraffe_gpui::{
-    AnyElement, Bounds, IntoElement, ParentElement, Pixels, SharedString, Styled, canvas, div,
-};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Rgb, Scheme, StateKind, SurfaceKind, Variant, readable_shade,
 };
 use guiraffe_geometry::{
     ViewTransform,
     axis::{ValueAxis, value_ticks_into},
+};
+use guiraffe_gpui::{
+    AnyElement, Bounds, IntoElement, ParentElement, Pixels, SharedString, Styled, canvas, div,
 };
 use std::{cell::RefCell, ops::Range, rc::Rc};
 

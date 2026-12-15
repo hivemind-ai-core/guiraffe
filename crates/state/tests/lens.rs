@@ -77,7 +77,10 @@ impl Render for Probe {
 
 const WATCHED: [u64; 4] = [0, 1, 2, 3];
 
-fn fixture(cx: &mut TestAppContext, n: u64) -> (Store<Project>, Counts, guiraffe_gpui::Entity<Probe>) {
+fn fixture(
+    cx: &mut TestAppContext,
+    n: u64,
+) -> (Store<Project>, Counts, guiraffe_gpui::Entity<Probe>) {
     let store = cx.update(|cx| {
         Store::new(
             Project {

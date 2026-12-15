@@ -201,11 +201,10 @@ impl Cursor {
                 return false;
             };
             let attached = self.attached_custom;
-            let evicted = gpui::evict_cursor_cache(
-                &mut self.custom_buffers,
-                MAX_CUSTOM_BUFFERS,
-                |key, _| Some(*key) == attached,
-            );
+            let evicted =
+                gpui::evict_cursor_cache(&mut self.custom_buffers, MAX_CUSTOM_BUFFERS, |key, _| {
+                    Some(*key) == attached
+                });
             for buffer in evicted {
                 buffer.destroy();
             }

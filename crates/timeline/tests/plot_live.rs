@@ -3,12 +3,12 @@
 //! repaints it alone, and a golden of an EQ-style plot (grid, a static curve, a live spectrum).
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_core::live::{LiveCell, LivePublisher, LiveRing};
+use guiraffe_core::{GuiraffeTheme, Scheme, SurfaceKind, apply};
 use guiraffe_gpui::{
     App, AppContext, Context, EntityId, IntoElement, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, px, size,
 };
-use guiraffe_core::live::{LiveCell, LivePublisher, LiveRing};
-use guiraffe_core::{GuiraffeTheme, Scheme, SurfaceKind, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_timeline::{
     FrequencyGrid, Layer, LiveFrame, LiveHandle, LiveLayer, LivePlacement, LiveSpectrumLayer,

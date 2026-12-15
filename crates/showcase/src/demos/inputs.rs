@@ -1,10 +1,10 @@
 //! guiraffe-inputs: chips, tags, range slider, password strength, dropzone.
 
+use guiraffe_components::Text;
+use guiraffe_core::{ColorName, Size};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, Entity, IntoElement, ParentElement, Styled, Window, div, px,
 };
-use guiraffe_components::Text;
-use guiraffe_core::{ColorName, Size};
 use guiraffe_inputs::*;
 
 use super::{column, example};

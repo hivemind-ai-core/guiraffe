@@ -2,11 +2,11 @@
 //! the dope-curves graph with handles, and the draw and erase tools.
 use std::{cell::Cell, rc::Rc};
 
+use guiraffe_core::apply;
 use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, KeyBinding,
     ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, div, px, size,
 };
-use guiraffe_core::apply;
 
 use guiraffe_geometry::axis::TimeFormat;
 use guiraffe_timeline::{

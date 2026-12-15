@@ -7,15 +7,15 @@ use std::{
 };
 
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
-use guiraffe_gpui::{
-    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
-    Window, canvas, div, point, px,
-};
 use guiraffe_calendar::{
     Calendar, CalendarItem, CalendarModel, CalendarSource, CalendarState, CalendarViewKind,
     CalendarZone, DragMode, EventId, SourceId, init,
 };
 use guiraffe_core::ColorName;
+use guiraffe_gpui::{
+    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
+    Window, canvas, div, point, px,
+};
 
 struct Host {
     state: Entity<CalendarState>,

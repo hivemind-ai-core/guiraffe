@@ -1381,7 +1381,8 @@ impl X11Client {
                         .cursor_styles
                         .get(&window.x_window)
                         .unwrap_or(&CursorStyle::Arrow);
-                    if (*current_style != style || state.custom_cursors.contains_key(&window.x_window))
+                    if (*current_style != style
+                        || state.custom_cursors.contains_key(&window.x_window))
                         && let Some(cursor) = state.get_cursor_icon(style)
                     {
                         state.cursor_styles.insert(window.x_window, style);
@@ -1856,7 +1857,9 @@ impl X11Client {
             .custom_cursors
             .insert(focused_window, (cursor.id(), x_cursor));
         // What a later style change compares against, and what shows if the image goes.
-        state.cursor_styles.insert(focused_window, cursor.fallback());
+        state
+            .cursor_styles
+            .insert(focused_window, cursor.fallback());
 
         // Don't clobber the invisible cursor; restore reads back from `custom_cursors`.
         if state.cursor_hidden_window == Some(focused_window) {
@@ -2761,7 +2764,10 @@ fn create_argb_cursor(
         .ok_or_else(|| anyhow!("no ARGB32 picture format"))?;
     let width = u16::try_from(bitmap.width)?;
     let height = u16::try_from(bitmap.height)?;
-    let (hot_x, hot_y) = (u16::try_from(bitmap.hotspot.0)?, u16::try_from(bitmap.hotspot.1)?);
+    let (hot_x, hot_y) = (
+        u16::try_from(bitmap.hotspot.0)?,
+        u16::try_from(bitmap.hotspot.1)?,
+    );
 
     // The words are native-endian; the server reads them in its image byte order.
     let pixels: Vec<u8> = match connection.setup().image_byte_order {

@@ -4,12 +4,12 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_dnd::{DragSource, DropHover, DropTarget};
 use guiraffe_gpui::{
     AppContext, Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
     Pixels, Point, Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window, div,
     point, px, test::TestWindowExt,
 };
-use guiraffe_dnd::{DragSource, DropHover, DropTarget};
 
 #[derive(Debug, Clone, PartialEq)]
 enum Seen {

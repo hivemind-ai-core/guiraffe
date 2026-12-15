@@ -1,12 +1,12 @@
 //! The focus traps: a node that keeps the keyboard focus is reported, and a
 //! screen without one is not.
 
+use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::prelude::*;
 use guiraffe_gpui::{
     Context, FocusHandle, IntoElement, Render, Role, TestAppContext, TestSupportExt, Window, div,
     px,
 };
-use guiraffe_core::GuiraffeTheme;
 use guiraffe_test::checks::{self, CheckReport, Severity};
 use guiraffe_test::drive::Driver;
 use guiraffe_test::inspect::{EventSink, NodeId};

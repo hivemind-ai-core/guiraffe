@@ -9,9 +9,11 @@
 
 use super::paths::{PathPoints, Stroke, Tint, area_outline, chunk_changed, chunk_ranges};
 use super::{Ink, Primitive};
-use guiraffe_gpui::{Bounds, Hsla, PaintRecord, Path, PathBuilder, Pixels, Point, Window, point, px};
 use guiraffe_core::{GuiraffeTheme, Rgb};
 use guiraffe_geometry::ViewTransform;
+use guiraffe_gpui::{
+    Bounds, Hsla, PaintRecord, Path, PathBuilder, Pixels, Point, Window, point, px,
+};
 
 /// What the last paint of a [`PlotSurface`](super::PlotSurface) did, for tests,
 /// benchmarks and overlays.

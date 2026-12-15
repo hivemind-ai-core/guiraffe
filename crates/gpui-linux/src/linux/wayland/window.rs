@@ -778,7 +778,8 @@ mod presentation_state_tests {
     #[test]
     fn presentation_failures_preserve_the_bootstrap_retry() {
         assert_eq!(
-            FrameLoop::PresentationFailed.after_tick(PresentationState::RetryBeforeFirstPresent, true),
+            FrameLoop::PresentationFailed
+                .after_tick(PresentationState::RetryBeforeFirstPresent, true),
             FrameLoop::RetryScheduled,
         );
         assert_eq!(

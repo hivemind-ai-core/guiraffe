@@ -3,11 +3,11 @@
 //! rather than a zero-allocation target; the gate is that it stays inside that
 //! budget and does not grow frame over frame.
 
+use guiraffe_devtools::{Devtools, init, root};
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, px,
 };
-use guiraffe_devtools::{Devtools, init, root};
 use guiraffe_test::alloc::{CountingAllocator, count_allocations};
 
 #[global_allocator]

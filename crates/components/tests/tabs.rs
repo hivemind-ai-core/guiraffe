@@ -2,11 +2,6 @@
 //! predictably; host writes don't echo; goldens in both themes.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    AppContext, Context, Entity, IntoElement, Modifiers, ParentElement, Render, Styled,
-    TestAppContext, VisualTestContext, Window, assets::IconName, div, px, size,
-    test::TestWindowExt,
-};
 use guiraffe_components::{
     Orientation, SegmentedLook,
     segmented::{
@@ -18,6 +13,11 @@ use guiraffe_components::{
 use guiraffe_core::{
     GuiraffeTheme, Scheme, Size, apply,
     protocol::{ActionBus, ControlId, Source},
+};
+use guiraffe_gpui::{
+    AppContext, Context, Entity, IntoElement, Modifiers, ParentElement, Render, Styled,
+    TestAppContext, VisualTestContext, Window, assets::IconName, div, px, size,
+    test::TestWindowExt,
 };
 use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};

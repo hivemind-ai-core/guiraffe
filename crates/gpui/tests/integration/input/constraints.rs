@@ -268,13 +268,19 @@ fn masking_blocks_clipboard_until_revealed_and_preserves_the_value(cx: &mut Test
 fn component_id_preserves_supported_content_type_roles(cx: &mut TestAppContext) {
     let (handle, view) = fixture(cx, |input| input.default_value("contact"));
     for (kind, role) in [
-        (InputContentType::EmailAddress, guiraffe_gpui::Role::EmailInput),
+        (
+            InputContentType::EmailAddress,
+            guiraffe_gpui::Role::EmailInput,
+        ),
         (
             InputContentType::TelephoneNumber,
             guiraffe_gpui::Role::PhoneNumberInput,
         ),
         (InputContentType::Url, guiraffe_gpui::Role::UrlInput),
-        (InputContentType::DateTime, guiraffe_gpui::Role::DateTimeInput),
+        (
+            InputContentType::DateTime,
+            guiraffe_gpui::Role::DateTimeInput,
+        ),
         (InputContentType::Birthdate, guiraffe_gpui::Role::DateInput),
     ] {
         common::update_content(handle, &view, cx, |view, _, cx| {

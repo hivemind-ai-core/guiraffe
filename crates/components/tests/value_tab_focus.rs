@@ -1,10 +1,10 @@
-use guiraffe_gpui::{
-    AppContext, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement, Render,
-    Styled, TestAppContext, VisualTestContext, Window, base::Root, component::button::Button, div,
-};
 use guiraffe_components::{
     controls::{ValueControl, ValueStyle},
     mapping::ValueMap,
+};
+use guiraffe_gpui::{
+    AppContext, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement, Render,
+    Styled, TestAppContext, VisualTestContext, Window, base::Root, component::button::Button, div,
 };
 
 struct Row {

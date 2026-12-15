@@ -6,11 +6,11 @@
 
 use std::ops::Range;
 
+use guiraffe_core::{ColorName, GuiraffeTheme, protocol::Source};
 use guiraffe_gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton, Render,
     SharedString, TestSupportExt, Window, div, prelude::*, px,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, protocol::Source};
 
 use crate::{
     TimeFormat,

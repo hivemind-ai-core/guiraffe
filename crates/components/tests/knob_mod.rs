@@ -4,12 +4,12 @@
 use guiraffe_core::live::LivePublisher;
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::controls::*;
+use guiraffe_components::mapping::ValueMap;
 use guiraffe_gpui::{
     Context, Entity, Hsla, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
 };
-use guiraffe_components::controls::*;
-use guiraffe_components::mapping::ValueMap;
 
 const SWEEP: f32 = 0.75;
 const START: f32 = 0.625;

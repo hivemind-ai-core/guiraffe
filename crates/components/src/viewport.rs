@@ -14,12 +14,12 @@
 //! gestures.on_wheel({ let vp = vp.clone(); move |w, _, cx| vp.update(cx, |v, cx| v.wheel(w, cx)) });
 //! ```
 
-use guiraffe_gpui::{Context, EventEmitter, Pixels, Point, ScrollDelta, px};
 use guiraffe_core::protocol::Source;
 use guiraffe_geometry::{
     PxRect, WorldRect,
     axis::{Viewport, WheelZoom},
 };
+use guiraffe_gpui::{Context, EventEmitter, Pixels, Point, ScrollDelta, px};
 
 use crate::gesture::Wheel;
 
@@ -166,8 +166,8 @@ impl ViewportState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use guiraffe_gpui::{AppContext, TestAppContext, point};
     use guiraffe_geometry::{Modifiers, axis::Axis};
+    use guiraffe_gpui::{AppContext, TestAppContext, point};
     use std::{cell::RefCell, rc::Rc};
 
     #[guiraffe_gpui::test]

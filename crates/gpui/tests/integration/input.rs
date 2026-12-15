@@ -202,7 +202,10 @@ fn masked_input_is_a_password_field(cx: &mut TestAppContext) {
             window.find("secret").role(),
             Some(guiraffe_gpui::Role::PasswordInput)
         );
-        assert_eq!(window.find("first").role(), Some(guiraffe_gpui::Role::TextInput));
+        assert_eq!(
+            window.find("first").role(),
+            Some(guiraffe_gpui::Role::TextInput)
+        );
     })
     .unwrap();
 }
@@ -277,7 +280,10 @@ impl Render for ScopedInputs {
 }
 fn scoped_inputs(
     cx: &mut TestAppContext,
-) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<ScopedInputs>) {
+) -> (
+    WindowHandle<guiraffe_gpui::base::Root>,
+    Entity<ScopedInputs>,
+) {
     cx.update(gpui_component::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| ScopedInputs {

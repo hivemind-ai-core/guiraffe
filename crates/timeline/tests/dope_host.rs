@@ -2,13 +2,13 @@
 //! scrubbing and time bounds.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
-    Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
-};
 use guiraffe_core::{
     apply,
     protocol::{ActionBus, Source},
+};
+use guiraffe_gpui::{
+    Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
+    Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
 use guiraffe_state::Store;
 
@@ -462,7 +462,12 @@ impl guiraffe_timeline::DopeKeyPainter for Bars {
 
 struct Strips(Rc<RefCell<Vec<(ChannelId, bool, Pixels)>>>);
 impl guiraffe_timeline::DopeRowPainter for Strips {
-    fn paint(&self, row: &guiraffe_timeline::DopeRowPaint<'_>, _: &mut Window, _: &guiraffe_gpui::App) {
+    fn paint(
+        &self,
+        row: &guiraffe_timeline::DopeRowPaint<'_>,
+        _: &mut Window,
+        _: &guiraffe_gpui::App,
+    ) {
         self.0
             .borrow_mut()
             .push((row.channel, row.summary, row.bounds.size.height));

@@ -7,11 +7,11 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
 use guiraffe_gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, Pixels, Point, Render, SharedString,
     Styled, Window, div, px,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
 
 /// How a ghost's status chip reads.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

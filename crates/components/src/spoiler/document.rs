@@ -1,11 +1,11 @@
 //! Document adapter for the native spoiler.
 
-use guiraffe_gpui::{
-    App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
-};
 use guiraffe_core::{
     ColorName, Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
+};
+use guiraffe_gpui::{
+    App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
 };
 use guiraffe_motion::{Easing, Timing};
 

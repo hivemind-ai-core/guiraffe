@@ -4,13 +4,13 @@
 //! scheme instead of carrying literals (conventions §5). An explicit `Rgb` is an escape hatch for
 //! app-defined colours.
 
-use guiraffe_gpui::{
-    App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
-    StyleRefinement, Styled, TestSupportExt, Window, div, prelude::*, px,
-};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Press, PressableExt, Rgb, Shade, Size, Variant,
     keyed_focus,
+};
+use guiraffe_gpui::{
+    App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
+    StyleRefinement, Styled, TestSupportExt, Window, div, prelude::*, px,
 };
 
 use crate::style::{hsla, radius, surfaces, theme};

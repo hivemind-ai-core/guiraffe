@@ -3,13 +3,13 @@
 
 use std::cell::Cell;
 
+use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_components::controls::{ValueControl, knob_dial};
+use guiraffe_components::mapping::{Curve, Unit, ValueMap, ValueMapping};
 use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, InteractiveElement, IntoElement, MouseButton,
     ParentElement, Render, StatefulInteractiveElement, Styled, Window, WindowHandle, div, px, size,
 };
-use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
-use guiraffe_components::controls::{ValueControl, knob_dial};
-use guiraffe_components::mapping::{Curve, Unit, ValueMap, ValueMapping};
 use guiraffe_state::{Store, store};
 use guiraffe_ui::ui;
 
@@ -25,8 +25,10 @@ fn cutoff() -> ValueMap {
 
 fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
+    let mut app = HeadlessAppContext::with_asset_source(
+        text,
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+    );
     app.update(guiraffe_components::init);
     app
 }

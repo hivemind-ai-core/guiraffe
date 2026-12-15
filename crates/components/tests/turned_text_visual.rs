@@ -5,11 +5,11 @@
 //! `GUIRAFFE_UPDATE_SNAPSHOTS=1 cargo test -p guiraffe-components --test turned_text_visual`.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
+use guiraffe_components::{QuarterTurn, Text};
+use guiraffe_core::{GuiraffeTheme, Scheme, Size, SurfaceKind, apply};
 use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
-use guiraffe_components::{QuarterTurn, Text};
-use guiraffe_core::{GuiraffeTheme, Scheme, Size, SurfaceKind, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 struct Panel;

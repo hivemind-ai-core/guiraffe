@@ -13,6 +13,7 @@
 //! notified without new data; or `store`, the plain view showing a keyed
 //! Store selection, its label edited through the Store each time.
 
+use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_gpui::{
     AnyView, AppContext, Context, Entity, HeadlessAppContext, InteractiveElement, IntoElement,
     ParentElement, Render, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
@@ -20,7 +21,6 @@ use guiraffe_gpui::{
     component::{Sizable, badge::Badge, button::Button, checkbox::Checkbox},
     div, px, size,
 };
-use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_state::{Event, Fx, Selected, Store};
 
 #[global_allocator]
@@ -147,8 +147,10 @@ fn kinds() -> Vec<Kind> {
 
 fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
+    let mut app = HeadlessAppContext::with_asset_source(
+        text,
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+    );
     app.update(guiraffe_components::init);
     app
 }

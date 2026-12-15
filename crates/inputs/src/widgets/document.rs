@@ -2,13 +2,13 @@
 
 use std::collections::BTreeSet;
 
-use guiraffe_gpui::{
-    App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
-};
 use guiraffe_core::{
     ColorName,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
 };
 
 use guiraffe_components::{SegmentedControl, SegmentedEvent, SegmentedStyle};

@@ -4,13 +4,13 @@
 //! rectangle-only items without changing what it draws.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    Bounds, ContentMask, Context, Entity, Hsla, IntoElement, ParentElement, Pixels, Quad, Render,
-    Styled, TestAppContext, VisualTestContext, Window, canvas, div, fill, hsla, point, px, size,
-};
 use guiraffe_components::RetainedQuads;
 use guiraffe_components::cached_canvas::{
     CachedCanvas, CachedCanvasState, Sketch, ViewTransform, WorldPoint, WorldRect,
+};
+use guiraffe_gpui::{
+    Bounds, ContentMask, Context, Entity, Hsla, IntoElement, ParentElement, Pixels, Quad, Render,
+    Styled, TestAppContext, VisualTestContext, Window, canvas, div, fill, hsla, point, px, size,
 };
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -45,7 +45,8 @@ const COUNT: usize = 100;
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let (mode, quads, clip) = (self.mode, self.quads.clone(), self.clip);
-        let at = |r: Bounds<Pixels>, o: guiraffe_gpui::Point<Pixels>| Bounds::new(r.origin + o, r.size);
+        let at =
+            |r: Bounds<Pixels>, o: guiraffe_gpui::Point<Pixels>| Bounds::new(r.origin + o, r.size);
         div()
             .size_full()
             .flex()

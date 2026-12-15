@@ -1,9 +1,9 @@
 //! A simulated provider: the widget owns no transport or model-specific knowledge.
-use guiraffe_gpui::{AppContext, Context, Entity, IntoElement, Render, Subscription, Window};
 use guiraffe_chat::{
     Attachment, Chat, ChatEvent, ChatState, Message, MessageId, Role, ToolCall, ToolStatus,
     stream::PushError,
 };
+use guiraffe_gpui::{AppContext, Context, Entity, IntoElement, Render, Subscription, Window};
 use std::time::Duration;
 pub struct ChatPage {
     chat: Entity<ChatState>,

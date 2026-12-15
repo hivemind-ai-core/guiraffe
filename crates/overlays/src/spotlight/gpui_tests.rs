@@ -254,7 +254,10 @@ impl Render for Inline {
 fn open_inline(
     cx: &mut TestAppContext,
     build: impl FnOnce(SpotlightState) -> SpotlightState + 'static,
-) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<SpotlightState>) {
+) -> (
+    WindowHandle<guiraffe_gpui::base::Root>,
+    Entity<SpotlightState>,
+) {
     cx.update(crate::init);
     let mut slot = None;
     let handle = cx
@@ -412,7 +415,9 @@ fn keyboard_navigation_scrolls_the_virtualised_list(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, window, cx| {
         input_focus(&state, cx).focus(window, cx);
         window.render_frame(cx);
-        let rendered = window.find_all_by_role(guiraffe_gpui::Role::ListBoxOption).len();
+        let rendered = window
+            .find_all_by_role(guiraffe_gpui::Role::ListBoxOption)
+            .len();
         assert!(
             rendered < 60,
             "only rows near the viewport mount: {rendered}"
@@ -470,10 +475,12 @@ fn popover_window(cx: &mut TestAppContext, log: &Log) -> (WindowHandle<PopHost>,
         .update(|cx| {
             cx.open_window(
                 guiraffe_gpui::WindowOptions {
-                    window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds::new(
-                        point(px(0.), px(0.)),
-                        guiraffe_gpui::size(px(1000.), px(700.)),
-                    ))),
+                    window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
+                        guiraffe_gpui::Bounds::new(
+                            point(px(0.), px(0.)),
+                            guiraffe_gpui::size(px(1000.), px(700.)),
+                        ),
+                    )),
                     ..Default::default()
                 },
                 move |window, cx| {

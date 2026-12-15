@@ -11,6 +11,11 @@
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
+use guiraffe_components::close_button;
+use guiraffe_core::{
+    A11yDisabledExt, ColorName, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
+    focus_ring, kit_size, ring_visible,
+};
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     FontFeatures, FontWeight, InteractiveElement, IntoElement, KeyBinding, MouseButton,
@@ -29,11 +34,6 @@ use guiraffe_gpui::{
     deferred, div, point,
     prelude::*,
     px,
-};
-use guiraffe_components::close_button;
-use guiraffe_core::{
-    A11yDisabledExt, ColorName, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
-    focus_ring, kit_size, ring_visible,
 };
 
 use super::{
@@ -726,9 +726,9 @@ impl<V: PickerValue> Picker<V> {
 
     fn apply_open(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.overlay = open.then(|| {
-            self.overlay
-                .clone()
-                .unwrap_or_else(|| guiraffe_gpui::base::OverlayNode::open(&self.focus, None, window, cx))
+            self.overlay.clone().unwrap_or_else(|| {
+                guiraffe_gpui::base::OverlayNode::open(&self.focus, None, window, cx)
+            })
         });
         self.open = open;
         self.hover = None;

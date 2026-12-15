@@ -11,11 +11,11 @@
 
 use super::{Ink, PlotContext, Primitive, Tint, cache::LayerPaints};
 use crate::{Axis, ValueRange};
+use guiraffe_core::{GuiraffeTheme, Rgb, SurfaceKind, live::LivePublisher};
 use guiraffe_gpui::{
     App, Bounds, Element, ElementId, Entity, EntityId, GlobalElementId, Hsla, InspectorElementId,
     IntoElement, LayoutId, Pixels, Position, Style, Window,
 };
-use guiraffe_core::{GuiraffeTheme, Rgb, SurfaceKind, live::LivePublisher};
 use guiraffe_layout::{PaintView, Painter, paint_view};
 use std::{
     cell::{Cell, RefCell},
@@ -295,7 +295,11 @@ impl LiveLayers {
 
     /// The regions of the live layers under static layer `split` (in a stack of `layers`), in
     /// the order added; every region when `split` is `None`.
-    pub(crate) fn regions(&self, layers: usize, split: Option<usize>) -> Vec<guiraffe_gpui::AnyElement> {
+    pub(crate) fn regions(
+        &self,
+        layers: usize,
+        split: Option<usize>,
+    ) -> Vec<guiraffe_gpui::AnyElement> {
         use guiraffe_gpui::Styled as _;
         self.slots
             .borrow()

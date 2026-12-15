@@ -3,6 +3,8 @@
 
 use super::sync::{ScrollChange, ScrollSync, Source};
 use crate::compose::region;
+use guiraffe_core::{GuiraffeTheme, Orientation};
+use guiraffe_geometry::extent::Scroll;
 use guiraffe_gpui::Refineable as _;
 use guiraffe_gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, ElementId, Entity, Hsla, IntoElement,
@@ -10,8 +12,6 @@ use guiraffe_gpui::{
     RenderOnce, StyleRefinement, Styled, Subscription, Window, canvas, div, fill, outline, point,
     size,
 };
-use guiraffe_core::{GuiraffeTheme, Orientation};
-use guiraffe_geometry::extent::Scroll;
 use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -159,7 +159,11 @@ impl OverviewWindow {
     }
 }
 
-fn along(orientation: Orientation, p: guiraffe_gpui::Point<Pixels>, b: Bounds<Pixels>) -> (f64, f64) {
+fn along(
+    orientation: Orientation,
+    p: guiraffe_gpui::Point<Pixels>,
+    b: Bounds<Pixels>,
+) -> (f64, f64) {
     match orientation {
         Orientation::Horizontal => (f64::from(p.x - b.origin.x), f64::from(b.size.width)),
         Orientation::Vertical => (f64::from(p.y - b.origin.y), f64::from(b.size.height)),

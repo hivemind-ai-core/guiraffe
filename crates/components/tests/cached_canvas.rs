@@ -1,11 +1,11 @@
 //! CachedCanvas (#240): one changed item repaints one bucket whatever the item count,
 //! scrolling and zooming rebuild nothing, unchanged frames copy every bucket.
+use guiraffe_components::cached_canvas::{
+    CachedCanvas, CachedCanvasState, PaintStats, Sketch, ViewTransform, WorldPoint, WorldRect,
+};
 use guiraffe_gpui::{
     Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext,
     Window, div, hsla, px,
-};
-use guiraffe_components::cached_canvas::{
-    CachedCanvas, CachedCanvasState, PaintStats, Sketch, ViewTransform, WorldPoint, WorldRect,
 };
 use guiraffe_test::render::RenderCounter;
 

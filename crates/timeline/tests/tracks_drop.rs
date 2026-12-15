@@ -2,13 +2,13 @@
 //! snapped drop position, the host's drop filter, and a clean end on drop, leave and Escape.
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_dnd::DragSource;
 use guiraffe_gpui::prelude::*;
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window, div, point, px,
     size,
 };
-use guiraffe_dnd::DragSource;
 
 use guiraffe_geometry::axis::TimeFormat;
 use guiraffe_timeline::{

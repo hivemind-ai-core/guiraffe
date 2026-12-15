@@ -5,16 +5,16 @@
 //! `GUIRAFFE_UPDATE_SNAPSHOTS=1 cargo test -p guiraffe-components --test theme_scope_visual`.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use guiraffe_gpui::{
-    AnyView, AppContext, Context, IntoElement, ParentElement, Render, RenderOnce, Styled, Window,
-    div, px, size,
-};
 use guiraffe_components::controls::{
     SelectControl, ToggleControl, ToggleStyle, ValueControl, ValueStyle,
 };
 use guiraffe_components::mapping::ValueMap;
 use guiraffe_components::{SegmentedControl, Text};
 use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, Scheme, ThemePatch, ThemeScopeExt, apply};
+use guiraffe_gpui::{
+    AnyView, AppContext, Context, IntoElement, ParentElement, Render, RenderOnce, Styled, Window,
+    div, px, size,
+};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 const BLACK_FACE: ThemePatch = ThemePatch::new()

@@ -7,10 +7,6 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use guiraffe_gpui::{
-    AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
-    Window, div, px, size,
-};
 use guiraffe_components::SegmentedControl;
 use guiraffe_components::controls::{
     ButtonVariant, ControlSize, ToggleControl, ToggleStyle, selected_variant, takes_selected_color,
@@ -21,6 +17,10 @@ use guiraffe_components::segmented::{
     segmented_store as tabs_store, tab_selection,
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, Variant, apply};
+use guiraffe_gpui::{
+    AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
+    Window, div, px, size,
+};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 fn doc() -> TabsDoc {

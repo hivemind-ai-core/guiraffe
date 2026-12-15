@@ -2,16 +2,16 @@
 //! events and state as the pointer path, and a recorded session replays to that state.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use guiraffe_gpui::prelude::*;
-use guiraffe_gpui::{
-    App, Context, Entity, IntoElement, Render, TestAppContext, TestSupportExt, VisualTestContext,
-    Window, div,
-};
 use guiraffe_core::protocol::{
     Action as BusAction, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive,
     Observe, Recorder, Source, names, replay,
 };
 use guiraffe_core::widget_value::Value;
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
+    App, Context, Entity, IntoElement, Render, TestAppContext, TestSupportExt, VisualTestContext,
+    Window, div,
+};
 use guiraffe_test::drive::{Action, Driver};
 use guiraffe_test::inspect::{EventSink, NodeId};
 use guiraffe_test::transport::{Call, Server, mcp};

@@ -3,9 +3,9 @@ use crate::{
     message::{Disclosures, MessageView, RowLayout},
     scroll::Stickiness,
 };
+use guiraffe_core::{Size, StyleContext, Variant};
 use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::{prelude::*, *};
-use guiraffe_core::{Size, StyleContext, Variant};
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 const RETAINED_ROWS: usize = 64;

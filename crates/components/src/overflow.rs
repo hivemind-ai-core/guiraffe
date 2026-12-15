@@ -22,6 +22,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_core::Size;
 use guiraffe_gpui::{
     AnyElement, App, Axis, Bounds, ContentMask, Context, Element, ElementId, GlobalElementId,
     InspectorElementId, InteractiveElement, IntoElement, LayoutId, ParentElement, Pixels, Point,
@@ -35,7 +36,6 @@ use guiraffe_gpui::{
     prelude::FluentBuilder as _,
     px,
 };
-use guiraffe_core::Size;
 
 /// How many items can be pinned into the row at once.
 pub const MAX_PINS: usize = 2;

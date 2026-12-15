@@ -1,10 +1,6 @@
 //! SegmentedControl overflow modes, measured minimum width and bus registration (issue 20).
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use guiraffe_gpui::{
-    AppContext, Context, ElementId, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
-    TestAppContext, VisualTestContext, Window, div, px, size, test::TestWindowExt,
-};
 use guiraffe_components::{
     SegmentedAction, SegmentedControl, SegmentedOverflow, overflow::more_button_id,
 };
@@ -12,6 +8,10 @@ use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
     protocol::{Action, ActionBus, ControlId, Source},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    AppContext, Context, ElementId, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
+    TestAppContext, VisualTestContext, Window, div, px, size, test::TestWindowExt,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 

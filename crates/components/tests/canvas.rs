@@ -2,16 +2,16 @@
 //! step per drag through a store, virtual items on the bus and in the accessibility tree.
 use std::{cell::RefCell, rc::Rc, time::Instant};
 
+use guiraffe_components::canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem, canvas_item_id};
+use guiraffe_core::{
+    protocol::{Action, ActionBus, ActionError, Capabilities, Outcome, Source, names},
+    widget_value::Value,
+};
 use guiraffe_gpui::{
     Bounds, Context, CursorStyle, Entity, Focusable, IntoElement, Modifiers, MouseButton,
     ParentElement, Pixels, Point, Render, Role, Styled, TestAppContext, VisualTestContext, Window,
     div, point, px, size,
     test::{TestQueryExt, TestWindowExt},
-};
-use guiraffe_components::canvas::{Canvas, CanvasEvent, CanvasState, VirtualItem, canvas_item_id};
-use guiraffe_core::{
-    protocol::{Action, ActionBus, ActionError, Capabilities, Outcome, Source, names},
-    widget_value::Value,
 };
 use guiraffe_state::{Event, Fx, Store};
 use guiraffe_test::render::RenderCounter;

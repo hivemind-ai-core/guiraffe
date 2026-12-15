@@ -1,13 +1,13 @@
 //! `cargo run -p guiraffe-code --example stress -- --million`
 //! Scroll either panel, click fold markers/minimap, select and copy, or hover `value`.
-use guiraffe_gpui::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
-};
 use guiraffe_code::{
     Anchor, CodeDocument, CodeHandle, CodeOptions, CodeViewer, Position, SourceRange, SymbolInfo,
     Trace, TraceHandle,
 };
 use guiraffe_core::{ColorName, Scheme};
+use guiraffe_gpui::{
+    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
+};
 use std::{rc::Rc, sync::Arc};
 struct Demo {
     left: CodeHandle,

@@ -1,9 +1,11 @@
 //! Headless GPUI render/paint CPU benchmark, including culling, meshes and minimap.
 //! This does not measure GPU presentation or establish desktop refresh rate.
-use guiraffe_gpui::{AppContext, TestAppContext, TestDispatcher, WindowOptions, test::TestWindowExt};
 use guiraffe_flow::{
     Flow, FlowOptions,
     core::{Edge, Graph, Node, Point, Viewport},
+};
+use guiraffe_gpui::{
+    AppContext, TestAppContext, TestDispatcher, WindowOptions, test::TestWindowExt,
 };
 use std::time::Instant;
 fn main() -> Result<(), Box<dyn std::error::Error>> {

@@ -19,15 +19,15 @@
 
 use std::{cell::RefCell, ops::Range, rc::Rc, sync::Arc};
 
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
+use guiraffe_core::{ColorName, GuiraffeTheme, protocol::Source};
+use guiraffe_geometry::Modifiers;
+use guiraffe_geometry::snap::{Snap, SnapTargets};
 use guiraffe_gpui::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, Hsla, IntoElement,
     MouseButton, PathBuilder, Pixels, Render, ScrollEvent, TestSupportExt, Window, canvas, div,
     fill, point, prelude::*, px, size,
 };
-use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
-use guiraffe_core::{ColorName, GuiraffeTheme, protocol::Source};
-use guiraffe_geometry::Modifiers;
-use guiraffe_geometry::snap::{Snap, SnapTargets};
 
 use crate::{
     Axis, SelectionStyle,
@@ -259,8 +259,9 @@ impl WaveformView {
 
     /// One step of the pointer gesture (positions local to the view).
     fn step(&mut self, step: GestureStep<()>, window: &mut Window, cx: &mut Context<Self>) {
-        let at =
-            |p: guiraffe_gpui::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
+        let at = |p: guiraffe_gpui::Point<Pixels>| {
+            (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)))
+        };
         match step {
             GestureStep::Press(p) => {
                 self.held = p.modifiers;

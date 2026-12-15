@@ -1,8 +1,10 @@
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
 
-use guiraffe_gpui::{AppContext, TestAppContext, TestDispatcher, WindowOptions, test::TestWindowExt};
 use guiraffe_flow::FlowState;
 use guiraffe_flow::core::{Edge, Graph, Node, Point, Viewport};
+use guiraffe_gpui::{
+    AppContext, TestAppContext, TestDispatcher, WindowOptions, test::TestWindowExt,
+};
 
 #[test]
 fn mounted_50k_graph_stays_within_peak_rss_budget() -> anyhow::Result<()> {

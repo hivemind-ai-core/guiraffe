@@ -5,6 +5,8 @@
 
 use std::{sync::Arc, time::Duration};
 
+use guiraffe_components::{Card, Text, Title};
+use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, WindowOptions,
@@ -16,8 +18,6 @@ use guiraffe_gpui::{
     },
     div, px,
 };
-use guiraffe_components::{Card, Text, Title};
-use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_router::{Route, Router, routes};
 use guiraffe_state::{Event, Fx, Selected, Store, UndoEvent};
 

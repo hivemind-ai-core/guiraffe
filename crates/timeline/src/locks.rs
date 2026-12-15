@@ -1,6 +1,6 @@
 //! Lock admission and appearance are independent.
-use guiraffe_gpui::{Div, InteractiveElement, ParentElement, Styled, div, px};
 use guiraffe_core::{GuiraffeTheme, StateKind, Variant};
+use guiraffe_gpui::{Div, InteractiveElement, ParentElement, Styled, div, px};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LockStyle {
     None,
@@ -35,8 +35,10 @@ impl LockStyle {
                         .top_0()
                         .text_size(px(10.))
                         .child(
-                            guiraffe_gpui::component::Icon::new(guiraffe_gpui::assets::IconName::Lock)
-                                .size(px(10.)),
+                            guiraffe_gpui::component::Icon::new(
+                                guiraffe_gpui::assets::IconName::Lock,
+                            )
+                            .size(px(10.)),
                         ),
                 ),
             Self::Dimmed => element

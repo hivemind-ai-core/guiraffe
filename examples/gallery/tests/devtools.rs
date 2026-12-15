@@ -1,6 +1,6 @@
 #![cfg(feature = "devtools")]
-use guiraffe_gpui::{TestAppContext, px, size};
 use guiraffe_gallery::{Page, shell::Gallery};
+use guiraffe_gpui::{TestAppContext, px, size};
 #[guiraffe_gpui::test]
 fn gallery_toolbar_and_shortcut_toggle_devtools(cx: &mut TestAppContext) {
     cx.update(guiraffe_gallery::init);

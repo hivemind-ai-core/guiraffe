@@ -761,7 +761,10 @@ fn toolbar_and_canvas_accessibility(cx: &mut TestAppContext) {
     window
         .update(cx, |_, window, cx| {
             window.render_frame(cx);
-            assert_eq!(window.find("flow").role(), Some(guiraffe_gpui::Role::Canvas));
+            assert_eq!(
+                window.find("flow").role(),
+                Some(guiraffe_gpui::Role::Canvas)
+            );
             assert_eq!(window.find("flow").label(), Some("Flow diagram"));
             for label in ["Zoom in", "Zoom out", "Fit to view", "Undo", "Redo"] {
                 assert_eq!(
@@ -1540,9 +1543,9 @@ fn node_emphasis_renders_only_the_changed_cards(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAppContext) {
     use crate::TipTarget;
-    use guiraffe_gpui::{Modifiers, VisualTestContext};
     use guiraffe_components::{AnyReadout, LiveReadout};
     use guiraffe_core::live::{LiveCell, LivePublisher};
+    use guiraffe_gpui::{Modifiers, VisualTestContext};
     use std::time::Duration;
     cx.update(guiraffe_core::init);
     let mut graph = fixture();
@@ -1752,8 +1755,9 @@ fn ghost_node_matches_committed_card_geometry_at_zoom(cx: &mut TestAppContext) {
                 && (a.size.width - b.size.width).abs() < px(0.01)
                 && (a.size.height - b.size.height).abs() < px(0.01)
         };
-        let moved =
-            |b: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>| guiraffe_gpui::Bounds::new(b.origin + shift, b.size);
+        let moved = |b: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>| {
+            guiraffe_gpui::Bounds::new(b.origin + shift, b.size)
+        };
         assert!(close(moved(node), ghost), "{node:?} {ghost:?}");
         for handle in ["handle-in", "handle-out"] {
             let committed = window.within(("flow-node", 1u64)).find(handle).bounds();
@@ -1783,9 +1787,9 @@ fn ghost_node_matches_committed_card_geometry_at_zoom(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn ghost_node_is_inert_and_leaves_document_untouched(cx: &mut TestAppContext) {
     use crate::TipTarget;
-    use guiraffe_gpui::Modifiers;
     use guiraffe_components::{AnyReadout, LiveReadout};
     use guiraffe_core::live::LiveCell;
+    use guiraffe_gpui::Modifiers;
     use std::time::Duration;
     cx.update(guiraffe_core::init);
     let (view, vcx) = cx.add_window_view(|_, cx| {

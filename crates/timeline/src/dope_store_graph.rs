@@ -4,11 +4,11 @@
 
 use std::collections::BTreeSet;
 
-use guiraffe_gpui::SharedString;
 use guiraffe_core::{
     protocol::{Action, ActionError},
     widget_value::Value,
 };
+use guiraffe_gpui::SharedString;
 
 use super::{
     ChannelId, ChannelKind, DopeAction, DopeChange, DopeDoc, DopeKey, KeyRef, get, id, key_fields,

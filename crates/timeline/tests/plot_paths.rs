@@ -3,12 +3,12 @@
 //! the chunk it touched.
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_core::GuiraffeTheme;
+use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_gpui::{
     Context, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window,
     div, px,
 };
-use guiraffe_core::GuiraffeTheme;
-use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_timeline::{
     Layer, PlotSurface,
     plot::{Baseline, CHUNK, Ink, PathPoints, PlotContext, Primitive, Stroke},

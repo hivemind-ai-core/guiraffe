@@ -1,10 +1,10 @@
 //! Adapters for document overlay nodes.
 
-use guiraffe_gpui::{App, IntoElement, ParentElement};
 use guiraffe_core::{
     Variant,
     widget_catalog::{WidgetRegistration, WidgetRegistry},
 };
+use guiraffe_gpui::{App, IntoElement, ParentElement};
 
 use crate::{
     Affix, FloatingTooltip, LoadingOverlay,

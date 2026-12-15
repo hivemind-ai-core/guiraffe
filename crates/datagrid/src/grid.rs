@@ -21,6 +21,11 @@ use std::{
     },
 };
 
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
+use guiraffe_core::{
+    ColorName, Density, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
+};
+use guiraffe_geometry::select::{SelectMode, SelectModifiers};
 use guiraffe_gpui::{
     AnyElement, AnyWindowHandle, App, AppContext, Bounds, ClipboardItem, Context, Entity,
     EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement, KeyBinding,
@@ -36,11 +41,6 @@ use guiraffe_gpui::{
     prelude::FluentBuilder,
     px,
 };
-use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
-use guiraffe_core::{
-    ColorName, Density, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
-};
-use guiraffe_geometry::select::{SelectMode, SelectModifiers};
 
 use crate::{
     columns::{Align, ColumnDef, ColumnLayout, Pin, reorder},

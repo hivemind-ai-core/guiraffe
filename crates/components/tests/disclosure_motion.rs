@@ -1,11 +1,11 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
+use guiraffe_components::*;
 use guiraffe_gpui::test::TestQueryExt;
 use guiraffe_gpui::{
     Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, assets::IconName, div, point, px,
 };
-use guiraffe_components::*;
 use guiraffe_test::render::RenderCounter;
 
 struct Host<T: Render> {

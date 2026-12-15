@@ -2,15 +2,15 @@
 //! user edits as bus actions; host writes without echo; a clip painter and header modes.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::prelude::*;
-use guiraffe_gpui::{
-    App, AppContext, Bounds, Context, Entity, IntoElement, MouseButton, ParentElement, Pixels,
-    Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
-};
 use guiraffe_components::gesture::{GestureStep, Modifiers};
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
     protocol::{Action, ActionBus, ActionError, ControlId, Interceptor, Outcome, Source},
+};
+use guiraffe_gpui::prelude::*;
+use guiraffe_gpui::{
+    App, AppContext, Bounds, Context, Entity, IntoElement, MouseButton, ParentElement, Pixels,
+    Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
 use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
@@ -1230,7 +1230,12 @@ fn window_hit_tests_and_bounds_follow_rows_and_scroll(cx: &mut TestAppContext) {
     );
 }
 
-fn drag_with(m: &mut Mounted<'_>, a: Point<Pixels>, b: Point<Pixels>, mods: guiraffe_gpui::Modifiers) {
+fn drag_with(
+    m: &mut Mounted<'_>,
+    a: Point<Pixels>,
+    b: Point<Pixels>,
+    mods: guiraffe_gpui::Modifiers,
+) {
     m.vcx
         .simulate_mouse_down(a, MouseButton::Left, Default::default());
     m.vcx.simulate_mouse_move(b, Some(MouseButton::Left), mods);
@@ -2093,7 +2098,8 @@ fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut Tes
     assert_eq!(selected(&mut m), [clip(100, 1)]);
     // Shift-click on row 2's later clip: every clip starting in 1..=5 s on rows 0..=2.
     let last = m.at(5.5, 175.0);
-    m.vcx.simulate_click(last, guiraffe_gpui::Modifiers::shift());
+    m.vcx
+        .simulate_click(last, guiraffe_gpui::Modifiers::shift());
     m.vcx.run_until_parked();
     let got = selected(&mut m);
     assert_eq!(
@@ -2108,7 +2114,8 @@ fn click_selects_one_ctrl_toggles_and_shift_extends_from_the_anchor(cx: &mut Tes
     assert_eq!(sorted, want);
     // A second Shift-click re-ranges from the same anchor (not the last click).
     let middle = m.at(2.0, 100.0);
-    m.vcx.simulate_click(middle, guiraffe_gpui::Modifiers::shift());
+    m.vcx
+        .simulate_click(middle, guiraffe_gpui::Modifiers::shift());
     m.vcx.run_until_parked();
     let mut got = selected(&mut m);
     got.sort();
@@ -2308,7 +2315,10 @@ impl guiraffe_timeline::ClipZones for RepeatOverTrim {
 fn edge_cursors(
     cx: &mut TestAppContext,
     images: bool,
-) -> [(guiraffe_gpui::CursorStyle, Option<guiraffe_gpui::CustomCursorId>); 2] {
+) -> [(
+    guiraffe_gpui::CursorStyle,
+    Option<guiraffe_gpui::CustomCursorId>,
+); 2] {
     cx.set_custom_cursors_supported(images);
     let mut m = mount(cx, 4, true);
     let zones: Rc<dyn guiraffe_timeline::ClipZones> = Rc::new(RepeatOverTrim);

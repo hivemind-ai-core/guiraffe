@@ -1,11 +1,11 @@
 //! WaveformView and SliceList: pointer and keyboard gestures, and visual goldens.
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
+use guiraffe_core::{GuiraffeTheme, Scheme, apply, protocol::Source};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
-use guiraffe_core::{GuiraffeTheme, Scheme, apply, protocol::Source};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_timeline::{
     Fade, FadeCurve, FadeEdge, FadeShape, Marker, MarkerId, MarkerKind, SliceList, SliceListEvent,
@@ -123,7 +123,11 @@ impl Harness<'_> {
     fn frame_per_px(&mut self) -> f64 {
         self.vcx.update(|_, cx| self.view.read(cx).axis().scale)
     }
-    fn drag(&mut self, a: guiraffe_gpui::Point<guiraffe_gpui::Pixels>, b: guiraffe_gpui::Point<guiraffe_gpui::Pixels>) {
+    fn drag(
+        &mut self,
+        a: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
+        b: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
+    ) {
         self.vcx
             .simulate_mouse_down(a, MouseButton::Left, Modifiers::default());
         let mid = point((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);

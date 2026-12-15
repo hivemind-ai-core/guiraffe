@@ -2,6 +2,11 @@
 
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Duration};
 
+use guiraffe_core::{
+    Severity, Size,
+    widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
+    widget_value::Value,
+};
 use guiraffe_gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window,
     component::{
@@ -9,11 +14,6 @@ use guiraffe_gpui::{
         dialog::{DialogAction, DialogClose, DialogFooter},
     },
     div, px,
-};
-use guiraffe_core::{
-    Severity, Size,
-    widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
-    widget_value::Value,
 };
 
 use crate::{

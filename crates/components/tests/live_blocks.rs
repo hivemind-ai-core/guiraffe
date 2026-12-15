@@ -4,11 +4,6 @@
 //! blocks alone (one layer for many meters), drawn as a golden.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use guiraffe_gpui::{
-    App, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
-    Modifiers, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, div,
-    point, px, size,
-};
 use guiraffe_components::{
     LevelBarOptions, LevelColors, LevelReading, LevelZone, LiveFrame, LiveLayer, LiveLayerExt,
     LiveReadout, LiveReadoutExt, Orientation, paint_level_bar,
@@ -16,6 +11,11 @@ use guiraffe_components::{
 use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::signal::{Ballistics, ClipLatch, Envelope, Held, PeakHold};
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
+use guiraffe_gpui::{
+    App, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
+    Modifiers, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, div,
+    point, px, size,
+};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 /// The recipe: a strip of meters composed from the blocks, painted by one live layer.

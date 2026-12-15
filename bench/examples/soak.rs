@@ -13,15 +13,15 @@ mod warm_repaint {
         Err("rebuild with --features warm-repaint-probe".into())
     }
 }
-use guiraffe_gpui::{
-    AppContext, Bounds, MouseButton, ScrollDelta, ScrollEvent, ScrollSource, TestAppContext,
-    TestDispatcher, TouchPhase, VisualTestContext, WindowBounds, WindowOptions, point, px,
-    test::TestWindowExt,
-};
 use guiraffe_charts::{Channels, ChartOptions, ChartSpec, ChartView, Layer, Mark, Stream};
 use guiraffe_flow::{
     Flow, FlowOptions,
     core::{Edge, Graph, Node, Point, Viewport},
+};
+use guiraffe_gpui::{
+    AppContext, Bounds, MouseButton, ScrollDelta, ScrollEvent, ScrollSource, TestAppContext,
+    TestDispatcher, TouchPhase, VisualTestContext, WindowBounds, WindowOptions, point, px,
+    test::TestWindowExt,
 };
 
 use guiraffe_geometry::axis::TimeFormat;
@@ -1055,7 +1055,11 @@ mod mounted {
 
     /// Sample the process cost of the same window without fixture content.
     pub fn empty(run: impl FnOnce(Frame)) -> Result<()> {
-        let (mut window, _) = mount("empty_soak", |_| {}, |_, cx| cx.new(|_| guiraffe_gpui::Empty))?;
+        let (mut window, _) = mount(
+            "empty_soak",
+            |_| {},
+            |_, cx| cx.new(|_| guiraffe_gpui::Empty),
+        )?;
         run(&mut |_| {
             settle(&mut window);
             Ok(())
@@ -2189,8 +2193,8 @@ mod mounted {
             ChatHost, MarkdownHost, chat, chat_message, document, empty, finish_replay_frame,
             markdown, mount,
         };
-        use guiraffe_gpui::{AppContext as _, test::TestWindowExt as _};
         use guiraffe_bench::allocator::count_allocations;
+        use guiraffe_gpui::{AppContext as _, test::TestWindowExt as _};
         use std::{process::Command, time::Instant};
 
         const SCENARIO: &str = "GUIRAFFE_MOUNTED_RSS_TEST_SCENARIO";

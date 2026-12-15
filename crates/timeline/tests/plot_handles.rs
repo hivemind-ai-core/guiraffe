@@ -3,6 +3,7 @@
 //! handle (Popover::anchor_point) that keeps its Select open and returns focus to the handle.
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
     Modifiers, MouseButton, ParentElement, Pixels, Point, Render, Styled, TestAppContext,
@@ -14,7 +15,6 @@ use guiraffe_gpui::{
     px, size,
     test::TestWindowExt,
 };
-use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_timeline::{
     PlotHandle, PlotHandleEvent, PlotHandlesState, plot::PlotSurface, plot_handles::HandleDrag,
 };
@@ -392,7 +392,9 @@ fn native_menu_resolves_the_pressed_handle_before_release(cx: &mut TestAppContex
             h.set_context_menu(
                 Some(Rc::new(move |key, menu, _, _| {
                     log.borrow_mut().push(key);
-                    menu.item(guiraffe_gpui::component::menu::PopupMenuItem::new("Reset point"))
+                    menu.item(guiraffe_gpui::component::menu::PopupMenuItem::new(
+                        "Reset point",
+                    ))
                 })),
                 cx,
             )

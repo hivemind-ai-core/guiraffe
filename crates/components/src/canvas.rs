@@ -39,14 +39,6 @@
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-use guiraffe_gpui::{
-    AnyElement, App, AppContext, BorderStyle, Bounds, ContentMask, Context, CursorStyle,
-    DispatchPhase, Element, ElementId, Entity, EntityId, EventEmitter, FocusHandle, Focusable,
-    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement,
-    KeyDownEvent, LayoutId, ModifiersChangedEvent, MouseMoveEvent, MouseUpEvent, ParentElement,
-    Pixels, Point, Refineable, Role, SharedString, Style, StyleRefinement, Styled, TestSupportExt,
-    WeakEntity, Window, div, outline, prelude::*,
-};
 use guiraffe_core::{
     FocusIndicator, GuiraffeTheme, ModifiersExt, StateKind, Variant,
     protocol::{
@@ -54,6 +46,14 @@ use guiraffe_core::{
         Outcome, Source, names,
     },
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    AnyElement, App, AppContext, BorderStyle, Bounds, ContentMask, Context, CursorStyle,
+    DispatchPhase, Element, ElementId, Entity, EntityId, EventEmitter, FocusHandle, Focusable,
+    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement,
+    KeyDownEvent, LayoutId, ModifiersChangedEvent, MouseMoveEvent, MouseUpEvent, ParentElement,
+    Pixels, Point, Refineable, Role, SharedString, Style, StyleRefinement, Styled, TestSupportExt,
+    WeakEntity, Window, div, outline, prelude::*,
 };
 
 use crate::Orientation;
@@ -832,7 +832,11 @@ pub const KEEPS_TAB: &str = "GrKeepsTab";
 /// Unbind the root's Tab and Shift-Tab inside [`KEEPS_TAB`].
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([
-        guiraffe_gpui::KeyBinding::new("tab", guiraffe_gpui::Unbind("root::Tab".into()), Some(KEEPS_TAB)),
+        guiraffe_gpui::KeyBinding::new(
+            "tab",
+            guiraffe_gpui::Unbind("root::Tab".into()),
+            Some(KEEPS_TAB),
+        ),
         guiraffe_gpui::KeyBinding::new(
             "shift-tab",
             guiraffe_gpui::Unbind("root::TabPrev".into()),

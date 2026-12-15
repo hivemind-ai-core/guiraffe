@@ -4,12 +4,12 @@
 //! `GUIRAFFE_UPDATE_SNAPSHOTS=1 cargo test -p guiraffe-components --test knob_visual`.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use guiraffe_gpui::{
-    AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
-};
 use guiraffe_components::controls::{ValueControl, ValueStyle};
 use guiraffe_components::mapping::{Curve, Unit, ValueMap};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
+use guiraffe_gpui::{
+    AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
+};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 struct Panel(Vec<AnyView>, Vec<AnyView>);

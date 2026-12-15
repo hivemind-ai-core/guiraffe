@@ -1,7 +1,7 @@
 //! Render document layout nodes using their ordinary Rust builders.
 
-use guiraffe_gpui::{App, IntoElement, px};
 use guiraffe_core::widget_catalog::{WidgetNode, WidgetRegistration, WidgetRegistry};
+use guiraffe_gpui::{App, IntoElement, px};
 
 use crate::{
     Align, AspectRatio, Center, Container, Divider, Flex, FlexDirection, Justify, LabelPosition,

@@ -4,6 +4,11 @@ use crate::search::{SearchScan, match_range, valid_highlight_ranges};
 use crate::{
     Children, Navigation, NodeId, Property, PropertyOptions, TreeModel, TreeSource, Value,
 };
+use guiraffe_core::{
+    GuiraffeTheme, Variant,
+    control::{focus_ring, ring_visible},
+    protocol::Source,
+};
 use guiraffe_gpui::base::Selectable;
 use guiraffe_gpui::prelude::FluentBuilder as _;
 use guiraffe_gpui::{
@@ -23,11 +28,6 @@ use guiraffe_gpui::{
         slider::{Slider, SliderEvent, SliderState, SliderValue},
     },
     div, px,
-};
-use guiraffe_core::{
-    GuiraffeTheme, Variant,
-    control::{focus_ring, ring_visible},
-    protocol::Source,
 };
 use std::{cell::Cell, ops::Range, rc::Rc, time::Instant};
 
@@ -238,7 +238,12 @@ impl EditorInput {
         }
     }
 
-    fn focus_adjacent(&self, reverse: bool, window: &mut Window, cx: &mut guiraffe_gpui::App) -> bool {
+    fn focus_adjacent(
+        &self,
+        reverse: bool,
+        window: &mut Window,
+        cx: &mut guiraffe_gpui::App,
+    ) -> bool {
         let Self::Components(inputs) = self else {
             return false;
         };
@@ -281,7 +286,11 @@ pub struct TreeView<const PROPERTIES: bool> {
     filter: Option<Filter>,
     show_advanced: bool,
     expand_task: Option<guiraffe_gpui::Task<()>>,
-    colour_picker: Option<(NodeId, Entity<ColorPickerState>, guiraffe_gpui::Subscription)>,
+    colour_picker: Option<(
+        NodeId,
+        Entity<ColorPickerState>,
+        guiraffe_gpui::Subscription,
+    )>,
     slider: Option<(NodeId, Entity<SliderState>, guiraffe_gpui::Subscription)>,
     scrub: Option<Scrub>,
     drag: Option<(NodeId, guiraffe_gpui::Point<guiraffe_gpui::Pixels>)>,
@@ -1038,8 +1047,9 @@ impl<const P: bool> TreeView<P> {
             && let Some(property) = self.source.property(id)
         {
             match key {
-                "c" => cx
-                    .write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(property.value.text())),
+                "c" => cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(
+                    property.value.text(),
+                )),
                 "v" if !property.read_only => {
                     if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
                         self.commit_text(id, &text, cx);
@@ -1983,7 +1993,9 @@ impl<const P: bool> TreeView<P> {
                 let text = property.value.text();
                 let mut menu =
                     menu.item(PopupMenuItem::new("Copy value").on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(text.clone()));
+                        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(
+                            text.clone(),
+                        ));
                     }));
                 if !property.read_only {
                     let value = property.default.clone();
@@ -2629,11 +2641,13 @@ impl<const P: bool> Render for TreeView<P> {
                                 cx.stop_propagation();
                             }),
                         )
-                        .on_click(cx.listener(|this, event: &guiraffe_gpui::ClickEvent, _, cx| {
-                            if event.click_count() == 2 {
-                                this.fit_split(cx);
-                            }
-                        }))
+                        .on_click(
+                            cx.listener(|this, event: &guiraffe_gpui::ClickEvent, _, cx| {
+                                if event.click_count() == 2 {
+                                    this.fit_split(cx);
+                                }
+                            }),
+                        )
                         .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                             let offset = match event.keystroke.key.as_str() {
                                 "left" => -0.025,
@@ -3361,8 +3375,8 @@ mod tests {
                 .split_ratio(0.5)
                 .persist_key("divider-test", cx)
         });
-        let (_, window) =
-            cx.add_window_view(|window, cx| guiraffe_gpui::base::Root::new(view.clone(), window, cx));
+        let (_, window) = cx
+            .add_window_view(|window, cx| guiraffe_gpui::base::Root::new(view.clone(), window, cx));
         window.run_until_parked();
         window.update(|_, cx| {
             assert_eq!(
@@ -3884,7 +3898,10 @@ mod tests {
         );
     }
 
-    fn assert_editor_fits_row_only(window: &mut guiraffe_gpui::VisualTestContext, label: &str) -> f32 {
+    fn assert_editor_fits_row_only(
+        window: &mut guiraffe_gpui::VisualTestContext,
+        label: &str,
+    ) -> f32 {
         f32::from(row_and_editor(window, label).0.size.height)
     }
 

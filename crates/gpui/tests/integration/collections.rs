@@ -964,7 +964,10 @@ fn open_table_probe(
     cx: &mut TestAppContext,
     rows_count: usize,
     stripe: bool,
-) -> (guiraffe_gpui::AnyWindowHandle, Entity<TableState<TableProbe>>) {
+) -> (
+    guiraffe_gpui::AnyWindowHandle,
+    Entity<TableState<TableProbe>>,
+) {
     open_table_probe_with_delegate(cx, TableProbe::new(rows_count), stripe)
 }
 
@@ -972,7 +975,10 @@ fn open_table_probe_with_delegate(
     cx: &mut TestAppContext,
     delegate: TableProbe,
     stripe: bool,
-) -> (guiraffe_gpui::AnyWindowHandle, Entity<TableState<TableProbe>>) {
+) -> (
+    guiraffe_gpui::AnyWindowHandle,
+    Entity<TableState<TableProbe>>,
+) {
     cx.update(guiraffe_gpui::init);
     let (handle, content) =
         common::open_window(cx, Some(size(px(640.), px(320.))), move |window, cx| {

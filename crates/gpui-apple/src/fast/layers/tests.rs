@@ -966,5 +966,5 @@ impl Harness {
     }
 }
 
-#[path = "../../../../gpui_linux/src/fast/composition/occluders.rs"]
+#[path = "../../../../gpui-linux/src/fast/composition/occluders.rs"]
 mod x11_occluder_tests;

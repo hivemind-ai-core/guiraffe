@@ -2,13 +2,13 @@
 //!
 //! Run with `cargo run -p guiraffe-mermaid --example viewer`.
 
+use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, Size};
 use guiraffe_gpui::component::Sizable as _;
 use guiraffe_gpui::component::button::Button;
 use guiraffe_gpui::{
     App, AppContext as _, Bounds, ClipboardItem, Context, Entity, IntoElement, ParentElement as _,
     Point, Render, Styled as _, Window, WindowBounds, WindowOptions, div, px, size,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, Size};
 use guiraffe_mermaid::{MermaidView, MermaidViewState};
 
 const SAMPLES: &[(&str, &str)] = &[

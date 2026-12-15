@@ -1,11 +1,11 @@
 //! DataUi adapter for the copy action and its native feedback state.
 
-use guiraffe_gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
 use guiraffe_core::{
     ColorName, Size,
     widget_catalog::{EventHandler, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
+use guiraffe_gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
 
 use super::CopyButton;
 use crate::widget_specs;

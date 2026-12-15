@@ -523,13 +523,15 @@ where
                     .secondary_selected(mouse_right_clicked)
             }))
             .when(selectable && self.hover_moves_cursor, |this| {
-                this.on_mouse_move(cx.listener(move |this, _: &gpui::MouseMoveEvent, window, cx| {
-                    if this.selected_index != Some(ix) {
-                        this.selected_index = Some(ix);
-                        this.delegate.set_selected_index(Some(ix), window, cx);
-                        cx.notify();
-                    }
-                }))
+                this.on_mouse_move(cx.listener(
+                    move |this, _: &gpui::MouseMoveEvent, window, cx| {
+                        if this.selected_index != Some(ix) {
+                            this.selected_index = Some(ix);
+                            this.delegate.set_selected_index(Some(ix), window, cx);
+                            cx.notify();
+                        }
+                    },
+                ))
             })
             .when(selectable, |this| {
                 this.on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {

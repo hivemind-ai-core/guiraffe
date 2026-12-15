@@ -3,12 +3,12 @@
 
 use std::rc::Rc;
 
+use guiraffe_core::{GuiraffeTheme, protocol::Source};
+use guiraffe_dnd::{DragSource, GhostStatus, GhostStyle};
 use guiraffe_gpui::{
     App, AppContext, Context, Div, IntoElement, ParentElement, Pixels, Point, SharedString,
     Stateful, Styled, div, px,
 };
-use guiraffe_core::{GuiraffeTheme, protocol::Source};
-use guiraffe_dnd::{DragSource, GhostStatus, GhostStyle};
 
 use super::{TreeEvent, TreeView};
 use crate::NodeId;
@@ -96,7 +96,11 @@ impl<const P: bool> TreeView<P> {
     pub fn set_native_row_drag<T: 'static>(
         &mut self,
         payload: impl Fn(NodeId, &App) -> Option<T> + 'static,
-        destination: impl Fn(&T, &mut guiraffe_gpui::Window, &mut App) -> Option<guiraffe_gpui::AnyElement>
+        destination: impl Fn(
+            &T,
+            &mut guiraffe_gpui::Window,
+            &mut App,
+        ) -> Option<guiraffe_gpui::AnyElement>
         + 'static,
         cx: &mut Context<Self>,
     ) {
@@ -247,11 +251,11 @@ fn row_drag<T: 'static>(
 mod tests {
     use std::{cell::RefCell, time::Duration};
 
+    use guiraffe_dnd::DropTarget;
     use guiraffe_gpui::{
         AppContext, Entity, InteractiveElement, Modifiers, MouseButton, Render, TestAppContext,
         TestSupportExt, VisualTestContext, Window, point, test::TestWindowExt,
     };
-    use guiraffe_dnd::DropTarget;
 
     use super::*;
     use crate::{Children, TreeData, TreeList, TreeSource};
@@ -406,8 +410,9 @@ mod tests {
         let marks = |window: &mut VisualTestContext| {
             settle(window);
             window.update(|window, cx| {
-                let background =
-                    guiraffe_gpui::Background::from(GuiraffeTheme::global(cx).surfaces().mark.to_hsla());
+                let background = guiraffe_gpui::Background::from(
+                    GuiraffeTheme::global(cx).surfaces().mark.to_hsla(),
+                );
                 let mut marks = window
                     .painted_quads()
                     .into_iter()

@@ -19,14 +19,14 @@
 //! several types (a canvas asking its host for the tooltip of whatever is hovered).
 
 use crate::live_layer::{LiveSource, Watched};
+use guiraffe_core::{
+    GuiraffeTheme,
+    live::{LiveCell, LiveValue},
+};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Bounds, Context, ElementId, Entity, FocusHandle,
     InteractiveElement, IntoElement, ParentElement, Pixels, Render, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Window, anchored, deferred, div, px,
-};
-use guiraffe_core::{
-    GuiraffeTheme,
-    live::{LiveCell, LiveValue},
 };
 
 /// A probe's reading: the value and whether it is still moving (a release the readout should

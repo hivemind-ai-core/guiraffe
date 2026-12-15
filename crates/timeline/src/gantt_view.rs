@@ -3,14 +3,14 @@
 
 use std::{collections::HashMap, rc::Rc};
 
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
+use guiraffe_core::{ColorName, GuiraffeTheme, StateKind, Variant, focus_ring, ring_visible};
 use guiraffe_gpui::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, Hsla, IntoElement,
     MouseButton, MouseMoveEvent, ParentElement, PathBuilder, Pixels, Point, Render, Role,
     ScrollEvent, StyleRefinement, Styled, TestSupportExt, WeakEntity, Window, canvas, div, point,
     prelude::*, px,
 };
-use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
-use guiraffe_core::{ColorName, GuiraffeTheme, StateKind, Variant, focus_ring, ring_visible};
 
 use crate::{
     axis::{Axis, TimeFormat, label},
@@ -1061,7 +1061,10 @@ impl Render for GanttView {
                                                         px(x),
                                                         px((row_top(i) - scroll_y) as f32 + 6.0),
                                                     ),
-                                                size: guiraffe_gpui::size(px(width), px(ROW_H - 12.0)),
+                                                size: guiraffe_gpui::size(
+                                                    px(width),
+                                                    px(ROW_H - 12.0),
+                                                ),
                                             };
                                             let colors =
                                                 if sc.critical() { critical } else { normal };

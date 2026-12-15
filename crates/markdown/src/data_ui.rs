@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use guiraffe_gpui::{App, ElementId, IntoElement, RenderOnce, Window, px};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
+use guiraffe_gpui::{App, ElementId, IntoElement, RenderOnce, Window, px};
 
 use crate::{MarkdownView, widget_specs};
 

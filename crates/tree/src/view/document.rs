@@ -6,12 +6,12 @@ use std::{
     sync::Arc,
 };
 
-use guiraffe_gpui::{
-    App, AppContext as _, Context, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window,
-};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value as Data,
+};
+use guiraffe_gpui::{
+    App, AppContext as _, Context, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window,
 };
 
 use super::{EditButtons, RowDensity, RowStyle, TreeEvent, TreeView};
@@ -670,7 +670,9 @@ impl<const P: bool> RenderOnce for DocumentTree<P> {
 
 #[cfg(test)]
 #[guiraffe_gpui::test]
-fn replacing_rows_moves_the_cursor_and_keeps_running_motion(cx: &mut guiraffe_gpui::TestAppContext) {
+fn replacing_rows_moves_the_cursor_and_keeps_running_motion(
+    cx: &mut guiraffe_gpui::TestAppContext,
+) {
     let rows = |id: NodeId| {
         let mut source = DocumentRows::default();
         source.roots.push(id);

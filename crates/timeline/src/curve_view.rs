@@ -6,13 +6,13 @@ use std::{
     rc::Rc,
 };
 
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
+use guiraffe_core::{ColorName, GuiraffeTheme, ModifiersExt, Variant};
 use guiraffe_gpui::{
     App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
     ModifiersChangedEvent, MouseButton, ParentElement, PathBuilder, Pixels, Render, Role, Styled,
     TestSupportExt, Window, canvas, div, point, prelude::*, px,
 };
-use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
-use guiraffe_core::{ColorName, GuiraffeTheme, ModifiersExt, Variant};
 
 use crate::{
     axis::Axis,
@@ -917,8 +917,9 @@ impl CurveView {
     /// One step of the pointer gesture (press-to-drag; positions local to the body). Edits
     /// apply live, so a cancel (Escape, a lost release) ends the drag where it is.
     fn step(&mut self, step: GestureStep<()>, cx: &mut Context<Self>) {
-        let at =
-            |p: guiraffe_gpui::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
+        let at = |p: guiraffe_gpui::Point<Pixels>| {
+            (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)))
+        };
         match step {
             GestureStep::Press(p) => {
                 self.held = p.modifiers;

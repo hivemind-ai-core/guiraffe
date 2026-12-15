@@ -3,12 +3,12 @@
 //! its source in `FlowEvent::SelectionChanged`.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{Entity, Focusable, TestAppContext, VisualTestContext};
 use guiraffe_core::protocol::{ActionBus, Source};
 use guiraffe_flow::{
     FlowAction, FlowEvent, FlowState,
     core::{Edge, Graph, Node, Point, Viewport},
 };
+use guiraffe_gpui::{Entity, Focusable, TestAppContext, VisualTestContext};
 
 fn graph() -> Graph {
     Graph::from_parts(

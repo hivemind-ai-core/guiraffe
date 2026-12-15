@@ -1,8 +1,4 @@
 //! Golden screenshots of the open command ribbon in both schemes.
-use guiraffe_gpui::{
-    App, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,
-    Styled, Window, div, px, size,
-};
 use guiraffe_commands::{
     Command, CommandId, Commands, ContextStack, Keybinding, Payload, When, WhenContext,
     ribbon::{
@@ -11,6 +7,10 @@ use guiraffe_commands::{
     },
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, Size, apply};
+use guiraffe_gpui::{
+    App, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,
+    Styled, Window, div, px, size,
+};
 use guiraffe_test::snapshot::{SnapshotConfig, assert_snapshot};
 use std::{collections::BTreeMap, rc::Rc, sync::Arc};
 

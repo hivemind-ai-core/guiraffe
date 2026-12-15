@@ -1,11 +1,11 @@
 //! A stack of ruler rows on one time viewport (sections, loop and time selection, bars with
 //! the playhead): each row's gestures follow its layers, and playhead moves render no row.
+use guiraffe_core::live::{LiveCell, LivePublisher};
+use guiraffe_geometry::axis::{Axis, TimeFormat};
 use guiraffe_gpui::{
     Context, Entity, IntoElement, MouseButton, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, point, px,
 };
-use guiraffe_core::live::{LiveCell, LivePublisher};
-use guiraffe_geometry::axis::{Axis, TimeFormat};
 use guiraffe_state::Store;
 use guiraffe_timeline::ruler_model::*;
 use guiraffe_timeline::*;

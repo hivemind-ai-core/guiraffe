@@ -2,7 +2,9 @@ use crate::common;
 use gpui_component::{avatar::Avatar, button::Button, kbd::Kbd, label::Label, text::TextView};
 use guiraffe_gpui::base::test_support::texts;
 use guiraffe_gpui::test::TestWindowExt;
-use guiraffe_gpui::{AppContext, Context, Keystroke, TestAppContext, Window, div, prelude::*, px, size};
+use guiraffe_gpui::{
+    AppContext, Context, Keystroke, TestAppContext, Window, div, prelude::*, px, size,
+};
 
 struct Painted;
 impl Render for Painted {

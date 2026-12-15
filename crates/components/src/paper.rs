@@ -1,10 +1,10 @@
 //! Paper (a themed surface) and Card (Paper with full-bleed sections).
 
+use guiraffe_core::{Size, SurfaceKind};
 use guiraffe_gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, StyleRefinement, Window, div,
     prelude::*, px,
 };
-use guiraffe_core::{Size, SurfaceKind};
 
 use crate::style::{hsla, radius, refine, shadows, surfaces};
 

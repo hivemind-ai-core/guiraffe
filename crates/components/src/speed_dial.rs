@@ -3,9 +3,9 @@ pub(crate) mod document;
 use crate::disclosure_motion;
 use std::{f32::consts::PI, time::Duration};
 
+use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Press, PressableExt, Variant, keyed_focus};
 use guiraffe_gpui::assets::IconName;
 use guiraffe_gpui::{component::tooltip::Tooltip, prelude::*, *};
-use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Press, PressableExt, Variant, keyed_focus};
 use guiraffe_motion::{Animated, MotionPrefs, Spring, Timing};
 
 use crate::style::radius;

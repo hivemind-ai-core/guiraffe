@@ -1,13 +1,13 @@
 //! Extendable bases cost nothing they don't use: a ruler stack whose playhead moves renders
 //! no ruler row, a TracksView lane painter adds no frame allocation, and hovering host clip
 //! zones renders no ancestor and allocates nothing per move.
+use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_core::live::{LiveCell, LivePublisher};
+use guiraffe_geometry::axis::{Axis, TimeFormat};
 use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, IntoElement, Modifiers, MouseMoveEvent,
     ParentElement, PlatformInput, Render, Styled, Window, WindowHandle, div, point, px, size,
 };
-use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
-use guiraffe_core::live::{LiveCell, LivePublisher};
-use guiraffe_geometry::axis::{Axis, TimeFormat};
 use guiraffe_test::render::RenderCounter;
 use guiraffe_timeline::{
     RulerStyle, TimeRuler, Track, TracksView,
@@ -21,8 +21,10 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
+    let mut app = HeadlessAppContext::with_asset_source(
+        text,
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+    );
     app.update(guiraffe_layout::init);
     app
 }

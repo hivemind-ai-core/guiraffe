@@ -2,13 +2,13 @@
 //! geometry, the modifier and key maps, and copy/paste.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
-    Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
-};
 use guiraffe_core::{
     apply,
     protocol::{Action, ActionBus, ActionError, ControlId, Group, Interceptor, Outcome, Source},
+};
+use guiraffe_gpui::{
+    Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
+    Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
 use guiraffe_state::Store;
 

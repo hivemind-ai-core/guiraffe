@@ -1,15 +1,15 @@
 use crate::catalog::Entry;
-use guiraffe_gpui::{
-    AnyView, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    ParentElement, Render, SharedString, StyleRefinement, Styled, Subscription, Window,
-    component::dock::{BasePanel, DockLayout},
-    div, px,
-};
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_dnd::{
     Card, SortableBoard,
     dock::{self, DockEvent, DockPlacement, Panel, PanelEvent},
     sortable::SortEvent,
+};
+use guiraffe_gpui::{
+    AnyView, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
+    ParentElement, Render, SharedString, StyleRefinement, Styled, Subscription, Window,
+    component::dock::{BasePanel, DockLayout},
+    div, px,
 };
 use guiraffe_layout::LayoutStore;
 

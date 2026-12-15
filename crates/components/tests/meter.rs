@@ -2,10 +2,6 @@
 //! that continues on its own after the host stops feeding.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    AppContext, Context, Entity, IntoElement, MouseButton, ParentElement, Render, Styled,
-    TestAppContext, Window, div, px, size,
-};
 use guiraffe_components::{
     ClipReset, Level, MeterBank, MeterLevels, MeterOptions, ScaleSide, meter::RESET_CLIP,
 };
@@ -13,6 +9,10 @@ use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
     protocol::{ActionBus, Source},
+};
+use guiraffe_gpui::{
+    AppContext, Context, Entity, IntoElement, MouseButton, ParentElement, Render, Styled,
+    TestAppContext, Window, div, px, size,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 

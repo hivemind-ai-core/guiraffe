@@ -7,14 +7,14 @@
 //! The old slider had no live feed and the old fader the kit slider's drag, so a fed slider
 //! is held to the fed knob's ceiling and a dragged fader to the dragged slider's.
 
+use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_components::controls::{ValueControl, ValueStyle};
+use guiraffe_components::mapping::{Curve, Unit, ValueMap};
 use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, IntoElement, Modifiers, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, PlatformInput, Render, Styled,
     Window, WindowHandle, div, point, px, size,
 };
-use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
-use guiraffe_components::controls::{ValueControl, ValueStyle};
-use guiraffe_components::mapping::{Curve, Unit, ValueMap};
 
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;
@@ -34,8 +34,10 @@ fn cutoff() -> ValueMap {
 
 fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
+    let mut app = HeadlessAppContext::with_asset_source(
+        text,
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+    );
     app.update(guiraffe_components::init);
     app
 }

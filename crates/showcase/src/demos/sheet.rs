@@ -1,8 +1,8 @@
+use guiraffe_components::{SegmentedControl, SegmentedEvent};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, div, px,
 };
-use guiraffe_components::{SegmentedControl, SegmentedEvent};
 use guiraffe_sheet::{
     Alignment, Cell, CellFormat, CellPos, NumberFormat, Sheet, SheetModel, SheetState,
 };

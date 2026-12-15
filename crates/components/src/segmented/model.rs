@@ -3,11 +3,11 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use guiraffe_gpui::{SharedString, component::IconNamed};
 use guiraffe_core::{
     protocol::{Action, ActionError, bus_id, names},
     widget_value::Value,
 };
+use guiraffe_gpui::{SharedString, component::IconNamed};
 use guiraffe_state::{Event, Fx, Store};
 
 /// An item's stable key. At most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1): the action bus carries it as

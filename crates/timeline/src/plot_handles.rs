@@ -50,13 +50,6 @@
 use guiraffe_geometry::snap::{FixedMeter, Snap2, SnapTargets};
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::component::menu::{ContextMenuExt, PopupMenu};
-use guiraffe_gpui::{
-    App, AppContext, Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, Hsla,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, Render, Role,
-    ScrollDelta, SharedString, Styled, Subscription, TestSupportExt, Window, div, point, px, quad,
-    size,
-};
 use guiraffe_components::{
     canvas::{
         Canvas, CanvasEvent, CanvasState, ItemKey, ItemKeyEvent, ItemKeyOutcome, ItemNavigation,
@@ -74,6 +67,13 @@ use guiraffe_core::{
 use guiraffe_geometry::{
     ViewTransform,
     axis::{Axis, ValueRange},
+};
+use guiraffe_gpui::component::menu::{ContextMenuExt, PopupMenu};
+use guiraffe_gpui::{
+    App, AppContext, Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, Hsla,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, Render, Role,
+    ScrollDelta, SharedString, Styled, Subscription, TestSupportExt, Window, div, point, px, quad,
+    size,
 };
 
 use crate::plot::{Ink, PlotSurface};
@@ -369,7 +369,10 @@ pub fn plot_transform(
 ) -> ViewTransform {
     let bounds = guiraffe_gpui::Bounds::new(
         guiraffe_gpui::point(guiraffe_gpui::px(0.), guiraffe_gpui::px(0.)),
-        guiraffe_gpui::size(guiraffe_gpui::px(width as f32), guiraffe_gpui::px(height as f32)),
+        guiraffe_gpui::size(
+            guiraffe_gpui::px(width as f32),
+            guiraffe_gpui::px(height as f32),
+        ),
     );
     crate::plot::plot_context(
         crate::plot::fit_axis(axis, fit_x, width),

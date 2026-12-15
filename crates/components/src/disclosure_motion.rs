@@ -1,5 +1,5 @@
-use guiraffe_gpui::{App, EntityId, Window};
 use guiraffe_core::{GuiraffeTheme, PressColors, Variant};
+use guiraffe_gpui::{App, EntityId, Window};
 use guiraffe_motion::{Animated, MotionPrefs};
 
 /// Frames must explicitly invalidate the control that owns the spring. The backend's

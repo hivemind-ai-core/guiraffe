@@ -10,11 +10,11 @@
 
 use std::{any::Any, fmt, panic::Location, rc::Rc};
 
+use guiraffe_core::protocol::{ActionBus, Source};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, ElementId, IntoElement, Render, RenderOnce,
     WeakEntity, Window,
 };
-use guiraffe_core::protocol::{ActionBus, Source};
 
 use crate::{Event, Fx, Store, lens::Lens, store::Slot};
 

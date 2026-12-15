@@ -1380,7 +1380,11 @@ impl WaylandConnection {
 
     /// Shows `cursor`'s image on the pointer surface, returning whether it did (a blocked or
     /// unfocused window, or a raster the buffer scale cannot divide, falls back).
-    pub(crate) fn set_custom_cursor(&self, cursor: &gpui::CustomCursor, _scale_factor: f32) -> bool {
+    pub(crate) fn set_custom_cursor(
+        &self,
+        cursor: &gpui::CustomCursor,
+        _scale_factor: f32,
+    ) -> bool {
         let mut state = self.0.borrow_mut();
         let Some(focused_window) = state.mouse_focused_window.clone() else {
             return false;
@@ -2563,7 +2567,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                 if let Some(window) = state.mouse_focused_window.clone() {
                     if window.is_blocked() {
                         let default_style = CursorStyle::Arrow;
-                        if state.cursor_style != Some(default_style) || state.custom_cursor.is_some()
+                        if state.cursor_style != Some(default_style)
+                            || state.custom_cursor.is_some()
                         {
                             let serial = state.serial_tracker.get(SerialKind::MouseEnter);
                             state.cursor_style = Some(default_style);

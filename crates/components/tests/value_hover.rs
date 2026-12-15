@@ -3,13 +3,13 @@
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::controls::{ValueControl, ValueEvent, ValueStyle};
+use guiraffe_components::mapping::ValueMap;
 use guiraffe_gpui::{
     AnyView, Context, Entity, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseExitEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, PlatformInput, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, point, px,
 };
-use guiraffe_components::controls::{ValueControl, ValueEvent, ValueStyle};
-use guiraffe_components::mapping::ValueMap;
 
 struct Host(Vec<AnyView>);
 impl Render for Host {

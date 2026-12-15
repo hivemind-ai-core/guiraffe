@@ -1,12 +1,12 @@
 //! Issue 156: a dropdown and a context menu with the item under the pointer highlighted, in
 //! both themes. The highlight is the theme's menu highlight, which clears 3:1 against the menu.
+use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     AppContext, Context, ElementId, Entity, IntoElement, ParentElement, Render, Styled, Window,
     component::menu::{PopupMenu, PopupMenuItem},
     div, px, size,
     test::TestWindowExt,
 };
-use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 struct Host(Entity<PopupMenu>);

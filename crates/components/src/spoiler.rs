@@ -8,12 +8,12 @@
 
 pub(crate) mod document;
 
+use guiraffe_core::{ColorName, GuiraffeTheme, Press, PressableExt, Size, Variant};
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, ParentElement, Render, SharedString, Styled, TestSupportExt,
     Window, canvas, div, prelude::*, px,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Press, PressableExt, Size, Variant};
 use guiraffe_motion::{Animated, Easing, MotionPrefs, Timing};
 
 use crate::style::{radius, theme};
@@ -276,11 +276,9 @@ impl Render for Spoiler {
                     .text_size(px(size.font_size() * scale))
                     .aria_expanded(expanded)
                     .press(&press, &self.focus, window)
-                    .on_click(
-                        cx.listener(|this: &mut Self, _: &guiraffe_gpui::ClickEvent, _, cx| {
-                            this.toggle(cx)
-                        }),
-                    )
+                    .on_click(cx.listener(
+                        |this: &mut Self, _: &guiraffe_gpui::ClickEvent, _, cx| this.toggle(cx),
+                    ))
                     .child(label),
             )
     }

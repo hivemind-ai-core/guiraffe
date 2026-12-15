@@ -1,10 +1,10 @@
+use guiraffe_charts::{
+    Channels, ChartEvent, ChartOptions, ChartSpec, ChartView, Domain, Layer, Mark, SeriesId,
+};
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, MouseButton, ParentElement, Render, Role,
     StyleRefinement, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
     test::{TestQueryExt, TestWindowExt},
-};
-use guiraffe_charts::{
-    Channels, ChartEvent, ChartOptions, ChartSpec, ChartView, Domain, Layer, Mark, SeriesId,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -113,7 +113,11 @@ fn mount(cx: &mut TestAppContext) -> (TestChart, &mut VisualTestContext) {
     )
 }
 
-fn mouse_at(window: &mut VisualTestContext, x: f32, y: f32) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
+fn mouse_at(
+    window: &mut VisualTestContext,
+    x: f32,
+    y: f32,
+) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
     window.update(|window, _| {
         let bounds = window.find("chart-canvas").bounds();
         let width = f32::from(bounds.size.width) - 95.;

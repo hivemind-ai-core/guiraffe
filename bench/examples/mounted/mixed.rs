@@ -1,6 +1,5 @@
 use super::*;
 use crate::{flow_graph, memory_kib, streaming_spec};
-use guiraffe_gpui::AnyView;
 use guiraffe_charts::{ChartOptions, ChartSource, ChartView, Stream};
 use guiraffe_chat::{ChatState, Message, MessageId, Role};
 use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer, Position, SourceRange};
@@ -9,6 +8,7 @@ use guiraffe_flow::{
     Flow,
     core::{Point as FlowPoint, Viewport},
 };
+use guiraffe_gpui::AnyView;
 use guiraffe_overlays::{
     OverlayHost,
     stack::Policy,

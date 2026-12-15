@@ -5,11 +5,11 @@
 //! card, move past the drag threshold, draw, capture.
 use std::sync::Arc;
 
+use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     HeadlessAppContext, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, PlatformInput,
     Point, point, px, size,
 };
-use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, assert_snapshot};
 
 /// Logical coordinates in the 1100x760 showcase window: the "Draft release notes" card

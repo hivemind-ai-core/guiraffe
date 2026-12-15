@@ -13,12 +13,6 @@
 
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
-use guiraffe_gpui::{
-    AnyElement, App, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable,
-    Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render,
-    Role, ScrollEvent, SharedString, Styled, TestSupportExt, WeakEntity, Window, canvas, div,
-    prelude::*, px,
-};
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers, Press};
 use guiraffe_core::cursor::CursorExt as _;
 use guiraffe_core::{
@@ -33,6 +27,12 @@ use guiraffe_core::{
 use guiraffe_geometry::extent::Extents;
 use guiraffe_geometry::select::{Ordering, SelectMode, SelectModifiers, SelectOp, Selection};
 use guiraffe_geometry::snap::{FixedMeter, MeterMap, Snap, SnapSource, SnapTargets, Snapped};
+use guiraffe_gpui::{
+    AnyElement, App, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable,
+    Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render,
+    Role, ScrollEvent, SharedString, Styled, TestSupportExt, WeakEntity, Window, canvas, div,
+    prelude::*, px,
+};
 use guiraffe_state::{Selected, Store};
 
 pub use crate::tracks_model::{
@@ -267,7 +267,11 @@ pub trait ClipZones: 'static {
     /// The zone at `local` (clip space: from the clip's top-left corner), if any. Runs on
     /// every hover move and press over a clip, so keep it cheap and allocation-free: compare
     /// against rectangles derived from `clip.size` (a fade corner, a top-edge gain handle).
-    fn zone_at(&self, clip: &ZoneQuery<'_>, local: guiraffe_gpui::Point<Pixels>) -> Option<ClipZone>;
+    fn zone_at(
+        &self,
+        clip: &ZoneQuery<'_>,
+        local: guiraffe_gpui::Point<Pixels>,
+    ) -> Option<ClipZone>;
     /// A step of a gesture that pressed a [`ZoneTarget::Host`] zone: the `Press`, then every
     /// later step (`Begin`, `Update`, `End`, `Click` or `Cancel`) wherever the pointer is.
     /// Edit through your own store actions.

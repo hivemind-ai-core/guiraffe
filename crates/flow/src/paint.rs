@@ -1,11 +1,11 @@
 //! Cached world-space tessellation with bounded storage and indexed culling.
 use crate::{Background, Gesture, Interaction};
-use guiraffe_gpui::{Bounds, Path, PathBuilder, PathVertex, Pixels, Window, fill, point, px};
 use guiraffe_core::{GuiraffeTheme, Rgb, Surfaces};
 use guiraffe_flow_core::{
     Edge, EdgeId, EdgePath, Graph, Marker, Node, Point as WorldPoint, Rect, Scene, StrokeStyle,
     Viewport, Visible,
 };
+use guiraffe_gpui::{Bounds, Path, PathBuilder, PathVertex, Pixels, Window, fill, point, px};
 use std::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet},
@@ -229,7 +229,11 @@ impl MeshCache {
         });
         self.mesh_bytes = self.entries.values().map(|(_, _, path)| path.bytes()).sum();
     }
-    fn begin_edges(&mut self, viewport: (Viewport, guiraffe_gpui::Size<Pixels>), visible: &[EdgeId]) {
+    fn begin_edges(
+        &mut self,
+        viewport: (Viewport, guiraffe_gpui::Size<Pixels>),
+        visible: &[EdgeId],
+    ) {
         if self.admission_limited && self.last_mesh_viewport != Some(viewport) {
             self.entries.retain(|id, (_, _, path)| {
                 if visible.binary_search(id).is_ok() {
@@ -1496,7 +1500,9 @@ mod tests {
     }
     #[guiraffe_gpui::test]
     #[ignore = "materializes and indexes 10 million nodes; run separately from the workspace gate"]
-    fn ten_million_nodes_keep_detailed_viewport_work_constant(cx: &mut guiraffe_gpui::TestAppContext) {
+    fn ten_million_nodes_keep_detailed_viewport_work_constant(
+        cx: &mut guiraffe_gpui::TestAppContext,
+    ) {
         use guiraffe_gpui::{AppContext, WindowOptions, test::TestWindowExt};
 
         let mut results = Vec::new();
@@ -1615,7 +1621,9 @@ mod tests {
     }
 
     #[guiraffe_gpui::test]
-    fn intermediate_zoom_uses_overview_only_for_dense_viewports(cx: &mut guiraffe_gpui::TestAppContext) {
+    fn intermediate_zoom_uses_overview_only_for_dense_viewports(
+        cx: &mut guiraffe_gpui::TestAppContext,
+    ) {
         use guiraffe_gpui::{AppContext, WindowOptions, test::TestWindowExt};
         let graph = Graph::from_parts(
             (0..5_000).map(|id| {

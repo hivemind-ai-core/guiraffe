@@ -1,11 +1,11 @@
 //! Coloured edges cost no more per frame than plain ones (#160): edges batch by colour, so
 //! an unchanged frame of one-colour edges allocates no more than a frame of plain edges does.
 
-use guiraffe_gpui::{AppContext, TestAppContext, WindowOptions, test::TestWindowExt};
 use guiraffe_flow::{
     Flow,
     core::{Edge, Graph, Hue, Node, Point},
 };
+use guiraffe_gpui::{AppContext, TestAppContext, WindowOptions, test::TestWindowExt};
 use guiraffe_test::alloc::{CountingAllocator, count_allocations};
 
 #[global_allocator]

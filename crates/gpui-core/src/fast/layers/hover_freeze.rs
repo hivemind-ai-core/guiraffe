@@ -35,8 +35,8 @@ use scheduler::Instant;
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use crate::{
-    App, Hitbox, HoverListenerMode, MouseDownEvent, Pixels, Point, ScrollDelta, ScrollEvent,
-    Task, TouchPhase, Window,
+    App, Hitbox, HoverListenerMode, MouseDownEvent, Pixels, Point, ScrollDelta, ScrollEvent, Task,
+    TouchPhase, Window,
 };
 
 /// How long after the last wheel event hover stays held still.
@@ -425,7 +425,10 @@ mod tests {
         cx.run_until_parked();
         assert!(!pending(cx), "and its one task ends with it");
         // `frozen` reads the real clock, which the test does not advance.
-        assert!(!held_after_a_pause(cx, window), "a wheel holds hover no longer");
+        assert!(
+            !held_after_a_pause(cx, window),
+            "a wheel holds hover no longer"
+        );
     }
 
     #[crate::test]

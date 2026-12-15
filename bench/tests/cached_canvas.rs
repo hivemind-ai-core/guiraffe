@@ -5,13 +5,13 @@
 //! after a warm-up), with notes as the piano roll draws them: a rectangle, a clipped label
 //! and a short curve. The view shows the same notes whatever the count; the rest lie below.
 
-use guiraffe_gpui::{
-    AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render, Styled,
-    Window, WindowHandle, div, hsla, px, size,
-};
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_components::cached_canvas::{
     CachedCanvas, CachedCanvasState, Mark, Sketch, ViewTransform, WorldPoint, WorldRect,
+};
+use guiraffe_gpui::{
+    AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render, Styled,
+    Window, WindowHandle, div, hsla, px, size,
 };
 
 #[global_allocator]
@@ -32,8 +32,10 @@ const SLACK: u64 = 8;
 
 fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
+    let mut app = HeadlessAppContext::with_asset_source(
+        text,
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+    );
     app.update(guiraffe_components::init);
     app
 }

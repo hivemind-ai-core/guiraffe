@@ -498,12 +498,15 @@ impl Render for Notification {
                             })),
                     ),
             )
-            .when_some(self.on_click.clone().filter(|_| occlude), |this, on_click| {
-                this.on_click(cx.listener(move |view, event, window, cx| {
-                    view.dismiss(window, cx);
-                    on_click(event, window, cx);
-                }))
-            })
+            .when_some(
+                self.on_click.clone().filter(|_| occlude),
+                |this, on_click| {
+                    this.on_click(cx.listener(move |view, event, window, cx| {
+                        view.dismiss(window, cx);
+                        on_click(event, window, cx);
+                    }))
+                },
+            )
             .on_aux_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
                 if occlude && event.is_middle_click() {
                     view.dismiss(window, cx);

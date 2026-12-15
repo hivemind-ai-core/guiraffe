@@ -1,4 +1,3 @@
-
 use gpui::AssetSource;
 guiraffe_gpui_assets::icon_assets!(AppAssets, [Search, Check]);
 fn main() {

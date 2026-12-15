@@ -1,14 +1,14 @@
 //! guiraffe-datagrid: a million computed rows with live knobs, plus a small editable grid.
 
-use guiraffe_gpui::{
-    AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
-    Subscription, Window, div, px,
-};
 use guiraffe_components::{SegmentedControl, SegmentedEvent, Text};
 use guiraffe_core::{Density, Size};
 use guiraffe_datagrid::{
     Align, CellRef, ColumnDef, DataGrid, EditError, Filter, FnSource, GridEvent, GridHandle,
     GridOptions, Pin, SelectionMode, SortDir, SortKey, VecSource,
+};
+use guiraffe_gpui::{
+    AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
+    Subscription, Window, div, px,
 };
 use std::sync::Arc;
 

@@ -202,7 +202,12 @@ impl CustomCursor {
         Ok(Self::new(size, hotspot, fallback, Source::Bitmaps(list)))
     }
 
-    fn new(size: Size<Pixels>, hotspot: Point<Pixels>, fallback: CursorStyle, source: Source) -> Self {
+    fn new(
+        size: Size<Pixels>,
+        hotspot: Point<Pixels>,
+        fallback: CursorStyle,
+        source: Source,
+    ) -> Self {
         Self(Arc::new(Inner {
             id: CustomCursorId::next(),
             size,
@@ -250,7 +255,12 @@ impl CustomCursor {
                 if let Some((_, bitmap)) = rasters.iter().find(|(k, _)| *k == key) {
                     return Some(bitmap.clone());
                 }
-                let bitmap = Arc::new(rasterize(tree, self.0.size, self.0.hotspot, key as f32 / 4.0)?);
+                let bitmap = Arc::new(rasterize(
+                    tree,
+                    self.0.size,
+                    self.0.hotspot,
+                    key as f32 / 4.0,
+                )?);
                 rasters.push((key, bitmap.clone()));
                 Some(bitmap)
             }

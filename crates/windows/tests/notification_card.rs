@@ -1,11 +1,11 @@
 //! Visual goldens for the notification card in both schemes.
 use std::sync::Arc;
 
+use guiraffe_core::{GuiraffeTheme, Scheme, Size, apply};
 use guiraffe_gpui::{
     AppContext, Context, HeadlessAppContext, IntoElement, ParentElement, Render, Styled, Window,
     div, px, size,
 };
-use guiraffe_core::{GuiraffeTheme, Scheme, Size, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, assert_snapshot};
 use guiraffe_windows::notify::{NotificationCard, WindowNotification};
 

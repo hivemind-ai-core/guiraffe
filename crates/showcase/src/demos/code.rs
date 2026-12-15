@@ -5,13 +5,6 @@
 use super::{column, example};
 use crate::catalog::Entry;
 use crate::knobs::{Knob, KnobValues, Preview, playground_with_update};
-use guiraffe_gpui::component::Disableable;
-use guiraffe_gpui::component::button::Button;
-use guiraffe_gpui::component::text::{MarkdownExtensions, TextView, TextViewState};
-use guiraffe_gpui::{
-    AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render,
-    Styled, Window, div, px,
-};
 use guiraffe_code::{
     Anchor, AnchorBias, Annotation, AnnotationKind, BlameCommit, CodeDocument, CodeHandle,
     CodeOptions, CodeViewer, DecorationInput, DecorationStyle, Decorations, Fold, GutterColumn,
@@ -20,6 +13,13 @@ use guiraffe_code::{
 };
 use guiraffe_components::Text;
 use guiraffe_core::{ColorName, GuiraffeTheme, Size};
+use guiraffe_gpui::component::Disableable;
+use guiraffe_gpui::component::button::Button;
+use guiraffe_gpui::component::text::{MarkdownExtensions, TextView, TextViewState};
+use guiraffe_gpui::{
+    AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render,
+    Styled, Window, div, px,
+};
 use std::{collections::BTreeMap, rc::Rc, sync::Arc};
 
 pub fn entries() -> Vec<Entry> {

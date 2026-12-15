@@ -1,7 +1,7 @@
 //! Interpolation between values.
 
-use guiraffe_gpui::{Hsla, Pixels, Point, Size, px};
 use guiraffe_core::Rgb;
+use guiraffe_gpui::{Hsla, Pixels, Point, Size, px};
 
 /// Linear interpolation. `t` may lie outside `[0, 1]` (springs and back-easings overshoot);
 /// colors clamp `t` to `[0, 1]` because channel values cannot overshoot.

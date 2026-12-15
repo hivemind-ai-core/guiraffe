@@ -5,11 +5,11 @@ use std::{
 };
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
+use guiraffe_core::ColorName;
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
     TestAppContext, VisualTestContext, Window, prelude::FluentBuilder, test::TestWindowExt,
 };
-use guiraffe_core::ColorName;
 use guiraffe_test::render::RenderCounter;
 
 use crate::*;
@@ -224,7 +224,11 @@ fn native_pointer_drag_creates_a_snapped_event(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     let end = start + guiraffe_gpui::point(guiraffe_gpui::px(0.), guiraffe_gpui::px(30.));
     vcx.simulate_mouse_down(start, guiraffe_gpui::MouseButton::Left, Default::default());
-    vcx.simulate_mouse_move(end, Some(guiraffe_gpui::MouseButton::Left), Default::default());
+    vcx.simulate_mouse_move(
+        end,
+        Some(guiraffe_gpui::MouseButton::Left),
+        Default::default(),
+    );
     vcx.simulate_mouse_up(end, guiraffe_gpui::MouseButton::Left, Default::default());
     vcx.run_until_parked();
     vcx.update(|window, _| {
@@ -647,7 +651,8 @@ fn clicks_without_travel_select_instead_of_editing(cx: &mut TestAppContext) {
     let cell = vcx
         .debug_bounds("calendar-month-cell-2026-11-10")
         .unwrap_or_else(|| panic!("month cell is laid out"));
-    let point = cell.bottom_left() + guiraffe_gpui::point(guiraffe_gpui::px(20.), guiraffe_gpui::px(-10.));
+    let point =
+        cell.bottom_left() + guiraffe_gpui::point(guiraffe_gpui::px(20.), guiraffe_gpui::px(-10.));
     vcx.simulate_click(point, Default::default());
     vcx.run_until_parked();
     assert!(
@@ -825,7 +830,8 @@ fn enter_on_a_focused_toolbar_button_presses_the_button(cx: &mut TestAppContext)
     }
     vcx.simulate_keystrokes("enter");
     vcx.simulate_event(guiraffe_gpui::KeyUpEvent {
-        keystroke: guiraffe_gpui::Keystroke::parse("enter").unwrap_or_else(|error| panic!("{error}")),
+        keystroke: guiraffe_gpui::Keystroke::parse("enter")
+            .unwrap_or_else(|error| panic!("{error}")),
     });
     vcx.run_until_parked();
     vcx.update(|_, cx| {
@@ -998,9 +1004,15 @@ fn now_timer_stops_when_clipped_offscreen(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn zero_size_viewport_recovers(cx: &mut TestAppContext) {
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
-    vcx.simulate_resize(guiraffe_gpui::size(guiraffe_gpui::px(0.), guiraffe_gpui::px(0.)));
+    vcx.simulate_resize(guiraffe_gpui::size(
+        guiraffe_gpui::px(0.),
+        guiraffe_gpui::px(0.),
+    ));
     vcx.run_until_parked();
-    vcx.simulate_resize(guiraffe_gpui::size(guiraffe_gpui::px(1_000.), guiraffe_gpui::px(700.)));
+    vcx.simulate_resize(guiraffe_gpui::size(
+        guiraffe_gpui::px(1_000.),
+        guiraffe_gpui::px(700.),
+    ));
     vcx.run_until_parked();
     assert!(vcx.debug_bounds("calendar-day-2026-11-21").is_some());
     vcx.update(|_, cx| assert!(state.read(cx).viewport_minutes > 0));
@@ -1231,7 +1243,8 @@ fn the_ring_marks_what_enter_selects_and_lets_clicks_through(cx: &mut TestAppCon
         })
     });
     vcx.run_until_parked();
-    let point = event[0].origin + guiraffe_gpui::point(guiraffe_gpui::px(20.), guiraffe_gpui::px(10.));
+    let point =
+        event[0].origin + guiraffe_gpui::point(guiraffe_gpui::px(20.), guiraffe_gpui::px(10.));
     vcx.simulate_click(point, Default::default());
     vcx.run_until_parked();
     assert_eq!(

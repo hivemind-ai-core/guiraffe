@@ -1,12 +1,12 @@
 //! Explicit window moves for application-owned panel instances.
 use super::{DockArea, DockPlacement, Panel, panel_handle};
+use guiraffe_core::protocol::{
+    Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe, names,
+};
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, Focusable, SharedString, Subscription,
     WeakEntity, Window, WindowOptions,
     component::dock::{InsertTarget, NodeId, PaneRef, PaneTree, PanelId},
-};
-use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe, names,
 };
 use guiraffe_layout::LayoutStore;
 use guiraffe_windows::{OpenMode, WindowKey, WindowManager};

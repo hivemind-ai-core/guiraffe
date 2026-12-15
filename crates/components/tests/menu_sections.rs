@@ -4,13 +4,13 @@
 //! test app (no installed fonts) must not be the one that resolves it here.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
-    component::menu::PopupMenu, component::menu::PopupMenuItem, div, px, rgb, size,
-};
 use guiraffe_core::{
     GuiraffeTheme, MenuSectionAlign, MenuSectionId, MenuSectionStyle, RegisterMenuSection, Scheme,
     StylePatch, apply, provide,
+};
+use guiraffe_gpui::{
+    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
+    component::menu::PopupMenu, component::menu::PopupMenuItem, div, px, rgb, size,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 

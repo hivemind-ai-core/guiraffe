@@ -2,12 +2,12 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use guiraffe_gpui::{App, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window};
 use guiraffe_core::{
     ColorName,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
+use guiraffe_gpui::{App, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window};
 
 use super::{CurveEvent, CurveSeries, CurveView, ValueRange};
 use crate::{Curve, Interp, Key, TangentMode, widget_specs};

@@ -1,8 +1,8 @@
 //! Visual goldens for the four timeline views, light and dark, on the active backend.
+use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
-use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 use guiraffe_geometry::axis::{Axis, TimeFormat};
@@ -21,7 +21,8 @@ struct Scene {
 
 impl Render for Scene {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let cell = |e: guiraffe_gpui::AnyView| div().h(px(180.)).w_full().overflow_hidden().child(e);
+        let cell =
+            |e: guiraffe_gpui::AnyView| div().h(px(180.)).w_full().overflow_hidden().child(e);
         div()
             .bg(GuiraffeTheme::global(cx).surfaces().border.to_hsla())
             .size_full()

@@ -25,6 +25,11 @@
 
 use std::rc::Rc;
 
+use guiraffe_core::{
+    Orientation, Size,
+    protocol::{Action, ActionBus, ControlId, Source, names},
+    widget_value::Value,
+};
 use guiraffe_gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Refineable, RenderOnce, SharedString, StyleRefinement, Styled, Window,
@@ -32,11 +37,6 @@ use guiraffe_gpui::{
     div,
     prelude::FluentBuilder as _,
     px,
-};
-use guiraffe_core::{
-    Orientation, Size,
-    protocol::{Action, ActionBus, ControlId, Source, names},
-    widget_value::Value,
 };
 
 use crate::{

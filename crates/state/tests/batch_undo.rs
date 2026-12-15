@@ -1,6 +1,8 @@
 //! `ActionBus::dispatch_batch` writes to a store with history as one undo step.
-use guiraffe_gpui::{AppContext, Context, Empty, Entity, TestAppContext, VisualTestContext, Window};
 use guiraffe_core::{protocol::*, widget_value::Value};
+use guiraffe_gpui::{
+    AppContext, Context, Empty, Entity, TestAppContext, VisualTestContext, Window,
+};
 use guiraffe_state::{Event, Fx, Store};
 
 #[derive(Clone, Debug, Default, PartialEq)]

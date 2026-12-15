@@ -1,10 +1,10 @@
 //! Date & time picker goldens in light and dark: closed states, and open popovers (range
 //! with presets, date-time with its time field).
 use chrono::{NaiveDate, NaiveTime};
+use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
-use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_inputs::dates::*;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 

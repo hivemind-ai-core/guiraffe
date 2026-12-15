@@ -3,15 +3,15 @@
 //! host stops feeding, and goldens in both themes.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
-    VisualTestContext, Window, div, px, size,
-};
 use guiraffe_core::live::{LivePublisher, LiveRing};
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
     protocol::{Action, ActionBus, Observe, Source, names},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
+    VisualTestContext, Window, div, px, size,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_timeline::{

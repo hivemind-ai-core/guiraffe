@@ -2,12 +2,12 @@
 
 use std::time::Duration;
 
+use guiraffe_components::*;
+use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Window, assets::IconName, div, prelude::*, px,
 };
-use guiraffe_components::*;
-use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 use guiraffe_motion::{
     Animated, Presence, Spring, Timing, TransitionKind, framed, sample_presence, set_presence,
 };

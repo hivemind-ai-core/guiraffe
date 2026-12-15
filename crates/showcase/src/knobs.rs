@@ -4,12 +4,12 @@
 //! renders the preview from the current [`KnobValues`]. Turning a knob notifies only the inner
 //! preview entity, so neither the shell nor the knob row re-renders.
 
+use guiraffe_components::{SegmentedControl, SegmentedEvent, Text};
+use guiraffe_core::{ColorName, Size, Variant};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render,
     Styled, Subscription, Window, div, px,
 };
-use guiraffe_components::{SegmentedControl, SegmentedEvent, Text};
-use guiraffe_core::{ColorName, Size, Variant};
 
 use crate::demos::{column, example};
 

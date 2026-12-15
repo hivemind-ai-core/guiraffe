@@ -444,7 +444,12 @@ fn select_returns_focus_to_its_trigger(cx: &mut TestAppContext) {
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let select = cx.new(|cx| {
-            guiraffe_gpui::component::select::SelectState::new(vec!["Apple", "Banana"], None, window, cx)
+            guiraffe_gpui::component::select::SelectState::new(
+                vec!["Apple", "Banana"],
+                None,
+                window,
+                cx,
+            )
         });
         built = Some(select.clone());
         SelectHost { select }

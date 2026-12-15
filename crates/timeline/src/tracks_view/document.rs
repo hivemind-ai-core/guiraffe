@@ -2,11 +2,11 @@
 
 use std::{collections::HashSet, sync::Arc};
 
-use guiraffe_gpui::{App, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
+use guiraffe_gpui::{App, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window};
 
 use super::{TracksEvent, TracksView};
 use crate::tracks_model::{ClipRef, SetPlayhead, SetTracks, TrackId, TrackUpdate, TracksModel};

@@ -76,10 +76,12 @@ mod rendering {
             .update(|cx| {
                 guiraffe_gpui::open_window(
                     guiraffe_gpui::WindowOptions {
-                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds {
-                            origin: Default::default(),
-                            size: size(px(80.), px(60.)),
-                        })),
+                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
+                            guiraffe_gpui::Bounds {
+                                origin: Default::default(),
+                                size: size(px(80.), px(60.)),
+                            },
+                        )),
                         focus: false,
                         show: false,
                         ..Default::default()
@@ -247,10 +249,12 @@ mod rendering {
             .update(|cx| {
                 guiraffe_gpui::open_window(
                     guiraffe_gpui::WindowOptions {
-                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds {
-                            origin: Default::default(),
-                            size: size(px(240.), px(70.)),
-                        })),
+                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
+                            guiraffe_gpui::Bounds {
+                                origin: Default::default(),
+                                size: size(px(240.), px(70.)),
+                            },
+                        )),
                         focus: false,
                         show: false,
                         ..Default::default()
@@ -328,10 +332,12 @@ mod rendering {
             .update(|cx| {
                 guiraffe_gpui::open_window(
                     guiraffe_gpui::WindowOptions {
-                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds {
-                            origin: Default::default(),
-                            size: size(px(window_width), px(260.)),
-                        })),
+                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
+                            guiraffe_gpui::Bounds {
+                                origin: Default::default(),
+                                size: size(px(window_width), px(260.)),
+                            },
+                        )),
                         focus: false,
                         show: false,
                         ..Default::default()
@@ -457,7 +463,10 @@ mod rendering {
 
     const BUTTONS_SIZE: (f32, f32) = (320., 64.);
 
-    fn buttons_window(cx: &mut HeadlessAppContext, mode: ThemeMode) -> guiraffe_gpui::AnyWindowHandle {
+    fn buttons_window(
+        cx: &mut HeadlessAppContext,
+        mode: ThemeMode,
+    ) -> guiraffe_gpui::AnyWindowHandle {
         cx.update(|cx| {
             Theme::change(mode, None, cx);
             Theme::update(cx, |theme| theme.focus_ring = false);
@@ -466,10 +475,12 @@ mod rendering {
             .update(|cx| {
                 guiraffe_gpui::open_window(
                     guiraffe_gpui::WindowOptions {
-                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds {
-                            origin: Default::default(),
-                            size: size(px(BUTTONS_SIZE.0), px(BUTTONS_SIZE.1)),
-                        })),
+                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
+                            guiraffe_gpui::Bounds {
+                                origin: Default::default(),
+                                size: size(px(BUTTONS_SIZE.0), px(BUTTONS_SIZE.1)),
+                            },
+                        )),
                         focus: false,
                         show: false,
                         ..Default::default()
@@ -679,10 +690,12 @@ mod rendering {
             .update(|cx| {
                 guiraffe_gpui::open_window(
                     guiraffe_gpui::WindowOptions {
-                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(guiraffe_gpui::Bounds {
-                            origin: Default::default(),
-                            size: size(px(window_size.0), px(window_size.1)),
-                        })),
+                        window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
+                            guiraffe_gpui::Bounds {
+                                origin: Default::default(),
+                                size: size(px(window_size.0), px(window_size.1)),
+                            },
+                        )),
                         focus: false,
                         show: false,
                         ..Default::default()
@@ -923,7 +936,10 @@ mod rendering {
         }
     }
 
-    fn table_window(cx: &mut HeadlessAppContext, focus_ring: bool) -> guiraffe_gpui::AnyWindowHandle {
+    fn table_window(
+        cx: &mut HeadlessAppContext,
+        focus_ring: bool,
+    ) -> guiraffe_gpui::AnyWindowHandle {
         cx.update(|cx| {
             Theme::change(ThemeMode::Light, None, cx);
             Theme::update(cx, |theme| theme.focus_ring = focus_ring);

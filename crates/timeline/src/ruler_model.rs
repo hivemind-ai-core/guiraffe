@@ -1,11 +1,11 @@
 //! Shared loop and locator state. Time values use the model's axis units.
 use crate::{TimeFormat, channels::snap_time};
-use guiraffe_gpui::{App, SharedString};
 use guiraffe_core::{
     ColorName,
     protocol::{Action, ActionError},
     widget_value::Value,
 };
+use guiraffe_gpui::{App, SharedString};
 use guiraffe_state::{Event, Fx, HistoryLimits, Store};
 use std::{collections::BTreeMap, ops::Range, sync::Arc};
 

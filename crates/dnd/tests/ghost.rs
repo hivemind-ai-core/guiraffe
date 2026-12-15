@@ -3,12 +3,12 @@
 
 use std::{cell::Cell, rc::Rc};
 
+use guiraffe_dnd::{DragSource, GhostStatus, GhostStyle, GhostTone};
 use guiraffe_gpui::{
     AppContext, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
     StatefulInteractiveElement, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window,
     div, point, px, test::TestWindowExt,
 };
-use guiraffe_dnd::{DragSource, GhostStatus, GhostStyle, GhostTone};
 
 struct Empty;
 

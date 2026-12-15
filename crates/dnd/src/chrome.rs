@@ -1,11 +1,11 @@
 //! Shared drag feedback: the pointer preview and the drop indicator. Every color, radius and
 //! shadow comes from the theme (API conventions §12.1).
 
+use guiraffe_core::{GuiraffeTheme, Rgb, Size};
 use guiraffe_gpui::{
     App, Bounds, BoxShadow, Context, CursorStyle, IntoElement, ParentElement, Pixels, Point,
     Render, SharedString, Styled, Window, canvas, div, point, px,
 };
-use guiraffe_core::{GuiraffeTheme, Rgb, Size};
 use std::{cell::Cell, rc::Rc};
 
 /// GPUI box shadows for a theme shadow token (scheme-scaled strength).

@@ -6,6 +6,10 @@
 //! does no other work; its rows are projected once per open, navigation or registry change.
 use super::model::{KeyOutcome, NavError, Navigator, RibbonKey, RibbonModel, Step};
 use crate::{Choices, Commands, ContextStack, InvocationSource, Param, ParamKind, params::Draft};
+use guiraffe_core::{
+    GuiraffeTheme, Size, StateKind, StyleContext, Variant,
+    protocol::{Action, ActionBus, ControlId, Source},
+};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyDownEvent, ParentElement, Render, RenderOnce, SharedString,
@@ -18,10 +22,6 @@ use guiraffe_gpui::{
     div,
     prelude::*,
     px,
-};
-use guiraffe_core::{
-    GuiraffeTheme, Size, StateKind, StyleContext, Variant,
-    protocol::{Action, ActionBus, ControlId, Source},
 };
 use std::rc::Rc;
 
@@ -1178,7 +1178,8 @@ impl RenderOnce for RibbonButton {
 }
 
 fn default_leader(cx: &App) -> guiraffe_gpui::Keystroke {
-    guiraffe_gpui::Keystroke::parse_with_os(RIBBON_LEADER, cx.platform_info().os).unwrap_or_default()
+    guiraffe_gpui::Keystroke::parse_with_os(RIBBON_LEADER, cx.platform_info().os)
+        .unwrap_or_default()
 }
 
 impl Render for RibbonState {

@@ -8,13 +8,13 @@
 
 use std::cell::{Cell, RefCell};
 
+use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,
     SharedString, Styled, Window, WindowHandle,
     component::{Sizable, badge::Badge, checkbox::Checkbox},
     div, px, size,
 };
-use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_state::{Event, Fx, KeyedList, Lens as _, Store, store};
 use guiraffe_ui::ui;
 use nix::time::{ClockId, clock_gettime};
@@ -164,8 +164,10 @@ impl Mounted<'_> {
 
 fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
+    let mut app = HeadlessAppContext::with_asset_source(
+        text,
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+    );
     app.update(guiraffe_components::init);
     app
 }

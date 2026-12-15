@@ -3,12 +3,12 @@
 
 use std::collections::VecDeque;
 
+use guiraffe_components::Text;
+use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render,
     SharedString, Styled, Subscription, Window, div, px,
 };
-use guiraffe_components::Text;
-use guiraffe_core::{GuiraffeTheme, Size};
 
 /// Lines kept; older events scroll off.
 pub const CAPACITY: usize = 5;

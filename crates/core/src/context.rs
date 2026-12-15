@@ -112,7 +112,8 @@ pub(crate) fn scope_of_word(word: u64) -> Option<guiraffe_gpui::GlobalScopeId> {
 
 impl guiraffe_gpui::InheritedState for Carried {
     fn capture(&self) -> u64 {
-        let scope = guiraffe_gpui::active_global_scope().map_or(0, guiraffe_gpui::GlobalScopeId::to_raw);
+        let scope =
+            guiraffe_gpui::active_global_scope().map_or(0, guiraffe_gpui::GlobalScopeId::to_raw);
         StyleContext::current().to_word() | u64::from(scope) << SCOPE_SHIFT
     }
     fn enter(&self, state: u64) {

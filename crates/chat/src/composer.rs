@@ -2,6 +2,8 @@ use crate::{
     Attachment, ChatEvent,
     commands::{self, TriggerKind},
 };
+use guiraffe_components::Text;
+use guiraffe_core::{ColorName, GuiraffeTheme, Size, StyleContext, Variant};
 use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::{
     component::{
@@ -11,8 +13,6 @@ use guiraffe_gpui::{
     prelude::*,
     *,
 };
-use guiraffe_components::Text;
-use guiraffe_core::{ColorName, GuiraffeTheme, Size, StyleContext, Variant};
 use guiraffe_overlays::search::{Command, SearchIndex};
 
 actions!(

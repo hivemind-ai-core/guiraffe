@@ -1,16 +1,16 @@
 //! guiraffe-timeline: Gantt, DAW tracks, dope sheet, curve editor on one shared time axis.
 
+use guiraffe_core::live::LiveRing;
+use guiraffe_geometry::axis::{Axis, LogAxis, TimeFormat, ValueAxis};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     div, px,
 };
-use guiraffe_core::live::LiveRing;
-use guiraffe_geometry::axis::{Axis, LogAxis, TimeFormat, ValueAxis};
 use guiraffe_timeline::*;
 
-use guiraffe_gpui::component::button::Button;
 use guiraffe_components::{SegmentedControl, SegmentedEvent, Text};
 use guiraffe_core::{ColorName, Size};
+use guiraffe_gpui::component::button::Button;
 
 use super::{column, example};
 use crate::catalog::Entry;

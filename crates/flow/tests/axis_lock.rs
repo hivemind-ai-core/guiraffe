@@ -3,12 +3,12 @@
 //! step.
 use std::collections::BTreeMap;
 
-use guiraffe_gpui::{TestAppContext, VisualTestContext};
 use guiraffe_core::protocol::{ActionBus, Source};
 use guiraffe_flow::{
     FlowAction, FlowState, Interaction,
     core::{AxisLock, Graph, Node, Point},
 };
+use guiraffe_gpui::{TestAppContext, VisualTestContext};
 
 fn graph(lock: AxisLock, node_lock: Option<AxisLock>) -> Graph {
     let mut first = Node::new(1, "One", Point::new(80., 120.));

@@ -1,16 +1,16 @@
 //! guiraffe-commands: one command catalog behind keyboard shortcuts, an in-app menu and the
 //! Spotlight palette, with context-specific precedence and a live keymap conflict report.
 
-use guiraffe_gpui::{
-    AnyView, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
-    ParentElement, Render, SharedString, Styled, Window, component::button::Button, div,
-};
 use guiraffe_commands::{
     Command, CommandId, CommandScope, Commands, ContextStack, Keybinding, Menu, Payload, When,
     WhenContext,
 };
 use guiraffe_components::Text;
 use guiraffe_core::Size;
+use guiraffe_gpui::{
+    AnyView, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
+    ParentElement, Render, SharedString, Styled, Window, component::button::Button, div,
+};
 
 use super::{column, example};
 use crate::catalog::Entry;

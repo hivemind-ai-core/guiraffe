@@ -1,8 +1,8 @@
 //! Demo modules, one per crate. Each exposes `entries()`.
 
-use guiraffe_gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div, px};
 use guiraffe_components::{Paper, Text};
 use guiraffe_core::Size;
+use guiraffe_gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div, px};
 
 pub mod browser;
 pub mod calendar;

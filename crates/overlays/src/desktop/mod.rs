@@ -192,7 +192,10 @@ impl DesktopNotification {
 
     /// Fire-and-forget delivery off the foreground thread; await the task for delivery errors.
     /// Use [`SystemNotifications`] to receive clicks, actions and close events.
-    pub fn show_async(&self, cx: &guiraffe_gpui::App) -> guiraffe_gpui::Task<Result<(), DesktopError>> {
+    pub fn show_async(
+        &self,
+        cx: &guiraffe_gpui::App,
+    ) -> guiraffe_gpui::Task<Result<(), DesktopError>> {
         let note = self.clone();
         deliver_async(cx, move || note.show())
     }

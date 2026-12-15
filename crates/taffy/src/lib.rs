@@ -65,6 +65,8 @@
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 #![warn(clippy::missing_docs_in_private_items)]
+// GUIraffe: relaxed for the forked crate (local changes are documented in docs/gpui-fork.md; tightening is #129).
+#![allow(clippy::missing_docs_in_private_items)]
 // Disable "unused_x" warnings when default features aren't enabled.
 #![cfg_attr(not(feature = "default"), allow(dead_code))]
 #![cfg_attr(not(feature = "default"), allow(unused_imports))]
@@ -109,8 +111,9 @@ pub use crate::compute::detailed_info::*;
 pub use crate::compute::{compute_block_align_content_offset, compute_block_layout};
 #[doc(inline)]
 pub use crate::compute::{
-    compute_cached_layout, compute_hidden_layout, compute_leaf_layout, compute_oof_layout, compute_oof_layout_for_area,
-    compute_root_layout, resolve_static_offset, round_layout, OofLayoutResult,
+    compute_cached_layout, compute_hidden_layout, compute_leaf_layout, compute_oof_layout,
+    compute_oof_layout_for_area, compute_root_layout, resolve_static_offset, round_layout,
+    OofLayoutResult,
 };
 #[doc(inline)]
 pub use crate::style::Style;

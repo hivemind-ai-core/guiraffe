@@ -2,6 +2,11 @@
 //!
 //! `cargo run -p getting-started-examples --example 05_theme`
 
+use guiraffe_components::{Card, SegmentedControl, SegmentedEvent, Text, Title};
+use guiraffe_core::{
+    ColorName, Density, GuiraffeTheme, Scheme, Size, StyleContext, StylePatch, apply, kit_size,
+    provide, set_scheme,
+};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription,
     Window, WindowOptions,
@@ -13,11 +18,6 @@ use guiraffe_gpui::{
     div,
     prelude::*,
     px,
-};
-use guiraffe_components::{Card, SegmentedControl, SegmentedEvent, Text, Title};
-use guiraffe_core::{
-    ColorName, Density, GuiraffeTheme, Scheme, Size, StyleContext, StylePatch, apply, kit_size,
-    provide, set_scheme,
 };
 
 const PRIMARIES: [(&str, ColorName); 4] = [

@@ -2,10 +2,6 @@
 
 use std::cell::RefCell;
 
-use guiraffe_gpui::{
-    AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement,
-    SharedString, Styled, Window, div, px,
-};
 use guiraffe_components::Text;
 use guiraffe_core::ColorName;
 use guiraffe_flow::{
@@ -14,6 +10,10 @@ use guiraffe_flow::{
         AutoLayout, ConnectionPolicy, Edge, EdgeType, Graph, LayoutCancellation, LayoutDirection,
         LayoutEngine, LayoutOptions, LayoutRouting, Node, Point,
     },
+};
+use guiraffe_gpui::{
+    AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement,
+    SharedString, Styled, Window, div, px,
 };
 
 use super::column;
@@ -295,25 +295,26 @@ mod tests {
             (2., Point::new(-120., -60.), "detail"),
         ] {
             let graph = graph()?;
-            let image = snapshotter.render(guiraffe_gpui::size(px(560.), px(360.)), move |_, cx| {
-                let state = cx.new(|cx| {
-                    FlowState::new(graph, cx)
-                        .expect("valid node graph")
-                        .options(FlowOptions {
-                            controls: false,
-                            toolbar: false,
-                            minimap: false,
-                            fit_on_init: false,
-                            ..Default::default()
-                        })
-                });
-                state.update(cx, |state, cx| {
+            let image =
+                snapshotter.render(guiraffe_gpui::size(px(560.), px(360.)), move |_, cx| {
+                    let state = cx.new(|cx| {
+                        FlowState::new(graph, cx)
+                            .expect("valid node graph")
+                            .options(FlowOptions {
+                                controls: false,
+                                toolbar: false,
+                                minimap: false,
+                                fit_on_init: false,
+                                ..Default::default()
+                            })
+                    });
+                    state.update(cx, |state, cx| {
+                        state
+                            .set_viewport(Viewport { zoom, pan }, cx)
+                            .expect("valid camera");
+                    });
                     state
-                        .set_viewport(Viewport { zoom, pan }, cx)
-                        .expect("valid camera");
-                });
-                state
-            })?;
+                })?;
             assert_snapshot(&format!("node-graph/zoom-{name}"), &image, &config)?;
         }
         Ok(())

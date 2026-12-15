@@ -5,6 +5,7 @@
 use crate::disclosure_motion;
 use std::rc::Rc;
 
+use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Press, PressableExt, Size, keyed_focus};
 use guiraffe_gpui::{
     base::{
         Accordion as KitAccordion, AccordionHeader, AccordionItem as KitItem, AccordionPanel,
@@ -14,7 +15,6 @@ use guiraffe_gpui::{
     prelude::*,
     *,
 };
-use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Press, PressableExt, Size, keyed_focus};
 
 use guiraffe_motion::{Animated, Spring, Timing};
 

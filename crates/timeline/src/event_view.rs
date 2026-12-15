@@ -13,15 +13,15 @@
 
 use std::{collections::HashSet, rc::Rc};
 
+use guiraffe_core::{
+    ColorName, GuiraffeTheme, Press, PressColors, PressableExt, Size, Surfaces, Variant,
+    focus_ring, ring_visible,
+};
 use guiraffe_gpui::{
     AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
     KeyBinding, ParentElement, PathBuilder, Pixels, Point, Render, RenderOnce, Role, ScrollEvent,
     SharedString, StyleRefinement, Styled, TestSupportExt, Window, canvas, div, point, prelude::*,
     px,
-};
-use guiraffe_core::{
-    ColorName, GuiraffeTheme, Press, PressColors, PressableExt, Size, Surfaces, Variant,
-    focus_ring, ring_visible,
 };
 
 pub(crate) mod document;

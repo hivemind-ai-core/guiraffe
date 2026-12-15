@@ -1,11 +1,11 @@
 //! Controlled floating tooltip; anchor coordinates are window logical pixels.
 use crate::position::{FloatingOptions, Rect};
+use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, px,
 };
 use guiraffe_gpui::{InteractiveElement, div};
-use guiraffe_core::{GuiraffeTheme, Size};
 #[derive(IntoElement)]
 pub struct FloatingTooltip {
     id: ElementId,

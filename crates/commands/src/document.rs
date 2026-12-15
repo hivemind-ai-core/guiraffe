@@ -1,11 +1,11 @@
 //! Document adapters for native command routing and menus.
 
-use guiraffe_gpui::{
-    App, ElementId, IntoElement, ParentElement, RenderOnce, Styled, WeakEntity, Window, div,
-};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, ElementId, IntoElement, ParentElement, RenderOnce, Styled, WeakEntity, Window, div,
 };
 
 use crate::{

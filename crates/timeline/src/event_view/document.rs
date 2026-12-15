@@ -1,10 +1,12 @@
 //! Document adapter for the multi-track event timeline.
 
-use guiraffe_gpui::{App, AppContext, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window};
 use guiraffe_core::{
     ColorName, Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, AppContext, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window,
 };
 
 use super::{EventOrientation, EventTimeline, EventTimelineEvent, EventTimelineState};

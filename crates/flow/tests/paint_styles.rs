@@ -1,10 +1,6 @@
 //! Flow paint styles (#160): coloured edges, typed port rings (hollow until connected),
 //! node frames (rounded, pill, none), a themed grid and no markers, in both schemes; and ports keep their hit targets and anchors.
 
-use guiraffe_gpui::{
-    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
-    Window, div, px, size, test::TestWindowExt,
-};
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowCanvas, FlowOptions, FlowState, GridStyle,
@@ -12,6 +8,10 @@ use guiraffe_flow::{
         Edge, Editor, Graph, Handle, HandleKind, Hue, Node, NodeFrame, Point, PortRing, Side,
         StrokeStyle,
     },
+};
+use guiraffe_gpui::{
+    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
+    Window, div, px, size, test::TestWindowExt,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 

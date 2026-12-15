@@ -21,11 +21,11 @@
 //! let vertical = ProgressRailStyle { orientation: Orientation::Vertical, ..ProgressRailStyle::STEPPER };
 //! ```
 
+use guiraffe_core::{ColorName, GuiraffeTheme, Press, PressableExt, Size, Variant, keyed_focus};
 use guiraffe_gpui::{
     AnyElement, App, ClickEvent, InteractiveElement, IntoElement, ParentElement, RenderOnce,
     SharedString, StyleRefinement, Styled, TestSupportExt, Window, div, prelude::*, px,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Press, PressableExt, Size, Variant, keyed_focus};
 
 use crate::Orientation;
 use crate::color_swatch::check_color;

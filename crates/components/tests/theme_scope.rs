@@ -7,16 +7,16 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    AnyView, AppContext, Background, Context, Entity, Hsla, IntoElement, ParentElement, Render,
-    RenderOnce, Styled, TestAppContext, VisualTestContext, Window, canvas, deferred, div, px,
-};
 use guiraffe_components::controls::{
     SelectControl, ToggleControl, ToggleStyle, ValueControl, ValueStyle,
 };
 use guiraffe_components::mapping::ValueMap;
 use guiraffe_components::{SegmentedControl, Text};
 use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, Scheme, ThemePatch, theme_scope};
+use guiraffe_gpui::{
+    AnyView, AppContext, Background, Context, Entity, Hsla, IntoElement, ParentElement, Render,
+    RenderOnce, Styled, TestAppContext, VisualTestContext, Window, canvas, deferred, div, px,
+};
 
 const BLACK_FACE: ThemePatch = ThemePatch::new()
     .scheme(Scheme::Dark)
@@ -60,7 +60,10 @@ fn seen(phase: &'static str, cx: &guiraffe_gpui::App) -> Seen {
         body: t.surface_shades().body,
         text: t.surface_shades().text,
         kit_primary: guiraffe_gpui::component::theme::Theme::global(cx).primary,
-        base_foreground: guiraffe_gpui::base::Theme::global(cx).tokens.colors.foreground,
+        base_foreground: guiraffe_gpui::base::Theme::global(cx)
+            .tokens
+            .colors
+            .foreground,
         outline: t.surface_shades().outline,
         scope: guiraffe_gpui::active_global_scope(),
     }
@@ -171,7 +174,10 @@ fn probe(cx: &mut guiraffe_gpui::App) -> (Entity<Probe>, Log) {
     (probe, log)
 }
 
-fn controls(window: &mut Window, cx: &mut guiraffe_gpui::App) -> (Vec<AnyView>, Entity<ValueControl>) {
+fn controls(
+    window: &mut Window,
+    cx: &mut guiraffe_gpui::App,
+) -> (Vec<AnyView>, Entity<ValueControl>) {
     let knob = ValueControl::new()
         .mapping(ValueMap::new(0.0, 1.0))
         .value(0.6)

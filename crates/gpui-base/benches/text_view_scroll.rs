@@ -5,7 +5,6 @@
 //!
 //! Run with `cargo bench -p gpui-base --bench text_view_scroll`.
 
-
 use std::fmt::Write as _;
 
 use gpui::{

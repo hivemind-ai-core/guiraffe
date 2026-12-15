@@ -1,10 +1,10 @@
 //! Strip (#248): keyboard stepping follows the layout (Left/Right in a row, Up/Down in a
 //! column, around a ring), skipping disabled items.
+use guiraffe_components::{Orientation, Ring, Strip, StripItem, StripLayout};
 use guiraffe_gpui::{
     Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px,
 };
-use guiraffe_components::{Orientation, Ring, Strip, StripItem, StripLayout};
 
 struct Root {
     layout: StripLayout,

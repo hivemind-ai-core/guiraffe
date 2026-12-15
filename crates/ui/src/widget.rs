@@ -6,10 +6,10 @@
 
 use std::{collections::HashMap, rc::Rc, sync::Arc};
 
+use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyElement, App, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 
 use crate::{
     slots::SlotTable,

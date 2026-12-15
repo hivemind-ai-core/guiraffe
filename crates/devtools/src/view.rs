@@ -1,4 +1,5 @@
 use crate::{FrameLog, FrameSample, InspectStore};
+use guiraffe_core::{GuiraffeTheme, Size, StyleContext};
 use guiraffe_gpui::component::{Sizable, button::Button};
 use guiraffe_gpui::profiler::{FrameEvent, FrameTimingCollector};
 use guiraffe_gpui::{
@@ -6,7 +7,6 @@ use guiraffe_gpui::{
     Global, GlobalElementId, InspectorElementId, KeyBinding, LayoutId, Pixels, Render,
     SharedString, Window, canvas, div, outline, prelude::*, px,
 };
-use guiraffe_core::{GuiraffeTheme, Size, StyleContext};
 use guiraffe_motion::MotionPrefs;
 use std::{
     cell::{Cell, RefCell},
@@ -877,7 +877,9 @@ mod tests {
     }
 
     #[guiraffe_gpui::test]
-    fn closed_tools_skip_tracking_and_opening_registers_views(cx: &mut guiraffe_gpui::TestAppContext) {
+    fn closed_tools_skip_tracking_and_opening_registers_views(
+        cx: &mut guiraffe_gpui::TestAppContext,
+    ) {
         struct App2 {
             tools: Devtools,
         }

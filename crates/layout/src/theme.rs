@@ -3,8 +3,8 @@
 //! Every colour, size and width a widget draws comes from here, so the
 //! widgets themselves hold no constants of their own.
 
-use guiraffe_gpui::{App, Hsla, px};
 use guiraffe_core::{GuiraffeTheme, Size};
+use guiraffe_gpui::{App, Hsla, px};
 
 /// The width of a hairline, in pixels.
 ///

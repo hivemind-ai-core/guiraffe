@@ -1,8 +1,8 @@
 //! `cargo run -p guiraffe-chat --example agent_chat`
+use guiraffe_chat::{Chat, ChatEvent, ChatState, Message, MessageId, Role, stream::PushError};
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, Render, Subscription, Window, WindowOptions,
 };
-use guiraffe_chat::{Chat, ChatEvent, ChatState, Message, MessageId, Role, stream::PushError};
 use std::time::Duration;
 struct Example {
     chat: Entity<ChatState>,

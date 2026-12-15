@@ -450,7 +450,10 @@ impl Default for KeyboardDrag {
 
 /// Exposes a status message as a polite live region. Keep the element ID
 /// stable as the text changes and give the element an accessibility role.
-pub fn announce<E: StatefulInteractiveElement>(element: E, message: guiraffe_gpui::SharedString) -> E {
+pub fn announce<E: StatefulInteractiveElement>(
+    element: E,
+    message: guiraffe_gpui::SharedString,
+) -> E {
     element.a11y_synthetic_children(move |tree| {
         let node = tree.parent_node();
         node.set_live(accesskit::Live::Polite);

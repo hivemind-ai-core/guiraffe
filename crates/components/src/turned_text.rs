@@ -273,14 +273,20 @@ mod tests {
             turn: QuarterTurn::Ccw,
             truncate: true,
         };
-        assert_eq!(text.a11y_role(), Some(guiraffe_gpui::accesskit::Role::Label));
+        assert_eq!(
+            text.a11y_role(),
+            Some(guiraffe_gpui::accesskit::Role::Label)
+        );
         let mut node = guiraffe_gpui::accesskit::Node::new(guiraffe_gpui::accesskit::Role::Label);
         text.write_a11y_info(&mut node);
         assert_eq!(node.value(), Some("Reverb Pro"));
     }
 
     /// Shapes `text` and the ellipsis in a test window's text style.
-    fn shaped(cx: &mut guiraffe_gpui::TestAppContext, text: &'static str) -> (ShapedLine, ShapedLine) {
+    fn shaped(
+        cx: &mut guiraffe_gpui::TestAppContext,
+        text: &'static str,
+    ) -> (ShapedLine, ShapedLine) {
         let (_, vcx) = cx.add_window_view(|_, _| guiraffe_gpui::EmptyView);
         vcx.update(|window, _| {
             let style = window.text_style();

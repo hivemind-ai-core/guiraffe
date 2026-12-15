@@ -1,8 +1,8 @@
 //! Check rendered diagram ink in the viewport, not only a Ready state or allocated raster.
+use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
-use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_markdown::{MarkdownState, MarkdownView};
 use guiraffe_mermaid::{MermaidView, MermaidViewState, view::Status};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};

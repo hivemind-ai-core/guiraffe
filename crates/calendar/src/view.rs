@@ -1,6 +1,8 @@
 use std::{rc::Rc, sync::Arc};
 
 use chrono::{Datelike, NaiveDate, Timelike};
+use guiraffe_components::Title;
+use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant};
 use guiraffe_gpui::{
     AnyElement, App, ElementId, Entity, Hsla, InteractiveElement, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, RenderOnce, Role, SharedString,
@@ -15,8 +17,6 @@ use guiraffe_gpui::{
     prelude::*,
     px, relative,
 };
-use guiraffe_components::Title;
-use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant};
 
 use crate::state::{
     CalendarActivate, CalendarCancel, CalendarDown, CalendarLeft, CalendarPageDown, CalendarPageUp,

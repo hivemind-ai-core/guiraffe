@@ -2,11 +2,11 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use guiraffe_gpui::{App, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
+use guiraffe_gpui::{App, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window};
 
 use super::{BarCurve, BarCurveView, BarEvent};
 use crate::{Axis, widget_specs};

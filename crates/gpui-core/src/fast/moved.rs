@@ -21,7 +21,9 @@
 //! — keeps no copy, and is built again when it moves.
 
 use crate::scene::{PaintOperation, Primitive};
-use crate::{Bounds, ContentMask, Hitbox, Pixels, Point, ScaledPixels, Scene, Window, point, px, size};
+use crate::{
+    Bounds, ContentMask, Hitbox, Pixels, Point, ScaledPixels, Scene, Window, point, px, size,
+};
 
 /// What a movable cached view drew, with its own clips only, at `origin`.
 pub(crate) struct MovedRecord {
@@ -118,7 +120,10 @@ impl Scene {
 
 /// Whether `delta`, scaled, is a whole number of device pixels: painting
 /// afresh there would round positions as the copy has them.
-pub(crate) fn whole_device_pixels(delta: Point<Pixels>, scale_factor: f32) -> Option<Point<ScaledPixels>> {
+pub(crate) fn whole_device_pixels(
+    delta: Point<Pixels>,
+    scale_factor: f32,
+) -> Option<Point<ScaledPixels>> {
     let d = delta.scale(scale_factor);
     let whole = |v: f32| (v - v.round()).abs() < 1e-3;
     (whole(d.x.0) && whole(d.y.0)).then(|| Point {
@@ -200,8 +205,8 @@ impl Window {
         let record = &self.rendered_frame.retained.records[previous];
         let moved = record.moved.as_ref()?;
         let context = &record.context;
-        let hitboxes = record.prepaint_range.end.hitboxes_index
-            - record.prepaint_range.start.hitboxes_index;
+        let hitboxes =
+            record.prepaint_range.end.hitboxes_index - record.prepaint_range.start.hitboxes_index;
         if !moved.painted
             || record.nested != 0
             || moved.scale_factor != scale_factor
@@ -293,7 +298,11 @@ mod tests {
                     .h(px(20.));
                 style = style.clone();
                 let element = row.clone().cached(style);
-                let element = if self.movable { element.movable() } else { element };
+                let element = if self.movable {
+                    element.movable()
+                } else {
+                    element
+                };
                 list = list.child(element);
             }
             list
@@ -320,7 +329,12 @@ mod tests {
     fn mount(
         cx: &mut TestAppContext,
         movable: bool,
-    ) -> (Entity<List>, Vec<Rc<Cell<usize>>>, Rc<Cell<bool>>, &mut VisualTestContext) {
+    ) -> (
+        Entity<List>,
+        Vec<Rc<Cell<usize>>>,
+        Rc<Cell<bool>>,
+        &mut VisualTestContext,
+    ) {
         let renders: Vec<_> = (0..4).map(|_| Rc::new(Cell::new(0))).collect();
         let hovered = Rc::new(Cell::new(false));
         let counters = renders.clone();
@@ -364,7 +378,11 @@ mod tests {
             let now: Vec<usize> = renders.iter().map(|r| r.get()).collect();
             assert_eq!(now, before, "a row moved at offset {offset} rendered");
             let moved = quads(cx);
-            assert_eq!(moved, full_redraw(cx), "offset {offset}: drawn as a full redraw");
+            assert_eq!(
+                moved,
+                full_redraw(cx),
+                "offset {offset}: drawn as a full redraw"
+            );
         }
     }
 

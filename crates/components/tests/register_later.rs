@@ -2,12 +2,12 @@
 //! control registers in the window it first renders in and follows it to another, and
 //! until then the bus answers `NotMounted`.
 
+use guiraffe_components::controls::*;
+use guiraffe_core::protocol::{ActionBus, ActionError, ControlId, names};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext,
     VisualTestContext, Window, div,
 };
-use guiraffe_components::controls::*;
-use guiraffe_core::protocol::{ActionBus, ActionError, ControlId, names};
 use guiraffe_test::alloc::count_allocations;
 use guiraffe_test::drive::Driver;
 use guiraffe_test::inspect::EventSink;

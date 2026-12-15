@@ -11,12 +11,12 @@
 //! to bring it back; use the tray menu's Quit to exit).
 use std::time::Duration;
 
+use guiraffe_commands::{Command, CommandId, Commands, Payload};
+use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions,
     component::button::Button, div, px,
 };
-use guiraffe_commands::{Command, CommandId, Commands, Payload};
-use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_overlays::desktop::{self, DesktopNotification, SystemNotifications, Urgency};
 use guiraffe_tray::{
     Badge, HideMode, MenuEntry, RgbaIcon, Tray, TrayEvent, TrayIcon, TrayOptions, minimize_to_tray,

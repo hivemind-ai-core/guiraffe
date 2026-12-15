@@ -4,10 +4,6 @@
 //! clipped row in both themes.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    AppContext, Context, ElementId, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
-    TestAppContext, VisualTestContext, Window, div, px, size, test::TestWindowExt,
-};
 use guiraffe_components::{
     Strip, StripItem,
     controls::{ButtonControl, ButtonEvent},
@@ -21,6 +17,10 @@ use guiraffe_components::{
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
     protocol::{ActionBus, ControlId, Source},
+};
+use guiraffe_gpui::{
+    AppContext, Context, ElementId, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
+    TestAppContext, VisualTestContext, Window, div, px, size, test::TestWindowExt,
 };
 use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};

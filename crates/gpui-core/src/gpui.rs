@@ -33,8 +33,8 @@ mod asset_cache;
 mod assets;
 #[path = "fast/bounds_tree.rs"]
 mod bounds_tree;
-mod custom_cursor;
 mod color;
+mod custom_cursor;
 mod element;
 mod elements;
 mod executor;
@@ -42,6 +42,8 @@ mod fast;
 mod geometry;
 mod gestures;
 mod global;
+pub mod global_scope;
+mod inherited;
 mod input;
 mod inspector;
 mod interactive;
@@ -62,8 +64,6 @@ mod tab_stop;
 mod taffy;
 mod text_system;
 mod util;
-pub mod global_scope;
-mod inherited;
 mod view;
 mod window;
 
@@ -124,8 +124,8 @@ pub use anyhow::Result;
 pub use app::*;
 pub use asset_cache::*;
 pub use assets::*;
-pub use custom_cursor::*;
 pub use color::*;
+pub use custom_cursor::*;
 pub use element::*;
 pub use elements::*;
 pub use executor::*;
@@ -141,23 +141,27 @@ pub use fast::layers::scene::{
     LAYER_TILE_TEXTURE_BASE, LayerContent, LayerFrame, LayerKey, SceneLayers, TileCoord,
     decode_layer_tile, layer_tile_id, layer_tile_texture_id,
 };
+pub use fast::paint_record::PaintRecord;
 #[cfg(any(test, feature = "test-support"))]
 pub use fast::patch::PatchStats;
-pub use fast::paint_record::PaintRecord;
+pub use fast::quad_batch::{QuadBatch, QuadBatchBuilder};
+pub use fast::quarter_turn::QuarterTurn;
 pub use fast::reuse_diagnostics::{
     ChangedDependency, ContextChange, ReusePhase, ReuseRejection, ReuseRejectionRecord,
 };
-pub use fast::quad_batch::{QuadBatch, QuadBatchBuilder};
-pub use fast::quarter_turn::QuarterTurn;
 pub use fast::stats::LayoutStats;
 pub use geometry::*;
 pub use gestures::*;
 pub use global::*;
+pub use global_scope::{
+    GlobalScope, GlobalScopeId, active_global_scope, enter_global_scope, leave_global_scope,
+};
 pub use gpui_macros::{
     AppContext, IntoElement, Render, VisualContext, bench, property_test, register_action, test,
 };
 pub use gpui_shared_string::*;
 pub use gpui_util::arc_cow::ArcCow;
+pub use inherited::{InheritedState, set_inherited_state};
 pub use input::*;
 pub use inspector::*;
 pub use interactive::*;
@@ -176,10 +180,6 @@ pub use svg_renderer::*;
 pub use taffy::{AvailableSpace, LayoutId};
 pub use text_system::*;
 pub use util::{FutureExt, Timeout};
-pub use global_scope::{
-    GlobalScope, GlobalScopeId, active_global_scope, enter_global_scope, leave_global_scope,
-};
-pub use inherited::{InheritedState, set_inherited_state};
 pub use view::*;
 pub use window::*;
 

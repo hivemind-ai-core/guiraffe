@@ -1,11 +1,11 @@
 //! The checks: the findings an agent gets about a screen.
 
+use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::prelude::*;
 use guiraffe_gpui::{
     Context, FocusHandle, IntoElement, Render, Role, TestAppContext, TestSupportExt, Window, div,
     px,
 };
-use guiraffe_core::GuiraffeTheme;
 use guiraffe_test::checks::{self, CheckReport, Finding, Severity};
 use guiraffe_test::drive::Driver;
 use guiraffe_test::inspect::EventSink;

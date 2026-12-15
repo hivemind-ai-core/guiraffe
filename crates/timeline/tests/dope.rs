@@ -2,13 +2,13 @@
 //! edits as bus actions, value and toggle channels, curve lanes and a keyboard-only flow.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    App, AppContext, Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement,
-    Pixels, Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
-};
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
     protocol::{Action, ActionBus, ActionError, ControlId, Group, Interceptor, Outcome, Source},
+};
+use guiraffe_gpui::{
+    App, AppContext, Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement,
+    Pixels, Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
 use guiraffe_state::Store;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};

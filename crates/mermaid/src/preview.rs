@@ -176,11 +176,12 @@ impl Overview {
                 bounds.size.height * mark.size.1,
             );
             let bounds = Bounds::new(at(mark.origin), size);
-            let mut color = guiraffe_gpui::rgb(if size.width <= px(1.0) || size.height <= px(1.0) {
-                mark.border
-            } else {
-                mark.color
-            });
+            let mut color =
+                guiraffe_gpui::rgb(if size.width <= px(1.0) || size.height <= px(1.0) {
+                    mark.border
+                } else {
+                    mark.color
+                });
             if group {
                 color.a = 0.2;
             }

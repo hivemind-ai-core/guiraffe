@@ -4,11 +4,11 @@
 //! one: a fixed overlap that scales with the size, a `+N` chip for people who do not fit, and
 //! safe handling of limits, empty groups and fewer avatars than the limit.
 
+use guiraffe_core::{ColorName, Rgb, Size, Variant};
 use guiraffe_gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Role,
     SharedString, StyleRefinement, Styled, TestSupportExt, Window, div, prelude::*, px,
 };
-use guiraffe_core::{ColorName, Rgb, Size, Variant};
 
 use crate::color_swatch::check_color;
 use crate::style::{hsla, surfaces, theme, variant};

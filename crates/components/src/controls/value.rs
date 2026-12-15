@@ -47,6 +47,13 @@ use super::{
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::style::{hsla, surfaces};
+use guiraffe_core::ModifiersExt as _;
+use guiraffe_core::live::{LiveCell, LivePublisher};
+use guiraffe_core::protocol::{
+    Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome, Source,
+    names,
+};
+use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::TestSupportExt as _;
 use guiraffe_gpui::component::input::{Input, InputEvent, InputState};
 use guiraffe_gpui::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
@@ -58,13 +65,6 @@ use guiraffe_gpui::{
     ScrollEvent, SharedString, StatefulInteractiveElement, Styled, Subscription, WeakEntity,
     Window, div, px,
 };
-use guiraffe_core::ModifiersExt as _;
-use guiraffe_core::live::{LiveCell, LivePublisher};
-use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome, Source,
-    names,
-};
-use guiraffe_core::widget_value::Value;
 use guiraffe_layout::{PaintView, Painter, paint_view};
 use std::cell::Cell;
 use std::rc::Rc;

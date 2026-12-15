@@ -3,13 +3,13 @@
 //! commands service allocates exactly as one without them.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use guiraffe_gpui::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window,
-    div,
-};
 use guiraffe_commands::{Command, CommandId, Commands, Keybinding};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe,
+};
+use guiraffe_gpui::{
+    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window,
+    div,
 };
 use guiraffe_test::alloc::{CountingAllocator, count_allocations};
 

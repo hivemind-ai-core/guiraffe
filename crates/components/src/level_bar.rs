@@ -26,14 +26,14 @@
 //!
 //! [`MeterBank`]: crate::MeterBank
 
-use guiraffe_gpui::{
-    App, Bounds, Context, Entity, Hsla, IntoElement, ParentElement, Pixels, Render, SharedString,
-    Styled, Window, div, point, prelude::*, px, relative, size,
-};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Orientation, Rgb, Scheme,
     live::{LiveCell, LivePublisher, LiveValue},
     readable_shade,
+};
+use guiraffe_gpui::{
+    App, Bounds, Context, Entity, Hsla, IntoElement, ParentElement, Pixels, Render, SharedString,
+    Styled, Window, div, point, prelude::*, px, relative, size,
 };
 use guiraffe_layout::{PaintView, Painter};
 use std::rc::Rc;

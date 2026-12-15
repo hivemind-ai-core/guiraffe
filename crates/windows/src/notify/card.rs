@@ -1,6 +1,7 @@
 //! The themed notification card. Usable on its own (in-app) and inside notification windows.
 use std::rc::Rc;
 
+use guiraffe_core::{GuiraffeTheme, Rgb, Size, Variant};
 use guiraffe_gpui::{
     App, BoxShadow, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement,
     RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window,
@@ -13,7 +14,6 @@ use guiraffe_gpui::{
     prelude::FluentBuilder,
     px,
 };
-use guiraffe_core::{GuiraffeTheme, Rgb, Size, Variant};
 
 use super::{
     model::{CardIcon, WindowNotification},

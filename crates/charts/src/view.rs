@@ -2,6 +2,7 @@ use crate::{
     ChartSpec, DatumId, Domain, PreparedChart, Scene, SeriesId, paint,
     scene::{Hit, Position, Rect},
 };
+use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, DispatchPhase, Entity, EventEmitter,
     HitboxBehavior, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseExitEvent,
@@ -12,7 +13,6 @@ use guiraffe_gpui::{
     component::{Sizable, button::Button},
     div, px,
 };
-use guiraffe_core::GuiraffeTheme;
 use std::{
     cell::RefCell,
     collections::BTreeSet,

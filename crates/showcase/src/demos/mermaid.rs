@@ -1,12 +1,12 @@
 //! guiraffe-mermaid: native Mermaid diagrams with pan, zoom and fit.
 
+use guiraffe_components::Text;
+use guiraffe_core::{GuiraffeTheme, Scheme, Size};
 use guiraffe_gpui::component::{Sizable, button::Button};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     div, px,
 };
-use guiraffe_components::Text;
-use guiraffe_core::{GuiraffeTheme, Scheme, Size};
 use guiraffe_mermaid::{MermaidView, MermaidViewState};
 
 use super::{column, example};

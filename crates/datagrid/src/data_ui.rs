@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use guiraffe_gpui::{App, ElementId, IntoElement, RenderOnce, Subscription, Window};
 use guiraffe_core::{
     Density,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
+use guiraffe_gpui::{App, ElementId, IntoElement, RenderOnce, Subscription, Window};
 
 use crate::{
     Align, CellRef, ColumnDef, DataGrid, EditError, EditOp, GridEvent, GridHandle, GridOptions,

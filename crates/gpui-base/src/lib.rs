@@ -4,7 +4,6 @@
 //! colors, sizing, and motion belong to applications or the
 //! `gpui-component` façade.
 
-
 mod a11y_disabled;
 mod accordion;
 pub mod actions;
@@ -44,10 +43,10 @@ mod nav_stack;
 mod number_input;
 mod observe;
 mod otp_input;
+mod overlay_stack;
 mod overscroll;
 mod pagination;
 pub mod plot;
-mod overlay_stack;
 mod popover;
 mod popup;
 mod positioner;
@@ -148,9 +147,9 @@ pub use number_input::{
 };
 pub use observe::{ObservedElement, ObservedTextElement, TestSupportExt, TestTextExt};
 pub use otp_input::{OtpEvent, OtpInput, OtpState};
+pub use overlay_stack::{OverlayNode, OverlaySurface};
 pub use pagination::{Pagination, PaginationItem, PaginationState};
 pub use plot::PlotMotion;
-pub use overlay_stack::{OverlayNode, OverlaySurface};
 pub use popover::{Popover, PopoverState};
 pub use popup::{POPUP_PRIORITY, Popup};
 pub use positioner::{Align, Positioner, ResolvedPosition};

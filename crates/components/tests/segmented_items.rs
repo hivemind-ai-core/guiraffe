@@ -3,11 +3,6 @@
 //! overflow mode.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use guiraffe_gpui::{
-    Context, ElementId, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
-    TestAppContext, VisualTestContext, Window, assets::IconName, div, px, size,
-    test::TestWindowExt,
-};
 use guiraffe_components::{
     SegmentedAction, SegmentedControl, SegmentedItem, SegmentedOverflow, overflow::more_button_id,
     segmented::segment_height,
@@ -16,6 +11,11 @@ use guiraffe_core::{
     GuiraffeTheme, Size,
     protocol::{ActionBus, ActionError, ControlId, Source},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    Context, ElementId, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
+    TestAppContext, VisualTestContext, Window, assets::IconName, div, px, size,
+    test::TestWindowExt,
 };
 
 /// A user selection and its source, as these tests compare it.

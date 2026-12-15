@@ -20,10 +20,10 @@ pub type Flow = FlowState;
 #[cfg(test)]
 mod tests;
 use core::{ConnectionValidator, FlowError, Graph, Node, Point as WorldPoint, Viewport, Visible};
-use guiraffe_gpui::{prelude::*, *};
 use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, protocol::Source};
 pub use guiraffe_flow_core as core;
+use guiraffe_gpui::{prelude::*, *};
 pub use interaction::{Gesture, Interaction};
 pub use routes::{
     EdgeHit, EdgeRouteGeometryChanged, EdgeRouteRevision, EdgeRouteUpdate, PaintedEdgeCenterline,

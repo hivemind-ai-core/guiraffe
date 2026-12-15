@@ -2,8 +2,8 @@
 #![allow(unsafe_code)]
 
 use backtrace::Backtrace;
-use guiraffe_gpui::{App, Window};
 use guiraffe_bench::allocator::{CountingAllocator, Counts, count_allocations};
+use guiraffe_gpui::{App, Window};
 use std::{
     alloc::{GlobalAlloc, Layout},
     cell::RefCell,

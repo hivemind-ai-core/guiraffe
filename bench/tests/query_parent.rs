@@ -10,13 +10,13 @@
 //! queried scroll frame allocates no more than one that reads the parent
 //! with [`Entity::read`], and less than one that updates it.
 
+use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_gpui::{
     AnyView, AppContext, ClickEvent, Context, Entity, HeadlessAppContext, InteractiveElement,
     IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     ParentElement, PlatformInput, Render, StatefulInteractiveElement, StyleRefinement, Styled,
     WeakEntity, Window, WindowHandle, div, point, px, rgb, size,
 };
-use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use std::{cell::Cell, rc::Rc};
 
 #[global_allocator]

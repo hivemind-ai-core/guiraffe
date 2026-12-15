@@ -1,9 +1,9 @@
 //! Hover the trigger to exercise the same measured floating solver as the tests.
+use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AppContext, Context, InteractiveElement, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Window, WindowOptions, div, prelude::FluentBuilder, px,
 };
-use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_overlays::{FloatingTooltip, position::Rect};
 struct Demo {
     hovered: bool,

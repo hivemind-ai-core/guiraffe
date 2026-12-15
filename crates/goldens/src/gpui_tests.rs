@@ -4,8 +4,8 @@ use crate::{
     review::{Decision, LoadGoldens, Mode, Review},
     view::ReviewApp,
 };
-use guiraffe_gpui::{AppContext, Entity, TestAppContext, VisualTestContext, test::TestWindowExt};
 use guiraffe_core::protocol::{Action, ActionBus, ControlId, Recorder, Source, names};
+use guiraffe_gpui::{AppContext, Entity, TestAppContext, VisualTestContext, test::TestWindowExt};
 use guiraffe_state::{EventRecord, Interceptor};
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 

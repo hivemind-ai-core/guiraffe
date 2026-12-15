@@ -19,13 +19,13 @@ mod style;
 mod widget_specs;
 pub use composer::Composer;
 
+use guiraffe_components::Text;
+use guiraffe_core::{GuiraffeTheme, Size, StyleContext};
 use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, Global, IntoElement, ParentElement, Render,
     RenderOnce, StyleRefinement, Styled, Task, Window, div, prelude::*, px,
 };
-use guiraffe_components::Text;
-use guiraffe_core::{GuiraffeTheme, Size, StyleContext};
 use std::{collections::HashMap, time::Duration};
 use stream::{Cancellation, Producer};
 

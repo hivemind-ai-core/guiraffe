@@ -1,6 +1,11 @@
 //! Native date and time controls for screen documents.
 
 use chrono::{Datelike as _, NaiveDate, NaiveDateTime, NaiveTime, Weekday};
+use guiraffe_core::{
+    Size,
+    widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
+    widget_value::Value,
+};
 use guiraffe_gpui::{
     App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
     component::{
@@ -10,11 +15,6 @@ use guiraffe_gpui::{
         time_field::{HourCycle, TimeField, TimeFieldEvent, TimeFieldState, TimePrecision},
     },
     px,
-};
-use guiraffe_core::{
-    Size,
-    widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
-    widget_value::Value,
 };
 
 use crate::widget_specs;

@@ -2,8 +2,8 @@
 //! layout and key picking its own pointer handling uses, so hosts never rebuild it from
 //! `NAME_W`, `RULER_H` and `ROW_H`.
 
-use guiraffe_gpui::{App, Bounds, Pixels, Point};
 use guiraffe_components::hit::HitTest;
+use guiraffe_gpui::{App, Bounds, Pixels, Point};
 
 use super::{ChannelId, ChannelKind, DopeSheet, KeyRef, NAME_W, ROW_H, RULER_H};
 

@@ -1,5 +1,5 @@
-use guiraffe_gpui::*;
 use guiraffe_flow::{Flow, core::*};
+use guiraffe_gpui::*;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let graph = Graph::from_parts(
         [

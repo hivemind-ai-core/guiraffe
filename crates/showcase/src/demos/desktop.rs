@@ -5,12 +5,12 @@
 
 use std::time::Duration;
 
+use guiraffe_components::Text;
+use guiraffe_core::Size;
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, component::button::Button, div,
 };
-use guiraffe_components::Text;
-use guiraffe_core::Size;
 use guiraffe_overlays::desktop::{self, DesktopNotification, SystemNotifications, Urgency};
 use guiraffe_tray::{
     Badge, MenuEntry, RgbaIcon, Tray, TrayEvent, TrayIcon, TrayOptions, TrayStatus,

@@ -1,11 +1,11 @@
 //! `InputWrapper`: Mantine's `Input.Wrapper` — label, description, the input, error — and
 //! the shared input frame colors, so every GUIraffe input lines up and reads alike.
 
+use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, Size, StateKind, Variant};
 use guiraffe_gpui::{
     AnyElement, App, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
     Window, div, prelude::*, px,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, Size, StateKind, Variant};
 
 /// How an input's frame is painted (Mantine's input `variant`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

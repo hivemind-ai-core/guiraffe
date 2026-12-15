@@ -1,12 +1,12 @@
 //! Warm-repaint allocation gate for the command menu: the same menu, drawn
 //! again with nothing changed, must not allocate more than the previous frame.
 
+use guiraffe_commands::{
+    Command, CommandId, CommandScope, Commands, Keybinding, Menu, Payload, When, init,
+};
 use guiraffe_gpui::{
     AppContext, Bounds, Context, FocusHandle, IntoElement, ParentElement, Render, Styled,
     TestAppContext, Window, WindowBounds, WindowOptions, div, point, px, size,
-};
-use guiraffe_commands::{
-    Command, CommandId, CommandScope, Commands, Keybinding, Menu, Payload, When, init,
 };
 use guiraffe_test::alloc::{CountingAllocator, count_allocations};
 

@@ -3,6 +3,8 @@
 //! `cargo run -p getting-started-examples --example 03_form`
 //! `cargo test -p getting-started-examples --example 03_form` runs the validation tests.
 
+use guiraffe_components::{Card, ScopedButton, Text, Title};
+use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant, focus_scope};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, Hsla, IntoElement, Render, SharedString, Subscription,
     Window, WindowOptions,
@@ -15,8 +17,6 @@ use guiraffe_gpui::{
     prelude::*,
     px,
 };
-use guiraffe_components::{Card, ScopedButton, Text, Title};
-use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant, focus_scope};
 use guiraffe_inputs::{PasswordStrength, logic::password_strength};
 use guiraffe_ui::{component, ui};
 

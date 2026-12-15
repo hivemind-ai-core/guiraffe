@@ -2,12 +2,12 @@
 
 use std::{rc::Rc, sync::Arc};
 
-use guiraffe_gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
 use guiraffe_core::{
     ColorName,
     widget_catalog::{EventHandler, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
+use guiraffe_gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
 
 use crate::{
     AnchorBias, Annotation, AnnotationKind, BlameCommit, CodeDocument, CodeHandle, CodeOptions,

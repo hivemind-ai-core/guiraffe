@@ -1,11 +1,11 @@
 //! Retained node entities, with GPUI paint reuse when layout and state match.
 use crate::NodeRenderer;
-use guiraffe_gpui::{prelude::*, *};
 use guiraffe_components::{MarkerPaint, paint_marker};
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_flow_core::{
     MarkerShape, Node, NodeFrame, Point as WorldPoint, PortRing, Rect, Scene,
 };
+use guiraffe_gpui::{prelude::*, *};
 use std::rc::Rc;
 /// A port's box on screen, relative to its node: the marker's extent, so the hit area
 /// follows the shape.

@@ -1237,7 +1237,10 @@ fn toggle_commands_show_their_state_in_the_palette_and_menu_and_patch_in_place(
         .expect("click");
     cx.run_until_parked();
     assert_eq!(ran.get(), 1);
-    assert_eq!(toggled(cx, handle, item), Some(guiraffe_gpui::Toggled::True));
+    assert_eq!(
+        toggled(cx, handle, item),
+        Some(guiraffe_gpui::Toggled::True)
+    );
 }
 
 pub(crate) fn toggled_of(

@@ -9,10 +9,10 @@
 //!     .child(marker(MarkerShape::Diamond, MarkerPaint::hollow(ink, px(1.5))))
 //! ```
 
+use guiraffe_geometry::{MarkerShape, Point as GeoPoint};
 use guiraffe_gpui::{
     Bounds, Hsla, IntoElement, PathBuilder, Pixels, Point, Styled, Window, canvas, fill, point, px,
 };
-use guiraffe_geometry::{MarkerShape, Point as GeoPoint};
 
 /// How a marker is inked: a fill, an outline, or both.
 #[derive(Clone, Copy, Debug, PartialEq)]

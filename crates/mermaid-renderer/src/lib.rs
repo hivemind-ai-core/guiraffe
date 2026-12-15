@@ -1,3 +1,5 @@
+// GUIraffe: relaxed for the forked crate (tightening is #129).
+#![allow(clippy::too_many_arguments)]
 #![allow(clippy::field_reassign_with_default)]
 #![allow(clippy::manual_strip)]
 #![allow(clippy::needless_range_loop)]

@@ -1,9 +1,9 @@
 //! Run with `cargo run -p guiraffe-overlays --example overlays`.
+use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::component::button::Button;
 use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions, div, px,
 };
-use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_overlays::{
     Drawer, OverlayHost, SpotlightAction, SpotlightState,
     toast::{Toast, ToastId},

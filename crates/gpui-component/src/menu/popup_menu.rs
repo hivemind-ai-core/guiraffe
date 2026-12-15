@@ -1194,7 +1194,11 @@ impl PopupMenu {
     /// Escape: a submenu closes alone and hands focus back to its parent menu, its item still
     /// highlighted (WAI-ARIA); a top-level menu dismisses.
     fn cancel(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(parent) = self.parent_menu.as_ref().and_then(|parent| parent.upgrade()) else {
+        let Some(parent) = self
+            .parent_menu
+            .as_ref()
+            .and_then(|parent| parent.upgrade())
+        else {
             self.dismiss(&Cancel, window, cx);
             return;
         };
@@ -1708,66 +1712,68 @@ impl Render for PopupMenu {
 
         let overlay = self.overlay_node(window, cx);
         overlay.surface(
-        v_flex()
-            .id("popup-menu")
-            .test_support()
-            .role(Role::Menu)
-            .key_context(CONTEXT)
-            .track_focus(&self.focus_handle)
-            .on_action(cx.listener(Self::select_up))
-            .on_action(cx.listener(Self::select_down))
-            .on_action(cx.listener(Self::select_left))
-            .on_action(cx.listener(Self::select_right))
-            .on_action(cx.listener(Self::confirm))
-            .on_action(cx.listener(Self::cancel))
-            .on_mouse_down_out(cx.listener(Self::on_mouse_down_out))
-            .popover_style(cx)
-            .text_color(cx.theme().popover_foreground)
-            .relative()
-            .occlude()
-            .child(
-                v_flex()
-                    .id("items")
-                    .p_1()
-                    .gap_y_0p5()
-                    .min_w(rems(8.))
-                    .when_some(self.min_width, |this, min_width| this.min_w(min_width))
-                    .map(|this| match self.max_width {
-                        Some(max_width) => this.max_w(max_width),
-                        None => this.max_w(rems(31.25)),
-                    })
-                    .when(self.scrollable, |this| {
-                        this.max_h(max_height)
-                            .overflow_y_scroll()
-                            .track_scroll(&self.scroll_handle)
-                    })
-                    .children(
-                        self.menu_items
-                            .iter()
-                            .enumerate()
-                            // Ignore last separator
-                            .filter(|(ix, item)| !(*ix + 1 == items_count && item.is_separator()))
-                            .map(|(ix, item)| self.render_item(ix, item, options, window, cx)),
-                    )
-                    .on_prepaint(move |bounds, _, cx| {
-                        view.update(cx, |menu, cx| {
-                            let width_changed = menu.bounds.size.width != bounds.size.width;
-                            menu.bounds = bounds;
-                            if width_changed {
-                                if let Some(parent) = menu
-                                    .parent_menu
-                                    .as_ref()
-                                    .and_then(|parent| parent.upgrade())
-                                {
-                                    parent.update(cx, |_, cx| cx.notify());
+            v_flex()
+                .id("popup-menu")
+                .test_support()
+                .role(Role::Menu)
+                .key_context(CONTEXT)
+                .track_focus(&self.focus_handle)
+                .on_action(cx.listener(Self::select_up))
+                .on_action(cx.listener(Self::select_down))
+                .on_action(cx.listener(Self::select_left))
+                .on_action(cx.listener(Self::select_right))
+                .on_action(cx.listener(Self::confirm))
+                .on_action(cx.listener(Self::cancel))
+                .on_mouse_down_out(cx.listener(Self::on_mouse_down_out))
+                .popover_style(cx)
+                .text_color(cx.theme().popover_foreground)
+                .relative()
+                .occlude()
+                .child(
+                    v_flex()
+                        .id("items")
+                        .p_1()
+                        .gap_y_0p5()
+                        .min_w(rems(8.))
+                        .when_some(self.min_width, |this, min_width| this.min_w(min_width))
+                        .map(|this| match self.max_width {
+                            Some(max_width) => this.max_w(max_width),
+                            None => this.max_w(rems(31.25)),
+                        })
+                        .when(self.scrollable, |this| {
+                            this.max_h(max_height)
+                                .overflow_y_scroll()
+                                .track_scroll(&self.scroll_handle)
+                        })
+                        .children(
+                            self.menu_items
+                                .iter()
+                                .enumerate()
+                                // Ignore last separator
+                                .filter(|(ix, item)| {
+                                    !(*ix + 1 == items_count && item.is_separator())
+                                })
+                                .map(|(ix, item)| self.render_item(ix, item, options, window, cx)),
+                        )
+                        .on_prepaint(move |bounds, _, cx| {
+                            view.update(cx, |menu, cx| {
+                                let width_changed = menu.bounds.size.width != bounds.size.width;
+                                menu.bounds = bounds;
+                                if width_changed {
+                                    if let Some(parent) = menu
+                                        .parent_menu
+                                        .as_ref()
+                                        .and_then(|parent| parent.upgrade())
+                                    {
+                                        parent.update(cx, |_, cx| cx.notify());
+                                    }
                                 }
-                            }
-                        });
-                    }),
-            )
-            .when(self.scrollable, |this| {
-                this.vertical_scrollbar(&self.scroll_handle)
-            })
+                            });
+                        }),
+                )
+                .when(self.scrollable, |this| {
+                    this.vertical_scrollbar(&self.scroll_handle)
+                }),
         )
     }
 }

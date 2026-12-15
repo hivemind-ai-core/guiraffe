@@ -1216,7 +1216,11 @@ fn heights(cx: &mut guiraffe_gpui::VisualTestContext) -> (Pixels, Pixels) {
     )
 }
 
-fn set_height(split: &Entity<LimitedSplit>, height: f32, cx: &mut guiraffe_gpui::VisualTestContext) {
+fn set_height(
+    split: &Entity<LimitedSplit>,
+    height: f32,
+    cx: &mut guiraffe_gpui::VisualTestContext,
+) {
     cx.update(|window, cx| {
         split.update(cx, |split, cx| {
             split.height = px(height);

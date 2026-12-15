@@ -4,17 +4,17 @@
 
 use std::{fmt::Write as _, sync::Arc};
 
-use guiraffe_gpui::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
-    Subscription, Window, WindowOptions,
-    component::input::{Input, InputEvent, InputState},
-    div, px,
-};
 use guiraffe_components::{SegmentedControl, SegmentedEvent, Text, Title};
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_datagrid::{
     Align, CellRef, ColumnDef, DataGrid, Filter, GridEvent, GridHandle, GridOptions, SortDir,
     VecSource,
+};
+use guiraffe_gpui::{
+    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
+    Subscription, Window, WindowOptions,
+    component::input::{Input, InputEvent, InputState},
+    div, px,
 };
 
 const ROWS: usize = 5_000;

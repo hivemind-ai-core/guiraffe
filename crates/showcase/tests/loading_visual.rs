@@ -1,8 +1,8 @@
 //! Loading must dim the surface while leaving its contents visible.
+use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
-use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_overlays::LoadingOverlay;
 use guiraffe_test::snapshot::Snapshotter;
 struct Backdrop;

@@ -9,13 +9,13 @@ use std::{
 };
 
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc, Weekday};
-use guiraffe_gpui::{AppContext, Context, Entity, IntoElement, Render, TestAppContext, Window};
 use guiraffe_calendar::{
     BusinessHours, Calendar, CalendarItem, CalendarLocale, CalendarModel, CalendarSource,
     CalendarState, CalendarViewKind, CalendarZone, EventId, SourceId, TimeFormat, hour_label,
     month_cells, month_chip_plan, row_iso_week, visible_hour_range, week_start,
 };
 use guiraffe_core::ColorName;
+use guiraffe_gpui::{AppContext, Context, Entity, IntoElement, Render, TestAppContext, Window};
 
 struct Counting;
 thread_local! {

@@ -2,13 +2,13 @@
 
 use std::rc::Rc;
 
+use guiraffe_components::Text;
+use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     component::{Sizable, button::Button, checkbox::Checkbox},
     div, px,
 };
-use guiraffe_components::Text;
-use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_layout::Stack;
 use guiraffe_motion::{
     AnimatedList, AnimatedSize, KeyedPresence, MotionPrefs, SizeAxis, Transition, TransitionKind,

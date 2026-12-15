@@ -3,6 +3,7 @@
 //! [`SegmentedStyle::TABS`], [`SegmentedStyle::TABS_VERTICAL`] and
 //! [`SegmentedStyle::PILL_TABS`].
 
+use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Size, StateKind, Variant, protocol::Source};
 use guiraffe_gpui::{
     Context, IntoElement, MouseButton, ParentElement, SharedString, TestSupportExt, Window,
     component::{Icon, IconName},
@@ -10,7 +11,6 @@ use guiraffe_gpui::{
     prelude::*,
     px,
 };
-use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Size, StateKind, Variant, protocol::Source};
 
 use super::{
     SegmentedAction, SegmentedControl, SegmentedIndicator, SegmentedLook, SegmentedOverflow,
@@ -92,7 +92,9 @@ impl SegmentedControl {
             let off = control_off || tab.disabled;
             let select = {
                 let view = view.clone();
-                move |_: &guiraffe_gpui::ClickEvent, window: &mut Window, cx: &mut guiraffe_gpui::App| {
+                move |_: &guiraffe_gpui::ClickEvent,
+                      window: &mut Window,
+                      cx: &mut guiraffe_gpui::App| {
                     activate(&view, id, Source::Pointer, window, cx)
                 }
             };
@@ -140,7 +142,9 @@ impl SegmentedControl {
                 } else {
                     s.dimmed.to_hsla()
                 })
-                .when(selected, |d| d.font_weight(guiraffe_gpui::FontWeight::SEMIBOLD))
+                .when(selected, |d| {
+                    d.font_weight(guiraffe_gpui::FontWeight::SEMIBOLD)
+                })
                 .map(|d| {
                     if off {
                         d.cursor_not_allowed()

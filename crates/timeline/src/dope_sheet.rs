@@ -17,6 +17,11 @@ use crate::plot::append_diamond;
 use crate::{
     Axis, LockStyle, Playhead, PlotSurface, SelectionBox, TimeFormat, Zebra, dope_model::DopeModel,
 };
+use guiraffe_components::gesture::{
+    Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures, Modifiers,
+};
+use guiraffe_core::{A11yDisabledExt, ColorName, GuiraffeTheme, StateKind, Variant};
+use guiraffe_geometry::spatial::GRAB_HANDLE;
 use guiraffe_gpui::assets::IconName;
 use guiraffe_gpui::component::{ActiveTheme, Theme, tooltip::Tooltip};
 use guiraffe_gpui::{
@@ -24,11 +29,6 @@ use guiraffe_gpui::{
     MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Role, SharedString, Styled,
     TestSupportExt, Window, canvas, div, prelude::*, px,
 };
-use guiraffe_components::gesture::{
-    Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures, Modifiers,
-};
-use guiraffe_core::{A11yDisabledExt, ColorName, GuiraffeTheme, StateKind, Variant};
-use guiraffe_geometry::spatial::GRAB_HANDLE;
 pub use hit::{DopeHit, DopeTarget};
 use std::{
     cell::{Cell, RefCell},
@@ -340,7 +340,8 @@ struct Derived {
 
 /// Builds content for one visible channel. Return a child entity for independently
 /// updating controls or plots, or None for channels without host content.
-pub type DopeRowSlot = Rc<dyn Fn(ChannelId, &mut Window, &mut App) -> Option<guiraffe_gpui::AnyElement>>;
+pub type DopeRowSlot =
+    Rc<dyn Fn(ChannelId, &mut Window, &mut App) -> Option<guiraffe_gpui::AnyElement>>;
 
 pub struct DopeSheet {
     store: Store<DopeDoc>,
@@ -3576,9 +3577,11 @@ impl DopeSheet {
                                     window.prevent_default();
                                 }
                             })
-                            .on_scroll(cx.listener(|this, e: &guiraffe_gpui::ScrollEvent, _, cx| {
-                                this.on_wheel(e, true, cx)
-                            }))
+                            .on_scroll(cx.listener(
+                                |this, e: &guiraffe_gpui::ScrollEvent, _, cx| {
+                                    this.on_wheel(e, true, cx)
+                                },
+                            ))
                             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
                                 // Hover only: a held button is the gesture's.
                                 if !this.gestures.is_active() && e.pressed_button.is_none() {
@@ -3658,7 +3661,10 @@ impl DopeSheet {
         body_h: f64,
         theme: &GuiraffeTheme,
         cx: &mut Context<Self>,
-    ) -> (Option<guiraffe_gpui::AnyElement>, Option<guiraffe_gpui::AnyElement>) {
+    ) -> (
+        Option<guiraffe_gpui::AnyElement>,
+        Option<guiraffe_gpui::AnyElement>,
+    ) {
         use crate::scrollbar::{RangeScrollbar, ScrollOrientation, ScrollbarStyle};
         let style = ScrollbarStyle::themed(theme);
         let owner = cx.entity_id();
@@ -3668,11 +3674,9 @@ impl DopeSheet {
                 .id("dope-row-scrollbar-slot")
                 .flex_none()
                 .h_full()
-                .on_scroll(
-                    cx.listener(|this, e: &guiraffe_gpui::ScrollEvent, _, cx| {
-                        this.on_wheel(e, true, cx)
-                    }),
-                )
+                .on_scroll(cx.listener(|this, e: &guiraffe_gpui::ScrollEvent, _, cx| {
+                    this.on_wheel(e, true, cx)
+                }))
                 .child(
                     RangeScrollbar::new("dope-row-scrollbar", state, ScrollOrientation::Vertical)
                         .content(0., total)
@@ -4076,120 +4080,122 @@ fn key_canvas(
                 guiraffe_gpui::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32))
             };
             let mut diamonds: Option<(guiraffe_gpui::Hsla, guiraffe_gpui::Path<Pixels>)> = None;
-            let paint_mark = |mark: KeyMark,
-                              diamonds: &mut Option<(guiraffe_gpui::Hsla, guiraffe_gpui::Path<Pixels>)>,
-                              window: &mut Window| {
-                let KeyMark {
-                    channel,
-                    time,
-                    x,
-                    y,
-                    selected,
-                    shape,
-                    hold,
-                    muted,
-                    summary,
-                    locked,
-                } = mark;
-                let ink = if selected {
-                    key_selected
-                } else if muted || (locked && lock_style == LockStyle::Dimmed) {
-                    key_muted
-                } else {
-                    key_normal
-                };
-                let cy = y + f64::from(ROW_H) / 2.;
-                let radius = if selected || summary { 6. } else { 4. };
-                if let Some(painter) = &painter
-                    && let Some(c) = channels.get(channel)
-                    && painter.paint(
-                        &DopeKeyPaint {
-                            channel: c.id,
-                            time,
-                            center: at(x, cy),
-                            radius: px(radius as f32),
-                            shape,
-                            hold_end: hold.map(|h| b.origin.x + px(h as f32)),
-                            ink,
-                            selected,
-                            muted,
-                            locked,
-                            summary,
-                        },
-                        window,
-                        cx,
-                    )
-                {
-                    return;
-                }
-                if batch_diamonds
-                    && shape == KeyShape::Diamond
-                    && hold.is_none()
-                    && !(locked && lock_style == LockStyle::Hatched)
-                {
-                    if diamonds.as_ref().is_some_and(|(color, _)| *color != ink)
-                        && let Some((color, mesh)) = diamonds.take()
+            let paint_mark =
+                |mark: KeyMark,
+                 diamonds: &mut Option<(guiraffe_gpui::Hsla, guiraffe_gpui::Path<Pixels>)>,
+                 window: &mut Window| {
+                    let KeyMark {
+                        channel,
+                        time,
+                        x,
+                        y,
+                        selected,
+                        shape,
+                        hold,
+                        muted,
+                        summary,
+                        locked,
+                    } = mark;
+                    let ink = if selected {
+                        key_selected
+                    } else if muted || (locked && lock_style == LockStyle::Dimmed) {
+                        key_muted
+                    } else {
+                        key_normal
+                    };
+                    let cy = y + f64::from(ROW_H) / 2.;
+                    let radius = if selected || summary { 6. } else { 4. };
+                    if let Some(painter) = &painter
+                        && let Some(c) = channels.get(channel)
+                        && painter.paint(
+                            &DopeKeyPaint {
+                                channel: c.id,
+                                time,
+                                center: at(x, cy),
+                                radius: px(radius as f32),
+                                shape,
+                                hold_end: hold.map(|h| b.origin.x + px(h as f32)),
+                                ink,
+                                selected,
+                                muted,
+                                locked,
+                                summary,
+                            },
+                            window,
+                            cx,
+                        )
                     {
+                        return;
+                    }
+                    if batch_diamonds
+                        && shape == KeyShape::Diamond
+                        && hold.is_none()
+                        && !(locked && lock_style == LockStyle::Hatched)
+                    {
+                        if diamonds.as_ref().is_some_and(|(color, _)| *color != ink)
+                            && let Some((color, mesh)) = diamonds.take()
+                        {
+                            window.paint_path(mesh, color);
+                        }
+                        let (_, mesh) = diamonds
+                            .get_or_insert_with(|| (ink, guiraffe_gpui::Path::new(at(x, cy))));
+                        append_diamond(
+                            mesh,
+                            [
+                                at(x, cy - radius),
+                                at(x + radius, cy),
+                                at(x, cy + radius),
+                                at(x - radius, cy),
+                            ],
+                        );
+                        return;
+                    }
+                    if let Some((color, mesh)) = diamonds.take() {
                         window.paint_path(mesh, color);
                     }
-                    let (_, mesh) =
-                        diamonds.get_or_insert_with(|| (ink, guiraffe_gpui::Path::new(at(x, cy))));
-                    append_diamond(
-                        mesh,
-                        [
-                            at(x, cy - radius),
-                            at(x + radius, cy),
-                            at(x, cy + radius),
-                            at(x - radius, cy),
-                        ],
-                    );
-                    return;
-                }
-                if let Some((color, mesh)) = diamonds.take() {
-                    window.paint_path(mesh, color);
-                }
-                if let Some(end) = hold {
-                    let mut path = guiraffe_gpui::PathBuilder::stroke(px(3.));
-                    path.move_to(at(x, cy));
-                    path.line_to(at(end, cy));
+                    if let Some(end) = hold {
+                        let mut path = guiraffe_gpui::PathBuilder::stroke(px(3.));
+                        path.move_to(at(x, cy));
+                        path.line_to(at(end, cy));
+                        if let Ok(path) = path.build() {
+                            window.paint_path(path, ink);
+                        }
+                    }
+                    let mut path = guiraffe_gpui::PathBuilder::fill();
+                    if shape == KeyShape::Diamond {
+                        for (i, (dx, dy)) in
+                            [(0., -radius), (radius, 0.), (0., radius), (-radius, 0.)]
+                                .iter()
+                                .enumerate()
+                        {
+                            if i == 0 {
+                                path.move_to(at(x + dx, cy + dy));
+                            } else {
+                                path.line_to(at(x + dx, cy + dy));
+                            }
+                        }
+                    } else {
+                        let sides = if shape == KeyShape::Circle { 16 } else { 4 };
+                        for i in 0..sides {
+                            let angle = (i as f64 + 0.5) * std::f64::consts::TAU / sides as f64;
+                            let p = at(x + radius * angle.cos(), cy + radius * angle.sin());
+                            if i == 0 {
+                                path.move_to(p)
+                            } else {
+                                path.line_to(p)
+                            }
+                        }
+                    }
+                    path.close();
+                    if locked && lock_style == LockStyle::Hatched {
+                        path.move_to(at(x - radius, cy + radius));
+                        path.line_to(at(x + radius, cy - radius));
+                    }
+
                     if let Ok(path) = path.build() {
                         window.paint_path(path, ink);
                     }
-                }
-                let mut path = guiraffe_gpui::PathBuilder::fill();
-                if shape == KeyShape::Diamond {
-                    for (i, (dx, dy)) in [(0., -radius), (radius, 0.), (0., radius), (-radius, 0.)]
-                        .iter()
-                        .enumerate()
-                    {
-                        if i == 0 {
-                            path.move_to(at(x + dx, cy + dy));
-                        } else {
-                            path.line_to(at(x + dx, cy + dy));
-                        }
-                    }
-                } else {
-                    let sides = if shape == KeyShape::Circle { 16 } else { 4 };
-                    for i in 0..sides {
-                        let angle = (i as f64 + 0.5) * std::f64::consts::TAU / sides as f64;
-                        let p = at(x + radius * angle.cos(), cy + radius * angle.sin());
-                        if i == 0 {
-                            path.move_to(p)
-                        } else {
-                            path.line_to(p)
-                        }
-                    }
-                }
-                path.close();
-                if locked && lock_style == LockStyle::Hatched {
-                    path.move_to(at(x - radius, cy + radius));
-                    path.line_to(at(x + radius, cy - radius));
-                }
-
-                if let Ok(path) = path.build() {
-                    window.paint_path(path, ink);
-                }
-            };
+                };
             let strip = sheet.strip.clone();
             let scale = window.scale_factor();
             let left = f32::from(b.left());

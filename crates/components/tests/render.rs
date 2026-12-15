@@ -2,16 +2,16 @@
 //! the rendered geometry and painted text. Controls get their interaction and render-count
 //! tests in `interaction.rs`.
 
-use guiraffe_gpui::{ClickEvent, Modifiers, MouseButton};
-use guiraffe_gpui::{
-    Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, TestAppContext,
-    Window, div, px,
-};
 use guiraffe_components::{
     AvatarGroup, ColorSwatch, KbdGroup, KbdSeparator, Person, ProgressRail, ProgressRailStyle,
     RailItem, RailState, SwatchSelected, rail_state,
 };
 use guiraffe_core::{ColorName, Size};
+use guiraffe_gpui::{ClickEvent, Modifiers, MouseButton};
+use guiraffe_gpui::{
+    Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, TestAppContext,
+    Window, div, px,
+};
 
 struct TimelineScene;
 

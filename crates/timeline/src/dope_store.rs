@@ -17,12 +17,12 @@ use std::{
     sync::Arc,
 };
 
-use guiraffe_gpui::{App, SharedString};
 use guiraffe_core::{
     ColorName,
     protocol::{Action, ActionError, bus_id},
     widget_value::Value,
 };
+use guiraffe_gpui::{App, SharedString};
 use guiraffe_state::{Event, Fx, HistoryLimits, Store};
 
 use crate::curves::{Interp, Key, eval_keys};

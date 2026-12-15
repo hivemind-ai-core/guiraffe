@@ -3,11 +3,11 @@ use crate::{
     events::EventLog,
     knobs::{Knob, playground_with_update},
 };
+use guiraffe_flamegraph::{ColourScheme, FlameGraph, Frame, FrameSource, Orientation};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled,
     Window, assets::IconName, component::Icon, div, px,
 };
-use guiraffe_flamegraph::{ColourScheme, FlameGraph, Frame, FrameSource, Orientation};
 use guiraffe_tree::{
     Children, EditButtons, NodeId, Property, PropertyOptions, RowDensity, RowStyle, TreeData,
     TreeEvent, TreeSource, TreeView, Value,

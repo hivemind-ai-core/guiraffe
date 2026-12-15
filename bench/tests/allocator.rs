@@ -256,11 +256,11 @@ fn warmed_flow_queries_reuse_storage() -> anyhow::Result<()> {
 
 #[test]
 fn flow_default_short_label_uses_only_the_element_allocation() -> anyhow::Result<()> {
-    use guiraffe_gpui::{AppContext, EmptyView, TestAppContext, TestDispatcher, WindowOptions};
     use guiraffe_flow::{
         DefaultNodeRenderer, NodeRenderer,
         core::{Node, Point},
     };
+    use guiraffe_gpui::{AppContext, EmptyView, TestAppContext, TestDispatcher, WindowOptions};
 
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_default_label"));
     let (window, _) = cx.update(|cx| {
@@ -563,8 +563,10 @@ fn draw_cached_chart(window: &mut guiraffe_gpui::Window, cx: &mut guiraffe_gpui:
 
 #[guiraffe_gpui::test]
 fn warmed_chart_replays_cached_ink(cx: &mut guiraffe_gpui::TestAppContext) {
-    use guiraffe_gpui::{Context, Entity, IntoElement, Render, StyleRefinement, Styled, Window, px};
     use guiraffe_charts::{Channels, ChartOptions, ChartSpec, ChartView, Layer, Mark};
+    use guiraffe_gpui::{
+        Context, Entity, IntoElement, Render, StyleRefinement, Styled, Window, px,
+    };
 
     struct CachedChart(Entity<ChartView>);
     impl Render for CachedChart {
@@ -620,10 +622,10 @@ fn warmed_chart_replays_cached_ink(cx: &mut guiraffe_gpui::TestAppContext) {
 
 #[test]
 fn mermaid_warm_repaint_allocation_traffic_is_independent_of_node_count() -> anyhow::Result<()> {
+    use guiraffe_bench::allocator::Counts;
     use guiraffe_gpui::{
         AppContext, Context, Entity, HeadlessAppContext, IntoElement, Render, Window, px, size,
     };
-    use guiraffe_bench::allocator::Counts;
     use guiraffe_mermaid::{MermaidView, MermaidViewState, view::Status};
     use std::{fmt::Write as _, sync::Arc};
 
@@ -643,10 +645,11 @@ fn mermaid_warm_repaint_allocation_traffic_is_independent_of_node_count() -> any
             writeln!(source, "  n{i} --> n{}", i + 1)?;
         }
         let text = guiraffe_gpui::platform::current_platform(true).text_system();
-        let mut app =
-            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui::assets::Assets), || {
-                Ok(None)
-            });
+        let mut app = HeadlessAppContext::with_platform(
+            text,
+            Arc::new(guiraffe_gpui::assets::Assets),
+            || Ok(None),
+        );
         app.update(guiraffe_core::init);
         let window = app.open_window(size(px(1200.), px(800.)), |_, cx| {
             let diagram = MermaidView::create_state("allocation-diagram", cx);
@@ -748,12 +751,12 @@ fn layered_code_viewport_queries_allocate_nothing_at_both_scales() -> anyhow::Re
 
 #[guiraffe_gpui::test]
 fn cached_annotated_code_viewer_reuses_its_render(cx: &mut guiraffe_gpui::TestAppContext) {
-    use guiraffe_gpui::{
-        App, AppContext, Context, Entity, IntoElement, Render, StyleRefinement, Styled, Window, px,
-    };
     use guiraffe_code::{
         AnchorBias, CodeDocument, CodeHandle, CodeViewer, DecorationInput, DecorationStyle,
         Decorations, Position, Severity, SourceRange, UnderlinePattern,
+    };
+    use guiraffe_gpui::{
+        App, AppContext, Context, Entity, IntoElement, Render, StyleRefinement, Styled, Window, px,
     };
     use std::sync::Arc;
 
@@ -1385,8 +1388,8 @@ fn meter_frames_with(
     bank: bool,
     scale: bool,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
-    use guiraffe_gpui::AppContext;
     use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions};
+    use guiraffe_gpui::AppContext;
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
@@ -1587,8 +1590,8 @@ fn placed_meter_frames(
     hosts: usize,
     placed: bool,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
-    use guiraffe_gpui::AppContext;
     use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions};
+    use guiraffe_gpui::AppContext;
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
@@ -1705,10 +1708,10 @@ impl guiraffe_gpui::Render for TabsRoot {
 
 #[test]
 fn tabs_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
-    use guiraffe_gpui::AppContext;
     use guiraffe_components::{
         SegmentedControl, SegmentedDoc, SegmentedItem, SegmentedStyle, segmented_store,
     };
+    use guiraffe_gpui::AppContext;
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
@@ -1829,8 +1832,8 @@ impl guiraffe_gpui::Render for FlowRoot {
 fn flow_repaint_counts(
     style: guiraffe_flow::core::StrokeStyle,
 ) -> anyhow::Result<guiraffe_bench::allocator::Counts> {
-    use guiraffe_gpui::AppContext;
     use guiraffe_flow::core::{Edge, Graph, Node, Point};
+    use guiraffe_gpui::AppContext;
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(
         text,
@@ -1965,8 +1968,8 @@ const METER_BEFORE_234: u64 = 53;
 fn signal_frames(
     signal: Signal,
 ) -> anyhow::Result<([guiraffe_bench::allocator::Counts; 3], usize)> {
-    use guiraffe_gpui::AppContext;
     use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions};
+    use guiraffe_gpui::AppContext;
     use guiraffe_timeline::{Scope, ScopeOptions, Spectrum, SpectrumOptions};
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(

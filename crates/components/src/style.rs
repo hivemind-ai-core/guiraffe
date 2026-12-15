@@ -1,8 +1,8 @@
 //! Shared styling helpers: every component draws through these, so all colors, radii,
 //! spacing and shadows come from the theme (conventions §5).
 
-use guiraffe_gpui::{App, BoxShadow, Hsla, Pixels, point, px};
 use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, Size, Surfaces, Variant, VariantColors};
+use guiraffe_gpui::{App, BoxShadow, Hsla, Pixels, point, px};
 
 pub fn theme(cx: &App) -> &GuiraffeTheme {
     GuiraffeTheme::global(cx)

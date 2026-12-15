@@ -6,6 +6,7 @@ use crate::{
     stack::{Dismiss, OverlayId, OverlayKind, OverlayStack, Policy},
     toast::{Toast, ToastId, ToastPosition, ToastQueue},
 };
+use guiraffe_core::{GuiraffeTheme, Severity, Size};
 use guiraffe_gpui::StatefulInteractiveElement;
 use guiraffe_gpui::base::{Root, RootPlugin, TestSupportExt};
 use guiraffe_gpui::component::{
@@ -18,7 +19,6 @@ use guiraffe_gpui::{
     Anchor, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     Render, Styled, Task, Window, div, px,
 };
-use guiraffe_core::{GuiraffeTheme, Severity, Size};
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
@@ -61,7 +61,13 @@ pub struct OverlayHost {
     native_restore_previous: Option<guiraffe_gpui::WeakFocusHandle>,
     root_scope: Option<guiraffe_gpui::FocusHandle>,
     root_focus: Option<guiraffe_gpui::FocusHandle>,
-    focus_chain: HashMap<OverlayId, (guiraffe_gpui::FocusHandle, Option<guiraffe_gpui::WeakFocusHandle>)>,
+    focus_chain: HashMap<
+        OverlayId,
+        (
+            guiraffe_gpui::FocusHandle,
+            Option<guiraffe_gpui::WeakFocusHandle>,
+        ),
+    >,
     contexts: HashMap<String, ContextBuilder>,
     toasts: ToastQueue,
     cards: HashMap<ToastId, ToastCard>,
@@ -375,50 +381,49 @@ impl OverlayHost {
         let callback_id = identity.clone();
         let title = title.into();
         let message = message.into();
-        let id =
-            Self::open_inner(
-                window,
-                cx,
-                Policy {
-                    outside: false,
-                    ..Default::default()
-                },
-                OverlayKind::Modal,
-                Some(sender),
-                move |dialog, _, _| {
-                    dialog
-                        .title(title.clone())
-                        .content({
-                            let message = message.clone();
-                            move |content, _, _| content.child(message.clone())
-                        })
-                        .footer(
-                            guiraffe_gpui::component::dialog::DialogFooter::new()
-                                .child(
-                                    guiraffe_gpui::component::dialog::DialogClose::new()
-                                        .trigger(|button| button.label("Cancel")),
-                                )
-                                .child(guiraffe_gpui::component::dialog::DialogAction::new().child(
-                                    guiraffe_gpui::component::button::Button::new("ok").label("OK"),
-                                )),
-                        )
-                        .on_ok({
-                            let callback_id = callback_id.clone();
-                            move |_, window, cx| {
-                                if let Ok(host) = Self::entity(window, cx) {
-                                    host.update(cx, |host, _| {
-                                        if let Some(id) = callback_id.get()
-                                            && let Some(sender) = host.confirms.get(&id)
-                                        {
-                                            sender.resolve(true);
-                                        }
-                                    });
-                                }
-                                true
+        let id = Self::open_inner(
+            window,
+            cx,
+            Policy {
+                outside: false,
+                ..Default::default()
+            },
+            OverlayKind::Modal,
+            Some(sender),
+            move |dialog, _, _| {
+                dialog
+                    .title(title.clone())
+                    .content({
+                        let message = message.clone();
+                        move |content, _, _| content.child(message.clone())
+                    })
+                    .footer(
+                        guiraffe_gpui::component::dialog::DialogFooter::new()
+                            .child(
+                                guiraffe_gpui::component::dialog::DialogClose::new()
+                                    .trigger(|button| button.label("Cancel")),
+                            )
+                            .child(guiraffe_gpui::component::dialog::DialogAction::new().child(
+                                guiraffe_gpui::component::button::Button::new("ok").label("OK"),
+                            )),
+                    )
+                    .on_ok({
+                        let callback_id = callback_id.clone();
+                        move |_, window, cx| {
+                            if let Ok(host) = Self::entity(window, cx) {
+                                host.update(cx, |host, _| {
+                                    if let Some(id) = callback_id.get()
+                                        && let Some(sender) = host.confirms.get(&id)
+                                    {
+                                        sender.resolve(true);
+                                    }
+                                });
                             }
-                        })
-                },
-            )?;
+                            true
+                        }
+                    })
+            },
+        )?;
         identity.set(Some(id));
         Ok((id, result))
     }
@@ -879,7 +884,11 @@ pub fn init(cx: &mut App) {
     cx.set_global(Initialized);
 }
 /// Build this Root inside `WindowManager::open` to keep its typed window handle.
-pub fn root(view: impl Into<guiraffe_gpui::AnyView>, window: &mut Window, cx: &mut App) -> Entity<Root> {
+pub fn root(
+    view: impl Into<guiraffe_gpui::AnyView>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<Root> {
     match view.into().downcast::<Root>() {
         Ok(root) => root,
         Err(view) => {
@@ -1139,7 +1148,9 @@ mod review_tests {
 mod admission_failure_tests {
     use super::*;
     #[guiraffe_gpui::test]
-    fn review_1_failed_admission_promotes_persistent_successor(cx: &mut guiraffe_gpui::TestAppContext) {
+    fn review_1_failed_admission_promotes_persistent_successor(
+        cx: &mut guiraffe_gpui::TestAppContext,
+    ) {
         cx.update(init);
         let handle = crate::gpui_tests::open(cx);
         cx.update_window(handle.into(), |_, window, cx| {

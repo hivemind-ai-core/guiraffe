@@ -2,11 +2,11 @@
 //! paths registers them again without a panic or manual cleanup, the bus resolves to the
 //! new controls, a dropped pad releases its axis paths, and `ActionBus::release` ends them
 //! while the host keeps the entity.
+use guiraffe_components::controls::*;
+use guiraffe_core::protocol::{ActionBus, ActionError, ControlId, Observe};
 use guiraffe_gpui::{
     App, Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window, div,
 };
-use guiraffe_components::controls::*;
-use guiraffe_core::protocol::{ActionBus, ActionError, ControlId, Observe};
 
 /// A card holding the controls it built last.
 struct Card {

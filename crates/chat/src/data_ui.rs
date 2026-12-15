@@ -2,12 +2,12 @@
 
 use std::{collections::HashSet, sync::Arc};
 
-use guiraffe_gpui::{
-    App, AppContext, Context, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window,
-};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, AppContext, Context, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window,
 };
 use guiraffe_overlays::search::Command;
 

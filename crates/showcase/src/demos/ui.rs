@@ -3,12 +3,12 @@
 
 use std::sync::Arc;
 
+use guiraffe_components::Text;
+use guiraffe_core::ColorName;
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Window, div,
 };
-use guiraffe_components::Text;
-use guiraffe_core::ColorName;
 use guiraffe_ui::{DataUi, Document, EventId, Logic, Names, PatchBuf, Registry, SlotId, Value, ui};
 
 use super::{column, example};

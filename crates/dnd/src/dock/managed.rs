@@ -1,4 +1,9 @@
 use crate::chrome::{DropOutline, IndicatorStyle, Preview, set_indicators};
+use guiraffe_components::ActionIcon;
+use guiraffe_components::gesture::{Drag as GestureDrag, GestureExt, GestureStep, Gestures};
+use guiraffe_core::{
+    ColorName, GuiraffeTheme, RING_WIDTH, Size, StateKind, Variant, keyed_focus, ring_visible,
+};
 use guiraffe_gpui::prelude::FluentBuilder;
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Axis, Bounds, ClickEvent, Context, CursorStyle, Entity,
@@ -13,11 +18,6 @@ use guiraffe_gpui::{
         TabGroupRenderer,
     },
     div, point, px, size,
-};
-use guiraffe_components::ActionIcon;
-use guiraffe_components::gesture::{Drag as GestureDrag, GestureExt, GestureStep, Gestures};
-use guiraffe_core::{
-    ColorName, GuiraffeTheme, RING_WIDTH, Size, StateKind, Variant, keyed_focus, ring_visible,
 };
 use std::{
     cell::{Cell, RefCell},

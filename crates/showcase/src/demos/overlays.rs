@@ -3,6 +3,8 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
+use guiraffe_components::{Text, Title};
+use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 use guiraffe_gpui::assets::IconName;
 use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::{
@@ -10,8 +12,6 @@ use guiraffe_gpui::{
     ParentElement, Pixels, Render, StatefulInteractiveElement, Styled, Window, canvas,
     component::button::Button, div, px,
 };
-use guiraffe_components::{Text, Title};
-use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 use guiraffe_overlays::{
     Affix, Drawer, FloatingTooltip, LoadingOverlay, OverlayHost, Spotlight, SpotlightAction,
     SpotlightDrag, SpotlightEvent, SpotlightState,

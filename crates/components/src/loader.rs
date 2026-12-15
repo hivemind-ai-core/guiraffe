@@ -6,12 +6,12 @@
 
 use std::time::Duration;
 
+use guiraffe_core::{ColorName, Size, Variant};
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, Entity, Hsla, InteractiveElement, IntoElement,
     ParentElement, PathBuilder, Pixels, Render, Role, SharedString, Styled, TestSupportExt, Window,
     canvas, div, point, prelude::*, px,
 };
-use guiraffe_core::{ColorName, Size, Variant};
 use guiraffe_motion::MotionPrefs;
 
 use crate::style::{hsla, theme, variant};

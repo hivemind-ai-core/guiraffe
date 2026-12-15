@@ -1,4 +1,3 @@
-
 // Native-only binary size measurement: WASM assets are fetched from an endpoint.
 #[cfg(not(target_family = "wasm"))]
 use gpui::AssetSource;
@@ -10,7 +9,13 @@ fn main() {
     // Keep the bytes observable so release size measurements include the SVG payload.
     println!(
         "{}",
-        std::hint::black_box(guiraffe_gpui_assets::AllAssets.load(&path).unwrap().unwrap()).len()
+        std::hint::black_box(
+            guiraffe_gpui_assets::AllAssets
+                .load(&path)
+                .unwrap()
+                .unwrap()
+        )
+        .len()
     );
 }
 

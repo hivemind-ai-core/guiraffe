@@ -1,7 +1,7 @@
 //! Renders every showcase entry headlessly in light and dark (catches panics and blank demos)
 //! and keeps a golden per entry so visual regressions in any component show up here.
-use guiraffe_gpui::{px, size};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
+use guiraffe_gpui::{px, size};
 use guiraffe_showcase::catalog::entries;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 

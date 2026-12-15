@@ -32,11 +32,6 @@
 
 use std::{collections::BTreeSet, rc::Rc};
 
-use guiraffe_gpui::{
-    App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    MouseButton, ParentElement, PathBuilder, Pixels, Render, Role, Styled, TestSupportExt,
-    WeakEntity, Window, canvas, div, point, prelude::*, px,
-};
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_core::{
     GuiraffeTheme, Rgb, StateKind, Variant,
@@ -46,6 +41,11 @@ use guiraffe_core::{
     },
 };
 use guiraffe_geometry::ViewTransform;
+use guiraffe_gpui::{
+    App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
+    MouseButton, ParentElement, PathBuilder, Pixels, Render, Role, Styled, TestSupportExt,
+    WeakEntity, Window, canvas, div, point, prelude::*, px,
+};
 use guiraffe_state::{Selected, Store};
 
 use crate::{
@@ -773,8 +773,9 @@ impl DopeCurves {
     /// One step of the left-button gesture (positions local to the body).
     fn step(view: &WeakEntity<Self>, step: GestureStep<()>, window: &mut Window, cx: &mut App) {
         let Some(this) = view.upgrade() else { return };
-        let xy =
-            |p: guiraffe_gpui::Point<Pixels>| (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)));
+        let xy = |p: guiraffe_gpui::Point<Pixels>| {
+            (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)))
+        };
         let action = this.update(cx, |this, cx| match step {
             GestureStep::Press(p) => {
                 let (x, y) = xy(p.position);

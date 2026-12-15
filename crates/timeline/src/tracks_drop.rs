@@ -4,8 +4,8 @@
 
 use std::rc::Rc;
 
-use guiraffe_gpui::{App, Bounds, Context, Div, Pixels, Point, Stateful, WeakEntity, Window};
 use guiraffe_dnd::{DropHover, DropTarget};
+use guiraffe_gpui::{App, Bounds, Context, Div, Pixels, Point, Stateful, WeakEntity, Window};
 
 use super::{TracksView, clip_rect};
 use crate::{clips::Clip, tracks_model::TrackId};

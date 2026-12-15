@@ -7,13 +7,13 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_core::GuiraffeTheme;
+use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render, Styled,
     Window, div, px, size,
 };
-use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
-use guiraffe_core::GuiraffeTheme;
-use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_timeline::{
     Layer, PlotSurface,
     plot::{Ink, PathPoints, PlotContext, Primitive, Stroke},
@@ -35,8 +35,10 @@ const POINT: u64 = 75;
 
 fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
+    let mut app = HeadlessAppContext::with_asset_source(
+        text,
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+    );
     app.update(guiraffe_timeline::init);
     app
 }

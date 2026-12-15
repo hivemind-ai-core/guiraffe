@@ -1507,7 +1507,11 @@ impl Render for PreferredRows {
                 .h(px(rows as f32 * 24. + 32.))
                 .min_h(px(0.))
                 .flex_shrink(1.)
-                .child(Textarea::new(&self.text).w_full().h(guiraffe_gpui::relative(1.)))
+                .child(
+                    Textarea::new(&self.text)
+                        .w_full()
+                        .h(guiraffe_gpui::relative(1.)),
+                )
                 .test_support(),
         )
     }

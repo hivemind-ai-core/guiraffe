@@ -543,8 +543,9 @@ impl RenderOnce for AppShell {
             }
             body = match main {
                 ShellMain::Cached(main) => body.child(main.cached(main_style)),
-                ShellMain::Document(main) => body
-                    .child(guiraffe_gpui::base::StyledExt::refine_style(div(), &main_style).child(main)),
+                ShellMain::Document(main) => body.child(
+                    guiraffe_gpui::base::StyledExt::refine_style(div(), &main_style).child(main),
+                ),
             };
         }
         if let Some(aside) = aside {
@@ -667,21 +668,23 @@ fn resize_handle(bar: Bar, state: Entity<AppShellState>) -> impl guiraffe_gpui::
         // The drag follows the pointer, even when the pointer is not over
         // the handle any more.
         .on_drag(ResizeDrag, |_, _, _, cx| cx.new(|_| ResizeDrag))
-        .on_drag_move(move |event: &guiraffe_gpui::DragMoveEvent<ResizeDrag>, _, cx| {
-            moved.update(cx, |state, cx| {
-                let position = event.event.position.x.as_f32();
-                let width = match bar {
-                    Bar::Navbar => state.dragged_navbar_width(position),
-                    Bar::Aside => state.dragged_aside_width(position),
-                };
-                if let Some(width) = width {
-                    match bar {
-                        Bar::Navbar => state.set_navbar_width(px(width), cx),
-                        Bar::Aside => state.set_aside_width(px(width), cx),
+        .on_drag_move(
+            move |event: &guiraffe_gpui::DragMoveEvent<ResizeDrag>, _, cx| {
+                moved.update(cx, |state, cx| {
+                    let position = event.event.position.x.as_f32();
+                    let width = match bar {
+                        Bar::Navbar => state.dragged_navbar_width(position),
+                        Bar::Aside => state.dragged_aside_width(position),
+                    };
+                    if let Some(width) = width {
+                        match bar {
+                            Bar::Navbar => state.set_navbar_width(px(width), cx),
+                            Bar::Aside => state.set_aside_width(px(width), cx),
+                        }
                     }
-                }
-            });
-        })
+                });
+            },
+        )
         .on_mouse_up(guiraffe_gpui::MouseButton::Left, move |_, _, cx| {
             released.update(cx, |state, _| match bar {
                 Bar::Navbar => state.navbar_drag = None,

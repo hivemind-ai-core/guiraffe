@@ -1,6 +1,8 @@
 //! guiraffe-markdown: streaming GFM viewer with highlighted code and embedded diagrams.
 
-use guiraffe_gpui::{AnyView, App, AppContext, IntoElement, ParentElement, Styled, Window, div, px};
+use guiraffe_gpui::{
+    AnyView, App, AppContext, IntoElement, ParentElement, Styled, Window, div, px,
+};
 use guiraffe_markdown::{MarkdownState, MarkdownView, document::apply_task_toggle};
 
 use super::{column, example};

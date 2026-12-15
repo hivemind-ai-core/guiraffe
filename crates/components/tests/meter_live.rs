@@ -3,15 +3,15 @@
 //! with an event and resets, and the hover readout appears and follows the value live.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::{
-    AppContext, Context, Entity, IntoElement, Modifiers, ParentElement, Render, Styled,
-    TestAppContext, VisualTestContext, Window, div, point, px, size,
-};
 use guiraffe_components::{
     Ballistics, ClipLatched, ClipReset, Level, MeterBank, MeterLevels, MeterOptions, ScaleSide,
 };
 use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
+use guiraffe_gpui::{
+    AppContext, Context, Entity, IntoElement, Modifiers, ParentElement, Render, Styled,
+    TestAppContext, VisualTestContext, Window, div, point, px, size,
+};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 /// A sibling view that counts its renders.

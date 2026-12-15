@@ -3,8 +3,8 @@
 //! `docs/design/blocks/live-value.md`.
 
 use super::paint_view::{PaintView, Painter};
-use guiraffe_gpui::{App, Bounds, Entity, Pixels, Window};
 use guiraffe_core::live::{LiveCell, LivePulse, LiveValue, PulseFrame};
+use guiraffe_gpui::{App, Bounds, Entity, Pixels, Window};
 
 /// Paints a [`LiveCell`]'s value (see [`live_view`]).
 pub struct LivePainter<T: LiveValue, F> {

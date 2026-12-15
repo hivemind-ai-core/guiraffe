@@ -1,10 +1,10 @@
 //! Real native gestures and shell invalidation, on either GPUI backend.
+use guiraffe_geometry::axis::{Axis, TimeFormat};
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, Focusable, IntoElement, Modifiers, MouseButton,
     ParentElement, Render, Role, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
 };
-use guiraffe_geometry::axis::{Axis, TimeFormat};
 use guiraffe_timeline::*;
 use std::{cell::Cell, rc::Rc};
 struct Shell<V: 'static> {

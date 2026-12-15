@@ -1,7 +1,7 @@
 use crate::Position;
 use crate::{surface::Shared, *};
-use guiraffe_gpui::*;
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, StyleContext};
+use guiraffe_gpui::*;
 use std::{
     collections::{HashMap, VecDeque},
     fmt::Write,

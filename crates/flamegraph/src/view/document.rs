@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use guiraffe_gpui::{
-    App, AppContext, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
-};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, AppContext, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
 };
 
 use super::{ColourScheme, FlameGraph, Orientation};

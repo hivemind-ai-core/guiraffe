@@ -1,11 +1,13 @@
 //! LevelBar (#253): a general progress or level bar fed by a `LiveCell` written from another
 //! thread repaints alone (its host never renders), and painting it attaches the live publisher
 //! to its window without the app asking.
-use guiraffe_gpui::{Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window, div};
 use guiraffe_components::{LevelBar, LevelBarOptions, LevelReading, LevelZone};
 use guiraffe_core::{
     ColorName,
     live::{LiveCell, LivePublisher},
+};
+use guiraffe_gpui::{
+    Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window, div,
 };
 use guiraffe_layout::{PaintView, paint_view};
 use guiraffe_test::render::RenderCounter;

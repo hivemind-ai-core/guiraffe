@@ -53,8 +53,8 @@ pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_core::init(cx);
     }
-    use guiraffe_gpui::IntoElement;
     use guiraffe_core::widget_catalog::{WidgetRegistration, WidgetRegistry};
+    use guiraffe_gpui::IntoElement;
 
     WidgetRegistry::install(
         cx,

@@ -2,12 +2,12 @@
 //! with a standard-cursor fallback, and the built-in Loop cursor.
 use std::sync::Arc;
 
+use guiraffe_core::cursor::{
+    BuiltinCursor, CursorBitmap, CursorExt as _, CustomCursor, CustomCursorError,
+};
 use guiraffe_gpui::{
     Context, CursorStyle, InteractiveElement, IntoElement, Modifiers, ParentElement, Render,
     Styled, TestAppContext, Window, div, point, px, size,
-};
-use guiraffe_core::cursor::{
-    BuiltinCursor, CursorBitmap, CursorExt as _, CustomCursor, CustomCursorError,
 };
 
 fn argb(bitmap: &CursorBitmap, x: u32, y: u32) -> u32 {

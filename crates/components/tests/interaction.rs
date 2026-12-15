@@ -1,10 +1,10 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
+use guiraffe_components::{Burger, CopyButton, Loader, SegmentedControl, Spoiler};
 use guiraffe_gpui::{
     AppContext, Context, Entity, Focusable, IntoElement, Modifiers, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px,
 };
-use guiraffe_components::{Burger, CopyButton, Loader, SegmentedControl, Spoiler};
 use guiraffe_motion::MotionPrefs;
 use guiraffe_test::render::RenderCounter;
 
@@ -161,9 +161,17 @@ fn the_first_click_selects_without_taking_focus(cx: &mut TestAppContext) {
     let (control, _, vcx, events) = setup(cx, &["A", "B", "C"]);
     frames(vcx, 4);
     let position = guiraffe_gpui::point(px(333.), px(10.));
-    vcx.simulate_mouse_down(position, guiraffe_gpui::MouseButton::Left, Default::default());
+    vcx.simulate_mouse_down(
+        position,
+        guiraffe_gpui::MouseButton::Left,
+        Default::default(),
+    );
     frames(vcx, 2);
-    vcx.simulate_mouse_up(position, guiraffe_gpui::MouseButton::Left, Default::default());
+    vcx.simulate_mouse_up(
+        position,
+        guiraffe_gpui::MouseButton::Left,
+        Default::default(),
+    );
     frames(vcx, 2);
     assert_eq!(
         control.read_with(vcx, |c, cx| c.selected_index(cx).unwrap_or(0)),

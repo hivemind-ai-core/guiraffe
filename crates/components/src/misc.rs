@@ -1,12 +1,12 @@
 //! Blockquote, Indicator and Pill.
 
+use guiraffe_core::{ColorName, Size, Variant};
 use guiraffe_gpui::component::Sizable;
 use guiraffe_gpui::component::badge::Badge;
 use guiraffe_gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
     StyleRefinement, Window, div, prelude::*, px,
 };
-use guiraffe_core::{ColorName, Size, Variant};
 
 use crate::style::{hsla, metrics, radius, refine, surfaces, variant};
 

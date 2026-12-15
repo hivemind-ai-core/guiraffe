@@ -3,13 +3,13 @@
 //! clip latch from a click in a cell, and never renders the hosts when meters update.
 use std::{cell::Cell, rc::Rc};
 
+use guiraffe_components::{Level, MeterBank, MeterCells, MeterLevels, MeterOptions, ScaleSide};
+use guiraffe_core::GuiraffeTheme;
+use guiraffe_core::live::LivePublisher;
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, div, point, px, size,
 };
-use guiraffe_components::{Level, MeterBank, MeterCells, MeterLevels, MeterOptions, ScaleSide};
-use guiraffe_core::GuiraffeTheme;
-use guiraffe_core::live::LivePublisher;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 fn options() -> MeterOptions {
@@ -105,8 +105,9 @@ fn cells_follow_their_hosts_and_the_hosts_never_render(cx: &mut TestAppContext) 
     });
     let (bank, strips, renders) = built.expect("mixer");
     vcx.run_until_parked();
-    let bounds =
-        |vcx: &mut guiraffe_gpui::VisualTestContext, i| vcx.update(|_, cx| bank.read(cx).cell_bounds(i));
+    let bounds = |vcx: &mut guiraffe_gpui::VisualTestContext, i| {
+        vcx.update(|_, cx| bank.read(cx).cell_bounds(i))
+    };
     // Stereo: two 10 px lanes and a 2 px gap; strips 2 * 22 + 4 + 2 * 6 = 60 px wide.
     let first = bounds(vcx, 0).expect("cell 0 placed");
     assert_eq!(first.origin, point(px(18.), px(18.)));

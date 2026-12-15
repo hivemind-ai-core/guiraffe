@@ -466,7 +466,10 @@ impl Splitter {
     }
 
     /// Adds several panes.
-    pub fn panes(mut self, panes: impl IntoIterator<Item = impl guiraffe_gpui::IntoElement>) -> Self {
+    pub fn panes(
+        mut self,
+        panes: impl IntoIterator<Item = impl guiraffe_gpui::IntoElement>,
+    ) -> Self {
         self.panes
             .extend(panes.into_iter().map(|pane| pane.into_any_element()));
         self

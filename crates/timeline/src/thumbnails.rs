@@ -15,11 +15,11 @@
 
 use std::{ops::Range, sync::Arc};
 
+use guiraffe_core::{ColorName, GuiraffeTheme, readable_shade};
 use guiraffe_gpui::{
     App, Bounds, IntoElement, ParentElement, Refineable, RenderOnce, StyleRefinement, Styled,
     Window, canvas, div, fill, point, px, size,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, readable_shade};
 
 /// Default thumbnail size, in pixels; style the component to change it.
 const WIDTH: f32 = 64.0;

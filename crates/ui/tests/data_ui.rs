@@ -708,8 +708,8 @@ fn code_document_drives_view_options_and_annotations(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_accepts_a_code_viewer_handle() {
-    use guiraffe_gpui::App;
     use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer};
+    use guiraffe_gpui::App;
 
     fn example(cx: &mut App) -> impl IntoElement {
         let handle = CodeHandle::new(1, Arc::new(CodeDocument::new("let x = 42;")), cx);
@@ -993,8 +993,8 @@ fn datagrid_document_validates_and_renders_rows_and_columns(cx: &mut TestAppCont
 
 #[test]
 fn ui_macro_accepts_a_grid_handle() {
-    use guiraffe_gpui::App;
     use guiraffe_datagrid::{DataGrid, GridHandle, VecSource};
+    use guiraffe_gpui::App;
 
     fn example(cx: &mut App) -> impl IntoElement {
         let handle = GridHandle::new(VecSource::<()>::new(Vec::new()), Vec::new(), cx);
@@ -1139,8 +1139,8 @@ fn chart_document_validates_and_drives_layered_series(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_can_embed_a_chart_entity() {
-    use guiraffe_gpui::App;
     use guiraffe_charts::{ChartOptions, ChartSpec, ChartView};
+    use guiraffe_gpui::App;
     fn example(cx: &mut App) -> impl IntoElement {
         ui! { div { {ChartView::from_spec(ChartSpec::new("Chart"), ChartOptions::default(), cx)} } }
     }
@@ -1204,8 +1204,8 @@ fn chat_document_drives_the_composer_and_receives_submits(cx: &mut TestAppContex
 
 #[test]
 fn ui_macro_accepts_a_conversation_entity() {
-    use guiraffe_gpui::Entity;
     use guiraffe_chat::{Chat, ChatState};
+    use guiraffe_gpui::Entity;
     fn example(chat: &Entity<ChatState>) -> impl IntoElement {
         ui! { Chat(chat) }
     }
@@ -2227,10 +2227,10 @@ fn native_commands_icons_steps_and_splitter_render(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
-    use guiraffe_gpui::{Entity, ParentElement, assets::IconName, div, px};
     use guiraffe_commands::{CommandScope, Commands, Menu};
     use guiraffe_components::{ActionIcon, ProgressRail, ProgressRailStyle, RailItem, ThemeIcon};
     use guiraffe_core::{ColorName, Size, Variant};
+    use guiraffe_gpui::{Entity, ParentElement, assets::IconName, div, px};
     use guiraffe_layout::{Orientation, Splitter, SplitterState};
     use guiraffe_ui::ui;
 
@@ -2369,8 +2369,8 @@ fn native_spoiler_speed_dial_and_card_sections_validate_and_render(cx: &mut Test
 
 #[test]
 fn ui_macro_accepts_native_responsive_grid_card_and_scoped_button() {
-    use guiraffe_gpui::{Entity, ParentElement, component::button::Button, px};
     use guiraffe_components::{Card, CardSection, ScopedButton};
+    use guiraffe_gpui::{Entity, ParentElement, component::button::Button, px};
     use guiraffe_layout::{AppShell, AppShellState, Breakpoint, Col, Grid, Justify, Responsive};
     use guiraffe_ui::ui;
 
@@ -2499,10 +2499,10 @@ fn modal_and_toast_documents_use_the_native_window_overlay_stack(cx: &mut TestAp
 
 #[test]
 fn ui_macro_accepts_tree_board_flame_graph_and_disclosure_state() {
-    use guiraffe_gpui::{App, AppContext as _, SharedString, assets::IconName};
     use guiraffe_components::{DialAction, DialLayout, SpeedDial, Spoiler};
     use guiraffe_dnd::{Card, SortableBoard};
     use guiraffe_flamegraph::{FlameGraph, FlameLayout};
+    use guiraffe_gpui::{App, AppContext as _, SharedString, assets::IconName};
     use guiraffe_tree::{PropertyGrid, RowStyle, TreeData, TreeList};
     use std::rc::Rc;
 

@@ -3,13 +3,13 @@
 //! Control-click restores the reset value once, on knobs, sliders, faders and fields.
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::controls::*;
+use guiraffe_components::mapping::ValueMap;
 use guiraffe_gpui::test::TestWindowExt as _;
 use guiraffe_gpui::{
     AnyView, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
 };
-use guiraffe_components::controls::*;
-use guiraffe_components::mapping::ValueMap;
 
 struct Host(Vec<AnyView>);
 impl Render for Host {

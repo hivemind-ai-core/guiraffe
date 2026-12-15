@@ -7,11 +7,11 @@
 //!
 //! The fixture is per thread and per mode, warmed before timing: setup and the first frames
 //! are not measured.
+use guiraffe_components::RetainedQuads;
 use guiraffe_gpui::{
     AppContext, Bounds, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement,
     Pixels, Render, Styled, Window, WindowHandle, canvas, div, fill, hsla, point, px, size,
 };
-use guiraffe_components::RetainedQuads;
 use std::{cell::RefCell, mem::ManuallyDrop, rc::Rc, sync::Arc};
 
 /// How the roll paints its quads.

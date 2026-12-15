@@ -4,13 +4,13 @@
 
 use super::sync::{ScrollChange, ScrollSync, Source};
 use crate::compose::region;
+use guiraffe_core::Orientation;
+use guiraffe_geometry::extent::{Extents, Scroll};
 use guiraffe_gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, InteractiveElement as _,
     IntoElement, ParentElement as _, Pixels, Render, Styled as _, Subscription, Window, canvas,
     div, px, relative,
 };
-use guiraffe_core::Orientation;
-use guiraffe_geometry::extent::{Extents, Scroll};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ops::Range;

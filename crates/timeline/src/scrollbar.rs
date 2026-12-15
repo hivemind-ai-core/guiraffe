@@ -17,12 +17,12 @@
 
 use std::{cell::Cell, rc::Rc};
 
+use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::{
     App, Bounds, CursorStyle, DispatchPhase, ElementId, EntityId, Hsla, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce, Styled,
     Window, canvas, div, prelude::*, px,
 };
-use guiraffe_core::GuiraffeTheme;
 
 /// Which way the bar runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -429,8 +429,11 @@ impl RenderOnce for RangeScrollbar {
                             )
                         };
                         window.paint_quad(
-                            guiraffe_gpui::fill(thumb, thumb_ink)
-                                .corner_radii(px((style.thickness / 2. - inset).max(0.))),
+                            guiraffe_gpui::fill(thumb, thumb_ink).corner_radii(px((style
+                                .thickness
+                                / 2.
+                                - inset)
+                                .max(0.))),
                         );
                         // Cursors: the whole window while dragging, else the part hovered.
                         let pointer = window.mouse_position();

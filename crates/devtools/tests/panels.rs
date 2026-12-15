@@ -1,9 +1,9 @@
+use guiraffe_core::{Density, GuiraffeTheme, Scheme, StylePatch};
+use guiraffe_devtools::*;
 use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, Render, TestAppContext, Window, div,
     prelude::*, px, size,
 };
-use guiraffe_core::{Density, GuiraffeTheme, Scheme, StylePatch};
-use guiraffe_devtools::*;
 use guiraffe_test::{
     render::RenderCounter,
     snapshot::{SnapshotConfig, Snapshotter, assert_snapshot},

@@ -3,12 +3,12 @@
 //! The control owns an [`Animated`] open amount and samples it in its own view, so an animation
 //! frame re-renders only the burger. Reduced motion jumps to the end state.
 
+use guiraffe_core::{ColorName, GuiraffeTheme, Press, PressableExt, Size, Variant};
 use guiraffe_gpui::{
     App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Render, SharedString, Styled, TestSupportExt, Window, canvas, div,
     prelude::*, px,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Press, PressableExt, Size, Variant};
 use guiraffe_motion::{Animated, Easing, MotionPrefs, Timing};
 
 use crate::style::{hsla, radius, theme};

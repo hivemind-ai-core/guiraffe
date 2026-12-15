@@ -8,11 +8,11 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::RetainedQuads;
 use guiraffe_gpui::{
     AppContext, BorderStyle, Bounds, ContentMask, Context, IntoElement, PaintQuad, ParentElement,
     Pixels, Render, Styled, Window, canvas, div, fill, hsla, point, px, quad, size,
 };
-use guiraffe_components::RetainedQuads;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 fn at(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {

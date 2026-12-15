@@ -1,11 +1,11 @@
 //! Small token-styled overlay elements.
+use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::component::{StyledExt, spinner::Spinner};
 use guiraffe_gpui::{
     AnyElement, App, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled, Window,
     div, px,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 /// Place last inside a relative container to occlude pointer input.
 /// While mounted and visible, keyboard input is blocked for this window;
 /// background focus is retained and resumes after unmount.

@@ -24,11 +24,6 @@ use crate::{
     Axis,
     plot::{Ink, Layer, PlotContext, PlotSurface, Primitive},
 };
-use guiraffe_gpui::{
-    App, AppContext, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
-    IntoElement, MouseButton, ParentElement, Render, SharedString, Styled, WeakEntity, Window, div,
-    point, prelude::FluentBuilder, px, size,
-};
 use guiraffe_core::live::{LivePublisher, LiveRing};
 use guiraffe_core::{
     FillPaint, GuiraffeTheme, Size, SurfaceKind,
@@ -37,6 +32,11 @@ use guiraffe_core::{
         Source, names,
     },
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, AppContext, Context, Entity, EntityId, EventEmitter, Hsla, InteractiveElement,
+    IntoElement, MouseButton, ParentElement, Render, SharedString, Styled, WeakEntity, Window, div,
+    point, prelude::FluentBuilder, px, size,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -474,7 +474,9 @@ impl Render for ScopeTrace {
         let channels = self.channels.clone();
         let columns = self.columns.clone();
         FillPaint::new(
-            move |bounds: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>, window: &mut Window, _: &mut App| {
+            move |bounds: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
+                  window: &mut Window,
+                  _: &mut App| {
                 let Ok(mut columns) = columns.try_borrow_mut() else {
                     return;
                 };

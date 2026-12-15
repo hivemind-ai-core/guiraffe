@@ -1,10 +1,10 @@
-use guiraffe_gpui::{AppContext, Context, IntoElement, Render, Window, px, size};
-use guiraffe_gpui::{ParentElement, Styled, div};
 use guiraffe_code::{
     Anchor, Annotation, AnnotationKind, CodeDocument, CodeHandle, CodeViewer, Fold, GutterColumn,
     Highlighted, Position, SourceRange, Trace,
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
+use guiraffe_gpui::{AppContext, Context, IntoElement, Render, Window, px, size};
+use guiraffe_gpui::{ParentElement, Styled, div};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use std::{cell::RefCell, rc::Rc};
 use std::{collections::BTreeMap, sync::Arc};

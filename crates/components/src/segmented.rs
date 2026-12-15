@@ -43,12 +43,6 @@
 
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
-use guiraffe_gpui::{
-    AnyElement, App, AppContext, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle,
-    Focusable, IntoElement, KeyBinding, ParentElement, Pixels, Render, Role, ScrollHandle,
-    SharedString, Stateful, Styled, TestSupportExt, TextRun, WeakEntity, Window, actions,
-    component::menu::PopupMenuItem, div, point, prelude::*, px,
-};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Rgb, Size, Variant,
     focus_policy::ResolvedFocus,
@@ -57,6 +51,12 @@ use guiraffe_core::{
         Outcome, Source,
     },
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    AnyElement, App, AppContext, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle,
+    Focusable, IntoElement, KeyBinding, ParentElement, Pixels, Render, Role, ScrollHandle,
+    SharedString, Stateful, Styled, TestSupportExt, TextRun, WeakEntity, Window, actions,
+    component::menu::PopupMenuItem, div, point, prelude::*, px,
 };
 use guiraffe_motion::{Animated, Spring, Timing};
 use guiraffe_state::Store;
@@ -1253,7 +1253,9 @@ impl Render for SegmentTooltip {
 }
 
 /// A tooltip builder for `tip`, under the `segment-tooltip` debug selector.
-fn tooltip(tip: SharedString) -> impl Fn(&mut Window, &mut App) -> guiraffe_gpui::AnyView + 'static {
+fn tooltip(
+    tip: SharedString,
+) -> impl Fn(&mut Window, &mut App) -> guiraffe_gpui::AnyView + 'static {
     move |window, cx| {
         let inner = guiraffe_gpui::component::tooltip::Tooltip::new(tip.clone()).build(window, cx);
         cx.new(|_| SegmentTooltip(inner)).into()

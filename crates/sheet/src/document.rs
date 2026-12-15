@@ -6,13 +6,13 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use guiraffe_gpui::{
-    App, AppContext as _, ElementId, Entity, IntoElement, ParentElement, RenderOnce, Styled,
-    Subscription, Window, div, px,
-};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value as Data,
+};
+use guiraffe_gpui::{
+    App, AppContext as _, ElementId, Entity, IntoElement, ParentElement, RenderOnce, Styled,
+    Subscription, Window, div, px,
 };
 
 use crate::{

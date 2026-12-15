@@ -387,8 +387,8 @@ impl Path<Pixels> {
 mod tests {
     use super::*;
     use crate::{
-        Bounds, Context, ScaledPixels, IntoElement, PathBuilder, Render, TestAppContext, canvas, div, fill,
-        point, prelude::*, px, size,
+        Bounds, Context, IntoElement, PathBuilder, Render, ScaledPixels, TestAppContext, canvas,
+        div, fill, point, prelude::*, px, size,
     };
     use std::{cell::RefCell, rc::Rc};
 
@@ -473,10 +473,8 @@ mod tests {
             builder.close();
             builder.build()
         };
-        let (Ok(here), Ok(there)) = (
-            shape(point(px(1.), px(2.))),
-            shape(point(px(31.), px(42.))),
-        ) else {
+        let (Ok(here), Ok(there)) = (shape(point(px(1.), px(2.))), shape(point(px(31.), px(42.))))
+        else {
             panic!("paths build");
         };
         let moved = here.translated(point(px(30.), px(40.)));
@@ -556,7 +554,12 @@ mod tests {
             .quads
             .iter()
             .map(|q| (q.bounds, q.content_mask.bounds))
-            .chain(scene.paths.iter().map(|p| (p.bounds, p.content_mask.bounds)))
+            .chain(
+                scene
+                    .paths
+                    .iter()
+                    .map(|p| (p.bounds, p.content_mask.bounds)),
+            )
             .collect();
         all.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));
         all
@@ -594,7 +597,9 @@ mod tests {
     fn a_move_by_part_of_a_device_pixel_is_refused(cx: &mut TestAppContext) {
         let (_, cx) = cx.add_window_view(|_, _| crate::EmptyView);
         cx.update(|window, cx| {
-            window.invalidator.set_phase(crate::window::DrawPhase::Paint);
+            window
+                .invalidator
+                .set_phase(crate::window::DrawPhase::Paint);
             let mut record = PaintRecord::new();
             window.record_paint_in(&mut record, Bounds::default(), |_| {});
             assert!(!window.replay_paint_at(&mut record, point(px(0.3), px(0.))));

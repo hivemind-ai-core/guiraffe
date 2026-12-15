@@ -1,11 +1,11 @@
 //! Node and port anchors cost nothing to query, and a repaint that moves nothing records
 //! them without allocating (#151).
 
-use guiraffe_gpui::{AppContext, TestAppContext, WindowOptions, test::TestWindowExt};
 use guiraffe_flow::{
     Flow,
     core::{Graph, Node, Point},
 };
+use guiraffe_gpui::{AppContext, TestAppContext, WindowOptions, test::TestWindowExt};
 use guiraffe_test::alloc::{CountingAllocator, count_allocations};
 
 #[global_allocator]

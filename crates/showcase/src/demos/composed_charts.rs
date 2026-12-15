@@ -3,16 +3,16 @@ use crate::{
     events::EventLog,
     knobs::{Knob, playground_with_update},
 };
-use guiraffe_gpui::{
-    AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Task,
-    Window, component::button::Button, div, px,
-};
 use guiraffe_charts::{
     Arrangement, Channels, ChartOptions, ChartSpec, ChartView, Color, Domain, Layer, Mark, Ohlc,
     Orientation, Scale, Stream,
 };
 use guiraffe_components::Text;
 use guiraffe_core::Size;
+use guiraffe_gpui::{
+    AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Task,
+    Window, component::button::Button, div, px,
+};
 use std::{cell::Cell, sync::Arc, time::Duration};
 
 pub fn entries() -> [Entry; 3] {

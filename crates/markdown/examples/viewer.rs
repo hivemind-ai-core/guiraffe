@@ -4,13 +4,13 @@
 
 use std::time::Duration;
 
+use guiraffe_core::{GuiraffeTheme, Scheme, Size};
 use guiraffe_gpui::component::Sizable as _;
 use guiraffe_gpui::component::button::Button;
 use guiraffe_gpui::{
     App, AppContext as _, Bounds, Context, Entity, IntoElement, ParentElement as _, Point, Render,
     Styled as _, Window, WindowBounds, WindowOptions, div, px, size,
 };
-use guiraffe_core::{GuiraffeTheme, Scheme, Size};
 use guiraffe_markdown::{MarkdownState, MarkdownView, document::apply_task_toggle};
 
 /// The reply the example types out, one chunk at a time.

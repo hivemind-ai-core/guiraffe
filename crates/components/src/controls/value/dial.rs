@@ -1,11 +1,11 @@
 //! The knob's dial: pure geometry (angles, rings, hit tests) and its painting.
 
 use crate::style::{hsla, surfaces};
+use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::{
     App, Bounds, ElementId, Hsla, IntoElement, PathBuilder, Pixels, SharedString, Styled, Window,
     canvas, point, px,
 };
-use guiraffe_core::GuiraffeTheme;
 
 /// Travel per pixel of vertical drag: 200 px covers the whole range.
 pub(super) const TRAVEL_PER_PX: f64 = 1.0 / 200.0;

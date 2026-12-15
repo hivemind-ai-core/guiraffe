@@ -95,3 +95,9 @@ version = "0.2"
 
 [target.'cfg(target_family = "wasm")'.dependencies.wasm-bindgen-futures]
 version = "0.4"
+
+[lints.clippy]
+style = {level = "allow", priority = -1}
+complexity = {level = "allow", priority = -1}
+perf = {level = "allow", priority = -1}
+single_range_in_vec_init = "allow"

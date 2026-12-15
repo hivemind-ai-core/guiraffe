@@ -148,11 +148,11 @@ where
 
 // ---- Store binding support (provisional, 0.3) -------------------------------------------
 
-pub use guiraffe_gpui::SharedString;
 pub use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, names,
 };
 pub use guiraffe_core::widget_value::Value;
+pub use guiraffe_gpui::SharedString;
 pub use guiraffe_state::{Lens, ListLens, bound_at, bound_list};
 
 use guiraffe_state::{Identity, Lensed, Store};
@@ -328,7 +328,11 @@ pub use guiraffe_state::{derived, derived2, derived3, derived4};
 pub trait ControlEntity: Render + Sized + 'static {
     type Builder;
     fn builder() -> Self::Builder;
-    fn build(builder: Self::Builder, window: &mut Window, cx: &mut App) -> guiraffe_gpui::Entity<Self>;
+    fn build(
+        builder: Self::Builder,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> guiraffe_gpui::Entity<Self>;
     /// The handle that takes keyboard focus, for controls that take it.
     fn focus(&self, _cx: &App) -> Option<guiraffe_gpui::FocusHandle> {
         None
@@ -377,7 +381,11 @@ impl ControlEntity for ToggleControl {
     fn builder() -> ToggleBuilder {
         ToggleControl::new(ToggleStyle::CHECKBOX)
     }
-    fn build(builder: ToggleBuilder, window: &mut Window, cx: &mut App) -> guiraffe_gpui::Entity<Self> {
+    fn build(
+        builder: ToggleBuilder,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> guiraffe_gpui::Entity<Self> {
         builder.build(window, cx)
     }
 }

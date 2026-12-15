@@ -21,8 +21,8 @@ mod attach;
 
 pub use attach::{GestureExt, GestureHit, Gestures, Wheel};
 
-use guiraffe_gpui::{MouseButton, Pixels, Point};
 pub use guiraffe_core::{Modifier, Modifiers};
+use guiraffe_gpui::{MouseButton, Pixels, Point};
 
 /// The default distance (in pixels) a press must travel before it is a drag.
 pub const DRAG_THRESHOLD: f32 = 4.;

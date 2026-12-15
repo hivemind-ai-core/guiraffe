@@ -39,7 +39,12 @@ impl Render for HistoryInputs {
     }
 }
 
-fn inputs(cx: &mut TestAppContext) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<HistoryInputs>) {
+fn inputs(
+    cx: &mut TestAppContext,
+) -> (
+    WindowHandle<guiraffe_gpui::base::Root>,
+    Entity<HistoryInputs>,
+) {
     cx.update(guiraffe_gpui::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| HistoryInputs {

@@ -1,13 +1,13 @@
 //! DataUi adapter: the `segmented-control` and `tabs` document kinds, both the one
 //! [`SegmentedControl`], styled by their `preset` prop (`segmented` and `tabs` by default).
 
-use guiraffe_gpui::{
-    App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
-};
 use guiraffe_core::{
     FocusOpt, Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
 };
 
 use super::{SegmentedControl, SegmentedEvent, SegmentedStyle};

@@ -813,7 +813,7 @@ impl RenderOnce for DatePicker {
                                 }),
                             )
                             .child(crate::searchable_list::state::overlay_surface(
- state.overlay.as_ref(),
+                                state.overlay.as_ref(),
                                 h_flex()
                                     .gap_3()
                                     .h_full()

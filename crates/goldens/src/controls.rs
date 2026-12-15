@@ -4,7 +4,6 @@
 //! module holds the three the library has no control for: the golden list, the read-only
 //! diff summary and the pixel inspector.
 use crate::review::{Decision, Inspect, Review, Select, Step};
-use guiraffe_gpui::{App, AppContext, Context, Entity, Window};
 use guiraffe_core::{
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
@@ -12,6 +11,7 @@ use guiraffe_core::{
     },
     widget_value::Value,
 };
+use guiraffe_gpui::{App, AppContext, Context, Entity, Window};
 use guiraffe_state::Store;
 use std::rc::Rc;
 

@@ -1,11 +1,11 @@
 //! The cell cursor (selected and editing) looks the same and never doubles a gridline or
 //! shifts the cell's text: goldens for both states, light and dark.
-use guiraffe_gpui::{
-    AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
-};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_datagrid::{
     CellPos, CellRef, ColumnDef, DataGrid, GridHandle, SelectionMode, VecSource,
+};
+use guiraffe_gpui::{
+    AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 

@@ -2,12 +2,12 @@
 //! repaints alone when its cell changes, and the spliced frame is what a full
 //! redraw draws. The workstation gate is `bench/tests/workstation.rs`.
 
+use guiraffe_core::live::{LiveCell, LivePublisher, LivePulse};
 use guiraffe_gpui::prelude::*;
 use guiraffe_gpui::{
     AnyView, Bounds, Context, Entity, Hsla, Pixels, Render, TestAppContext, VisualTestContext,
     Window, div, fill, point, px, size,
 };
-use guiraffe_core::live::{LiveCell, LivePublisher, LivePulse};
 use guiraffe_layout::{Decorate, live_view, pulse_view, region};
 use guiraffe_test::render::RenderCounter;
 

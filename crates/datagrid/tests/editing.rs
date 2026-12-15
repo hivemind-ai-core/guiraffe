@@ -10,13 +10,13 @@ use std::{
     time::Duration,
 };
 
-use guiraffe_gpui::{
-    ClipboardItem, Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
-    Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
-};
 use guiraffe_datagrid::{
     CellPos, CellRef, ColumnDef, DataGrid, EditError, EditOp, Filter, FnSource, GridEvent,
     GridHandle, GridOptions, GridSource, RowKey, SelectionMode, SortDir, SortKey, VecSource,
+};
+use guiraffe_gpui::{
+    ClipboardItem, Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
+    Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
 
 struct Host {

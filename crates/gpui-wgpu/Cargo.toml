@@ -172,3 +172,10 @@ features = ["wgsl-in"]
 [lints.rust.unexpected_cfgs]
 level = "allow"
 priority = 0
+
+[lints.clippy]
+style = {level = "allow", priority = -1}
+complexity = {level = "allow", priority = -1}
+perf = {level = "allow", priority = -1}
+single_range_in_vec_init = "allow"
+duplicate_mod = "allow"

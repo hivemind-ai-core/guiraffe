@@ -29,6 +29,11 @@
 //! Payloads: `set_value` takes a `Bool`, `Num` or `Str` matching the control.
 //! `select` and a menu's `activate` take a `Num` index. `increment` and
 //! `decrement` take `Null`.
+use guiraffe_core::protocol::{
+    Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
+    Outcome, Source, names,
+};
+use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::component::IconName;
 pub use guiraffe_gpui::component::button::ButtonVariant;
 use guiraffe_gpui::component::{
@@ -44,11 +49,6 @@ use guiraffe_gpui::{
     IntoElement, ParentElement, Render, SharedString, Styled, Subscription, WeakEntity, Window,
     div,
 };
-use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-    Outcome, Source, names,
-};
-use guiraffe_core::widget_value::Value;
 use std::rc::Rc;
 
 /// Identity shared by every control: its bus handle and element id base.

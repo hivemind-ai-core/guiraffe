@@ -242,7 +242,12 @@ fn slider_click_and_drag_move_the_actual_thumb(cx: &mut TestAppContext) {
 }
 
 /// A finger drag reaches elements as `TouchDragEvent`s, not as mouse drags.
-fn touch_drag(window: &mut Window, cx: &mut guiraffe_gpui::App, from: Point<Pixels>, to: Point<Pixels>) {
+fn touch_drag(
+    window: &mut Window,
+    cx: &mut guiraffe_gpui::App,
+    from: Point<Pixels>,
+    to: Point<Pixels>,
+) {
     for (phase, position) in [
         (TouchPhase::Started, from),
         (TouchPhase::Moved, to),

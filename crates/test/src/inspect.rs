@@ -16,8 +16,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::rc::Rc;
 
-use guiraffe_gpui::{App, Bounds, ElementId, Pixels, Role, VisualTestContext, Window};
 use guiraffe_core::{ColorName, GuiraffeTheme, StyleContext, Variant, color::Rgb};
+use guiraffe_gpui::{App, Bounds, ElementId, Pixels, Role, VisualTestContext, Window};
 use image::RgbaImage;
 use serde::{Deserialize, Serialize};
 

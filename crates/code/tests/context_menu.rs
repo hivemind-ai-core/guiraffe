@@ -1,10 +1,10 @@
 //! The shared selection context menu on the code viewer: right-click, keyboard, Copy,
 //! Select all, Copy with line numbers, Go to definition, Escape/outside dismissal.
+use guiraffe_code::{CodeDocument, CodeHandle, CodeOptions, CodeViewer, Position, SourceRange};
 use guiraffe_gpui::{
     Context, IntoElement, Modifiers, MouseButton, Render, TestAppContext, VisualTestContext,
     Window, point, px,
 };
-use guiraffe_code::{CodeDocument, CodeHandle, CodeOptions, CodeViewer, Position, SourceRange};
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 struct Host(CodeHandle);
@@ -32,7 +32,11 @@ fn mount(cx: &mut TestAppContext) -> (CodeHandle, &mut VisualTestContext) {
     vcx.run_until_parked();
     (handle.unwrap_or_else(|| panic!("handle")), vcx)
 }
-fn at(code: &CodeHandle, line: usize, column: usize) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
+fn at(
+    code: &CodeHandle,
+    line: usize,
+    column: usize,
+) -> guiraffe_gpui::Point<guiraffe_gpui::Pixels> {
     code.anchor_in_window(Position::new(line, column))
         .unwrap_or_else(|| panic!("anchor {line}:{column}"))
 }
@@ -84,7 +88,9 @@ fn right_click_opens_at_pointer_and_copy_copies_exactly_the_selection(cx: &mut T
 #[guiraffe_gpui::test]
 fn copy_is_disabled_without_a_selection(cx: &mut TestAppContext) {
     let (code, vcx) = mount(cx);
-    vcx.update(|_, cx| cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string("before".into())));
+    vcx.update(|_, cx| {
+        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string("before".into()))
+    });
     right_click(vcx, at(&code, 2, 4));
     let menu = code.context_menu().clone();
     assert!(menu.is_open());

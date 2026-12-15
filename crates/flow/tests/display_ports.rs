@@ -1,12 +1,12 @@
 //! Display-only ports (#197): shown, but they start no connection, take no drop and are
 //! never an open input; their anchors say so for hosts hit-testing their own cable drops.
 
-use guiraffe_gpui::{Entity, TestAppContext, VisualTestContext, size, test::TestWindowExt};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowOptions, FlowState,
     core::{Editor, Graph, Handle, HandleKind, Node, Point, PortRing, Side},
 };
+use guiraffe_gpui::{Entity, TestAppContext, VisualTestContext, size, test::TestWindowExt};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 /// An oscillator feeding an envelope whose voice gate, `notes`, is display-only; the

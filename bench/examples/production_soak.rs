@@ -1,10 +1,10 @@
 //! Headless draw and process RSS check for the two scale fixtures.
 use anyhow::{Context as _, Result, bail, ensure};
+use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer, Position, SourceRange};
+use guiraffe_datagrid::{CellPos, CellRef, ColumnDef, DataGrid, FnSource, GridHandle};
 use guiraffe_gpui::{
     App, AppContext, Context, HeadlessAppContext, IntoElement, Render, Window, div, px, size,
 };
-use guiraffe_code::{CodeDocument, CodeHandle, CodeViewer, Position, SourceRange};
-use guiraffe_datagrid::{CellPos, CellRef, ColumnDef, DataGrid, FnSource, GridHandle};
 use std::{
     sync::Arc,
     thread,
@@ -118,14 +118,17 @@ fn main() -> Result<()> {
 
 fn run(component: &str, nightly: bool, renderer: bool) -> Result<()> {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    let mut app =
-        HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui::assets::Assets), move || {
+    let mut app = HeadlessAppContext::with_platform(
+        text,
+        Arc::new(guiraffe_gpui::assets::Assets),
+        move || {
             if renderer {
                 guiraffe_gpui::platform::current_headless_renderer()
             } else {
                 Ok(None)
             }
-        });
+        },
+    );
     let window = app.open_window(size(px(1200.), px(800.)), |_, cx| cx.new(|_| Empty))?;
     app.update_window(window.into(), |_, window, cx| {
         let _ = window.draw(cx);

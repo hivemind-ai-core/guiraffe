@@ -1,12 +1,12 @@
 //! Document adapter for the native animated action dial.
 
-use guiraffe_gpui::{
-    App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
-    assets::IconName,
-};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
+    assets::IconName,
 };
 
 use super::{DialAction, DialArc, DialLayout, SpeedDial, SpeedDialEvent};

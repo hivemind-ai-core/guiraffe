@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use guiraffe_gpui::{
-    App, AppContext, ElementId, Entity, IntoElement, ParentElement as _, RenderOnce, Subscription,
-    Window, div,
-};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, AppContext, ElementId, Entity, IntoElement, ParentElement as _, RenderOnce, Subscription,
+    Window, div,
 };
 
 use super::{FlowCanvas, FlowState};

@@ -3,7 +3,9 @@
 //! Run it with `cargo run -p guiraffe-layout --example layout_gallery`.
 
 use guiraffe_gpui::prelude::*;
-use guiraffe_gpui::{Context, Div, Entity, Render, ScrollHandle, Window, WindowOptions, div, px, rgb};
+use guiraffe_gpui::{
+    Context, Div, Entity, Render, ScrollHandle, Window, WindowOptions, div, px, rgb,
+};
 use guiraffe_layout::{
     AppShell, AppShellState, AspectRatio, Breakpoint, Center, Col, Container, ContainerWidth,
     Divider, Flex, FlexDirection, Grid, Group, Justify, LabelPosition, Responsive, ScrollArea,
@@ -106,7 +108,9 @@ impl Render for Gallery {
                         pill(*name)
                             .id(("section", i))
                             .cursor_pointer()
-                            .when(active, |el| el.bg(rgb(GREEN)).text_color(guiraffe_gpui::white()))
+                            .when(active, |el| {
+                                el.bg(rgb(GREEN)).text_color(guiraffe_gpui::white())
+                            })
                             .hover(|st| st.opacity(0.8))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.active = Some(i);

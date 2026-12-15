@@ -1,8 +1,8 @@
+use guiraffe_bench::allocator::{CountingAllocator, Counts, count_allocations};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, Path, Render, StyleRefinement, Styled,
     TestAppContext, VisualTestContext, Window, canvas, point, px, rgb,
 };
-use guiraffe_bench::allocator::{CountingAllocator, Counts, count_allocations};
 use std::{cell::Cell, rc::Rc};
 
 const PATH_COUNT: usize = 1000;

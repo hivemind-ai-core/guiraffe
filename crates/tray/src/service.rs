@@ -1,10 +1,10 @@
 //! The tray service: state, typed events, command routing.
 use std::{rc::Rc, time::Instant};
 
+use guiraffe_commands::{Commands, InvocationSource};
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, EventEmitter, Subscription, Task,
 };
-use guiraffe_commands::{Commands, InvocationSource};
 
 use crate::{
     TrayError,

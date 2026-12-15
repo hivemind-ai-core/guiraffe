@@ -1,10 +1,10 @@
 //! Appearance uses fully redrawn headless frames; render isolation is gated
 //! separately in GPUI interaction tests with ordinary retained frames.
+use guiraffe_chat::{Attachment, ChatState, Message, MessageId, Role, ToolCall, ToolStatus};
+use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, IntoElement, Render, Window, px, size,
 };
-use guiraffe_chat::{Attachment, ChatState, Message, MessageId, Role, ToolCall, ToolStatus};
-use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_motion::MotionPrefs;
 use guiraffe_test::snapshot::{SnapshotConfig, assert_snapshot};
 use std::sync::Arc;

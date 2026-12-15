@@ -2,11 +2,11 @@
 
 use std::hash::{Hash, Hasher};
 
+use guiraffe_core::{ColorName, Size};
 use guiraffe_gpui::{
     App, ElementId, FontWeight, IntoElement, ParentElement, QuarterTurn, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, div, px,
 };
-use guiraffe_core::{ColorName, Size};
 
 use crate::style::{hsla, surfaces, theme};
 

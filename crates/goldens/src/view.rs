@@ -11,16 +11,6 @@ use crate::{
         Decide, Decision, Export, LoadRequest, Loaded, LoadedGolden, Mode, Review, Row, Shared,
     },
 };
-use guiraffe_gpui::{
-    AnyElement, App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    Hsla, ImageSource, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement,
-    Pixels as Px, Render, RenderImage, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, TestSupportExt, Window, canvas,
-    component::{button::Button, dock::BasePanel},
-    div, img,
-    prelude::FluentBuilder,
-    px,
-};
 use guiraffe_commands::{
     Command, CommandId, CommandScope, Commands, Handler, Keybinding,
     ribbon::{
@@ -39,6 +29,16 @@ use guiraffe_core::{
 };
 use guiraffe_dnd::dock::{
     DockArea, DockDragOverlay, DockPlacement, DockablePanel, Panel, PanelEvent, panel_handle,
+};
+use guiraffe_gpui::{
+    AnyElement, App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    Hsla, ImageSource, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement,
+    Pixels as Px, Render, RenderImage, SharedString, StatefulInteractiveElement, Styled,
+    Subscription, TestSupportExt, Window, canvas,
+    component::{button::Button, dock::BasePanel},
+    div, img,
+    prelude::FluentBuilder,
+    px,
 };
 use guiraffe_state::{Selected, Store};
 use guiraffe_ui::{ControlHandle, ui};
@@ -466,7 +466,9 @@ fn compare_body(
 
 /// Ask the compare panel's dock control to pop out or dock back (a bus action on the panel,
 /// not a store event).
-fn dock(action: &'static str) -> impl Fn(&guiraffe_gpui::ClickEvent, &mut Window, &mut App) + 'static {
+fn dock(
+    action: &'static str,
+) -> impl Fn(&guiraffe_gpui::ClickEvent, &mut Window, &mut App) + 'static {
     move |_, window, cx| controls::dispatch(paths::COMPARE, action, Value::Null, window, cx)
 }
 

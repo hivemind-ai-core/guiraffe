@@ -1,10 +1,10 @@
 //! RingProgress: a donut chart of value sections, drawn as stroked arcs.
 
+use guiraffe_core::{ColorName, Variant};
 use guiraffe_gpui::{
     App, Bounds, Hsla, IntoElement, ParentElement, PathBuilder, Pixels, RenderOnce, SharedString,
     Styled, Window, canvas, div, point, prelude::*, px,
 };
-use guiraffe_core::{ColorName, Variant};
 
 use crate::style::{hsla, surfaces, variant};
 

@@ -2,11 +2,11 @@ use crate::{
     Color, Domain, PreparedChart, Scene, SeriesId,
     scene::{Geometry, Position, Rect},
 };
+use guiraffe_core::{ColorName, Contrast, GuiraffeTheme, Variant, color::Rgb};
 use guiraffe_gpui::{
     App, Bounds, ContentMask, Hsla, PathBuilder, Pixels, Point, SharedString, Window, fill, point,
     px, size,
 };
-use guiraffe_core::{ColorName, Contrast, GuiraffeTheme, Variant, color::Rgb};
 
 /// Series inks contrast at least 3:1 with the plot body in standard mode and 4.5:1 in high contrast.
 pub fn categorical_palette(theme: &GuiraffeTheme) -> [Rgb; 12] {

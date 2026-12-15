@@ -4,11 +4,11 @@
 
 use std::{cell::Cell, rc::Rc};
 
+use guiraffe_components::{QuarterTurn, Text};
 use guiraffe_gpui::{
     Context, InteractiveElement, IntoElement, Modifiers, ParentElement, Render,
     StatefulInteractiveElement, Styled, TestAppContext, Window, div, point, px,
 };
-use guiraffe_components::{QuarterTurn, Text};
 
 const LONG: &str = "Multiband Compressor";
 

@@ -7,11 +7,11 @@
 //!
 //! Render-count gates are in `crates/layout/tests/compose.rs`.
 
+use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement,
     Pixels, Render, Styled, Task, Window, WindowHandle, div, fill, px, size, uniform_list,
 };
-use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_layout::{Decorate, Fused, PaintView, Painter, paint_view, region};
 
 #[global_allocator]
@@ -19,8 +19,10 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
+    let mut app = HeadlessAppContext::with_asset_source(
+        text,
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+    );
     app.update(guiraffe_layout::init);
     app
 }

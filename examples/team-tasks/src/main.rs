@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use guiraffe_components::{Card, Text, Title};
+use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, SharedString, StyleRefinement, Window,
     WindowOptions,
@@ -12,8 +14,6 @@ use guiraffe_gpui::{
     prelude::*,
     px,
 };
-use guiraffe_components::{Card, Text, Title};
-use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
 use guiraffe_ui::{component, ui};
 
 #[derive(Clone, Copy, PartialEq)]

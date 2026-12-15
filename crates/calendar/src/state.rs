@@ -298,7 +298,10 @@ impl CalendarState {
         })
         .detach();
         let scroll = ScrollHandle::new();
-        scroll.set_offset(guiraffe_gpui::point(guiraffe_gpui::px(0.), guiraffe_gpui::px(-480.)));
+        scroll.set_offset(guiraffe_gpui::point(
+            guiraffe_gpui::px(0.),
+            guiraffe_gpui::px(-480.),
+        ));
         let clock: fn() -> DateTime<Utc> = Utc::now;
         let now = clock();
         let mut state = Self {

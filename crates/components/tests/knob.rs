@@ -3,17 +3,17 @@
 //! slider steps by travel.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_gpui::test::TestWindowExt as _;
-use guiraffe_gpui::{
-    AnyView, App, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render,
-    Styled, TestAppContext, VisualTestContext, Window, div, point, px,
-};
 use guiraffe_components::controls::*;
 use guiraffe_components::mapping::{Curve, Unit, ValueMap, ValueMapping};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, ControlId, Group, Interceptor, Outcome, Source, names,
 };
 use guiraffe_core::widget_value::Value;
+use guiraffe_gpui::test::TestWindowExt as _;
+use guiraffe_gpui::{
+    AnyView, App, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render,
+    Styled, TestAppContext, VisualTestContext, Window, div, point, px,
+};
 
 struct Host(Vec<AnyView>);
 impl Render for Host {
@@ -129,7 +129,10 @@ fn keyboard_and_bus_steps_agree(cx: &mut TestAppContext) {
     let (knob, _, log, vcx) = mount(cx);
     let seen = events(vcx, &knob);
     vcx.update(|window, cx| {
-        window.focus(&guiraffe_gpui::Focusable::focus_handle(knob.read(cx), cx), cx)
+        window.focus(
+            &guiraffe_gpui::Focusable::focus_handle(knob.read(cx), cx),
+            cx,
+        )
     });
     vcx.simulate_keystrokes("up");
     let by_key = vcx.update(|_, cx| knob.read(cx).value());

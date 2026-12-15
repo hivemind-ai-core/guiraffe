@@ -1,11 +1,11 @@
 // Modified for GUIraffe: the proc-macro entry points resolve gpui through the guiraffe-gpui facade.
-mod facade_paths;
 mod bench;
 mod derive_action;
 mod derive_app_context;
 mod derive_into_element;
 mod derive_render;
 mod derive_visual_context;
+mod facade_paths;
 mod property_test;
 mod register_action;
 mod styles;

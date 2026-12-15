@@ -8,7 +8,9 @@ use gpui_component::{
     progress::{Progress, ProgressCircle},
 };
 use guiraffe_gpui::test::{TestQueryExt, TestSupportExt, TestWindowExt};
-use guiraffe_gpui::{AppContext, Context, Entity, TestAppContext, Window, div, prelude::*, px, size};
+use guiraffe_gpui::{
+    AppContext, Context, Entity, TestAppContext, Window, div, prelude::*, px, size,
+};
 
 struct Controls {
     input: Entity<InputState>,
@@ -330,7 +332,10 @@ fn progress_and_progress_circle_are_observable(cx: &mut TestAppContext) {
             ("sync", "Syncing library"),
         ] {
             let progress = window.find(id);
-            assert_eq!(progress.role(), Some(guiraffe_gpui::Role::ProgressIndicator));
+            assert_eq!(
+                progress.role(),
+                Some(guiraffe_gpui::Role::ProgressIndicator)
+            );
             assert_eq!(progress.label(), Some(label));
             assert!(progress.visible(), "{id} should be visible");
         }

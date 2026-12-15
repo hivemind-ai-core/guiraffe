@@ -2,15 +2,15 @@
 
 use std::time::Duration;
 
+use guiraffe_core::{
+    widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
+    widget_value::Value,
+};
 use guiraffe_gpui::{
     Anchor, App, Context, InteractiveElement, IntoElement, Keystroke, MouseButton, ParentElement,
     StatefulInteractiveElement, StyleRefinement, Styled, Window,
     component::{Icon, Side, button::Button, kbd::Kbd, menu::PopupMenuItem},
     div, px,
-};
-use guiraffe_core::{
-    widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
-    widget_value::Value,
 };
 
 use crate::{ContextMenuExt, DropdownMenu, HoverCard, Popover, PopupMenu, Tooltip, widget_specs};

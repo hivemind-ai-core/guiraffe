@@ -1,6 +1,7 @@
 //! GPUI Controls (gpui-kit's `component` layer), themed by GUIraffe's bridge
 //! (`guiraffe_core::apply`). These are Kit types, so the coverage scanner skips `kit` entries.
 
+use guiraffe_core::kit_size;
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,
     Render, SharedString, Styled, Window,
@@ -33,7 +34,6 @@ use guiraffe_gpui::{
     },
     div, px,
 };
-use guiraffe_core::kit_size;
 
 use super::{column, example};
 use crate::{

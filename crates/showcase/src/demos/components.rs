@@ -1,11 +1,11 @@
 //! guiraffe-components: typography, surfaces, icons, feedback.
 
+use guiraffe_components::*;
+use guiraffe_core::{ColorName, Size, Variant};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Entity, FontWeight, IntoElement, ParentElement, Styled, Window,
     assets::IconName, div, px,
 };
-use guiraffe_components::*;
-use guiraffe_core::{ColorName, Size, Variant};
 
 use super::{column, example};
 use crate::catalog::{Entry, stateless};
@@ -475,7 +475,11 @@ struct CellStrip {
 }
 
 impl guiraffe_gpui::Render for CellStrip {
-    fn render(&mut self, _: &mut Window, cx: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        cx: &mut guiraffe_gpui::Context<Self>,
+    ) -> impl IntoElement {
         let s = guiraffe_core::GuiraffeTheme::global(cx).surfaces();
         div()
             .flex()
@@ -647,11 +651,11 @@ impl guiraffe_gpui::Render for PanelDemo {
 }
 
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
-    use guiraffe_gpui::component::IconName;
     use guiraffe_components::controls::{
         ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
         ToggleStyle, ValueControl, ValueStyle,
     };
+    use guiraffe_gpui::component::IconName;
     let button = |b: guiraffe_components::controls::ButtonBuilder,
                   window: &mut Window,
                   cx: &mut App| { AnyView::from(b.small().build(window, cx)) };

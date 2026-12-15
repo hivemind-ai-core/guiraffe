@@ -1,13 +1,13 @@
 //! `cargo run -p guiraffe-commands --example commands`
-use guiraffe_gpui::{
-    App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Render, Styled, Window, WindowOptions, div, px,
-};
 use guiraffe_commands::{
     Command, CommandId, CommandScope, Commands, ContextStack, Error, Keybinding, Menu, Payload,
     When, WhenContext,
 };
 use guiraffe_core::{GuiraffeTheme, Size};
+use guiraffe_gpui::{
+    App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    Render, Styled, Window, WindowOptions, div, px,
+};
 struct Status(String);
 impl Render for Status {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

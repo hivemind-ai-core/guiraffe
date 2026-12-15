@@ -1,16 +1,16 @@
 use std::{rc::Rc, sync::Arc};
 
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc};
-use guiraffe_gpui::{
-    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
-    prelude::FluentBuilder, px, size,
-};
 use guiraffe_calendar::{
     Calendar, CalendarItem, CalendarLocale, CalendarModel, CalendarSource, CalendarState,
     CalendarViewKind, CalendarZone, DragMode, EventId, ItemContent, ItemRenderer, SourceId,
     TimeFormat, init,
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
+use guiraffe_gpui::{
+    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
+    prelude::FluentBuilder, px, size,
+};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 struct CalendarExample {

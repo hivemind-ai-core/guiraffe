@@ -1,11 +1,11 @@
 //! Context-driven styling: the same widget adapts to the layout it is in.
 
+use guiraffe_components::{ActionIcon, icons::icon_box};
+use guiraffe_core::{GuiraffeTheme, Size, StyleContext, provide};
 use guiraffe_gpui::{
     Context, IntoElement, ParentElement, Render, Styled, TestAppContext, Window, assets::IconName,
     div, prelude::*,
 };
-use guiraffe_components::{ActionIcon, icons::icon_box};
-use guiraffe_core::{GuiraffeTheme, Size, StyleContext, provide};
 
 struct Scene;
 

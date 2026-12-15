@@ -1,11 +1,11 @@
 //! Layers gate (#225): notifying the overlay of a `Layers` allocates no more
 //! than notifying the same view cached on its own.
 
+use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_gpui::{
     AppContext, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement, Render,
     Styled, Window, WindowHandle, div, px, size,
 };
-use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_layout::{LayerSlot, Layers, LayersState, layer_view};
 
 #[global_allocator]
@@ -13,8 +13,10 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    let mut app =
-        HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets));
+    let mut app = HeadlessAppContext::with_asset_source(
+        text,
+        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+    );
     app.update(guiraffe_layout::init);
     app
 }

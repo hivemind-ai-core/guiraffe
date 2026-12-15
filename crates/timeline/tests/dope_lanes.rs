@@ -3,13 +3,13 @@
 //! the host's units, and samples the curve only when it changes.
 use std::{cell::Cell, rc::Rc};
 
+use guiraffe_components::hit::HitTest;
+use guiraffe_core::{GuiraffeTheme, Scheme, apply};
+use guiraffe_geometry::axis::{Axis, TimeFormat, ValueAxis};
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
-use guiraffe_components::hit::HitTest;
-use guiraffe_core::{GuiraffeTheme, Scheme, apply};
-use guiraffe_geometry::axis::{Axis, TimeFormat, ValueAxis};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_timeline::{
     BuiltinEase, CurveHit, CurveLane, CurveView, Interp, Key, SegmentCurve,

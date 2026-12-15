@@ -1,4 +1,3 @@
-use guiraffe_gpui::{AppContext, IntoElement, ParentElement, Render, Styled, Window, div, px, size};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_flow::{
     FlowCanvas, FlowOptions, FlowState,
@@ -6,6 +5,9 @@ use guiraffe_flow::{
         AutoLayout, Edge, Editor, Graph, LayoutCancellation, LayoutDirection, LayoutEngine,
         LayoutOptions, Node, Point, Side,
     },
+};
+use guiraffe_gpui::{
+    AppContext, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 

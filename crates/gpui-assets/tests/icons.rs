@@ -1,6 +1,5 @@
 #![cfg(not(target_family = "wasm"))]
 
-
 use gpui::{AssetSource, IntoElement};
 use guiraffe_gpui_assets::{AllAssets, Assets, IconName};
 use std::collections::BTreeSet;

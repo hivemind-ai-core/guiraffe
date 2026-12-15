@@ -3,13 +3,6 @@
 //! (daw#1137: icon-only segments, tooltips, Up/Down), chips, and a restyle in place.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use guiraffe_gpui::{
-    Context, Entity, Focusable, IntoElement, ParentElement, Render, Role, Styled, TestAppContext,
-    VisualTestContext, Window,
-    assets::IconName,
-    div, px, size,
-    test::{TestQueryExt, TestWindowExt},
-};
 use guiraffe_components::{
     Orientation, SegmentId, SegmentedActivation, SegmentedControl, SegmentedEvent, SegmentedItem,
     SegmentedStyle,
@@ -18,6 +11,13 @@ use guiraffe_components::{
 use guiraffe_core::{
     GuiraffeTheme,
     protocol::{ActionBus, Source},
+};
+use guiraffe_gpui::{
+    Context, Entity, Focusable, IntoElement, ParentElement, Render, Role, Styled, TestAppContext,
+    VisualTestContext, Window,
+    assets::IconName,
+    div, px, size,
+    test::{TestQueryExt, TestWindowExt},
 };
 
 struct Host(Entity<SegmentedControl>);

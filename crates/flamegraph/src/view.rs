@@ -1,5 +1,6 @@
 use crate::strips::{Projection, RowStrips};
 use crate::{FlameLayout, Frame, FrameClicked, FrameId, FrameSource, LayoutError, Search};
+use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
 use guiraffe_gpui::{
     App, AppContext, Bounds, ContentMask, Context, DispatchPhase, Entity, EventEmitter,
     FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels,
@@ -10,7 +11,6 @@ use guiraffe_gpui::{
     component::button::Button,
     div, fill, point, px, size,
 };
-use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
 use std::{
     cell::RefCell,
     hash::{DefaultHasher, Hash, Hasher},
@@ -566,25 +566,27 @@ impl Render for FlameGraph {
                             }
                         }),
                     )
-                    .on_scroll(cx.listener(|this, event: &guiraffe_gpui::ScrollEvent, _, cx| {
-                        let delta = event.delta.pixel_delta(px(24.));
-                        let span = this.domain.end - this.domain.start;
-                        let anchor = this.fraction(event.position);
-                        let next = span
-                            * (-f64::from(f32::from(delta.y))
-                                / if event.modifiers.control { 90. } else { 260. })
-                            .exp();
-                        let changed = this.set_domain(
-                            this.domain.start + anchor * (span - next)
-                                - f64::from(f32::from(delta.x)) * span / this.width(),
-                            next,
-                        );
-                        this.set_hover(this.hit(event.position), cx);
-                        if changed {
-                            cx.notify();
-                        }
-                        cx.stop_propagation();
-                    }))
+                    .on_scroll(
+                        cx.listener(|this, event: &guiraffe_gpui::ScrollEvent, _, cx| {
+                            let delta = event.delta.pixel_delta(px(24.));
+                            let span = this.domain.end - this.domain.start;
+                            let anchor = this.fraction(event.position);
+                            let next = span
+                                * (-f64::from(f32::from(delta.y))
+                                    / if event.modifiers.control { 90. } else { 260. })
+                                .exp();
+                            let changed = this.set_domain(
+                                this.domain.start + anchor * (span - next)
+                                    - f64::from(f32::from(delta.x)) * span / this.width(),
+                                next,
+                            );
+                            this.set_hover(this.hit(event.position), cx);
+                            if changed {
+                                cx.notify();
+                            }
+                            cx.stop_propagation();
+                        }),
+                    )
                     .child(
                         canvas(
                             move |bounds, _, cx| {

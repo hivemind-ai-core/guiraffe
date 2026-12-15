@@ -2,8 +2,8 @@
 //! private state directly (scroll offset, an open picker, a finished search) so the image shows
 //! exactly one option per golden.
 use super::*;
-use guiraffe_gpui::size;
 use guiraffe_core::Scheme;
+use guiraffe_gpui::size;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 /// Two groups of typed properties; the first has a nested group so guides have two levels.

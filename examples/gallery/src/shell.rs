@@ -5,12 +5,12 @@
 
 use std::collections::HashMap;
 
+use guiraffe_components::{ActionIcon, Text, Title};
+use guiraffe_core::{GuiraffeTheme, Scheme, Size, Variant, set_scheme};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Window, div, prelude::*,
     px,
 };
-use guiraffe_components::{ActionIcon, Text, Title};
-use guiraffe_core::{GuiraffeTheme, Scheme, Size, Variant, set_scheme};
 use guiraffe_router::Router;
 use guiraffe_state::Selected;
 

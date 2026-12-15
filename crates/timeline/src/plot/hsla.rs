@@ -2,8 +2,8 @@
 //! drawn as elements rather than plot primitives.
 
 use super::{Ink, Tint};
-use guiraffe_gpui::Hsla;
 use guiraffe_core::{GuiraffeTheme, SurfaceKind};
+use guiraffe_gpui::Hsla;
 
 impl Ink {
     /// This ink as an [`Hsla`] on `surface` (the plot's [`PlotSurface::surface`](super::PlotSurface::surface)),

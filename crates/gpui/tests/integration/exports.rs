@@ -67,7 +67,8 @@ mod gpui_by_name {
 mod always {
     type Base = guiraffe_gpui::base::Button;
     const _APPLICATION: fn() -> guiraffe_gpui::Application = guiraffe_gpui::application;
-    const _PLATFORM_APPLICATION: fn() -> guiraffe_gpui::Application = guiraffe_gpui::platform::application;
+    const _PLATFORM_APPLICATION: fn() -> guiraffe_gpui::Application =
+        guiraffe_gpui::platform::application;
     const _INIT: fn(&mut guiraffe_gpui::App) = guiraffe_gpui::init;
 }
 

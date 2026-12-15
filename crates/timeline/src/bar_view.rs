@@ -7,17 +7,17 @@
 //! the host. A press focuses the bar under the pointer. The focused bar draws a ring and the
 //! view announces "Bar i of n: value".
 use crate::{Axis, BarCurve, PlotSurface, ValueRange};
-use guiraffe_gpui::{
-    App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent,
-    MouseButton, ParentElement, Pixels, Render, Role, SharedString, Styled, TestSupportExt, Window,
-    canvas, div, prelude::*, px,
-};
 use guiraffe_components::{
     Orientation,
     canvas::{ItemNavigation, NavStep, nav_index},
     gesture::{GestureExt, GestureStep, Gestures},
 };
 use guiraffe_core::{GuiraffeTheme, Variant};
+use guiraffe_gpui::{
+    App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent,
+    MouseButton, ParentElement, Pixels, Render, Role, SharedString, Styled, TestSupportExt, Window,
+    canvas, div, prelude::*, px,
+};
 use std::{
     cell::{Cell, RefCell},
     ops::Range,
@@ -373,7 +373,10 @@ impl Render for BarCurveView {
                             let bw = width / values.len().max(1) as f32;
                             window.paint_quad(guiraffe_gpui::outline(
                                 Bounds::new(
-                                    guiraffe_gpui::point(b.origin.x + px(i as f32 * bw), b.origin.y),
+                                    guiraffe_gpui::point(
+                                        b.origin.x + px(i as f32 * bw),
+                                        b.origin.y,
+                                    ),
                                     guiraffe_gpui::size(px(bw.max(1.)), b.size.height),
                                 ),
                                 ring.to_hsla(),

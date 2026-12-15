@@ -1,12 +1,12 @@
-use guiraffe_gpui::{
-    App, AppContext, Context, HeadlessAppContext, IntoElement, ParentElement, Render, Styled,
-    Window, div, px, size,
-};
 use guiraffe_commands::{
     Command, CommandId, CommandScope, Commands, ContextStack, Keybinding, Menu, Payload, When,
     WhenContext,
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, Size, apply};
+use guiraffe_gpui::{
+    App, AppContext, Context, HeadlessAppContext, IntoElement, ParentElement, Render, Styled,
+    Window, div, px, size,
+};
 use guiraffe_test::snapshot::{SnapshotConfig, assert_snapshot};
 use std::sync::Arc;
 struct Scene {

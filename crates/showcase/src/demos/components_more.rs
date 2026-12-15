@@ -3,9 +3,11 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use guiraffe_gpui::{AnyElement, AnyView, App, IntoElement, ParentElement, Styled, Window, div, px};
 use guiraffe_components::*;
 use guiraffe_core::{ColorName, Size};
+use guiraffe_gpui::{
+    AnyElement, AnyView, App, IntoElement, ParentElement, Styled, Window, div, px,
+};
 
 use super::{column, example};
 use crate::catalog::Entry;

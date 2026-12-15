@@ -6,10 +6,6 @@ use std::{cell::Cell, rc::Rc};
 
 use guiraffe_gpui::test::{TestQueryExt as _, TestWindowExt as _};
 
-use guiraffe_gpui::{
-    AnyView, App, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render,
-    Styled, TestAppContext, VisualTestContext, Window, div, point, px,
-};
 use guiraffe_components::controls::{
     GesturePreset, LiveRing, ModArc, ValueAppearance, ValueArc, ValueCaption, ValueControl,
     ValueStyle, ValueThumb,
@@ -17,6 +13,10 @@ use guiraffe_components::controls::{
 use guiraffe_components::mapping::ValueMap;
 use guiraffe_core::live::LivePublisher;
 use guiraffe_core::protocol::{ActionBus, ControlId};
+use guiraffe_gpui::{
+    AnyView, App, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render,
+    Styled, TestAppContext, VisualTestContext, Window, div, point, px,
+};
 
 struct Host(AnyView);
 impl Render for Host {

@@ -3,8 +3,10 @@
 
 use super::dial::ModArc;
 use crate::style::{hsla, surfaces};
-use guiraffe_gpui::{App, Bounds, Hsla, IntoElement, Pixels, Point, Styled, Window, canvas, point, px};
 use guiraffe_core::GuiraffeTheme;
+use guiraffe_gpui::{
+    App, Bounds, Hsla, IntoElement, Pixels, Point, Styled, Window, canvas, point, px,
+};
 
 /// The thumb's diameter.
 pub const THUMB: f32 = 16.0;
@@ -282,10 +284,16 @@ mod tests {
 
     #[test]
     fn local_coordinates_grow_with_the_value() {
-        let b = Bounds::new(point(px(10.), px(20.)), guiraffe_gpui::size(px(100.), px(24.)));
+        let b = Bounds::new(
+            point(px(10.), px(20.)),
+            guiraffe_gpui::size(px(100.), px(24.)),
+        );
         let h = TrackGeometry::new(100.0, false);
         assert_eq!(h.local(b, point(px(30.), px(32.))), (20.0, 0.0));
-        let b = Bounds::new(point(px(10.), px(20.)), guiraffe_gpui::size(px(24.), px(100.)));
+        let b = Bounds::new(
+            point(px(10.), px(20.)),
+            guiraffe_gpui::size(px(24.), px(100.)),
+        );
         let v = TrackGeometry::new(100.0, true);
         // 30 px above the bottom, 4 px right of the centreline.
         assert_eq!(v.local(b, point(px(26.), px(90.))), (30.0, 4.0));

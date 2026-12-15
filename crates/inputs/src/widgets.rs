@@ -2,6 +2,11 @@
 
 use std::rc::Rc;
 
+use guiraffe_components::{Pill, Text};
+use guiraffe_core::{
+    A11yDisabledExt, ColorName, GuiraffeTheme, Orientation, Press, PressableExt, Size, StateKind,
+    StyleContext, Variant, focus_ring, keyed_focus, ring_visible,
+};
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, ExternalPaths, FocusHandle, Focusable,
     IntoElement, KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels,
@@ -11,11 +16,6 @@ use guiraffe_gpui::{
     div,
     prelude::*,
     px,
-};
-use guiraffe_components::{Pill, Text};
-use guiraffe_core::{
-    A11yDisabledExt, ColorName, GuiraffeTheme, Orientation, Press, PressableExt, Size, StateKind,
-    StyleContext, Variant, focus_ring, keyed_focus, ring_visible,
 };
 
 use crate::logic::{

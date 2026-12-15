@@ -49,11 +49,6 @@ use crate::level_bar::{
     LevelBarOptions, LevelColors, LevelReading, LevelScale, LevelZone, ScaleSide, paint_level_bar,
 };
 use crate::live_readout::{LiveReadout, Probe};
-use guiraffe_gpui::{
-    App, AppContext, Bounds, Context, Element, ElementId, Entity, EventEmitter, GlobalElementId,
-    InspectorElementId, IntoElement, LayoutId, Length, MouseButton, ParentElement, Pixels, Render,
-    SharedString, Style, Styled, WeakEntity, Window, div, point, prelude::*, px, relative, size,
-};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Rgb,
     live::{LiveCell, LivePublisher, LiveValue},
@@ -63,6 +58,11 @@ use guiraffe_core::{
     },
     signal,
     widget_value::Value,
+};
+use guiraffe_gpui::{
+    App, AppContext, Bounds, Context, Element, ElementId, Entity, EventEmitter, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, Length, MouseButton, ParentElement, Pixels, Render,
+    SharedString, Style, Styled, WeakEntity, Window, div, point, prelude::*, px, relative, size,
 };
 
 /// Decibels of a linear amplitude (`1.0` is 0 dBFS; silence is very low, never `-inf`).
@@ -1729,32 +1729,36 @@ impl Element for MeterBankCell {
         let owner = self.cells.owner.clone();
         let key = self.key;
         let orientation = self.cells.options.orientation;
-        window.on_mouse_event(move |e: &guiraffe_gpui::MouseDownEvent, phase, window, cx| {
-            if phase != guiraffe_gpui::DispatchPhase::Bubble
-                || e.button != MouseButton::Left
-                || !hitbox.is_hovered(window)
-            {
-                return;
-            }
-            if cell_clip_hit(bounds, (e.position.x, e.position.y), orientation) {
-                MeterBank::route_reset(&owner, key, window, cx);
-            }
-        });
+        window.on_mouse_event(
+            move |e: &guiraffe_gpui::MouseDownEvent, phase, window, cx| {
+                if phase != guiraffe_gpui::DispatchPhase::Bubble
+                    || e.button != MouseButton::Left
+                    || !hitbox.is_hovered(window)
+                {
+                    return;
+                }
+                if cell_clip_hit(bounds, (e.position.x, e.position.y), orientation) {
+                    MeterBank::route_reset(&owner, key, window, cx);
+                }
+            },
+        );
         // The hover readout: this cell takes the hover when the pointer is over it and
         // gives it up when it leaves.
         let owner = self.cells.owner.clone();
         let hover = self.cells.hover.clone();
-        window.on_mouse_event(move |e: &guiraffe_gpui::MouseMoveEvent, phase, window, cx| {
-            if phase != guiraffe_gpui::DispatchPhase::Bubble {
-                return;
-            }
-            let current = hover.get().map(|(k, _)| k);
-            if hover_box.is_hovered(window) {
-                MeterBank::hover_from(&owner, &hover, Some(key), e.position, cx);
-            } else if current == Some(key) {
-                MeterBank::hover_from(&owner, &hover, None, e.position, cx);
-            }
-        });
+        window.on_mouse_event(
+            move |e: &guiraffe_gpui::MouseMoveEvent, phase, window, cx| {
+                if phase != guiraffe_gpui::DispatchPhase::Bubble {
+                    return;
+                }
+                let current = hover.get().map(|(k, _)| k);
+                if hover_box.is_hovered(window) {
+                    MeterBank::hover_from(&owner, &hover, Some(key), e.position, cx);
+                } else if current == Some(key) {
+                    MeterBank::hover_from(&owner, &hover, None, e.position, cx);
+                }
+            },
+        );
     }
 }
 

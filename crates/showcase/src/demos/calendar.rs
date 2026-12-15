@@ -1,15 +1,15 @@
 use std::{rc::Rc, sync::Arc};
 
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc, Weekday};
-use guiraffe_gpui::{
-    AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement,
-    SharedString, Styled, Window, div, prelude::FluentBuilder, px,
-};
 use guiraffe_calendar::{
     Calendar, CalendarItem, CalendarModel, CalendarSource, CalendarState, CalendarViewKind,
     CalendarZone, EventId, ItemContent, ItemRenderer, SourceId, TimeFormat,
 };
 use guiraffe_core::{ColorName, Density, StylePatch, provide};
+use guiraffe_gpui::{
+    AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement,
+    SharedString, Styled, Window, div, prelude::FluentBuilder, px,
+};
 
 use crate::catalog::Entry;
 use crate::knobs::{Knob, KnobValues, playground_with_update_preview_first};

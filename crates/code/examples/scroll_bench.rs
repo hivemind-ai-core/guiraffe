@@ -1,7 +1,9 @@
 //! Deterministic headless draw smoke measurement (not a desktop input-latency benchmark).
 //! `cargo run -p guiraffe-code --example scroll_bench`
-use guiraffe_gpui::{AppContext, Context, HeadlessAppContext, IntoElement, Render, Window, px, size};
 use guiraffe_code::{CodeDocument, CodeHandle, CodeOptions, CodeViewer};
+use guiraffe_gpui::{
+    AppContext, Context, HeadlessAppContext, IntoElement, Render, Window, px, size,
+};
 use std::{sync::Arc, time::Instant};
 struct Host(CodeHandle);
 impl Render for Host {

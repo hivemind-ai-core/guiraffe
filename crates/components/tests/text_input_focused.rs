@@ -1,11 +1,11 @@
 //! `Window::text_input_focused` (#260): true while a text entry holds focus (a text input,
 //! including during IME composition; a number field's typed entry; Unified typed entry on a
 //! knob and an XY pad), false once focus leaves (blur, Escape, Enter).
+use guiraffe_components::controls::*;
 use guiraffe_gpui::{
     AnyView, Context, Entity, EntityInputHandler as _, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px,
 };
-use guiraffe_components::controls::*;
 
 struct Host(Vec<AnyView>);
 impl Render for Host {
@@ -101,7 +101,10 @@ fn number_field_typing_mode_flips_the_query(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx);
     // The field focused but not typing is not a text entry.
     vcx.update(|window, cx| {
-        window.focus(&guiraffe_gpui::Focusable::focus_handle(m.field.read(cx), cx), cx)
+        window.focus(
+            &guiraffe_gpui::Focusable::focus_handle(m.field.read(cx), cx),
+            cx,
+        )
     });
     vcx.run_until_parked();
     assert!(!focused(vcx), "a field outside typed entry");

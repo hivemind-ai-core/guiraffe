@@ -1,11 +1,11 @@
 //! Live values (#244): what the publisher notifies, from which threads, and
 //! when it runs on its own.
 
+use guiraffe_core::live::{LiveCell, LivePublisher, LivePulse, LiveRing, PulseFrame};
 use guiraffe_gpui::prelude::*;
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, Render, TestAppContext, Window, div,
 };
-use guiraffe_core::live::{LiveCell, LivePublisher, LivePulse, LiveRing, PulseFrame};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;

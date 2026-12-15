@@ -2,16 +2,16 @@
 
 use std::rc::Rc;
 
+use guiraffe_core::{
+    widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
+    widget_value::Value,
+};
 use guiraffe_gpui::{
     App, AppContext, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable, Global,
     IntoElement, ParentElement, Render, RenderOnce, SharedString, StyleRefinement, Styled,
     Subscription, Window,
     base::dock::{DockLayout, Panel as BasePanel, PanelInfo},
     div, px,
-};
-use guiraffe_core::{
-    widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
-    widget_value::Value,
 };
 use guiraffe_layout::LayoutStore;
 

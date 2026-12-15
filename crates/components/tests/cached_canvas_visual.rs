@@ -2,12 +2,12 @@
 //! painting the panned view afresh.
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::cached_canvas::{
+    CachedCanvas, CachedCanvasState, Mark, Sketch, ViewTransform, WorldPoint, WorldRect,
+};
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, hsla, px,
     size,
-};
-use guiraffe_components::cached_canvas::{
-    CachedCanvas, CachedCanvasState, Mark, Sketch, ViewTransform, WorldPoint, WorldRect,
 };
 use guiraffe_test::{
     diff::{Tolerance, diff},

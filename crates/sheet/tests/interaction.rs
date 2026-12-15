@@ -92,7 +92,9 @@ fn whole_range_clipboard_paste_is_one_edit(cx: &mut TestAppContext) {
     window.run_until_parked();
     window.simulate_click(point(px(85.), px(40.)), Modifiers::default());
     window.update(|_, cx| {
-        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string("10\t11\n12\t13".into()));
+        cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(
+            "10\t11\n12\t13".into(),
+        ));
     });
     window.simulate_keystrokes("ctrl-v shift-down shift-right ctrl-c");
     window.update(|_, cx| {

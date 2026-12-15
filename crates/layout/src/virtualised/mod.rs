@@ -20,13 +20,13 @@ pub use sync::{ScrollChange, ScrollState, ScrollSync, Source};
 pub use view::VirtualStats;
 
 use crate::compose::region;
+use guiraffe_core::Orientation;
+use guiraffe_geometry::extent::Extents;
 use guiraffe_gpui::Refineable as _;
 use guiraffe_gpui::{
     AnyElement, App, AppContext as _, ElementId, Entity, IntoElement, RenderOnce, StyleRefinement,
     Styled, Window,
 };
-use guiraffe_core::Orientation;
-use guiraffe_geometry::extent::Extents;
 use std::rc::Rc;
 use view::{BuildFn, Config, KeyFn, VirtualView};
 
