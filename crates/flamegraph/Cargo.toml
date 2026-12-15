@@ -4,6 +4,11 @@ description = "Canvas-rendered flame graphs for GUIraffe"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
 
 [lints]
 workspace = true
@@ -14,6 +19,6 @@ guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
 proptest = "1"
 

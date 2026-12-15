@@ -4,6 +4,7 @@ description = "A team tasks demo built with the GUIraffe ui! macro"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 
 [lints]
 workspace = true
@@ -16,5 +17,5 @@ guiraffe-ui.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true
-guiraffe-test = { workspace = true, features = ["snapshot"] }
+guiraffe-test = { path = "../../crates/test", features = ["snapshot"] }
 

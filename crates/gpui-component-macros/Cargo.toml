@@ -13,6 +13,8 @@ license = "Apache-2.0"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
 homepage = "https://github.com/hivemind-ai-core/guiraffe"
 documentation = "https://docs.rs/guiraffe-gpui-component-macros"
+keywords = ["gpui", "gui", "ui"]
+categories = ["gui"]
 
 [package.metadata.cargo-machete]
 ignored = [

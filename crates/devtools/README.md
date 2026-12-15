@@ -78,9 +78,9 @@ Run the gates with:
 ```sh
 cargo fmt --all -- --check
 cargo test -p guiraffe-devtools --features devtools
-cargo test -p guiraffe-devtools --features devtools,gpui-kit/gpui-fast
+cargo test -p guiraffe-devtools --features devtools
 cargo clippy -p guiraffe-devtools --all-targets --features devtools -- -D warnings
-cargo clippy -p guiraffe-devtools --all-targets --features devtools,gpui-kit/gpui-fast -- -D warnings
+cargo clippy -p guiraffe-devtools --all-targets --features devtools -- -D warnings
 ```
 
 ## Gallery

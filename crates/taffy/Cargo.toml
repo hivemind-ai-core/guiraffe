@@ -14,6 +14,8 @@ include = [
     "examples/**/*",
     "Cargo.toml",
     "README.md",
+    "LICENSE",
+    "NOTICE",
 ]
 autolib = false
 autobins = false

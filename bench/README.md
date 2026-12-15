@@ -133,7 +133,7 @@ audit, fuzzing, mutation and flake jobs remain roadmap work.
 
 `data-ui-instantiate`, `data-ui-patch`, `data-ui-splice`, and `data-ui-structural-splice` are registered in the shared CLI/criterion/Callgrind table. They use real `DataUi` entities and a headless native fixture with bundled assets and a 10,000-item keyed list. Setup/initial rendering occurs during warmup; criterion and Callgrind explicitly prepare and settle the fixture outside their measured callbacks, draining setup notifications before one-shot instruction measurements.
 
-Instantiation creates/drops a host from an already compiled four-node template with no-op logic; lazy first rendering and list seeding are excluded. Patch changes a mounted text node's color. Splice updates one keyed item in the middle of the seeded list, alternating prebuilt shared records. Structural splice alternates that row's key to exercise creation/disposal and live order-statistics maintenance. The text template explicitly opts into a bounded single-line row, and native row views are allocated only when rendered. Patch/splice include slot processing, reconciliation, and targeted notifications, excluding the subsequent draw. These are operation costs, not frame times. The fixture initializes native GPUI once per thread, so `gpui-kit/test-support` is enabled for this benchmark harness.
+Instantiation creates/drops a host from an already compiled four-node template with no-op logic; lazy first rendering and list seeding are excluded. Patch changes a mounted text node's color. Splice updates one keyed item in the middle of the seeded list, alternating prebuilt shared records. Structural splice alternates that row's key to exercise creation/disposal and live order-statistics maintenance. The text template explicitly opts into a bounded single-line row, and native row views are allocated only when rendered. Patch/splice include slot processing, reconciliation, and targeted notifications, excluding the subsequent draw. These are operation costs, not frame times. The fixture initializes native GPUI once per thread, so `guiraffe-gpui/test-support` is enabled for this benchmark harness.
 
 `tests/allocator.rs` warms these workloads then counts requested allocation traffic, with separate bounds for each operation. The original zero-allocation assertions remain unchanged for core variants and window placement. Run one workload with `cargo run --release -p guiraffe-bench -- run --suite data-ui-splice --samples 20 --iterations 1000`; use a quiet machine and a recorded profile for performance comparisons.
 
@@ -213,8 +213,7 @@ for component in grid markdown gantt flow chart-scatter mermaid; do
 done
 ```
 
-Use `--features warm-repaint-probe,gpui-fast` and an isolated
-`CARGO_TARGET_DIR` for the fast backend. The probe mounts the component under
+Use `--features warm-repaint-probe`. The probe mounts the component under
 a viewport-sized cached view, warms both frame buffers, then counts successful
 UI-thread allocations and reallocations during an explicit CPU draw and arena
 clear. Stack capture uses a separate draw, grouping by the first attributable

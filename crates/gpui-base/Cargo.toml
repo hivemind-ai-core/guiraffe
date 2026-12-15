@@ -21,6 +21,7 @@ keywords = [
 ]
 license = "Apache-2.0"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
+categories = ["gui"]
 
 [features]
 decimal = ["dep:rust_decimal"]
@@ -155,33 +156,15 @@ features = ["windows-manifest-provided-by-host"]
 package = "guiraffe-gpui-core"
 path = "../gpui-core"
 
+[dev-dependencies]
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["windows-manifest-provided-by-host", "test-support", "bench-support"] }
+gpui_platform = { package = "guiraffe-gpui-platform", path = "../gpui-platform", features = ["font-kit", "x11", "wayland", "runtime_shaders", "bench-support"] }
+
 [dev-dependencies.criterion]
 version = "0.8"
 
 [dev-dependencies.indoc]
 version = "2"
-
-[dev-dependencies.gpui]
-version = "0.1.0"
-features = [
-    "windows-manifest-provided-by-host",
-    "test-support",
-    "bench-support",
-]
-package = "guiraffe-gpui-core"
-path = "../gpui-core"
-
-[dev-dependencies.gpui_platform]
-version = "0.1.0"
-features = [
-    "font-kit",
-    "x11",
-    "wayland",
-    "runtime_shaders",
-    "bench-support",
-]
-package = "guiraffe-gpui-platform"
-path = "../gpui-platform"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies.smol]
 version = "2"

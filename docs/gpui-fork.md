@@ -1,4 +1,77 @@
-# GPUI patches
+# GUIraffe's GPUI fork
+
+GUIraffe builds on its own fork of GPUI (Longbridge's GPUI Fast), GPUI Kit, Taffy and the Mermaid
+renderer. The forked crates are ordinary workspace members under `crates/`, published under
+GUIraffe names; there is no `[patch.crates-io]` and no `vendor/` directory. Crates used
+unmodified stay normal crates.io dependencies, pinned to exact versions.
+
+Applications depend on one crate, `guiraffe-gpui` (`use guiraffe_gpui::...`): GPUI, its
+platform, and the Kit `base`, `component` and `assets` layers, the surface the `gpui-kit`
+umbrella used to give.
+
+## Crates
+
+| Directory | Package (lib) | Forked from | Why it is forked |
+| --- | --- | --- | --- |
+| `crates/gpui` | `guiraffe-gpui` (`guiraffe_gpui`) | `gpui-kit` 0.9.1 | The facade; GPUI Fast is the only backend |
+| `crates/gpui-core` | `guiraffe-gpui-core` (`gpui`) | `gpui-fast` 0.1.15 | The local changes below |
+| `crates/gpui-macros` | `guiraffe-gpui-macros` (`gpui_macros`) | `gpui-fast-macros` 0.1.15 | Rewrites `gpui::` paths to the facade (the rewrite `gpui-pre-macros` 0.3.12 carried for `gpui-kit`) |
+| `crates/gpui-platform` | `guiraffe-gpui-platform` (`gpui_platform`) | `gpui-fast-platform` 0.1.15 | Depends on the forked core; no iOS backend (it needed `gpui-pre-ios`) |
+| `crates/gpui-linux` | `guiraffe-gpui-linux` (`gpui_linux`) | `gpui-fast-linux` 0.1.15 | Wayland pacing, presentation trace, power listener, custom cursors (below) |
+| `crates/gpui-wgpu` | `guiraffe-gpui-wgpu` (`gpui_wgpu`) | `gpui-fast-wgpu` 0.1.15 | Depends on the forked core |
+| `crates/gpui-macos` | `guiraffe-gpui-macos` (`gpui_macos`) | `gpui-fast-macos` 0.1.15 | Depends on the forked core |
+| `crates/gpui-apple` | `guiraffe-gpui-apple` (`gpui_apple`) | `gpui-fast-apple` 0.1.15 | Depends on the forked core |
+| `crates/gpui-windows` | `guiraffe-gpui-windows` (`gpui_windows`) | `gpui-fast-windows` 0.1.15 | Depends on the forked core |
+| `crates/gpui-web` | `guiraffe-gpui-web` (`gpui_web`) | `gpui-fast-web` 0.1.15 | Depends on the forked core |
+| `crates/gpui-base` | `guiraffe-gpui-base` (`gpui_base`) | `gpui-base` 0.9.1 | Local changes below; built on the forked core only |
+| `crates/gpui-component` | `guiraffe-gpui-component` (`gpui_component`) | `gpui-component` 0.9.1 | Local changes below; built on the forked core only |
+| `crates/gpui-component-macros` | `guiraffe-gpui-component-macros` | `gpui-component-macros` 0.9.1 | Looks up the new package names |
+| `crates/gpui-assets` | `guiraffe-gpui-assets` (`guiraffe_gpui_assets`) | `gpui-kit-assets` 0.9.1 | Built on the forked core only (it depended on `gpui-pre`) |
+| `crates/taffy` | `guiraffe-taffy` (`taffy`) | `taffy` 0.15.1 | Scratch reuse (below) |
+| `crates/mermaid-renderer` | `guiraffe-mermaid-renderer` (`mermaid_rs_renderer`) | `mermaid-rs-renderer` 0.3.1 | Layout and routing changes ([proposal](gpui-fork/upstream-mermaid.md)) |
+
+Forked crates keep the upstream library names, and dependents name the package through a
+dependency alias (`gpui = { package = "guiraffe-gpui-core", ... }`), so their sources did not
+change. All are version 0.1.0; the description names the upstream crate and version.
+
+Unmodified dependencies from crates.io, pinned with `=`: Zed's utility crates
+`gpui-pre-collections`, `-util`, `-sum-tree`, `-scheduler`, `-refineable`, `-shared-string`,
+`-http-client`, `-bench-metrics` (0.3.12, which GPUI Fast itself uses; Kit base and component use
+the same `sum-tree`), and `gpui-pre-reqwest` 0.12.15 (the web assets loader).
+
+`gpui-pre` (upstream GPUI) is gone. Kit 0.9.1 compiled it into every build because `gpui-base`,
+`gpui-component`, `gpui-kit-assets` and `gpui-kit` depended on it unconditionally; the
+`gpui-fast` feature and every `cfg(feature = "gpui-fast")` are removed, so the Fast core is the
+only path. Rows in the change tables below that say "Both" or name `gpui-pre` describe changes
+that were made to both cores; only the `gpui-fast` (now `crates/gpui-core`) half remains.
+
+Proposals written for upstream (not sent; no upstream PRs are planned):
+[GPUI](gpui-fork/upstream-gpui.md), [GPUI Kit](gpui-fork/upstream-gpui-kit.md),
+[Mermaid renderer](gpui-fork/upstream-mermaid.md).
+
+## Licensing
+
+Every forked crate keeps its upstream license (Apache-2.0; Taffy and the Mermaid renderer as
+published) and its `LICENSE` file, and carries a `NOTICE` naming the upstream crate, version
+and copyright holder and stating that GUIraffe modified it. GUIraffe's own crates are MIT.
+Test fonts in `crates/gpui-core/test-assets/fonts` (IBM Plex Sans, Lilex) are under the SIL Open
+Font License; their license files sit beside them.
+
+## Lints and tests
+
+The forked crates are in the gate like any member: `cargo fmt` applies, and clippy runs with
+`-D warnings`, but each forked manifest allows the clippy `style`, `complexity` and `perf` groups
+plus `single_range_in_vec_init` (and `duplicate_mod` in the backends that share test fixtures by
+path); Taffy and the Mermaid renderer add crate-level allows in `lib.rs`. Tightening this is
+issue #129. Their lib tests run in `cargo test --workspace`; the fonts, images and fixtures they
+read live in `test-assets/` beside the crate, and tests that share a sibling crate's fixture
+reach it by a relative path (they compile in the workspace, not from a packaged crate).
+
+## Change history
+
+Carried over from the former `vendor/README.md`. Paths are relative to the forked crate (`gpui-fast/` is `crates/gpui-core/`, `gpui-fast-linux/` is `crates/gpui-linux/`).
+
+## GPUI changes
 
 GUIraffe builds only on `gpui-fast` (the gpui-kit `gpui-fast` feature is on in the workspace
 dependency). The `gpui-pre` patch stays anyway: GPUI Kit 0.9.1 (`gpui-base`, `gpui-component`)
@@ -82,7 +155,7 @@ Sprite primitives are copied without allocating. Cached text already reuses
 largest number of focus registrations seen by that frame. Unusually deep groups
 can still spill a tab path past its six inline entries.
 
-# GPUI Kit 0.9.1 patches
+## GPUI Kit 0.9.1 changes
 
 The crates are from the crates.io releases of `gpui-base` and
 `gpui-component`, both published from longbridge/gpui-kit commit
@@ -123,7 +196,7 @@ markers, table row corner radius, and an unsuccessful range reveal. The
 standalone `gpui-component` text suite passes all 78 checks on both stock
 and patched Kit. The GUIraffe workspace gate passes.
 
-# Taffy 0.15.1 patches
+## Taffy 0.15.1 changes
 
 Both GPUI backends use the vendored crates.io release from Taffy commit
 `0064bd54cbe38bf1d8bcd6ec6ab0704d45fb048a`. The local patch reuses

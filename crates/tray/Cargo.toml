@@ -4,6 +4,11 @@ description = "System tray icon: menus from the commands registry, click/double-
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
 
 [lints]
 workspace = true
@@ -24,7 +29,7 @@ ksni = { version = "0.3.7", optional = true, default-features = false, features 
 tray-icon = { version = "0.26", optional = true, default-features = false }
 
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
 
 [features]
 default = []

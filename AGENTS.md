@@ -5,7 +5,7 @@ Only the foreman should merge to main. The foreman also controls who can merge t
 Its the foremans responsibility to make sure agents have appropriate work, and that the quality of the work is high.
 
 ## GUIraffe specifics
-- Read docs/architecture.md and docs/contributing/api-conventions.md first. gpui-kit is pinned to =0.9.1 (workspace dep).
+- Read docs/architecture.md and docs/contributing/api-conventions.md first. GPUI, GPUI Kit, Taffy and the Mermaid renderer are forked into crates/ (guiraffe-gpui*, docs/gpui-fork.md); import `guiraffe_gpui`.
 - Worktrees live in `worktrees/<branch>`; branch off the current release branch; never merge yourself, report to the foreman.
 - Gate: `cargo test -p <crate>` and `cargo clippy -p <crate> --all-targets -- -D warnings` pass, `cargo fmt`.
 - No `unwrap`/`expect` in library code; split pure logic from GPUI and test it; add GPUI TestAppContext tests for interaction.

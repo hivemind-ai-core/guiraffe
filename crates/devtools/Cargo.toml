@@ -4,6 +4,12 @@ description = "Opt-in GUIraffe render inspector, frame profiler and state time t
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
 
 [lints]
 workspace = true
@@ -20,8 +26,8 @@ guiraffe-motion = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
-guiraffe-test = { workspace = true, features = ["snapshot", "render"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-test = { path = "../test", features = ["snapshot", "render"] }
 
 [[test]]
 name = "panels"

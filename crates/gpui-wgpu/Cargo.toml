@@ -24,6 +24,8 @@ documentation = "https://docs.rs/guiraffe-gpui-wgpu"
 readme = "README.md"
 license = "Apache-2.0"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
+keywords = ["gpui", "gui", "ui"]
+categories = ["gui"]
 
 [features]
 bench-support = [
@@ -156,12 +158,8 @@ version = "=30.0.1"
 features = ["webgl"]
 default-features = false
 
-[dev-dependencies.gpui]
-version = "0.1.0"
-package = "guiraffe-gpui-core"
-path = "../gpui-core"
-features = ["bench-support"]
-
+[dev-dependencies]
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["bench-support"] }
 [dev-dependencies.image]
 version = "0.25.1"
 

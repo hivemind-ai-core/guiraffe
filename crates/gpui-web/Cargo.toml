@@ -24,6 +24,8 @@ documentation = "https://docs.rs/guiraffe-gpui-web"
 readme = "README.md"
 license = "Apache-2.0"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
+keywords = ["gpui", "gui", "ui"]
+categories = ["gui"]
 
 [features]
 default = ["multithreaded"]
@@ -46,13 +48,11 @@ version = "0.5.7"
 [dependencies.unicode-segmentation]
 version = "1.10"
 
+[dev-dependencies]
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core" }
+
 [dev-dependencies.anyhow]
 version = "1.0.86"
-
-[dev-dependencies.gpui]
-version = "0.1.0"
-package = "guiraffe-gpui-core"
-path = "../gpui-core"
 
 [dev-dependencies.smallvec]
 version = "1.6"

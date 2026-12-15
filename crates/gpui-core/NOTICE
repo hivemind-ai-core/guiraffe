@@ -1,0 +1,8 @@
+guiraffe-gpui-core
+Copyright the GUIraffe authors.
+
+This crate is a modified copy of gpui-fast 0.1.15 from crates.io,
+copyright Zed Industries, Inc. and Longbridge (longbridge/gpui-fast), licensed under Apache-2.0.
+GUIraffe modified it; the changes are listed in docs/gpui-fork.md in the GUIraffe repository
+(https://github.com/hivemind-ai-core/guiraffe). The upstream license text is in the LICENSE
+file(s) of this crate and still applies to the work as modified.

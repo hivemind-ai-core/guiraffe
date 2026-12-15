@@ -51,7 +51,7 @@ write path applies these checks: the `Set` events, bound controls, `store.set` a
 `#[no_undo]` keeps a field's writes out of undo history. `#[persist]` is metadata for a
 persistence layer (`Field::is_persisted`).
 
-The macro needs `guiraffe-state` and `gpui-kit` as dependencies. `#[derive(Lens)]` adds lenses
+The macro needs `guiraffe-state` and `guiraffe-gpui` as dependencies. `#[derive(Lens)]` adds lenses
 to nested structs, so paths can reach their fields.
 
 ## Lenses and keys

@@ -40,14 +40,15 @@ so states keep their contrast across schemes.
 
 ## One backend
 
-GUIraffe always runs on its own GPUI, the vendored `gpui-fast` (enabled through the workspace
-`gpui-kit` dependency; there is no feature to choose a backend). It retains layout and paint for
+GUIraffe always runs on its own GPUI, a fork of `gpui-fast` reached through the `guiraffe-gpui`
+facade (there is no feature to choose a backend). It retains layout and paint for
 unchanged subtrees, so a notified view re-renders on its own, without its ancestors. Upstream GPUI
 is no longer tracked or tested.
 
-## Vendored patches
+## The GPUI fork
 
-GUIraffe patches GPUI, GPUI Kit, Taffy and the Mermaid renderer. [vendor/README.md](../vendor/README.md)
-lists every change. Apps outside the workspace must repeat the `[patch.crates-io]` table, which
-`guiraffe new` does for you and [getting started](getting-started.md#create-your-own-app) shows for git
-dependencies.
+GUIraffe forks GPUI (GPUI Fast and its platform backends), GPUI Kit, Taffy and the Mermaid
+renderer into workspace crates published under its own names (`crates/gpui*`, `crates/taffy`,
+`crates/mermaid-renderer`); everything used unmodified stays a pinned crates.io dependency.
+[docs/gpui-fork.md](gpui-fork.md) lists the crates and every local change. Code imports
+`guiraffe_gpui` (the former `gpui_kit` umbrella's surface).

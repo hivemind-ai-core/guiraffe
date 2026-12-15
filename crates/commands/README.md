@@ -10,7 +10,7 @@ Call `init(cx)` once, then create `Commands::new(cx)` for each window. Mount the
 
 ```sh
 cargo run -p guiraffe-commands --example commands
-cargo run -p guiraffe-commands --example commands --features gpui-kit/gpui-fast
+cargo run -p guiraffe-commands --example commands
 ```
 
 ## Contexts and resolution

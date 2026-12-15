@@ -4,6 +4,11 @@ description = "Typed drag and drop, sortable collections, and window docking"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
 
 [lints]
 workspace = true
@@ -19,4 +24,4 @@ guiraffe-windows.workspace = true
 serde_json.workspace = true
 accesskit = "0.24"
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }

@@ -4,6 +4,7 @@ description = "Review changed snapshot goldens after a gate: before, after, diff
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 
 [lints]
 workspace = true
@@ -25,8 +26,8 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 smallvec = "1"
 
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
-guiraffe-test = { workspace = true, features = ["snapshot", "inspect"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-test = { path = "../test", features = ["snapshot", "inspect"] }
 serde_json.workspace = true
 
 [[bin]]

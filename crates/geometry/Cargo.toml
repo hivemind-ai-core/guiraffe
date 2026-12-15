@@ -4,6 +4,12 @@ description = "GPUI-free geometry shared by GUIraffe crates: points, drag axis l
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
 
 [lints]
 workspace = true
@@ -15,4 +21,4 @@ serde = ["dep:serde"]
 serde = { workspace = true, optional = true }
 
 [dev-dependencies]
-guiraffe-test.workspace = true
+guiraffe-test = { path = "../test" }

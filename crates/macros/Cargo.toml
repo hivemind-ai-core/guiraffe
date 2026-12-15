@@ -4,6 +4,12 @@ description = "Declarative GPUI view syntax for GUIraffe"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
 
 [lib]
 proc-macro = true

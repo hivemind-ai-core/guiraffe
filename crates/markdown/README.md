@@ -48,7 +48,7 @@ the feature the fence renders as a code block.
 
 ## Syntax highlighting
 
-`guiraffe-markdown/syntect` forwards to `gpui-kit/syntect`, which installs a
+`guiraffe-markdown/syntect` forwards to `guiraffe-gpui/syntect`, which installs a
 code-block highlighter every text view inherits. Off by default: it costs a few
 megabytes and a couple of hundred grammars, and a chat that never shows code
 should not pay for it.

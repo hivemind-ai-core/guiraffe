@@ -24,6 +24,8 @@ documentation = "https://docs.rs/guiraffe-gpui-linux"
 readme = "README.md"
 license = "Apache-2.0"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
+keywords = ["gpui", "gui", "ui"]
+categories = ["gui"]
 
 [features]
 default = [
@@ -260,18 +262,9 @@ version = "0.8"
 optional = true
 default-features = false
 
-[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dev-dependencies.gpui]
-version = "0.1.0"
-package = "guiraffe-gpui-core"
-path = "../gpui-core"
-features = ["test-support"]
-
-[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dev-dependencies.gpui_wgpu]
-version = "0.1.0"
-package = "guiraffe-gpui-wgpu"
-path = "../gpui-wgpu"
-features = ["test-support"]
-
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dev-dependencies]
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["test-support"] }
+gpui_wgpu = { package = "guiraffe-gpui-wgpu", path = "../gpui-wgpu", features = ["test-support"] }
 [lints.rust.unexpected_cfgs]
 level = "allow"
 priority = 0

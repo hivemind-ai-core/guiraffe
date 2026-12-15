@@ -22,6 +22,7 @@ keywords = [
 ]
 license = "Apache-2.0"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
+categories = ["gui"]
 
 [features]
 
@@ -58,17 +59,8 @@ package = "guiraffe-gpui-core"
 path = "../gpui-core"
 
 
-[dev-dependencies.gpui_platform]
-version = "0.1.0"
-features = [
-    "font-kit",
-    "x11",
-    "wayland",
-    "runtime_shaders",
-]
-package = "guiraffe-gpui-platform"
-path = "../gpui-platform"
-
+[dev-dependencies]
+gpui_platform = { package = "guiraffe-gpui-platform", path = "../gpui-platform", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
 [target.'cfg(not(target_family = "wasm"))'.dependencies.rust-embed]
 version = "8.7.2"
 features = [

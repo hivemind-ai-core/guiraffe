@@ -4,6 +4,12 @@ description = "Context-aware command registry, keybindings, menu and Spotlight a
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
 
 [lints]
 workspace = true
@@ -18,6 +24,6 @@ schemars = "1"
 thiserror = "2"
 
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
-guiraffe-test = { workspace = true, features = ["render", "snapshot"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-test = { path = "../test", features = ["render", "snapshot"] }
 

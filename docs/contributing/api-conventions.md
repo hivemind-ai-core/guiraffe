@@ -89,8 +89,8 @@ A Component never hides an `Entity` inside itself. When something needs state, i
 On upstream, notifying a child re-renders its ancestors and their uncached children. `AnyView::cached` only helps for
 views with a definite size. gpui-fast records what each view read and reuses everything else.
 
-**Backend policy:** GUIraffe has one backend, its own GPUI (gpui-fast), enabled by the workspace
-`gpui-kit` dependency. Crates have no backend feature and no `guiraffe_gpui::GPUI_FAST` branches.
+**Backend policy:** GUIraffe has one backend, its own GPUI (a fork of gpui-fast), reached through
+the `guiraffe-gpui` facade. Crates have no backend feature and no backend branches.
 
 These rules make the most of it:
 
@@ -117,7 +117,7 @@ These rules make the most of it:
 6. **Virtualize** anything that can exceed a screenful (`uniform_list`, `list`, our virtual grid).
 7. **No per-frame allocation or O(n) scans** in render or paint for large collections.
    Use indexes, version counters and reused buffers.
-8. **Backend parity.** CI builds and tests on upstream GPUI and on `gpui-fast` (gpui-kit `gpui-fast` feature, ≥ 0.8).
+8. **Render counts.** CI builds and tests on GUIraffe's GPUI fork.
    A render-count test helper (`guiraffe-test::RenderCounter`) asserts that unrelated changes don't re-render a view.
    Every Control has at least one such test.
 
@@ -153,7 +153,7 @@ splitter sizes, collapsed panels and recent spotlight items. Each widget opts in
 
 ## 12. Interactive controls: feedback, focus, accessibility
 
-1. **Build on Kit controls.** Clickable/editable GUIraffe widgets wrap or compose gpui-kit (GPUI Controls) primitives where one exists (Button, Input, Checkbox, Switch, Select, …). A bare `div().on_click` is not a button.
+1. **Build on Kit controls.** Clickable/editable GUIraffe widgets wrap or compose GPUI Kit controls (`guiraffe_gpui::component`) where one exists (Button, Input, Checkbox, Switch, Select, …). A bare `div().on_click` is not a button.
 2. **Full state feedback, Kit conventions.** Every interactive element shows hover, active/pressed, focus-visible, disabled (no hover/press, `not-allowed` cursor, dimmed, events suppressed), and loading/selected where applicable, using the same tokens and timings as Kit controls. Cursor reflects affordance (pointer, text, resize, grab).
 3. **Focus is opt-in for non-text controls.** Pointer clicks on buttons, segments, chips, icons etc. must not take or keep keyboard focus by default. Text inputs (keyboard-grabbing controls) take focus on click. Focusability is enabled per control (`.focusable(true)`) or for a subtree by a form wrapper (`Form`/`FocusScope`) which opts all children into Tab navigation and focus rings. Focus rings show only for keyboard focus (focus-visible).
 4. **Accessibility.** Every control exposes role, accessible name/label, state (checked, selected, expanded, disabled, value/range) and keyboard operation (Space/Enter activate, arrows within groups, Escape dismisses) through GPUI's accessibility support where available; gaps are tracked in KNOWN_ISSUES. Never convey state by color alone.

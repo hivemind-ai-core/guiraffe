@@ -55,7 +55,7 @@ each layer's input set from `LayerRouting`.
 ## Input routing
 
 An inactive layer is laid out, prepainted and painted inside `Window::with_input_inert(true, ..)`,
-a small addition to the vendored GPUI (see `vendor/README.md`). Inside that scope:
+a small addition to the vendored GPUI (see `docs/gpui-fork.md`). Inside that scope:
 
 - `insert_hitbox` stores no hitbox. It returns a hitbox with the reserved id `HitboxId::INERT`,
   which is never in a hit test. So the layer's elements are never hovered, their mouse listeners

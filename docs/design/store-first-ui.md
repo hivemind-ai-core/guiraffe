@@ -204,7 +204,7 @@ Two changes landed on the 0.3 sinks branch. Neither adds GPUI public API.
   edit then rebuilt the page, and each of its rows was reused one by one. The page
   is now drawn from last frame around the edited row with the existing
   retained/splice machinery. Unchanged rows are copied as prepaint and paint
-  ranges. There is no parallel cache (see `vendor/README.md`).
+  ranges. There is no parallel cache (see `docs/gpui-fork.md`).
 - **Keyed Store writes (provisional).** `Fx::set_keyed_field(key, value, read,
   field)` and `Store::select_key(key, ..)` route a row edit to the selections of
   its key and to unkeyed selections. Unkeyed writes, undo and redo refresh every
@@ -299,8 +299,8 @@ accessibility or composition surface, or a view that came out another shape.
 Changed geometry, or text shaped to another number of glyphs, is another shape.
 On fallback the view is built a second time. `uniform_list` rows cannot be
 built on their own (they have no rebuild handle), so virtualized edits stay on
-the existing path. The patch is in `vendor/gpui-fast/src/fast/patch.rs`; see
-`vendor/README.md`.
+the existing path. The patch is in `crates/gpui-core/src/fast/patch.rs`; see
+`docs/gpui-fork.md`.
 
 Release profile, the `composed` sweeps as above: one row label edited per frame
 (same length), median of 31 samples (11 for the 800 px fully mounted runs), CPU
@@ -426,7 +426,7 @@ Two timing defects were fixed before the syntax freezes.
   an access for every entity created while a view rendered. A parent that mounts a bound
   control creates the control's view as it renders, so it depended on that view until it next
   rebuilt, and the control's first notification rebuilt the parent. Creating an entity no
-  longer counts as reading it (vendored gpui-fast, see `vendor/README.md`). The first edit
+  longer counts as reading it (vendored gpui-fast, see `docs/gpui-fork.md`). The first edit
   after mount renders one row and not the page. A row's first edit, once the window is drawn,
   allocates what a steady edit does (`bench/tests/bound.rs`). The window's very first spliced
   frame still grows GPUI's own frame buffers once.

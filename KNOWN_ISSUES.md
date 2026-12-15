@@ -8,18 +8,18 @@
 - Custom cursor images (`CustomCursor`, the Loop cursor) show only on Linux X11 and Wayland. macOS
   and Windows show the fallback `CursorStyle`: their GPUI backends are unpatched crates.io builds
   (`docs/guides/custom-cursors.md`).
-- The crates aren't published. Apps use git or path dependencies and must repeat the
-  `[patch.crates-io]` table, because Cargo doesn't pass patches on from dependencies.
+- The crates aren't published yet. Apps use git or path dependencies.
 
-## Pinned gpui-fast
+## Leftovers from upstream GPUI
 
-gpui-fast 0.1.16 doesn't compile with gpui-kit 0.9.1, and a fresh dependency resolution picks it.
-The workspace pins 0.1.15. Apps copy the lockfile (`guiraffe new` does it), and `guiraffe doctor` checks the pin.
+`guiraffe_flamegraph::init` and the chart's and flame graph's root-overlay paths
+(`window_overlay`, `TooltipLayer`) served only upstream GPUI, which is gone (docs/gpui-fork.md),
+and are inert; they can be removed.
 
-Upstream GPUI (`vendor/gpui-pre`) is no longer used but still compiles in every build, because
-GPUI Kit 0.9.1 depends on it unconditionally (`vendor/README.md`). `guiraffe_flamegraph::init`
-and the chart's and flame graph's root-overlay paths (`window_overlay`, `TooltipLayer`) served
-only upstream and are now inert; they go when GPUI Kit is folded in.
+## Relaxed clippy in the forked crates
+
+The forked GPUI, Kit, Taffy and Mermaid crates allow the clippy style, complexity and perf groups
+(docs/gpui-fork.md, Lints and tests). Tightening them is #129.
 
 ## Dependency advisories
 
@@ -36,7 +36,7 @@ isolation, and the full sheet and UI runs did not finish.
 ## Patched frames
 
 gpui-fast patches a frame in place when one cached view is built again in the same shape (see
-`vendor/README.md`). A patched view's re-render allocates what an unchanged redraw of it does
+`docs/gpui-fork.md`). A patched view's re-render allocates what an unchanged redraw of it does
 (8 to 76 per view, broken down in `docs/performance.md`). A label edit through a keyed Store
 selection adds 6 to that: the Store's event and deferred flush, and the changed label's
 measurement and layout. Allocation-free re-render is #4.

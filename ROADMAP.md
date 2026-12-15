@@ -196,7 +196,7 @@ Candidates, in likely order. Item 0 comes first, after 0.3.1 has landed what Pas
    which collides with Warp's own Rust UI framework. Its package keeps the `gpui` crate name, so
    GPUI Kit and macros resolve unchanged. We track `gpui-fast` releases and it tracks Zed:
    GUIraffe's changes live in their own module, as gpui-fast keeps its additions in `fast/`, so a
-   sync stays a merge, with a script and a gate per release. The patches in `vendor/README.md`
+   sync stays a merge, with a script and a gate per release. The patches in `docs/gpui-fork.md`
    become commits in the fork. Drop the upstream GPUI backend from the gates and keep one frozen
    upstream measurement in `docs/performance.md` as a baseline. Ship the `guiraffe` umbrella crate
    on top (0.3 item 16, if 0.3 didn't ship it), so apps depend on one crate and copy no patch

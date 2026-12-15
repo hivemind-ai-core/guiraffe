@@ -4,6 +4,7 @@ description = "Showcase app: every GUIraffe component, live, in both themes. A c
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 
 [lints]
 workspace = true
@@ -45,6 +46,6 @@ anyhow.workspace = true
 proc-macro2 = "1"
 syn = { version = "2", features = ["full"] }
 jsonschema = { version = "0.58", default-features = false }
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
-guiraffe-test = { workspace = true, features = ["snapshot", "render", "layout"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-test = { path = "../test", features = ["snapshot", "render", "layout"] }
 

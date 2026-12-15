@@ -14,18 +14,6 @@ pub enum Source {
     Path(PathBuf),
 }
 
-/// Crates the GUIraffe workspace patches from `vendor/` (root `[patch.crates-io]`). Generated
-/// apps repeat the patch table with paths into the same checkout.
-const VENDORED: [&str; 7] = [
-    "gpui-fast",
-    "gpui-fast-linux",
-    "gpui-pre",
-    "gpui-base",
-    "gpui-component",
-    "mermaid-rs-renderer",
-    "taffy",
-];
-
 /// Valid Cargo package name: ASCII letters, digits, `-`, `_`; starts with a letter.
 pub fn validate_name(name: &str) -> Result<()> {
     let ok = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
@@ -43,6 +31,7 @@ pub fn render(template: &str, name: &str, source: &Source) -> Result<String> {
     let Source::Path(path) = source;
     let mut rendered = template.replace("{{name}}", name);
     for krate in [
+        "gpui",
         "core",
         "components",
         "motion",
@@ -56,14 +45,6 @@ pub fn render(template: &str, name: &str, source: &Source) -> Result<String> {
         let path = path.to_str().context("checkout path must be UTF-8")?;
         // JSON string escaping is also valid for TOML basic strings.
         rendered = rendered.replace(&format!("{{{{{krate}}}}}"), &serde_json::to_string(path)?);
-    }
-    for vendored in VENDORED {
-        let path = path.join("vendor").join(vendored);
-        let path = path.to_str().context("checkout path must be UTF-8")?;
-        rendered = rendered.replace(
-            &format!("{{{{vendor:{vendored}}}}}"),
-            &serde_json::to_string(path)?,
-        );
     }
     Ok(rendered)
 }
@@ -90,8 +71,7 @@ pub fn new_app(parent: &Path, name: &str, source: &Source) -> Result<PathBuf> {
     std::fs::write(dir.join("Cargo.toml"), manifest)?;
     std::fs::write(dir.join("src/main.rs"), main)?;
     std::fs::write(dir.join(".gitignore"), "target\n")?;
-    // Pin exactly the dependency versions GUIraffe was tested with. A fresh resolve can pick
-    // newer upstream patch releases (e.g. gpui-fast 0.1.16) that break gpui-base 0.9.1.
+    // Pin exactly the dependency versions GUIraffe was tested with.
     let Source::Path(checkout) = source;
     let lock = checkout.join("Cargo.lock");
     if lock.exists() {
@@ -116,7 +96,7 @@ mod tests {
     }
 
     #[test]
-    fn scaffold_writes_a_project_with_gpui_fast_and_local_paths() {
+    fn scaffold_writes_a_project_with_local_paths() {
         let tmp = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
         let checkout = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
@@ -136,7 +116,13 @@ mod tests {
             cargo.contains("guiraffe-icons = { path"),
             "main.rs uses guiraffe_icons"
         );
-        assert!(cargo.contains("\"gpui-fast\""), "apps default to gpui-fast");
+        assert!(
+            cargo.contains(&format!(
+                "guiraffe-gpui = {{ path = {:?} }}",
+                checkout.join("crates/gpui")
+            )),
+            "{cargo}"
+        );
         assert!(
             cargo.contains(&format!(
                 "guiraffe-router = {{ path = {:?} }}",
@@ -157,7 +143,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod patch_tests {
+mod fork_tests {
     use super::*;
 
     fn checkout() -> PathBuf {
@@ -167,46 +153,13 @@ mod patch_tests {
             .unwrap_or_else(|e| panic!("{e}"))
     }
 
-    /// The generated `[patch.crates-io]` table matches the workspace's, entry for entry, with
-    /// paths into the checkout's `vendor/`.
+    /// A scaffolded app resolves (offline, from the copied lock file) and takes GUIraffe's
+    /// GPUI fork from the checkout: no upstream GPUI or GPUI Kit crate is in its graph.
     #[test]
-    fn generated_patch_table_matches_the_workspace() -> Result<()> {
-        let checkout = checkout();
-        let root: toml::Value =
-            toml::from_str(&std::fs::read_to_string(checkout.join("Cargo.toml"))?)?;
-        let cargo = render(CARGO, "demo", &Source::Path(checkout.clone()))?;
-        assert!(!cargo.contains("{{"), "placeholders filled: {cargo}");
-        let app: toml::Value = toml::from_str(&cargo)?;
-        let want = root["patch"]["crates-io"]
-            .as_table()
-            .context("root patch table")?;
-        let got = app["patch"]["crates-io"]
-            .as_table()
-            .context("app patch table")?;
-        let mut want_keys: Vec<_> = want.keys().collect();
-        let mut got_keys: Vec<_> = got.keys().collect();
-        want_keys.sort();
-        got_keys.sort();
-        assert_eq!(
-            want_keys, got_keys,
-            "template patch list drifted from root Cargo.toml"
-        );
-        for (name, entry) in want {
-            let rel = entry["path"].as_str().context("root patch path")?;
-            let expected = checkout.join(rel);
-            assert!(expected.join("Cargo.toml").is_file(), "{name}");
-            assert_eq!(got[name]["path"].as_str(), expected.to_str(), "{name}");
-        }
-        Ok(())
-    }
-
-    /// A scaffolded app resolves (offline, from the copied lock file) and Cargo picks the
-    /// vendored sources for every patched crate in its graph.
-    #[test]
-    fn scaffolded_app_resolves_the_vendored_crates() -> Result<()> {
+    fn scaffolded_app_resolves_the_gpui_fork_from_the_checkout() -> Result<()> {
         let checkout = checkout();
         let tmp = tempfile::tempdir()?;
-        let dir = new_app(tmp.path(), "patched", &Source::Path(checkout.clone()))?;
+        let dir = new_app(tmp.path(), "forked", &Source::Path(checkout.clone()))?;
         let out = std::process::Command::new(env!("CARGO"))
             .args(["metadata", "--format-version", "1", "--offline"])
             .current_dir(&dir)
@@ -218,23 +171,31 @@ mod patch_tests {
         );
         let meta: serde_json::Value = serde_json::from_slice(&out.stdout)?;
         let packages = meta["packages"].as_array().context("packages")?;
-        let vendor = checkout.join("vendor");
-        // Every vendored crate in the app's graph comes from vendor/, not crates.io.
+        let crates = checkout.join("crates");
         let mut seen = Vec::new();
         for pkg in packages {
             let name = pkg["name"].as_str().unwrap_or_default();
-            if !VENDORED.contains(&name) {
+            assert!(
+                !matches!(name, "gpui-fast" | "gpui-kit" | "gpui-pre" | "gpui-base" | "gpui-component"),
+                "upstream {name} in the app's graph"
+            );
+            if !name.starts_with("guiraffe-gpui") {
                 continue;
             }
             let manifest = PathBuf::from(pkg["manifest_path"].as_str().unwrap_or_default());
             assert!(
-                manifest.starts_with(&vendor) && pkg["source"].is_null(),
+                manifest.starts_with(&crates) && pkg["source"].is_null(),
                 "{name} resolved to {}",
                 manifest.display()
             );
             seen.push(name.to_owned());
         }
-        for required in ["gpui-fast", "gpui-base", "gpui-component"] {
+        for required in [
+            "guiraffe-gpui",
+            "guiraffe-gpui-core",
+            "guiraffe-gpui-base",
+            "guiraffe-gpui-component",
+        ] {
             assert!(
                 seen.iter().any(|s| s == required),
                 "{required} not in graph: {seen:?}"

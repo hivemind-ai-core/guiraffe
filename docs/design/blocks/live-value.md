@@ -123,7 +123,7 @@ drawing.
 list every frame. The publisher instead registers one persistent hook:
 
 ```rust
-// vendor/gpui-fast: window.rs
+// crates/gpui-core: window.rs
 pub enum FrameDemand { Continue, Idle }
 impl Window {
     /// Runs `f` at the start of every delivered frame, before the draw decision, so views it
@@ -143,7 +143,7 @@ impl Window {
 **gpui-fast fixes found by the gate.** A view placed as a `Decorate` overlay is laid out as the
 root of its own layout tree in its host's prepaint. gpui-fast could not rebuild such a view on
 its own, so notifying the playhead overlay rendered the root view every frame (1,148
-allocations and about 9.5 ms per frame in the debug bench). Two changes in `vendor/gpui-fast`:
+allocations and about 9.5 ms per frame in the debug bench). Two changes in `crates/gpui-core`:
 
 - `Window::parent_layout_key` (`fast/layout_key.rs`) returns, at the root of a tree, the
   prepaint-scope key that `push_layout_key` derives the root's key from (it returned `None`), so

@@ -4,6 +4,11 @@ description = "Event-driven app state for GPUI (re-frame inspired): pure handler
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
 
 [lints]
 workspace = true
@@ -15,6 +20,6 @@ guiraffe-macros.workspace = true
 imbl = "7.0"
 
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
-guiraffe-test = { workspace = true }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-test = { path = "../test" }
 

@@ -93,7 +93,7 @@ mod tests {
     use super::*;
 
     const APP: &str =
-        "[package]\nname = \"app\"\n\n[dependencies]\n# keep me\ngpui-kit = \"=0.9.1\"\n";
+        "[package]\nname = \"app\"\n\n[dependencies]\n# keep me\nguiraffe-gpui = \"0.1.0\"\n";
 
     #[test]
     fn adds_once_and_preserves_comments() {
@@ -132,7 +132,7 @@ mod tests {
             checkout_of(app),
             Some(std::path::PathBuf::from("/src/guiraffe"))
         );
-        assert_eq!(checkout_of("[dependencies]\ngpui-kit = \"=0.9.1\"\n"), None);
+        assert_eq!(checkout_of("[dependencies]\nguiraffe-gpui = \"0.1.0\"\n"), None);
     }
 
     #[test]

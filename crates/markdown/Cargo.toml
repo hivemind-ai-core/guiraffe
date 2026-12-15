@@ -4,6 +4,12 @@ description = "Fast Markdown viewer control with optional Mermaid support."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
 
 [lints]
 workspace = true
@@ -17,7 +23,7 @@ guiraffe-mermaid = { workspace = true, optional = true }
 markdown = "=1.0.0"
 
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
 
 [features]
 default = []

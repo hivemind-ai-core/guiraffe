@@ -10,7 +10,8 @@ rust-version = "1.97"
 description = "GUI toolkit built on GPUI"
 homepage = "https://github.com/hivemind-ai-core/guiraffe"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
-readme = "https://github.com/hivemind-ai-core/guiraffe/blob/main/README.md"
+keywords = ["gui", "gpui", "ui", "desktop"]
+categories = ["gui"]
 
 [workspace.dependencies]
 smallvec = "1.16"

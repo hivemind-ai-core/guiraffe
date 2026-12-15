@@ -142,22 +142,15 @@ version = "0.1.0"
 package = "guiraffe-gpui-macros"
 path = "../gpui-macros"
 
+[dev-dependencies]
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["windows-manifest-provided-by-host", "test-support"] }
+
 [dev-dependencies.chrono]
 version = "0.4.38"
 
 [dev-dependencies.lsp-types]
 version = "0.97.0"
 features = ["proposed"]
-
-[dev-dependencies.gpui]
-version = "0.1.0"
-features = [
-    "windows-manifest-provided-by-host",
-    "test-support",
-]
-package = "guiraffe-gpui-core"
-path = "../gpui-core"
-
 
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies.gpui_platform]
 version = "0.1.0"

@@ -25,8 +25,8 @@ anyhow.workspace = true
 guiraffe-devtools = { workspace = true, optional = true, features = ["devtools"] }
 
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
-guiraffe-test = { workspace = true, features = ["snapshot", "render"] }
+guiraffe-gpui = { path = "../../crates/gpui", features = ["component", "assets", "test-support"] }
+guiraffe-test = { path = "../../crates/test", features = ["snapshot", "render"] }
 
 [features]
 # Developer overlay and its profiler dependencies are absent from normal builds.

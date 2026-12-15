@@ -3,6 +3,12 @@ name = "guiraffe-sheet"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+description = "Spreadsheet grid for GUIraffe"
 
 [dependencies]
 arc-swap = "1"
@@ -15,9 +21,9 @@ imbl = "7.0"
 lru = { version = "0.18.5", default-features = false }
 
 [dev-dependencies]
-guiraffe-test.workspace = true
 proptest = "1"
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-test = { path = "../test" }
 
 [lints]
 workspace = true

@@ -212,12 +212,14 @@ fn print_sites(stacks: AllocationStacks) {
             |(symbol, name)| {
                 if let Some(path) = symbol.filename() {
                     let path = path.to_string_lossy();
-                    let vendor_path = path
-                        .strip_prefix("vendor/")
-                        .or_else(|| path.rsplit_once("/vendor/").map(|(_, path)| path));
-                    if let Some(vendor_crate) = vendor_path.and_then(|path| path.split('/').next())
+                    let crate_path = path
+                        .strip_prefix("crates/")
+                        .or_else(|| path.rsplit_once("/crates/").map(|(_, path)| path));
+                    if let Some(forked) = crate_path
+                        .and_then(|path| path.split('/').next())
+                        .filter(|dir| dir.starts_with("gpui") || *dir == "taffy")
                     {
-                        return format!("{vendor_crate} {name}");
+                        return format!("{forked} {name}");
                     }
                 }
                 name

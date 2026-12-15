@@ -1,6 +1,6 @@
 # guiraffe-overlays
 
-Window-local overlays on `gpui-kit =0.9.1`. Call `init(cx)` before opening windows.
+Window-local overlays on `guiraffe-gpui`. Call `init(cx)` before opening windows.
 For managed windows, return the idempotent `root(content, window, cx)` helper from
 `WindowManager::open`; it also caches application content during leaf updates.
 

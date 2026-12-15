@@ -13,7 +13,7 @@ what is shown. User guide: [docs/guides/cached-canvas.md](../../guides/cached-ca
 
 ## Two layers
 
-1. **`gpui::PaintRecord`** (vendor/gpui-fast, `src/fast/paint_record.rs`, its own module): keep
+1. **`gpui::PaintRecord`** (crates/gpui-core, `src/fast/paint_record.rs`, its own module): keep
    what a paint closure painted and put it in the scene again in later frames.
 2. **`guiraffe_components::cached_canvas`**: items by key, bucketed by layer and world cell, one
    `PaintRecord` per bucket, a viewport. Pure model in `cached_canvas::model`.

@@ -4,6 +4,12 @@ description = "Overlay stack: modals manager, drawers, popovers, context menus, 
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
 
 [lints]
 workspace = true
@@ -17,8 +23,8 @@ thiserror = { version = "2", optional = true }
 
 [dev-dependencies]
 proptest = "1"
-guiraffe-windows.workspace = true
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-windows = { path = "../windows" }
 
 [features]
 default = []

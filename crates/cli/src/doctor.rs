@@ -8,9 +8,9 @@ use std::{path::Path, process::Command};
 
 /// Minimum Rust version (workspace `rust-version`).
 pub const MIN_RUST: (u32, u32) = (1, 97);
-/// gpui-fast 0.1.16 does not compile with gpui-kit 0.9.1 (KNOWN_ISSUES.md, pinned gpui-fast).
-pub const GPUI_FAST_PIN: &str = "0.1.15";
-pub const GPUI_KIT_PIN: &str = "0.9.1";
+/// Upstream GPUI and GPUI Kit packages. GUIraffe builds on its own fork (`guiraffe-gpui`,
+/// docs/gpui-fork.md); an app that also pulls one of these gets a second, incompatible GPUI.
+pub const UPSTREAM_GPUI: [&str; 5] = ["gpui-kit", "gpui-fast", "gpui-pre", "gpui-base", "gpui-component"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
@@ -152,74 +152,52 @@ pub fn check_vulkan(ldconfig: Option<&str>) -> Check {
     }
 }
 
-/// Dependency pins in an app's `Cargo.toml` (text). `None` when this isn't a GUIraffe app.
+/// The GPUI dependency in an app's `Cargo.toml` (text). `None` when this isn't a GUIraffe app.
 pub fn check_manifest(manifest: &str) -> Option<Vec<Check>> {
-    let uses_guiraffe = manifest.contains("guiraffe-") || manifest.contains("gpui-kit");
-    if !uses_guiraffe {
+    if !manifest.contains("guiraffe-") {
         return None;
     }
-    let line = |dep: &str| {
-        manifest
-            .lines()
-            .find(|l| l.trim_start().starts_with(dep))
-            .map(str::to_owned)
+    let dependency = |dep: &str| {
+        manifest.lines().any(|l| {
+            let l = l.trim_start();
+            l.strip_prefix(dep)
+                .is_some_and(|rest| rest.trim_start().starts_with(['=', '.']))
+        })
     };
     let mut out = Vec::new();
-    out.push(match line("gpui-kit") {
-        Some(l) if l.contains(&format!("\"={GPUI_KIT_PIN}\"")) => {
-            Check::ok("gpui-kit pin", format!("={GPUI_KIT_PIN}"))
-        }
-        Some(l) => Check::bad(
-            "gpui-kit pin",
-            Status::Fail,
-            format!("expected =\"{GPUI_KIT_PIN}\": {}", l.trim()),
-            format!("pin it exactly: gpui-kit = {{ version = \"={GPUI_KIT_PIN}\", … }}"),
-        ),
-        None => Check::bad(
-            "gpui-kit pin",
+    out.push(if dependency("guiraffe-gpui") {
+        Check::ok("guiraffe-gpui", "GUIraffe's GPUI facade")
+    } else {
+        Check::bad(
+            "guiraffe-gpui",
             Status::Warn,
-            "no gpui-kit dependency",
-            "add gpui-kit (guiraffe add gpui-kit)",
-        ),
+            "no guiraffe-gpui dependency",
+            "add guiraffe-gpui (GPUI, its platform backends and the Kit layers)",
+        )
     });
-    if manifest.contains("gpui-fast") {
-        out.push(match line("gpui-fast") {
-            Some(l) if l.contains(&format!("\"={GPUI_FAST_PIN}\"")) => Check::ok("gpui-fast pin", format!("={GPUI_FAST_PIN}")),
-            _ => Check::bad(
-                "gpui-fast pin",
-                Status::Fail,
-                format!("gpui-fast must be pinned to ={GPUI_FAST_PIN} (0.1.16 breaks gpui-kit {GPUI_KIT_PIN}; KNOWN_ISSUES.md, pinned gpui-fast)"),
-                format!("add: gpui-fast = \"={GPUI_FAST_PIN}\""),
-            ),
-        });
+    for upstream in UPSTREAM_GPUI.into_iter().filter(|dep| dependency(dep)) {
+        out.push(Check::bad(
+            upstream,
+            Status::Fail,
+            format!("{upstream} is upstream GPUI; GUIraffe builds on its own fork"),
+            format!("remove {upstream}; use guiraffe-gpui (`use guiraffe_gpui::...`)"),
+        ));
     }
     Some(out)
 }
 
-/// The resolved gpui-fast version in `Cargo.lock` (text), if any.
+/// An upstream GPUI package resolved in `Cargo.lock` (text), if any.
 pub fn check_lock(lock: &str) -> Option<Check> {
-    let mut lines = lock.lines();
-    while let Some(l) = lines.next() {
-        if l.trim() == "name = \"gpui-fast\"" {
-            let version = lines
-                .next()?
-                .trim()
-                .strip_prefix("version = \"")?
-                .trim_end_matches('"')
-                .to_owned();
-            return Some(if version == GPUI_FAST_PIN {
-                Check::ok("gpui-fast lock", version)
-            } else {
-                Check::bad(
-                    "gpui-fast lock",
-                    Status::Fail,
-                    format!("Cargo.lock resolves gpui-fast {version}"),
-                    format!("cargo update -p gpui-fast --precise {GPUI_FAST_PIN}"),
-                )
-            });
-        }
-    }
-    None
+    let name = lock.lines().find_map(|l| {
+        let name = l.trim().strip_prefix("name = \"")?.strip_suffix('"')?;
+        UPSTREAM_GPUI.contains(&name).then_some(name)
+    })?;
+    Some(Check::bad(
+        "upstream GPUI in lock",
+        Status::Fail,
+        format!("Cargo.lock resolves {name}, a second GPUI beside GUIraffe's fork"),
+        format!("remove whatever depends on {name} (cargo tree -i {name})"),
+    ))
 }
 
 fn output(cmd: &str, args: &[&str]) -> Option<String> {
@@ -304,16 +282,18 @@ mod tests {
     }
 
     #[test]
-    fn manifest_pins() {
-        let good = "[dependencies]\ngpui-kit = { version = \"=0.9.1\", features = [\"gpui-fast\"] }\ngpui-fast = \"=0.1.15\"\nguiraffe-core = { path = \"x\" }\n";
+    fn manifest_dependencies() {
+        let good = "[dependencies]\nguiraffe-gpui = { path = \"x\" }\nguiraffe-core = { path = \"y\" }\n";
         assert!(check_manifest(good).is_some_and(|c| c.iter().all(|c| c.status == Status::Ok)));
-        let loose = "gpui-kit = \"0.9\"\ngpui-fast = \"0.1\"\nguiraffe-core = \"0.1\"\n";
-        let c = check_manifest(loose).unwrap_or_default();
+        let mixed = "guiraffe-gpui = \"0.1\"\ngpui-kit = \"0.9\"\ngpui-fast.workspace = true\nguiraffe-core = \"0.1\"\n";
+        let c = check_manifest(mixed).unwrap_or_default();
         assert_eq!(
             c.iter().filter(|c| c.status == Status::Fail).count(),
             2,
             "{c:?}"
         );
+        let missing = check_manifest("guiraffe-core = \"0.1\"\n").unwrap_or_default();
+        assert_eq!(missing.first().map(|c| c.status), Some(Status::Warn));
         assert!(
             check_manifest("[package]\nname = \"other\"\n").is_none(),
             "not a GUIraffe app"
@@ -321,17 +301,16 @@ mod tests {
     }
 
     #[test]
-    fn lock_versions() {
-        let lock = "[[package]]\nname = \"gpui-fast\"\nversion = \"0.1.16\"\n";
-        let c = check_lock(lock);
+    fn lock_has_no_upstream_gpui() {
+        let c = check_lock("[[package]]\nname = \"gpui-fast\"\nversion = \"0.1.16\"\n");
         assert!(
             c.as_ref()
-                .is_some_and(|c| c.status == Status::Fail && c.fix.contains("--precise 0.1.15")),
+                .is_some_and(|c| c.status == Status::Fail && c.fix.contains("cargo tree -i gpui-fast")),
             "{c:?}"
         );
         assert!(
-            check_lock("[[package]]\nname = \"gpui-fast\"\nversion = \"0.1.15\"\n")
-                .is_some_and(|c| c.status == Status::Ok)
+            check_lock("[[package]]\nname = \"guiraffe-gpui-core\"\nversion = \"0.1.0\"\n")
+                .is_none()
         );
         assert!(check_lock("").is_none());
     }

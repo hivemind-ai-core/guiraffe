@@ -2,7 +2,7 @@
 
 The same app built twice for the Electron comparison:
 
-- `guiraffe-app/`: GUIraffe on gpui-kit `=0.9.1` with the `gpui-fast` backend. A standalone
+- `guiraffe-app/`: GUIraffe on its GPUI fork (`guiraffe-gpui`, path dependency). A standalone
   crate with its own `[workspace]`, as `guiraffe new` produces. Release profile: `lto = "thin"`.
 - `electron-app/`: Electron (latest stable) + React 19 + Vite + Mantine + TanStack Table/Virtual
   + Recharts + react-markdown/Shiki.

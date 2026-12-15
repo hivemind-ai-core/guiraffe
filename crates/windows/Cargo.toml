@@ -4,6 +4,11 @@ description = "Rock-solid multi-window management: registry, lifecycle, cross-wi
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
 
 [lints]
 workspace = true
@@ -18,6 +23,6 @@ anyhow.workspace = true
 
 [dev-dependencies]
 tempfile = "3"
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
-guiraffe-test = { workspace = true, features = ["snapshot"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-test = { path = "../test", features = ["snapshot"] }
 

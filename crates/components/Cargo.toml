@@ -4,6 +4,11 @@ description = "Mantine-inspired components not provided by GPUI Controls."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
 
 [lints]
 workspace = true
@@ -18,8 +23,8 @@ guiraffe-motion.workspace = true
 guiraffe-state.workspace = true
 
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
-guiraffe-test = { workspace = true, features = ["snapshot", "render", "layout", "inspect"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-test = { path = "../test", features = ["snapshot", "render", "layout", "inspect"] }
 serde_json.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
 proptest = "1"

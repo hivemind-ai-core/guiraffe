@@ -4,6 +4,12 @@ description = "Fast react-flow (xyflow) style node graph editor for GPUI."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
 
 [lints]
 workspace = true
@@ -19,9 +25,9 @@ serde_json.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true
-guiraffe-components.workspace = true
-guiraffe-test = { workspace = true, features = ["snapshot"] }
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
+guiraffe-test = { path = "../test", features = ["snapshot"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-components = { path = "../components" }
 
 [features]
 default = []

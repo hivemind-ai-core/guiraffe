@@ -4,6 +4,11 @@ description = "GUIraffe test infrastructure (experimental Linux e2e probe)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
 
 [lints]
 workspace = true
@@ -43,17 +48,13 @@ guiraffe-icons = { workspace = true, optional = true }
 name = "probe_app"
 required-features = ["e2e"]
 
-[[test]]
-name = "e2e"
-required-features = ["e2e"]
-
-[dev-dependencies]
-image = { version = "0.25", default-features = false, features = ["png"] }
-tempfile = "3"
-
 [[example]]
 name = "offscreen"
 required-features = ["offscreen"]
+
+[[test]]
+name = "e2e"
+required-features = ["e2e"]
 
 [[test]]
 name = "snapshot"
@@ -94,3 +95,7 @@ required-features = ["inspect"]
 [[test]]
 name = "bus"
 required-features = ["inspect"]
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+tempfile = "3"
+

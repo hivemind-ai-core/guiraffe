@@ -75,7 +75,6 @@ target/release/examples/limits                     # largest size that stays wit
 bench/electron/run.sh                              # needs an idle machine with a display
 ```
 
-Add `--features gpui-kit/gpui-fast` to the build for the other backend.
 See [bench](../bench/README.md) for suites, baselines and regression comparison.
 
 ## 0.3 comparison baseline

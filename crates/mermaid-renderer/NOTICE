@@ -1,0 +1,8 @@
+guiraffe-mermaid-renderer
+Copyright the GUIraffe authors.
+
+This crate is a modified copy of mermaid-rs-renderer 0.3.1 from crates.io,
+copyright the mermaid-rs-renderer contributors, licensed under MIT.
+GUIraffe modified it; the changes are listed in docs/gpui-fork.md in the GUIraffe repository
+(https://github.com/hivemind-ai-core/guiraffe). The upstream license text is in the LICENSE
+file(s) of this crate and still applies to the work as modified.

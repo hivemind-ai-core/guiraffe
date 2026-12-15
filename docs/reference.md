@@ -109,12 +109,11 @@ cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
 | `guiraffe new <dir> [--path <checkout>]` | Create an app with path dependencies on that checkout, or on the CLI's own source |
 | `guiraffe add <crate>...` | Add GUIraffe crates to an app with path dependencies |
 | `guiraffe dev` | Rebuild and relaunch on change |
-| `guiraffe doctor` | Check pins and setup |
+| `guiraffe doctor` | Check the toolchain, system libraries and GPUI dependency |
 | `guiraffe catalog --json\|--schema\|--markdown` | Print the DataUi catalogue |
 | `guiraffe preview <file>` | Preview a DataUi document with reload |
 | `guiraffe import <file>` | Convert a Mocket design |
 
 ## Features
 
-- `gpui-fast`: the retained rendering backend. Recommended for apps.
 - `devtools`: developer overlay. Absent from normal builds.

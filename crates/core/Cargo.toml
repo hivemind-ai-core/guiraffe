@@ -4,6 +4,11 @@ description = "Theme tokens (Mantine-style palette, spacing, radius, shadows), s
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
 
 [lints]
 workspace = true
@@ -18,4 +23,4 @@ imbl = "7.0"
 smallvec.workspace = true
 
 [dev-dependencies]
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }

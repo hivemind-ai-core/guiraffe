@@ -104,9 +104,7 @@ edition = "2024"
 [workspace]
 
 [dependencies]
-gpui-kit = { version = "=0.9.1", features = ["component", "assets", "gpui-fast"] }
-# gpui-kit 0.9.1 needs the pre-0.1.16 GPUI Fast API (KNOWN_ISSUES.md, pinned gpui-fast).
-gpui-fast = "=0.1.15"
+guiraffe-gpui = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
 guiraffe-core = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
 guiraffe-components = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
 guiraffe-ui = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
@@ -125,24 +123,11 @@ devtools = ["dep:guiraffe-devtools"]
 [profile.dev.package."*"]
 opt-level = 2
 
-# GUIraffe's patched GPUI. Cargo doesn't pass patches on from dependencies, so every app needs this.
-[patch.crates-io]
-gpui-fast = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-gpui-fast-linux = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-gpui-pre = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-gpui-base = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-gpui-component = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-mermaid-rs-renderer = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-taffy = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
 ```
 
-Keep both the patch table and the downloaded `Cargo.lock`. The app doesn't compile without the
-patches, and without the lockfile Cargo picks newer dependencies than GUIraffe was tested with.
-The patches carry fixes and performance work ([vendor/README.md](../vendor/README.md)).
-
-Cargo warns that a patch "was not used in the crate graph" when your app doesn't depend on
-that crate (for example `mermaid-rs-renderer` without `guiraffe-markdown`). The warning is
-harmless.
+Keep the downloaded `Cargo.lock`: without it Cargo picks newer dependencies than GUIraffe was
+tested with. GUIraffe brings its own GPUI fork (`guiraffe-gpui`, see
+[docs/gpui-fork.md](gpui-fork.md)); don't add `gpui-kit` or `gpui-fast` beside it.
 
 Copy any example below into `src/main.rs`, or download it, then run it:
 
@@ -1091,7 +1076,7 @@ changes. For multiple windows, see `guiraffe-windows` and the scaffold from `gui
 
 ## GPUI
 
-GUIraffe runs on its own GPUI, the vendored GPUI Fast (`gpui-kit/gpui-fast`): it records what each
+GUIraffe runs on its own GPUI, its fork of GPUI Fast (`guiraffe-gpui`): it records what each
 view read and skips views whose inputs didn't change, so `cx.notify()` re-renders that view alone.
 Every GUIraffe crate turns it on; there is no backend to choose.
 

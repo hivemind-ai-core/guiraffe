@@ -4,6 +4,11 @@ description = "Layout primitives: Stack, Group, Flex, Grid, SimpleGrid, Containe
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
 
 [lints]
 workspace = true
@@ -17,6 +22,6 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-guiraffe-test = { workspace = true, features = ["snapshot", "render"] }
+guiraffe-test = { path = "../test", features = ["snapshot", "render"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
-guiraffe-gpui = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }

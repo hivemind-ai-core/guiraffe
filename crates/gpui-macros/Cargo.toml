@@ -24,6 +24,8 @@ documentation = "https://docs.rs/guiraffe-gpui-macros"
 readme = "README.md"
 license = "Apache-2.0"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
+keywords = ["gpui", "gui", "ui"]
+categories = ["gui"]
 
 [features]
 inspector = []
@@ -56,12 +58,8 @@ default-features = true
 
 [dependencies.proc-macro-crate]
 version = "3"
-[dev-dependencies.gpui]
-version = "0.1.0"
-package = "guiraffe-gpui-core"
-path = "../gpui-core"
-features = ["inspector"]
-
+[dev-dependencies]
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["inspector"] }
 [lints.rust.unexpected_cfgs]
 level = "allow"
 priority = 0

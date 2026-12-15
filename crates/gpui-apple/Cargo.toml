@@ -24,6 +24,8 @@ documentation = "https://docs.rs/guiraffe-gpui-apple"
 readme = "README.md"
 license = "Apache-2.0"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
+keywords = ["gpui", "gui", "ui"]
+categories = ["gui"]
 
 [features]
 bench-support = ["gpui/bench-support"]
@@ -279,12 +281,8 @@ version = "2.0.12"
 version = "0.28.0"
 default-features = false
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dev-dependencies.gpui]
-version = "0.1.0"
-package = "guiraffe-gpui-core"
-path = "../gpui-core"
-features = ["test-support"]
-
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dev-dependencies]
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["test-support"] }
 [lints.rust.unexpected_cfgs]
 level = "allow"
 priority = 0

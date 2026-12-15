@@ -4,6 +4,12 @@ description = "Retained, virtualized agent chat with bounded streaming and nativ
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
 
 [lints]
 workspace = true
@@ -20,8 +26,8 @@ schemars = "1"
 
 [dev-dependencies]
 proptest = "1"
-guiraffe-gpui = { workspace = true, features = ["test-support", "syntect"] }
-guiraffe-test = { workspace = true, features = ["snapshot", "render"] }
+guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support", "syntect"] }
+guiraffe-test = { path = "../test", features = ["snapshot", "render"] }
 
 [[bench]]
 name = "handoff"
