@@ -14,7 +14,11 @@ pub struct __CounterControlled {
     count: ::core::option::Option<i32>,
     on_count_change: ::core::option::Option<
         ::std::rc::Rc<
-            dyn ::core::ops::Fn(&i32, &mut ::guiraffe_gpui::Window, &mut ::guiraffe_gpui::App),
+            dyn ::core::ops::Fn(
+                &i32,
+                &mut ::guiraffe_gpui::Window,
+                &mut ::guiraffe_gpui::App,
+            ),
         >,
     >,
 }
@@ -126,7 +130,9 @@ impl ::guiraffe_gpui::Render for CounterState {
         let ::core::option::Option::Some(props) = ::core::clone::Clone::clone(
             &self.props,
         ) else {
-            return ::guiraffe_gpui::IntoElement::into_any_element(::guiraffe_gpui::Empty);
+            return ::guiraffe_gpui::IntoElement::into_any_element(
+                ::guiraffe_gpui::Empty,
+            );
         };
         let CounterFields { count } = ::core::clone::Clone::clone(&self.fields);
         let __CounterProps { step } = props;
@@ -141,7 +147,10 @@ impl ::guiraffe_gpui::Render for CounterState {
 }
 impl ::guiraffe_ui::__macro::Observe for CounterState {
     type Snapshot = ::guiraffe_ui::__macro::ControlSnapshot;
-    fn snapshot(&self, _: &::guiraffe_gpui::App) -> ::guiraffe_ui::__macro::ControlSnapshot {
+    fn snapshot(
+        &self,
+        _: &::guiraffe_gpui::App,
+    ) -> ::guiraffe_ui::__macro::ControlSnapshot {
         ::guiraffe_ui::__macro::ControlSnapshot {
             value: ::core::option::Option::Some(
                 ::guiraffe_ui::__macro::StateValue::to_value(&self.fields.count),

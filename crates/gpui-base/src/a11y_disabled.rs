@@ -31,7 +31,7 @@ pub(crate) trait A11yDisabledExt: Sized {
     fn a11y_disabled(self, disabled: bool) -> Self::Output;
 }
 
-#[cfg(not(feature = "test-support"))]
+#[cfg(not(any(test, feature = "test-support")))]
 impl<E: Element + InteractiveElement> A11yDisabledExt for E {
     type Output = A11yDisabled<E>;
 
@@ -40,7 +40,7 @@ impl<E: Element + InteractiveElement> A11yDisabledExt for E {
     }
 }
 
-#[cfg(feature = "test-support")]
+#[cfg(any(test, feature = "test-support"))]
 impl<E: Element + InteractiveElement> A11yDisabledExt for gpui::Stateful<E> {
     type Output = A11yDisabled<Self>;
 
@@ -49,7 +49,7 @@ impl<E: Element + InteractiveElement> A11yDisabledExt for gpui::Stateful<E> {
     }
 }
 
-#[cfg(feature = "test-support")]
+#[cfg(any(test, feature = "test-support"))]
 impl<E: Element<PrepaintState = Option<gpui::Hitbox>> + InteractiveElement> A11yDisabledExt
     for crate::test_support::Observed<E>
 {
