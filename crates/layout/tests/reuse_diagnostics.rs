@@ -306,29 +306,9 @@ fn start_drag(cx: &mut VisualTestContext) {
     assert!(cx.update(|_, cx| cx.has_active_drag()));
 }
 
+/// A drag that has not changed since last frame does not rule out reuse: a
+/// notification of one leaf leaves its ancestors spliced.
 #[gpui_kit::test]
-fn an_active_drag_reports_it(cx: &mut TestAppContext) {
-    let scene = open(
-        cx,
-        Reads {
-            drag: true,
-            ..Reads::default()
-        },
-    );
-    start_drag(scene.cx);
-    arm(scene.cx, 1);
-    notify(scene.cx, &scene.leaf);
-    draw(scene.cx);
-    let records = take(scene.cx);
-    let record = record_for(&records, scene.root.entity_id());
-    assert_eq!(record.reason, ReuseRejection::ActiveDrag);
-}
-
-/// Broader than necessary: while any GPUI drag is active, no retained view
-/// is reused or spliced, so a notification of one leaf re-renders every
-/// ancestor, even one that read nothing that changed.
-#[gpui_kit::test]
-#[ignore = "an active drag rules out all retained reuse (#295 diagnostics finding)"]
 fn an_active_drag_still_splices_an_unchanged_ancestor(cx: &mut TestAppContext) {
     let scene = open(
         cx,
