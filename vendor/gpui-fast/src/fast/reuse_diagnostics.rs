@@ -76,7 +76,8 @@ pub enum ContextChange {
 pub enum ReuseRejection {
     /// The window is refreshing: everything is built.
     Refreshing,
-    /// A drag is active: nothing is reused or spliced while it is.
+    /// A drag started, ended or changed (value, preview or cursor) since
+    /// last frame, so drag-dependent styles and listeners may differ.
     ActiveDrag,
     /// The accessibility tree is out of date.
     AccessibilityStale,
@@ -293,7 +294,7 @@ impl Window {
     ) -> Option<ReuseRejection> {
         if self.refreshing {
             Some(ReuseRejection::Refreshing)
-        } else if cx.has_active_drag() {
+        } else if cx.drag_stamp() != self.drawn_drag {
             Some(ReuseRejection::ActiveDrag)
         } else if crate::fast::a11y::stale(&self.a11y) {
             Some(ReuseRejection::AccessibilityStale)

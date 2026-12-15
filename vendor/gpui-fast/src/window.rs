@@ -1370,6 +1370,8 @@ pub struct Window {
     long_press_timer: Option<Task<()>>,
     long_press_capture: Option<EntityId>,
     pub(crate) refreshing: bool,
+    /// The drag the last frame was drawn under (see [`App::drag_stamp`]).
+    pub(crate) drawn_drag: crate::app::DragStamp,
     pub(crate) activation_observers: SingleSubscriberSet<AnyObserver>,
     pub(crate) focus: Option<FocusId>,
     focus_enabled: bool,
@@ -2526,6 +2528,7 @@ impl Window {
             long_press_timer: None,
             long_press_capture: None,
             refreshing: false,
+            drawn_drag: None,
             activation_observers: SingleSubscriberSet::new(),
             focus: None,
             focus_enabled: true,
@@ -4055,6 +4058,7 @@ impl Window {
         self.record_entities_accessed(cx);
         self.reset_cursor_style(cx);
         self.refreshing = false;
+        self.drawn_drag = cx.drag_stamp();
         self.invalidator.set_phase(DrawPhase::None);
         crate::fast::layers::hover_freeze::release_unhovered(self, cx);
         // Focus listeners may move focus (e.g. a dock forwarding focus to its active
@@ -4140,6 +4144,7 @@ impl Window {
         cx.entities.restore_accessed(entities);
         cx.entities.clear_accessed();
         self.refreshing = false;
+        self.drawn_drag = cx.drag_stamp();
         self.invalidator.set_phase(DrawPhase::None);
         self.needs_present.set(true);
         crate::fast::patch::finish_frame(self, cx, patch_log_start, true);
@@ -4301,7 +4306,11 @@ impl Window {
         } else if let Some(active_drag) = cx.active_drag.take() {
             let mut element = active_drag.view.clone().into_any_element();
             let offset = self.mouse_position() - active_drag.cursor_offset;
+            // The preview follows the pointer and is drawn afresh every frame,
+            // whatever the views beneath it reuse.
+            let refreshing = mem::replace(&mut self.refreshing, true);
             element.prepaint_as_root(offset, AvailableSpace::min_size(), self, cx);
+            self.refreshing = refreshing;
             active_drag_element = Some(element);
             cx.active_drag = Some(active_drag);
         } else {
@@ -4328,7 +4337,9 @@ impl Window {
         if let Some(mut prompt_element) = prompt_element {
             prompt_element.paint(self, cx);
         } else if let Some(mut drag_element) = active_drag_element {
+            let refreshing = mem::replace(&mut self.refreshing, true);
             drag_element.paint(self, cx);
+            self.refreshing = refreshing;
         } else if let Some(mut tooltip_element) = tooltip_element {
             tooltip_element.paint(self, cx);
         }
@@ -4696,7 +4707,8 @@ impl Window {
             if let Some((_, (by, _))) = &moved {
                 bounds.origin += *by;
             }
-            self.next_frame.record_debug_bounds(selector.clone(), bounds);
+            self.next_frame
+                .record_debug_bounds(selector.clone(), bounds);
         }
         self.next_frame.cursor_styles.extend(
             self.rendered_frame.cursor_styles
@@ -6040,7 +6052,9 @@ impl Window {
                     "tab {:?} {} {}",
                     handle.id, handle.tab_index, handle.tab_stop
                 ),
-                crate::tab_stop::TabStopOperation::Group(index) => writeln!(out, "tab group {index}"),
+                crate::tab_stop::TabStopOperation::Group(index) => {
+                    writeln!(out, "tab group {index}")
+                }
                 crate::tab_stop::TabStopOperation::GroupEnd => writeln!(out, "tab group end"),
             };
         }
@@ -9698,7 +9712,10 @@ mod tests {
         window
             .update(cx, |_, window, _| window.request_frames())
             .unwrap();
-        assert!(test_window.frame_wake_count() > baseline, "request_frames wakes");
+        assert!(
+            test_window.frame_wake_count() > baseline,
+            "request_frames wakes"
+        );
         test_window.simulate_frame_request(frame);
         assert_eq!(runs.get(), 3);
 

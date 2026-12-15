@@ -3025,6 +3025,21 @@ impl App {
         self.active_drag.is_some()
     }
 
+    /// What identifies the active drag for retained reuse: the dragged
+    /// value, its preview view and its cursor. A frame drawn under the same
+    /// stamp drew drag-dependent styles (drag-over, suppressed hover, drag
+    /// cursor) the same way, so its retained records stay valid while
+    /// pointer moves during the drag refresh the window anyway.
+    pub(crate) fn drag_stamp(&self) -> DragStamp {
+        self.active_drag.as_ref().map(|drag| {
+            (
+                Arc::as_ptr(&drag.value) as *const () as usize,
+                drag.view.entity_id(),
+                drag.cursor_style,
+            )
+        })
+    }
+
     /// Gets the cursor style of the currently active drag operation.
     pub fn active_drag_cursor_style(&self) -> Option<CursorStyle> {
         self.active_drag.as_ref().and_then(|drag| drag.cursor_style)
@@ -3552,6 +3567,9 @@ impl<G: Global> DerefMut for GlobalLease<G> {
         self.global.downcast_mut().unwrap()
     }
 }
+
+/// See [`App::drag_stamp`].
+pub(crate) type DragStamp = Option<(usize, EntityId, Option<CursorStyle>)>;
 
 /// Contains state associated with an active drag operation, started by dragging an element
 /// within the window or by dragging into the app from the underlying platform.
