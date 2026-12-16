@@ -1,4 +1,5 @@
-use crate::{Theme, ThemeColor, ThemeConfig, ThemeMode, ThemeSet, highlighter::HighlightTheme};
+use super::schema::ApplyThemeConfig;
+use crate::{Theme, ThemeColors, ThemeConfig, ThemeMode, ThemeSet, highlighter::HighlightTheme};
 #[allow(unused)]
 use anyhow::Result;
 use gpui::{App, Global, SharedString};
@@ -9,9 +10,9 @@ use std::{
     sync::{Arc, LazyLock},
 };
 
-const DEFAULT_THEME: &str = include_str!("./default-theme.json");
+const DEFAULT_THEME: &str = guiraffe_core::color_theme::DEFAULT_THEME_JSON;
 pub(crate) static DEFAULT_THEME_COLORS: LazyLock<
-    HashMap<ThemeMode, (Arc<ThemeColor>, Arc<HighlightTheme>)>,
+    HashMap<ThemeMode, (Arc<ThemeColors>, Arc<HighlightTheme>)>,
 > = LazyLock::new(|| {
     let mut colors = HashMap::new();
 
@@ -20,14 +21,14 @@ pub(crate) static DEFAULT_THEME_COLORS: LazyLock<
         .themes;
 
     for theme in themes {
-        let mut theme_color = ThemeColor::default();
-        theme_color.apply_config(&theme, &ThemeColor::default());
+        let mut theme_color = ThemeColors::default();
+        theme_color.apply_config(&theme, &ThemeColors::default());
 
-        let highlight_theme = HighlightTheme {
-            name: theme.name.to_string(),
-            appearance: theme.mode,
-            style: theme.highlight.unwrap_or_default(),
-        };
+        let highlight_theme = HighlightTheme::new(
+            theme.name.to_string(),
+            theme.mode,
+            theme.highlight.unwrap_or_default(),
+        );
 
         colors.insert(
             theme.mode,
@@ -37,6 +38,14 @@ pub(crate) static DEFAULT_THEME_COLORS: LazyLock<
 
     colors
 });
+
+/// The colour table of the default theme for `mode`.
+pub(crate) fn default_theme_colors(mode: ThemeMode) -> Arc<ThemeColors> {
+    DEFAULT_THEME_COLORS
+        .get(&mode)
+        .map(|(colors, _)| colors.clone())
+        .unwrap_or_default()
+}
 
 pub(super) fn init(cx: &mut App) {
     cx.set_global(ThemeRegistry::default());

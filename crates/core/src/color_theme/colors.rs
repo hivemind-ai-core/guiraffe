@@ -1,8 +1,9 @@
-use std::{ops::Deref, sync::Arc};
+//! The design system's plain colour table: one solid colour per role, and the
+//! renderable token (which may carry a gradient) for each role that has one.
 
-use crate::{ThemeMode, theme::DEFAULT_THEME_COLORS};
+use std::ops::Deref;
 
-use gpui::{Background, Fill, Hsla};
+use guiraffe_gpui::{Background, Fill, Hsla};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -58,7 +59,7 @@ impl From<ThemeToken> for Fill {
 /// Theme colors used throughout the UI components.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[non_exhaustive]
-pub struct ThemeColor {
+pub struct ThemeColors {
     /// Used for accents such as hover background on MenuItem, ListItem, etc.
     pub accent: Hsla,
     /// Used for accent text color.
@@ -351,7 +352,7 @@ macro_rules! define_theme_tokens {
         ///
         /// This type intentionally includes component-specific fields such as
         /// `button_primary`, `tab_active`, and `table_hover`. New application-owned
-        /// components should use [`gpui_base::SemanticThemeTokens`] instead. The
+        /// components should use the semantic theme tokens instead. The
         /// legacy fields remain public so existing theme files and direct field
         /// access continue to work unchanged.
         #[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -370,10 +371,10 @@ macro_rules! define_theme_tokens {
             /// `colors`. A field the edit set on both sides to one color, as
             /// applying a theme config does, keeps its token, so a gradient
             /// from a theme file survives; so does an untouched field.
-            pub(crate) fn reconcile(
+            pub fn reconcile(
                 &mut self,
-                colors: &mut ThemeColor,
-                colors_before: &ThemeColor,
+                colors: &mut ThemeColors,
+                colors_before: &ThemeColors,
                 tokens_before: &ThemeTokens,
             ) {
                 $(
@@ -388,16 +389,16 @@ macro_rules! define_theme_tokens {
             }
         }
 
-        impl From<ThemeColor> for ThemeTokens {
-            fn from(colors: ThemeColor) -> Self {
+        impl From<ThemeColors> for ThemeTokens {
+            fn from(colors: ThemeColors) -> Self {
                 Self {
                     $($field: colors.$field.into(),)+
                 }
             }
         }
 
-        impl From<&ThemeColor> for ThemeTokens {
-            fn from(colors: &ThemeColor) -> Self {
+        impl From<&ThemeColors> for ThemeTokens {
+            fn from(colors: &ThemeColors) -> Self {
                 Self::from(*colors)
             }
         }
@@ -544,16 +545,4 @@ define_theme_tokens! {
     magenta_light,
     cyan,
     cyan_light,
-}
-
-impl ThemeColor {
-    /// Get the default light theme colors.
-    pub fn light() -> Arc<Self> {
-        DEFAULT_THEME_COLORS[&ThemeMode::Light].0.clone()
-    }
-
-    /// Get the default dark theme colors.
-    pub fn dark() -> Arc<Self> {
-        DEFAULT_THEME_COLORS[&ThemeMode::Dark].0.clone()
-    }
 }

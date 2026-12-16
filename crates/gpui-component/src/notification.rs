@@ -431,7 +431,9 @@ impl Render for Notification {
             Some(type_) => Some(type_.icon(cx)),
         };
         let has_icon = icon.is_some();
-        let placement = self.placement.unwrap_or(cx.theme().notification.placement);
+        let placement = self
+            .placement
+            .unwrap_or(NotificationSettings::global(cx).placement);
 
         BaseToast::new("notification")
             .transition_status(transition_status)
@@ -564,7 +566,7 @@ impl Render for Notification {
 }
 
 /// The settings for notifications.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct NotificationSettings {
     /// The placement of the notifications, default: [`Anchor::TopRight`]
@@ -581,6 +583,18 @@ pub struct NotificationSettings {
     ///
     /// A single notification can override this with [`Notification::delivery`].
     pub delivery: NotificationDelivery,
+}
+
+impl gpui::Global for NotificationSettings {}
+
+impl NotificationSettings {
+    /// The settings in effect: the design system's, or the defaults when none
+    /// has installed any.
+    pub fn global(cx: &gpui::App) -> &NotificationSettings {
+        static DEFAULT: std::sync::LazyLock<NotificationSettings> =
+            std::sync::LazyLock::new(NotificationSettings::default);
+        cx.try_global::<NotificationSettings>().unwrap_or(&DEFAULT)
+    }
 }
 
 impl Default for NotificationSettings {
@@ -812,7 +826,7 @@ impl NotificationList {
         ElementId,
         Vec<(NotificationId, Entity<Notification>)>,
     )> {
-        let settings = &cx.theme().notification;
+        let settings = &NotificationSettings::global(cx);
         let (max_items, placement) = (settings.max_items, settings.placement);
 
         let mut groups: Vec<(Anchor, Vec<(NotificationId, Entity<Notification>)>)> = Vec::new();
@@ -857,7 +871,7 @@ impl NotificationList {
         let notification = notification.into();
         let delivery = notification
             .delivery
-            .unwrap_or(cx.theme().notification.delivery);
+            .unwrap_or(NotificationSettings::global(cx).delivery);
         if delivery.includes_system() {
             Self::push_system(&notification, window, cx);
         }
@@ -1044,7 +1058,7 @@ impl Render for NotificationList {
         cx: &mut gpui::Context<Self>,
     ) -> impl IntoElement {
         let size = window.fully_visible_bounds().size;
-        let settings = &cx.theme().notification;
+        let settings = &NotificationSettings::global(cx);
         let (placement, margins, width) =
             (settings.placement, settings.margins.clone(), settings.width);
 

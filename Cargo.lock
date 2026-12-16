@@ -2859,8 +2859,10 @@ dependencies = [
  "guiraffe-gpui-assets",
  "guiraffe-motion",
  "imbl",
+ "schemars",
  "serde",
  "serde_json",
+ "serde_repr",
  "smallvec",
 ]
 

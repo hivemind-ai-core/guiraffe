@@ -9,7 +9,9 @@ use crate::highlighter::{HighlightTheme, HighlightThemeStyle};
 use super::color::{
     try_parse_background, try_parse_background_clamped, try_parse_color, try_parse_theme_color,
 };
-use super::{Colorize, SemanticThemeTokens, Theme, ThemeColor, ThemeMode, ThemeToken, ThemeTokens};
+use super::{
+    Colorize, SemanticThemeTokens, Theme, ThemeColors, ThemeMode, ThemeToken, ThemeTokens,
+};
 
 fn try_parse_theme_token(value: &str) -> anyhow::Result<ThemeToken> {
     Ok(ThemeToken::new(
@@ -691,13 +693,15 @@ pub struct ThemeConfigColors {
     yellow_light: Option<String>,
 }
 
-impl ThemeColor {
-    /// Create a new `ThemeColor` from a `ThemeConfig`.
-    pub(crate) fn apply_config(
-        &mut self,
-        config: &ThemeConfig,
-        default_theme: &ThemeColor,
-    ) -> ThemeTokens {
+/// Fills a colour table in from a theme file.
+pub(crate) trait ApplyThemeConfig {
+    /// Writes `config`'s colours into `self`, taking unset ones from `default_theme`.
+    fn apply_config(&mut self, config: &ThemeConfig, default_theme: &ThemeColors) -> ThemeTokens;
+}
+
+impl ApplyThemeConfig for ThemeColors {
+    /// Create a new `ThemeColors` from a `ThemeConfig`.
+    fn apply_config(&mut self, config: &ThemeConfig, default_theme: &ThemeColors) -> ThemeTokens {
         let colors = config.colors.clone();
         let default_tokens = ThemeTokens::from(default_theme);
         let mut tokens = default_tokens;
@@ -1082,18 +1086,18 @@ impl Theme {
             self.light_theme = config.clone();
         }
         if let Some(style) = &config.highlight {
-            let highlight_theme = Arc::new(HighlightTheme {
-                name: config.name.to_string(),
-                appearance: config.mode,
-                style: style.clone(),
-            });
+            let highlight_theme = Arc::new(HighlightTheme::new(
+                config.name.to_string(),
+                config.mode,
+                style.clone(),
+            ));
             self.highlight_theme = highlight_theme.clone();
         }
 
         let default_colors = if config.mode.is_dark() {
-            ThemeColor::dark()
+            super::default_theme_colors(ThemeMode::Dark)
         } else {
-            ThemeColor::light()
+            super::default_theme_colors(ThemeMode::Light)
         };
 
         if let Some(font_size) = config.font_size {

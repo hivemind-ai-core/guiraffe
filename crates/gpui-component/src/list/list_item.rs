@@ -258,7 +258,7 @@ impl RenderOnce for ListItem {
                 // GUIraffe patch: the embedder's menu highlight, shared with menus.
                 if let Some(h) = cx.try_global::<crate::menu::MenuHighlight>() {
                     this.bg(h.background).text_color(h.foreground)
-                } else if cx.theme().list.active_highlight {
+                } else if gpui_base::ListSettings::global(cx).active_highlight {
                     this.bg(cx.theme().list_active)
                 } else {
                     this.bg(cx.theme().accent)

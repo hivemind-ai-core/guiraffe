@@ -24,11 +24,23 @@ use crate::{
 pub(crate) fn init(_: &mut App) {}
 
 /// The settings for sheets.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[non_exhaustive]
 pub struct SheetSettings {
     /// The margin top for the sheet, default is [`TITLE_BAR_HEIGHT`].
     pub margin_top: Pixels,
+}
+
+impl gpui::Global for SheetSettings {}
+
+impl SheetSettings {
+    /// The settings in effect: the design system's, or the defaults when none
+    /// has installed any.
+    pub fn global(cx: &gpui::App) -> &SheetSettings {
+        static DEFAULT: std::sync::LazyLock<SheetSettings> =
+            std::sync::LazyLock::new(SheetSettings::default);
+        cx.try_global::<SheetSettings>().unwrap_or(&DEFAULT)
+    }
 }
 
 impl Default for SheetSettings {
@@ -150,7 +162,7 @@ impl RenderOnce for Sheet {
                 frame_insets.left + frame_insets.right,
                 frame_insets.top + frame_insets.bottom,
             );
-        let top = cx.theme().sheet.margin_top;
+        let top = SheetSettings::global(cx).margin_top;
         let base_size = window.text_style().font_size;
         let rem_size = window.rem_size();
         let mut paddings = Edges::all(px(16.));

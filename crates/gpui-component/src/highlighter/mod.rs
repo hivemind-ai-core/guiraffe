@@ -3,6 +3,10 @@ pub use gpui_base::input::{
     Diagnostic, DiagnosticEntry, DiagnosticRelatedInformation, DiagnosticSet, DiagnosticSeverity,
     DiagnosticSummary, DiagnosticTag, RelatedInformation,
 };
+pub use guiraffe_core::color_theme::{
+    FontStyle, FontWeightContent, HighlightTheme, HighlightThemeStyle, StatusColors, SyntaxColors,
+    ThemeStyle,
+};
 pub(crate) use language_name::language_name;
 
 mod diagnostic_styles;

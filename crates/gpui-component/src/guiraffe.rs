@@ -69,6 +69,10 @@ fn scope(theme: &GuiraffeTheme, patch: &ThemePatch, scope: GlobalScope, cx: &App
         .with(derived.base)
         .with(derived.chrome)
         .with(derived.text_view_defaults)
+        .with(derived.color)
+        .with(derived.list)
+        .with(derived.notification)
+        .with(derived.sheet)
 }
 
 /// Writes the Kit theme colours `theme` owns into `t`: what [`guiraffe_core::apply`] does to
@@ -281,6 +285,57 @@ mod tests {
                 "pressed differs from hover"
             );
             assert_eq!(GuiraffeTheme::global(cx).primary, ColorName::Blue);
+        });
+    }
+
+    /// The plain colour table and block settings every block reads match the Kit
+    /// theme they were projected from, after `apply`, after a scheme switch and
+    /// inside a theme scope.
+    #[gpui::test]
+    fn project_kit_fills_block_settings_equal_to_kit(cx: &mut TestAppContext) {
+        fn assert_projected(kit: &Theme, color: &guiraffe_core::ColorTheme, what: &str) {
+            assert_eq!(color.mode, kit.mode, "{what}: mode");
+            assert_eq!(color.colors, kit.colors, "{what}: colours");
+            assert_eq!(color.tokens, kit.tokens, "{what}: tokens");
+            assert_eq!(*color.highlight, *kit.highlight_theme, "{what}: highlight");
+        }
+        cx.update(|cx| {
+            crate::init(cx);
+            for scheme in [Scheme::Dark, Scheme::Light] {
+                apply(
+                    GuiraffeTheme {
+                        primary: ColorName::Grape,
+                        ..Default::default()
+                    },
+                    cx,
+                );
+                set_scheme(scheme, cx);
+                let kit = Theme::global(cx).clone();
+                assert_projected(&kit, guiraffe_core::ColorTheme::global(cx), "global");
+                assert_eq!(gpui_base::ListSettings::global(cx), &kit.list);
+                assert_eq!(
+                    crate::notification::NotificationSettings::global(cx),
+                    &kit.notification
+                );
+                assert_eq!(crate::sheet::SheetSettings::global(cx), &kit.sheet);
+                assert_eq!(
+                    guiraffe_core::ColorTheme::global(cx).primary,
+                    GuiraffeTheme::global(cx)
+                        .variant(None, Variant::Filled)
+                        .background
+                        .to_hsla()
+                );
+
+                let derived = kit.derive(|t| {
+                    t.mode = ThemeMode::Dark;
+                    t.list.active_highlight = !t.list.active_highlight;
+                    t.sheet.margin_top += gpui::px(3.);
+                });
+                assert_projected(&derived.theme, &derived.color, "derived");
+                assert_eq!(derived.list, derived.theme.list);
+                assert_eq!(derived.notification, derived.theme.notification);
+                assert_eq!(derived.sheet, derived.theme.sheet);
+            }
         });
     }
 

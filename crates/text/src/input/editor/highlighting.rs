@@ -14,6 +14,12 @@ pub trait HighlightStyleResolver: Send + Sync {
     fn style(&self, name: &str) -> Option<HighlightStyle>;
 }
 
+impl HighlightStyleResolver for guiraffe_core::color_theme::HighlightTheme {
+    fn style(&self, name: &str) -> Option<HighlightStyle> {
+        self.style.syntax.style(name)
+    }
+}
+
 #[derive(Default)]
 struct NoHighlightStyles;
 

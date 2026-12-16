@@ -12,6 +12,7 @@
 
 pub mod check_state;
 pub mod color;
+pub mod color_theme;
 pub mod context;
 pub mod control;
 pub mod cursor;
@@ -34,6 +35,9 @@ pub mod live;
 pub mod state;
 pub use check_state::CheckState;
 pub use color::Rgb;
+pub use color_theme::{
+    ActiveColorTheme, ColorTheme, HighlightTheme, ThemeColors, ThemeMode, ThemeToken, ThemeTokens,
+};
 pub use context::{
     Density, Emphasis, Provide, StyleContext, StylePatch, SurfaceKind, focus_scope, provide,
     tab_stop,

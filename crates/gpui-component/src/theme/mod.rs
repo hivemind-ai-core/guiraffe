@@ -3,8 +3,7 @@ use crate::{
     scroll::ScrollbarMode, sheet::SheetSettings,
 };
 use gpui::{
-    App, Global, Hsla, IsZero as _, Pixels, SharedString, Window, WindowAppearance,
-    prelude::FluentBuilder as _, px,
+    App, Global, Hsla, IsZero as _, Pixels, SharedString, Window, prelude::FluentBuilder as _, px,
 };
 pub use gpui_base::{
     ColorTokens, RadiusTokens, SemanticThemeTokens, ShadowTokens, SpacingTokens, TextStyleToken,
@@ -25,13 +24,12 @@ mod motion;
 mod registry;
 mod schema;
 mod system_font;
-mod theme_color;
 
 pub use color::*;
+pub use guiraffe_core::color_theme::{ThemeColors, ThemeMode, ThemeToken, ThemeTokens};
 pub use motion::*;
 pub use registry::*;
 pub use schema::*;
-pub use theme_color::*;
 
 pub fn init(cx: &mut App) {
     registry::init(cx);
@@ -109,7 +107,7 @@ fn scrollbar_motion(mode: ScrollbarMode) -> gpui_base::ScrollbarMotion {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[non_exhaustive]
 pub struct Theme {
-    pub colors: ThemeColor,
+    pub colors: ThemeColors,
     /// Component-specific resolved tokens retained for legacy compatibility.
     ///
     /// New application-owned presentation should use [`Self::semantic_tokens`]
@@ -182,12 +180,12 @@ pub struct Theme {
 
 impl Default for Theme {
     fn default() -> Self {
-        Self::from(&ThemeColor::default())
+        Self::from(&ThemeColors::default())
     }
 }
 
 impl Deref for Theme {
-    type Target = ThemeColor;
+    type Target = ThemeColors;
 
     fn deref(&self) -> &Self::Target {
         &self.colors
@@ -212,6 +210,14 @@ pub struct DerivedTheme {
     pub chrome: guiraffe_layout::ChromeTheme,
     /// The text view defaults it projects.
     pub text_view_defaults: gpui_base::TextViewDefaults,
+    /// The colour table and highlight theme it projects.
+    pub color: guiraffe_core::ColorTheme,
+    /// The list settings it projects.
+    pub list: ListSettings,
+    /// The notification settings it projects.
+    pub notification: NotificationSettings,
+    /// The sheet settings it projects.
+    pub sheet: SheetSettings,
 }
 
 impl Theme {
@@ -393,6 +399,17 @@ impl Theme {
         theme
     }
 
+    /// This theme's colour table, tokens and highlight theme as the plain
+    /// [`guiraffe_core::ColorTheme`] blocks read.
+    pub fn color_theme(&self) -> guiraffe_core::ColorTheme {
+        guiraffe_core::ColorTheme::new(
+            self.mode,
+            self.colors,
+            self.tokens,
+            self.highlight_theme.clone(),
+        )
+    }
+
     /// This theme projected onto the scroll and splitter blocks (`guiraffe_layout`).
     fn chrome_theme(&self) -> guiraffe_layout::ChromeTheme {
         let tokens = self.semantic_tokens();
@@ -470,6 +487,10 @@ impl Theme {
         let base_theme = theme.base_theme();
         cx.set_global(base_theme);
         cx.set_global(theme.chrome_theme());
+        cx.set_global(theme.color_theme());
+        cx.set_global(theme.list.clone());
+        cx.set_global(theme.notification.clone());
+        cx.set_global(theme.sheet.clone());
         crate::text::install_text_view_defaults(&theme, cx);
     }
 
@@ -491,11 +512,21 @@ impl Theme {
         let base = theme.base_theme();
         let chrome = theme.chrome_theme();
         let text_view_defaults = crate::text::text_view_defaults(&theme);
+        let color = theme.color_theme();
+        let (list, notification, sheet) = (
+            theme.list.clone(),
+            theme.notification.clone(),
+            theme.sheet.clone(),
+        );
         DerivedTheme {
             theme,
             base,
             chrome,
             text_view_defaults,
+            color,
+            list,
+            notification,
+            sheet,
         }
     }
 
@@ -784,8 +815,8 @@ mod semantic_token_tests {
     }
 }
 
-impl From<&ThemeColor> for Theme {
-    fn from(colors: &ThemeColor) -> Self {
+impl From<&ThemeColors> for Theme {
+    fn from(colors: &ThemeColors) -> Self {
         Theme {
             mode: ThemeMode::default(),
             transparent: Hsla::transparent_black(),
@@ -809,51 +840,6 @@ impl From<&ThemeColor> for Theme {
             sheet: SheetSettings::default(),
             motion: MotionTokens::default(),
             cursor_blink: gpui_base::input::CursorBlink::default(),
-        }
-    }
-}
-
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    Default,
-    PartialEq,
-    PartialOrd,
-    Eq,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-    JsonSchema,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum ThemeMode {
-    #[default]
-    Light,
-    Dark,
-}
-
-impl ThemeMode {
-    #[inline(always)]
-    pub fn is_dark(&self) -> bool {
-        matches!(self, Self::Dark)
-    }
-
-    /// Return lower_case theme name: `light`, `dark`.
-    pub fn name(&self) -> &'static str {
-        match self {
-            ThemeMode::Light => "light",
-            ThemeMode::Dark => "dark",
-        }
-    }
-}
-
-impl From<WindowAppearance> for ThemeMode {
-    fn from(appearance: WindowAppearance) -> Self {
-        match appearance {
-            WindowAppearance::Dark | WindowAppearance::VibrantDark => Self::Dark,
-            WindowAppearance::Light | WindowAppearance::VibrantLight => Self::Light,
         }
     }
 }
@@ -900,7 +886,7 @@ mod update_tests {
     fn replacing_the_palette_rewrites_every_token(cx: &mut TestAppContext) {
         cx.update(|cx| {
             init(cx);
-            let palette = *ThemeColor::dark();
+            let palette = *default_theme_colors(ThemeMode::Dark);
 
             Theme::update(cx, |theme| theme.colors = palette);
 

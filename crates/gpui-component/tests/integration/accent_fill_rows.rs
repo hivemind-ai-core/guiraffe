@@ -121,6 +121,6 @@ fn list_item_accent_selection_uses_accent_foreground(cx: &mut TestAppContext) {
     // The default active highlight is a faint tint, which keeps `foreground`.
     assert_eq!(content_color(cx, false, row), foreground);
 
-    cx.update(|cx| Theme::global_mut(cx).list.active_highlight = false);
+    cx.update(|cx| Theme::update(cx, |theme| theme.list.active_highlight = false));
     assert_eq!(content_color(cx, false, row), accent_foreground);
 }
