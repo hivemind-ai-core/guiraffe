@@ -7,9 +7,11 @@
 pub mod actions;
 #[doc(hidden)]
 pub mod async_util;
+pub mod description_list;
 #[doc(hidden)]
 pub mod global_state;
 #[doc(hidden)]
+pub mod highlighter;
 pub mod history;
 pub mod input;
 #[doc(hidden)]
@@ -20,6 +22,7 @@ pub mod overlay_stack;
 pub mod selectable_text;
 #[doc(hidden)]
 pub mod state_style;
+pub mod styled;
 pub mod text;
 #[doc(hidden)]
 pub mod text_boundary;

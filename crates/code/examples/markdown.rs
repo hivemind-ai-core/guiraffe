@@ -1,7 +1,7 @@
 //! CodeViewer embedded in Markdown using a shared extension registry.
-use gpui_component::text::{MarkdownExtensions, TextView, TextViewState};
 use guiraffe_gpui::{App, AppContext, Context, Entity, IntoElement, Render, Window};
 use guiraffe_gpui::{ParentElement, Styled, div};
+use guiraffe_text::styled::{MarkdownExtensions, TextView, TextViewState};
 struct Demo {
     text: Entity<TextViewState>,
     extensions: MarkdownExtensions,

@@ -11,11 +11,11 @@
 
 use std::sync::Arc;
 
-use gpui_component::text::{TextView, TextViewState};
 use guiraffe_gpui::{
     App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Pixels, Render,
     RenderOnce, SharedString, Styled as _, Window, div,
 };
+use guiraffe_text::styled::{TextView, TextViewState};
 
 use crate::{
     document::{Document, DocumentAnalysis, Heading},
@@ -67,7 +67,7 @@ pub struct MarkdownState {
     /// Markdown extensions, built once so a re-parse never happens because a
     /// host rebuilt the element.
     #[cfg(feature = "mermaid")]
-    extensions: gpui_component::text::MarkdownExtensions,
+    extensions: guiraffe_text::styled::MarkdownExtensions,
 }
 
 /// What a clicked link does. It runs on the UI thread with the app, and is
@@ -349,8 +349,8 @@ impl MarkdownState {
     /// Markdown extensions, exposed so a test can drive a bare `TextView` with
     /// the same registry the view uses.
     #[cfg(feature = "mermaid")]
-    pub fn extensions() -> gpui_component::text::MarkdownExtensions {
-        use gpui_component::text::{MarkdownExtensions, MarkdownNode};
+    pub fn extensions() -> guiraffe_text::styled::MarkdownExtensions {
+        use guiraffe_text::styled::{MarkdownExtensions, MarkdownNode};
 
         MarkdownExtensions::default()
             .block_parser(|node, _| {

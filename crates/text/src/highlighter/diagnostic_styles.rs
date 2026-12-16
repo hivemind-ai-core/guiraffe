@@ -1,10 +1,11 @@
+use crate::input::DiagnosticSeverity;
 use gpui::{App, Hsla};
-use gpui_base::input::DiagnosticSeverity;
 
-use crate::ActiveTheme as _;
+use guiraffe_core::ActiveColorTheme as _;
 
-pub(crate) fn diagnostic_background(severity: DiagnosticSeverity, cx: &App) -> Hsla {
-    let status = &cx.theme().highlight_theme.style.status;
+#[doc(hidden)]
+pub fn diagnostic_background(severity: DiagnosticSeverity, cx: &App) -> Hsla {
+    let status = &cx.color_theme().highlight.style.status;
     match severity {
         DiagnosticSeverity::Error => status.error_background(cx),
         DiagnosticSeverity::Warning => status.warning_background(cx),
@@ -13,8 +14,9 @@ pub(crate) fn diagnostic_background(severity: DiagnosticSeverity, cx: &App) -> H
     }
 }
 
-pub(crate) fn diagnostic_foreground(severity: DiagnosticSeverity, cx: &App) -> Hsla {
-    let status = &cx.theme().highlight_theme.style.status;
+#[doc(hidden)]
+pub fn diagnostic_foreground(severity: DiagnosticSeverity, cx: &App) -> Hsla {
+    let status = &cx.color_theme().highlight.style.status;
     match severity {
         DiagnosticSeverity::Error => status.error(cx),
         DiagnosticSeverity::Warning => status.warning(cx),
@@ -23,8 +25,9 @@ pub(crate) fn diagnostic_foreground(severity: DiagnosticSeverity, cx: &App) -> H
     }
 }
 
-pub(crate) fn diagnostic_border(severity: DiagnosticSeverity, cx: &App) -> Hsla {
-    let status = &cx.theme().highlight_theme.style.status;
+#[doc(hidden)]
+pub fn diagnostic_border(severity: DiagnosticSeverity, cx: &App) -> Hsla {
+    let status = &cx.color_theme().highlight.style.status;
     match severity {
         DiagnosticSeverity::Error => status.error_border(cx),
         DiagnosticSeverity::Warning => status.warning_border(cx),

@@ -106,6 +106,18 @@ allowed per module, plan R3): Kit motion to `guiraffe_motion::kit`, the control 
 projects), and Base's text view, text selection, input engine, Base theme and global state to
 the new `guiraffe-text`. `gpui_base` re-exports all of it under the old paths.
 
+The Kit theme is split the same way. `guiraffe_core::color_theme` holds the plain data: the
+colour table (`ThemeColors`, `ThemeTokens`), `ThemeMode`, the highlight theme with its defaults
+(the default theme file lives there too), and the `ColorTheme` global blocks read through
+`ActiveColorTheme`. List, notification and sheet settings are globals of their own. Kit fills
+all of them in `Theme::sync_base` and in every `Theme::derive` scope, like `ChromeTheme`.
+Kit's styled text view (`guiraffe_text::styled`), the syntax highlighter
+(`guiraffe_text::highlighter`, with the `syntect` and `tree-sitter-*` features) and the
+description list are in `guiraffe-text`. Kit forwards its features to it and builds its
+highlighter glue against the features `guiraffe-text` was actually built with (the
+`guiraffe_tree_sitter` and `guiraffe_syntect` cfgs, via `links` metadata), so a crate that
+enables a highlighter only on `guiraffe-text` still builds Kit.
+
 ## Lints and tests
 
 The forked crates are in the gate like any member: `cargo fmt` applies, and clippy runs with

@@ -15,11 +15,11 @@ use std::{
     cell::RefCell, collections::HashMap, ops::Range, rc::Rc, sync::LazyLock, time::Duration,
 };
 
-use gpui::{HighlightStyle, SharedString, Task};
-use gpui_base::input::{
+use crate::input::{
     EditorState, FoldRange, HighlightStyleResolver, InputEdit, InputHighlighter,
     InputHighlighterFactory,
 };
+use gpui::{HighlightStyle, SharedString, Task};
 use ropey::Rope;
 use syntect::{
     parsing::{ParseState, Scope, ScopeStack, SyntaxReference, SyntaxSet},
@@ -38,7 +38,8 @@ const PARSE_DEBOUNCE: Duration = Duration::from_millis(150);
 /// Highlight names, ordered and non-overlapping.
 type Highlights = Vec<(Range<usize>, &'static str)>;
 
-pub(crate) fn input_highlighter_factory() -> InputHighlighterFactory {
+#[doc(hidden)]
+pub fn input_highlighter_factory() -> InputHighlighterFactory {
     Rc::new(|language| {
         find_syntax(language)
             .map(|syntax| Box::new(SyntectInputHighlighter::new(language, syntax)) as _)
@@ -47,7 +48,8 @@ pub(crate) fn input_highlighter_factory() -> InputHighlighterFactory {
 
 /// Styles for one code block of a text view, or nothing for a language
 /// syntect does not know.
-pub(crate) fn highlight_code(
+#[doc(hidden)]
+pub fn highlight_code(
     language: &str,
     code: &str,
     resolver: &dyn HighlightStyleResolver,
@@ -554,9 +556,9 @@ mod tests {
                 start_byte: 5,
                 old_end_byte: 5,
                 new_end_byte: 8,
-                start_position: gpui_base::input::Point::new(0, 0),
-                old_end_position: gpui_base::input::Point::new(0, 0),
-                new_end_position: gpui_base::input::Point::new(0, 0),
+                start_position: crate::input::Point::new(0, 0),
+                old_end_position: crate::input::Point::new(0, 0),
+                new_end_position: crate::input::Point::new(0, 0),
             },
         );
         assert_eq!(highlights, vec![(0..2, "keyword"), (11..13, "number")]);

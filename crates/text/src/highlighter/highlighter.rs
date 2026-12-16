@@ -2,9 +2,9 @@
 use crate::highlighter::HighlightTheme;
 use crate::highlighter::LanguageRegistry;
 
+use crate::input::RopeExt as _;
 use anyhow::{Context, Result, anyhow};
 use gpui::{HighlightStyle, SharedString};
-use gpui_base::input::RopeExt as _;
 use ropey::{ChunkCursor, Rope};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -218,7 +218,8 @@ impl<'a> Iterator for ByteChunks<'a> {
 /// can ask for an offset inside a multi-byte character. Slicing `&str` there
 /// panics, and a panic inside tree-sitter's `extern "C"` read callback aborts
 /// the process, so the chunk is sliced as bytes.
-pub(crate) fn parse_input_bytes(text: &Rope, offset: usize) -> &[u8] {
+#[doc(hidden)]
+pub fn parse_input_bytes(text: &Rope, offset: usize) -> &[u8] {
     if offset >= text.len() {
         return &[];
     }
@@ -1234,7 +1235,7 @@ impl SyntaxHighlighter {
     pub fn styles(
         &self,
         range: &Range<usize>,
-        theme: &dyn gpui_base::input::HighlightStyleResolver,
+        theme: &dyn crate::input::HighlightStyleResolver,
     ) -> Vec<(Range<usize>, HighlightStyle)> {
         let mut styles = vec![];
         let start_offset = range.start;
@@ -1412,7 +1413,6 @@ mod tests {
     use gpui::Hsla;
 
     use super::*;
-    use crate::Colorize as _;
 
     #[cfg(feature = "tree-sitter-rust")]
     #[test]
@@ -1554,7 +1554,7 @@ mod tests {
                     } else if c == gpui::blue() {
                         "blue".to_string()
                     } else {
-                        c.to_hex()
+                        format!("{c:?}")
                     }
                 }
                 None => "clean".to_string(),

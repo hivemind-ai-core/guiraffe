@@ -10,7 +10,8 @@ use super::{
     MarkdownExtensions, MarkdownNode, MarkdownParseContext, MarkdownPlugin, SelectionFormat,
     TableData, TaskToggleEvent, TextViewMotion, TextViewState, TextViewStyle,
 };
-use gpui_base::{Easing, text::CodeBlock};
+use crate::motion::Easing;
+use crate::text::CodeBlock;
 
 /// How long a word of streamed text takes to reach full color, and how much later each further
 /// word of the same chunk starts. Measured frame by frame from claude.ai: a chunk lands as
@@ -32,14 +33,14 @@ const STREAM_FADE_STAGGER: Duration = Duration::from_millis(10);
 
 /// The component-level rich text element.
 ///
-/// The rendering, parsing and selection all live in [`gpui_base::TextView`];
+/// The rendering, parsing and selection all live in [`crate::TextView`];
 /// this wrapper exists so that the component API -- `TextViewStyle`, the
 /// component `HighlightTheme`, and the element's associated types -- keeps
 /// working unchanged.
 #[derive(Clone)]
 pub struct TextView {
     id: ElementId,
-    inner: gpui_base::TextView,
+    inner: crate::TextView,
     text_style: Option<TextViewStyle>,
     motion: Option<TextViewMotion>,
     /// `None` leaves the state's own policy alone; `Some(false)` turns a
@@ -58,7 +59,7 @@ impl TextView {
     pub fn new(state: &Entity<TextViewState>) -> Self {
         Self {
             id: ElementId::Name(state.entity_id().to_string().into()),
-            inner: gpui_base::TextView::new(state),
+            inner: crate::TextView::new(state),
             text_style: None,
             motion: None,
             stream_fade: None,
@@ -69,7 +70,7 @@ impl TextView {
         let id = id.into();
         Self {
             id: id.clone(),
-            inner: gpui_base::TextView::markdown(id, text),
+            inner: crate::TextView::markdown(id, text),
             text_style: None,
             motion: None,
             stream_fade: None,
@@ -80,7 +81,7 @@ impl TextView {
         let id = id.into();
         Self {
             id: id.clone(),
-            inner: gpui_base::TextView::html(id, text),
+            inner: crate::TextView::html(id, text),
             text_style: None,
             motion: None,
             stream_fade: None,
@@ -306,10 +307,7 @@ impl Element for TextView {
                     &style.highlight_theme,
                 ));
             }
-            inner = inner.style(resolve_component_style(
-                crate::ActiveTheme::theme(cx),
-                style,
-            ));
+            inner = inner.style(resolve_component_style(cx, style));
         }
         let motion = self.motion.clone().or_else(|| {
             self.stream_fade.map(|fade| {
@@ -363,12 +361,22 @@ impl Element for TextView {
 /// partially, so each one is refined onto the themed value rather than
 /// replacing it -- a caller who set only `white_space` keeps the themed
 /// padding and colors.
-pub(super) fn resolve_component_style(
-    theme: &crate::Theme,
-    legacy: TextViewStyle,
-) -> gpui_base::TextViewStyle {
-    let themed = super::base_text_view_style(theme);
+pub(super) fn resolve_component_style(cx: &App, legacy: TextViewStyle) -> crate::TextViewStyle {
+    let themed = crate::TextViewDefaults::global(cx)
+        .style()
+        .cloned()
+        .unwrap_or_default();
+    refine_text_view_style(themed, legacy)
+}
 
+/// Folds a component [`TextViewStyle`] onto `themed`, the style the design
+/// system derived. [`TextView`] does this with the installed
+/// [`crate::TextViewDefaults`].
+#[doc(hidden)]
+pub fn refine_text_view_style(
+    themed: crate::TextViewStyle,
+    legacy: TextViewStyle,
+) -> crate::TextViewStyle {
     let refined = |mut base: gpui::StyleRefinement, overlay: &StyleRefinement| {
         base.refine(overlay);
         base
@@ -494,10 +502,11 @@ impl Text {
             Self::TextView(view) => Self::TextView(Box::new(view.style(style))),
         }
     }
-    pub(crate) fn get_text(&self, cx: &App) -> SharedString {
+    #[doc(hidden)]
+    pub fn get_text(&self, cx: &App) -> SharedString {
         match self {
             Self::String(value) => value.clone(),
-            Self::TextView(view) => gpui_base::Text::from(view.inner.clone()).get_text(cx),
+            Self::TextView(view) => crate::Text::from(view.inner.clone()).get_text(cx),
         }
     }
 }

@@ -10,10 +10,13 @@ use guiraffe_core::color_theme::HighlightTheme;
 use std::ops::Range;
 use std::time::Duration;
 
+/// The syntax tree placeholder of a build without tree-sitter.
+pub struct Tree;
+
 // Syntax highlighter stub. With `syntect` it names highlights for the
 // presentations that resolve styles themselves, such as a diff.
 pub struct SyntaxHighlighter {
-    #[cfg_attr(not(feature = "syntect"), allow(dead_code))]
+    #[allow(dead_code)]
     language: SharedString,
 }
 
@@ -61,7 +64,7 @@ impl SyntaxHighlighter {
         &EMPTY_ROPE
     }
 
-    pub fn tree(&self) -> Option<&crate::input::Tree> {
+    pub fn tree(&self) -> Option<&Tree> {
         None
     }
 }
@@ -132,7 +135,8 @@ impl LanguageRegistry {
             .insert(lang.to_string().into(), config.clone());
     }
 
-    pub(crate) fn editing_language_name(&self, name: &str) -> SharedString {
+    #[doc(hidden)]
+    pub fn editing_language_name(&self, name: &str) -> SharedString {
         self.languages
             .lock()
             .unwrap()

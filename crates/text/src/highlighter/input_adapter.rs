@@ -9,17 +9,18 @@ use std::{
     time::Duration,
 };
 
-use gpui::{HighlightStyle, SharedString, Task};
-use gpui_base::input::{
+use crate::input::{
     EditorState, FoldRange, HighlightStyleResolver, InputEdit as BaseInputEdit, InputHighlighter,
     InputHighlighterFactory,
 };
+use gpui::{HighlightStyle, SharedString, Task};
 use ropey::Rope;
 use tree_sitter::{InputEdit, ParseOptions, Point};
 
 use super::{LanguageRegistry, SyntaxHighlighter, highlighter::parse_input_bytes};
 
-pub(crate) fn input_highlighter_factory() -> InputHighlighterFactory {
+#[doc(hidden)]
+pub fn input_highlighter_factory() -> InputHighlighterFactory {
     Rc::new(|language| {
         LanguageRegistry::singleton().has_parser(language).then(|| {
             Box::new(TreeSitterInputHighlighter::new(language)) as Box<dyn InputHighlighter>

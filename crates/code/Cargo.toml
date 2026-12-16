@@ -13,7 +13,8 @@ readme = "README.md"
 [lints]
 workspace = true
 [dependencies]
-gpui-component = { workspace = true, features = ["tree-sitter-rust", "tree-sitter-javascript"] }
+gpui-component.workspace = true
+guiraffe-text = { workspace = true, features = ["tree-sitter-rust", "tree-sitter-javascript"] }
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-markdown.workspace = true

@@ -170,8 +170,8 @@ fn code_surface_in_light_and_dark() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn shared_code_viewer_inside_markdown() -> Result<(), Box<dyn std::error::Error>> {
-    use gpui_component::text::{MarkdownExtensions, TextView, TextViewState};
     use guiraffe_gpui::Entity;
+    use guiraffe_text::styled::{MarkdownExtensions, TextView, TextViewState};
     struct Embedded {
         state: Entity<TextViewState>,
         extensions: MarkdownExtensions,

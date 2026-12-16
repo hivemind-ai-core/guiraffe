@@ -17,6 +17,7 @@ workspace = true
 [dependencies]
 gpui-base.workspace = true
 gpui-component.workspace = true
+guiraffe-text.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-mermaid = { workspace = true, optional = true }
@@ -31,7 +32,7 @@ guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 [features]
 default = []
 mermaid = ["dep:guiraffe-mermaid"]
-# Syntax highlighting for fenced code, from the Kit's syntect backend (about
+# Syntax highlighting for fenced code, from guiraffe-text's syntect backend (about
 # two hundred languages, a few megabytes). Off by default so a consumer that
 # does not show code pays nothing.
-syntect = ["gpui-component/syntect"]
+syntect = ["guiraffe-text/syntect"]

@@ -596,8 +596,9 @@ mod tests {
                 });
                 row.update(cx, |row, cx| {
                     if index == 0 {
-                        let text = cx
-                            .new(|cx| gpui_component::text::TextViewState::markdown("message", cx));
+                        let text = cx.new(|cx| {
+                            guiraffe_text::styled::TextViewState::markdown("message", cx)
+                        });
                         text.update(cx, |text, cx| text.select_all(cx));
                         row.markdown = Some(text);
                     } else {

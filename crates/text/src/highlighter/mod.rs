@@ -1,5 +1,5 @@
 mod language_name;
-pub use gpui_base::input::{
+pub use crate::input::{
     Diagnostic, DiagnosticEntry, DiagnosticRelatedInformation, DiagnosticSet, DiagnosticSeverity,
     DiagnosticSummary, DiagnosticTag, RelatedInformation,
 };
@@ -7,24 +7,32 @@ pub use guiraffe_core::color_theme::{
     FontStyle, FontWeightContent, HighlightTheme, HighlightThemeStyle, StatusColors, SyntaxColors,
     ThemeStyle,
 };
-pub(crate) use language_name::language_name;
+#[doc(hidden)]
+pub use language_name::language_name;
+#[cfg(feature = "tree-sitter")]
+#[doc(hidden)]
+pub use {tree_sitter, tree_sitter_json};
 
 mod diagnostic_styles;
-pub(crate) use diagnostic_styles::*;
+#[doc(hidden)]
+pub use diagnostic_styles::*;
 
 #[cfg(feature = "tree-sitter")]
 mod input_adapter;
 #[cfg(feature = "tree-sitter")]
-pub(crate) use input_adapter::input_highlighter_factory;
+#[doc(hidden)]
+pub use input_adapter::input_highlighter_factory;
 
 // The lighter highlighter, used when tree-sitter is not enabled.
 #[cfg(all(feature = "syntect", not(feature = "tree-sitter")))]
 mod syntect_backend;
 #[cfg(all(feature = "syntect", not(feature = "tree-sitter")))]
-pub(crate) use syntect_backend::{highlight_code, input_highlighter_factory};
+#[doc(hidden)]
+pub use syntect_backend::{highlight_code, input_highlighter_factory};
 
 #[cfg(not(any(feature = "tree-sitter", feature = "syntect")))]
-pub(crate) fn input_highlighter_factory() -> gpui_base::input::InputHighlighterFactory {
+#[doc(hidden)]
+pub fn input_highlighter_factory() -> crate::input::InputHighlighterFactory {
     std::rc::Rc::new(|_| None)
 }
 
@@ -37,7 +45,8 @@ mod languages;
 mod registry;
 
 #[cfg(feature = "tree-sitter")]
-pub(crate) use highlighter::parse_input_bytes;
+#[doc(hidden)]
+pub use highlighter::parse_input_bytes;
 #[cfg(feature = "tree-sitter")]
 pub use highlighter::*;
 #[cfg(feature = "tree-sitter")]
