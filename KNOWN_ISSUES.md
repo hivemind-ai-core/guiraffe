@@ -10,6 +10,12 @@
   (`docs/guides/custom-cursors.md`).
 - The crates aren't published yet. Apps use git or path dependencies.
 
+## Sizes
+
+- `Size::Xl` maps to the same Kit control size as `Size::Lg` (`guiraffe_core::props`), so Kit
+  controls draw `Xl` as `Lg`. Giving it its own step needs a new size across Kit's size matches
+  and changes the showcase goldens that use `Xl` (#299).
+
 ## Leftovers from upstream GPUI
 
 `guiraffe_flamegraph::init` and the chart's and flame graph's root-overlay paths
