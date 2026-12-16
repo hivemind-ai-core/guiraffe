@@ -1,6 +1,6 @@
 use std::{rc::Rc, time::Duration};
 
-use gpui::{
+use guiraffe_gpui::{
     Animation, AnimationExt, ElementId, Hsla, IntoElement, Pixels, Point, Styled, point,
     prelude::FluentBuilder, px,
 };
@@ -143,7 +143,7 @@ impl Lerp for Hsla {
 /// A composable transition that applies concrete fade, slide, and size effects
 /// to an element.
 ///
-/// This is distinct from [`crate::motion::Transition`], which is a timing
+/// This is distinct from [`crate::kit::motion::Transition`], which is a timing
 /// policy for a caller-chosen value and never picks a visual property. Prefer
 /// `motion` for new code.
 ///
@@ -222,7 +222,7 @@ impl EffectTransition {
         self,
         element: E,
         id: impl Into<ElementId>,
-    ) -> gpui::AnimationElement<E> {
+    ) -> guiraffe_gpui::AnimationElement<E> {
         let animation = Animation::new(self.duration).with_easing({
             let easing = self.easing.clone();
             move |t| easing(t)

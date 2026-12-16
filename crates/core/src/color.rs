@@ -141,3 +141,28 @@ mod tests {
         assert!(h.h.abs() < 1e-3 && (h.s - 1.0).abs() < 1e-3);
     }
 }
+
+/// Colors interpolate in sRGB (like CSS by default), which avoids hue sweeps through unrelated colors.
+impl guiraffe_motion::Lerp for Rgb {
+    fn lerp(&self, to: &Self, t: f32) -> Self {
+        self.mix(*to, t)
+    }
+}
+
+#[cfg(test)]
+mod lerp_tests {
+    use super::Rgb;
+    use guiraffe_motion::Lerp;
+
+    #[test]
+    fn colors_clamp_and_hit_endpoints() {
+        let (a, b) = (Rgb::hex(0x000000), Rgb::hex(0xffffff));
+        assert_eq!(a.lerp(&b, 0.0), a);
+        assert_eq!(a.lerp(&b, 1.0), b);
+        assert_eq!(a.lerp(&b, 3.0), b, "colors don't overshoot");
+        assert_eq!(
+            Rgb::hex(0).span_ratio(&Rgb::hex(1), &Rgb::hex(0), &Rgb::hex(2)),
+            0.0
+        );
+    }
+}

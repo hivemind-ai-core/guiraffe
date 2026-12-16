@@ -1,10 +1,10 @@
 pub use crate::component_traits::{Collapsible, Disableable, Selectable};
-pub use crate::sizing::{Sizable, Size, StyleSized};
 use gpui::{
     App, BoxShadow, Corners, Edges, Hsla, InteractiveElement as _, ParentElement, Pixels,
     StyleRefinement, Styled, Window, div, hsla, prelude::FluentBuilder as _, px,
 };
 pub use gpui_base::{FocusableExt, RoleOverride, StyledExt, box_shadow, h_flex, v_flex};
+pub use guiraffe_core::props::{Sizable, Size, StyleSized};
 
 use crate::ActiveTheme as _;
 

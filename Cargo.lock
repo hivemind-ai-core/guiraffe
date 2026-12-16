@@ -2857,6 +2857,7 @@ dependencies = [
  "guiraffe-geometry",
  "guiraffe-gpui",
  "guiraffe-gpui-assets",
+ "guiraffe-motion",
  "imbl",
  "serde",
  "serde_json",
@@ -3081,10 +3082,12 @@ dependencies = [
  "data-url",
  "futures",
  "gpui-pre-sum-tree",
+ "guiraffe-core",
  "guiraffe-gpui",
  "guiraffe-gpui-core",
  "guiraffe-gpui-macros",
  "guiraffe-gpui-platform",
+ "guiraffe-motion",
  "html5ever",
  "imbl",
  "indoc",
@@ -3564,9 +3567,14 @@ dependencies = [
 name = "guiraffe-motion"
 version = "0.1.0"
 dependencies = [
- "guiraffe-core",
+ "ashpd",
+ "futures",
  "guiraffe-gpui",
  "guiraffe-test",
+ "objc2-app-kit 0.3.2",
+ "smallvec",
+ "web-time",
+ "windows 0.58.0",
 ]
 
 [[package]]

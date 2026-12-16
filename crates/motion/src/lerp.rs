@@ -1,6 +1,5 @@
 //! Interpolation between values.
 
-use guiraffe_core::Rgb;
 use guiraffe_gpui::{Hsla, Pixels, Point, Size, px};
 
 /// Linear interpolation. `t` may lie outside `[0, 1]` (springs and back-easings overshoot);
@@ -69,13 +68,6 @@ impl<T: Lerp + Default + std::fmt::Debug + PartialEq> Lerp for Size<T> {
             width: self.width.lerp(&to.width, t),
             height: self.height.lerp(&to.height, t),
         }
-    }
-}
-
-/// Colors interpolate in sRGB (like CSS by default), which avoids hue sweeps through unrelated colors.
-impl Lerp for Rgb {
-    fn lerp(&self, to: &Self, t: f32) -> Self {
-        self.mix(*to, t)
     }
 }
 
@@ -157,19 +149,14 @@ mod tests {
             },
         );
         assert_eq!(r, 0.0, "perpendicular retarget carries no velocity");
-        assert_eq!(
-            Rgb::hex(0).span_ratio(&Rgb::hex(1), &Rgb::hex(0), &Rgb::hex(2)),
-            0.0
-        );
     }
 
     #[test]
     fn colors_clamp_and_hit_endpoints() {
-        let (a, b) = (Rgb::hex(0x000000), Rgb::hex(0xffffff));
-        assert_eq!(a.lerp(&b, 0.0), a);
-        assert_eq!(a.lerp(&b, 1.0), b);
-        assert_eq!(a.lerp(&b, 3.0), b, "colors don't overshoot");
-        let (h1, h2) = (Rgb::hex(0xff0000).to_hsla(), Rgb::hex(0x0000ff).to_hsla());
+        let (h1, h2) = (
+            Hsla::from(guiraffe_gpui::rgb(0xff0000)),
+            Hsla::from(guiraffe_gpui::rgb(0x0000ff)),
+        );
         let mid = h1.lerp(&h2, 0.5).to_rgb();
         assert!(
             (mid.r - 0.5).abs() < 0.01 && mid.g.abs() < 0.01 && (mid.b - 0.5).abs() < 0.01,

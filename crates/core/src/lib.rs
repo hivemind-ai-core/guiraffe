@@ -80,6 +80,7 @@ pub fn init(cx: &mut guiraffe_gpui::App) {
 mod gpui_tests;
 pub mod keys;
 
+pub mod props;
 pub mod protocol;
 pub mod widget_catalog;
 pub mod widget_spec;

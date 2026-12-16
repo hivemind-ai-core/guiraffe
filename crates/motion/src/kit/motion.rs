@@ -4,12 +4,12 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 #[cfg(target_family = "wasm")]
 use web_time::Instant;
 
-use gpui::{
+use guiraffe_gpui::{
     App, Bounds, ElementId, Pixels, SharedString, Size, SpringConfig, SpringState, SpringTarget,
     Window,
 };
 
-use crate::animation::{Lerp, ease_out_cubic};
+use crate::kit::animation::{Lerp, ease_out_cubic};
 
 mod easing;
 mod keyframes;
@@ -64,8 +64,8 @@ impl Interpolate for Bounds<Pixels> {
 /// A presentation-neutral bundle for coordinated paint transforms.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MotionTransform {
-    pub translation: gpui::Point<Pixels>,
-    pub scale: gpui::Point<f32>,
+    pub translation: guiraffe_gpui::Point<Pixels>,
+    pub scale: guiraffe_gpui::Point<f32>,
     pub rotation_radians: f32,
     pub opacity: f32,
 }
@@ -73,8 +73,8 @@ pub struct MotionTransform {
 impl MotionTransform {
     pub fn identity() -> Self {
         Self {
-            translation: gpui::point(gpui::px(0.0), gpui::px(0.0)),
-            scale: gpui::point(1.0, 1.0),
+            translation: guiraffe_gpui::point(guiraffe_gpui::px(0.0), guiraffe_gpui::px(0.0)),
+            scale: guiraffe_gpui::point(1.0, 1.0),
             rotation_radians: 0.0,
             opacity: 1.0,
         }
@@ -91,7 +91,7 @@ impl Interpolate for MotionTransform {
     fn interpolate(&self, target: &Self, progress: f32) -> Self {
         Self {
             translation: self.translation.lerp(&target.translation, progress),
-            scale: gpui::point(
+            scale: guiraffe_gpui::point(
                 self.scale.x.lerp(&target.scale.x, progress),
                 self.scale.y.lerp(&target.scale.y, progress),
             ),
@@ -115,7 +115,7 @@ pub enum ReducedMotion {
 
 /// CSS-like timing policy for a target-value transition.
 ///
-/// This type is intentionally separate from [`crate::animation::Transition`],
+/// This type is intentionally separate from [`crate::kit::animation::Transition`],
 /// whose legacy interface applies concrete fade, slide, and size effects to an
 /// element. A value transition never chooses a visual property for the caller.
 #[derive(Clone)]
@@ -929,7 +929,7 @@ mod motion_track_tests {
         Discrete, Easing, Interpolate as _, Keyframe, KeyframeError, Keyframes, MotionTransform,
         Stagger, StaggerOrigin,
     };
-    use gpui::{Bounds, Point, Size, point, px, size};
+    use guiraffe_gpui::{Bounds, Point, Size, point, px, size};
     use std::time::Duration;
 
     #[test]
@@ -1000,8 +1000,8 @@ mod motion_track_tests {
             Bounds::new(point(px(20.0), px(30.0)), size(px(20.0), px(40.0)))
         );
 
-        let _: Point<gpui::Pixels> = from.origin;
-        let _: Size<gpui::Pixels> = from.size;
+        let _: Point<guiraffe_gpui::Pixels> = from.origin;
+        let _: Size<guiraffe_gpui::Pixels> = from.size;
 
         let transform = MotionTransform::identity().interpolate(
             &MotionTransform {
@@ -1027,7 +1027,7 @@ mod tests {
         time::Duration,
     };
 
-    use gpui::{
+    use guiraffe_gpui::{
         Empty, IntoElement, Render, TestAppContext, VisualTestContext, WindowHandle, px, size,
     };
 
@@ -1043,7 +1043,7 @@ mod tests {
         fn render(
             &mut self,
             window: &mut Window,
-            cx: &mut gpui::Context<Self>,
+            cx: &mut guiraffe_gpui::Context<Self>,
         ) -> impl IntoElement {
             self.samples.borrow_mut().push(transition_with_status(
                 ("status-test", "value"),
@@ -1093,7 +1093,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn status_transition_reports_delay_running_and_finished(cx: &mut TestAppContext) {
         let fixture = StatusFixture::open(
             cx,
@@ -1107,7 +1107,7 @@ mod tests {
         assert_eq!(fixture.render(cx, 1.0).status, MotionStatus::Finished);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn negative_delay_samples_a_target_change_inside_its_interval(cx: &mut TestAppContext) {
         let fixture = StatusFixture::open(
             cx,
@@ -1120,7 +1120,7 @@ mod tests {
         assert_eq!(sample.value, 0.25);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_direct_reversal_shortens_the_return_transition(cx: &mut TestAppContext) {
         let fixture =
             StatusFixture::open(cx, Transition::new(Duration::from_millis(100)).ease(|t| t));
@@ -1131,7 +1131,7 @@ mod tests {
         assert_eq!(fixture.render(cx, 0.0).value, 0.25);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn repeated_reversals_keep_the_logical_start(cx: &mut TestAppContext) {
         let fixture =
             StatusFixture::open(cx, Transition::new(Duration::from_millis(1000)).ease(|t| t));
@@ -1150,7 +1150,7 @@ mod tests {
         assert!((fixture.render(cx, 1.0).value - 0.5).abs() < 1e-6);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reversal_scales_negative_delay(cx: &mut TestAppContext) {
         let fixture = StatusFixture::open(
             cx,
@@ -1166,7 +1166,7 @@ mod tests {
         assert_eq!(fixture.render(cx, 0.0).status, MotionStatus::Finished);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reversal_uses_absolute_shortening_for_anticipation(cx: &mut TestAppContext) {
         let fixture = StatusFixture::open(
             cx,
@@ -1179,7 +1179,7 @@ mod tests {
         assert_eq!(fixture.render(cx, 0.0).status, MotionStatus::Finished);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn non_reversing_retarget_uses_full_duration(cx: &mut TestAppContext) {
         let fixture =
             StatusFixture::open(cx, Transition::new(Duration::from_millis(1000)).ease(|t| t));
@@ -1192,7 +1192,7 @@ mod tests {
         assert!((fixture.render(cx, 2.0).value - 1.15).abs() < 1e-6);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn active_policy_is_retained_until_retarget(cx: &mut TestAppContext) {
         let fixture =
             StatusFixture::open(cx, Transition::new(Duration::from_millis(1000)).ease(|t| t));
@@ -1211,7 +1211,7 @@ mod tests {
         assert!((fixture.render(cx, 2.0).value - 0.464).abs() < 1e-6);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reversal_keeps_positive_delay(cx: &mut TestAppContext) {
         let fixture = StatusFixture::open(
             cx,
@@ -1228,7 +1228,7 @@ mod tests {
         assert_eq!(fixture.render(cx, 0.0).status, MotionStatus::Finished);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn effects_opt_in_keeps_timing_under_reduced_motion(cx: &mut TestAppContext) {
         let fixture = StatusFixture::open(
             cx,
@@ -1250,7 +1250,7 @@ mod tests {
         assert!((fixture.render(cx, 0.0).value - 0.5).abs() < 1e-6);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn current_reduced_motion_policy_and_zero_duration_take_effect(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_reduce_motion(true));
         let fixture = StatusFixture::open(
@@ -1298,7 +1298,7 @@ mod tests {
         fn render(
             &mut self,
             window: &mut Window,
-            cx: &mut gpui::Context<Self>,
+            cx: &mut guiraffe_gpui::Context<Self>,
         ) -> impl IntoElement {
             let keyed = transition_with_status(
                 ("pair-test", "value"),
@@ -1315,7 +1315,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn transition_state_matches_keyed_transition_retarget_reverse_and_delay(
         cx: &mut TestAppContext,
     ) {
@@ -1358,7 +1358,7 @@ mod tests {
         fn render(
             &mut self,
             window: &mut Window,
-            cx: &mut gpui::Context<Self>,
+            cx: &mut guiraffe_gpui::Context<Self>,
         ) -> impl IntoElement {
             if self.mounted {
                 self.sampled.set(Some(self.state.sample(
@@ -1373,7 +1373,7 @@ mod tests {
     }
 
     struct Persistent {
-        view: gpui::Entity<PersistentTransitionView>,
+        view: guiraffe_gpui::Entity<PersistentTransitionView>,
         sampled: Rc<Cell<Option<MotionValue<f32>>>>,
     }
 
@@ -1408,7 +1408,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn transition_state_requests_frames_only_while_delayed_or_running(cx: &mut TestAppContext) {
         let (fixture, cx) = Persistent::open(
             cx,
@@ -1433,7 +1433,7 @@ mod tests {
         assert_eq!(frames, 0, "a settled transition requests no frame");
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn transition_state_survives_unmount_and_reverses_on_remount(cx: &mut TestAppContext) {
         let (fixture, cx) = Persistent::open(
             cx,
@@ -1486,7 +1486,7 @@ mod tests {
         fn render(
             &mut self,
             window: &mut Window,
-            cx: &mut gpui::Context<Self>,
+            cx: &mut guiraffe_gpui::Context<Self>,
         ) -> impl IntoElement {
             self.samples.borrow_mut().push(animate_keyframes(
                 "keyframe-test",
@@ -1499,7 +1499,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn keyed_keyframes_follow_timing_and_stop_after_completion(cx: &mut TestAppContext) {
         let samples = Rc::new(RefCell::new(Vec::new()));
         let window = cx.open_window(size(px(100.), px(100.)), {
@@ -1556,7 +1556,7 @@ mod tests {
         fn render(
             &mut self,
             window: &mut Window,
-            cx: &mut gpui::Context<Self>,
+            cx: &mut guiraffe_gpui::Context<Self>,
         ) -> impl IntoElement {
             self.samples.borrow_mut().push(
                 Presence::new("presence-test", self.present.get())
@@ -1600,7 +1600,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn presence_enters_exits_and_only_unmounts_after_exit(cx: &mut TestAppContext) {
         let fixture = PresenceFixture::open(cx, true);
         let entering = *fixture.samples.borrow().last().unwrap();
@@ -1625,7 +1625,7 @@ mod tests {
         assert!(!absent.should_render());
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn presence_reentry_reverses_from_the_exit_sample(cx: &mut TestAppContext) {
         let fixture = PresenceFixture::open(cx, true);
         cx.executor().advance_clock(Duration::from_millis(100));
@@ -1638,7 +1638,7 @@ mod tests {
         assert_eq!(reentering.progress, 0.6);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reduced_motion_resolves_presence_without_a_pending_frame(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_reduce_motion(true));
         let fixture = PresenceFixture::open(cx, true);
@@ -1665,7 +1665,7 @@ mod tests {
         fn render(
             &mut self,
             window: &mut Window,
-            cx: &mut gpui::Context<Self>,
+            cx: &mut guiraffe_gpui::Context<Self>,
         ) -> impl IntoElement {
             self.samples.borrow_mut().push(
                 Sequence::new("sequence-test", 0.0)
@@ -1734,7 +1734,7 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn sequence_steps_advance_in_order_at_their_boundaries(cx: &mut TestAppContext) {
         let fixture = SequenceFixture::open(
             cx,
@@ -1757,7 +1757,7 @@ mod tests {
         assert_sample(fixture.advance(cx, 50), 20.0, 1, MotionStatus::Finished);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_sequence_starts_its_next_step_where_the_previous_ended_not_at_the_frame(
         cx: &mut TestAppContext,
     ) {
@@ -1774,7 +1774,7 @@ mod tests {
         assert_sample(fixture.advance(cx, 125), 17.5, 1, MotionStatus::Running);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn zero_duration_steps_complete_within_the_frame_that_reaches_them(cx: &mut TestAppContext) {
         let fixture = SequenceFixture::open(
             cx,
@@ -1788,7 +1788,7 @@ mod tests {
         assert_sample(fixture.advance(cx, 50), 8.0, 2, MotionStatus::Running);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_sequence_reports_finished_once_and_then_stops_requesting_frames(cx: &mut TestAppContext) {
         let fixture = SequenceFixture::open(
             cx,
@@ -1820,7 +1820,7 @@ mod tests {
         assert_sample(fixture.advance(cx, 1_000), 20.0, 1, MotionStatus::Finished);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reduced_motion_adopts_a_sequences_last_target_without_requesting_a_frame(
         cx: &mut TestAppContext,
     ) {
@@ -1836,7 +1836,7 @@ mod tests {
         assert_eq!(fixture.pending_frame(cx), 0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_changed_step_target_restarts_the_sequence_from_the_sampled_value(cx: &mut TestAppContext) {
         let fixture = SequenceFixture::open(
             cx,
@@ -1862,7 +1862,7 @@ mod tests {
         assert_sample(fixture.advance(cx, 100), 0.0, 0, MotionStatus::Finished);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_change_to_a_step_not_being_played_does_not_restart_the_sequence(cx: &mut TestAppContext) {
         let fixture = SequenceFixture::open(
             cx,
@@ -1889,7 +1889,7 @@ mod tests {
         fn render(
             &mut self,
             window: &mut Window,
-            cx: &mut gpui::Context<Self>,
+            cx: &mut guiraffe_gpui::Context<Self>,
         ) -> impl IntoElement {
             let policy = Transition::new(Duration::from_millis(100))
                 .delay(Duration::from_millis(20))
@@ -1910,7 +1910,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_single_step_sequence_matches_a_plain_transition(cx: &mut TestAppContext) {
         let armed = Rc::new(Cell::new(false));
         let samples = Rc::new(RefCell::new(Vec::new()));
@@ -1932,7 +1932,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn an_empty_sequence_idles_at_its_starting_value(cx: &mut TestAppContext) {
         let fixture = SequenceFixture::open(cx, Vec::new());
         assert_sample(fixture.last(), 0.0, 0, MotionStatus::Idle);
@@ -1963,7 +1963,7 @@ mod tests {
         fn render(
             &mut self,
             window: &mut Window,
-            cx: &mut gpui::Context<Self>,
+            cx: &mut guiraffe_gpui::Context<Self>,
         ) -> impl IntoElement {
             self.samples.borrow_mut().push(transition(
                 ("test", "value"),
@@ -1985,7 +1985,7 @@ mod tests {
         fn render(
             &mut self,
             window: &mut Window,
-            cx: &mut gpui::Context<Self>,
+            cx: &mut guiraffe_gpui::Context<Self>,
         ) -> impl IntoElement {
             self.samples.borrow_mut().push(transition(
                 ("delayed-test", "value"),
@@ -2043,13 +2043,13 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_zero_duration_target_change_is_immediate(cx: &mut TestAppContext) {
         let fixture = Fixture::open(cx, Duration::ZERO);
         assert_eq!(fixture.render(cx, 1.0), 1.0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_changed_target_transitions_over_time(cx: &mut TestAppContext) {
         let duration = Duration::from_millis(100);
         let fixture = Fixture::open(cx, duration);
@@ -2059,7 +2059,7 @@ mod tests {
         assert_eq!(fixture.render(cx, 10.0), 5.0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn requested_animation_frames_resample_without_manual_refresh(cx: &mut TestAppContext) {
         let duration = Duration::from_millis(100);
         let fixture = Fixture::open(cx, duration);
@@ -2072,7 +2072,7 @@ mod tests {
         assert_eq!(*fixture.samples.borrow().last().unwrap(), 5.0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reversing_uses_the_current_sample_and_shortens_the_return(cx: &mut TestAppContext) {
         let duration = Duration::from_millis(100);
         let fixture = Fixture::open(cx, duration);
@@ -2084,7 +2084,7 @@ mod tests {
         assert_eq!(fixture.render(cx, 0.0), 2.5);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn delay_holds_the_previous_value_before_interpolation(cx: &mut TestAppContext) {
         let target = Rc::new(Cell::new(0.0));
         let samples = Rc::new(RefCell::new(Vec::new()));
@@ -2111,7 +2111,7 @@ mod tests {
         assert_eq!(*samples.borrow().last().unwrap(), 5.0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_completed_transition_stops_requesting_frames(cx: &mut TestAppContext) {
         let duration = Duration::from_millis(100);
         let fixture = Fixture::open(cx, duration);
@@ -2125,7 +2125,7 @@ mod tests {
         assert_eq!(fixture.pending_frame(cx), 0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reduced_motion_adopts_the_target_without_requesting_a_frame(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_reduce_motion(true));
         let duration = Duration::from_millis(100);
@@ -2144,7 +2144,7 @@ mod tests {
         fn render(
             &mut self,
             window: &mut Window,
-            cx: &mut gpui::Context<Self>,
+            cx: &mut guiraffe_gpui::Context<Self>,
         ) -> impl IntoElement {
             self.samples.borrow_mut().push(spring(
                 ("spring-test", "value"),
@@ -2209,13 +2209,13 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_spring_adopts_its_first_target_immediately(cx: &mut TestAppContext) {
         let fixture = SpringFixture::open(cx, Spring::new(Duration::from_millis(300)));
         assert_eq!(*fixture.samples.borrow().first().unwrap(), 0.0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_spring_travels_toward_its_target_over_time(cx: &mut TestAppContext) {
         let fixture = SpringFixture::open(cx, Spring::new(Duration::from_millis(300)));
         assert_eq!(fixture.render(cx, 1.0), 0.0);
@@ -2228,7 +2228,7 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_reversed_spring_keeps_its_momentum_before_turning_around(cx: &mut TestAppContext) {
         let fixture = SpringFixture::open(cx, Spring::new(Duration::from_millis(300)));
         fixture.render(cx, 1.0);
@@ -2247,7 +2247,7 @@ mod tests {
         assert_eq!(fixture.advance(cx, 1_000, 0.0), 0.0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_bouncy_spring_overshoots_its_target(cx: &mut TestAppContext) {
         let fixture = SpringFixture::open(
             cx,
@@ -2267,7 +2267,7 @@ mod tests {
         assert!(peak > 1.0, "expected an overshoot past 1.0, got {peak}");
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_settled_spring_stops_requesting_frames(cx: &mut TestAppContext) {
         let fixture = SpringFixture::open(cx, Spring::new(Duration::from_millis(300)));
         fixture.render(cx, 1.0);
@@ -2279,7 +2279,7 @@ mod tests {
         assert_eq!(fixture.pending_frame(cx), 0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_spring_that_is_not_travelling_adopts_its_target_on_the_spot(cx: &mut TestAppContext) {
         let travelling = Spring::new(Duration::from_millis(300));
         let fixture = SpringFixture::open(cx, travelling.with_travel(false));
@@ -2299,7 +2299,7 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_zero_response_spring_resolves_instead_of_dividing_by_its_period(cx: &mut TestAppContext) {
         let fixture = SpringFixture::open(cx, Spring::new(Duration::ZERO));
         assert_eq!(fixture.render(cx, 1.0), 1.0);
@@ -2337,7 +2337,7 @@ mod tests {
         assert_eq!(pixels.epsilon(), 0.1);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reduced_motion_adopts_the_spring_target_without_requesting_a_frame(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_reduce_motion(true));
         let fixture = SpringFixture::open(

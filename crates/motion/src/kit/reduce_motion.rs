@@ -32,7 +32,7 @@
 //! break the scheduler's determinism, and a test wanting reduced motion sets
 //! the flag itself.
 
-use gpui::{App, Global};
+use guiraffe_gpui::{App, Global};
 
 /// What Base last wrote into [`App::set_reduce_motion`], and whether it is
 /// already listening for the platform to change its mind.
@@ -45,7 +45,8 @@ struct SystemReduceMotion {
 impl Global for SystemReduceMotion {}
 
 /// Applies the system's reduced-motion preference during `gpui_base::init`.
-pub(crate) fn init(cx: &mut App) {
+/// Follows the system reduce-motion preference. Base's `init` calls it.
+pub fn init(cx: &mut App) {
     apply_system_reduce_motion(cx);
 }
 
@@ -102,7 +103,7 @@ fn apply_preference(preference: Option<bool>, cx: &mut App) {
 
 #[cfg(target_os = "macos")]
 mod platform {
-    use gpui::App;
+    use guiraffe_gpui::App;
     use objc2_app_kit::NSWorkspace;
 
     pub(super) fn read() -> Option<bool> {
@@ -114,7 +115,7 @@ mod platform {
 
 #[cfg(target_os = "windows")]
 mod platform {
-    use gpui::App;
+    use guiraffe_gpui::App;
     use windows::Win32::{
         Foundation::BOOL,
         UI::WindowsAndMessaging::{
@@ -145,7 +146,7 @@ mod platform {
 mod platform {
     use ashpd::desktop::settings::{ReducedMotion, Settings};
     use futures::StreamExt as _;
-    use gpui::App;
+    use guiraffe_gpui::App;
 
     /// The portal answers asynchronously; [`follow`] applies the first reading.
     pub(super) fn read() -> Option<bool> {
@@ -173,7 +174,7 @@ mod platform {
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 mod platform {
-    use gpui::App;
+    use guiraffe_gpui::App;
 
     pub(super) fn read() -> Option<bool> {
         None
@@ -184,11 +185,11 @@ mod platform {
 
 #[cfg(test)]
 mod tests {
-    use gpui::TestAppContext;
+    use guiraffe_gpui::TestAppContext;
 
     use super::{apply_preference, apply_system_reduce_motion};
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_system_preference_for_reduced_motion_sets_the_flag(cx: &mut TestAppContext) {
         cx.update(|cx| {
             apply_preference(Some(true), cx);
@@ -196,7 +197,7 @@ mod tests {
         });
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn an_unknown_system_preference_leaves_the_flag_alone(cx: &mut TestAppContext) {
         cx.update(|cx| {
             apply_preference(None, cx);
@@ -208,7 +209,7 @@ mod tests {
         });
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn the_system_drives_the_flag_until_the_application_sets_it(cx: &mut TestAppContext) {
         cx.update(|cx| {
             apply_preference(Some(true), cx);
@@ -223,7 +224,7 @@ mod tests {
         });
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn the_test_scheduler_is_never_asked_for_the_platform_preference(cx: &mut TestAppContext) {
         cx.update(|cx| {
             apply_system_reduce_motion(cx);
@@ -233,7 +234,7 @@ mod tests {
         cx.update(|cx| assert!(!cx.reduce_motion()));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_flag_the_application_set_before_the_first_reading_is_kept(cx: &mut TestAppContext) {
         cx.update(|cx| {
             cx.set_reduce_motion(true);

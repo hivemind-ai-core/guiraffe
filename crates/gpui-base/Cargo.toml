@@ -140,6 +140,14 @@ version = "1"
 version = "0.1.0"
 path = "../gpui"
 
+[dependencies.guiraffe-core]
+version = "0.1.0"
+path = "../core"
+
+[dependencies.guiraffe-motion]
+version = "0.1.0"
+path = "../motion"
+
 [dependencies.smallvec]
 version = "1"
 

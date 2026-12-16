@@ -7,7 +7,6 @@ mod guiraffe;
 mod icon;
 mod index_path;
 mod root;
-mod sizing;
 mod styled;
 mod time;
 mod touch_selection;

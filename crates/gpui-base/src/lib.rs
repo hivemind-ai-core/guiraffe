@@ -8,7 +8,7 @@ mod a11y_disabled;
 mod accordion;
 pub mod actions;
 mod alert_dialog;
-pub mod animation;
+pub use guiraffe_motion::kit::animation;
 #[doc(hidden)]
 pub mod async_util;
 mod auto_scroll;
@@ -17,7 +17,10 @@ mod button;
 mod calendar;
 mod checkbox;
 mod color_picker;
-pub mod component_traits;
+/// The control state traits, now in `guiraffe_core::props`.
+pub mod component_traits {
+    pub use guiraffe_core::props::{Collapsible, Disableable, FocusableExt, Selectable};
+}
 // Hidden: the `inputs` document date widget still draws Kit's picker until #299 WP13
 // maps it onto `guiraffe_inputs::DatePicker`.
 #[doc(hidden)]
@@ -34,7 +37,7 @@ pub mod input;
 mod list_settings;
 #[cfg(all(target_os = "macos", not(test)))]
 mod macos_accessibility;
-pub mod motion;
+pub use guiraffe_motion::kit::motion;
 mod number_input;
 mod overlay_stack;
 mod overscroll;
@@ -42,7 +45,7 @@ mod popover;
 mod popup;
 mod positioner;
 mod progress;
-mod reduce_motion;
+use guiraffe_motion::kit::reduce_motion;
 mod resizable;
 mod root;
 mod scroll_bounce;

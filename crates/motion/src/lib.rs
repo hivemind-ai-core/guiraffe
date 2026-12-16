@@ -15,6 +15,7 @@
 
 pub mod animated;
 pub mod easing;
+pub mod kit;
 pub mod layout;
 pub mod layout_elements;
 pub mod lerp;

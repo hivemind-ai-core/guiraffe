@@ -1,4 +1,4 @@
-use gpui::{Edges, Pixels, Styled, px};
+use guiraffe_gpui::{Edges, Pixels, Styled, px};
 use serde::{Deserialize, Serialize};
 
 /// A size for elements.
@@ -170,13 +170,15 @@ impl Size {
     /// The trigger insets its text by a 1px border plus [`Self::input_px`]; the
     /// popup insets a row by [`DROPDOWN_LIST_PADDING`]. The row pads the
     /// difference, so the chosen item's text lines up with the trigger's.
-    pub(crate) fn list_px(&self) -> Pixels {
+    #[doc(hidden)]
+    pub fn list_px(&self) -> Pixels {
         self.input_px() + px(1.) - DROPDOWN_LIST_PADDING
     }
 }
 
 /// The inset between an input's dropdown popup and its list rows.
-pub(crate) const DROPDOWN_LIST_PADDING: Pixels = px(4.);
+#[doc(hidden)]
+pub const DROPDOWN_LIST_PADDING: Pixels = px(4.);
 
 impl From<Pixels> for Size {
     fn from(size: Pixels) -> Self {
@@ -344,9 +346,9 @@ impl<T: Styled> StyleSized<T> for T {
 }
 #[cfg(test)]
 mod tests {
-    use gpui::px;
+    use guiraffe_gpui::px;
 
-    use crate::Size;
+    use super::Size;
 
     #[test]
     fn test_size_max_min() {

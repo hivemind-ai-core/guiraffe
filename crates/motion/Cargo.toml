@@ -15,9 +15,21 @@ workspace = true
 
 [dependencies]
 guiraffe-gpui.workspace = true
-guiraffe-core.workspace = true
+smallvec = "1"
+web-time = "1"
 
 [dev-dependencies]
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test" }
 
+
+# Kit's reduce-motion reader (src/kit/reduce_motion.rs) reads the platform setting.
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.13", default-features = false, features = ["async-io", "settings"] }
+futures = "0.3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", features = ["NSAccessibility", "NSWorkspace"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.58.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }

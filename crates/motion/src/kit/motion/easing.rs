@@ -1,6 +1,6 @@
 use std::{fmt, num::NonZeroU32, rc::Rc, sync::Arc};
 
-use crate::animation::{cubic_bezier, unclamped_cubic_bezier};
+use crate::kit::animation::{cubic_bezier, unclamped_cubic_bezier};
 
 /// The point at which a stepped easing jumps.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

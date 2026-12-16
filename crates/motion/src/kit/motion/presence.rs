@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use gpui::{App, ElementId, Window};
+use guiraffe_gpui::{App, ElementId, Window};
 
 use super::{MotionStatus, Transition, TransitionId};
 

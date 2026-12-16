@@ -17,10 +17,10 @@ use crate::{
     searchable_list::{
         SearchableListChange, SearchableListDelegate, SearchableListItem, SearchableListState,
     },
-    sizing::DROPDOWN_LIST_PADDING,
     v_flex,
 };
 use gpui_base::{GlobalState, Select as BaseSelect};
+use guiraffe_core::props::DROPDOWN_LIST_PADDING;
 
 // MARK: Public re-exports for back-compat
 

@@ -1,11 +1,10 @@
 //! The bridge from GUIraffe's theme to Kit's: Kit's colour table is a theme layer derived
 //! from [`GuiraffeTheme`] (see [`guiraffe_core::theme_layer`]), and Kit sizes map from
 //! GUIraffe sizes.
-use crate::{Size as KitSize, Theme, ThemeMode};
+use crate::{Theme, ThemeMode};
 use gpui::{App, GlobalScope, px};
 use guiraffe_core::{
-    GuiraffeTheme, Rgb, Scheme, Size, ThemeLayer, ThemePatch, register_theme_layer,
-    theme_layer::bump_on,
+    GuiraffeTheme, Rgb, Scheme, ThemeLayer, ThemePatch, register_theme_layer, theme_layer::bump_on,
 };
 
 /// Marks the layer registered, so a second [`crate::init`] does not register it again.
@@ -69,19 +68,6 @@ fn scope(theme: &GuiraffeTheme, patch: &ThemePatch, scope: GlobalScope, cx: &App
         .with(derived.theme)
         .with(derived.base)
         .with(derived.text_view_defaults)
-}
-
-impl From<Size> for KitSize {
-    /// Maps a GUIraffe size onto Kit's four-step scale, so wrappers can pass
-    /// `StyleContext::current().control_size` to Kit controls.
-    fn from(size: Size) -> Self {
-        match size {
-            Size::Xs => KitSize::XSmall,
-            Size::Sm => KitSize::Small,
-            Size::Md => KitSize::Medium,
-            Size::Lg | Size::Xl => KitSize::Large,
-        }
-    }
 }
 
 /// Writes the Kit theme colours `theme` owns into `t`: what [`guiraffe_core::apply`] does to
@@ -344,12 +330,5 @@ mod tests {
                 assert_eq!(t.chart_2, k.primary.to_hsla());
             }
         });
-    }
-
-    #[test]
-    fn guiraffe_sizes_map_monotonically() {
-        assert_eq!(KitSize::from(Size::Xs), KitSize::XSmall);
-        assert_eq!(KitSize::from(Size::Md), KitSize::Medium);
-        assert_eq!(KitSize::from(Size::Xl), KitSize::Large);
     }
 }
