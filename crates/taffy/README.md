@@ -1,3 +1,5 @@
+> **guiraffe-taffy**: modified by the GUIraffe authors. This is a fork of the upstream crate described below; the changes are listed in `docs/gpui-fork.md` in the GUIraffe repository. See `NOTICE` and the upstream licence file in this crate.
+
 <!-- markdownlint-disable-next-line MD041 -->
 <p>
 <picture>

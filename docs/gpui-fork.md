@@ -63,7 +63,7 @@ Proposals written for upstream (not sent; no upstream PRs are planned):
 
 Every forked crate keeps its upstream license (Apache-2.0; Taffy and the Mermaid renderer as
 published) and its `LICENSE` file, and carries a `NOTICE` naming the upstream crate, version
-and copyright holder and stating that GUIraffe modified it. GUIraffe's own crates are MIT.
+and copyright holder and stating that GUIraffe modified it. GUIraffe's own crates are Apache-2.0 (root `LICENSE`, `NOTICE`, `THIRD_PARTY_LICENSES.md`); taffy and mermaid-renderer stay MIT.
 Test fonts in `crates/gpui-core/test-assets/fonts` (IBM Plex Sans, Lilex) are under the SIL Open
 Font License; their license files sit beside them.
 

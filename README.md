@@ -95,4 +95,4 @@ machine. The first build downloads about 700 MB, mostly screenshot-test history.
 
 ## License
 
-[MIT](LICENSE). Vendored dependencies and the Lucide icons keep their own licenses.
+[Apache-2.0](LICENSE); see [NOTICE](NOTICE). The forked crates `guiraffe-taffy` and `guiraffe-mermaid-renderer` stay MIT; the Lucide icons are ISC. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

@@ -1,3 +1,5 @@
+// guiraffe-gpui-component-macros: modified by the GUIraffe authors. Fork of gpui-component-macros 0.9.1
+// (Longbridge, Apache-2.0); see NOTICE, LICENSE-APACHE and docs/gpui-fork.md.
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::parse::{Parse, ParseStream};

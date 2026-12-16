@@ -1,0 +1,26 @@
+GUIraffe
+Copyright 2026 the GUIraffe authors.
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software developed by third parties, modified by the
+GUIraffe authors. Each forked crate keeps its upstream LICENSE and a NOTICE
+file; THIRD_PARTY_LICENSES.md lists them all.
+
+- GPUI, copyright 2022 - 2025 Zed Industries, Inc. (zed-industries/zed),
+  Apache-2.0, via gpui-fast, copyright 2026 Longbridge (longbridge/gpui-fast),
+  Apache-2.0. Forked as guiraffe-gpui-core, guiraffe-gpui-macros,
+  guiraffe-gpui-platform, guiraffe-gpui-wgpu, guiraffe-gpui-linux,
+  guiraffe-gpui-macos, guiraffe-gpui-apple and guiraffe-gpui-windows.
+- GPUI Kit (gpui-kit, gpui-base, gpui-component, gpui-component-macros,
+  gpui-kit-assets), copyright 2024 - 2026 Longbridge (longbridge/gpui-kit),
+  Apache-2.0. Forked as guiraffe-gpui and the guiraffe-gpui-* Kit crates; parts
+  of it are being absorbed into other GUIraffe crates (see docs/gpui-fork.md).
+- Taffy, copyright 2018 Visly Inc. and 2026 the Taffy authors, MIT. Forked as
+  guiraffe-taffy, which stays under MIT.
+- mermaid-rs-renderer, copyright 2026 the mermaid-rs-renderer contributors, MIT.
+  Forked as guiraffe-mermaid-renderer, which stays under MIT.
+- Lucide icons, copyright 2026 Lucide Icons and Contributors, ISC. Shipped in
+  guiraffe-icons and guiraffe-gpui-assets.
+
+The modifications are listed in docs/gpui-fork.md.
