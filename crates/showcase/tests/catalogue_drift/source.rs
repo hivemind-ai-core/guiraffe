@@ -13,8 +13,9 @@ use syn::{
 const TOOL_CRATES: &[&str] = &["bench", "cli", "mocket", "showcase", "test", "guiraffe"];
 
 /// The forked GPUI, Kit, Taffy and Mermaid crates (docs/gpui-fork.md): not GUIraffe's own surface.
+/// `text` holds Kit's text engine as it moved in #299; Phase 2 classifies its surface.
 pub fn is_forked_crate(name: &str) -> bool {
-    name.starts_with("gpui") || matches!(name, "taffy" | "mermaid-renderer")
+    name.starts_with("gpui") || matches!(name, "taffy" | "mermaid-renderer" | "text")
 }
 
 pub fn public_surface(crates: &Path) -> BTreeSet<String> {

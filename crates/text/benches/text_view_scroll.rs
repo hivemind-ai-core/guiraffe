@@ -12,7 +12,7 @@ use gpui::{
     ParentElement as _, Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Window,
     div, point, px,
 };
-use gpui_base::text::{TextView, TextViewState};
+use guiraffe_text::text::{TextView, TextViewState};
 
 /// A long assistant answer: headings, emphasis, links, lists, a code block,
 /// and plenty of prose paragraphs.
@@ -96,7 +96,7 @@ fn text_view_scroll_inline_code(cx: &mut BenchAppContext) {
 }
 
 fn scroll_answer(markdown: String, cx: &mut BenchAppContext) {
-    cx.update(gpui_base::init);
+    cx.update(guiraffe_text::init);
     let mut window = cx.add_empty_window();
     let chat = window.update(|window, cx| {
         window.replace_root(cx, |_, cx| Chat {

@@ -1,14 +1,10 @@
-# Publish order for crates.io (dependencies first), 46 crates.
+# Publish order for crates.io (dependencies first), 47 crates.
 # Dev-dependencies on workspace crates are path-only, so Cargo drops them when publishing.
 # Not published (publish = false): desktop, getting-started-examples, guiraffe-bench, guiraffe-cli, guiraffe-gallery, guiraffe-goldens, guiraffe-mocket, guiraffe-showcase, guiraffe-test, team-tasks.
 guiraffe-geometry
 guiraffe-gpui-macros
 guiraffe-taffy
 guiraffe-gpui-core
-guiraffe-gpui-assets
-guiraffe-gpui-base
-guiraffe-gpui-component-macros
-guiraffe-gpui-component
 guiraffe-gpui-wgpu
 guiraffe-gpui-linux
 guiraffe-gpui-apple
@@ -16,9 +12,14 @@ guiraffe-gpui-macos
 guiraffe-gpui-windows
 guiraffe-gpui-platform
 guiraffe-gpui
-guiraffe-core
+guiraffe-gpui-assets
 guiraffe-motion
+guiraffe-core
 guiraffe-layout
+guiraffe-text
+guiraffe-gpui-base
+guiraffe-gpui-component-macros
+guiraffe-gpui-component
 guiraffe-macros
 guiraffe-state
 guiraffe-components

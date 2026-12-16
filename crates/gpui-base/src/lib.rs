@@ -6,11 +6,11 @@
 
 mod a11y_disabled;
 mod accordion;
-pub mod actions;
+pub use guiraffe_text::actions;
 mod alert_dialog;
 pub use guiraffe_motion::kit::animation;
 #[doc(hidden)]
-pub mod async_util;
+pub use guiraffe_text::async_util;
 mod avatar;
 mod button;
 mod calendar;
@@ -26,19 +26,14 @@ pub mod component_traits {
 pub mod date_picker;
 mod dialog;
 pub mod dock;
-mod element_ext;
 mod focus_trap;
-mod global_state;
-mod history;
 mod hover_card;
 mod index_path;
-pub mod input;
+pub use guiraffe_text::input;
 mod list_settings;
 #[cfg(all(target_os = "macos", not(test)))]
 mod macos_accessibility;
 pub use guiraffe_motion::kit::motion;
-mod number_input;
-mod overlay_stack;
 mod popover;
 mod popup;
 mod positioner;
@@ -46,27 +41,20 @@ mod progress;
 use guiraffe_motion::kit::reduce_motion;
 mod root;
 mod select;
-mod selectable_text;
 mod sheet;
-mod state_style;
 mod switch;
-pub mod text;
-mod text_boundary;
-mod text_selection;
+pub use guiraffe_text::text;
 // Hidden: Kit's dock tab bar draws with it (the public Tabs are deleted, #299 D4).
 #[doc(hidden)]
 pub mod tabs;
-mod theme;
 // Hidden: only the colour picker draws its HSLA channels with it (the public Kit
 // `Slider` is deleted, #299 D4).
 #[doc(hidden)]
 pub mod slider;
-pub mod theme_tokens;
+pub use guiraffe_text::theme_tokens;
 mod time_field;
 mod toast;
 mod tooltip;
-mod touch_selection;
-mod undo_history;
 
 pub use accordion::{Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger};
 pub use alert_dialog::{
@@ -91,11 +79,9 @@ pub use dialog::{
     Dialog, DialogBackdrop, DialogChangeReason, DialogClose, DialogDescription, DialogHandle,
     DialogPopup, DialogTitle, DialogTrigger,
 };
-pub use element_ext::TextSelectionScopeExt;
 pub use focus_trap::FocusTrapElement;
 #[doc(hidden)]
 pub use focus_trap::active_focus_trap;
-pub use global_state::{DeferredPopover, GlobalState};
 pub use guiraffe_gpui::ElementExt;
 pub use guiraffe_layout::scroll::{AutoScroll, ScrollBounce, ScrollBounceMotion};
 pub use guiraffe_layout::scroll::{
@@ -117,10 +103,37 @@ pub use guiraffe_layout::virtual_list::virtual_list;
 pub use guiraffe_layout::virtual_list::{
     VirtualList, VirtualListScrollHandle, h_virtual_list, v_virtual_list,
 };
-pub use history::History;
+pub use guiraffe_text::History;
+pub use guiraffe_text::SelectableText;
+pub use guiraffe_text::StateStyle;
+pub use guiraffe_text::TextSelectionScopeExt;
+pub use guiraffe_text::UndoHistory;
+pub use guiraffe_text::{
+    ColorTokens, RadiusTokens, SemanticThemeTokens, ShadowTokens, SpacingTokens, TextStyleToken,
+    TypographyTokens,
+};
+pub use guiraffe_text::{
+    Decrement, Increment, NumberInputEvent, NumberStep, StepAction, step_value,
+};
+pub use guiraffe_text::{DeferredPopover, GlobalState};
+pub use guiraffe_text::{Editor, Input, InputBase, InputStyles, Textarea};
+pub use guiraffe_text::{
+    InlineElement, InlineRenderContext, MarkdownExtensions, MarkdownNode, MarkdownParseContext,
+    MarkdownPlugin, RangeHighlight, RangeHighlightError, RenderedText, SelectionFormat, TableData,
+    TaskToggleEvent, Text, TextView, TextViewDefaults, TextViewMotion, TextViewPlugin,
+    TextViewState, TextViewStyle, html, markdown, markdown_ast,
+};
+pub use guiraffe_text::{OverlayNode, OverlaySurface};
+pub use guiraffe_text::{ResizableTheme, ScrollbarTheme, Theme, ThemeAppearance};
+pub use guiraffe_text::{SelectionEdge, TouchHandle, TouchSelectionSnapshot};
+pub use guiraffe_text::{
+    TextSelection, TextSelectionContentKey, TextSelectionCoverage, TextSelectionEndpoint,
+    TextSelectionEvent, TextSelectionHandle, TextSelectionLayer, TextSelectionProjection,
+    TextSelectionRegistration, TextSelectionRun, TextSelectionScopeId, TextSelectionSnapshot,
+    TextSelectionWindowPoints, TouchHandleLayout,
+};
 pub use hover_card::{HoverCard, HoverCardState};
 pub use index_path::IndexPath;
-pub use input::{Editor, Input, InputBase, InputStyles, Textarea};
 pub use list_settings::ListSettings;
 #[cfg(all(target_os = "macos", not(test)))]
 #[doc(hidden)]
@@ -133,10 +146,6 @@ pub use motion::{
     StaggerOrigin, StepPosition, Timing, TimingSample, Transition, TransitionId, TransitionState,
     animate_keyframes, spring, transition, transition_with_status,
 };
-pub use number_input::{
-    Decrement, Increment, NumberInputEvent, NumberStep, StepAction, step_value,
-};
-pub use overlay_stack::{OverlayNode, OverlaySurface};
 pub use popover::{Popover, PopoverState};
 pub use popup::{POPUP_PRIORITY, Popup};
 pub use positioner::{Align, Positioner, ResolvedPosition};
@@ -144,33 +153,14 @@ pub use progress::{Progress, ProgressIndicator, ProgressTrack};
 pub use reduce_motion::apply_system_reduce_motion;
 pub use root::{Root, RootPlugin};
 pub use select::Select;
-pub use selectable_text::SelectableText;
 pub use sheet::Sheet;
 #[doc(hidden)]
 pub use slider::{Slider, SliderIndicator, SliderThumb, SliderTrack};
-pub use state_style::StateStyle;
 pub use switch::{
     Switch, SwitchStyles, SwitchThumb, SwitchThumbStyles, SwitchTrack, SwitchTrackStyles,
 };
 #[doc(hidden)]
 pub use tabs::{Tab, TabStyles, Tabs};
-pub use text::{
-    InlineElement, InlineRenderContext, MarkdownExtensions, MarkdownNode, MarkdownParseContext,
-    MarkdownPlugin, RangeHighlight, RangeHighlightError, RenderedText, SelectionFormat, TableData,
-    TaskToggleEvent, Text, TextView, TextViewDefaults, TextViewMotion, TextViewPlugin,
-    TextViewState, TextViewStyle, html, markdown, markdown_ast,
-};
-pub use text_selection::{
-    TextSelection, TextSelectionContentKey, TextSelectionCoverage, TextSelectionEndpoint,
-    TextSelectionEvent, TextSelectionHandle, TextSelectionLayer, TextSelectionProjection,
-    TextSelectionRegistration, TextSelectionRun, TextSelectionScopeId, TextSelectionSnapshot,
-    TextSelectionWindowPoints, TouchHandleLayout,
-};
-pub use theme::{ResizableTheme, ScrollbarTheme, Theme, ThemeAppearance};
-pub use theme_tokens::{
-    ColorTokens, RadiusTokens, SemanticThemeTokens, ShadowTokens, SpacingTokens, TextStyleToken,
-    TypographyTokens,
-};
 pub use time_field::{
     HourCycle, TimeField, TimeFieldEvent, TimeFieldSegment, TimeFieldSegmentState, TimeFieldState,
     TimePrecision, TimeSegment,
@@ -182,10 +172,14 @@ pub use toast::{
 pub use tooltip::{
     Tooltip, TooltipDefaults, TooltipOverlay, TooltipPositioner, TooltipRequest, TooltipTransition,
 };
-pub use touch_selection::{SelectionEdge, TouchHandle, TouchSelectionSnapshot};
-pub use undo_history::UndoHistory;
 
 use gpui::App;
+// Module paths Base code was written against, now in guiraffe-text.
+#[allow(unused_imports)]
+pub(crate) use guiraffe_text::{
+    global_state, history, number_input, overlay_stack, selectable_text, state_style,
+    text_boundary, text_selection, theme, touch_selection, undo_history,
+};
 
 /// Open a window with a Base [`Root`] and return the window and application content.
 /// Applications own quit/close actions and confirmation flows.
@@ -211,8 +205,7 @@ pub fn open_window<V: gpui::Render>(
 
 /// Initializes global infrastructure owned by the base layer.
 pub fn init(cx: &mut App) {
-    let _ = Theme::global_mut(cx);
-    GlobalState::init(cx);
+    guiraffe_text::init(cx);
     reduce_motion::init(cx);
     dialog::init(cx);
     focus_trap::init(cx);
@@ -220,10 +213,7 @@ pub fn init(cx: &mut App) {
     sheet::init(cx);
     color_picker::init(cx);
     select::init(cx);
-    number_input::init(cx);
     time_field::init(cx);
-    input::init(cx);
-    text::init(cx);
     root::init(cx);
 }
 

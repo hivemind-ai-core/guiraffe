@@ -1,7 +1,8 @@
 #![cfg(feature = "test-support")]
 
 use gpui::{Context, IntoElement, ParentElement as _, Render, TestAppContext, Window, div};
-use gpui_base::{TextView, test_support::texts};
+use guiraffe_gpui::test_support::texts;
+use guiraffe_text::TextView;
 
 struct HtmlDoc(String);
 
@@ -16,7 +17,7 @@ impl Render for HtmlDoc {
 /// last paragraph painted no text (#3668).
 #[gpui::test]
 fn html_paragraphs_paint_their_own_text(cx: &mut TestAppContext) {
-    cx.update(gpui_base::init);
+    cx.update(guiraffe_text::init);
     let html = r##"<p>1 at the end <code>y</code></p>
 <p>2 in the middle <code>y</code> z</p>
 <p>3 link <a href="#">w <code>y</code> v</a> z</p>

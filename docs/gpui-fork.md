@@ -99,6 +99,13 @@ by `gpui_component`), and the extensions and `test_support` moved down into the 
 builds observation types uses `cfg(guiraffe_test_support)` from the facade's `links` metadata
 (see the facade README), never its own `test-support` feature.
 
+Phase 1 of #299 also moved Kit code into GUIraffe crates, unchanged apart from paths (lint debt
+allowed per module, plan R3): Kit motion to `guiraffe_motion::kit`, the control props to
+`guiraffe_core::props`, Base's scroll blocks, virtual list and resizable engine to
+`guiraffe_layout` (`scroll`, `virtual_list`, `splitter_engine`; they read a `ChromeTheme` Kit
+projects), and Base's text view, text selection, input engine, Base theme and global state to
+the new `guiraffe-text`. `gpui_base` re-exports all of it under the old paths.
+
 ## Lints and tests
 
 The forked crates are in the gate like any member: `cargo fmt` applies, and clippy runs with

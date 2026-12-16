@@ -1081,17 +1081,6 @@ mod tests {
         format: crate::text::SelectionFormat,
     }
 
-    struct InlineHoverCard;
-    impl Render for InlineHoverCard {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div()
-                .debug_selector(|| "inline-test-card".into())
-                .w(px(120.))
-                .h(px(40.))
-                .child("Member profile")
-        }
-    }
-
     impl Render for InlineHoverTestRoot {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let builds = self.builds.clone();
@@ -1116,17 +1105,11 @@ mod tests {
                                     )
                                 })
                                 .render_with(move |_, _, _, _| {
-                                    let builds = builds.clone();
+                                    // Base's HoverCard wrapped this in Kit; text no longer
+                                    // depends on Base, so the hover behaviour is Base's to test.
+                                    let _ = &builds;
                                     Some(crate::text::InlineElement::new(
-                                        crate::HoverCard::new("mention-hover")
-                                            .anchor(gpui::Anchor::TopCenter)
-                                            .trigger(div().child("@member"))
-                                            .content(move |_, _, cx| {
-                                                builds.fetch_add(1, Ordering::Relaxed);
-                                                div()
-                                                    .id("hover-content")
-                                                    .child(cx.new(|_| InlineHoverCard))
-                                            }),
+                                        div().id("mention-hover").child("@member"),
                                     ))
                                 }),
                         ),
@@ -1258,7 +1241,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn inline_hover_card_is_lazy_and_retains_atomic_copy(cx: &mut TestAppContext) {
+    fn inline_element_retains_atomic_copy(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let builds = Arc::new(AtomicUsize::new(0));
         let source = "[@member](mention:member)";
@@ -1269,33 +1252,7 @@ mod tests {
         });
         cx.run_until_parked();
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        assert_eq!(builds.load(Ordering::Relaxed), 0);
         let view = root.read_with(cx, |root, _| root.view.clone());
-        let bounds = view.read_with(cx, |view, _| view.selection_adapter.text_bounds()[0]);
-        cx.update(|window, cx| {
-            window.simulate_mouse_move(point(bounds.right() - px(1.), bounds.center().y), cx)
-        });
-        cx.run_until_parked();
-        cx.executor()
-            .advance_clock(std::time::Duration::from_secs(1));
-        cx.run_until_parked();
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        assert!(
-            builds.load(Ordering::Relaxed) > 0,
-            "hover did not build the card"
-        );
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        let card = cx
-            .debug_bounds("inline-test-card")
-            .expect("hover card should be painted");
-        assert!(
-            (card.center().x - bounds.center().x).abs() < px(1.),
-            "card {card:?} must be centered on mention {bounds:?}"
-        );
-        assert!(
-            card.top() >= bounds.bottom(),
-            "card should be below the mention"
-        );
         for (format, expected) in [
             (crate::text::SelectionFormat::Plain, "@member"),
             (crate::text::SelectionFormat::Source, source),

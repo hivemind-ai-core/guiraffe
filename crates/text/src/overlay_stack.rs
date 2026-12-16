@@ -254,13 +254,15 @@ impl Element for OverlaySurface {
 
 /// Wraps an overlay's trigger and registers `handle` on its dispatch node each frame without
 /// focusing it, so [`OverlayNode::open`] can find the overlay the trigger lies in from it.
-pub(crate) struct TriggerNode {
+#[doc(hidden)]
+pub struct TriggerNode {
     handle: FocusHandle,
     child: Option<AnyElement>,
 }
 
 impl TriggerNode {
-    pub(crate) fn new(handle: FocusHandle, child: impl IntoElement) -> Self {
+    #[doc(hidden)]
+    pub fn new(handle: FocusHandle, child: impl IntoElement) -> Self {
         Self {
             handle,
             child: Some(child.into_any_element()),

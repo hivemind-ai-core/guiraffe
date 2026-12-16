@@ -11,7 +11,8 @@ pub struct StateStyle {
 }
 
 impl StateStyle {
-    pub(crate) fn into_refinement(self) -> StyleRefinement {
+    #[doc(hidden)]
+    pub fn into_refinement(self) -> StyleRefinement {
         self.refinement
     }
 }
@@ -40,7 +41,8 @@ impl FluentBuilder for StateStyle {}
 ///
 /// Every control routes through this function so the ordering cannot drift
 /// apart between controls again.
-pub(crate) fn resolve_style<'a>(
+#[doc(hidden)]
+pub fn resolve_style<'a>(
     instance: &StyleRefinement,
     active_states: impl IntoIterator<Item = &'a StyleRefinement>,
 ) -> StyleRefinement {

@@ -10,6 +10,7 @@ Generate the API documentation with `cargo doc --workspace --no-deps --open`.
 |---|---|
 | [`guiraffe-core`](../crates/core) | Theme, tokens, style context, focus and press behavior |
 | [`guiraffe-layout`](../crates/layout) | Stack, Group, Grid, AppShell, Splitter and other layout |
+| [`guiraffe-text`](../crates/text) | Text view (Markdown, HTML), text selection and the text input engine, moved from Kit (#299) |
 | [`guiraffe-icons`](../crates/icons) | The Lucide icon set |
 | [`guiraffe-motion`](../crates/motion) | Springs, transitions, presence, layout animation |
 

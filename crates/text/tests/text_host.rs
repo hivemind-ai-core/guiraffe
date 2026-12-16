@@ -4,7 +4,7 @@ use std::sync::{
 };
 
 use gpui::{Context, IntoElement, ParentElement as _, Render, TestAppContext, Window, div};
-use gpui_base::{
+use guiraffe_text::{
     TextViewStyle,
     text::editor_host::{BlockNode, FlowPosition, LinkMark, RenderContext, parse_markdown},
 };
@@ -58,7 +58,7 @@ fn external_host_uses_local_rendering_services(cx: &mut TestAppContext) {
                 ..Default::default()
             },
         );
-    cx.update(gpui_base::init);
+    cx.update(guiraffe_text::init);
     let blocks = parse_markdown(
         "```rust\nfn main() {}\n```\n\n![image](test://image)\n\n[reference][target]\n\n[target]: https://example.com\n",
         Default::default(),

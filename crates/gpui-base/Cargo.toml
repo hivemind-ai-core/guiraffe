@@ -27,9 +27,9 @@ categories = ["gui"]
 # The criterion benches. Opt-in, so workspace test builds do not unify GPUI's bench support
 # (its profiler allocates) into every crate.
 bench = ["gpui/bench-support"]
-decimal = ["dep:rust_decimal"]
-inspector = ["gpui_macros/inspector", "gpui/inspector"]
-test-support = ["gpui/test-support", "guiraffe-gpui/test-support"]
+decimal = ["guiraffe-text/decimal"]
+inspector = ["gpui_macros/inspector", "gpui/inspector", "guiraffe-text/inspector"]
+test-support = ["gpui/test-support", "guiraffe-gpui/test-support", "guiraffe-text/test-support"]
 
 [lib]
 name = "gpui_base"
@@ -44,23 +44,9 @@ path = "tests/block_surface.rs"
 name = "element_ext"
 path = "tests/element_ext.rs"
 
-[[test]]
-name = "html_paragraph_ids"
-path = "tests/html_paragraph_ids.rs"
-
-[[test]]
-name = "text_host"
-path = "tests/text_host.rs"
-
 [[bench]]
 name = "motion"
 path = "benches/motion.rs"
-harness = false
-required-features = ["bench"]
-
-[[bench]]
-name = "text_view_scroll"
-path = "benches/text_view_scroll.rs"
 harness = false
 required-features = ["bench"]
 
@@ -143,6 +129,10 @@ path = "../gpui"
 [dependencies.guiraffe-core]
 version = "0.1.0"
 path = "../core"
+
+[dependencies.guiraffe-text]
+version = "0.1.0"
+path = "../text"
 
 [dependencies.guiraffe-layout]
 version = "0.1.0"

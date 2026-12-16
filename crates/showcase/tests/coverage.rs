@@ -64,8 +64,9 @@ fn every_public_component_has_a_showcase_entry() {
     let mut found = BTreeSet::new();
     for e in fs::read_dir(&crates_dir).into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().to_string();
-        let forked =
-            name.starts_with("gpui") || matches!(name.as_str(), "taffy" | "mermaid-renderer");
+        // `text` holds Kit's text engine as it moved in #299; Phase 2 classifies its surface.
+        let forked = name.starts_with("gpui")
+            || matches!(name.as_str(), "taffy" | "mermaid-renderer" | "text");
         if !forked && !NOT_COMPONENT_CRATES.contains(&name.as_str()) {
             scan(&e.path().join("src"), &name, &mut found);
         }

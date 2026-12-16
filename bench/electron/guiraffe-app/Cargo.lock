@@ -2281,6 +2281,7 @@ dependencies = [
  "guiraffe-components",
  "guiraffe-core",
  "guiraffe-gpui",
+ "guiraffe-gpui-base",
  "guiraffe-gpui-component",
  "guiraffe-motion",
  "guiraffe-overlays",
@@ -2321,6 +2322,7 @@ dependencies = [
  "guiraffe-geometry",
  "guiraffe-gpui",
  "guiraffe-gpui-assets",
+ "guiraffe-gpui-base",
  "guiraffe-gpui-component",
  "guiraffe-layout",
  "guiraffe-motion",
@@ -2335,6 +2337,7 @@ dependencies = [
  "guiraffe-geometry",
  "guiraffe-gpui",
  "guiraffe-gpui-assets",
+ "guiraffe-motion",
  "imbl",
  "serde",
  "serde_json",
@@ -2361,10 +2364,14 @@ version = "0.1.0"
 name = "guiraffe-gpui"
 version = "0.1.0"
 dependencies = [
- "guiraffe-gpui-base",
  "guiraffe-gpui-core",
  "guiraffe-gpui-macros",
  "guiraffe-gpui-platform",
+ "instant",
+ "schemars",
+ "serde",
+ "smallvec",
+ "tracing",
 ]
 
 [[package]]
@@ -2427,8 +2434,13 @@ dependencies = [
  "data-url",
  "futures",
  "gpui-pre-sum-tree",
+ "guiraffe-core",
+ "guiraffe-gpui",
  "guiraffe-gpui-core",
  "guiraffe-gpui-macros",
+ "guiraffe-layout",
+ "guiraffe-motion",
+ "guiraffe-text",
  "html5ever",
  "imbl",
  "instant",
@@ -2470,6 +2482,7 @@ dependencies = [
  "guiraffe-gpui-base",
  "guiraffe-gpui-component-macros",
  "guiraffe-gpui-core",
+ "guiraffe-layout",
  "instant",
  "itertools 0.13.0",
  "log",
@@ -2754,10 +2767,13 @@ dependencies = [
  "guiraffe-core",
  "guiraffe-geometry",
  "guiraffe-gpui",
- "guiraffe-gpui-component",
  "guiraffe-motion",
+ "instant",
+ "schemars",
  "serde",
  "serde_json",
+ "smallvec",
+ "web-time",
 ]
 
 [[package]]
@@ -2775,6 +2791,7 @@ version = "0.1.0"
 dependencies = [
  "guiraffe-core",
  "guiraffe-gpui",
+ "guiraffe-gpui-base",
  "guiraffe-gpui-component",
  "markdown",
 ]
@@ -2783,8 +2800,13 @@ dependencies = [
 name = "guiraffe-motion"
 version = "0.1.0"
 dependencies = [
- "guiraffe-core",
+ "ashpd",
+ "futures",
  "guiraffe-gpui",
+ "objc2-app-kit 0.3.2",
+ "smallvec",
+ "web-time",
+ "windows 0.58.0",
 ]
 
 [[package]]
@@ -2794,6 +2816,7 @@ dependencies = [
  "guiraffe-core",
  "guiraffe-gpui",
  "guiraffe-gpui-assets",
+ "guiraffe-gpui-base",
  "guiraffe-gpui-component",
  "guiraffe-motion",
 ]
@@ -2833,6 +2856,50 @@ dependencies = [
  "guiraffe-gpui",
  "guiraffe-icons",
  "image",
+]
+
+[[package]]
+name = "guiraffe-text"
+version = "0.1.0"
+dependencies = [
+ "aho-corasick",
+ "anyhow",
+ "ashpd",
+ "async-channel",
+ "chrono",
+ "data-url",
+ "futures",
+ "gpui-pre-sum-tree",
+ "guiraffe-core",
+ "guiraffe-gpui",
+ "guiraffe-gpui-core",
+ "guiraffe-gpui-macros",
+ "guiraffe-layout",
+ "guiraffe-motion",
+ "html5ever",
+ "imbl",
+ "instant",
+ "itertools 0.13.0",
+ "lsp-types",
+ "markdown",
+ "markup5ever_rcdom",
+ "num-traits",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
+ "regex",
+ "ropey",
+ "schemars",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "smol",
+ "tracing",
+ "unicode-linebreak",
+ "unicode-segmentation",
+ "web-time",
+ "windows 0.58.0",
 ]
 
 [[package]]
