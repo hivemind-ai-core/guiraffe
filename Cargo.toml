@@ -52,6 +52,7 @@ guiraffe-calendar = { path = "crates/calendar", version = "0.1.0" }
 chrono-tz = "0.10"
 guiraffe-gpui = { path = "crates/gpui", version = "0.1.0" }
 gpui-component = { package = "guiraffe-gpui-component", path = "crates/gpui-component", version = "0.1.0" }
+gpui-base = { package = "guiraffe-gpui-base", path = "crates/gpui-base", version = "0.1.0" }
 guiraffe-gpui-assets = { path = "crates/gpui-assets", version = "0.1.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

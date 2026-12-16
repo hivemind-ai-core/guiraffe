@@ -1,7 +1,7 @@
 //! A grid of equally sized cells.
 
 use crate::gpui::IntoElement;
-use guiraffe_gpui::base::ElementExt as _;
+use gpui_base::ElementExt as _;
 
 use guiraffe_gpui::{
     AnyElement, App, ElementId, ParentElement as _, Pixels, RenderOnce, StyleRefinement,
@@ -208,7 +208,7 @@ impl RenderOnce for SimpleGrid {
                 measure(&state, owner, bounds, window, cx);
             });
         }
-        element = guiraffe_gpui::base::StyledExt::refine_style(element, &self.style);
+        element = gpui_base::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }

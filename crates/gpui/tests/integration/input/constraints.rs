@@ -3,10 +3,11 @@
 //! cannot currently be covered through the public test API.
 
 use crate::common;
+use gpui_base::Root;
 use gpui_component::input::{Input, InputContentType, InputEvent, InputState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable, Subscription,
-    TestAppContext, Window, WindowHandle, base::Root, div, point, prelude::*, test::TestWindowExt,
+    TestAppContext, Window, WindowHandle, div, point, prelude::*, test::TestWindowExt,
 };
 
 use std::{cell::RefCell, rc::Rc};

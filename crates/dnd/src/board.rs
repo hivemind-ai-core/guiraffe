@@ -4,6 +4,7 @@ use crate::{
     edge_scroll,
     sortable::{SortDrag, SortEvent, Sortable},
 };
+use gpui_base::{ElementExt, TestSupportExt, spring};
 use gpui_component::ActiveTheme;
 use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
 use guiraffe_core::{
@@ -15,10 +16,7 @@ use guiraffe_gpui::{
     App, AppContext, Bounds, Context, CursorStyle, Entity, EntityId, EventEmitter, FocusHandle,
     FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, Render,
     Role, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window,
-    base::{ElementExt, TestSupportExt, spring},
-    canvas, div, point,
-    prelude::FluentBuilder,
-    px, size,
+    canvas, div, point, prelude::FluentBuilder, px, size,
 };
 use guiraffe_gpui_assets::IconName;
 use std::{
@@ -736,15 +734,14 @@ impl Render for SortableBoard {
             })
             .unwrap_or_default();
         let columns = self.lists().iter().enumerate().map(|(list, cards)| {
-            let measure_card = |row: guiraffe_gpui::base::ObservedElement<
-                guiraffe_gpui::Stateful<guiraffe_gpui::Div>,
-            >,
-                                index| {
-                let targets = targets.clone();
-                row.on_prepaint(move |bounds, _, _| {
-                    targets.borrow_mut().cards.insert((list, index), bounds);
-                })
-            };
+            let measure_card =
+                |row: gpui_base::ObservedElement<guiraffe_gpui::Stateful<guiraffe_gpui::Div>>,
+                 index| {
+                    let targets = targets.clone();
+                    row.on_prepaint(move |bounds, _, _| {
+                        targets.borrow_mut().cards.insert((list, index), bounds);
+                    })
+                };
             let rows = cards.iter().enumerate().filter_map(|(index, card)| {
                 let focus = self.focus.get(&card.id)?;
                 self.pick(scope, list, index)?;

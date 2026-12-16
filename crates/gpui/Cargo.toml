@@ -2,13 +2,14 @@
 edition = "2024"
 name = "guiraffe-gpui"
 version = "0.1.0"
-build = false
+build = "build.rs"
+links = "guiraffe-gpui"
 autolib = false
 autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "GUIraffe's GPUI facade: GPUI, its platform and the Kit base layer. GUIraffe fork of gpui-kit 0.9.1."
+description = "GUIraffe's GPUI facade: GPUI, its platform, element extensions and UI test observation. GUIraffe fork of gpui-kit 0.9.1."
 homepage = "https://github.com/hivemind-ai-core/guiraffe"
 documentation = "https://docs.rs/guiraffe-gpui"
 readme = "README.md"
@@ -24,15 +25,11 @@ license = "Apache-2.0"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
 
 [features]
-inspector = [
-    "gpui/inspector",
-    "gpui-base/inspector",
-]
+inspector = ["gpui/inspector"]
 profiler = ["gpui/profiler"]
 test-support = [
     "gpui/test-support",
     "gpui_platform/test-support",
-    "gpui-base/test-support",
 ]
 
 [lib]
@@ -65,10 +62,22 @@ required-features = [
     "test-support",
 ]
 
-[dependencies.gpui-base]
-version = "0.1.0"
-path = "../gpui-base"
-package = "guiraffe-gpui-base"
+[dependencies.instant]
+version = "0.1"
+features = ["wasm-bindgen"]
+
+[dependencies.tracing]
+version = "0.1.41"
+
+[dependencies.schemars]
+version = "1"
+
+[dependencies.serde]
+version = "1.0.219"
+features = ["derive"]
+
+[dependencies.smallvec]
+version = "1"
 
 [dependencies.gpui]
 version = "0.1.0"
@@ -82,6 +91,7 @@ package = "guiraffe-gpui-macros"
 path = "../gpui-macros"
 
 [dev-dependencies]
+gpui-base.workspace = true
 gpui-component = { package = "guiraffe-gpui-component", path = "../gpui-component", features = ["test-support"] }
 guiraffe-gpui-assets = { path = "../gpui-assets" }
 gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["windows-manifest-provided-by-host", "test-support"] }

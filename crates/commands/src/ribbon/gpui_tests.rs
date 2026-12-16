@@ -3,14 +3,14 @@ use crate::{
     Choice, Command, CommandId, CommandScope, Commands, InvocationSource, Keybinding, Param,
     Payload, When, init,
 };
+use gpui_base::Root;
 use guiraffe_core::protocol::{
     self, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Interceptor, Observe,
 };
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, Keystroke, ParentElement, PlatformInput, Render, Styled, TestAppContext, Window,
-    WindowBounds, WindowHandle, WindowOptions, base::Root, div, point, px, size,
-    test::TestWindowExt,
+    WindowBounds, WindowHandle, WindowOptions, div, point, px, size, test::TestWindowExt,
 };
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 

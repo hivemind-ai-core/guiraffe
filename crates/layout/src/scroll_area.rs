@@ -103,7 +103,7 @@ impl RenderOnce for ScrollArea {
         if let Some(handle) = &self.handle {
             element = element.track_scroll(handle);
         }
-        element = guiraffe_gpui::base::StyledExt::refine_style(element, &self.style);
+        element = gpui_base::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }

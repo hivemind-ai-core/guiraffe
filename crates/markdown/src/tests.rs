@@ -75,7 +75,7 @@ fn lock(collected: &std::sync::Mutex<Collected>) -> std::sync::MutexGuard<'_, Co
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Host>) {
     cx.update(|cx| {
         gpui_component::init(cx);
-        guiraffe_gpui::open_window(
+        gpui_base::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                     Point::default(),
@@ -269,7 +269,7 @@ fn a_mermaid_fence_paints_a_diagram_in_place_of_its_code_block(cx: &mut TestAppC
     let source = "Before\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\nAfter";
     cx.update(gpui_component::init);
     let (handle, _view) = cx.update(|cx| {
-        guiraffe_gpui::open_window(
+        gpui_base::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                     Point::default(),
@@ -303,7 +303,7 @@ fn a_mermaid_fence_paints_a_diagram_in_place_of_its_code_block(cx: &mut TestAppC
 
 #[guiraffe_gpui::test]
 fn first_layout_highlights_the_same_number_of_fences_at_both_scales(cx: &mut TestAppContext) {
-    use guiraffe_gpui::base::text::TextViewDefaults;
+    use gpui_base::text::TextViewDefaults;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -322,7 +322,7 @@ fn first_layout_highlights_the_same_number_of_fences_at_both_scales(cx: &mut Tes
                     Vec::new()
                 })
                 .install(cx);
-            guiraffe_gpui::open_window(
+            gpui_base::open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                         Point::default(),
@@ -359,7 +359,7 @@ fn first_layout_highlights_the_same_number_of_fences_at_both_scales(cx: &mut Tes
 #[cfg(feature = "syntect")]
 #[guiraffe_gpui::test]
 fn the_kit_installs_a_code_block_highlighter(cx: &mut TestAppContext) {
-    use guiraffe_gpui::base::text::TextViewDefaults;
+    use gpui_base::text::TextViewDefaults;
 
     cx.update(gpui_component::init);
     assert!(
@@ -477,7 +477,7 @@ impl Render for AutoHeight {
 fn a_scrollable_view_in_an_auto_height_parent_still_shows_its_document(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _view) = cx.update(|cx| {
-        guiraffe_gpui::open_window(
+        gpui_base::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                     Point::default(),

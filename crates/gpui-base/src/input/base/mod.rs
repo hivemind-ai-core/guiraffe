@@ -175,7 +175,7 @@ impl InputBase {
     /// never adds a native accessibility node or registers a focus handle. The
     /// relationship follows the frame's GPUI element-state lifetime.
     pub fn semantic_owner(self, editor: gpui::EntityId) -> Self {
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(guiraffe_test_support)]
         {
             Self {
                 base: self.base.semantic_owner([
@@ -185,7 +185,7 @@ impl InputBase {
                 ..self
             }
         }
-        #[cfg(not(any(test, feature = "test-support")))]
+        #[cfg(not(guiraffe_test_support))]
         {
             let _ = editor;
             self

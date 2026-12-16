@@ -29,10 +29,17 @@ reachable by name:
 | --------------------- | ----------------- | ---------------- |
 | `guiraffe_gpui::*`         | `gpui`            | always           |
 | `guiraffe_gpui::platform`  | `gpui_platform`   | always           |
-| `guiraffe_gpui::base`      | `gpui-base`       | always           |
 
-`guiraffe_gpui::application()` opens the platform and `guiraffe_gpui::init()`
-initializes GPUI and Base. The controls live in `guiraffe-gpui-component`
+It also owns what every layer above shares: the element extensions (`StyledExt`,
+`h_flex`/`v_flex`, `InteractiveElementExt`, `Placement`, `measure`) and UI test
+observation (`TestSupportExt`, `test_support`). Base (`guiraffe-gpui-base`) depends on it.
+
+`test-support` is published through Cargo `links` metadata: crates above that build
+observation code read `DEP_GUIRAFFE_GPUI_TEST_SUPPORT` in their `build.rs` and set
+`cfg(guiraffe_test_support)`, so they always agree with this crate's `ObservedElement`
+whatever feature set Cargo unifies for them.
+
+`guiraffe_gpui::application()` opens the platform. The controls live in `guiraffe-gpui-component`
 (imported as `gpui_component`) and the icons in `guiraffe-gpui-assets`, which
 depend on this crate and on `guiraffe-core`; `gpui_component::init` initializes
 the GUIraffe theme and the controls:
@@ -52,7 +59,7 @@ impl Render for Hello {
 fn main() {
     guiraffe_gpui::application().run(|cx| {
         gpui_component::init(cx);
-        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
+        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
             .expect("failed to open window");
     });
 }

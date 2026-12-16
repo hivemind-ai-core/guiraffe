@@ -30,7 +30,7 @@ inspector = [
     "gpui-base/inspector",
 ]
 syntect = ["dep:syntect", "dep:two-face"]
-test-support = ["gpui/test-support", "gpui-base/test-support"]
+test-support = ["gpui/test-support", "gpui-base/test-support", "guiraffe-gpui/test-support"]
 tree-sitter = ["dep:tree-sitter", "dep:tree-sitter-json"]
 tree-sitter-astro = ["tree-sitter", "dep:tree-sitter-astro-next"]
 tree-sitter-bash = ["tree-sitter", "dep:tree-sitter-bash"]
@@ -248,6 +248,7 @@ path = "../gpui-core"
 
 [dev-dependencies]
 gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["windows-manifest-provided-by-host", "test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 
 [dev-dependencies.indoc]
 version = "2"

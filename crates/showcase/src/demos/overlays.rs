@@ -3,10 +3,10 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
+use gpui_base::TestSupportExt;
 use gpui_component::button::Button;
 use guiraffe_components::{Text, Title};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
-use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Bounds, Context, Entity, InteractiveElement, IntoElement,
     ParentElement, Pixels, Render, StatefulInteractiveElement, Styled, Window, canvas, div, px,

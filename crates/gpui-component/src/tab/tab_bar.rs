@@ -1031,7 +1031,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "test-support")]
+    #[cfg(guiraffe_test_support)]
     #[gpui::test]
     fn overflow_menu_preserves_pointer_events_and_keyboard_activation(cx: &mut TestAppContext) {
         let position = Cell::new(point(px(0.), px(0.)));

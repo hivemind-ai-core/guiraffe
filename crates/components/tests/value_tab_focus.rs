@@ -1,3 +1,4 @@
+use gpui_base::Root;
 use gpui_component::button::Button;
 use guiraffe_components::{
     controls::{ValueControl, ValueStyle},
@@ -5,7 +6,7 @@ use guiraffe_components::{
 };
 use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement, Render,
-    Styled, TestAppContext, VisualTestContext, Window, base::Root, div,
+    Styled, TestAppContext, VisualTestContext, Window, div,
 };
 
 struct Row {

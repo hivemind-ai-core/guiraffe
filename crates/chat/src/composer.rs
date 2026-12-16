@@ -2,13 +2,13 @@ use crate::{
     Attachment, ChatEvent,
     commands::{self, TriggerKind},
 };
+use gpui_base::TestSupportExt;
 use gpui_component::{
     Disableable,
     input::{InputEvent, Textarea, TextareaState},
 };
 use guiraffe_components::Text;
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StyleContext, Variant};
-use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::{prelude::*, *};
 use guiraffe_overlays::search::{Command, SearchIndex};
 
@@ -152,11 +152,7 @@ impl Composer {
                 .encode_utf16()
                 .count() as u32;
             input.set_value(text, window, cx);
-            input.set_cursor_position(
-                guiraffe_gpui::base::input::Position::new(line, column),
-                window,
-                cx,
-            );
+            input.set_cursor_position(gpui_base::input::Position::new(line, column), window, cx);
         });
         self.refresh(cx);
     }

@@ -3,7 +3,7 @@ use crate::{
     toast::{Toast, ToastId},
     *,
 };
-use guiraffe_gpui::base::{Root, TestSupportExt};
+use gpui_base::{Root, TestSupportExt};
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
     AppContext, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render,
@@ -136,7 +136,7 @@ fn stacked_modal_escape_policy_and_focus_restore(cx: &mut TestAppContext) {
             .expect("second");
             window.render_frame(cx);
             window.press("tab", cx);
-            let trap = guiraffe_gpui::base::active_focus_trap(window, cx).expect("modal trap");
+            let trap = gpui_base::active_focus_trap(window, cx).expect("modal trap");
             assert!(trap.contains_focused(window, cx));
             window.press("escape", cx);
             assert_eq!(
@@ -375,7 +375,7 @@ fn loading_overlay_blocks_pointer_only_when_visible(cx: &mut TestAppContext) {
     let output = clicks.clone();
     let (handle, view) = cx
         .update(|cx| {
-            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
+            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| Loading {
                     loading: true,
                     clicks: output,
@@ -632,7 +632,7 @@ fn affix_anchors_all_six_positions(cx: &mut TestAppContext) {
     cx.update(init);
     let (handle, view) = cx
         .update(|cx| {
-            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
+            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| AffixDemo {
                     position: toast::ToastPosition::TopLeft,
                 })
@@ -789,7 +789,7 @@ fn review_4_stacked_confirm_resolves_its_own_id(cx: &mut TestAppContext) {
             window.render_frame(cx);
             window.focus(&first_focus, cx);
             window.dispatch_action(
-                Box::new(guiraffe_gpui::base::actions::Confirm { secondary: false }),
+                Box::new(gpui_base::actions::Confirm { secondary: false }),
                 cx,
             );
             (first, second)
@@ -834,7 +834,7 @@ fn review_8_tooltip_ui_uses_cross_axis_solver(cx: &mut TestAppContext) {
     cx.update(init);
     let (handle, _) = cx
         .update(|cx| {
-            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
+            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| PositionedTooltip)
             })
         })
@@ -942,7 +942,7 @@ fn review_13_loading_blocks_keyboard_then_restores_input(cx: &mut TestAppContext
     cx.update(init);
     let (handle, view) = cx
         .update(|cx| {
-            guiraffe_gpui::open_window(WindowOptions::default(), cx, |window, cx| {
+            gpui_base::open_window(WindowOptions::default(), cx, |window, cx| {
                 cx.new(|cx| {
                     let input = cx.new(|cx| {
                         let input = InputState::new(window, cx);
@@ -1205,7 +1205,7 @@ fn validation_failure_keeps_modal_and_focus_inside(cx: &mut TestAppContext) {
         assert_eq!(attempts.get(), 1);
         let host = OverlayHost::entity(window, cx).expect("host");
         assert_eq!(host.read(cx).stack().top().map(|entry| entry.id), Some(id));
-        let trap = guiraffe_gpui::base::active_focus_trap(window, cx).expect("modal trap");
+        let trap = gpui_base::active_focus_trap(window, cx).expect("modal trap");
         assert!(trap.contains_focused(window, cx));
     })
     .expect("window");

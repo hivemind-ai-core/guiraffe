@@ -215,7 +215,7 @@ fn picking_from_a_select_and_using_a_nested_popover_keeps_the_popover_open(
     // The Select list is the overlay opened from the popover (depth 1).
     let list = vcx.update(|window, cx| {
         window.render_frame(cx);
-        guiraffe_gpui::base::OverlayNode::surfaces(window, cx)
+        gpui_base::OverlayNode::surfaces(window, cx)
             .into_iter()
             .find(|(depth, _)| *depth == 1)
             .map(|(_, bounds)| bounds)
@@ -237,7 +237,7 @@ fn picking_from_a_select_and_using_a_nested_popover_keeps_the_popover_open(
     assert!(
         vcx.update(|window, cx| {
             window.render_frame(cx);
-            guiraffe_gpui::base::OverlayNode::surfaces(window, cx)
+            gpui_base::OverlayNode::surfaces(window, cx)
                 .iter()
                 .all(|(depth, _)| *depth == 0)
         }),

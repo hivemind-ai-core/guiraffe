@@ -1,8 +1,9 @@
 use crate::*;
+use gpui_base::Root;
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Render, Styled, TestAppContext, Window, WindowBounds, WindowHandle, WindowOptions, base::Root,
-    div, point, px, size, test::TestWindowExt,
+    Render, Styled, TestAppContext, Window, WindowBounds, WindowHandle, WindowOptions, div, point,
+    px, size, test::TestWindowExt,
 };
 use std::{cell::Cell, rc::Rc};
 struct Host {
@@ -1244,7 +1245,7 @@ fn toggle_commands_show_their_state_in_the_palette_and_menu_and_patch_in_place(
 }
 
 pub(crate) fn toggled_of(
-    found: &guiraffe_gpui::base::test_support::ElementSnapshot,
+    found: &gpui_base::test_support::ElementSnapshot,
 ) -> Option<guiraffe_gpui::Toggled> {
     match (found.indeterminate(), found.checked()) {
         (Some(true), _) => Some(guiraffe_gpui::Toggled::Mixed),

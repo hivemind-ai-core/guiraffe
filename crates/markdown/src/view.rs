@@ -100,7 +100,7 @@ impl MarkdownState {
         let share_initial_parse =
             source.len() > 32 * 1024 && pushed == source.len() && !source.contains('$');
         let (text, initial_analysis) = if share_initial_parse {
-            let (sender, receiver) = guiraffe_gpui::base::async_util::unbounded();
+            let (sender, receiver) = gpui_base::async_util::unbounded();
             let mut analysis = DocumentAnalysis::default();
             let text = cx.new(|cx| {
                 TextViewState::markdown_with_initial_sections(
@@ -587,7 +587,7 @@ impl RenderOnce for MarkdownView {
 
 /// The copy affordance shown under a code block: a ghost icon button that copies the
 /// code and shows a check mark for two seconds.
-fn copy_button(code: &guiraffe_gpui::base::text::CodeBlock) -> guiraffe_gpui::AnyElement {
+fn copy_button(code: &gpui_base::text::CodeBlock) -> guiraffe_gpui::AnyElement {
     use gpui_component::{
         IconName, Sizable as _,
         button::{Button, ButtonVariants as _},

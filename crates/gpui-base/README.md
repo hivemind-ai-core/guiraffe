@@ -49,7 +49,7 @@ For example, `Button::new("save")` has no padding, background, radius, or size b
 
 Depend on `gpui-kit`, which pins the GPUI crates `gpui-base` was built
 against and re-exports them as `guiraffe_gpui::gpui` and `guiraffe_gpui::platform`, with
-`gpui-base` itself always available at `guiraffe_gpui::base`. Turn off the default
+`gpui-base` itself always available at `gpui_base`. Turn off the default
 features to skip the styled layers:
 
 ```toml
@@ -68,21 +68,21 @@ GPUI in from somewhere other than `gpui-kit`.
 
 ## Initialization
 
-Call `guiraffe_gpui::base::init(cx)` once before creating windows or using foundation controls. It installs the global theme and focus-trap infrastructure required by the base layer.
+Call `gpui_base::init(cx)` once before creating windows or using foundation controls. It installs the global theme and focus-trap infrastructure required by the base layer.
 
 ```rust
 use guiraffe_gpui::*;
 
 fn main() {
     guiraffe_gpui::application().run(|cx| {
-        guiraffe_gpui::base::init(cx);
+        gpui_base::init(cx);
 
         // Create windows and views after initialization.
     });
 }
 ```
 
-If the application already calls `guiraffe_gpui::init(cx)`, do not call `guiraffe_gpui::base::init(cx)` again. The higher-level initializer includes base initialization.
+If the application already calls `gpui_base::init(cx)`, do not call `gpui_base::init(cx)` again. The higher-level initializer includes base initialization.
 
 ## Retained Rich-Text Selection
 
@@ -104,7 +104,7 @@ Foundation controls can be styled and given children like ordinary GPUI elements
 ```rust
 use guiraffe_gpui::prelude::*;
 use guiraffe_gpui::{Context, IntoElement, Render, Window, px, rgb};
-use guiraffe_gpui::base::Button;
+use gpui_base::Button;
 
 struct SaveButton;
 
@@ -132,7 +132,7 @@ An `ElementId` must remain stable within a view so GPUI can preserve focus and e
 ```rust
 use guiraffe_gpui::prelude::*;
 use guiraffe_gpui::{Context, IntoElement, Render, Window};
-use guiraffe_gpui::base::{Checkbox, CheckboxIndicator};
+use gpui_base::{Checkbox, CheckboxIndicator};
 
 struct Settings {
     telemetry: bool,
@@ -148,7 +148,7 @@ impl Render for Settings {
             .accessibility_label("Send anonymous usage data")
             .on_change(move |state, _, cx| {
                 _ = settings.update(cx, |this, cx| {
-                    this.telemetry = state == guiraffe_gpui::base::CheckboxState::Checked;
+                    this.telemetry = state == gpui_base::CheckboxState::Checked;
                     cx.notify();
                 });
             })
@@ -269,7 +269,7 @@ The global base theme can be customized after initialization:
 
 ```rust
 use guiraffe_gpui::{px, rgb};
-use guiraffe_gpui::base::Theme;
+use gpui_base::Theme;
 
 let theme = Theme::global_mut(cx);
 theme.tokens.colors.primary = rgb(0x2563eb).into();
@@ -299,9 +299,9 @@ The crates target different abstraction levels and can be used in the same appli
 | Default presentation | None                                                             | Included                                                   |
 | Visual style owner   | Application                                                      | Component library, customizable through its Theme and APIs |
 | Best suited for      | Custom design systems, registry components, and foundation reuse | Building complete desktop applications quickly             |
-| Initialization       | `guiraffe_gpui::base::init(cx)`                                       | `guiraffe_gpui::init(cx)`, which includes base initialization   |
+| Initialization       | `gpui_base::init(cx)`                                       | `gpui_base::init(cx)`, which includes base initialization   |
 
-Do not migrate from `gpui-component` by mechanically replacing imports. For example, `gpui_component::button::Button` is a fully styled higher-level component, while `guiraffe_gpui::base::Button` requires the caller to provide its children and all presentation styles.
+Do not migrate from `gpui-component` by mechanically replacing imports. For example, `gpui_component::button::Button` is a fully styled higher-level component, while `gpui_base::Button` requires the caller to provide its children and all presentation styles.
 
 ## Platform Support
 

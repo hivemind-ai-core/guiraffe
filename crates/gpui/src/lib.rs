@@ -1,22 +1,14 @@
-//! GUIraffe's GPUI facade: one dependency for GPUI, its platform backends and the
-//! Kit base layer, all forked into the GUIraffe workspace.
-//! Forked from GPUI Kit's `gpui-kit` 0.9.1 umbrella (Apache-2.0, Longbridge).
-//! `use guiraffe_gpui::*;` is GPUI, and each layer is reachable by name:
+//! GUIraffe's GPUI facade: one dependency for GPUI and its platform backends, forked into
+//! the GUIraffe workspace, plus the element extensions and UI test observation every layer
+//! above shares. Forked from GPUI Kit's `gpui-kit` 0.9.1 umbrella (Apache-2.0, Longbridge).
+//! `use guiraffe_gpui::*;` is GPUI; `platform` is `guiraffe-gpui-platform` on desktop.
 //!
-//! | Path              | Crate                     | Feature          |
-//! | ----------------- | ------------------------- | ---------------- |
-//! | `guiraffe_gpui::*`| `guiraffe-gpui-core`      | always           |
-//! | `platform`        | `guiraffe-gpui-platform`  | desktop          |
-//! | [`base`]          | `guiraffe-gpui-base`      | always           |
-//!
-//! On desktop, `application` opens the platform. Mobile applications
-//! supply their backend to `Application::with_platform`. [`init`] initializes the enabled
-//! layers:
+//! On desktop, `application` opens the platform. Mobile applications supply their backend
+//! to `Application::with_platform`. Windows with a Root, and the controls, come from the
+//! crates above (`gpui_component::init` and `gpui_component::open_window`):
 //!
 //! ```no_run
 //! use guiraffe_gpui::*;
-//!
-//! actions!(hello, [Quit]);
 //!
 //! struct Hello;
 //!
@@ -28,8 +20,7 @@
 //!
 //! fn main() {
 //!     guiraffe_gpui::application().run(|cx| {
-//!         guiraffe_gpui::init(cx);
-//!         guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
+//!         cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Hello))
 //!             .expect("failed to open window");
 //!     });
 //! }
@@ -109,43 +100,41 @@ pub use crate as gpui;
 #[cfg(feature = "test-support")]
 pub mod test;
 
-pub use ::gpui_base as base;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub use ::gpui_platform as platform;
-pub use gpui_base::is_mobile;
 
-/// Open a window with a Base Root and return the window and application content.
-/// Applications own quit/close actions and confirmation flows.
-/// Call [`init`] before opening application windows.
-/// The builder returns application content, not another Root.
+mod ext;
+mod observe;
+/// Headless observation behind [`TestSupportExt`]: frame records, element snapshots and text
+/// queries. Present with `test-support`.
+#[doc(hidden)]
+#[cfg(feature = "test-support")]
+pub mod test_support;
+
+/// Kit's per-side values with serde support; GPUI's own [`Edges`] keeps the name here.
+#[doc(hidden)]
+pub use ext::geometry::Edges as KitEdges;
+#[doc(hidden)]
+pub use ext::measure::measurement_enabled;
+#[cfg(any(feature = "inspector", debug_assertions))]
+pub use ext::styled::styled_ext_reflection_methods;
+pub use ext::{
+    event::{InteractiveElementExt, OngoingScrollExt},
+    geometry::{AxisExt, LengthExt, Placement, Side},
+    measure::{Measure, measure, measure_if},
+    styled::{RoleOverride, StyledExt, box_shadow, h_flex, v_flex},
+};
+/// Fluent UI test observation, inert unless `test-support` is enabled.
+pub use observe::{ObservedElement, ObservedTextElement, TestSupportExt, TestTextExt};
+
+/// Returns whether the application is compiled for iOS or Android.
 ///
-/// In an async context, call this inside `cx.update`.
-pub fn open_window<V: Render>(
-    options: WindowOptions,
-    cx: &mut App,
-    build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
-) -> Result<(AnyWindowHandle, Entity<V>)> {
-    let mut built = None;
-    let window = cx.open_window(options, |window, cx| {
-        let view = build(window, cx);
-        built = Some(view.clone());
-        cx.new(|cx| base::Root::new(view, window, cx))
-    })?;
-    Ok((
-        window.into(),
-        built.expect("open_window ran its build closure"),
-    ))
+/// This is a compile-time platform check, not a screen-size or input-device check.
+#[inline]
+pub const fn is_mobile() -> bool {
+    cfg!(any(target_os = "ios", target_os = "android"))
 }
 
 // Mobile applications provide their platform with `Application::with_platform`.
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub use platform::application;
-
-/// Initializes the Kit base layer. Call it once, before using anything else. The styled
-/// controls (`gpui_component::init`) and GUIraffe's crates initialize it themselves.
-pub fn init(cx: &mut App) {
-    gpui_base::init(cx);
-}
-
-/// Fluent UI test observation, inert unless `test-support` is enabled.
-pub use gpui_base::TestSupportExt;

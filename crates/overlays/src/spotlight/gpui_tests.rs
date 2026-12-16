@@ -254,10 +254,7 @@ impl Render for Inline {
 fn open_inline(
     cx: &mut TestAppContext,
     build: impl FnOnce(SpotlightState) -> SpotlightState + 'static,
-) -> (
-    WindowHandle<guiraffe_gpui::base::Root>,
-    Entity<SpotlightState>,
-) {
+) -> (WindowHandle<gpui_base::Root>, Entity<SpotlightState>) {
     cx.update(crate::init);
     let mut slot = None;
     let handle = cx

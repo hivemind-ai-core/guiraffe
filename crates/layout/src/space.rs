@@ -86,7 +86,7 @@ impl RenderOnce for Space {
         if let Some(width) = self.width {
             element = element.w(px(width));
         }
-        guiraffe_gpui::base::StyledExt::refine_style(element, &self.style)
+        gpui_base::StyledExt::refine_style(element, &self.style)
     }
 }
 

@@ -78,7 +78,7 @@ fn test_input_group_builder(cx: &mut TestAppContext) {
     });
 }
 
-#[cfg(feature = "test-support")]
+#[cfg(guiraffe_test_support)]
 mod interaction {
     use super::*;
     use crate::{Root, WindowExt as _};

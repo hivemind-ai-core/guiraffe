@@ -17,7 +17,7 @@ fn open(cx: &mut TestAppContext, start: &str) -> (AnyWindowHandle, Entity<Showca
     let handle = cx.update(move |cx| {
         gpui_component::init(cx);
         guiraffe_showcase::init(cx);
-        guiraffe_gpui::open_window(WindowOptions::default(), cx, move |window, cx| {
+        gpui_base::open_window(WindowOptions::default(), cx, move |window, cx| {
             let view = cx.new(|cx| Showcase::new(Some(&start), window, cx));
             *s2.borrow_mut() = Some(view.clone());
             guiraffe_overlays::root(view, window, cx)

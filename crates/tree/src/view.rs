@@ -4,6 +4,7 @@ use crate::search::{SearchScan, match_range, valid_highlight_ranges};
 use crate::{
     Children, Navigation, NodeId, Property, PropertyOptions, TreeModel, TreeSource, Value,
 };
+use gpui_base::Selectable;
 use gpui_component::{
     Sizable, Size as ControlSize,
     button::{Button, ButtonVariants},
@@ -18,7 +19,6 @@ use guiraffe_core::{
     control::{focus_ring, ring_visible},
     protocol::Source,
 };
-use guiraffe_gpui::base::Selectable;
 use guiraffe_gpui::prelude::FluentBuilder as _;
 use guiraffe_gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
@@ -2817,7 +2817,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn a_filling_viewport_follows_its_parent_height(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            guiraffe_gpui::base::init(cx);
+            gpui_base::init(cx);
             gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
@@ -2882,7 +2882,7 @@ mod tests {
         use guiraffe_gpui::test::TestQueryExt;
 
         cx.update(|cx| {
-            guiraffe_gpui::base::init(cx);
+            gpui_base::init(cx);
             gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
@@ -2907,7 +2907,7 @@ mod tests {
             .detach();
             let host = cx.new(|_| Host(view.clone(), renders.clone()));
             let container = cx.new(|_| Container(host));
-            guiraffe_gpui::base::Root::new(container, window, cx)
+            gpui_base::Root::new(container, window, cx)
         });
         window.run_until_parked();
         window.update(|window, cx| {
@@ -3023,7 +3023,7 @@ mod tests {
         Rc<Cell<usize>>,
     ) {
         cx.update(|cx| {
-            guiraffe_gpui::base::init(cx);
+            gpui_base::init(cx);
             gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
@@ -3057,7 +3057,7 @@ mod tests {
             })
             .detach();
             let panel = cx.new(|_| ListPanel(view.clone()));
-            guiraffe_gpui::base::Root::new(panel, window, cx)
+            gpui_base::Root::new(panel, window, cx)
         });
         window.run_until_parked();
         (view, window, hovers, notified)
@@ -3222,7 +3222,7 @@ mod tests {
     fn tree_pointer_selection_check_and_reorder(cx: &mut TestAppContext) {
         use guiraffe_gpui::test::{TestQueryExt, TestWindowExt};
         cx.update(|cx| {
-            guiraffe_gpui::base::init(cx);
+            gpui_base::init(cx);
             gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
@@ -3239,7 +3239,7 @@ mod tests {
                 events.borrow_mut().push(event.clone())
             })
             .detach();
-            guiraffe_gpui::base::Root::new(view.clone(), window, cx)
+            gpui_base::Root::new(view.clone(), window, cx)
         });
         window.run_until_parked();
         let expand =
@@ -3283,7 +3283,7 @@ mod tests {
     fn arrow_keys_report_the_cursor_and_leave_the_selection(cx: &mut TestAppContext) {
         use guiraffe_gpui::test::TestQueryExt;
         cx.update(|cx| {
-            guiraffe_gpui::base::init(cx);
+            gpui_base::init(cx);
             gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
@@ -3301,7 +3301,7 @@ mod tests {
                 events.borrow_mut().push(event.clone())
             })
             .detach();
-            guiraffe_gpui::base::Root::new(view.clone(), window, cx)
+            gpui_base::Root::new(view.clone(), window, cx)
         });
         window.run_until_parked();
         let expand =
@@ -3354,7 +3354,7 @@ mod tests {
     fn divider_resizes_and_restores_from_layout_store(cx: &mut TestAppContext) {
         use guiraffe_gpui::test::TestQueryExt;
         cx.update(|cx| {
-            guiraffe_gpui::base::init(cx);
+            gpui_base::init(cx);
             gpui_component::init(cx);
             guiraffe_core::apply(
                 GuiraffeTheme {
@@ -3371,8 +3371,8 @@ mod tests {
                 .split_ratio(0.5)
                 .persist_key("divider-test", cx)
         });
-        let (_, window) = cx
-            .add_window_view(|window, cx| guiraffe_gpui::base::Root::new(view.clone(), window, cx));
+        let (_, window) =
+            cx.add_window_view(|window, cx| gpui_base::Root::new(view.clone(), window, cx));
         window.run_until_parked();
         window.update(|_, cx| {
             assert_eq!(
@@ -3403,7 +3403,7 @@ mod tests {
     fn number_scrub_previews_until_pointer_release(cx: &mut TestAppContext) {
         use guiraffe_gpui::test::TestWindowExt;
         cx.update(|cx| {
-            guiraffe_gpui::base::init(cx);
+            gpui_base::init(cx);
             gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
@@ -3422,7 +3422,7 @@ mod tests {
                 events.borrow_mut().push(event.clone())
             })
             .detach();
-            guiraffe_gpui::base::Root::new(view.clone(), window, cx)
+            gpui_base::Root::new(view.clone(), window, cx)
         });
         window.run_until_parked();
         let grip =
@@ -3557,7 +3557,7 @@ mod tests {
     fn property_controls_emit_typed_edits_and_reset(cx: &mut TestAppContext) {
         use guiraffe_gpui::test::{TestQueryExt, TestWindowExt};
         cx.update(|cx| {
-            guiraffe_gpui::base::init(cx);
+            gpui_base::init(cx);
             gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
@@ -3578,7 +3578,7 @@ mod tests {
                 events.borrow_mut().push(event.clone())
             })
             .detach();
-            guiraffe_gpui::base::Root::new(view.clone(), window, cx)
+            gpui_base::Root::new(view.clone(), window, cx)
         });
         window.run_until_parked();
 
@@ -3695,7 +3695,7 @@ mod tests {
         Events,
     ) {
         cx.update(|cx| {
-            guiraffe_gpui::base::init(cx);
+            gpui_base::init(cx);
             gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
@@ -3707,7 +3707,7 @@ mod tests {
                 events.borrow_mut().push(event.clone())
             })
             .detach();
-            guiraffe_gpui::base::Root::new(view.clone(), window, cx)
+            gpui_base::Root::new(view.clone(), window, cx)
         });
         window.run_until_parked();
         (view, window, events)

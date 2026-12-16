@@ -175,9 +175,9 @@ impl Render for HelloWorld {
 fn main() {
     guiraffe_gpui::application().run(move |cx| {
         // This must be called before using any GPUI Component features.
-        guiraffe_gpui::init(cx);
+        gpui_base::init(cx);
 
-        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
+        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|_| HelloWorld)
         })
         .expect("Failed to open window");
@@ -185,7 +185,7 @@ fn main() {
 }
 ```
 
-`guiraffe_gpui::open_window` is the application window entry point and always mounts a Base `Root`. Component initialization registers styled window facilities; Cargo features do not select a different root type.
+`gpui_base::open_window` is the application window entry point and always mounts a Base `Root`. Component initialization registers styled window facilities; Cargo features do not select a different root type.
 
 ### Icons
 

@@ -67,7 +67,7 @@ struct TestChart {
 
 fn mount(cx: &mut TestAppContext) -> (TestChart, &mut VisualTestContext) {
     cx.update(|cx| {
-        guiraffe_gpui::base::init(cx);
+        gpui_base::init(cx);
         guiraffe_charts::init(cx);
         gpui_component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
@@ -99,7 +99,7 @@ fn mount(cx: &mut TestAppContext) -> (TestChart, &mut VisualTestContext) {
             }),
             unrelated: cx.new(|_| Unrelated(unrelated_renders.clone())),
         });
-        guiraffe_gpui::base::Root::new(content, window, cx)
+        gpui_base::Root::new(content, window, cx)
     });
     window.run_until_parked();
     (

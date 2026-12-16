@@ -2,7 +2,7 @@
 edition = "2024"
 name = "guiraffe-gpui-base"
 version = "0.1.0"
-build = false
+build = "build.rs"
 exclude = ["examples/"]
 autolib = false
 autobins = false
@@ -29,7 +29,7 @@ categories = ["gui"]
 bench = ["gpui/bench-support"]
 decimal = ["dep:rust_decimal"]
 inspector = ["gpui_macros/inspector", "gpui/inspector"]
-test-support = ["gpui/test-support"]
+test-support = ["gpui/test-support", "guiraffe-gpui/test-support"]
 
 [lib]
 name = "gpui_base"
@@ -136,6 +136,10 @@ features = ["derive"]
 [dependencies.serde_json]
 version = "1"
 
+[dependencies.guiraffe-gpui]
+version = "0.1.0"
+path = "../gpui"
+
 [dependencies.smallvec]
 version = "1"
 
@@ -163,6 +167,7 @@ path = "../gpui-core"
 
 [dev-dependencies]
 gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["windows-manifest-provided-by-host", "test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 gpui_platform = { package = "guiraffe-gpui-platform", path = "../gpui-platform", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
 
 [dev-dependencies.criterion]

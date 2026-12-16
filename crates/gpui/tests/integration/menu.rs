@@ -1,4 +1,5 @@
 use crate::common;
+use gpui_base::Root;
 use gpui_component::{
     button::Button,
     input::{Copy, Input, InputState, SelectAll, Textarea, TextareaState},
@@ -10,7 +11,7 @@ use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable as _,
     InputEvent, KeyDownEvent, KeyUpEvent, Keystroke, LongPressEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta, TestAppContext, TouchPhase, Window,
-    WindowHandle, actions, base::Root, div, point, prelude::*, px, size,
+    WindowHandle, actions, div, point, prelude::*, px, size,
 };
 use std::{cell::Cell, rc::Rc, time::Duration};
 
@@ -1030,10 +1031,10 @@ fn long_press_on_text_in_a_context_menu_trigger_selects(cx: &mut TestAppContext)
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(
-            guiraffe_gpui::base::TextSelection::selected_text(window, cx).trim(),
+            gpui_base::TextSelection::selected_text(window, cx).trim(),
             "quick"
         );
-        assert!(guiraffe_gpui::base::TextSelection::touch_selection(window, cx).is_some());
+        assert!(gpui_base::TextSelection::touch_selection(window, cx).is_some());
         assert!(window.try_find("popup-menu").is_none());
     })
     .unwrap();
@@ -1056,7 +1057,7 @@ fn long_press_on_blank_space_in_a_text_trigger_opens_the_menu(cx: &mut TestAppCo
     cx.run_until_parked();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        assert!(guiraffe_gpui::base::TextSelection::selected_text(window, cx).is_empty());
+        assert!(gpui_base::TextSelection::selected_text(window, cx).is_empty());
         assert!(window.try_find("popup-menu").is_some());
     })
     .unwrap();

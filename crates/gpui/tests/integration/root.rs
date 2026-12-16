@@ -60,7 +60,7 @@ fn open_window_wraps_the_view_in_a_root_and_returns_the_view(cx: &mut TestAppCon
     });
     let (handle, view) = cx
         .update(|cx| {
-            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| PlainView))
+            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| PlainView))
         })
         .expect("open_window");
     let root = handle.downcast::<Root>().expect("the root view is a Root");
@@ -182,14 +182,14 @@ fn cached_content_does_not_duplicate_automatic_layers(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn base_startup_keeps_the_same_root_even_when_component_is_compiled(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::base::init);
+    cx.update(gpui_base::init);
     let (window, content) = cx
         .update(|cx| {
-            guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| PlainView))
+            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| PlainView))
         })
         .unwrap();
     window
-        .downcast::<guiraffe_gpui::base::Root>()
+        .downcast::<gpui_base::Root>()
         .unwrap()
         .read_with(cx, |root, _| {
             assert_eq!(root.view().entity_id(), content.entity_id());

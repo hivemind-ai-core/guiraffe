@@ -60,10 +60,7 @@ fn seen(phase: &'static str, cx: &guiraffe_gpui::App) -> Seen {
         body: t.surface_shades().body,
         text: t.surface_shades().text,
         kit_primary: gpui_component::theme::Theme::global(cx).primary,
-        base_foreground: guiraffe_gpui::base::Theme::global(cx)
-            .tokens
-            .colors
-            .foreground,
+        base_foreground: gpui_base::Theme::global(cx).tokens.colors.foreground,
         outline: t.surface_shades().outline,
         scope: guiraffe_gpui::active_global_scope(),
     }

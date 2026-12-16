@@ -265,7 +265,7 @@ fn flow_default_short_label_uses_only_the_element_allocation() -> anyhow::Result
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_default_label"));
     let (window, _) = cx.update(|cx| {
         gpui_component::init(cx);
-        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| EmptyView))
+        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| EmptyView))
     })?;
     let node = Node::new(1, "Flow node", Point::default());
     let (_, counts) = window.update(&mut cx, |_, window, cx| {
@@ -578,7 +578,7 @@ fn warmed_chart_replays_cached_ink(cx: &mut guiraffe_gpui::TestAppContext) {
     }
 
     cx.update(|cx| {
-        guiraffe_gpui::base::init(cx);
+        gpui_base::init(cx);
         gpui_component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });

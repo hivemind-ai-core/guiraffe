@@ -25,9 +25,7 @@ pub mod date_picker;
 mod dialog;
 pub mod dock;
 mod element_ext;
-mod event;
 mod focus_trap;
-mod geometry;
 mod global_state;
 mod history;
 mod hover_card;
@@ -36,10 +34,8 @@ pub mod input;
 mod list_settings;
 #[cfg(all(target_os = "macos", not(test)))]
 mod macos_accessibility;
-mod measure;
 pub mod motion;
 mod number_input;
-mod observe;
 mod overlay_stack;
 mod overscroll;
 mod popover;
@@ -56,7 +52,6 @@ mod select;
 mod selectable_text;
 mod sheet;
 mod state_style;
-mod styled;
 mod switch;
 pub mod text;
 mod text_boundary;
@@ -102,11 +97,9 @@ pub use dialog::{
     DialogPopup, DialogTitle, DialogTrigger,
 };
 pub use element_ext::ElementExt;
-pub use event::{InteractiveElementExt, OngoingScrollExt};
 pub use focus_trap::FocusTrapElement;
 #[doc(hidden)]
 pub use focus_trap::active_focus_trap;
-pub use geometry::*;
 pub use global_state::{DeferredPopover, GlobalState};
 pub use history::History;
 pub use hover_card::{HoverCard, HoverCardState};
@@ -116,9 +109,6 @@ pub use list_settings::ListSettings;
 #[cfg(all(target_os = "macos", not(test)))]
 #[doc(hidden)]
 pub use macos_accessibility::install_window_hit_test_forwarder;
-#[doc(hidden)]
-pub use measure::measurement_enabled;
-pub use measure::{Measure, measure, measure_if};
 pub use motion::{
     Discrete, DiscreteError, Easing, EasingError, Interpolate, IterationCount, Keyframe,
     KeyframeError, Keyframes, LinearStop, MotionPhase, MotionReveal, MotionStatus, MotionTransform,
@@ -130,7 +120,6 @@ pub use motion::{
 pub use number_input::{
     Decrement, Increment, NumberInputEvent, NumberStep, StepAction, step_value,
 };
-pub use observe::{ObservedElement, ObservedTextElement, TestSupportExt, TestTextExt};
 pub use overlay_stack::{OverlayNode, OverlaySurface};
 pub use popover::{Popover, PopoverState};
 pub use popup::{POPUP_PRIORITY, Popup};
@@ -159,9 +148,6 @@ pub use sheet::Sheet;
 #[doc(hidden)]
 pub use slider::{Slider, SliderIndicator, SliderThumb, SliderTrack};
 pub use state_style::StateStyle;
-#[cfg(any(feature = "inspector", debug_assertions))]
-pub use styled::styled_ext_reflection_methods;
-pub use styled::{RoleOverride, StyledExt, box_shadow, h_flex, v_flex};
 pub use switch::{
     Switch, SwitchStyles, SwitchThumb, SwitchThumbStyles, SwitchTrack, SwitchTrackStyles,
 };
@@ -203,12 +189,26 @@ pub use virtual_list::{VirtualList, VirtualListScrollHandle, h_virtual_list, v_v
 
 use gpui::App;
 
-/// Returns whether the application is compiled for iOS or Android.
+/// Open a window with a Base [`Root`] and return the window and application content.
+/// Applications own quit/close actions and confirmation flows.
+/// Call [`init`] before opening application windows.
+/// The builder returns application content, not another Root.
 ///
-/// This is a compile-time platform check, not a screen-size or input-device check.
-#[inline]
-pub const fn is_mobile() -> bool {
-    cfg!(any(target_os = "ios", target_os = "android"))
+/// In an async context, call this inside `cx.update`.
+pub fn open_window<V: gpui::Render>(
+    options: gpui::WindowOptions,
+    cx: &mut App,
+    build: impl FnOnce(&mut gpui::Window, &mut App) -> gpui::Entity<V>,
+) -> anyhow::Result<(gpui::AnyWindowHandle, gpui::Entity<V>)> {
+    use gpui::AppContext as _;
+    let mut built = None;
+    let window = cx.open_window(options, |window, cx| {
+        let view = build(window, cx);
+        built = Some(view.clone());
+        cx.new(|cx| Root::new(view, window, cx))
+    })?;
+    let view = built.ok_or_else(|| anyhow::anyhow!("open_window did not run its build closure"))?;
+    Ok((window.into(), view))
 }
 
 /// Initializes global infrastructure owned by the base layer.
@@ -229,5 +229,20 @@ pub fn init(cx: &mut App) {
     root::init(cx);
 }
 
-#[cfg(any(test, feature = "test-support"))]
-pub mod test_support;
+#[doc(hidden)]
+#[cfg(guiraffe_test_support)]
+pub use guiraffe_gpui::test_support;
+
+#[doc(hidden)]
+pub use guiraffe_gpui::measurement_enabled;
+#[cfg(any(feature = "inspector", debug_assertions))]
+pub use guiraffe_gpui::styled_ext_reflection_methods;
+pub use guiraffe_gpui::{
+    AxisExt, InteractiveElementExt, KitEdges as Edges, LengthExt, Measure, ObservedElement,
+    ObservedTextElement, OngoingScrollExt, Placement, RoleOverride, Side, StyledExt,
+    TestSupportExt, TestTextExt, box_shadow, h_flex, is_mobile, measure, measure_if, v_flex,
+};
+/// Kit's geometry, under the path Base used before it moved to the facade.
+pub mod geometry {
+    pub use guiraffe_gpui::{AxisExt, KitEdges as Edges, LengthExt, Placement, Side};
+}

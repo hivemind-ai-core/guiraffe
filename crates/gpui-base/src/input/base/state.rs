@@ -5168,8 +5168,7 @@ impl<M: InputModeKind> Render for InputBaseState<M> {
                     .when(
                         accessibility.value_exposed
                             && !self.masked
-                            && (window.is_a11y_active()
-                                || cfg!(any(test, feature = "test-support"))),
+                            && (window.is_a11y_active() || cfg!(guiraffe_test_support)),
                         |this| this.aria_value(self.text.to_string()),
                     )
                     .on_a11y_action(gpui::AccessibleAction::Focus, {

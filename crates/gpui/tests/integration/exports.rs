@@ -65,11 +65,11 @@ mod gpui_by_name {
 
 /// The layers that are always present.
 mod always {
-    type Base = guiraffe_gpui::base::Button;
+    type Base = gpui_base::Button;
     const _APPLICATION: fn() -> guiraffe_gpui::Application = guiraffe_gpui::application;
     const _PLATFORM_APPLICATION: fn() -> guiraffe_gpui::Application =
         guiraffe_gpui::platform::application;
-    const _INIT: fn(&mut guiraffe_gpui::App) = guiraffe_gpui::init;
+    const _INIT: fn(&mut guiraffe_gpui::App) = gpui_base::init;
 }
 
 /// The opt-in facade feature enables GPUI's feature-gated profiler API.

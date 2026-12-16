@@ -54,7 +54,7 @@ fn composer(
     cx: &mut TestAppContext,
     configure: impl FnOnce(TextareaState) -> TextareaState,
 ) -> (
-    WindowHandle<guiraffe_gpui::base::Root>,
+    WindowHandle<gpui_base::Root>,
     Entity<Composer>,
     Entity<TextareaState>,
 ) {
@@ -670,7 +670,7 @@ fn shrinking_preserves_trailing_wrap_affinity_outside_the_shaped_range(cx: &mut 
 fn horizontally_scrolled_composer(
     cx: &mut TestAppContext,
 ) -> (
-    WindowHandle<guiraffe_gpui::base::Root>,
+    WindowHandle<gpui_base::Root>,
     Entity<Composer>,
     Entity<TextareaState>,
 ) {
@@ -1620,7 +1620,7 @@ fn scrolling_page(
     cx: &mut TestAppContext,
     value: String,
 ) -> (
-    WindowHandle<guiraffe_gpui::base::Root>,
+    WindowHandle<gpui_base::Root>,
     Entity<TextareaState>,
     guiraffe_gpui::ScrollHandle,
 ) {

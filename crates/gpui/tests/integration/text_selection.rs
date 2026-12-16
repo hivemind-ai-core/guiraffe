@@ -1,12 +1,9 @@
 use crate::common;
-use guiraffe_gpui::base::text::{TextView, TextViewState};
+use gpui_base::text::{TextView, TextViewState};
+use gpui_base::{SelectableText, TextSelection};
 use guiraffe_gpui::{
     AppContext as _, Bounds, Context, Entity, Modifiers, MouseButton, Pixels, Render,
-    TestAppContext, VisualTestContext, Window,
-    base::{SelectableText, TextSelection},
-    div, point,
-    prelude::*,
-    px,
+    TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
 };
 
 const COMPATIBLE_SELECTION_CODE: &str =
@@ -18,7 +15,7 @@ struct CompatibleSelectionView {
     text_view: Entity<TextViewState>,
     width: Pixels,
     top_padding: Pixels,
-    style: guiraffe_gpui::base::TextViewStyle,
+    style: gpui_base::TextViewStyle,
     heading_font_size: Pixels,
     extensions: gpui_component::text::MarkdownExtensions,
     show_plain_text: bool,
@@ -29,12 +26,11 @@ struct CompatibleSelectionView {
 impl CompatibleSelectionView {
     fn new(cx: &mut Context<Self>) -> Self {
         let source = format!("# `{COMPATIBLE_SELECTION_CODE}`");
-        let style = guiraffe_gpui::base::TextViewStyle::default().with_inline_code(
-            guiraffe_gpui::HighlightStyle {
+        let style =
+            gpui_base::TextViewStyle::default().with_inline_code(guiraffe_gpui::HighlightStyle {
                 background_color: Some(guiraffe_gpui::rgb(COMPATIBLE_SELECTION_COLOR).into()),
                 ..Default::default()
-            },
-        );
+            });
         Self {
             text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             width: px(640.),

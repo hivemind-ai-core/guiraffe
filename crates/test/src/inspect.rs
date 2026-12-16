@@ -178,7 +178,7 @@ impl NodeIndex {
     pub fn collect(window: &Window) -> Self {
         use guiraffe_gpui::test::TestQueryExt;
 
-        let texts = guiraffe_gpui::base::test_support::texts(window);
+        let texts = guiraffe_gpui::test_support::texts(window);
         let mut nodes: Vec<NodeFacts> = window
             .elements()
             .into_iter()

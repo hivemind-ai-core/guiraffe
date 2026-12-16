@@ -3,6 +3,7 @@
 //! sibling's list does not.
 use std::{cell::RefCell, rc::Rc};
 
+use gpui_base::OverlayNode;
 use gpui_component::{
     button::Button,
     menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
@@ -12,7 +13,7 @@ use gpui_component::{
 use guiraffe_gpui::{
     AppContext as _, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Pixels, Render, Styled, TestAppContext, TestSupportExt, VisualTestContext,
-    Window, base::OverlayNode, div, point, px, test::TestWindowExt,
+    Window, div, point, px, test::TestWindowExt,
 };
 
 type Log = Rc<RefCell<Vec<&'static str>>>;

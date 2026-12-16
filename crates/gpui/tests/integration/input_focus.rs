@@ -1,13 +1,12 @@
 use crate::common;
 
+use gpui_base::Root;
 use gpui_component::{
     button::Button,
     input::{AnyInputState, Editor, EditorState, Input, InputState, Textarea, TextareaState},
 };
 use guiraffe_gpui::{
-    AppContext, Context, Entity, Focusable, TestAppContext, Window, WindowHandle,
-    base::Root,
-    div, point,
+    AppContext, Context, Entity, Focusable, TestAppContext, Window, WindowHandle, div, point,
     prelude::*,
     px, size,
     test::{TestQueryExt, TestWindowExt},

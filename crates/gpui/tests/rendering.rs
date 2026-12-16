@@ -73,7 +73,7 @@ mod rendering {
         let mut cx = context(assets);
         let (handle, _) = cx
             .update(|cx| {
-                guiraffe_gpui::open_window(
+                gpui_base::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -246,7 +246,7 @@ mod rendering {
         let mut cx = context(Arc::new(Assets));
         let (handle, _) = cx
             .update(|cx| {
-                guiraffe_gpui::open_window(
+                gpui_base::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -329,7 +329,7 @@ mod rendering {
         let window_width = width + WRAP_PAD * 2. + 60.;
         let (handle, _) = cx
             .update(|cx| {
-                guiraffe_gpui::open_window(
+                gpui_base::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -472,7 +472,7 @@ mod rendering {
         });
         let (handle, _) = cx
             .update(|cx| {
-                guiraffe_gpui::open_window(
+                gpui_base::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -687,7 +687,7 @@ mod rendering {
     ) -> guiraffe_gpui::AnyWindowHandle {
         let (handle, _) = cx
             .update(|cx| {
-                guiraffe_gpui::open_window(
+                gpui_base::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {

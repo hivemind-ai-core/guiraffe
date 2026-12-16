@@ -2,9 +2,9 @@
 //! Run with `cargo test -p gpui-kit --no-default-features --test native_shutdown`.
 //! A desktop session is required; no TestAppContext or test scheduler is used.
 
+use gpui_base::text::{TextView, TextViewState};
 use guiraffe_gpui::{
     AppContext as _, Context, Entity, IntoElement, QuitMode, Render, Window, WindowOptions,
-    base::text::{TextView, TextViewState},
 };
 use std::{
     process::{Command, Stdio},
@@ -35,7 +35,7 @@ fn run_application(case: &str) {
                 gpui_component::init(cx);
             }
             let window = open_document.then(|| {
-                guiraffe_gpui::open_window(
+                gpui_base::open_window(
                     WindowOptions {
                         show: false,
                         focus: false,

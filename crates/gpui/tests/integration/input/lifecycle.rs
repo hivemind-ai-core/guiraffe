@@ -1,11 +1,12 @@
 //! Shared contracts at the styled Input, Textarea and Editor boundaries.
+use gpui_base::Root;
 use gpui_component::input::{
     Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState,
 };
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, ElementId, ElementInputHandler, Entity, InputHandler,
-    Render, Subscription, TestAppContext, Window, WindowHandle, base::Root, div, prelude::*, px,
-    size, test::TestWindowExt,
+    Render, Subscription, TestAppContext, Window, WindowHandle, div, prelude::*, px, size,
+    test::TestWindowExt,
 };
 
 pub(super) struct Fields {

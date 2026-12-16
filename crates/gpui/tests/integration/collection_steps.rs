@@ -73,7 +73,7 @@ impl Render for DocumentPicker {
 fn open_picker(
     cx: &mut TestAppContext,
 ) -> (
-    guiraffe_gpui::WindowHandle<guiraffe_gpui::base::Root>,
+    guiraffe_gpui::WindowHandle<gpui_base::Root>,
     Entity<DocumentPicker>,
 ) {
     cx.update(gpui_component::init);

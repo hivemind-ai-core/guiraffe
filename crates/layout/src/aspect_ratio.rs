@@ -117,7 +117,7 @@ impl RenderOnce for AspectRatio {
             .aspect_ratio(self.ratio)
             .overflow_hidden()
             .child(overlay);
-        element = guiraffe_gpui::base::StyledExt::refine_style(element, &self.style);
+        element = gpui_base::StyledExt::refine_style(element, &self.style);
         element
     }
 }

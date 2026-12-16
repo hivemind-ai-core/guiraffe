@@ -725,7 +725,7 @@ impl RenderOnce for Splitter {
         state.update(cx, |state, _| state.begin(&sizes));
 
         let element = div().id(self.id.clone()).size_full().child(group);
-        guiraffe_gpui::base::StyledExt::refine_style(element, &self.style)
+        gpui_base::StyledExt::refine_style(element, &self.style)
     }
 }
 

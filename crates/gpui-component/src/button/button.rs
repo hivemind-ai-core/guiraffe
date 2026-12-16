@@ -1532,7 +1532,7 @@ mod tests {
 
     /// A button keeps the application's focus handle, so focus the application
     /// gives it shows on the button and activates it from the keyboard.
-    #[cfg(feature = "test-support")]
+    #[cfg(guiraffe_test_support)]
     #[gpui::test]
     fn caller_owned_focus_handle_drives_focus_and_keyboard_activation(
         cx: &mut gpui::TestAppContext,

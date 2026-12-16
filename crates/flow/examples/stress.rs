@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_stress"));
     let (window, view) = cx.update(|cx| {
         gpui_component::init(cx);
-        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
+        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(graph, cx)
                     .expect("validated stress graph")

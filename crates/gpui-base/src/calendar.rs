@@ -1,7 +1,7 @@
 use crate::TestSupportExt as _;
 use std::rc::Rc;
 
-use crate::{h_flex, styled::StyledExt as _, v_flex};
+use crate::{StyledExt as _, h_flex, v_flex};
 use chrono::{Datelike, Local, NaiveDate, Weekday};
 use gpui::{
     AnyElement, App, Context, ElementId, Empty, Entity, EventEmitter, FocusHandle,

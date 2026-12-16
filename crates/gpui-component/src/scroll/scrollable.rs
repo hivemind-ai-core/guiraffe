@@ -338,7 +338,7 @@ fn render_scrollbar<H: ScrollbarHandle + Clone>(
         )
 }
 
-#[cfg(feature = "test-support")]
+#[cfg(guiraffe_test_support)]
 impl<E> ScrollableElement for gpui_base::test_support::Observed<E> where
     E: ScrollableElement + Element<PrepaintState = Option<gpui::Hitbox>>
 {

@@ -257,7 +257,7 @@ mod tests {
         cx.update(|window, cx| crate::test_redraw(window, cx));
     }
 
-    #[cfg(feature = "test-support")]
+    #[cfg(guiraffe_test_support)]
     #[gpui::test]
     fn records_displayed_text_under_its_identified_parent(cx: &mut gpui::TestAppContext) {
         use gpui::InteractiveElement as _;

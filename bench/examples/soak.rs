@@ -47,11 +47,11 @@ fn open_soak_window<V: guiraffe_gpui::Render>(
     }
 
     if !warm_repaint::enabled() {
-        return guiraffe_gpui::open_window(options, cx, build);
+        return gpui_base::open_window(options, cx, build);
     }
 
     let mut view = None;
-    let (window, _) = guiraffe_gpui::open_window(options, cx, |window, cx| {
+    let (window, _) = gpui_base::open_window(options, cx, |window, cx| {
         let child = build(window, cx);
         view = Some(child.clone());
         cx.new(|_| ReplayHost(child.into()))
@@ -81,7 +81,7 @@ fn finish_replay_frame(window: &mut VisualTestContext) {
     window.run_until_parked();
     // Text snapshots are test-only. A retained Fast root might not render
     // to clear them, so discard them at the replay boundary ourselves.
-    window.update(|window, _| guiraffe_gpui::base::test_support::begin_frame(window));
+    window.update(|window, _| gpui_base::test_support::begin_frame(window));
 }
 
 /// `SOAK_SCALE=n` divides every dataset size by `n` (profiling under callgrind).
@@ -227,7 +227,7 @@ fn timeline(run: impl FnOnce(&mut dyn FnMut(usize) -> Result<()>)) -> Result<()>
             })
             .collect();
         let sheet = DopeSheet::new(channels, TimeFormat::Frames(24.), 1_000., cx);
-        guiraffe_gpui::base::Root::new(sheet, window, cx)
+        gpui_base::Root::new(sheet, window, cx)
     });
     window.update(|window, cx| window.render_frame(cx));
     window.run_until_parked();
@@ -288,7 +288,7 @@ fn charts(
     let mount_started = Instant::now();
     let cx = TestAppContext::build(TestDispatcher::new(0), Some("charts_soak"));
     cx.update(|cx| {
-        guiraffe_gpui::base::init(cx);
+        gpui_base::init(cx);
         guiraffe_charts::init(cx);
         gpui_component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
@@ -2330,11 +2330,11 @@ mod mounted {
 
             window.update(|window, cx| {
                 window.render_frame(cx);
-                assert!(!guiraffe_gpui::base::test_support::texts(window).is_empty());
+                assert!(!gpui_base::test_support::texts(window).is_empty());
             });
             finish_replay_frame(&mut window);
             window.update(|window, _| {
-                assert!(guiraffe_gpui::base::test_support::texts(window).is_empty());
+                assert!(gpui_base::test_support::texts(window).is_empty());
             });
         }
 

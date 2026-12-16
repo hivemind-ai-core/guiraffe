@@ -245,7 +245,7 @@ impl Styled for Root {
 }
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(guiraffe_test_support)]
         crate::test_support::begin_frame(window);
         for plugin in &self.plugins {
             (plugin.prepare)(window, cx);

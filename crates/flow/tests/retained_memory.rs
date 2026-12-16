@@ -29,7 +29,7 @@ fn mounted_50k_graph_stays_within_peak_rss_budget() -> anyhow::Result<()> {
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_retained_memory"));
     let (window, view) = cx.update(|cx| {
         gpui_component::init(cx);
-        guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
+        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| FlowState::new(graph, cx).expect("fixture validates"))
         })
     })?;

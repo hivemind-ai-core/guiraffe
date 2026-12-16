@@ -2,15 +2,14 @@ use crate::{
     ChartSpec, DatumId, Domain, PreparedChart, Scene, SeriesId, paint,
     scene::{Hit, Position, Rect},
 };
+use gpui_base::{Disableable, TestSupportExt};
 use gpui_component::{Sizable, button::Button};
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, DispatchPhase, Entity, EventEmitter,
     HitboxBehavior, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseExitEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, Role, ScrollEvent,
-    StatefulInteractiveElement, StyleRefinement, Styled, WeakEntity, Window,
-    base::{Disableable, TestSupportExt},
-    canvas, div, px,
+    StatefulInteractiveElement, StyleRefinement, Styled, WeakEntity, Window, canvas, div, px,
 };
 use std::{
     cell::RefCell,

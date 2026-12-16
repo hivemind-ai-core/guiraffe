@@ -452,8 +452,8 @@ mod tests {
     use super::*;
     #[test]
     fn returns_to_saved_tab_and_falls_back_when_group_is_removed() {
+        use gpui_base::Placement;
         use gpui_component::dock::RootKind;
-        use guiraffe_gpui::base::Placement;
         let mut tree = PaneTree::new(RootKind::Any);
         let first = PanelId::from_u64(1);
         let second = PanelId::from_u64(2);

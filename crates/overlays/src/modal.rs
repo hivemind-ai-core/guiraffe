@@ -1,11 +1,11 @@
 //! Managed modal surfaces reuse Base focus/action handling and Controls content parts.
 use crate::{OverlayHost, stack::OverlayId};
+use gpui_base::{Dialog as BaseDialog, TestSupportExt};
 use gpui_component::{
     StyledExt,
     dialog::{DialogClose, DialogContent, DialogTitle},
 };
 use guiraffe_core::{GuiraffeTheme, Size};
-use guiraffe_gpui::base::{Dialog as BaseDialog, TestSupportExt};
 use guiraffe_gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Render, StyleRefinement, Styled, Window, div, prelude::FluentBuilder, px,

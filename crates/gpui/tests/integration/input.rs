@@ -53,7 +53,7 @@ impl Render for Inputs {
             )
     }
 }
-fn inputs(cx: &mut TestAppContext) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<Inputs>) {
+fn inputs(cx: &mut TestAppContext) -> (WindowHandle<gpui_base::Root>, Entity<Inputs>) {
     cx.update(gpui_component::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| Inputs {
@@ -278,12 +278,7 @@ impl Render for ScopedInputs {
             )
     }
 }
-fn scoped_inputs(
-    cx: &mut TestAppContext,
-) -> (
-    WindowHandle<guiraffe_gpui::base::Root>,
-    Entity<ScopedInputs>,
-) {
+fn scoped_inputs(cx: &mut TestAppContext) -> (WindowHandle<gpui_base::Root>, Entity<ScopedInputs>) {
     cx.update(gpui_component::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| ScopedInputs {

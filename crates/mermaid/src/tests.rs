@@ -13,7 +13,7 @@ use crate::{host::Host, view::Status};
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Host>) {
     cx.update(|cx| {
         gpui_component::init(cx);
-        guiraffe_gpui::open_window(
+        gpui_base::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                     Point::default(),

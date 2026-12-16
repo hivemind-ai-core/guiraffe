@@ -2,7 +2,7 @@
 //! [`DateTimePicker`] and [`DateTimeRangePicker`].
 //!
 //! Built from Kit parts: Kit's [`CalendarState`] (selection, month/year views, disabled
-//! matcher) rendered through the unstyled `guiraffe_gpui::base::Calendar`, Kit's segmented
+//! matcher) rendered through the unstyled `gpui_base::Calendar`, Kit's segmented
 //! `TimeFieldState`/`base::TimeField` for times, Kit `Button`s for presets, and Kit's
 //! positioning via GPUI `anchored`. GUIraffe owns the trigger, the popover, the theme
 //! tokens and API conventions §12 behaviour, which Kit's `DatePicker` facade cannot be configured to
@@ -11,6 +11,11 @@
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
+use gpui_base::{
+    Calendar as BaseCalendar, CalendarEvent, CalendarItemKind, CalendarState, CalendarView, Date,
+    HourCycle, Matcher, TimeField as BaseTimeField, TimeFieldEvent, TimeFieldState, TimePrecision,
+    TimeSegment,
+};
 use gpui_component::{
     Disableable, Selectable, Sizable,
     button::{Button, ButtonVariants},
@@ -24,15 +29,7 @@ use guiraffe_gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     FontFeatures, FontWeight, InteractiveElement, IntoElement, KeyBinding, MouseButton,
     ParentElement, Render, Role, SharedString, StatefulInteractiveElement, Styled, Subscription,
-    TestSupportExt, Window, actions, anchored,
-    base::{
-        Calendar as BaseCalendar, CalendarEvent, CalendarItemKind, CalendarState, CalendarView,
-        Date, HourCycle, Matcher, TimeField as BaseTimeField, TimeFieldEvent, TimeFieldState,
-        TimePrecision, TimeSegment,
-    },
-    deferred, div, point,
-    prelude::*,
-    px,
+    TestSupportExt, Window, actions, anchored, deferred, div, point, prelude::*, px,
 };
 use guiraffe_gpui_assets::IconName;
 
@@ -324,7 +321,7 @@ pub struct Picker<V: PickerValue> {
     open: bool,
     /// The open popover's place in the window's overlay stack, so presses on it count as
     /// inside a popover the picker lies in.
-    overlay: Option<guiraffe_gpui::base::OverlayNode>,
+    overlay: Option<gpui_base::OverlayNode>,
     focus: FocusHandle,
     calendar: Entity<CalendarState>,
     start_time: Entity<TimeFieldState>,
@@ -726,9 +723,9 @@ impl<V: PickerValue> Picker<V> {
 
     fn apply_open(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.overlay = open.then(|| {
-            self.overlay.clone().unwrap_or_else(|| {
-                guiraffe_gpui::base::OverlayNode::open(&self.focus, None, window, cx)
-            })
+            self.overlay
+                .clone()
+                .unwrap_or_else(|| gpui_base::OverlayNode::open(&self.focus, None, window, cx))
         });
         self.open = open;
         self.hover = None;
@@ -1145,7 +1142,7 @@ impl<V: PickerValue> Picker<V> {
                     .border_color(h(Rgb::TRANSPARENT))
                     .text_size(px(l.font))
                     .text_color(h(p.text));
-                let pressable = |el: guiraffe_gpui::base::CalendarItem, disabled: bool| {
+                let pressable = |el: gpui_base::CalendarItem, disabled: bool| {
                     if disabled {
                         el.text_color(h(p.disabled)).cursor_not_allowed()
                     } else {

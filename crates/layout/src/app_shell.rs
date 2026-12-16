@@ -4,7 +4,7 @@ use crate::gpui::IntoElement;
 use crate::responsive::Breakpoint;
 use crate::tokens::Size;
 
-use guiraffe_gpui::base::ElementExt as _;
+use gpui_base::ElementExt as _;
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext as _, Context, Entity, EventEmitter,
     InteractiveElement as _, ParentElement as _, Pixels, RenderOnce,
@@ -543,9 +543,9 @@ impl RenderOnce for AppShell {
             }
             body = match main {
                 ShellMain::Cached(main) => body.child(main.cached(main_style)),
-                ShellMain::Document(main) => body.child(
-                    guiraffe_gpui::base::StyledExt::refine_style(div(), &main_style).child(main),
-                ),
+                ShellMain::Document(main) => {
+                    body.child(gpui_base::StyledExt::refine_style(div(), &main_style).child(main))
+                }
             };
         }
         if let Some(aside) = aside {
@@ -581,7 +581,7 @@ impl RenderOnce for AppShell {
             });
         });
 
-        guiraffe_gpui::base::StyledExt::refine_style(shell, &style)
+        gpui_base::StyledExt::refine_style(shell, &style)
     }
 }
 

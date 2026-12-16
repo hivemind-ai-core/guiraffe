@@ -84,7 +84,7 @@ fn mount(cx: &mut TestAppContext, host_binds_tab: bool) -> Mounted<'_> {
             toggles: toggles.clone(),
         });
         parts = Some((sheet, host.read(cx).sibling.clone()));
-        guiraffe_gpui::base::Root::new(host, window, cx)
+        gpui_base::Root::new(host, window, cx)
     });
     vcx.simulate_resize(size(px(800.), px(400.)));
     vcx.run_until_parked();

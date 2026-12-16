@@ -165,7 +165,7 @@ impl Render for CompletionEditor {
 }
 
 struct Fixture {
-    handle: WindowHandle<guiraffe_gpui::base::Root>,
+    handle: WindowHandle<gpui_base::Root>,
     state: Entity<EditorState>,
     provider: Rc<Suggestions>,
     view: Entity<CompletionEditor>,

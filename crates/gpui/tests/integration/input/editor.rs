@@ -27,7 +27,7 @@ fn editor(
     cx: &mut TestAppContext,
     language: &'static str,
     value: &'static str,
-) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<EditorState>) {
+) -> (WindowHandle<gpui_base::Root>, Entity<EditorState>) {
     editor_with_readonly(cx, language, value, false)
 }
 
@@ -36,7 +36,7 @@ fn editor_with_readonly(
     language: &'static str,
     value: &'static str,
     readonly: bool,
-) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<EditorState>) {
+) -> (WindowHandle<gpui_base::Root>, Entity<EditorState>) {
     cx.update(gpui_component::init);
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
         cx.new(|cx| EditorFixture {
@@ -495,11 +495,7 @@ fn replace_overlay_tabs_to_replacement_and_replace_all_is_one_undo(cx: &mut Test
 
 fn custom_search_editor(
     cx: &mut TestAppContext,
-) -> (
-    WindowHandle<guiraffe_gpui::base::Root>,
-    Entity<EditorState>,
-    String,
-) {
+) -> (WindowHandle<gpui_base::Root>, Entity<EditorState>, String) {
     let value = (0..180)
         .map(|row| match row {
             20 | 90 => format!("Needle on row {row}"),

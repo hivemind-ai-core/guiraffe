@@ -15,7 +15,7 @@ pub fn window_root(
     start: Option<&str>,
     window: &mut guiraffe_gpui::Window,
     cx: &mut guiraffe_gpui::App,
-) -> guiraffe_gpui::Entity<guiraffe_gpui::base::Root> {
+) -> guiraffe_gpui::Entity<gpui_base::Root> {
     use guiraffe_gpui::AppContext as _;
     let view = cx.new(|cx| shell::Showcase::new(start, window, cx));
     guiraffe_overlays::root(view, window, cx)
@@ -26,7 +26,7 @@ pub fn snapshot_window_root(
     start: Option<&str>,
     window: &mut guiraffe_gpui::Window,
     cx: &mut guiraffe_gpui::App,
-) -> guiraffe_gpui::Entity<guiraffe_gpui::base::Root> {
+) -> guiraffe_gpui::Entity<gpui_base::Root> {
     use guiraffe_gpui::AppContext as _;
     let view = cx.new(|cx| shell::Showcase::new(start, window, cx).with_static_header());
     guiraffe_overlays::root(view, window, cx)

@@ -252,7 +252,8 @@ pub fn begin_frame(window: &Window) {
 }
 
 /// Records text painted at `bounds`. Call it while painting the element.
-pub(crate) fn record_text(
+#[doc(hidden)]
+pub fn record_text(
     text: SharedString,
     alternative: bool,
     bounds: Bounds<Pixels>,
@@ -421,7 +422,8 @@ impl<E: Element> Observed<E> {
 
     /// Replaces the observed element while keeping its observation, so a
     /// wrapper inside it is seen by the snapshot.
-    pub(crate) fn map_inner<F>(self, f: impl FnOnce(E) -> F) -> Observed<F> {
+    #[doc(hidden)]
+    pub fn map_inner<F>(self, f: impl FnOnce(E) -> F) -> Observed<F> {
         Observed {
             inner: f(self.inner),
             focus: self.focus,
@@ -431,14 +433,16 @@ impl<E: Element> Observed<E> {
 
     /// Query semantics come from this exact descendant, without changing native
     /// accessibility, focus registration, frame geometry or GPUI identity.
-    pub(crate) fn semantic_owner(mut self, path: impl IntoIterator<Item = ElementId>) -> Self {
+    #[doc(hidden)]
+    pub fn semantic_owner(mut self, path: impl IntoIterator<Item = ElementId>) -> Self {
         let path: SmallVec<_> = path.into_iter().collect();
         assert!(!path.is_empty(), "semantic owner path is nonempty");
         self.semantic_owner = Some(path);
         self
     }
 
-    pub(crate) fn new(inner: E) -> Self {
+    #[doc(hidden)]
+    pub fn new(inner: E) -> Self {
         assert!(
             Element::id(&inner).is_some(),
             "test_support requires an existing ElementId"
@@ -628,7 +632,8 @@ pub struct ObservedText<E> {
     alternative: bool,
 }
 impl<E: Element> ObservedText<E> {
-    pub(crate) fn new(inner: E, text: SharedString, alternative: bool) -> Self {
+    #[doc(hidden)]
+    pub fn new(inner: E, text: SharedString, alternative: bool) -> Self {
         Self {
             inner,
             text,

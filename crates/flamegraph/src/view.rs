@@ -1,14 +1,13 @@
 use crate::strips::{Projection, RowStrips};
 use crate::{FlameLayout, Frame, FrameClicked, FrameId, FrameSource, LayoutError, Search};
+use gpui_base::{Root, RootPlugin};
 use gpui_component::button::Button;
 use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
 use guiraffe_gpui::{
     App, AppContext, Bounds, ContentMask, Context, DispatchPhase, Entity, EventEmitter,
     FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels,
     Point, Render, Role, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Task,
-    TestSupportExt, WeakEntity, Window,
-    base::{Root, RootPlugin},
-    canvas, div, fill, point, px, size,
+    TestSupportExt, WeakEntity, Window, canvas, div, fill, point, px, size,
 };
 use std::{
     cell::RefCell,
@@ -914,7 +913,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn plot_pointer_zoom_pan_focus_and_reset(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            guiraffe_gpui::base::init(cx);
+            gpui_base::init(cx);
             init(cx);
             gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
@@ -935,7 +934,7 @@ mod tests {
             .detach();
             let host = cx.new(|_| Host(graph.clone(), renders.clone()));
             let container = cx.new(|_| Container(host));
-            guiraffe_gpui::base::Root::new(container, window, cx)
+            gpui_base::Root::new(container, window, cx)
         });
         window.run_until_parked();
         window.update(|window, cx| window.draw(cx).clear(cx));

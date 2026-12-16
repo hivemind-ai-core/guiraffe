@@ -1241,7 +1241,7 @@ impl Element for Inline {
         cx: &mut App,
     ) {
         let bounds = Bounds::new(self.paint_origin.unwrap_or(bounds.origin), bounds.size);
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(guiraffe_test_support)]
         crate::test_support::record_text(self.text.clone(), false, bounds, window);
         let current_view = window.current_view();
         let hitbox = prepaint;

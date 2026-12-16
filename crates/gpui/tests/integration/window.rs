@@ -609,7 +609,7 @@ struct FocusParts {
 impl Render for FocusParts {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().flex().flex_col().child(
-            guiraffe_gpui::base::AccordionTrigger::new("disclosure")
+            gpui_base::AccordionTrigger::new("disclosure")
                 .track_focus(&self.handles[0])
                 .size_8(),
         )

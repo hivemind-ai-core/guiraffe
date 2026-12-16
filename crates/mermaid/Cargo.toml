@@ -22,6 +22,7 @@ guiraffe-core.workspace = true
 mermaid-rs-renderer = { package = "guiraffe-mermaid-renderer", path = "../mermaid-renderer", version = "0.1.0", default-features = false }
 
 [dev-dependencies]
+gpui-base.workspace = true
 gpui-component = { workspace = true, features = ["test-support"] }
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["snapshot"] }

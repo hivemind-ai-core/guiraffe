@@ -5,8 +5,9 @@ renderer. The forked crates are ordinary workspace members under `crates/`, publ
 GUIraffe names; there is no `[patch.crates-io]` and no `vendor/` directory. Crates used
 unmodified stay normal crates.io dependencies, pinned to exact versions.
 
-GUIraffe code depends on `guiraffe-gpui` (`use guiraffe_gpui::...`): GPUI, its platform, and the
-Kit `base`, `component` and `assets` layers, the surface the `gpui-kit` umbrella used to give.
+GUIraffe code depends on `guiraffe-gpui` (`use guiraffe_gpui::...`): GPUI, its platform, the
+element extensions and UI test observation. The Kit layers are their own dependencies
+(`gpui-base`, `gpui-component`, `guiraffe-gpui-assets`) above it.
 Applications can take everything through the `guiraffe` umbrella crate instead
 (`guiraffe::gpui`, `guiraffe::components`, ...; larger blocks behind features).
 
@@ -93,6 +94,10 @@ GUIraffe crates depend on `guiraffe-gpui-component` (`gpui_component`) and
 `gpui_component::init` is the one init an app calls: it runs `guiraffe_core::init`, keeps a
 theme applied before it, and initializing again is a no-op. The shared text context menu moved
 to `gpui_component::text_menu`, and `kit_size(size)` became `gpui_component::Size::from(size)`.
+The facade does not depend on Base: `open_window` and `init` moved to `gpui_base` (re-exported
+by `gpui_component`), and the extensions and `test_support` moved down into the facade. Code that
+builds observation types uses `cfg(guiraffe_test_support)` from the facade's `links` metadata
+(see the facade README), never its own `test-support` feature.
 
 ## Lints and tests
 

@@ -53,7 +53,7 @@ pub struct TrimPreview {
 }
 
 /// The lanes element.
-type Lanes = guiraffe_gpui::base::ObservedElement<Stateful<Div>>;
+type Lanes = gpui_base::ObservedElement<Stateful<Div>>;
 type Attach = dyn Fn(Lanes, &WeakEntity<TracksView>) -> Lanes;
 
 /// The view's external drop: the erased drop target and the live preview.

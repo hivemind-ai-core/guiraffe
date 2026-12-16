@@ -1,9 +1,10 @@
 use crate::common;
+use gpui_base::Root;
 use gpui_component::input::{Enter, Input, InputEvent, InputState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, Entity, IntoElement, Render, SharedString,
-    Subscription, TestAppContext, Window, WindowHandle, base::Root, div, point, prelude::*, px,
-    size, test::TestWindowExt,
+    Subscription, TestAppContext, Window, WindowHandle, div, point, prelude::*, px, size,
+    test::TestWindowExt,
 };
 use std::ops::Range;
 

@@ -123,7 +123,7 @@ impl RenderOnce for Stack {
         if self.grow {
             element = element.flex_grow_1();
         }
-        element = guiraffe_gpui::base::StyledExt::refine_style(element, &self.style);
+        element = gpui_base::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }

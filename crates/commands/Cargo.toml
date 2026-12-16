@@ -26,6 +26,7 @@ schemars = "1"
 thiserror = "2"
 
 [dev-dependencies]
+gpui-base.workspace = true
 gpui-component = { workspace = true, features = ["test-support"] }
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["render", "snapshot"] }

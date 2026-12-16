@@ -192,7 +192,7 @@ fn a_controlled_popover_closed_by_unmounting_cleans_up_and_reopens(cx: &mut Test
             window.render_frame(cx);
             (
                 host.read(cx).field.is_focused(window),
-                guiraffe_gpui::base::OverlayNode::surfaces(window, cx).len(),
+                gpui_base::OverlayNode::surfaces(window, cx).len(),
             )
         });
         assert!(focused, "round {round}: focus returns to the field");

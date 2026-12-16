@@ -6,6 +6,7 @@ use crate::{
     stack::{Dismiss, OverlayId, OverlayKind, OverlayStack, Policy},
     toast::{Toast, ToastId, ToastPosition, ToastQueue},
 };
+use gpui_base::{Root, RootPlugin, TestSupportExt};
 use gpui_component::{
     WindowExt,
     notification::{Notification, NotificationType},
@@ -13,7 +14,6 @@ use gpui_component::{
 };
 use guiraffe_core::{GuiraffeTheme, Severity, Size};
 use guiraffe_gpui::StatefulInteractiveElement;
-use guiraffe_gpui::base::{Root, RootPlugin, TestSupportExt};
 use guiraffe_gpui::prelude::FluentBuilder;
 use guiraffe_gpui::{
     Anchor, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,

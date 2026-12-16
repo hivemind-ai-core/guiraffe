@@ -1,6 +1,7 @@
 use super::*;
+use gpui_base::Root;
 use guiraffe_gpui::{
-    Bounds, TestAppContext, WindowBounds, WindowHandle, WindowOptions, base::Root, point, px, size,
+    Bounds, TestAppContext, WindowBounds, WindowHandle, WindowOptions, point, px, size,
     test::TestWindowExt,
 };
 use guiraffe_motion::MotionPrefs;

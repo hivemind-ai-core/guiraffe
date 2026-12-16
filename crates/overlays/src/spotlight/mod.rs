@@ -50,11 +50,11 @@ use crate::{
     OverlayError, OverlayHost, search,
     stack::{OverlayId, OverlayKind, Policy},
 };
+use gpui_base::TestSupportExt;
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{Sizable, StyledExt};
 use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, StateKind, Variant};
-use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::prelude::FluentBuilder;
 use guiraffe_gpui::{
     AnyElement, App, AppContext, BoxShadow, ClickEvent, Context, Entity, EventEmitter, FontWeight,

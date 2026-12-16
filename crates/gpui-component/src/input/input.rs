@@ -1099,7 +1099,7 @@ mod tests {
         });
         // Normal builds leave the value lazy without an accessibility client;
         // test-support reads that same production value path eagerly.
-        let expected_value = cfg!(feature = "test-support").then(|| "initial".to_owned());
+        let expected_value = cfg!(guiraffe_test_support).then(|| "initial".to_owned());
         assert_eq!(*captured.borrow(), Some((expected_value.clone(), true)));
 
         let state = probe.read_with(cx, |probe, _| probe.state.clone());
