@@ -4,19 +4,18 @@ use std::{
     rc::Rc,
 };
 
+use gpui_component::{
+    Sizable,
+    badge::Badge,
+    button::Button,
+    checkbox::Checkbox,
+    input::{Input, InputState},
+};
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, Focusable, HeadlessAppContext, InteractiveElement,
     IntoElement, Keystroke, Modifiers, MouseMoveEvent, ParentElement, PlatformInput, Render,
-    SharedString, StyleRefinement, Styled, Window, WindowHandle,
-    component::{
-        Sizable,
-        badge::Badge,
-        button::Button,
-        checkbox::Checkbox,
-        input::{Input, InputState},
-    },
-    div, point, px, rgb, size,
+    SharedString, StyleRefinement, Styled, Window, WindowHandle, div, point, px, rgb, size,
 };
 use guiraffe_state::{Event, Fx, Selected, Store};
 use guiraffe_test::render::RenderCounter;
@@ -342,7 +341,7 @@ fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = HeadlessAppContext::with_asset_source(
         text,
-        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui_assets::Assets),
     );
     app.update(guiraffe_components::init);
     app

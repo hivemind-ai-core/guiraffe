@@ -5,18 +5,17 @@
 
 use std::{sync::Arc, time::Duration};
 
+use gpui_component::{
+    Disableable, Selectable,
+    button::{Button, ButtonVariants},
+    checkbox::Checkbox,
+    input::{Input, InputEvent, InputState},
+};
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
-    Subscription, Window, WindowOptions,
-    component::{
-        Disableable, Selectable,
-        button::{Button, ButtonVariants},
-        checkbox::Checkbox,
-        input::{Input, InputEvent, InputState},
-    },
-    div, px,
+    Subscription, Window, WindowOptions, div, px,
 };
 use guiraffe_router::{Route, Router, routes};
 use guiraffe_state::{Event, Fx, Selected, Store, UndoEvent};
@@ -404,7 +403,7 @@ fn main() {
                 let shell = cx.new(|cx| Shell::new(store, window, cx));
                 #[cfg(feature = "devtools")]
                 shell.read(cx).devtools.clone().focus(window, cx);
-                cx.new(|cx| guiraffe_gpui::component::Root::new(shell, window, cx))
+                cx.new(|cx| gpui_component::Root::new(shell, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the todos window: {error}");

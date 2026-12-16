@@ -388,7 +388,7 @@ impl PopupMenu {
     ) -> Entity<Self> {
         // Capture the scoped section style where the menu is built: a menu
         // renders in a deferred layer, outside its trigger's style scope.
-        let scoped = super::section_style::scoped(cx);
+        let scoped = guiraffe_core::menu_section::scoped_style();
         cx.new(|cx| {
             let mut menu = Self::new(cx);
             menu.section_style = scoped;

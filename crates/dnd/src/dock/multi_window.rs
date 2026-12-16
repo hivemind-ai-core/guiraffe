@@ -1,12 +1,12 @@
 //! Explicit window moves for application-owned panel instances.
 use super::{DockArea, DockPlacement, Panel, panel_handle};
+use gpui_component::dock::{InsertTarget, NodeId, PaneRef, PaneTree, PanelId};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe, names,
 };
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, Focusable, SharedString, Subscription,
     WeakEntity, Window, WindowOptions,
-    component::dock::{InsertTarget, NodeId, PaneRef, PaneTree, PanelId},
 };
 use guiraffe_layout::LayoutStore;
 use guiraffe_windows::{OpenMode, WindowKey, WindowManager};
@@ -452,7 +452,8 @@ mod tests {
     use super::*;
     #[test]
     fn returns_to_saved_tab_and_falls_back_when_group_is_removed() {
-        use guiraffe_gpui::{base::Placement, component::dock::RootKind};
+        use gpui_component::dock::RootKind;
+        use guiraffe_gpui::base::Placement;
         let mut tree = PaneTree::new(RootKind::Any);
         let first = PanelId::from_u64(1);
         let second = PanelId::from_u64(2);

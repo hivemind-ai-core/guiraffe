@@ -111,7 +111,7 @@ pub use typography::{Text, Title};
 
 /// Initialize dependencies (theme, motion). Idempotent.
 pub fn init(cx: &mut guiraffe_gpui::App) {
-    guiraffe_core::init(cx);
+    gpui_component::init(cx);
     guiraffe_motion::init(cx);
     segmented::init(cx);
     canvas::init(cx);

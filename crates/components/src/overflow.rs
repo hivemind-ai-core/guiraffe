@@ -22,19 +22,17 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use gpui_component::{
+    IconName, Selectable, Sizable, Size as KitSize,
+    button::{Button, ButtonVariants},
+    menu::{DropdownMenu, PopupMenu},
+};
 use guiraffe_core::Size;
 use guiraffe_gpui::{
     AnyElement, App, Axis, Bounds, ContentMask, Context, Element, ElementId, GlobalElementId,
     InspectorElementId, InteractiveElement, IntoElement, LayoutId, ParentElement, Pixels, Point,
-    Refineable, SharedString, Style, StyleRefinement, Styled, Window,
-    component::{
-        IconName, Selectable, Sizable, Size as KitSize,
-        button::{Button, ButtonVariants},
-        menu::{DropdownMenu, PopupMenu},
-    },
-    div,
-    prelude::FluentBuilder as _,
-    px,
+    Refineable, SharedString, Style, StyleRefinement, Styled, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 
 /// How many items can be pinned into the row at once.

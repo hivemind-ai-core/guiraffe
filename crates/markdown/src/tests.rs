@@ -74,7 +74,7 @@ fn lock(collected: &std::sync::Mutex<Collected>) -> std::sync::MutexGuard<'_, Co
 
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Host>) {
     cx.update(|cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         guiraffe_gpui::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
@@ -267,7 +267,7 @@ impl Render for Static {
 #[guiraffe_gpui::test]
 fn a_mermaid_fence_paints_a_diagram_in_place_of_its_code_block(cx: &mut TestAppContext) {
     let source = "Before\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\nAfter";
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, _view) = cx.update(|cx| {
         guiraffe_gpui::open_window(
             WindowOptions {
@@ -315,7 +315,7 @@ fn first_layout_highlights_the_same_number_of_fences_at_both_scales(cx: &mut Tes
         let count = highlighted.clone();
         let source = "```text\nA line of code\n```\n\n".repeat(blocks);
         let (window, _) = cx.update(|cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             TextViewDefaults::new()
                 .with_code_block_highlighter(move |_| {
                     count.fetch_add(1, Ordering::Relaxed);
@@ -361,7 +361,7 @@ fn first_layout_highlights_the_same_number_of_fences_at_both_scales(cx: &mut Tes
 fn the_kit_installs_a_code_block_highlighter(cx: &mut TestAppContext) {
     use guiraffe_gpui::base::text::TextViewDefaults;
 
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     assert!(
         cx.update(|cx| TextViewDefaults::global(cx).has_code_block_highlighter()),
         "gpui-kit/syntect must install the highlighter every text view inherits"
@@ -475,7 +475,7 @@ impl Render for AutoHeight {
 
 #[guiraffe_gpui::test]
 fn a_scrollable_view_in_an_auto_height_parent_still_shows_its_document(cx: &mut TestAppContext) {
-    cx.update(guiraffe_core::init);
+    cx.update(gpui_component::init);
     let (handle, _view) = cx.update(|cx| {
         guiraffe_gpui::open_window(
             WindowOptions {

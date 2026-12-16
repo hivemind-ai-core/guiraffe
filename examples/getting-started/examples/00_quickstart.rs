@@ -1,9 +1,5 @@
-use guiraffe_gpui::{
-    AppContext, WindowOptions,
-    component::{Root, button::Button},
-    div,
-    prelude::*,
-};
+use gpui_component::{Root, button::Button};
+use guiraffe_gpui::{AppContext, WindowOptions, div, prelude::*};
 use guiraffe_ui::ui;
 
 #[derive(Default)]

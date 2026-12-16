@@ -11,6 +11,7 @@ use crate::{
         Decide, Decision, Export, LoadRequest, Loaded, LoadedGolden, Mode, Review, Row, Shared,
     },
 };
+use gpui_component::{button::Button, dock::BasePanel};
 use guiraffe_commands::{
     Command, CommandId, CommandScope, Commands, Handler, Keybinding,
     ribbon::{
@@ -34,11 +35,7 @@ use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
     Hsla, ImageSource, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement,
     Pixels as Px, Render, RenderImage, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, TestSupportExt, Window, canvas,
-    component::{button::Button, dock::BasePanel},
-    div, img,
-    prelude::FluentBuilder,
-    px,
+    Subscription, TestSupportExt, Window, canvas, div, img, prelude::FluentBuilder, px,
 };
 use guiraffe_state::{Selected, Store};
 use guiraffe_ui::{ControlHandle, ui};
@@ -717,7 +714,7 @@ impl ReviewApp {
                 cx,
             );
             dock.set_center(
-                guiraffe_gpui::component::dock::DockLayout::tabs()
+                gpui_component::dock::DockLayout::tabs()
                     .panel_view(panel_handle(compare.clone()), cx),
                 window,
                 cx,

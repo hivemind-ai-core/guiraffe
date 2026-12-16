@@ -38,7 +38,7 @@ fn mount<V: Render>(
     build: impl FnOnce(&mut App) -> Entity<V>,
 ) -> (Entity<V>, Rc<Cell<usize>>, &mut VisualTestContext) {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let mut editor = None;

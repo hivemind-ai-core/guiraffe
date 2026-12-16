@@ -53,7 +53,7 @@ pub fn options() -> FlowOptions {
 }
 
 fn open(cx: &mut TestAppContext) -> (Entity<FlowState>, &mut VisualTestContext) {
-    cx.update(guiraffe_core::init);
+    cx.update(gpui_component::init);
     let (view, vcx) = cx.add_window_view(|_, cx| {
         FlowState::new(graph(), cx)
             .unwrap_or_else(|e| panic!("{e:?}"))
@@ -150,7 +150,7 @@ fn port_shapes_and_dimmed_nodes_golden() -> anyhow::Result<()> {
         let editor = editor.clone();
         let image = Snapshotter::new()?
             .with_setup(move |cx| {
-                guiraffe_core::init(cx);
+                gpui_component::init(cx);
                 apply(
                     GuiraffeTheme {
                         scheme,

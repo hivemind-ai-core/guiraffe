@@ -51,7 +51,7 @@ mod widget_specs;
 /// Register MermaidView for document authoring.
 pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
     }
     use guiraffe_core::widget_catalog::{WidgetRegistration, WidgetRegistry};
     use guiraffe_gpui::IntoElement;

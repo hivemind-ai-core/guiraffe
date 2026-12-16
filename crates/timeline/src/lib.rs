@@ -103,8 +103,8 @@ pub use spectrum::{
 
 /// Register the keyboard bindings of the editable views (see [`edit::init`]).
 pub fn init(cx: &mut guiraffe_gpui::App) {
-    if !cx.has_global::<guiraffe_gpui::component::Theme>() {
-        guiraffe_core::init(cx);
+    if !cx.has_global::<gpui_component::Theme>() {
+        gpui_component::init(cx);
     }
     tracks_view::document::register(cx);
     gantt_view::document::register(cx);

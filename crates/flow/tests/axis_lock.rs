@@ -88,7 +88,7 @@ fn mount(
     cx: &mut TestAppContext,
     graph: Graph,
 ) -> (guiraffe_gpui::Entity<FlowState>, &mut VisualTestContext) {
-    cx.update(guiraffe_core::init);
+    cx.update(gpui_component::init);
     let (view, vcx) =
         cx.add_window_view(|_, cx| FlowState::new(graph, cx).unwrap_or_else(|e| panic!("{e:?}")));
     vcx.run_until_parked();

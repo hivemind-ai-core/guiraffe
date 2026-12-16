@@ -15,12 +15,14 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
+gpui-component.workspace = true
 futures-channel = "0.3"
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 mermaid-rs-renderer = { package = "guiraffe-mermaid-renderer", path = "../mermaid-renderer", version = "0.1.0", default-features = false }
 
 [dev-dependencies]
-guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+gpui-component = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["snapshot"] }
 guiraffe-markdown = { path = "../markdown", features = ["mermaid"] }

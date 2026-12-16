@@ -84,7 +84,7 @@ const DOC: &str = r#"{"version":1,"root":{"kind":"stack","children":[
 ]}}"#;
 fn main() {
     guiraffe_gpui::application()
-        .with_assets(guiraffe_gpui::assets::Assets)
+        .with_assets(guiraffe_gpui_assets::Assets)
         .run(|cx| {
             guiraffe_components::init(cx);
             let document = match Document::from_json(DOC) {
@@ -103,7 +103,7 @@ fn main() {
                     cx,
                 )
                 .expect("valid example document");
-                cx.new(|cx| guiraffe_gpui::component::Root::new(host, window, cx))
+                cx.new(|cx| gpui_component::Root::new(host, window, cx))
             });
             if let Err(error) = result {
                 eprintln!("Cannot open example: {error}");

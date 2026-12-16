@@ -16,10 +16,8 @@
 //! # Ok::<(), guiraffe_commands::Error>(())
 //! ```
 use crate::{Command, ContextStack};
-use guiraffe_gpui::{
-    SharedString,
-    component::{Disableable, button::Button},
-};
+use gpui_component::{Disableable, button::Button};
+use guiraffe_gpui::SharedString;
 
 /// Whether a command can run here and, when it cannot, why. Pure data.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

@@ -19,6 +19,8 @@ use super::{
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::style::{hsla, surfaces};
+use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::menu::{ContextMenuExt as _, PopupMenu};
 use guiraffe_core::ModifiersExt as _;
 use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::protocol::{
@@ -28,8 +30,6 @@ use guiraffe_core::protocol::{
 use guiraffe_core::widget_value::Value;
 use guiraffe_core::{GuiraffeTheme, StateKind, Variant};
 use guiraffe_gpui::TestSupportExt as _;
-use guiraffe_gpui::component::input::{Input, InputEvent, InputState};
-use guiraffe_gpui::component::menu::{ContextMenuExt as _, PopupMenu};
 use guiraffe_gpui::prelude::FluentBuilder;
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable,

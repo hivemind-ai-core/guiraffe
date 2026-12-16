@@ -49,6 +49,6 @@ serde_json.workspace = true
 [dev-dependencies]
 tempfile = "3"
 toml = "0.8"
-guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 
 

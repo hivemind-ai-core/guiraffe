@@ -15,6 +15,7 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
+gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-components.workspace = true
@@ -25,8 +26,10 @@ serde.workspace = true
 schemars = "1"
 
 [dev-dependencies]
+guiraffe-gpui-assets.workspace = true
+gpui-component = { workspace = true, features = ["test-support", "syntect"] }
 proptest = "1"
-guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support", "syntect"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["snapshot", "render"] }
 
 [[bench]]

@@ -1,10 +1,11 @@
 //! Issue 280: a popover anchored to a point (Popover::anchor_point) with no trigger element,
 //! controlled by `open` / `on_open_change`: it opens at the point, closes on Escape or a press
 //! outside, and returns focus to what had it.
+use gpui_component::popover::Popover;
 use guiraffe_gpui::{
     Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render, Styled,
-    TestAppContext, TestSupportExt, VisualTestContext, Window, component::popover::Popover, div,
-    point, prelude::FluentBuilder as _, px, size, test::TestWindowExt,
+    TestAppContext, TestSupportExt, VisualTestContext, Window, div, point,
+    prelude::FluentBuilder as _, px, size, test::TestWindowExt,
 };
 
 struct Host {
@@ -92,7 +93,7 @@ fn mount(cx: &mut TestAppContext) -> (Entity<Host>, &mut VisualTestContext) {
 
 fn mount_initial(cx: &mut TestAppContext, open: bool) -> (Entity<Host>, &mut VisualTestContext) {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_components::init(cx);
     });
     let (host, vcx) = cx.add_window_view(|_, cx| Host {

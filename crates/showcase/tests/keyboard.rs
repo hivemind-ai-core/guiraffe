@@ -15,7 +15,7 @@ fn open(cx: &mut TestAppContext, start: &str) -> (AnyWindowHandle, Entity<Showca
     let s2 = slot.clone();
     let start = start.to_owned();
     let handle = cx.update(move |cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         guiraffe_showcase::init(cx);
         guiraffe_gpui::open_window(WindowOptions::default(), cx, move |window, cx| {
             let view = cx.new(|cx| Showcase::new(Some(&start), window, cx));

@@ -557,7 +557,7 @@ mod widget_specs;
 /// Register the sortable board for document authoring.
 pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
     }
     cancel_drags_on_escape(cx);
     board::document::register(cx);

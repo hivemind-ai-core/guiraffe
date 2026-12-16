@@ -33,6 +33,7 @@ use guiraffe_gpui::{
     GlobalScopeId, InspectorElementId, IntoElement, LayoutId, Pixels, Window,
 };
 
+use crate::theme_layer::bump_on;
 use crate::{
     color::Rgb,
     palette::ColorName,
@@ -318,17 +319,19 @@ fn scopes(cx: &mut App) -> Scopes {
         generation: Rc::default(),
     };
     bump_on::<GuiraffeTheme>(&scopes.generation, cx);
-    bump_on::<guiraffe_gpui::component::theme::Theme>(&scopes.generation, cx);
-    bump_on::<guiraffe_gpui::component::menu::MenuHighlight>(&scopes.generation, cx);
+    bump_on::<crate::menu_section::MenuHighlight>(&scopes.generation, cx);
+    for layer in crate::theme_layer::layers(cx) {
+        (layer.watch)(&scopes.generation, cx);
+    }
     cx.set_global(scopes.clone());
     scopes
 }
 
-/// Bumps `generation` whenever the global `G` is set or edited.
-fn bump_on<G: Global>(generation: &Rc<Cell<u64>>, cx: &mut App) {
-    let generation = generation.clone();
-    cx.observe_global::<G>(move |_| generation.set(generation.get() + 1))
-        .detach();
+/// Watches a layer registered after the scope registry was installed.
+pub(crate) fn watch_layer(layer: &crate::theme_layer::ThemeLayer, cx: &mut App) {
+    if let Some(scopes) = cx.try_global::<Scopes>().cloned() {
+        (layer.watch)(&scopes.generation, cx);
+    }
 }
 
 /// How many resolved scopes the app keeps now (for tests and diagnostics).
@@ -343,8 +346,11 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
     // (and its views get the new scope) when a global theme changes, rather than a view
     // inside being built alone in a scope resolved over the old theme.
     let _ = cx.try_global::<GuiraffeTheme>();
-    let _ = cx.try_global::<guiraffe_gpui::component::theme::Theme>();
-    let _ = cx.try_global::<guiraffe_gpui::component::menu::MenuHighlight>();
+    let _ = cx.try_global::<crate::menu_section::MenuHighlight>();
+    let layers = crate::theme_layer::layers(cx);
+    for layer in &layers {
+        (layer.read)(cx);
+    }
     let scopes = scopes(cx);
     let key = Key {
         parent: guiraffe_gpui::active_global_scope(),
@@ -358,24 +364,12 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
 
     let theme = patch.resolve(GuiraffeTheme::global(cx));
     let mut scope = GlobalScope::new();
-    if let Some(kit) = cx.try_global::<guiraffe_gpui::component::theme::Theme>() {
-        let derived = kit.derive(|t| {
-            if let Some(scheme) = patch.scheme {
-                t.mode = match scheme {
-                    Scheme::Light => guiraffe_gpui::component::theme::ThemeMode::Light,
-                    Scheme::Dark => guiraffe_gpui::component::theme::ThemeMode::Dark,
-                };
-            }
-            crate::theme::project_kit(&theme, t);
-        });
-        scope = scope
-            .with(derived.theme)
-            .with(derived.base)
-            .with(derived.text_view_defaults);
+    for layer in &layers {
+        scope = (layer.scope)(&theme, patch, scope, cx);
     }
     let (fill, text) = theme.menu_highlight();
     let scope = scope
-        .with(guiraffe_gpui::component::menu::MenuHighlight {
+        .with(crate::menu_section::MenuHighlight {
             background: fill.to_hsla(),
             foreground: text.to_hsla(),
         })

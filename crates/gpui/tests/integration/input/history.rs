@@ -1,9 +1,7 @@
+use gpui_component::input::{Input, InputEvent, InputState};
 use guiraffe_gpui::{
-    AppContext, ClipboardItem, Context, Entity, TestAppContext, Window, WindowHandle,
-    component::input::{Input, InputEvent, InputState},
-    div,
-    prelude::*,
-    test::TestWindowExt,
+    AppContext, ClipboardItem, Context, Entity, TestAppContext, Window, WindowHandle, div,
+    prelude::*, test::TestWindowExt,
 };
 
 use crate::common;
@@ -45,7 +43,7 @@ fn inputs(
     WindowHandle<guiraffe_gpui::base::Root>,
     Entity<HistoryInputs>,
 ) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| HistoryInputs {
             text: cx.new(|cx| InputState::new(window, cx)),

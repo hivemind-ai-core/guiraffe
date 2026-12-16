@@ -6,6 +6,11 @@
 //! does no other work; its rows are projected once per open, navigation or registry change.
 use super::model::{KeyOutcome, NavError, Navigator, RibbonKey, RibbonModel, Step};
 use crate::{Choices, Commands, ContextStack, InvocationSource, Param, ParamKind, params::Draft};
+use gpui_component::{
+    Disableable, Icon, Sizable,
+    button::{Button, ButtonCustomVariant, ButtonVariants},
+    input::{Input, InputEvent, InputState},
+};
 use guiraffe_core::{
     GuiraffeTheme, Size, StateKind, StyleContext, Variant,
     protocol::{Action, ActionBus, ControlId, Source},
@@ -13,15 +18,7 @@ use guiraffe_core::{
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyDownEvent, ParentElement, Render, RenderOnce, SharedString,
-    StatefulInteractiveElement, StyleRefinement, Styled, Subscription, Window,
-    component::{
-        Disableable, Icon, Sizable,
-        button::{Button, ButtonCustomVariant, ButtonVariants},
-        input::{Input, InputEvent, InputState},
-    },
-    div,
-    prelude::*,
-    px,
+    StatefulInteractiveElement, StyleRefinement, Styled, Subscription, Window, div, prelude::*, px,
 };
 use std::rc::Rc;
 
@@ -862,7 +859,7 @@ impl CommandRibbon {
                             Button::new("ribbon-parent")
                                 .ghost()
                                 .xsmall()
-                                .icon(guiraffe_gpui::assets::IconName::ArrowLeft)
+                                .icon(guiraffe_gpui_assets::IconName::ArrowLeft)
                                 .tooltip("Parent menu · Backspace")
                                 .accessibility_label("Parent menu")
                                 .tab_stop(false)
@@ -875,7 +872,7 @@ impl CommandRibbon {
                             Button::new("ribbon-root")
                                 .ghost()
                                 .xsmall()
-                                .icon(guiraffe_gpui::assets::IconName::ArrowUp)
+                                .icon(guiraffe_gpui_assets::IconName::ArrowUp)
                                 .tooltip("Root menu · Escape")
                                 .accessibility_label("Root menu")
                                 .tab_stop(false)
@@ -1004,8 +1001,8 @@ fn row_view(
     // The menu convention: an active toggle's check mark (a dash when mixed) takes the
     // leading slot, over its icon.
     let mark = active.map(|state| match state {
-        guiraffe_core::CheckState::Mixed => guiraffe_gpui::assets::IconName::Minus,
-        _ => guiraffe_gpui::assets::IconName::Check,
+        guiraffe_core::CheckState::Mixed => guiraffe_gpui_assets::IconName::Minus,
+        _ => guiraffe_gpui_assets::IconName::Check,
     });
     let icon_slot = div()
         .w(px(height * 0.75))
@@ -1059,7 +1056,7 @@ fn row_view(
                     .flex_shrink_0()
                     .when(row.submenu, |m| {
                         m.child(
-                            Icon::new(guiraffe_gpui::assets::IconName::ChevronRight)
+                            Icon::new(guiraffe_gpui_assets::IconName::ChevronRight)
                                 .xsmall()
                                 .text_color(dimmed),
                         )

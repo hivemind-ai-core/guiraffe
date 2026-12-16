@@ -23,7 +23,7 @@ mod widget_specs;
 /// Register the tree list and property grid for document authoring.
 pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
     }
     view::document::register(cx);
 }

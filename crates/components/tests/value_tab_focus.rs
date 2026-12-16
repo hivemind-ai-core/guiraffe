@@ -1,10 +1,11 @@
+use gpui_component::button::Button;
 use guiraffe_components::{
     controls::{ValueControl, ValueStyle},
     mapping::ValueMap,
 };
 use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement, Render,
-    Styled, TestAppContext, VisualTestContext, Window, base::Root, component::button::Button, div,
+    Styled, TestAppContext, VisualTestContext, Window, base::Root, div,
 };
 
 struct Row {
@@ -42,7 +43,7 @@ fn mount(
     FocusHandle,
 ) {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_components::init(cx);
     });
     let mut parts = None;

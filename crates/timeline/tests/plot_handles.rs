@@ -3,16 +3,15 @@
 //! handle (Popover::anchor_point) that keeps its Select open and returns focus to the handle.
 use std::{cell::RefCell, rc::Rc};
 
+use gpui_component::{
+    popover::Popover,
+    select::{Select, SelectState},
+};
 use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
     Modifiers, MouseButton, ParentElement, Pixels, Point, Render, Styled, TestAppContext,
-    TestSupportExt, VisualTestContext, Window,
-    component::popover::Popover,
-    component::select::{Select, SelectState},
-    div, point,
-    prelude::FluentBuilder as _,
-    px, size,
+    TestSupportExt, VisualTestContext, Window, div, point, prelude::FluentBuilder as _, px, size,
     test::TestWindowExt,
 };
 use guiraffe_timeline::{
@@ -151,7 +150,7 @@ fn mount_with(
     positions: Vec<(u64, (f64, f64))>,
 ) -> Mounted<'_> {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
         guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
@@ -392,9 +391,7 @@ fn native_menu_resolves_the_pressed_handle_before_release(cx: &mut TestAppContex
             h.set_context_menu(
                 Some(Rc::new(move |key, menu, _, _| {
                     log.borrow_mut().push(key);
-                    menu.item(guiraffe_gpui::component::menu::PopupMenuItem::new(
-                        "Reset point",
-                    ))
+                    menu.item(gpui_component::menu::PopupMenuItem::new("Reset point"))
                 })),
                 cx,
             )
@@ -430,7 +427,7 @@ fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppC
         }
     }
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
         guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
@@ -445,7 +442,7 @@ fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppC
                 Some(Rc::new(move |key, menu, _, _| {
                     let picked = picked.clone();
                     menu.item(
-                        guiraffe_gpui::component::menu::PopupMenuItem::new("Reset point")
+                        gpui_component::menu::PopupMenuItem::new("Reset point")
                             .on_click(move |_, _, _| picked.set(key)),
                     )
                 })),

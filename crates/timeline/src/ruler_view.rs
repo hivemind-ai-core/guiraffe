@@ -1309,7 +1309,7 @@ impl Render for TimeRuler {
                     .text_color(fg)
                     .cursor(guiraffe_gpui::CursorStyle::PointingHand)
                     .child(
-                        guiraffe_gpui::component::Icon::empty()
+                        gpui_component::Icon::empty()
                             .path("icons/repeat.svg")
                             .size(px(14.)),
                     )

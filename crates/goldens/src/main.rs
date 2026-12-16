@@ -38,7 +38,7 @@ fn main() {
         }
     };
     guiraffe_gpui::application().run(move |cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         guiraffe_windows::WindowManager::init(guiraffe_windows::WindowConfig::default(), cx);
         if let Err(e) = guiraffe_goldens::open(source, goldens, cx) {
             eprintln!("failed to open the review window: {e:#}");

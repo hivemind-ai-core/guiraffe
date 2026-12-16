@@ -115,7 +115,7 @@ impl Render for PopoverKeyboard {
 
 #[guiraffe_gpui::test]
 fn popover_content_keeps_keyboard_activation_and_text_input(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     for activation in ["enter", "space"] {
         let (handle, view) =
             common::open_window(cx, Some(size(px(600.), px(500.))), |window, cx| {

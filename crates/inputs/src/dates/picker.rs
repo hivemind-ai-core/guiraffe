@@ -11,30 +11,30 @@
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
+use gpui_component::{
+    Disableable, Selectable, Sizable,
+    button::{Button, ButtonVariants},
+};
 use guiraffe_components::close_button;
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
-    focus_ring, kit_size, ring_visible,
+    focus_ring, ring_visible,
 };
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     FontFeatures, FontWeight, InteractiveElement, IntoElement, KeyBinding, MouseButton,
     ParentElement, Render, Role, SharedString, StatefulInteractiveElement, Styled, Subscription,
     TestSupportExt, Window, actions, anchored,
-    assets::IconName,
     base::{
         Calendar as BaseCalendar, CalendarEvent, CalendarItemKind, CalendarState, CalendarView,
         Date, HourCycle, Matcher, TimeField as BaseTimeField, TimeFieldEvent, TimeFieldState,
         TimePrecision, TimeSegment,
     },
-    component::{
-        Disableable, Selectable, Sizable,
-        button::{Button, ButtonVariants},
-    },
     deferred, div, point,
     prelude::*,
     px,
 };
+use guiraffe_gpui_assets::IconName;
 
 use super::{
     locale::{DateLocale, HourFormat, format_pattern},
@@ -1374,7 +1374,7 @@ impl<V: PickerValue> Picker<V> {
                     let e = entity.clone();
                     Button::new(("gr-preset", i))
                         .ghost()
-                        .with_size(kit_size(Size::Sm.min(size)))
+                        .with_size(gpui_component::Size::from(Size::Sm.min(size)))
                         .label(self.preset_labels.get(i).cloned().unwrap_or_default())
                         .w_full()
                         .selected(active)
@@ -1440,7 +1440,7 @@ impl<V: PickerValue> Picker<V> {
                     div().flex().justify_end().child(
                         Button::new("gr-done")
                             .primary()
-                            .with_size(kit_size(Size::Sm.min(size)))
+                            .with_size(gpui_component::Size::from(Size::Sm.min(size)))
                             .label(l.done)
                             .tab_stop(tab)
                             .on_click(move |_, window, cx| {

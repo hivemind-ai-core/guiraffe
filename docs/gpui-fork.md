@@ -86,6 +86,14 @@ component `date_picker` (the `inputs` document date widget), `label` (input comp
 search), and private `separator` and `skeleton`. The base `Accordion` stays: `Disclosure` is
 built on it.
 
+The Kit crates sit above `guiraffe-core`: `guiraffe-gpui` re-exports GPUI and Base only, and
+GUIraffe crates depend on `guiraffe-gpui-component` (`gpui_component`) and
+`guiraffe-gpui-assets` directly. Core knows nothing of Kit; Kit registers its colour table as a
+`ThemeLayer` (`register_theme_layer`), which `apply` and scoped themes run. So
+`gpui_component::init` is the one init an app calls: it runs `guiraffe_core::init`, keeps a
+theme applied before it, and initializing again is a no-op. The shared text context menu moved
+to `gpui_component::text_menu`, and `kit_size(size)` became `gpui_component::Size::from(size)`.
+
 ## Lints and tests
 
 The forked crates are in the gate like any member: `cargo fmt` applies, and clippy runs with

@@ -414,7 +414,7 @@ impl Render for ChoiceStates {
 }
 #[guiraffe_gpui::test]
 fn mixed_checkbox_reports_its_states(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| {
         cx.new(|_| ChoiceStates {
             checkbox: guiraffe_gpui::base::CheckboxState::Indeterminate,

@@ -3,11 +3,12 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
+use gpui_component::IconNamed;
 use guiraffe_core::{
     protocol::{Action, ActionError, bus_id, names},
     widget_value::Value,
 };
-use guiraffe_gpui::{SharedString, component::IconNamed};
+use guiraffe_gpui::SharedString;
 use guiraffe_state::{Event, Fx, Store};
 
 /// An item's stable key. At most [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1): the action bus carries it as
@@ -31,7 +32,7 @@ impl From<u64> for SegmentId {
 ///
 /// ```
 /// # use guiraffe_components::SegmentedItem;
-/// # use guiraffe_gpui::assets::IconName;
+/// # use guiraffe_gpui_assets::IconName;
 /// let draw = SegmentedItem::new("Draw").icon(IconName::Plus).icon_only().tooltip("Draw (P)");
 /// assert!(!draw.shows_label());
 /// assert_eq!(draw.tooltip_text(false).as_deref(), Some("Draw (P)"));
@@ -812,7 +813,7 @@ mod tests {
 
     #[test]
     fn items_tooltips_and_labels() {
-        use guiraffe_gpui::assets::IconName;
+        use guiraffe_gpui_assets::IconName;
         let text = SegmentedItem::from("Linear");
         assert!(text.shows_label());
         assert_eq!(text.tooltip_text(false), None);

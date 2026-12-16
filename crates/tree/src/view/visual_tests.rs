@@ -173,7 +173,7 @@ fn golden_with<const P: bool>(
             .unwrap_or_else(|error| panic!("{error}"))
             .with_setup(move |cx| {
                 guiraffe_gpui::base::init(cx);
-                guiraffe_gpui::component::init(cx);
+                gpui_component::init(cx);
                 guiraffe_core::apply(
                     GuiraffeTheme {
                         scheme,

@@ -15,6 +15,7 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
+gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-mermaid = { workspace = true, optional = true }
@@ -23,7 +24,8 @@ guiraffe-mermaid = { workspace = true, optional = true }
 markdown = "=1.0.0"
 
 [dev-dependencies]
-guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+gpui-component = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 
 [features]
 default = []
@@ -31,4 +33,4 @@ mermaid = ["dep:guiraffe-mermaid"]
 # Syntax highlighting for fenced code, from the Kit's syntect backend (about
 # two hundred languages, a few megabytes). Off by default so a consumer that
 # does not show code pays nothing.
-syntect = ["guiraffe-gpui/syntect"]
+syntect = ["gpui-component/syntect"]

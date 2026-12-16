@@ -3,14 +3,15 @@
 //! closes it all; Escape closes one level at a time, and focus returns per issue 276.
 use std::{cell::RefCell, rc::Rc};
 
+use gpui_component::{
+    button::Button,
+    menu::{DropdownMenu, PopupMenuItem},
+    popover::Popover,
+    select::{Select, SelectState},
+};
 use guiraffe_gpui::{
     AppContext as _, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window,
-    component::button::Button,
-    component::menu::{DropdownMenu, PopupMenuItem},
-    component::popover::Popover,
-    component::select::{Select, SelectState},
-    div, point, px,
+    Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window, div, point, px,
     test::TestWindowExt,
 };
 
@@ -103,7 +104,7 @@ impl Render for LinkEditor {
 
 fn mount(cx: &mut TestAppContext) -> (&mut VisualTestContext, Log, FocusHandle) {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_components::init(cx);
     });
     let log = Log::default();

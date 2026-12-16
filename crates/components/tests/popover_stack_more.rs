@@ -3,17 +3,16 @@
 //! sibling's list does not.
 use std::{cell::RefCell, rc::Rc};
 
+use gpui_component::{
+    button::Button,
+    menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
+    popover::Popover,
+    select::{Select, SelectState},
+};
 use guiraffe_gpui::{
     AppContext as _, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Pixels, Render, Styled, TestAppContext, TestSupportExt, VisualTestContext,
-    Window,
-    base::OverlayNode,
-    component::button::Button,
-    component::menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
-    component::popover::Popover,
-    component::select::{Select, SelectState},
-    div, point, px,
-    test::TestWindowExt,
+    Window, base::OverlayNode, div, point, px, test::TestWindowExt,
 };
 
 type Log = Rc<RefCell<Vec<&'static str>>>;
@@ -122,7 +121,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_components::init(cx);
     });
     let log = Log::default();

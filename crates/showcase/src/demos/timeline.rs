@@ -8,9 +8,9 @@ use guiraffe_gpui::{
 };
 use guiraffe_timeline::*;
 
+use gpui_component::button::Button;
 use guiraffe_components::{SegmentedControl, SegmentedEvent, Text};
 use guiraffe_core::{ColorName, Size};
-use guiraffe_gpui::component::button::Button;
 
 use super::{column, example};
 use crate::catalog::Entry;

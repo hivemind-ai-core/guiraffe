@@ -151,7 +151,7 @@ impl Render for Gallery {
                             let tools = self.devtools.clone();
                             controls.child(
                                 div().debug_selector(|| "gallery-devtools".into()).child(
-                                    guiraffe_gpui::component::button::Button::new("devtools")
+                                    gpui_component::button::Button::new("devtools")
                                         .label("Devtools")
                                         .on_click(move |_, _, cx| tools.toggle(cx)),
                                 ),
@@ -161,9 +161,9 @@ impl Render for Gallery {
                             ActionIcon::new(
                                 "theme",
                                 if dark {
-                                    guiraffe_gpui::assets::IconName::Sun
+                                    guiraffe_gpui_assets::IconName::Sun
                                 } else {
-                                    guiraffe_gpui::assets::IconName::Moon
+                                    guiraffe_gpui_assets::IconName::Moon
                                 },
                             )
                             .variant(Variant::Default)

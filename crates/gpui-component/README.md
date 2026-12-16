@@ -149,8 +149,8 @@ for feature combinations and comparison commands.
 ### Basic Example
 
 ```rs
-use guiraffe_gpui::component::button::*;
-use guiraffe_gpui::component::*;
+use gpui_component::button::*;
+use gpui_component::*;
 use guiraffe_gpui::*;
 
 pub struct HelloWorld;
@@ -191,7 +191,7 @@ fn main() {
 
 The default `assets` feature bundles the [Lucide](https://lucide.dev) icon set
 as `gpui-kit-assets`; pass it to the application with
-`guiraffe_gpui::application().with_assets(guiraffe_gpui::assets::Assets)`. To ship your
+`guiraffe_gpui::application().with_assets(guiraffe_gpui_assets::Assets)`. To ship your
 own icons instead, leave that feature out and name the SVG files as defined in
 [IconName](https://github.com/longbridge/gpui-kit/blob/main/crates/component/src/icon.rs#L86).
 

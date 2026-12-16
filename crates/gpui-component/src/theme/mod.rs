@@ -1156,7 +1156,8 @@ mod base_theme_projection_tests {
             color!(selection);
         }
 
-        cx.update(crate::init);
+        // Kit's own palette, before `crate::init` projects the GUIraffe theme over it.
+        cx.update(init);
         cx.update(|cx| {
             assert_close(Theme::global(cx).color_tokens(), ColorTokens::light());
         });

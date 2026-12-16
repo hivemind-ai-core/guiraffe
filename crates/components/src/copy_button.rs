@@ -8,12 +8,12 @@ use std::time::Duration;
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Press, PressableExt, Size, Variant,
 };
-use guiraffe_gpui::assets::IconName;
 use guiraffe_gpui::{
     App, AppContext, ClickEvent, ClipboardItem, Context, Entity, FocusHandle, Focusable,
     InteractiveElement, IntoElement, ParentElement, Render, SharedString, Styled, TestSupportExt,
     Window, div, prelude::*, px,
 };
+use guiraffe_gpui_assets::IconName;
 
 use crate::style::{metrics, radius, theme};
 

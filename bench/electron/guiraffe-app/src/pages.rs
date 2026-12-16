@@ -3,10 +3,8 @@
 
 use std::{sync::Arc, time::Duration};
 
-use guiraffe_gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, Task, Window,
-    component::{
+use guiraffe_gpui::{AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, prelude::*, px};
+use gpui_component::{
         ActiveTheme, Sizable,
         button::{Button, ButtonVariants},
         chart::{BarChart, LineChart},
@@ -14,11 +12,7 @@ use guiraffe_gpui::{
         form::{field as form_field, v_form},
         input::{Input, InputEvent, InputState, Textarea, TextareaState},
         select::{Select, SelectEvent, SelectState},
-    },
-    div,
-    prelude::*,
-    px,
-};
+    };
 use guiraffe_chat::{
     Chat, ChatEvent, ChatProps, ChatState, Message, MessageId, Role, stream::PushError,
 };

@@ -5,7 +5,6 @@ use crate::{
     color::Rgb,
     palette::ColorName,
     theme::{GuiraffeTheme, Scheme},
-    tokens::Size,
     variant::Variant,
 };
 
@@ -200,7 +199,8 @@ pub fn readable_thumb(thumb: Rgb, fill: Rgb, foreground: Rgb) -> Rgb {
 }
 
 /// An opaque [`Rgb`] for a GPUI colour (alpha dropped).
-pub(crate) fn opaque_rgb(color: guiraffe_gpui::Hsla) -> Rgb {
+#[doc(hidden)]
+pub fn opaque_rgb(color: guiraffe_gpui::Hsla) -> Rgb {
     let c = color.to_rgb();
     let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     Rgb {
@@ -208,18 +208,6 @@ pub(crate) fn opaque_rgb(color: guiraffe_gpui::Hsla) -> Rgb {
         g: byte(c.g),
         b: byte(c.b),
         a: 255,
-    }
-}
-
-/// Map a GUIraffe size onto Kit's four-step `Sizable` scale, so wrappers can pass
-/// `StyleContext::current().control_size` to Kit controls.
-pub fn kit_size(size: Size) -> guiraffe_gpui::component::Size {
-    use guiraffe_gpui::component::Size as K;
-    match size {
-        Size::Xs => K::XSmall,
-        Size::Sm => K::Small,
-        Size::Md => K::Medium,
-        Size::Lg | Size::Xl => K::Large,
     }
 }
 
@@ -328,14 +316,6 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn kit_size_is_monotonic() {
-        use guiraffe_gpui::component::Size as K;
-        assert_eq!(kit_size(Size::Xs), K::XSmall);
-        assert_eq!(kit_size(Size::Md), K::Medium);
-        assert_eq!(kit_size(Size::Xl), K::Large);
     }
 }
 

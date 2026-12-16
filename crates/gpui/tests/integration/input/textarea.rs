@@ -1,10 +1,9 @@
 //! Application-facing multiline editing and viewport regressions.
+use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, ElementId, Entity, InputEvent as _, Modifiers,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta,
-    Subscription, TestAppContext, Window, WindowHandle,
-    component::input::{Input, InputEvent, InputState, Textarea, TextareaState},
-    div, point,
+    Subscription, TestAppContext, Window, WindowHandle, div, point,
     prelude::*,
     px, size,
     test::{TestSupportExt, TestWindowExt},
@@ -59,7 +58,7 @@ fn composer(
     Entity<Composer>,
     Entity<TextareaState>,
 ) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (window, view) = common::open_window(cx, Some(size(px(480.), px(480.))), |window, cx| {
         cx.new(|cx| {
             let text = cx.new(|cx| configure(TextareaState::new(window, cx)));
@@ -1452,7 +1451,7 @@ impl Render for RowCounts {
 
 #[guiraffe_gpui::test]
 fn rows_set_the_minimum_height_of_a_plain_textarea(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, Some(size(px(480.), px(480.))), |window, cx| {
         let one = cx.new(|cx| TextareaState::new(window, cx).rows(1));
         let two = cx.new(|cx| TextareaState::new(window, cx).rows(2));
@@ -1519,7 +1518,7 @@ impl Render for PreferredRows {
 
 #[guiraffe_gpui::test]
 fn cached_rows_support_host_preferred_height_shrink_and_internal_scroll(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, view) = common::open_window(cx, Some(size(px(480.), px(480.))), |window, cx| {
         let text = cx.new(|cx| TextareaState::new(window, cx).rows(1));
         cx.new(|_| PreferredRows { text })
@@ -1625,7 +1624,7 @@ fn scrolling_page(
     Entity<TextareaState>,
     guiraffe_gpui::ScrollHandle,
 ) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let page = guiraffe_gpui::ScrollHandle::new();
     let (handle, view) = common::open_window(cx, Some(size(px(480.), px(480.))), {
         let page = page.clone();
@@ -1727,7 +1726,7 @@ impl Render for SingleLinePage {
 
 #[guiraffe_gpui::test]
 fn scrolling_vertically_over_a_single_line_input_scrolls_the_page(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let page = guiraffe_gpui::ScrollHandle::new();
     let (handle, view) = common::open_window(cx, Some(size(px(480.), px(480.))), {
         let page = page.clone();

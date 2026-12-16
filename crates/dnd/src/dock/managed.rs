@@ -1,4 +1,8 @@
 use crate::chrome::{DropOutline, IndicatorStyle, Preview, set_indicators};
+use gpui_component::dock::{
+    DockArea, DockAreaRenderer, DockContext, DockPlacement, DropPlaceholderBounds, InsertTarget,
+    NodeId, PaneNode, PaneRef, PanelHandle, PanelId, TabGroupContext, TabGroupRenderer,
+};
 use guiraffe_components::ActionIcon;
 use guiraffe_components::gesture::{Drag as GestureDrag, GestureExt, GestureStep, Gestures};
 use guiraffe_core::{
@@ -9,16 +13,10 @@ use guiraffe_gpui::{
     AnyElement, App, AppContext, Axis, Bounds, ClickEvent, Context, CursorStyle, Entity,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Point,
     Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, WeakEntity, Window,
-    assets::IconName,
     base::{ElementExt, Placement, TestSupportExt},
-    canvas,
-    component::dock::{
-        DockArea, DockAreaRenderer, DockContext, DockPlacement, DropPlaceholderBounds,
-        InsertTarget, NodeId, PaneNode, PaneRef, PanelHandle, PanelId, TabGroupContext,
-        TabGroupRenderer,
-    },
-    div, point, px, size,
+    canvas, div, point, px, size,
 };
+use guiraffe_gpui_assets::IconName;
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -1018,10 +1016,9 @@ pub(super) fn new(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui_component::dock::{BasePanel, DockLayout, Panel, PanelEvent, panel_handle};
     use guiraffe_gpui::{
-        EventEmitter, FocusHandle, Focusable, StyleRefinement, TestAppContext,
-        component::dock::{BasePanel, DockLayout, Panel, PanelEvent, panel_handle},
-        test::TestWindowExt,
+        EventEmitter, FocusHandle, Focusable, StyleRefinement, TestAppContext, test::TestWindowExt,
     };
 
     struct TestPanel(FocusHandle, &'static str);

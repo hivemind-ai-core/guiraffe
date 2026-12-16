@@ -515,7 +515,7 @@ fn custom_value_change_handlers_get_scoped_implied_writeback(cx: &mut TestAppCon
             div()
                 .debug_selector(|| "custom-change".to_owned())
                 .child(
-                    guiraffe_gpui::component::button::Button::new(node.element_id())
+                    gpui_component::button::Button::new(node.element_id())
                         .label("Toggle")
                         .on_click(move |_, window, cx| {
                             if let Some(handler) = &handler {

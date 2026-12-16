@@ -1,5 +1,5 @@
 //! Message severity, shared by in-window toasts and desktop notification cards.
-use guiraffe_gpui::component::IconName;
+use guiraffe_gpui_assets::IconName;
 use serde::{Deserialize, Serialize};
 
 use crate::ColorName;

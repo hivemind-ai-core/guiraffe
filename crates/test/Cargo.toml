@@ -20,7 +20,7 @@ e2e = ["dep:serde", "dep:serde_json", "dep:anyhow", "dep:guiraffe-gpui"]
 
 offscreen = ["e2e", "guiraffe-gpui/test-support"]
 # Visual snapshots on GPUI's headless wgpu renderer (no display server needed).
-snapshot = ["dep:guiraffe-gpui", "dep:anyhow", "dep:image", "dep:guiraffe-icons", "guiraffe-gpui/test-support", "guiraffe-gpui/assets"]
+snapshot = ["dep:guiraffe-gpui", "dep:anyhow", "dep:image", "dep:guiraffe-icons", "guiraffe-gpui/test-support"]
 # Render-count helpers for interaction tests.
 render = []
 # Layout-stability assertions (focus / hover / selected never move anything).

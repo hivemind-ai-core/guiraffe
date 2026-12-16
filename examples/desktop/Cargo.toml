@@ -10,6 +10,8 @@ publish = false
 workspace = true
 
 [dependencies]
+guiraffe-gpui-assets.workspace = true
+gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-commands.workspace = true
@@ -17,3 +19,5 @@ guiraffe-overlays = { workspace = true, features = ["desktop"] }
 guiraffe-windows.workspace = true
 guiraffe-tray = { workspace = true, features = ["native"] }
 
+[dev-dependencies]
+gpui-component = { workspace = true, features = ["test-support"] }

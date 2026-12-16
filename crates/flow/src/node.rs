@@ -288,8 +288,9 @@ pub(crate) fn render_card(
                         return readout.view();
                     }
                     match &fallback {
-                        Some(tip) => guiraffe_gpui::component::tooltip::Tooltip::new(tip.clone())
-                            .build(window, cx),
+                        Some(tip) => {
+                            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                        }
                         None => cx.new(|_| EmptyView).into(),
                     }
                 })
@@ -298,7 +299,7 @@ pub(crate) fn render_card(
             (None, Some(tip)) => {
                 let tip = SharedString::from(tip.as_str().to_owned());
                 port.tooltip(move |window, cx| {
-                    guiraffe_gpui::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                    gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                 })
                 .into_any_element()
             }

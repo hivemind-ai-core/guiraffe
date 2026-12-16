@@ -211,11 +211,9 @@ impl Inventory {
                 }
                 Item::Use(item) if matches!(item.vis, Visibility::Public(_)) => {
                     if let UseTree::Path(kit) = &item.tree
-                        && kit.ident == "guiraffe_gpui"
-                        && let UseTree::Path(component) = kit.tree.as_ref()
-                        && component.ident == "component"
+                        && kit.ident == "gpui_component"
                     {
-                        collect_imports(&component.tree, Path::new(""), &mut self.kit_imports);
+                        collect_imports(&kit.tree, Path::new(""), &mut self.kit_imports);
                     }
                 }
                 Item::Trait(item) if matches!(item.vis, Visibility::Public(_)) => {

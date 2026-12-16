@@ -15,7 +15,7 @@ fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = HeadlessAppContext::with_asset_source(
         text,
-        std::sync::Arc::new(guiraffe_gpui::assets::Assets),
+        std::sync::Arc::new(guiraffe_gpui_assets::Assets),
     );
     app.update(guiraffe_layout::init);
     app

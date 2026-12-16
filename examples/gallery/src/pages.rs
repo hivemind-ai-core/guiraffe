@@ -6,8 +6,9 @@ use guiraffe_components::*;
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Window, assets::IconName, div, prelude::*, px,
+    Window, div, prelude::*, px,
 };
+use guiraffe_gpui_assets::IconName;
 use guiraffe_motion::{
     Animated, Presence, Spring, Timing, TransitionKind, framed, sample_presence, set_presence,
 };
@@ -41,13 +42,13 @@ fn page(title: &'static str, blurb: &'static str) -> guiraffe_gpui::Div {
         .child(Text::new(blurb).dimmed(true))
 }
 
-use guiraffe_gpui::component::Disableable as _;
+use gpui_component::Disableable as _;
 
 fn button(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
-) -> guiraffe_gpui::component::button::Button {
-    use guiraffe_gpui::component::button::Button;
+) -> gpui_component::button::Button {
+    use gpui_component::button::Button;
     Button::new(guiraffe_gpui::ElementId::Name(id.into())).label(label)
 }
 

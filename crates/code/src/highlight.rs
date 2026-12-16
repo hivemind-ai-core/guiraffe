@@ -1,9 +1,7 @@
 //! Parse on a worker. Resolve styles only for the source range being shaped.
 use crate::CodeDocument;
-use guiraffe_gpui::{
-    HighlightStyle,
-    component::highlighter::{HighlightTheme, SyntaxHighlighter},
-};
+use gpui_component::highlighter::{HighlightTheme, SyntaxHighlighter};
+use guiraffe_gpui::HighlightStyle;
 use std::{ops::Range, sync::Arc, time::Duration};
 
 #[derive(Clone)]

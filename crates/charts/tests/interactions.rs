@@ -69,7 +69,7 @@ fn mount(cx: &mut TestAppContext) -> (TestChart, &mut VisualTestContext) {
     cx.update(|cx| {
         guiraffe_gpui::base::init(cx);
         guiraffe_charts::init(cx);
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let host_renders = Rc::new(Cell::new(0));

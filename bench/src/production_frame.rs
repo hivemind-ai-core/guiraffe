@@ -50,11 +50,10 @@ impl Frame {
             _ => None,
         };
         let text = guiraffe_gpui::platform::current_platform(true).text_system();
-        let mut app = HeadlessAppContext::with_platform(
-            text,
-            Arc::new(guiraffe_gpui::assets::Assets),
-            || Ok(None),
-        );
+        let mut app =
+            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui_assets::Assets), || {
+                Ok(None)
+            });
         let mut host = None;
         let window = app.open_window(size(px(1200.), px(800.)), |_, cx| {
             if matches!(component, Component::Calendar) {

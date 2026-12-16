@@ -306,7 +306,7 @@ pub(crate) fn prepare(
     };
     let font_size = token_size.font_size() * scale;
     let family = cx
-        .global::<guiraffe_gpui::component::Theme>()
+        .global::<gpui_component::Theme>()
         .mono_font_family
         .clone();
     let font = font(family.clone());

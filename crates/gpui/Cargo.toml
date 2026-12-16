@@ -8,7 +8,7 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "GPUI Kit: one dependency for building desktop applications with GPUI, GPUI Base, GPUI Component and default assets. GUIraffe fork of guiraffe-gpui 0.9.1."
+description = "GUIraffe's GPUI facade: GPUI, its platform and the Kit base layer. GUIraffe fork of gpui-kit 0.9.1."
 homepage = "https://github.com/hivemind-ai-core/guiraffe"
 documentation = "https://docs.rs/guiraffe-gpui"
 readme = "README.md"
@@ -24,61 +24,16 @@ license = "Apache-2.0"
 repository = "https://github.com/hivemind-ai-core/guiraffe"
 
 [features]
-assets = ["dep:guiraffe-gpui-assets"]
-component = ["dep:gpui-component"]
-decimal = ["component", "gpui-component/decimal"]
-default = ["component", "assets"]
 inspector = [
     "gpui/inspector",
     "gpui-base/inspector",
-    "gpui-component?/inspector",
 ]
 profiler = ["gpui/profiler"]
-syntect = ["component", "gpui-component/syntect"]
 test-support = [
     "gpui/test-support",
     "gpui_platform/test-support",
     "gpui-base/test-support",
-    "gpui-component?/test-support",
 ]
-tree-sitter = ["component", "gpui-component/tree-sitter"]
-tree-sitter-astro = ["component", "gpui-component/tree-sitter-astro"]
-tree-sitter-bash = ["component", "gpui-component/tree-sitter-bash"]
-tree-sitter-c = ["component", "gpui-component/tree-sitter-c"]
-tree-sitter-cmake = ["component", "gpui-component/tree-sitter-cmake"]
-tree-sitter-cpp = ["component", "gpui-component/tree-sitter-cpp"]
-tree-sitter-csharp = ["component", "gpui-component/tree-sitter-csharp"]
-tree-sitter-css = ["component", "gpui-component/tree-sitter-css"]
-tree-sitter-diff = ["component", "gpui-component/tree-sitter-diff"]
-tree-sitter-ejs = ["component", "gpui-component/tree-sitter-ejs"]
-tree-sitter-elixir = ["component", "gpui-component/tree-sitter-elixir"]
-tree-sitter-erb = ["component", "gpui-component/tree-sitter-erb"]
-tree-sitter-go = ["component", "gpui-component/tree-sitter-go"]
-tree-sitter-graphql = ["component", "gpui-component/tree-sitter-graphql"]
-tree-sitter-html = ["component", "gpui-component/tree-sitter-html"]
-tree-sitter-java = ["component", "gpui-component/tree-sitter-java"]
-tree-sitter-javascript = ["component", "gpui-component/tree-sitter-javascript"]
-tree-sitter-jsdoc = ["component", "gpui-component/tree-sitter-jsdoc"]
-tree-sitter-kotlin = ["component", "gpui-component/tree-sitter-kotlin"]
-tree-sitter-languages = ["component", "gpui-component/tree-sitter-languages"]
-tree-sitter-lua = ["component", "gpui-component/tree-sitter-lua"]
-tree-sitter-make = ["component", "gpui-component/tree-sitter-make"]
-tree-sitter-markdown = ["component", "gpui-component/tree-sitter-markdown"]
-tree-sitter-markdown-inline = ["component", "gpui-component/tree-sitter-markdown-inline"]
-tree-sitter-php = ["component", "gpui-component/tree-sitter-php"]
-tree-sitter-proto = ["component", "gpui-component/tree-sitter-proto"]
-tree-sitter-python = ["component", "gpui-component/tree-sitter-python"]
-tree-sitter-ruby = ["component", "gpui-component/tree-sitter-ruby"]
-tree-sitter-rust = ["component", "gpui-component/tree-sitter-rust"]
-tree-sitter-scala = ["component", "gpui-component/tree-sitter-scala"]
-tree-sitter-sql = ["component", "gpui-component/tree-sitter-sql"]
-tree-sitter-svelte = ["component", "gpui-component/tree-sitter-svelte"]
-tree-sitter-swift = ["component", "gpui-component/tree-sitter-swift"]
-tree-sitter-toml = ["component", "gpui-component/tree-sitter-toml"]
-tree-sitter-tsx = ["component", "gpui-component/tree-sitter-tsx"]
-tree-sitter-typescript = ["component", "gpui-component/tree-sitter-typescript"]
-tree-sitter-yaml = ["component", "gpui-component/tree-sitter-yaml"]
-tree-sitter-zig = ["component", "gpui-component/tree-sitter-zig"]
 
 [lib]
 name = "guiraffe_gpui"
@@ -101,8 +56,6 @@ test = false
 harness = false
 required-features = [
     "test-support",
-    "component",
-    "assets",
 ]
 
 [[test]]
@@ -110,25 +63,12 @@ name = "ui"
 path = "tests/ui.rs"
 required-features = [
     "test-support",
-    "component",
 ]
 
 [dependencies.gpui-base]
 version = "0.1.0"
 path = "../gpui-base"
 package = "guiraffe-gpui-base"
-
-[dependencies.gpui-component]
-version = "0.1.0"
-optional = true
-path = "../gpui-component"
-package = "guiraffe-gpui-component"
-
-[dependencies.guiraffe-gpui-assets]
-version = "0.1.0"
-optional = true
-path = "../gpui-assets"
-package = "guiraffe-gpui-assets"
 
 [dependencies.gpui]
 version = "0.1.0"
@@ -142,6 +82,8 @@ package = "guiraffe-gpui-macros"
 path = "../gpui-macros"
 
 [dev-dependencies]
+gpui-component = { package = "guiraffe-gpui-component", path = "../gpui-component", features = ["test-support"] }
+guiraffe-gpui-assets = { path = "../gpui-assets" }
 gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["windows-manifest-provided-by-host", "test-support"] }
 
 [dev-dependencies.chrono]

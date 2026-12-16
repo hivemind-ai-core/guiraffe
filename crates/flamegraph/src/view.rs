@@ -1,5 +1,6 @@
 use crate::strips::{Projection, RowStrips};
 use crate::{FlameLayout, Frame, FrameClicked, FrameId, FrameSource, LayoutError, Search};
+use gpui_component::button::Button;
 use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
 use guiraffe_gpui::{
     App, AppContext, Bounds, ContentMask, Context, DispatchPhase, Entity, EventEmitter,
@@ -7,9 +8,7 @@ use guiraffe_gpui::{
     Point, Render, Role, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Task,
     TestSupportExt, WeakEntity, Window,
     base::{Root, RootPlugin},
-    canvas,
-    component::button::Button,
-    div, fill, point, px, size,
+    canvas, div, fill, point, px, size,
 };
 use std::{
     cell::RefCell,
@@ -917,7 +916,7 @@ mod tests {
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
             init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let renders = Rc::new(Cell::new(0));

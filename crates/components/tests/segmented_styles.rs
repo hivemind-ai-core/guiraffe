@@ -14,11 +14,10 @@ use guiraffe_core::{
 };
 use guiraffe_gpui::{
     Context, Entity, Focusable, IntoElement, ParentElement, Render, Role, Styled, TestAppContext,
-    VisualTestContext, Window,
-    assets::IconName,
-    div, px, size,
+    VisualTestContext, Window, div, px, size,
     test::{TestQueryExt, TestWindowExt},
 };
+use guiraffe_gpui_assets::IconName;
 
 struct Host(Entity<SegmentedControl>);
 

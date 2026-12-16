@@ -793,7 +793,7 @@ mod teardown_tests {
     fn notification_owner_teardown_releases_queued_handlers(cx: &mut TestAppContext) {
         let payload = Rc::new("captured action".repeat(128));
         let service = cx.update(|cx| {
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             let service = init(
                 NotificationWindowsConfig {
                     stack: StackConfig {

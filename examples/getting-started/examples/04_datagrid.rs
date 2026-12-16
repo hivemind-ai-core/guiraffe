@@ -4,6 +4,7 @@
 
 use std::{fmt::Write as _, sync::Arc};
 
+use gpui_component::input::{Input, InputEvent, InputState};
 use guiraffe_components::{SegmentedControl, SegmentedEvent, Text, Title};
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_datagrid::{
@@ -12,9 +13,7 @@ use guiraffe_datagrid::{
 };
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
-    Subscription, Window, WindowOptions,
-    component::input::{Input, InputEvent, InputState},
-    div, px,
+    Subscription, Window, WindowOptions, div, px,
 };
 
 const ROWS: usize = 5_000;
@@ -216,7 +215,7 @@ fn main() {
             guiraffe_datagrid::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let orders = cx.new(|cx| Orders::new(window, cx));
-                cx.new(|cx| guiraffe_gpui::component::Root::new(orders, window, cx))
+                cx.new(|cx| gpui_component::Root::new(orders, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the orders window: {error}");

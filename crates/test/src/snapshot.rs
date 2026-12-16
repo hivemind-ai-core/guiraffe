@@ -1,7 +1,7 @@
 //! Visual snapshot testing on GPUI's headless wgpu renderer.
 //!
 //! ```ignore
-//! let mut snap = Snapshotter::new()?.with_setup(|cx| guiraffe_core::init(cx));
+//! let mut snap = Snapshotter::new()?.with_setup(|cx| gpui_component::init(cx));
 //! let image = snap.render(size(px(320.), px(200.)), |_, cx| cx.new(|_| MyView))?;
 //! assert_snapshot("button/filled-light", &image, &SnapshotConfig::new("tests/snapshots"))?;
 //! ```

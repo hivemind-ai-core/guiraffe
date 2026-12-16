@@ -52,7 +52,7 @@ fn standalone_and_markdown_paint_diagram_pixels_in_both_themes()
         .surfaces()
         .body;
         let mut snap = Snapshotter::new()?.with_setup(move |cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             apply(
                 GuiraffeTheme {
                     scheme,

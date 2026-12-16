@@ -33,3 +33,6 @@ test = true
 [[example]]
 name = "06_router_store"
 test = true
+
+[dev-dependencies]
+gpui-component = { workspace = true, features = ["test-support"] }

@@ -2,16 +2,16 @@
 //! and a registered control's physical input passes through the bus.
 use std::{cell::RefCell, rc::Rc};
 
+use gpui_component::IconName;
+use gpui_component::select::SelectEvent;
 use guiraffe_components::controls::*;
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, ControlId, ControlSnapshot, Interceptor, Outcome, Source, names,
 };
 use guiraffe_core::widget_value::Value;
-use guiraffe_gpui::component::IconName;
 use guiraffe_gpui::{
     AnyView, App, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
-    TestAppContext, VisualTestContext, Window, component::select::SelectEvent, div, px,
-    test::TestWindowExt,
+    TestAppContext, VisualTestContext, Window, div, px, test::TestWindowExt,
 };
 
 struct Host(Vec<AnyView>);
@@ -606,10 +606,7 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
     });
     assert_eq!(slider_value, 7.0);
     assert_eq!(kit_input.as_ref(), "typed by host");
-    assert_eq!(
-        kit_select,
-        Some(guiraffe_gpui::component::IndexPath::new(1))
-    );
+    assert_eq!(kit_select, Some(gpui_component::IndexPath::new(1)));
     assert!(slider_log.borrow().is_empty());
     assert!(input_log.borrow().is_empty());
     assert!(select_log.borrow().is_empty());
@@ -1030,8 +1027,8 @@ fn cycle_routes_pointer_keyboard_and_bus_through_the_same_transition(cx: &mut Te
 
 #[guiraffe_gpui::test]
 fn cycle_toolbar_labels_meet_contrast_in_both_schemes(cx: &mut TestAppContext) {
+    use gpui_component::ActiveTheme;
     use guiraffe_core::{GuiraffeTheme, Rgb, Scheme};
-    use guiraffe_gpui::component::ActiveTheme;
     fn rgb(color: guiraffe_gpui::Hsla) -> Rgb {
         let c = color.to_rgb();
         Rgb {

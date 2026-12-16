@@ -1,8 +1,8 @@
 //! Blockquote, Indicator and Pill.
 
+use gpui_component::Sizable;
+use gpui_component::badge::Badge;
 use guiraffe_core::{ColorName, Size, Variant};
-use guiraffe_gpui::component::Sizable;
-use guiraffe_gpui::component::badge::Badge;
 use guiraffe_gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
     StyleRefinement, Window, div, prelude::*, px,
@@ -139,7 +139,7 @@ impl RenderOnce for Indicator {
             None => Badge::new().dot(),
         }
         .color(hsla(v.background))
-        .with_size(guiraffe_core::kit_size(size));
+        .with_size(gpui_component::Size::from(size));
         // Kit's badge carries its mark at its own top-right corner, so the
         // badge is placed with that corner on the corner of the child. A dot
         // hangs to the left of that corner, so it is moved along, to lie

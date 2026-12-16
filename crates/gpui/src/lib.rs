@@ -1,5 +1,5 @@
 //! GUIraffe's GPUI facade: one dependency for GPUI, its platform backends and the
-//! Kit base and component layers, all forked into the GUIraffe workspace.
+//! Kit base layer, all forked into the GUIraffe workspace.
 //! Forked from GPUI Kit's `gpui-kit` 0.9.1 umbrella (Apache-2.0, Longbridge).
 //! `use guiraffe_gpui::*;` is GPUI, and each layer is reachable by name:
 //!
@@ -8,8 +8,6 @@
 //! | `guiraffe_gpui::*`| `guiraffe-gpui-core`      | always           |
 //! | `platform`        | `guiraffe-gpui-platform`  | desktop          |
 //! | [`base`]          | `guiraffe-gpui-base`      | always           |
-//! | [`component`]     | `guiraffe-gpui-component` | `component` (on) |
-//! | [`assets`]        | `guiraffe-gpui-assets`    | `assets` (on)    |
 //!
 //! On desktop, `application` opens the platform. Mobile applications
 //! supply their backend to `Application::with_platform`. [`init`] initializes the enabled
@@ -36,8 +34,6 @@
 //!     });
 //! }
 //! ```
-//!
-//! See [`component`] for the same program with the styled component library.
 
 /// Defines unit actions without requiring consumers to depend on GPUI under the
 /// crate name `gpui`.
@@ -118,34 +114,6 @@ pub use ::gpui_base as base;
 pub use ::gpui_platform as platform;
 pub use gpui_base::is_mobile;
 
-/// The styled component library.
-///
-/// ```no_run
-/// use guiraffe_gpui::component::button::*;
-/// use guiraffe_gpui::*;
-///
-/// struct Hello;
-///
-/// impl Render for Hello {
-///     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-///         div().child(Button::new("ok").primary().label("Let's Go!"))
-///     }
-/// }
-///
-/// fn main() {
-///     guiraffe_gpui::application().run(|cx| {
-///         guiraffe_gpui::init(cx);
-///         guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
-///             .expect("failed to open window");
-///     });
-/// }
-/// ```
-#[cfg(feature = "component")]
-pub use ::gpui_component as component;
-
-#[cfg(feature = "assets")]
-pub use ::guiraffe_gpui_assets as assets;
-
 /// Open a window with a Base Root and return the window and application content.
 /// Applications own quit/close actions and confirmation flows.
 /// Call [`init`] before opening application windows.
@@ -173,15 +141,9 @@ pub fn open_window<V: Render>(
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub use platform::application;
 
-/// Initializes every enabled layer. Call it once, before using anything else.
-///
-/// With the `component` feature (on by default) this is
-/// `gpui_component::init`, which also initializes `gpui-base`; otherwise it
-/// is `gpui_base::init`.
+/// Initializes the Kit base layer. Call it once, before using anything else. The styled
+/// controls (`gpui_component::init`) and GUIraffe's crates initialize it themselves.
 pub fn init(cx: &mut App) {
-    #[cfg(feature = "component")]
-    gpui_component::init(cx);
-    #[cfg(not(feature = "component"))]
     gpui_base::init(cx);
 }
 

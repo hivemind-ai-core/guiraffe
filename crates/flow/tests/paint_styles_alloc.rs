@@ -29,7 +29,7 @@ fn graph(color: Option<Hue>) -> Graph {
 
 fn still_frame(cx: &mut TestAppContext, color: Option<Hue>) -> u64 {
     let (window, flow) = cx.update(|cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| Flow::new(graph(color), cx).unwrap_or_else(|e| panic!("{e:?}")))
         })

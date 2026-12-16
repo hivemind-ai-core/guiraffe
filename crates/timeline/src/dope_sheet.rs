@@ -17,18 +17,18 @@ use crate::plot::append_diamond;
 use crate::{
     Axis, LockStyle, Playhead, PlotSurface, SelectionBox, TimeFormat, Zebra, dope_model::DopeModel,
 };
+use gpui_component::{ActiveTheme, Theme, tooltip::Tooltip};
 use guiraffe_components::gesture::{
     Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures, Modifiers,
 };
 use guiraffe_core::{A11yDisabledExt, ColorName, GuiraffeTheme, StateKind, Variant};
 use guiraffe_geometry::spatial::GRAB_HANDLE;
-use guiraffe_gpui::assets::IconName;
-use guiraffe_gpui::component::{ActiveTheme, Theme, tooltip::Tooltip};
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
     MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Role, SharedString, Styled,
     TestSupportExt, Window, canvas, div, prelude::*, px,
 };
+use guiraffe_gpui_assets::IconName;
 pub use hit::{DopeHit, DopeTarget};
 use std::{
     cell::{Cell, RefCell},

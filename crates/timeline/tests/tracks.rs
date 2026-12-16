@@ -151,7 +151,7 @@ impl Mounted<'_> {
 
 fn mount(cx: &mut TestAppContext, rows: usize, registered: bool) -> Mounted<'_> {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
@@ -586,7 +586,7 @@ fn tracks_selection_light_and_dark() {
         let render = |clips: Vec<ClipRef>| {
             let mut s = Snapshotter::new()
                 .unwrap_or_else(|e| panic!("{e}"))
-                .with_setup(guiraffe_gpui::component::init);
+                .with_setup(gpui_component::init);
             s.render(size(px(640.), px(240.)), move |_, cx| {
                 apply(
                     GuiraffeTheme {

@@ -301,7 +301,7 @@ The crates target different abstraction levels and can be used in the same appli
 | Best suited for      | Custom design systems, registry components, and foundation reuse | Building complete desktop applications quickly             |
 | Initialization       | `guiraffe_gpui::base::init(cx)`                                       | `guiraffe_gpui::init(cx)`, which includes base initialization   |
 
-Do not migrate from `gpui-component` by mechanically replacing imports. For example, `guiraffe_gpui::component::button::Button` is a fully styled higher-level component, while `guiraffe_gpui::base::Button` requires the caller to provide its children and all presentation styles.
+Do not migrate from `gpui-component` by mechanically replacing imports. For example, `gpui_component::button::Button` is a fully styled higher-level component, while `guiraffe_gpui::base::Button` requires the caller to provide its children and all presentation styles.
 
 ## Platform Support
 

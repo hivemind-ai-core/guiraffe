@@ -1260,7 +1260,7 @@ fn native_date_and_time_documents_validate_and_render(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_uses_native_date_and_time_builder_methods() {
-    use guiraffe_gpui::component::{
+    use gpui_component::{
         Disableable, Sizable,
         date_picker::{DatePicker, DatePickerState},
         time_field::{TimeField, TimeFieldState},
@@ -1523,7 +1523,7 @@ fn document_toggles_accept_native_focus_accessibility_and_tooltip_options(cx: &m
 
 #[test]
 fn ui_macro_accepts_native_checkbox_and_switch_options() {
-    use guiraffe_gpui::component::{FocusableExt, Sizable, checkbox::Checkbox, switch::Switch};
+    use gpui_component::{FocusableExt, Sizable, checkbox::Checkbox, switch::Switch};
     use guiraffe_gpui::{Role, px};
     use std::time::Duration;
 
@@ -2230,7 +2230,8 @@ fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
     use guiraffe_commands::{CommandScope, Commands, Menu};
     use guiraffe_components::{ActionIcon, ProgressRail, ProgressRailStyle, RailItem, ThemeIcon};
     use guiraffe_core::{ColorName, Size, Variant};
-    use guiraffe_gpui::{Entity, ParentElement, assets::IconName, div, px};
+    use guiraffe_gpui::{Entity, ParentElement, div, px};
+    use guiraffe_gpui_assets::IconName;
     use guiraffe_layout::{Orientation, Splitter, SplitterState};
     use guiraffe_ui::ui;
 
@@ -2369,8 +2370,9 @@ fn native_spoiler_speed_dial_and_card_sections_validate_and_render(cx: &mut Test
 
 #[test]
 fn ui_macro_accepts_native_responsive_grid_card_and_scoped_button() {
+    use gpui_component::button::Button;
     use guiraffe_components::{Card, CardSection, ScopedButton};
-    use guiraffe_gpui::{Entity, ParentElement, component::button::Button, px};
+    use guiraffe_gpui::{Entity, ParentElement, px};
     use guiraffe_layout::{AppShell, AppShellState, Breakpoint, Col, Grid, Justify, Responsive};
     use guiraffe_ui::ui;
 
@@ -2502,7 +2504,8 @@ fn ui_macro_accepts_tree_board_flame_graph_and_disclosure_state() {
     use guiraffe_components::{DialAction, DialLayout, SpeedDial, Spoiler};
     use guiraffe_dnd::{Card, SortableBoard};
     use guiraffe_flamegraph::{FlameGraph, FlameLayout};
-    use guiraffe_gpui::{App, AppContext as _, SharedString, assets::IconName};
+    use guiraffe_gpui::{App, AppContext as _, SharedString};
+    use guiraffe_gpui_assets::IconName;
     use guiraffe_tree::{PropertyGrid, RowStyle, TreeData, TreeList};
     use std::rc::Rc;
 
@@ -2656,7 +2659,8 @@ fn calendar_document_validates_and_mounts_records(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_calls_reexported_overlay_builders() {
-    use guiraffe_gpui::{Anchor, component::button::Button};
+    use gpui_component::button::Button;
+    use guiraffe_gpui::Anchor;
     use guiraffe_overlays::{ContextMenuExt, DropdownMenu, HoverCard, Popover, Tooltip};
     use std::time::Duration;
     fn example() -> impl IntoElement {

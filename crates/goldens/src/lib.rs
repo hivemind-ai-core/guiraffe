@@ -50,7 +50,7 @@ pub fn open(
     source: Arc<dyn Source>,
     goldens: Vec<Golden>,
     cx: &mut App,
-) -> anyhow::Result<WindowHandle<guiraffe_gpui::component::Root>> {
+) -> anyhow::Result<WindowHandle<gpui_component::Root>> {
     guiraffe_commands::init(cx);
     let store = store(source, cx);
     store.dispatch(review::LoadGoldens(goldens), cx);

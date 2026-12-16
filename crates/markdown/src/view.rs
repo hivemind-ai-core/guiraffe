@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use guiraffe_gpui::component::text::{TextView, TextViewState};
+use gpui_component::text::{TextView, TextViewState};
 use guiraffe_gpui::{
     App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Pixels, Render,
     RenderOnce, SharedString, Styled as _, Window, div,
@@ -63,11 +63,11 @@ pub struct MarkdownState {
     /// incremental runs (its settled point belongs to different text).
     replaced: u64,
     stats: MarkdownStats,
-    menu: guiraffe_core::TextMenu,
+    menu: gpui_component::TextMenu,
     /// Markdown extensions, built once so a re-parse never happens because a
     /// host rebuilt the element.
     #[cfg(feature = "mermaid")]
-    extensions: guiraffe_gpui::component::text::MarkdownExtensions,
+    extensions: gpui_component::text::MarkdownExtensions,
 }
 
 /// What a clicked link does. It runs on the UI thread with the app, and is
@@ -143,7 +143,7 @@ impl MarkdownState {
             dirty: false,
             replaced: 0,
             stats: MarkdownStats::default(),
-            menu: guiraffe_core::TextMenu::new(),
+            menu: gpui_component::TextMenu::new(),
             #[cfg(feature = "mermaid")]
             extensions: Self::extensions(),
         };
@@ -179,7 +179,7 @@ impl MarkdownState {
     }
 
     /// The selection context menu (Copy, Select all) shown on right-click / Shift+F10.
-    pub fn context_menu(&self) -> &guiraffe_core::TextMenu {
+    pub fn context_menu(&self) -> &gpui_component::TextMenu {
         &self.menu
     }
 
@@ -349,8 +349,8 @@ impl MarkdownState {
     /// Markdown extensions, exposed so a test can drive a bare `TextView` with
     /// the same registry the view uses.
     #[cfg(feature = "mermaid")]
-    pub fn extensions() -> guiraffe_gpui::component::text::MarkdownExtensions {
-        use guiraffe_gpui::component::text::{MarkdownExtensions, MarkdownNode};
+    pub fn extensions() -> gpui_component::text::MarkdownExtensions {
+        use gpui_component::text::{MarkdownExtensions, MarkdownNode};
 
         MarkdownExtensions::default()
             .block_parser(|node, _| {
@@ -573,7 +573,7 @@ impl RenderOnce for MarkdownView {
             return root;
         }
         let menu = state.read(cx).menu.clone();
-        guiraffe_core::text_menu::text_view_menu(
+        gpui_component::text_menu::text_view_menu(
             root,
             format!("markdown/{id}"),
             &menu,
@@ -588,7 +588,7 @@ impl RenderOnce for MarkdownView {
 /// The copy affordance shown under a code block: a ghost icon button that copies the
 /// code and shows a check mark for two seconds.
 fn copy_button(code: &guiraffe_gpui::base::text::CodeBlock) -> guiraffe_gpui::AnyElement {
-    use guiraffe_gpui::component::{
+    use gpui_component::{
         IconName, Sizable as _,
         button::{Button, ButtonVariants as _},
     };

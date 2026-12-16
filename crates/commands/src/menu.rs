@@ -2,18 +2,17 @@ use crate::{
     CommandAvailability, Commands,
     service::{InvocationSource, InvokeBinding, MenuRow, ShowCommands},
 };
+use gpui_component::Icon;
+use gpui_component::{
+    Sizable,
+    button::{Button, ButtonCustomVariant, ButtonVariants},
+};
 use guiraffe_core::{CheckState, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use guiraffe_gpui::{
-    App, ElementId, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window,
-    component::{
-        Sizable,
-        button::{Button, ButtonCustomVariant, ButtonVariants},
-    },
-    div,
-    prelude::*,
-    px, uniform_list,
+    App, ElementId, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window, div,
+    prelude::*, px, uniform_list,
 };
-use guiraffe_gpui::{assets::IconName, component::Icon};
+use guiraffe_gpui_assets::IconName;
 
 /// Stateless command-routing boundary. All focused descendants reuse their actual
 /// GPUI key contexts; only keyboard routing lives here, not the registry's data.

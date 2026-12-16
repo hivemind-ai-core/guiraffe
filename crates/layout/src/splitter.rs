@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use guiraffe_gpui::component::ResizableState;
-use guiraffe_gpui::component::resizable::{h_resizable, resizable_panel, v_resizable};
+use gpui_component::ResizableState;
+use gpui_component::resizable::{h_resizable, resizable_panel, v_resizable};
 use guiraffe_gpui::{
     AnyElement, App, AppContext as _, Context, ElementId, Entity, EventEmitter, Global,
     InteractiveElement as _, ParentElement as _, Pixels, RenderOnce, StyleRefinement, Styled as _,

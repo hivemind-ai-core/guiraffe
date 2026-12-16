@@ -36,7 +36,7 @@ mod widget_specs;
 /// Applications can replace the bindings in the [`CONTEXT`] key context.
 pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
     }
     view::bind_keys(cx);
     document::register(cx);

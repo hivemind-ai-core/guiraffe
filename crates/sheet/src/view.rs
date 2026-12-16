@@ -6,6 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use gpui_component::input::{Input, InputState};
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_core::{GuiraffeTheme, Variant, state::StateKind};
 use guiraffe_datagrid::Nav;
@@ -13,9 +14,7 @@ use guiraffe_gpui::{
     App, AppContext, Bounds, ClipboardItem, ContentMask, Context, Entity, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement, Pixels,
     Point, Render, RenderOnce, Role, ScrollEvent, SharedString, StatefulInteractiveElement, Styled,
-    TestSupportExt, Window, canvas,
-    component::input::{Input, InputState},
-    div, fill, point, px, size,
+    TestSupportExt, Window, canvas, div, fill, point, px, size,
 };
 
 use crate::{

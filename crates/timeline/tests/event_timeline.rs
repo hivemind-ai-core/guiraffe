@@ -58,7 +58,7 @@ fn model(count: u64) -> EventModel {
 #[guiraffe_gpui::test]
 fn navigation_reveals_offscreen_events_and_pointer_preserves_focus(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         guiraffe_timeline::init(cx);
     });
     for orientation in [EventOrientation::Vertical, EventOrientation::Horizontal] {
@@ -179,7 +179,7 @@ fn cached_timeline_is_retained_when_a_sibling_changes(cx: &mut TestAppContext) {
     }
 
     cx.update(|cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         guiraffe_timeline::init(cx);
     });
 
@@ -262,7 +262,7 @@ fn soak_100k(cx: &mut TestAppContext) {
     }
 
     cx.update(|cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         guiraffe_timeline::init(cx);
     });
     let (entity, vcx) =

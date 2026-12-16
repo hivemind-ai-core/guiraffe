@@ -29,14 +29,9 @@
 //! Payloads: `set_value` takes a `Bool`, `Num` or `Str` matching the control.
 //! `select` and a menu's `activate` take a `Num` index. `increment` and
 //! `decrement` take `Null`.
-use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-    Outcome, Source, names,
-};
-use guiraffe_core::widget_value::Value;
-use guiraffe_gpui::component::IconName;
-pub use guiraffe_gpui::component::button::ButtonVariant;
-use guiraffe_gpui::component::{
+use gpui_component::IconName;
+pub use gpui_component::button::ButtonVariant;
+use gpui_component::{
     Disableable, IndexPath, Selectable, Sizable, Size as KitSize,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
@@ -44,6 +39,11 @@ use guiraffe_gpui::component::{
     select::{Select, SelectEvent, SelectState},
     switch::Switch,
 };
+use guiraffe_core::protocol::{
+    Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
+    Outcome, Source, names,
+};
+use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, ElementId, Entity, EventEmitter, InteractiveElement,
     IntoElement, ParentElement, Render, SharedString, Styled, Subscription, WeakEntity, Window,
@@ -500,7 +500,7 @@ pub fn selected_variant(variant: ButtonVariant, cx: &App) -> ButtonVariant {
     let sel = theme.selected_colors(None);
     let fill = sel.fill.to_hsla();
     ButtonVariant::Custom(
-        guiraffe_gpui::component::button::ButtonCustomVariant::new(cx)
+        gpui_component::button::ButtonCustomVariant::new(cx)
             .color(fill)
             .foreground(sel.foreground.to_hsla())
             .hover(fill)

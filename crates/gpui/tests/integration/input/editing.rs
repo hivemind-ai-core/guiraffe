@@ -1,13 +1,9 @@
 use crate::common;
+use gpui_component::input::{Enter, Input, InputEvent, InputState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, Entity, IntoElement, Render, SharedString,
-    Subscription, TestAppContext, Window, WindowHandle,
-    base::Root,
-    component::input::{Enter, Input, InputEvent, InputState},
-    div, point,
-    prelude::*,
-    px, size,
-    test::TestWindowExt,
+    Subscription, TestAppContext, Window, WindowHandle, base::Root, div, point, prelude::*, px,
+    size, test::TestWindowExt,
 };
 use std::ops::Range;
 
@@ -43,7 +39,7 @@ impl Render for EditingForm {
 }
 
 fn editing_form(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<EditingForm>) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     common::open_window(cx, Some(size(px(640.), px(360.))), |window, cx| {
         cx.new(|cx| {
             let first = cx.new(|cx| InputState::new(window, cx));

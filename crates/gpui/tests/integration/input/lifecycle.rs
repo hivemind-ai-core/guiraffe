@@ -1,15 +1,11 @@
 //! Shared contracts at the styled Input, Textarea and Editor boundaries.
+use gpui_component::input::{
+    Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState,
+};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, ElementId, ElementInputHandler, Entity, InputHandler,
-    Render, Subscription, TestAppContext, Window, WindowHandle,
-    base::Root,
-    component::input::{
-        Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState,
-    },
-    div,
-    prelude::*,
-    px, size,
-    test::TestWindowExt,
+    Render, Subscription, TestAppContext, Window, WindowHandle, base::Root, div, prelude::*, px,
+    size, test::TestWindowExt,
 };
 
 pub(super) struct Fields {
@@ -101,7 +97,7 @@ impl Render for Fields {
 pub(super) fn mount(
     cx: &mut TestAppContext,
 ) -> (WindowHandle<Root>, Entity<Fields>, [ElementId; 3]) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     // Fixed window bounds are the test's viewport, not production control styling.
     let (window, fields) =
         crate::common::open_window(cx, Some(size(px(480.), px(480.))), |window, cx| {

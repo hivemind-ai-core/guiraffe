@@ -259,12 +259,12 @@ impl AssetSource for GuiraffeAssets {
         };
         match found {
             Some(bytes) => Ok(Some(Cow::Borrowed(bytes))),
-            None => guiraffe_gpui::assets::Assets.load(path),
+            None => guiraffe_gpui_assets::Assets.load(path),
         }
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        let mut out: Vec<SharedString> = guiraffe_gpui::assets::Assets.list(path)?;
+        let mut out: Vec<SharedString> = guiraffe_gpui_assets::Assets.list(path)?;
         out.extend(
             ICONS
                 .iter()
@@ -334,7 +334,7 @@ mod tests {
     #[test]
     fn every_name_in_guiraffe_gpuis_icon_enum_resolves() {
         // The enum's names are the Lucide set; spot-check across the alphabet.
-        use guiraffe_gpui::assets::IconName as I;
+        use guiraffe_gpui_assets::IconName as I;
         for icon in [
             I::Activity,
             I::Bell,

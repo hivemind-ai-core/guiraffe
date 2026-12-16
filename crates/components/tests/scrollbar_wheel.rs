@@ -2,10 +2,11 @@
 //! plain `overflow_y_scroll`, and the wrapped element keeps its id (issue 206).
 use std::{cell::Cell, rc::Rc};
 
+use gpui_component::scroll::ScrollableElement;
 use guiraffe_gpui::{
     Context, InteractiveElement, IntoElement, ParentElement, Render, ScrollDelta, ScrollEvent,
     StatefulInteractiveElement, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window,
-    component::scroll::ScrollableElement, div, point, px, test::TestWindowExt,
+    div, point, px, test::TestWindowExt,
 };
 
 struct Body {

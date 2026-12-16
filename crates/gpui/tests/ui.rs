@@ -1,14 +1,12 @@
 mod common;
+use gpui_component::{
+    button::Button,
+    input::{Input, InputState},
+};
 use guiraffe_gpui::test::{TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
-    AppContext, Context, Entity, Role, SharedString, TestAppContext, Window,
-    component::{
-        button::Button,
-        input::{Input, InputState},
-    },
-    div,
-    prelude::*,
-    px, size,
+    AppContext, Context, Entity, Role, SharedString, TestAppContext, Window, div, prelude::*, px,
+    size,
 };
 
 struct Profile {
@@ -57,7 +55,7 @@ impl Render for Profile {
 
 #[guiraffe_gpui::test]
 fn saves_a_profile_through_the_ui(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, profile) =
         common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
             let view = cx.new(|cx| Profile {

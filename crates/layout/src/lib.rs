@@ -88,7 +88,7 @@ use guiraffe_core::widget_spec;
 /// widgets keep their sizes in, unless the application has installed one of
 /// its own. It is idempotent: calling it twice changes nothing.
 pub fn init(cx: &mut guiraffe_gpui::App) {
-    guiraffe_core::init(cx);
+    gpui_component::init(cx);
     data_ui::register(cx);
     if cx.try_global::<LayoutStore>().is_none() {
         cx.set_global(LayoutStore::in_memory());

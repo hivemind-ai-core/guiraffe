@@ -1,6 +1,7 @@
 //! guiraffe-commands: the command ribbon. A keyboard-first command bar over the same registry
 //! as shortcuts, menus and Spotlight; Ctrl+Space or the status-bar button opens it.
 
+use gpui_component::button::Button;
 use guiraffe_commands::{
     Choice, Command, CommandId, CommandScope, Commands, ContextStack, Keybinding, Param, Payload,
     When, WhenContext,
@@ -12,7 +13,7 @@ use guiraffe_commands::{
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
-    ParentElement, Render, Styled, Window, component::button::Button, div, px,
+    ParentElement, Render, Styled, Window, div, px,
 };
 use std::{collections::BTreeMap, rc::Rc};
 

@@ -3,6 +3,7 @@ use gpui::App;
 mod component_traits;
 mod element_ext;
 pub mod global_state;
+mod guiraffe;
 mod icon;
 mod index_path;
 mod root;
@@ -64,6 +65,7 @@ pub mod sheet;
 pub mod slider;
 pub mod switch;
 pub mod text;
+pub mod text_menu;
 pub mod theme;
 pub mod tooltip;
 
@@ -85,6 +87,7 @@ pub use resizable::{
     resizable_panel, resize_handle, resize_handle_appearance, v_resizable,
 };
 pub use styled::*;
+pub use text_menu::{TextMenu, TextMenuItem, TextMenuSpec};
 pub use theme::*;
 #[doc(hidden)]
 pub use time::date_picker;
@@ -99,7 +102,18 @@ pub const TITLE_BAR_HEIGHT: gpui::Pixels = gpui::px(34.);
 /// Initialize the components.
 ///
 /// You must initialize the components at your application's entry point.
+/// Initializing again is a no-op: it keeps the theme, key bindings and
+/// defaults the app has set since.
 pub fn init(cx: &mut App) {
+    if guiraffe::initialized(cx) {
+        return;
+    }
+    // Keep a theme the app applied before initializing the controls.
+    let applied = cx.try_global::<guiraffe_core::GuiraffeTheme>().cloned();
+    guiraffe_core::init(cx);
+    if let Some(theme) = applied {
+        guiraffe_core::apply(theme, cx);
+    }
     theme::init(cx);
     global_state::init(cx);
     root::init(cx);
@@ -113,6 +127,8 @@ pub fn init(cx: &mut App) {
     popover::init(cx);
     menu::init(cx);
     tooltip::init(cx);
+    // Last: the layer writes the GUIraffe theme into the Kit theme `theme::init` installed.
+    guiraffe::init(cx);
 }
 
 /// Draws a frame that re-renders every view. GPUI Fast replays retained

@@ -35,10 +35,8 @@ impl LockStyle {
                         .top_0()
                         .text_size(px(10.))
                         .child(
-                            guiraffe_gpui::component::Icon::new(
-                                guiraffe_gpui::assets::IconName::Lock,
-                            )
-                            .size(px(10.)),
+                            gpui_component::Icon::new(guiraffe_gpui_assets::IconName::Lock)
+                                .size(px(10.)),
                         ),
                 ),
             Self::Dimmed => element
@@ -92,7 +90,7 @@ impl LockStyle {
 pub(crate) fn probe(
     kind: &'static str,
     index: usize,
-    button: guiraffe_gpui::component::button::Button,
+    button: gpui_component::button::Button,
 ) -> Div {
     div()
         .debug_selector(move || format!("{kind}-{index}"))

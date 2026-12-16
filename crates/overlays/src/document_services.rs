@@ -2,18 +2,17 @@
 
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Duration};
 
+use gpui_component::{
+    button::Button,
+    dialog::{DialogAction, DialogClose, DialogFooter},
+};
 use guiraffe_core::{
     Severity, Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
 use guiraffe_gpui::{
-    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window,
-    component::{
-        button::Button,
-        dialog::{DialogAction, DialogClose, DialogFooter},
-    },
-    div, px,
+    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, px,
 };
 
 use crate::{

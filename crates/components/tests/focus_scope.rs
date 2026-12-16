@@ -1,13 +1,14 @@
 //! §12.3: a pointer click on a button keeps focus in a focused text input, and Tab inside a
 //! focus scope reaches the button while one outside the scope is skipped.
+use gpui_component::{
+    button::Button,
+    input::{Input, InputState},
+};
 use guiraffe_components::ScopedButton;
 use guiraffe_core::focus_scope;
 use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
-    Modifiers, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window,
-    component::button::Button,
-    component::input::{Input, InputState},
-    div, px,
+    Modifiers, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, div, px,
 };
 
 struct Form {
@@ -33,7 +34,7 @@ impl Render for Form {
 }
 
 fn setup(cx: &mut TestAppContext) -> (&mut VisualTestContext, FocusHandle) {
-    cx.update(guiraffe_core::init);
+    cx.update(gpui_component::init);
     let (form, vcx) = cx.add_window_view(|window, cx| Form {
         input: cx.new(|cx| InputState::new(window, cx)),
     });

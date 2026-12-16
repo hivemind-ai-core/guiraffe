@@ -1,6 +1,6 @@
 use crate::common;
 
-use guiraffe_gpui::component::{
+use gpui_component::{
     IndexPath,
     list::{List, ListDelegate, ListItem, ListState},
 };
@@ -76,7 +76,7 @@ fn open_picker(
     guiraffe_gpui::WindowHandle<guiraffe_gpui::base::Root>,
     Entity<DocumentPicker>,
 ) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     common::open_window(cx, Some(size(px(320.), px(240.))), |window, cx| {
         cx.new(|cx| {
             let list = cx.new(|cx| ListState::new(Documents::default(), window, cx));

@@ -1,18 +1,16 @@
 //! The themed notification card. Usable on its own (in-app) and inside notification windows.
 use std::rc::Rc;
 
+use gpui_component::{
+    Icon, IconName, Sizable,
+    button::{Button, ButtonVariants},
+    progress::Progress,
+};
 use guiraffe_core::{GuiraffeTheme, Rgb, Size, Variant};
 use guiraffe_gpui::{
     App, BoxShadow, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window,
-    component::{
-        Icon, IconName, Sizable,
-        button::{Button, ButtonVariants},
-        progress::Progress,
-    },
-    div, point,
-    prelude::FluentBuilder,
-    px,
+    RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
+    point, prelude::FluentBuilder, px,
 };
 
 use super::{

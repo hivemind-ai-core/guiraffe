@@ -81,7 +81,7 @@ fn main() {
     }
 
     guiraffe_gpui::application().run(move |cx: &mut App| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         let bounds = Bounds::new(Point::default(), size(px(1280.0), px(800.0)));
         guiraffe_gpui::open_window(
             WindowOptions {

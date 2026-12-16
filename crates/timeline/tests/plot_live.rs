@@ -325,7 +325,7 @@ impl Render for OverlayHost {
         *self.0.renders.borrow_mut() += 1;
         let plot = self.0.plot.clone();
         div().size_full().child(
-            guiraffe_gpui::component::popover::Popover::new("live-popup")
+            gpui_component::popover::Popover::new("live-popup")
                 .anchor_point(guiraffe_gpui::point(px(10.), px(10.)))
                 .open(true)
                 .appearance(false)
@@ -344,7 +344,7 @@ impl Render for OverlayHost {
 #[guiraffe_gpui::test]
 fn live_view_inside_popover_repaints_without_root(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
     });

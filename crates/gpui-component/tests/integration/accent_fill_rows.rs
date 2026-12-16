@@ -53,6 +53,8 @@ fn init_blue_accent_theme(cx: &mut TestAppContext) {
         }))
         .unwrap();
         Theme::global_mut(cx).apply_config(&Rc::new(config));
+        // `init` projected the GUIraffe theme into Base; carry the edit there too.
+        Theme::sync_base(cx);
     });
 }
 
@@ -105,6 +107,8 @@ fn searchable_list_cursor_and_hover_rows_use_accent_foreground(cx: &mut TestAppC
 #[gpui::test]
 fn list_item_accent_selection_uses_accent_foreground(cx: &mut TestAppContext) {
     init_blue_accent_theme(cx);
+    // Kit's own selection colours: without the embedder's (GUIraffe's) menu highlight.
+    cx.update(|cx| cx.remove_global::<gpui_component::menu::MenuHighlight>());
     let (foreground, accent_foreground) =
         cx.update(|cx| (cx.theme().foreground, cx.theme().accent_foreground));
     let row = |content: TextColor| {

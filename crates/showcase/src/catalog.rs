@@ -104,11 +104,6 @@ pub const INTERNAL: &[(&str, &str, &str)] = &[
         "focus-scope prototype; a Kit Button with opt-in tab stop",
     ),
     (
-        "core",
-        "TextMenuLayer",
-        "popup host of the shared text context menu; shown via CodeViewer/Markdown/Chat right-click",
-    ),
-    (
         "devtools",
         "DevtoolsRoot",
         "feature-gated developer overlay host, not an app component; shown in examples/gallery (`--features devtools`)",

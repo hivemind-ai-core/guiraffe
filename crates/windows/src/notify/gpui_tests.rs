@@ -17,7 +17,7 @@ fn setup(
     let log = Rc::new(RefCell::new(Vec::new()));
     let sink = log.clone();
     let (service, sub) = cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         let service = init(config, cx);
         let sub = service.subscribe(cx, move |e, _| sink.borrow_mut().push(e.clone()));
         (service, sub)

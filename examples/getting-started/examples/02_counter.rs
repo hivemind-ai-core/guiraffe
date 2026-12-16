@@ -2,14 +2,13 @@
 //!
 //! `cargo run -p getting-started-examples --example 02_counter`
 
+use gpui_component::{
+    Disableable,
+    button::{Button, ButtonVariants},
+};
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_gpui::{
-    App, AppContext, Context, IntoElement, Render, SharedString, Window, WindowOptions,
-    component::{
-        Disableable,
-        button::{Button, ButtonVariants},
-    },
-    div,
+    App, AppContext, Context, IntoElement, Render, SharedString, Window, WindowOptions, div,
     prelude::*,
 };
 use guiraffe_ui::{component, ui};
@@ -93,7 +92,7 @@ fn main() {
             guiraffe_components::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let counter = cx.new(|_| Counter::default());
-                cx.new(|cx| guiraffe_gpui::component::Root::new(counter, window, cx))
+                cx.new(|cx| gpui_component::Root::new(counter, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the counter window: {error}");

@@ -45,7 +45,7 @@ impl Render for Host {
 
 #[guiraffe_gpui::test]
 fn notifying_one_cached_layer_rebuilds_it_alone(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let counters: [RenderCounter; 3] = Default::default();
     let host_renders = RenderCounter::new();
     let layers = counters

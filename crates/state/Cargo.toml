@@ -20,6 +20,6 @@ guiraffe-macros.workspace = true
 imbl = "7.0"
 
 [dev-dependencies]
-guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test" }
 

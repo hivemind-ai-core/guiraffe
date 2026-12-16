@@ -4,9 +4,9 @@
 
 use std::time::Duration;
 
+use gpui_component::Sizable as _;
+use gpui_component::button::Button;
 use guiraffe_core::{GuiraffeTheme, Scheme, Size};
-use guiraffe_gpui::component::Sizable as _;
-use guiraffe_gpui::component::button::Button;
 use guiraffe_gpui::{
     App, AppContext as _, Bounds, Context, Entity, IntoElement, ParentElement as _, Point, Render,
     Styled as _, Window, WindowBounds, WindowOptions, div, px, size,
@@ -275,7 +275,7 @@ impl Render for Gallery {
 
 fn main() {
     guiraffe_gpui::application().run(|cx: &mut App| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         let bounds = Bounds::new(Point::default(), size(px(980.0), px(760.0)));
         guiraffe_gpui::open_window(
             WindowOptions {

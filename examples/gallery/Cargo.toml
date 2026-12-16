@@ -10,6 +10,8 @@ publish = false
 workspace = true
 
 [dependencies]
+guiraffe-gpui-assets.workspace = true
+gpui-component.workspace = true
 guiraffe-chat.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
@@ -25,7 +27,8 @@ anyhow.workspace = true
 guiraffe-devtools = { workspace = true, optional = true, features = ["devtools"] }
 
 [dev-dependencies]
-guiraffe-gpui = { path = "../../crates/gpui", features = ["component", "assets", "test-support"] }
+gpui-component = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../../crates/gpui", features = ["test-support"] }
 guiraffe-test = { path = "../../crates/test", features = ["snapshot", "render"] }
 
 [features]

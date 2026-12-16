@@ -174,7 +174,7 @@ mod tests {
         fn run(cx: &mut TestAppContext, global: bool) -> (Option<f32>, Option<f32>, usize) {
             cx.update(|cx| {
                 guiraffe_gpui::base::init(cx);
-                guiraffe_gpui::component::init(cx);
+                gpui_component::init(cx);
                 guiraffe_core::apply(Default::default(), cx);
                 guiraffe_motion::MotionPrefs::set(prefs(global), cx);
             });

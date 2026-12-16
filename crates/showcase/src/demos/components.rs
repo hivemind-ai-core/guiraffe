@@ -3,9 +3,10 @@
 use guiraffe_components::*;
 use guiraffe_core::{ColorName, Size, Variant};
 use guiraffe_gpui::{
-    AnyView, App, AppContext, Entity, FontWeight, IntoElement, ParentElement, Styled, Window,
-    assets::IconName, div, px,
+    AnyView, App, AppContext, Entity, FontWeight, IntoElement, ParentElement, Styled, Window, div,
+    px,
 };
+use guiraffe_gpui_assets::IconName;
 
 use super::{column, example};
 use crate::catalog::{Entry, stateless};
@@ -651,11 +652,11 @@ impl guiraffe_gpui::Render for PanelDemo {
 }
 
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
+    use gpui_component::IconName;
     use guiraffe_components::controls::{
         ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
         ToggleStyle, ValueControl, ValueStyle,
     };
-    use guiraffe_gpui::component::IconName;
     let button = |b: guiraffe_components::controls::ButtonBuilder,
                   window: &mut Window,
                   cx: &mut App| { AnyView::from(b.small().build(window, cx)) };
@@ -778,7 +779,7 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Ten editing tools in rows of three widths: what doesn't fit moves into the "…" menu.
 fn overflow_toolbar(_: &mut Window, cx: &mut App) -> AnyView {
-    use guiraffe_gpui::component::{Sizable, button::Button};
+    use gpui_component::{Sizable, button::Button};
     const TOOLS: [&str; 10] = [
         "Select",
         "Draw",

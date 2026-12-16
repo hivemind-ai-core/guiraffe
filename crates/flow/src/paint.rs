@@ -1519,7 +1519,7 @@ mod tests {
             )
             .expect("graph");
             let (window, view) = cx.update(|cx| {
-                guiraffe_core::init(cx);
+                gpui_component::init(cx);
                 guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                     cx.new(|cx| {
                         crate::FlowViewport::new(graph, cx).expect("flow").options(
@@ -1593,7 +1593,7 @@ mod tests {
         )
         .expect("graph");
         let (window, view) = cx.update(|cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
@@ -1637,7 +1637,7 @@ mod tests {
         )
         .expect("graph");
         let (window, view) = cx.update(|cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
@@ -1697,7 +1697,7 @@ mod tests {
         )
         .expect("graph");
         let (window, view) = cx.update(|cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
@@ -1798,7 +1798,7 @@ mod tests {
         let graph =
             Graph::from_parts([Node::new(1, "", WorldPoint::new(100., 100.))], []).expect("graph");
         let (w, v) = cx.update(|cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| crate::FlowViewport::new(graph, cx).expect("flow"))
             })
@@ -1921,7 +1921,7 @@ mod tests {
         )
         .expect("graph");
         let (w, v) = cx.update(|cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)

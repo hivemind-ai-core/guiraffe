@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = HeadlessAppContext::with_platform(
         text,
-        Arc::new(guiraffe_gpui::assets::Assets),
+        Arc::new(guiraffe_gpui_assets::Assets),
         guiraffe_gpui::platform::current_headless_renderer,
     );
     let mut control = None;

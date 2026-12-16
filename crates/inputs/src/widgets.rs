@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use gpui_component::input::{Input, InputEvent, InputState};
 use guiraffe_components::{Pill, Text};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Orientation, Press, PressableExt, Size, StateKind,
@@ -11,11 +12,7 @@ use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, ExternalPaths, FocusHandle, Focusable,
     IntoElement, KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels,
     Point, Render, RenderOnce, Role, SharedString, Styled, Subscription, TestSupportExt, Window,
-    actions, canvas,
-    component::input::{Input, InputEvent, InputState},
-    div,
-    prelude::*,
-    px,
+    actions, canvas, div, prelude::*, px,
 };
 
 use crate::logic::{

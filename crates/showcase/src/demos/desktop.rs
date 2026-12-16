@@ -5,11 +5,12 @@
 
 use std::time::Duration;
 
+use gpui_component::button::Button;
 use guiraffe_components::Text;
 use guiraffe_core::Size;
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
-    Subscription, Window, component::button::Button, div,
+    Subscription, Window, div,
 };
 use guiraffe_overlays::desktop::{self, DesktopNotification, SystemNotifications, Urgency};
 use guiraffe_tray::{

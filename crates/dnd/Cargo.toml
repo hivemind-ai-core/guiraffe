@@ -14,6 +14,8 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+guiraffe-gpui-assets.workspace = true
+gpui-component.workspace = true
 anyhow.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-components.workspace = true
@@ -24,4 +26,5 @@ guiraffe-windows.workspace = true
 serde_json.workspace = true
 accesskit = "0.24"
 [dev-dependencies]
-guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+gpui-component = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }

@@ -1,15 +1,13 @@
 //! The chip engine: rounded, outlined chips with gaps; the selected one is tinted and
 //! carries a check mark. Draws [`SegmentedStyle::CHIPS`] (single-select chips).
 
+use gpui_component::{Icon, IconName};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Size, StateKind, Variant, protocol::Source,
 };
 use guiraffe_gpui::{
-    Context, IntoElement, MouseButton, ParentElement, SharedString, TestSupportExt, Window,
-    component::{Icon, IconName},
-    div,
-    prelude::*,
-    px,
+    Context, IntoElement, MouseButton, ParentElement, SharedString, TestSupportExt, Window, div,
+    prelude::*, px,
 };
 
 use super::{

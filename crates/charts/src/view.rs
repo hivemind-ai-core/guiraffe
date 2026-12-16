@@ -2,6 +2,7 @@ use crate::{
     ChartSpec, DatumId, Domain, PreparedChart, Scene, SeriesId, paint,
     scene::{Hit, Position, Rect},
 };
+use gpui_component::{Sizable, button::Button};
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, DispatchPhase, Entity, EventEmitter,
@@ -9,9 +10,7 @@ use guiraffe_gpui::{
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, Role, ScrollEvent,
     StatefulInteractiveElement, StyleRefinement, Styled, WeakEntity, Window,
     base::{Disableable, TestSupportExt},
-    canvas,
-    component::{Sizable, button::Button},
-    div, px,
+    canvas, div, px,
 };
 use std::{
     cell::RefCell,
@@ -197,8 +196,8 @@ impl PlotState {
 ///
 /// gpui-fast retains the chart-local overlay, so hover repaints on its own.
 pub fn init(cx: &mut App) {
-    if !cx.has_global::<guiraffe_gpui::component::Theme>() {
-        guiraffe_core::init(cx);
+    if !cx.has_global::<gpui_component::Theme>() {
+        gpui_component::init(cx);
     }
     document::register(cx);
 }

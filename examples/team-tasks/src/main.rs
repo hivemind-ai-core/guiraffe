@@ -1,18 +1,15 @@
 use std::collections::HashMap;
 
+use gpui_component::{
+    Disableable, Selectable,
+    button::{Button, ButtonVariants},
+    input::{Input, InputState},
+};
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, SharedString, StyleRefinement, Window,
-    WindowOptions,
-    component::{
-        Disableable, Selectable,
-        button::{Button, ButtonVariants},
-        input::{Input, InputState},
-    },
-    div,
-    prelude::*,
-    px,
+    WindowOptions, div, prelude::*, px,
 };
 use guiraffe_ui::{component, ui};
 
@@ -262,7 +259,7 @@ fn main() {
                 cx.observe(&tasks.title, |_, _, cx| cx.notify()).detach();
                 tasks
             });
-            cx.new(|cx| guiraffe_gpui::component::Root::new(tasks, window, cx))
+            cx.new(|cx| gpui_component::Root::new(tasks, window, cx))
         });
         if let Err(error) = result {
             eprintln!("Could not open team tasks: {error}");
@@ -291,7 +288,7 @@ mod tests {
                     Snapshotter::new()?.render(size(px(940.), px(600.)), move |window, cx| {
                         init(scheme, cx);
                         let tasks = cx.new(|cx| TeamTasks::new(page, scheme, window, cx));
-                        cx.new(|cx| guiraffe_gpui::component::Root::new(tasks, window, cx))
+                        cx.new(|cx| gpui_component::Root::new(tasks, window, cx))
                     })?;
                 assert_snapshot(&format!("{name}/{theme}"), &image, &config)?;
             }

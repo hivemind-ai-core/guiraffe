@@ -123,7 +123,7 @@ fn mount(cx: &mut TestAppContext, lane: CurveLane) -> Mounted<'_> {
 
 fn mount_with(cx: &mut TestAppContext, lane: CurveLane, expand: bool) -> Mounted<'_> {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
@@ -318,7 +318,7 @@ fn a_custom_eased_lane_with_unit_labels() {
         .update_from_env();
     let mut s = Snapshotter::new()
         .unwrap_or_else(|e| panic!("{e}"))
-        .with_setup(guiraffe_gpui::component::init);
+        .with_setup(gpui_component::init);
     let width = 640.0;
     let length = 3.0;
     let keys = [

@@ -9,25 +9,24 @@ fn main() {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod rendering {
+    use gpui_component::{
+        ActiveTheme, IconName, IndexPath, Theme, ThemeMode,
+        button::{Button, ButtonVariants as _},
+        checkbox::Checkbox,
+        input::{Input, InputState},
+        list::{List, ListDelegate, ListItem, ListState},
+        menu::{PopupMenu, PopupMenuItem},
+        table::{Column, DataTable, TableDelegate, TableState},
+        text::{TextView, TextViewState},
+    };
     use guiraffe_gpui::{
         App, AppContext, AssetSource, Bounds, Context, Entity, Focusable as _, HeadlessAppContext,
-        MouseButton, Pixels, Render, Result, Rgba, SharedString, Window,
-        assets::Assets,
-        component::{
-            ActiveTheme, IconName, IndexPath, Theme, ThemeMode,
-            button::{Button, ButtonVariants as _},
-            checkbox::Checkbox,
-            input::{Input, InputState},
-            list::{List, ListDelegate, ListItem, ListState},
-            menu::{PopupMenu, PopupMenuItem},
-            table::{Column, DataTable, TableDelegate, TableState},
-            text::{TextView, TextViewState},
-        },
-        div, hsla,
+        MouseButton, Pixels, Render, Result, Rgba, SharedString, Window, div, hsla,
         prelude::*,
         px, size,
         test::{TestEventExt, TestQueryExt, TestWindowExt},
     };
+    use guiraffe_gpui_assets::Assets;
     use std::{borrow::Cow, cell::Cell, rc::Rc, sync::Arc};
 
     // A deliberate rendering defect: the production Checkbox keeps its state and
@@ -54,7 +53,7 @@ mod rendering {
             assets,
             guiraffe_gpui::platform::current_headless_renderer,
         );
-        cx.update(guiraffe_gpui::init);
+        cx.update(gpui_component::init);
         cx
     }
 

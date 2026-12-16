@@ -11,7 +11,7 @@
 //!
 //! ```no_run
 //! use guiraffe_gpui::{AppContext, Window, App};
-//! use guiraffe_gpui::assets::IconName;
+//! use guiraffe_gpui_assets::IconName;
 //! use guiraffe_overlays::spotlight::{SpotlightAction, SpotlightState};
 //!
 //! fn open_palette(window: &mut Window, cx: &mut App) {
@@ -50,12 +50,11 @@ use crate::{
     OverlayError, OverlayHost, search,
     stack::{OverlayId, OverlayKind, Policy},
 };
+use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::tooltip::Tooltip;
+use gpui_component::{Sizable, StyledExt};
 use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, StateKind, Variant};
-use guiraffe_gpui::assets::IconName;
 use guiraffe_gpui::base::TestSupportExt;
-use guiraffe_gpui::component::input::{Input, InputEvent, InputState};
-use guiraffe_gpui::component::tooltip::Tooltip;
-use guiraffe_gpui::component::{Sizable, StyledExt};
 use guiraffe_gpui::prelude::FluentBuilder;
 use guiraffe_gpui::{
     AnyElement, App, AppContext, BoxShadow, ClickEvent, Context, Entity, EventEmitter, FontWeight,
@@ -63,6 +62,7 @@ use guiraffe_gpui::{
     RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
     StyledText, Subscription, Task, Window, div, point, px, svg,
 };
+use guiraffe_gpui_assets::IconName;
 use guiraffe_motion::TransitionKind;
 use std::rc::Rc;
 
@@ -1276,7 +1276,7 @@ impl Render for SpotlightState {
                         div().flex_1().text_size(px(Size::Lg.font_size())).child(
                             Input::new(&self.input)
                                 .appearance(false)
-                                .with_size(guiraffe_core::kit_size(Size::Lg))
+                                .with_size(gpui_component::Size::from(Size::Lg))
                                 .aria_label(self.labels.placeholder.clone()),
                         ),
                     )

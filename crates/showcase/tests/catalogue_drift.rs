@@ -1840,10 +1840,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Root view of a desktop notification window, outside any document.",
     ),
     (
-        "core::TextMenuLayer",
-        "Window-owned menu layer shared by native text controls.",
-    ),
-    (
         "devtools::DevtoolsPanel",
         "Feature-gated diagnostics for the application's own window and instrumented view registry.",
     ),

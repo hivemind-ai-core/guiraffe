@@ -50,6 +50,7 @@
 use guiraffe_geometry::snap::{FixedMeter, Snap2, SnapTargets};
 use std::{cell::RefCell, rc::Rc};
 
+use gpui_component::menu::{ContextMenuExt, PopupMenu};
 use guiraffe_components::{
     canvas::{
         Canvas, CanvasEvent, CanvasState, ItemKey, ItemKeyEvent, ItemKeyOutcome, ItemNavigation,
@@ -68,7 +69,6 @@ use guiraffe_geometry::{
     ViewTransform,
     axis::{Axis, ValueRange},
 };
-use guiraffe_gpui::component::menu::{ContextMenuExt, PopupMenu};
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, Hsla,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, Render, Role,
@@ -808,7 +808,7 @@ impl PlotHandlesState {
     }
 
     /// The handle's centre in local pixels (relative to the plot's top-left), as last laid
-    /// out: where to anchor its popover ([`Popover::anchor_point`](guiraffe_gpui::component::popover::Popover::anchor_point)).
+    /// out: where to anchor its popover ([`Popover::anchor_point`](gpui_component::popover::Popover::anchor_point)).
     pub fn anchor(&self, key: ItemKey) -> Option<Point<Pixels>> {
         self.layout.borrow().centre(key)
     }
@@ -1212,27 +1212,28 @@ impl Render for PlotHandlesState {
         let dimmed = theme.surfaces().dimmed.to_hsla();
         let this = cx.weak_entity();
         // The hovered handle's tooltip, above it, while nothing is dragged.
-        let tooltip = hovered
-            .filter(|_| self.drag.is_none())
-            .and_then(|k| {
-                let h = self.handle(k)?;
-                let text = h.tooltip.clone()?;
-                let at = self.anchor(k)?;
-                let lift = h.size.unwrap_or(self.size).handle_hover() / 2.0;
-                Some((canvas.bounds().origin + at - point(px(0.), px(lift)), text))
-            })
-            .map(|(at, text)| {
-                guiraffe_gpui::deferred(
-                    guiraffe_gpui::anchored()
-                        .position(at)
-                        .anchor(guiraffe_gpui::Anchor::BottomLeft)
-                        .snap_to_window()
-                        .child(div().id("plot-handle-tooltip").test_support().child(
-                            guiraffe_gpui::component::tooltip::Tooltip::new(text).build(window, cx),
-                        )),
-                )
-                .with_priority(1)
-            });
+        let tooltip =
+            hovered
+                .filter(|_| self.drag.is_none())
+                .and_then(|k| {
+                    let h = self.handle(k)?;
+                    let text = h.tooltip.clone()?;
+                    let at = self.anchor(k)?;
+                    let lift = h.size.unwrap_or(self.size).handle_hover() / 2.0;
+                    Some((canvas.bounds().origin + at - point(px(0.), px(lift)), text))
+                })
+                .map(|(at, text)| {
+                    guiraffe_gpui::deferred(
+                        guiraffe_gpui::anchored()
+                            .position(at)
+                            .anchor(guiraffe_gpui::Anchor::BottomLeft)
+                            .snap_to_window()
+                            .child(div().id("plot-handle-tooltip").test_support().child(
+                                gpui_component::tooltip::Tooltip::new(text).build(window, cx),
+                            )),
+                    )
+                    .with_priority(1)
+                });
         let plot = div()
             .relative()
             .size_full()

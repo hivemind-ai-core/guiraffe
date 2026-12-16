@@ -16,54 +16,49 @@
 mod common;
 
 mod assets;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod collection_steps;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod collections;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod components;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod composition_helpers;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod control_steps;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod controls;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod date_picker;
-#[cfg(all(feature = "test-support", feature = "component"))]
-#[cfg(all(feature = "test-support", feature = "component"))]
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod dock;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod environment;
 #[cfg(feature = "test-support")]
 mod event_helpers;
 mod exports;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod input;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod input_focus;
 #[cfg(feature = "test-support")]
 mod interactions;
 #[cfg(feature = "test-support")]
 mod lifecycle;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod menu;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod overlays;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod painted_text;
 #[cfg(feature = "test-support")]
 mod query_helpers;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod root;
-#[cfg(all(feature = "assets", feature = "test-support", feature = "component"))]
-#[cfg(all(feature = "test-support", feature = "component"))]
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod test_macro;
-#[cfg(all(feature = "test-support", feature = "component"))]
+#[cfg(feature = "test-support")]
 mod text_selection;
 mod touch_selection;
-#[cfg(all(feature = "test-support", feature = "component"))]
 #[cfg(feature = "test-support")]
 mod window;

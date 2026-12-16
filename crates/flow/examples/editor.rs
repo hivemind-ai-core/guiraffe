@@ -17,7 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
     )?;
     guiraffe_gpui::application().run(move |cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         let result = guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| match Flow::new(graph, cx) {
                 Ok(flow) => flow,

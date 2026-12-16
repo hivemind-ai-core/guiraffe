@@ -13,7 +13,7 @@ pub use multi_window::{DockAction, DockControl, DockablePanel};
 use guiraffe_gpui::{App, Entity, SharedString, Subscription, Window};
 use guiraffe_layout::LayoutStore;
 
-pub use guiraffe_gpui::component::dock::{
+pub use gpui_component::dock::{
     DockArea, DockAreaState, DockEvent, DockPlacement, DockSkin, Panel, PanelBuildContext,
     PanelEvent, PanelRegistry, PanelState, panel_handle, register_panel,
 };
@@ -44,7 +44,7 @@ pub fn new_native_dock(
 
 fn init(cx: &mut App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
     }
     if !cx.has_global::<LayoutStore>() {
         cx.set_global(LayoutStore::in_memory());

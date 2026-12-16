@@ -1,21 +1,17 @@
 use std::{rc::Rc, sync::Arc};
 
 use chrono::{Datelike, NaiveDate, Timelike};
+use gpui_component::{
+    IconName, Sizable,
+    button::{Button, ButtonGroup, ButtonVariants},
+};
 use guiraffe_components::Title;
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant};
 use guiraffe_gpui::{
     AnyElement, App, ElementId, Entity, Hsla, InteractiveElement, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, StyleRefinement, Styled, TestSupportExt, Window,
-    base::StyledExt,
-    canvas,
-    component::{
-        IconName, Sizable,
-        button::{Button, ButtonGroup, ButtonVariants},
-    },
-    div,
-    prelude::*,
-    px, relative,
+    StatefulInteractiveElement, StyleRefinement, Styled, TestSupportExt, Window, base::StyledExt,
+    canvas, div, prelude::*, px, relative,
 };
 
 use crate::state::{

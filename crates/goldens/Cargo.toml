@@ -10,6 +10,7 @@ publish = false
 workspace = true
 
 [dependencies]
+gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-state.workspace = true
@@ -26,7 +27,8 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 smallvec = "1"
 
 [dev-dependencies]
-guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+gpui-component = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["snapshot", "inspect"] }
 serde_json.workspace = true
 

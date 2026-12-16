@@ -5,13 +5,13 @@
 //! `GUIRAFFE_UPDATE_SNAPSHOTS=1 cargo test -p guiraffe-components --test panel_controls_visual`.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
+use gpui_component::IconName;
 use guiraffe_components::controls::{
     ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
     ToggleStyle, ValueControl, ValueStyle,
 };
 use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions, ScaleSide};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
-use guiraffe_gpui::component::IconName;
 use guiraffe_gpui::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };

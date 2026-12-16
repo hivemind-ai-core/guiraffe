@@ -30,14 +30,15 @@ reachable by name:
 | `guiraffe_gpui::*`         | `gpui`            | always           |
 | `guiraffe_gpui::platform`  | `gpui_platform`   | always           |
 | `guiraffe_gpui::base`      | `gpui-base`       | always           |
-| `guiraffe_gpui::component` | `gpui-component`  | `component` (on) |
-| `guiraffe_gpui::assets`    | `gpui-kit-assets` | `assets` (on)    |
 
 `guiraffe_gpui::application()` opens the platform and `guiraffe_gpui::init()`
-initializes the enabled layers:
+initializes GPUI and Base. The controls live in `guiraffe-gpui-component`
+(imported as `gpui_component`) and the icons in `guiraffe-gpui-assets`, which
+depend on this crate and on `guiraffe-core`; `gpui_component::init` initializes
+the GUIraffe theme and the controls:
 
 ```rust
-use guiraffe_gpui::component::button::*;
+use gpui_component::button::*;
 use guiraffe_gpui::*;
 
 struct Hello;
@@ -50,16 +51,15 @@ impl Render for Hello {
 
 fn main() {
     guiraffe_gpui::application().run(|cx| {
-        guiraffe_gpui::init(cx);
+        gpui_component::init(cx);
         guiraffe_gpui::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
             .expect("failed to open window");
     });
 }
 ```
 
-The `gpui-component` features (`inspector`, `decimal`, `tree-sitter`,
-`tree-sitter-languages`, and each `tree-sitter-<language>`) are available on
-`gpui-kit` under the same names. `test-support` turns on GPUI's test harness
+The `inspector`, `decimal`, `syntect` and `tree-sitter-*` features are on
+`guiraffe-gpui-component`. `test-support` turns on GPUI's test harness
 for `#[guiraffe_gpui::test]`, `TestAppContext`, `VisualTestContext`, and native-platform
 rendering support; enable it under `[dev-dependencies]`. It also exposes
 `guiraffe_gpui::test::{TestWindowExt, TestAppContextExt, TestSupportExt, ElementSnapshot}` for

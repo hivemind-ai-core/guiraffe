@@ -9,14 +9,13 @@ use std::{
     task::{Poll, Waker},
 };
 
+use gpui_component::input::{
+    CodeActionProvider, CompletionProvider, Editor, EditorState, Input, InputEvent, InputState,
+    Rope, ShowCompletions,
+};
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, Keystroke, MouseButton, Pixels, Result, SharedString,
-    Subscription, Task, TestAppContext, Window, WindowHandle,
-    component::input::{
-        CodeActionProvider, CompletionProvider, Editor, EditorState, Input, InputEvent, InputState,
-        Rope, ShowCompletions,
-    },
-    div, point,
+    Subscription, Task, TestAppContext, Window, WindowHandle, div, point,
     prelude::*,
     px, size,
     test::{TestEventExt, TestWindowExt},
@@ -194,7 +193,7 @@ impl Fixture {
     }
 
     fn with_activation(cx: &mut TestAppContext, provider: Suggestions, activate: bool) -> Self {
-        cx.update(guiraffe_gpui::init);
+        cx.update(gpui_component::init);
         let provider = Rc::new(provider);
         let (handle, view) =
             common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
@@ -1562,7 +1561,7 @@ impl Definitions {
     }
 }
 
-impl guiraffe_gpui::component::input::DefinitionProvider for Definitions {
+impl gpui_component::input::DefinitionProvider for Definitions {
     fn definitions(
         &self,
         text: &Rope,
@@ -1614,7 +1613,7 @@ fn definition_fixture(
     cx.update(|cx| {
         cx.bind_keys([guiraffe_gpui::KeyBinding::new(
             "f12",
-            guiraffe_gpui::component::input::GoToDefinition,
+            gpui_component::input::GoToDefinition,
             Some("Input"),
         )])
     });

@@ -3,15 +3,15 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
+use gpui_component::button::Button;
 use guiraffe_components::{Text, Title};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
-use guiraffe_gpui::assets::IconName;
 use guiraffe_gpui::base::TestSupportExt;
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Bounds, Context, Entity, InteractiveElement, IntoElement,
-    ParentElement, Pixels, Render, StatefulInteractiveElement, Styled, Window, canvas,
-    component::button::Button, div, px,
+    ParentElement, Pixels, Render, StatefulInteractiveElement, Styled, Window, canvas, div, px,
 };
+use guiraffe_gpui_assets::IconName;
 use guiraffe_overlays::{
     Affix, Drawer, FloatingTooltip, LoadingOverlay, OverlayHost, Spotlight, SpotlightAction,
     SpotlightDrag, SpotlightEvent, SpotlightState,

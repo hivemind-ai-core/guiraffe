@@ -129,6 +129,14 @@ version = "0.1.0"
 path = "../gpui-base"
 package = "guiraffe-gpui-base"
 
+[dependencies.guiraffe-core]
+version = "0.1.0"
+path = "../core"
+
+[dependencies.guiraffe-gpui]
+version = "0.1.0"
+path = "../gpui"
+
 [dependencies.gpui-component-macros]
 version = "0.1.0"
 path = "../gpui-component-macros"

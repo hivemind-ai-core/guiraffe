@@ -4,6 +4,7 @@ use crate::{
     edge_scroll,
     sortable::{SortDrag, SortEvent, Sortable},
 };
+use gpui_component::ActiveTheme;
 use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, RING_OFFSET, RING_WIDTH, Size, StateColors, StateKind, Variant,
@@ -14,14 +15,12 @@ use guiraffe_gpui::{
     App, AppContext, Bounds, Context, CursorStyle, Entity, EntityId, EventEmitter, FocusHandle,
     FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, Render,
     Role, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window,
-    assets::IconName,
     base::{ElementExt, TestSupportExt, spring},
-    canvas,
-    component::ActiveTheme,
-    div, point,
+    canvas, div, point,
     prelude::FluentBuilder,
     px, size,
 };
+use guiraffe_gpui_assets::IconName;
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
@@ -929,7 +928,7 @@ mod tests {
         let events = Rc::new(RefCell::new(Vec::new()));
         let log = events.clone();
         let board = cx.update(|cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             let board = cx.new(|cx| {
                 SortableBoard::new(
                     vec![
@@ -1012,7 +1011,7 @@ mod tests {
         let renders = Rc::new(Cell::new(0));
         let counter = renders.clone();
         let (root, window) = cx.add_window_view(move |_, cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             let board = cx.new(|cx| {
                 SortableBoard::new(
                     vec![
@@ -1203,7 +1202,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn columns_are_the_drop_targets(cx: &mut TestAppContext) {
         let board = cx.update(|cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             cx.new(|cx| {
                 board_with(
                     vec![
@@ -1253,7 +1252,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn drop_feedback_shows_only_while_dragging(cx: &mut TestAppContext) {
         let board = cx.update(|cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             cx.new(|cx| board_with(vec![("Backlog", vec![1, 2]), ("Done", vec![])], cx))
         });
         let view = board.clone();

@@ -32,7 +32,7 @@ fn run_application(case: &str) {
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
             if initialize {
-                guiraffe_gpui::init(cx);
+                gpui_component::init(cx);
             }
             let window = open_document.then(|| {
                 guiraffe_gpui::open_window(

@@ -153,7 +153,7 @@ splitter sizes, collapsed panels and recent spotlight items. Each widget opts in
 
 ## 12. Interactive controls: feedback, focus, accessibility
 
-1. **Build on Kit controls.** Clickable/editable GUIraffe widgets wrap or compose GPUI Kit controls (`guiraffe_gpui::component`) where one exists (Button, Input, Checkbox, Switch, Select, …). A bare `div().on_click` is not a button.
+1. **Build on Kit controls.** Clickable/editable GUIraffe widgets wrap or compose GPUI Kit controls (`gpui_component`, the `guiraffe-gpui-component` crate) where one exists (Button, Input, Checkbox, Switch, Select, …). A bare `div().on_click` is not a button.
 2. **Full state feedback, Kit conventions.** Every interactive element shows hover, active/pressed, focus-visible, disabled (no hover/press, `not-allowed` cursor, dimmed, events suppressed), and loading/selected where applicable, using the same tokens and timings as Kit controls. Cursor reflects affordance (pointer, text, resize, grab).
 3. **Focus is opt-in for non-text controls.** Pointer clicks on buttons, segments, chips, icons etc. must not take or keep keyboard focus by default. Text inputs (keyboard-grabbing controls) take focus on click. Focusability is enabled per control (`.focusable(true)`) or for a subtree by a form wrapper (`Form`/`FocusScope`) which opts all children into Tab navigation and focus rings. Focus rings show only for keyboard focus (focus-visible).
 4. **Accessibility.** Every control exposes role, accessible name/label, state (checked, selected, expanded, disabled, value/range) and keyboard operation (Space/Enter activate, arrows within groups, Escape dismisses) through GPUI's accessibility support where available; gaps are tracked in KNOWN_ISSUES. Never convey state by color alone.

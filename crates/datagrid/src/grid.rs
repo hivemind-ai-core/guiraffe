@@ -21,6 +21,11 @@ use std::{
     },
 };
 
+use gpui_component::input::{
+    Enter as InputEnter, Escape as InputEscape, IndentInline as InputTab, Input, InputState,
+    MoveDown as InputDown, MoveLeft as InputLeft, MoveRight as InputRight, MoveUp as InputUp,
+    OutdentInline as InputShiftTab,
+};
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use guiraffe_core::{
     ColorName, Density, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
@@ -31,15 +36,7 @@ use guiraffe_gpui::{
     EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement, KeyBinding,
     KeyDownEvent, MouseButton, ParentElement, Pixels, Render, RenderOnce, Role, ScrollEvent,
     SharedString, StatefulInteractiveElement, StyleRefinement, Styled, TestSupportExt, Window,
-    canvas,
-    component::input::{
-        Enter as InputEnter, Escape as InputEscape, IndentInline as InputTab, Input, InputState,
-        MoveDown as InputDown, MoveLeft as InputLeft, MoveRight as InputRight, MoveUp as InputUp,
-        OutdentInline as InputShiftTab,
-    },
-    div,
-    prelude::FluentBuilder,
-    px,
+    canvas, div, prelude::FluentBuilder, px,
 };
 
 use crate::{
@@ -101,8 +98,8 @@ guiraffe_gpui::actions!(
 /// Register key bindings (idempotent). Bindings are scoped to [`CONTEXT`]; apps may override.
 pub fn init(cx: &mut App) {
     crate::data_ui::register(cx);
-    if !cx.has_global::<guiraffe_gpui::component::Theme>() {
-        guiraffe_gpui::component::init(cx);
+    if !cx.has_global::<gpui_component::Theme>() {
+        gpui_component::init(cx);
     }
     if !cx.has_global::<GuiraffeTheme>() {
         guiraffe_core::apply(GuiraffeTheme::default(), cx);

@@ -1,26 +1,24 @@
 //! GPUI Controls (gpui-kit's `component` layer), themed by GUIraffe's bridge
 //! (`guiraffe_core::apply`). These are Kit types, so the coverage scanner skips `kit` entries.
 
-use guiraffe_core::kit_size;
+use gpui_component::{
+    Disableable, Icon, IndexPath, Selectable, Sizable,
+    avatar::{Avatar, AvatarGroup},
+    badge::Badge,
+    button::{Button, ButtonGroup, ButtonVariants},
+    checkbox::Checkbox,
+    input::{Input, InputGroup, InputState, Textarea, TextareaState},
+    kbd::Kbd,
+    menu::{DropdownMenu, PopupMenuItem},
+    progress::Progress,
+    select::{Select, SelectState},
+    switch::Switch,
+};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,
-    Styled, Window,
-    assets::IconName,
-    component::{
-        Disableable, Icon, IndexPath, Selectable, Sizable,
-        avatar::{Avatar, AvatarGroup},
-        badge::Badge,
-        button::{Button, ButtonGroup, ButtonVariants},
-        checkbox::Checkbox,
-        input::{Input, InputGroup, InputState, Textarea, TextareaState},
-        kbd::Kbd,
-        menu::{DropdownMenu, PopupMenuItem},
-        progress::Progress,
-        select::{Select, SelectState},
-        switch::Switch,
-    },
-    div, px,
+    Styled, Window, div, px,
 };
+use guiraffe_gpui_assets::IconName;
 
 use super::{column, example};
 use crate::{
@@ -123,7 +121,7 @@ fn buttons(window: &mut Window, cx: &mut App) -> AnyView {
         ],
         |_, _| (),
         |_: &(), v: &KnobValues, _, _| {
-            let size = kit_size(v.size(1));
+            let size = gpui_component::Size::from(v.size(1));
             let make = |id: &'static str, label: &'static str| {
                 let b = Button::new(id)
                     .label(label)
@@ -230,7 +228,7 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
             }),
         },
         |s: &InputDemo, v: &KnobValues, _, _| {
-            let size = kit_size(v.size(0));
+            let size = gpui_component::Size::from(v.size(0));
             let off = v.on(1);
             let field = |label: &'static str, el: AnyElement| {
                 div()
@@ -323,7 +321,7 @@ fn select(window: &mut Window, cx: &mut App) -> AnyView {
             }),
         },
         |s: &SelectDemo, v: &KnobValues, _, _| {
-            let size = kit_size(v.size(0));
+            let size = gpui_component::Size::from(v.size(0));
             row()
                 .child(
                     div().w(px(220.)).child(
@@ -373,7 +371,7 @@ fn toggles(window: &mut Window, cx: &mut App) -> AnyView {
             bluetooth: false,
         },
         |st: &ToggleState, v: &KnobValues, _, cx: &mut Context<Preview<ToggleState>>| {
-            let size = kit_size(v.size(0));
+            let size = gpui_component::Size::from(v.size(0));
             let off = v.on(1);
             let st = *st;
             let s = &cx.entity();

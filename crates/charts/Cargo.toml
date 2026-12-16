@@ -14,12 +14,14 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+gpui-component.workspace = true
 guiraffe-geometry.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-timeline.workspace = true
 
 [dev-dependencies]
-guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+gpui-component = { workspace = true, features = ["test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 proptest = "1"
 

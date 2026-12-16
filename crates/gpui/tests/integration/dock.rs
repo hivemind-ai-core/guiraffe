@@ -1,9 +1,9 @@
 use crate::common;
-use guiraffe_gpui::component::dock::{
+use gpui_component::dock::{
     BasePanel, DockArea, DockLayout, DockSkin, Panel, PanelControl, PanelEvent, PanelStyle,
     panel_handle,
 };
-use guiraffe_gpui::component::input::{Input, InputState};
+use gpui_component::input::{Input, InputState};
 use guiraffe_gpui::test::{TestAppContextExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, TestAppContext, Window,
@@ -76,7 +76,7 @@ impl Render for Editor {
 }
 #[guiraffe_gpui::test]
 async fn dock_switches_and_reorders_real_tabs(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, Some(size(px(900.), px(600.))), |window, cx| {
         let (area, skin) = DockSkin::dock_area("editor", None, window, cx);
         skin.set_panel_style(PanelStyle::TabBar, cx);
@@ -116,7 +116,7 @@ async fn dock_switches_and_reorders_real_tabs(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 async fn dock_moves_a_tab_between_groups_and_zooms_the_result(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, Some(size(px(900.), px(600.))), |window, cx| {
         let (area, _) = DockSkin::dock_area("editor", None, window, cx);
         let a = cx.new(|cx| Document::new("alpha", window, cx));
@@ -198,7 +198,7 @@ impl Render for TwoTabs {
 }
 
 fn two_tabs(cx: &mut TestAppContext) -> (guiraffe_gpui::AnyWindowHandle, Entity<TwoTabs>) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, view) = common::open_window(cx, Some(size(px(900.), px(600.))), |window, cx| {
         let (area, skin) = DockSkin::dock_area("editor", None, window, cx);
         skin.set_panel_style(PanelStyle::TabBar, cx);

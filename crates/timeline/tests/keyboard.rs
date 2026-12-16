@@ -1,12 +1,11 @@
 //! API conventions §12: Gantt and tracks views are keyboard-operable when focused (opt-in), a pointer
 //! press preserves focus by default, items expose roles / labels / selected state, locked items use
 //! disabled tokens, and focus / selection never move layout.
+use gpui_component::input::{Input, InputState};
 use guiraffe_core::focus_scope;
 use guiraffe_gpui::{
     AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
-    Role, Styled, TestAppContext, VisualTestContext, Window,
-    component::input::{Input, InputState},
-    div, px,
+    Role, Styled, TestAppContext, VisualTestContext, Window, div, px,
     test::{TestQueryExt, TestWindowExt},
 };
 #[cfg(debug_assertions)]
@@ -62,7 +61,7 @@ fn task(id: u32, nb: f64, d: f64) -> Task {
 
 fn mount(cx: &mut TestAppContext) -> (Entity<Host>, &mut VisualTestContext) {
     cx.update(|cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         guiraffe_timeline::init(cx);
     });
     let (host, vcx) = cx.add_window_view(|window, cx| {

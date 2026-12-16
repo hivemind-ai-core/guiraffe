@@ -2,11 +2,11 @@
 
 use std::rc::Rc;
 
+use gpui_component::{Sizable, button::Button, checkbox::Checkbox};
 use guiraffe_components::Text;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
-    component::{Sizable, button::Button, checkbox::Checkbox},
     div, px,
 };
 use guiraffe_layout::Stack;

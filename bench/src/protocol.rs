@@ -55,11 +55,10 @@ pub const BATCH: usize = 8;
 impl Fixture {
     pub fn new(registered: bool) -> anyhow::Result<Self> {
         let text = guiraffe_gpui::platform::current_platform(true).text_system();
-        let mut app = HeadlessAppContext::with_platform(
-            text,
-            Arc::new(guiraffe_gpui::assets::Assets),
-            || Ok(None),
-        );
+        let mut app =
+            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui_assets::Assets), || {
+                Ok(None)
+            });
         let mut id = None;
         let window = app.open_window(size(px(800.), px(600.)), |window, cx| {
             let controls = (0..1000)
@@ -171,11 +170,10 @@ impl Controls {
     pub fn new(bound: bool) -> anyhow::Result<Self> {
         use guiraffe_components::controls::*;
         let text = guiraffe_gpui::platform::current_platform(true).text_system();
-        let mut app = HeadlessAppContext::with_platform(
-            text,
-            Arc::new(guiraffe_gpui::assets::Assets),
-            || Ok(None),
-        );
+        let mut app =
+            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui_assets::Assets), || {
+                Ok(None)
+            });
         app.update(guiraffe_components::init);
         let window = app.open_window(size(px(800.), px(600.)), |window, cx| {
             let views = (0..1000)
@@ -326,11 +324,10 @@ impl HostWrites {
     pub fn new() -> anyhow::Result<Self> {
         use guiraffe_components::controls::*;
         let text = guiraffe_gpui::platform::current_platform(true).text_system();
-        let mut app = HeadlessAppContext::with_platform(
-            text,
-            Arc::new(guiraffe_gpui::assets::Assets),
-            || Ok(None),
-        );
+        let mut app =
+            HeadlessAppContext::with_platform(text, Arc::new(guiraffe_gpui_assets::Assets), || {
+                Ok(None)
+            });
         app.update(guiraffe_components::init);
         let mut controls = None;
         let window = app.open_window(size(px(800.), px(600.)), |window, cx| {

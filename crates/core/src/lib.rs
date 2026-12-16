@@ -1,5 +1,5 @@
 //! GUIraffe core: theme tokens (Mantine-style palette, sizes, variants), color math,
-//! and the bridge that keeps GPUI Controls' theme in sync.
+//! and the theme layers crates above core derive from the theme.
 //!
 //! Apply a style context to a Rust `ui!` subtree with `provide`.
 //!
@@ -23,8 +23,8 @@ pub mod orientation;
 pub mod palette;
 pub mod severity;
 pub mod signal;
-pub mod text_menu;
 pub mod theme;
+pub mod theme_layer;
 pub mod theme_scope;
 pub mod tokens;
 pub mod variant;
@@ -48,9 +48,10 @@ pub use focus_policy::{
 };
 /// The drag axis lock, shared with GPUI-free crates (see `guiraffe-geometry`).
 pub use guiraffe_geometry::{AxisLock, Modifier, Modifiers, apply as apply_axis_lock};
-pub use kit_bridge::{KitColors, kit_size};
+pub use kit_bridge::KitColors;
 pub use menu_section::{
-    MenuSectionAlign, MenuSectionId, MenuSectionStyle, RegisterMenuSection, set_menu_section_styles,
+    MenuHighlight, MenuSectionAlign, MenuSectionId, MenuSectionStyle, MenuSectionStyles,
+    RegisterMenuSection, set_menu_section_styles,
 };
 pub use modifiers::ModifiersExt;
 pub use orientation::Orientation;
@@ -59,20 +60,18 @@ pub use severity::Severity;
 pub use state::{
     Contrast, DragPreviewColors, FocusRingShortfall, StateColors, StateKind, contrast_checks,
 };
-pub use text_menu::{TextMenu, TextMenuItem, TextMenuSpec};
 pub use theme::{
     CONTRAST_MARGIN, GuiraffeTheme, Recipes, SURFACE_STEP, Scheme, SelectedColors, SurfaceShades,
-    Surfaces, apply, project_kit, readable_shade, set_scheme,
+    Surfaces, apply, readable_shade, set_scheme,
 };
+pub use theme_layer::{ThemeLayer, register_theme_layer};
 pub use theme_scope::{SurfacePatch, ThemePatch, ThemeScope, ThemeScopeExt, theme_scope};
 pub use tokens::{ShadowLayer, Size, shadow};
 pub use variant::{Variant, VariantColors};
 
-/// Initialize Controls (if not done) and install the default GUIraffe theme.
+/// Install the default GUIraffe theme and the theme scope registry. Crates that derive a theme
+/// layer from it (Kit's controls) register the layer from their own `init`.
 pub fn init(cx: &mut guiraffe_gpui::App) {
-    if !cx.has_global::<guiraffe_gpui::component::theme::Theme>() {
-        guiraffe_gpui::component::init(cx);
-    }
     apply(GuiraffeTheme::default(), cx);
     theme_scope::init(cx);
 }

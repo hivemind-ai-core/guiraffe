@@ -94,7 +94,7 @@ struct Scene<'a> {
 /// Opens the scene, the drop target inline in the root (spliced path) or
 /// in a view of its own (reused path).
 fn open(cx: &mut TestAppContext, own_view: bool) -> Scene<'_> {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let dropped = Rc::new(Cell::new(0));
     let root_renders = RenderCounter::new();
     let zone_renders = RenderCounter::new();

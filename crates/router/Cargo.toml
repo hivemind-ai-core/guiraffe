@@ -18,6 +18,6 @@ guiraffe-gpui.workspace = true
 guiraffe-state.workspace = true
 
 [dev-dependencies]
-guiraffe-gpui = { path = "../gpui", features = ["component", "assets", "test-support"] }
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test" }
 

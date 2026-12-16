@@ -6,8 +6,8 @@ use guiraffe_core::{
 };
 use guiraffe_gpui::{
     App, ElementId, Entity, IntoElement, RenderOnce, SharedString, Subscription, Window,
-    assets::IconName,
 };
+use guiraffe_gpui_assets::IconName;
 
 use super::{DialAction, DialArc, DialLayout, SpeedDial, SpeedDialEvent};
 use crate::widget_specs;

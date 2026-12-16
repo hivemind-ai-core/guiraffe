@@ -1,5 +1,5 @@
 //! CodeViewer embedded in Markdown using a shared extension registry.
-use guiraffe_gpui::component::text::{MarkdownExtensions, TextView, TextViewState};
+use gpui_component::text::{MarkdownExtensions, TextView, TextViewState};
 use guiraffe_gpui::{App, AppContext, Context, Entity, IntoElement, Render, Window};
 use guiraffe_gpui::{ParentElement, Styled, div};
 struct Demo {
@@ -17,7 +17,7 @@ impl Render for Demo {
     }
 }
 fn main() {
-    guiraffe_gpui::application().with_assets(guiraffe_gpui::assets::Assets).run(|cx: &mut App| {
+    guiraffe_gpui::application().with_assets(guiraffe_gpui_assets::Assets).run(|cx: &mut App| {
         guiraffe_code::init(cx);
         let opened = cx.open_window(Default::default(), |_, cx| {
             let text = cx.new(|cx| TextViewState::markdown(

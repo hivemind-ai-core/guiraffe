@@ -1,4 +1,5 @@
 use crate::catalog::Entry;
+use gpui_component::dock::{BasePanel, DockLayout};
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_dnd::{
     Card, SortableBoard,
@@ -7,9 +8,7 @@ use guiraffe_dnd::{
 };
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    ParentElement, Render, SharedString, StyleRefinement, Styled, Subscription, Window,
-    component::dock::{BasePanel, DockLayout},
-    div, px,
+    ParentElement, Render, SharedString, StyleRefinement, Styled, Subscription, Window, div, px,
 };
 use guiraffe_layout::LayoutStore;
 

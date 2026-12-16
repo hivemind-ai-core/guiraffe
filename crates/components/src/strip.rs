@@ -25,6 +25,7 @@
 
 use std::rc::Rc;
 
+use gpui_component::{IconName, menu::PopupMenuItem};
 use guiraffe_core::{
     Orientation, Size,
     protocol::{Action, ActionBus, ControlId, Source, names},
@@ -32,11 +33,8 @@ use guiraffe_core::{
 };
 use guiraffe_gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Refineable, RenderOnce, SharedString, StyleRefinement, Styled, Window,
-    component::{IconName, menu::PopupMenuItem},
-    div,
-    prelude::FluentBuilder as _,
-    px,
+    Refineable, RenderOnce, SharedString, StyleRefinement, Styled, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::{

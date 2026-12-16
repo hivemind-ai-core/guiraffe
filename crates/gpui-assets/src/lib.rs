@@ -41,7 +41,7 @@ pub mod __private {
 /// Embed only the selected icons in a native or WebAssembly application.
 ///
 /// ```ignore
-/// use guiraffe_gpui::assets::{icon_assets, IconName};
+/// use guiraffe_gpui_assets::{icon_assets, IconName};
 /// icon_assets!(AppAssets, [Search, Check]);
 /// // guiraffe_gpui::application().with_assets(AppAssets)
 /// ```

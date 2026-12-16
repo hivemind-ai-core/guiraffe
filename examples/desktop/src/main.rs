@@ -11,11 +11,12 @@
 //! to bring it back; use the tray menu's Quit to exit).
 use std::time::Duration;
 
+use gpui_component::button::Button;
 use guiraffe_commands::{Command, CommandId, Commands, Payload};
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions,
-    component::button::Button, div, px,
+    div, px,
 };
 use guiraffe_overlays::desktop::{self, DesktopNotification, SystemNotifications, Urgency};
 use guiraffe_tray::{
@@ -194,10 +195,10 @@ fn register(commands: &Commands, cx: &mut App) {
 fn main() {
     let auto = std::env::args().any(|a| a == "--auto");
     guiraffe_gpui::application()
-        .with_assets(guiraffe_gpui::assets::Assets)
+        .with_assets(guiraffe_gpui_assets::Assets)
         .run(move |cx| {
-            guiraffe_gpui::component::init(cx);
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
+            gpui_component::init(cx);
             guiraffe_commands::init(cx);
             desktop::init(cx);
             WindowManager::init(

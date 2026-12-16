@@ -27,7 +27,7 @@ fn mount(
     goldens: Option<Vec<crate::discover::Golden>>,
 ) -> (Entity<ReviewApp>, Events, &mut VisualTestContext) {
     cx.update(|cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         guiraffe_commands::init(cx);
     });
     let (source, demo) = crate::demo();

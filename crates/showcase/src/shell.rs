@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 
+use gpui_component::input::{Input, InputEvent, InputState};
 use guiraffe_components::{ActionIcon, Text, Title};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Scheme, Size, StateKind, Variant, focus_ring, focus_scope,
@@ -16,10 +17,7 @@ use guiraffe_core::{
 };
 use guiraffe_gpui::{
     AnyView, App, Context, Entity, FocusHandle, IntoElement, KeyBinding, MouseButton,
-    ParentElement, Render, Role, SharedString, TestSupportExt, Window, actions,
-    component::input::{Input, InputEvent, InputState},
-    div,
-    prelude::*,
+    ParentElement, Render, Role, SharedString, TestSupportExt, Window, actions, div, prelude::*,
     px,
 };
 
@@ -262,9 +260,9 @@ impl Render for Showcase {
                         ActionIcon::new(
                             "theme",
                             if dark {
-                                guiraffe_gpui::assets::IconName::Sun
+                                guiraffe_gpui_assets::IconName::Sun
                             } else {
-                                guiraffe_gpui::assets::IconName::Moon
+                                guiraffe_gpui_assets::IconName::Moon
                             },
                         )
                         .variant(Variant::Default)

@@ -60,7 +60,7 @@ pub trait WindowExt: Sized {
     /// ```ignore
     /// use std::cell::Cell;
     /// use guiraffe_gpui::{AppContext as _, Focusable as _};
-    /// use guiraffe_gpui::component::{WindowExt as _, input::{Input, InputState}};
+    /// use gpui_component::{WindowExt as _, input::{Input, InputState}};
     ///
     /// // Both the input and the one-time focus guard belong to this opening.
     /// let input = cx.new(|cx| InputState::new(window, cx).placeholder("URL"));
@@ -89,7 +89,7 @@ pub trait WindowExt: Sized {
     /// # Examples
     ///
     /// ```ignore
-    /// use guiraffe_gpui::component::{AlertDialog, alert::AlertVariant};
+    /// use gpui_component::{AlertDialog, alert::AlertVariant};
     ///
     /// window.open_alert_dialog(cx, |alert, _, _| {
     ///     alert.warning()

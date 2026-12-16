@@ -1,12 +1,9 @@
 //! Embed the very same CodeViewer in Controls' Markdown extension registry. A host passes
 //! its existing registry so Mermaid and other renderers remain installed.
 use crate::{CodeDocument, CodeHandle, CodeOptions, CodeViewer, content_hash};
+use gpui_component::text::{MarkdownExtensions, MarkdownNode};
 use guiraffe_core::StyleContext;
-use guiraffe_gpui::{
-    ElementId, IntoElement, ParentElement, Styled,
-    component::text::{MarkdownExtensions, MarkdownNode},
-    div, px,
-};
+use guiraffe_gpui::{ElementId, IntoElement, ParentElement, Styled, div, px};
 use std::sync::Arc;
 const NODE: &str = "guiraffe-code";
 #[derive(Clone)]

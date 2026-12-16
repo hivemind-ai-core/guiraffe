@@ -3,7 +3,7 @@ use guiraffe_sheet::{Cell, CellPos, SheetModel, SheetState};
 
 #[guiraffe_gpui::test]
 fn select_edit_and_undo(cx: &mut TestAppContext) {
-    cx.update(guiraffe_core::init);
+    cx.update(gpui_component::init);
     let (sheet, window) = cx.add_window_view(|_, cx| {
         let model =
             SheetModel::from_cells(1_000_000, 1_000, [(CellPos::new(0, 0), Cell::new("100"))]);
@@ -45,7 +45,7 @@ fn select_edit_and_undo(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn fill_handle_extends_series_as_one_transaction(cx: &mut TestAppContext) {
-    cx.update(guiraffe_core::init);
+    cx.update(gpui_component::init);
     let (sheet, window) = cx.add_window_view(|_, cx| {
         let mut model = SheetModel::from_cells(
             1_000_000,
@@ -85,7 +85,7 @@ fn fill_handle_extends_series_as_one_transaction(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn whole_range_clipboard_paste_is_one_edit(cx: &mut TestAppContext) {
-    cx.update(guiraffe_core::init);
+    cx.update(gpui_component::init);
     let (sheet, window) =
         cx.add_window_view(|_, cx| SheetState::new(SheetModel::new(1_000_000, 1_000), cx));
     window.simulate_resize(size(px(800.), px(600.)));
@@ -115,7 +115,7 @@ fn user_edits_emit_events_and_builders_configure_state(cx: &mut TestAppContext) 
     use guiraffe_sheet::SheetEvent;
     use std::{cell::RefCell, rc::Rc};
 
-    cx.update(guiraffe_core::init);
+    cx.update(gpui_component::init);
     let events = Rc::new(RefCell::new(Vec::new()));
     let sink = events.clone();
     let (sheet, window) = cx.add_window_view(|_, cx| {

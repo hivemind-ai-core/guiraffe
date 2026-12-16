@@ -1,18 +1,16 @@
 //! The segment engine: equal-height segments on a track, with a measured indicator layer
 //! that slides with a spring (or jumps). Draws [`SegmentedStyle::SEGMENTED`].
 
+use gpui_component::{
+    Icon, IconName, Sizable,
+    button::{Button, ButtonVariants},
+};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Size, StateKind, Variant, protocol::Source,
 };
 use guiraffe_gpui::{
     Context, IntoElement, MouseButton, ParentElement, SharedString, TestSupportExt, Window, canvas,
-    component::{
-        Icon, IconName, Sizable,
-        button::{Button, ButtonVariants},
-    },
-    div, linear_color_stop, linear_gradient,
-    prelude::*,
-    px,
+    div, linear_color_stop, linear_gradient, prelude::*, px,
 };
 
 use super::{

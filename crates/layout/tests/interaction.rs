@@ -69,7 +69,7 @@ impl Render for SplitterHarness {
 
 #[guiraffe_gpui::test]
 fn dragging_the_divider_resizes_the_panes(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let state = cx.update(SplitterState::new);
     let resizes = Rc::new(Cell::new(0));
     let cx = harness!(

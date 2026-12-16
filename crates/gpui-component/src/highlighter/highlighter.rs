@@ -1219,7 +1219,7 @@ impl SyntaxHighlighter {
     ///
     /// ```no_run
     /// # mod guiraffe_gpui { pub extern crate gpui_component as component; }
-    /// use guiraffe_gpui::component::highlighter::{HighlightTheme, SyntaxHighlighter};
+    /// use gpui_component::highlighter::{HighlightTheme, SyntaxHighlighter};
     /// use ropey::Rope;
     ///
     /// let code = "fn main() {\n    println!(\"Hello\");\n}";

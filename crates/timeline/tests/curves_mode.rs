@@ -61,7 +61,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext, host_binds_tab: bool) -> Mounted<'_> {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
         if host_binds_tab {

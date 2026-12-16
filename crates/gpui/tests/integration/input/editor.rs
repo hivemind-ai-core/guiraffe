@@ -1,13 +1,10 @@
 //! Styled editor workflows driven through the production window and native events.
 
+use gpui_component::input::{Editor, EditorState, FoldRange};
 use guiraffe_gpui::{
     AppContext, ClipboardItem, Context, Entity, InputEvent, Modifiers, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ScrollDelta, TestAppContext, Window, WindowHandle,
-    component::input::{Editor, EditorState, FoldRange},
-    div, point,
-    prelude::*,
-    px, size,
-    test::TestWindowExt,
+    MouseMoveEvent, MouseUpEvent, ScrollDelta, TestAppContext, Window, WindowHandle, div, point,
+    prelude::*, px, size, test::TestWindowExt,
 };
 
 use crate::common;
@@ -40,7 +37,7 @@ fn editor_with_readonly(
     value: &'static str,
     readonly: bool,
 ) -> (WindowHandle<guiraffe_gpui::base::Root>, Entity<EditorState>) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
         cx.new(|cx| EditorFixture {
             readonly,
@@ -511,7 +508,7 @@ fn custom_search_editor(
         })
         .collect::<Vec<_>>()
         .join("\n");
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
         cx.new(|cx| EditorFixture {
             readonly: false,
@@ -1200,7 +1197,7 @@ fn unwrapped_editor_scrolls_horizontally_and_navigates_logical_lines(cx: &mut Te
 
 #[guiraffe_gpui::test]
 fn open_replace_panel_tracks_live_readonly_changes(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
         cx.new(|cx| EditorFixture {
             readonly: false,

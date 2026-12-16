@@ -339,7 +339,7 @@ mod tests {
     ) {
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
             guiraffe_dnd::init(cx);
         });

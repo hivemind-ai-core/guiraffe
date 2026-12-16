@@ -87,7 +87,7 @@ fn assert_frame_is_full_redraw(cx: &mut VisualTestContext) {
 
 #[guiraffe_gpui::test]
 fn a_live_overlay_and_a_pulse_repaint_alone(cx: &mut TestAppContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let host_renders = RenderCounter::new();
     let content_renders = RenderCounter::new();
     let paints = RenderCounter::new();

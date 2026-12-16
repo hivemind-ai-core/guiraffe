@@ -52,7 +52,7 @@ fn count_repaint(vcx: &mut VisualTestContext) -> guiraffe_test::alloc::Counts {
 
 fn mount(cx: &mut TestAppContext, open: bool) -> &mut VisualTestContext {
     cx.update(|cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         init(cx);
     });
     let (_host, vcx) = cx.add_window_view(|_, cx| {

@@ -3,9 +3,9 @@
 use guiraffe_components::{ActionIcon, icons::icon_box};
 use guiraffe_core::{GuiraffeTheme, Size, StyleContext, provide};
 use guiraffe_gpui::{
-    Context, IntoElement, ParentElement, Render, Styled, TestAppContext, Window, assets::IconName,
-    div, prelude::*,
+    Context, IntoElement, ParentElement, Render, Styled, TestAppContext, Window, div, prelude::*,
 };
+use guiraffe_gpui_assets::IconName;
 
 struct Scene;
 

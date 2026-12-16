@@ -133,7 +133,7 @@ fn flow(
     let graph = flow_graph(nodes)?;
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_stress"));
     let (window, view) = cx.update(|cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         open_soak_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(graph, cx)
@@ -214,7 +214,7 @@ fn release(cx: TestAppContext) -> bool {
 fn timeline(run: impl FnOnce(&mut dyn FnMut(usize) -> Result<()>)) -> Result<()> {
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("timeline_soak"));
     cx.update(|cx| {
-        guiraffe_core::init(cx);
+        gpui_component::init(cx);
         guiraffe_timeline::init(cx);
     });
     let (_, window) = cx.add_window_view(|window, cx| {
@@ -290,7 +290,7 @@ fn charts(
     cx.update(|cx| {
         guiraffe_gpui::base::init(cx);
         guiraffe_charts::init(cx);
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let (handle, view) = cx.update(|cx| {
@@ -1090,7 +1090,7 @@ mod mounted {
     ) -> Result<(VisualTestContext, Entity<V>)> {
         let cx = TestAppContext::build(TestDispatcher::new(0), Some(name));
         cx.update(|cx| {
-            guiraffe_core::init(cx);
+            gpui_component::init(cx);
             init(cx);
         });
         let (handle, view) = cx.update(|cx| {
@@ -1870,7 +1870,7 @@ mod mounted {
         application()
             .with_windowing(WindowingRequest::Headless)
             .run(move |cx| {
-                guiraffe_core::init(cx);
+                gpui_component::init(cx);
                 let window = open_soak_window(
                     WindowOptions {
                         window_bounds: Some(WindowBounds::Windowed(Bounds::new(

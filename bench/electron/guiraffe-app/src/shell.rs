@@ -198,9 +198,9 @@ impl Render for Shell {
                         ActionIcon::new(
                             "theme",
                             if dark {
-                                guiraffe_gpui::assets::IconName::Sun
+                                guiraffe_gpui_assets::IconName::Sun
                             } else {
-                                guiraffe_gpui::assets::IconName::Moon
+                                guiraffe_gpui_assets::IconName::Moon
                             },
                         )
                         .variant(Variant::Default)

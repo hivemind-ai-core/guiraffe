@@ -3,10 +3,10 @@
 
 use guiraffe_components::*;
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, Size, Variant, apply};
-use guiraffe_gpui::assets::IconName;
 use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
+use guiraffe_gpui_assets::IconName;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
 struct KitchenSink {

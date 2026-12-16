@@ -7,11 +7,11 @@ use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
-use guiraffe_gpui::assets::IconName;
 use guiraffe_gpui::{
     App, AppContext, Context, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
     RenderOnce, SharedString, Subscription, Window, div, px,
 };
+use guiraffe_gpui_assets::IconName;
 
 use super::{Spotlight, SpotlightAction, SpotlightEvent, SpotlightLabels, SpotlightState};
 use crate::widget_specs;

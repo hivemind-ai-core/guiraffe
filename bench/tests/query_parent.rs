@@ -169,7 +169,7 @@ struct Mounted {
 
 fn app() -> HeadlessAppContext {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
-    HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui::assets::Assets))
+    HeadlessAppContext::with_asset_source(text, std::sync::Arc::new(guiraffe_gpui_assets::Assets))
 }
 
 fn mount(app: &mut HeadlessAppContext, build: Build, clickable: bool) -> Mounted {

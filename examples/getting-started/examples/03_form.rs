@@ -3,19 +3,16 @@
 //! `cargo run -p getting-started-examples --example 03_form`
 //! `cargo test -p getting-started-examples --example 03_form` runs the validation tests.
 
+use gpui_component::{
+    button::{Button, ButtonVariants},
+    checkbox::Checkbox,
+    input::{Input, InputEvent, InputState},
+};
 use guiraffe_components::{Card, ScopedButton, Text, Title};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant, focus_scope};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, Hsla, IntoElement, Render, SharedString, Subscription,
-    Window, WindowOptions,
-    component::{
-        button::{Button, ButtonVariants},
-        checkbox::Checkbox,
-        input::{Input, InputEvent, InputState},
-    },
-    div,
-    prelude::*,
-    px,
+    Window, WindowOptions, div, prelude::*, px,
 };
 use guiraffe_inputs::{PasswordStrength, logic::password_strength};
 use guiraffe_ui::{component, ui};
@@ -212,7 +209,7 @@ fn main() {
             guiraffe_inputs::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let form = cx.new(|cx| SignupForm::new(window, cx));
-                cx.new(|cx| guiraffe_gpui::component::Root::new(form, window, cx))
+                cx.new(|cx| gpui_component::Root::new(form, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the form window: {error}");

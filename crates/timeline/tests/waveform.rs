@@ -70,7 +70,7 @@ struct Harness<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Harness<'_> {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         guiraffe_timeline::init(cx);
         apply(Default::default(), cx);
     });
@@ -464,7 +464,7 @@ fn wheel_zooms_at_the_pointer_and_scrolls(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn slice_list_follows_markers_and_activates_rows(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_gpui::component::init(cx);
+        gpui_component::init(cx);
         apply(Default::default(), cx);
     });
     let events = Rc::new(RefCell::new(Vec::new()));

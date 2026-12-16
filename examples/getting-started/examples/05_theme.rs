@@ -2,22 +2,19 @@
 //!
 //! `cargo run -p getting-started-examples --example 05_theme`
 
+use gpui_component::{
+    Sizable,
+    button::{Button, ButtonVariants},
+    switch::Switch,
+};
 use guiraffe_components::{Card, SegmentedControl, SegmentedEvent, Text, Title};
 use guiraffe_core::{
-    ColorName, Density, GuiraffeTheme, Scheme, Size, StyleContext, StylePatch, apply, kit_size,
-    provide, set_scheme,
+    ColorName, Density, GuiraffeTheme, Scheme, Size, StyleContext, StylePatch, apply, provide,
+    set_scheme,
 };
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription,
-    Window, WindowOptions,
-    component::{
-        Sizable,
-        button::{Button, ButtonVariants},
-        switch::Switch,
-    },
-    div,
-    prelude::*,
-    px,
+    Window, WindowOptions, div, prelude::*, px,
 };
 
 const PRIMARIES: [(&str, ColorName); 4] = [
@@ -43,7 +40,7 @@ impl RenderOnce for SaveButton {
         Button::new("save")
             .label(format!("Save ({:?})", ctx.control_size))
             .primary()
-            .with_size(kit_size(ctx.control_size))
+            .with_size(gpui_component::Size::from(ctx.control_size))
     }
 }
 
@@ -221,7 +218,7 @@ fn main() {
             );
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let lab = cx.new(ThemeLab::new);
-                cx.new(|cx| guiraffe_gpui::component::Root::new(lab, window, cx))
+                cx.new(|cx| gpui_component::Root::new(lab, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the theme window: {error}");

@@ -4,7 +4,7 @@ use guiraffe_gpui::{
     AppContext as _, Bounds, Context, Entity, Modifiers, MouseButton, Pixels, Render,
     TestAppContext, VisualTestContext, Window,
     base::{SelectableText, TextSelection},
-    component, div, point,
+    div, point,
     prelude::*,
     px,
 };
@@ -20,7 +20,7 @@ struct CompatibleSelectionView {
     top_padding: Pixels,
     style: guiraffe_gpui::base::TextViewStyle,
     heading_font_size: Pixels,
-    extensions: component::text::MarkdownExtensions,
+    extensions: gpui_component::text::MarkdownExtensions,
     show_plain_text: bool,
     highlighter_color: Option<u32>,
     font_size: Option<Pixels>,
@@ -90,7 +90,7 @@ impl Render for CompatibleSelectionView {
 fn setup_compatible_selection(
     cx: &mut TestAppContext,
 ) -> (Entity<CompatibleSelectionView>, VisualTestContext) {
-    cx.update(guiraffe_gpui::init);
+    cx.update(gpui_component::init);
     let (window, view) =
         common::open_window(cx, None, |_, cx| cx.new(CompatibleSelectionView::new));
     let mut cx = VisualTestContext::from_window(window.into(), cx);
@@ -119,7 +119,7 @@ fn copy_selection(cx: &mut VisualTestContext) -> String {
         cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(
             COPY_SENTINEL.into(),
         ));
-        window.dispatch_action(Box::new(component::input::Copy), cx);
+        window.dispatch_action(Box::new(gpui_component::input::Copy), cx);
     });
     cx.run_until_parked();
     cx.update(|_, cx| {
@@ -409,7 +409,7 @@ fn inherited_font_and_zoom_changes_keep_completed_selection(cx: &mut TestAppCont
     assert!(after.len() > 1);
     assert!(after[0].size.height > before[0].size.height);
     cx.update(|window, cx| {
-        component::Theme::update(cx, |theme| theme.font_size = px(24.));
+        gpui_component::Theme::update(cx, |theme| theme.font_size = px(24.));
         window.set_rem_size(px(24.));
         cx.notify(view.entity_id());
     });
@@ -524,7 +524,7 @@ fn highlighter_change_preserves_selection_but_parser_change_clears_it(cx: &mut T
     }
     assert!(!painted_background_bounds(HIGHLIGHT, cx).is_empty());
     view.update(cx, |view, cx| {
-        view.extensions = component::text::MarkdownExtensions::default().parser_revision(1);
+        view.extensions = gpui_component::text::MarkdownExtensions::default().parser_revision(1);
         cx.notify();
     });
     cx.run_until_parked();

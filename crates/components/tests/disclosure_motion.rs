@@ -4,8 +4,9 @@ use guiraffe_components::*;
 use guiraffe_gpui::test::TestQueryExt;
 use guiraffe_gpui::{
     Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, ParentElement, Render, Styled,
-    TestAppContext, VisualTestContext, Window, assets::IconName, div, point, px,
+    TestAppContext, VisualTestContext, Window, div, point, px,
 };
+use guiraffe_gpui_assets::IconName;
 use guiraffe_test::render::RenderCounter;
 
 struct Host<T: Render> {

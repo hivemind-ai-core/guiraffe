@@ -4,6 +4,15 @@ use crate::search::{SearchScan, match_range, valid_highlight_ranges};
 use crate::{
     Children, Navigation, NodeId, Property, PropertyOptions, TreeModel, TreeSource, Value,
 };
+use gpui_component::{
+    Sizable, Size as ControlSize,
+    button::{Button, ButtonVariants},
+    checkbox::Checkbox,
+    color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
+    input::{IndentInline, Input, InputEvent, InputState, OutdentInline, Textarea, TextareaState},
+    menu::{ContextMenuExt, PopupMenuItem},
+    slider::{Slider, SliderEvent, SliderState, SliderValue},
+};
 use guiraffe_core::{
     GuiraffeTheme, Variant,
     control::{focus_ring, ring_visible},
@@ -14,21 +23,9 @@ use guiraffe_gpui::prelude::FluentBuilder as _;
 use guiraffe_gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role,
-    ScrollEvent, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, Window,
-    assets::IconName,
-    component::{
-        Sizable, Size as ControlSize,
-        button::{Button, ButtonVariants},
-        checkbox::Checkbox,
-        color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
-        input::{
-            IndentInline, Input, InputEvent, InputState, OutdentInline, Textarea, TextareaState,
-        },
-        menu::{ContextMenuExt, PopupMenuItem},
-        slider::{Slider, SliderEvent, SliderState, SliderValue},
-    },
-    div, px,
+    ScrollEvent, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, Window, div, px,
 };
+use guiraffe_gpui_assets::IconName;
 use std::{cell::Cell, ops::Range, rc::Rc, time::Instant};
 
 const ROW: f64 = 36.;
@@ -1026,7 +1023,7 @@ impl<const P: bool> TreeView<P> {
             }
             return;
         }
-        if !P && guiraffe_core::text_menu::is_menu_key(event) {
+        if !P && gpui_component::text_menu::is_menu_key(event) {
             if let Some(id) = self
                 .model
                 .cursor()
@@ -2142,8 +2139,7 @@ impl<const P: bool> TreeView<P> {
             if P && let Some(description) = self.source.property_options(id).description {
                 let description = SharedString::from(description.to_owned());
                 element = element.tooltip(move |window, cx| {
-                    guiraffe_gpui::component::tooltip::Tooltip::new(description.clone())
-                        .build(window, cx)
+                    gpui_component::tooltip::Tooltip::new(description.clone()).build(window, cx)
                 });
             }
             if !P {
@@ -2822,7 +2818,7 @@ mod tests {
     fn a_filling_viewport_follows_its_parent_height(cx: &mut TestAppContext) {
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let data = Rc::new(Data(vec![1], Value::Number(10.), Value::Number(5.)));
@@ -2887,7 +2883,7 @@ mod tests {
 
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let renders = Rc::new(Cell::new(0));
@@ -3028,7 +3024,7 @@ mod tests {
     ) {
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let hovers: Hovers = Rc::default();
@@ -3227,7 +3223,7 @@ mod tests {
         use guiraffe_gpui::test::{TestQueryExt, TestWindowExt};
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -3288,7 +3284,7 @@ mod tests {
         use guiraffe_gpui::test::TestQueryExt;
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -3359,7 +3355,7 @@ mod tests {
         use guiraffe_gpui::test::TestQueryExt;
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(
                 GuiraffeTheme {
                     scheme: guiraffe_core::Scheme::Dark,
@@ -3408,7 +3404,7 @@ mod tests {
         use guiraffe_gpui::test::TestWindowExt;
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -3562,7 +3558,7 @@ mod tests {
         use guiraffe_gpui::test::{TestQueryExt, TestWindowExt};
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -3700,7 +3696,7 @@ mod tests {
     ) {
         cx.update(|cx| {
             guiraffe_gpui::base::init(cx);
-            guiraffe_gpui::component::init(cx);
+            gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let events: Events = Rc::new(RefCell::new(Vec::new()));
