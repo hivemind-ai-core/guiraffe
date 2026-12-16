@@ -3383,6 +3383,7 @@ dependencies = [
  "gpui-pre-sum-tree",
  "gpui-pre-util",
  "guiraffe-gpui-macros",
+ "guiraffe-gpui-platform",
  "guiraffe-taffy",
  "hdrhistogram",
  "heapless",
@@ -3521,6 +3522,7 @@ dependencies = [
 name = "guiraffe-gpui-macros"
 version = "0.1.0"
 dependencies = [
+ "guiraffe-gpui-core",
  "heck 0.5.0",
  "proc-macro-crate",
  "proc-macro2",

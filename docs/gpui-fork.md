@@ -5,9 +5,16 @@ renderer. The forked crates are ordinary workspace members under `crates/`, publ
 GUIraffe names; there is no `[patch.crates-io]` and no `vendor/` directory. Crates used
 unmodified stay normal crates.io dependencies, pinned to exact versions.
 
-Applications depend on one crate, `guiraffe-gpui` (`use guiraffe_gpui::...`): GPUI, its
-platform, and the Kit `base`, `component` and `assets` layers, the surface the `gpui-kit`
-umbrella used to give.
+GUIraffe code depends on `guiraffe-gpui` (`use guiraffe_gpui::...`): GPUI, its platform, and the
+Kit `base`, `component` and `assets` layers, the surface the `gpui-kit` umbrella used to give.
+Applications can take everything through the `guiraffe` umbrella crate instead
+(`guiraffe::gpui`, `guiraffe::components`, ...; larger blocks behind features).
+
+Publishing: `scripts/publish-order.txt` lists the publishable crates in dependency order.
+
+Platforms: Linux (Wayland, X11), macOS and Windows. `cargo check --target x86_64-pc-windows-msvc`
+passes from Linux. A macOS check needs a macOS host: `guiraffe-gpui-apple`'s build script stitches
+the Metal shaders only when the build host is macOS.
 
 ## Crates
 
