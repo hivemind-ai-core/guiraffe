@@ -608,36 +608,18 @@ struct FocusParts {
 }
 impl Render for FocusParts {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_col()
-            .child(
-                guiraffe_gpui::base::AccordionTrigger::new("disclosure")
-                    .track_focus(&self.handles[0])
-                    .size_8(),
-            )
-            .child(
-                guiraffe_gpui::base::TableRow::new("row", 1)
-                    .track_focus(&self.handles[1])
-                    .size_8(),
-            )
-            .child(
-                guiraffe_gpui::base::TableCell::new("cell", 1)
-                    .track_focus(&self.handles[2])
-                    .size_8(),
-            )
-            .child(
-                guiraffe_gpui::base::TableHeader::new("header")
-                    .track_focus(&self.handles[3])
-                    .size_8(),
-            )
+        div().flex().flex_col().child(
+            guiraffe_gpui::base::AccordionTrigger::new("disclosure")
+                .track_focus(&self.handles[0])
+                .size_8(),
+        )
     }
 }
 #[guiraffe_gpui::test]
 fn native_parts_forward_their_public_focus_binding(cx: &mut TestAppContext) {
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| FocusParts {
-            handles: (0..4).map(|_| cx.focus_handle()).collect(),
+            handles: (0..1).map(|_| cx.focus_handle()).collect(),
         })
     });
     let handles = common::update_content(handle, &handle_content, cx, |view, _, _| {
@@ -646,10 +628,7 @@ fn native_parts_forward_their_public_focus_binding(cx: &mut TestAppContext) {
     .unwrap();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        for (id, focus) in ["disclosure", "row", "cell", "header"]
-            .into_iter()
-            .zip(&handles)
-        {
+        for (id, focus) in ["disclosure"].into_iter().zip(&handles) {
             assert_eq!(window.find(id).focused(), Some(false));
             window.focus(focus, cx);
             window.render_frame(cx);

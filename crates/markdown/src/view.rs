@@ -585,10 +585,62 @@ impl RenderOnce for MarkdownView {
     }
 }
 
-/// The copy affordance shown under a code block.
+/// The copy affordance shown under a code block: a ghost icon button that copies the
+/// code and shows a check mark for two seconds.
 fn copy_button(code: &guiraffe_gpui::base::text::CodeBlock) -> guiraffe_gpui::AnyElement {
-    use guiraffe_gpui::component::Sizable as _;
-    use guiraffe_gpui::component::clipboard::Clipboard;
+    use guiraffe_gpui::component::{
+        IconName, Sizable as _,
+        button::{Button, ButtonVariants as _},
+    };
+    use guiraffe_gpui::prelude::FluentBuilder as _;
+    use guiraffe_gpui::{ClipboardItem, ElementId, IntoElement, RenderOnce, Window};
+    use std::time::Duration;
+
+    #[derive(Default)]
+    struct Copied(bool);
+
+    #[derive(guiraffe_gpui::IntoElement)]
+    struct CopyCode {
+        id: ElementId,
+        value: SharedString,
+    }
+
+    impl RenderOnce for CopyCode {
+        fn render(self, window: &mut Window, cx: &mut guiraffe_gpui::App) -> impl IntoElement {
+            let state = window.use_keyed_state(self.id.clone(), cx, |_, _| Copied::default());
+            let copied = state.read(cx).0;
+            let value = self.value;
+            Button::new(self.id)
+                .icon(if copied {
+                    IconName::Check
+                } else {
+                    IconName::Copy
+                })
+                .ghost()
+                .xsmall()
+                .tooltip("Copy code")
+                .accessibility_label("Copy")
+                .when(!copied, |this| {
+                    this.on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        cx.write_to_clipboard(ClipboardItem::new_string(value.to_string()));
+                        state.update(cx, |state, cx| {
+                            state.0 = true;
+                            cx.notify();
+                        });
+                        let state = state.clone();
+                        cx.spawn(async move |cx| {
+                            cx.background_executor().timer(Duration::from_secs(2)).await;
+                            state.update(cx, |state, cx| {
+                                state.0 = false;
+                                cx.notify();
+                            });
+                        })
+                        .detach();
+                    })
+                })
+        }
+    }
 
     // Identical blocks share an id, which only shares the “copied” checkmark.
     let id = format!(
@@ -598,11 +650,9 @@ fn copy_button(code: &guiraffe_gpui::base::text::CodeBlock) -> guiraffe_gpui::An
     div()
         .flex()
         .justify_end()
-        .child(
-            Clipboard::new(SharedString::from(id))
-                .value(code.code())
-                .tooltip("Copy code")
-                .xsmall(),
-        )
+        .child(CopyCode {
+            id: SharedString::from(id).into(),
+            value: code.code(),
+        })
         .into_any_element()
 }

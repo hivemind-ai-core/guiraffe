@@ -29,20 +29,6 @@ inspector = [
     "gpui/inspector",
     "gpui-base/inspector",
 ]
-speech = [
-    "dep:cpal",
-    "dep:block2",
-    "dep:objc2-speech",
-    "dep:objc2-avf-audio",
-    "dep:objc2-av-foundation",
-    "objc2-foundation/NSBundle",
-    "objc2-foundation/NSDictionary",
-    "objc2-foundation/NSError",
-    "objc2-foundation/NSLocale",
-    "windows/Foundation_Collections",
-    "windows/Globalization",
-    "windows/Media_SpeechRecognition",
-]
 syntect = ["dep:syntect", "dep:two-face"]
 test-support = ["gpui/test-support", "gpui-base/test-support"]
 tree-sitter = ["dep:tree-sitter", "dep:tree-sitter-json"]
@@ -194,9 +180,6 @@ features = [
     "metric_utf16",
 ]
 
-[dependencies.rust-i18n]
-version = "4.2.0"
-
 [dependencies.schemars]
 version = "1"
 
@@ -260,10 +243,6 @@ gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["win
 
 [dev-dependencies.indoc]
 version = "2"
-
-[target.'cfg(not(target_family = "wasm"))'.dependencies.cpal]
-version = "0.15.3"
-optional = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies.smol]
 version = "2"
@@ -408,10 +387,6 @@ optional = true
 version = "1.1.2"
 optional = true
 
-[target.'cfg(target_os = "macos")'.dependencies.block2]
-version = "0.6"
-optional = true
-
 [target.'cfg(target_os = "macos")'.dependencies.core-text]
 version = "=21.0.0"
 
@@ -430,27 +405,6 @@ features = [
     "NSImage",
 ]
 
-[target.'cfg(target_os = "macos")'.dependencies.objc2-av-foundation]
-version = "0.3"
-features = [
-    "std",
-    "AVCaptureDevice",
-    "AVMediaFormat",
-]
-optional = true
-default-features = false
-
-[target.'cfg(target_os = "macos")'.dependencies.objc2-avf-audio]
-version = "0.3"
-features = [
-    "std",
-    "AVAudioBuffer",
-    "AVAudioFormat",
-    "AVAudioTypes",
-]
-optional = true
-default-features = false
-
 [target.'cfg(target_os = "macos")'.dependencies.objc2-foundation]
 version = "0.3"
 features = [
@@ -458,22 +412,6 @@ features = [
     "NSString",
     "NSGeometry",
 ]
-
-[target.'cfg(target_os = "macos")'.dependencies.objc2-speech]
-version = "0.3"
-features = [
-    "std",
-    "block2",
-    "objc2-avf-audio",
-    "SFSpeechRecognitionMetadata",
-    "SFSpeechRecognitionRequest",
-    "SFSpeechRecognitionResult",
-    "SFSpeechRecognitionTask",
-    "SFSpeechRecognizer",
-    "SFTranscription",
-]
-optional = true
-default-features = false
 
 [target.'cfg(target_os = "macos")'.dependencies.raw-window-handle]
 version = "0.6.2"

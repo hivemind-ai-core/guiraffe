@@ -9,7 +9,7 @@ use gpui::{
 
 use crate::button::{Button, ButtonRounded, ButtonVariants as _};
 use crate::input::clear_button;
-use crate::native_menu::NativeMenu;
+use crate::input_menu::InputMenu;
 use crate::spinner::Spinner;
 use crate::touch_selection::{EditMenuItem, TouchSelectionOverlay};
 use crate::{ActiveTheme, Colorize, v_flex};
@@ -17,7 +17,6 @@ use crate::{IconName, Size};
 use crate::{RoleOverride, Selectable, StyledExt, h_flex};
 use crate::{Sizable, StyleSized};
 use gpui_base::InputBase as BaseInput;
-use rust_i18n::t;
 
 use super::state::{TextInputState, sync_focused_input_registry};
 use super::{InputContentType, InputState, sync_native_content_type};
@@ -157,7 +156,7 @@ pub struct Input {
     /// An optional context menu builder to allow a custom context menu on the input.
     ///
     /// If set, this overrides the built-in context menu.
-    context_menu_builder: Option<Rc<dyn Fn(NativeMenu, &mut Window, &mut App) -> NativeMenu>>,
+    context_menu_builder: Option<Rc<dyn Fn(InputMenu, &mut Window, &mut App) -> InputMenu>>,
 
     /// An optional paste handler. If set, it is invoked with the clipboard item
     /// before the default text insertion. Return `true` if handled.
@@ -391,7 +390,7 @@ impl Input {
     /// only while the state's context menu is enabled, which is the default.
     pub fn context_menu(
         mut self,
-        f: impl Fn(NativeMenu, &mut Window, &mut App) -> NativeMenu + 'static,
+        f: impl Fn(InputMenu, &mut Window, &mut App) -> InputMenu + 'static,
     ) -> Self {
         self.context_menu_builder = Some(Rc::new(f));
         self
@@ -454,30 +453,29 @@ impl Input {
         let mut items = Vec::with_capacity(4);
         if editable && copyable {
             let dispatch = dispatch.clone();
-            items.push(EditMenuItem::new(t!("Input.Cut"), move |window, cx| {
+            items.push(EditMenuItem::new("Cut", move |window, cx| {
                 dispatch(&gpui_base::input::Cut, window, cx);
             }));
         }
         if copyable {
             let dispatch = dispatch.clone();
             let state = state.clone();
-            items.push(EditMenuItem::new(t!("Input.Copy"), move |window, cx| {
+            items.push(EditMenuItem::new("Copy", move |window, cx| {
                 dispatch(&gpui_base::input::Copy, window, cx);
                 state.close_edit_menu(cx);
             }));
         }
         if pasteable {
             let dispatch = dispatch.clone();
-            items.push(EditMenuItem::new(t!("Input.Paste"), move |window, cx| {
+            items.push(EditMenuItem::new("Paste", move |window, cx| {
                 dispatch(&gpui_base::input::Paste, window, cx);
             }));
         }
         if selectable {
             let state = state.clone();
-            items.push(EditMenuItem::new(
-                t!("Input.Select All"),
-                move |window, cx| state.select_all_from_edit_menu(window, cx),
-            ));
+            items.push(EditMenuItem::new("Select All", move |window, cx| {
+                state.select_all_from_edit_menu(window, cx)
+            }));
         }
 
         let drag_state = state.clone();
@@ -504,9 +502,9 @@ impl Input {
                 IconName::EyeOff
             })
             .accessibility_label(if masked {
-                t!("Input.Show Password")
+                "Show password"
             } else {
-                t!("Input.Hide Password")
+                "Hide password"
             })
             .xsmall()
             .text()
@@ -618,50 +616,43 @@ impl RenderOnce for Input {
         state.on_context_menu(
             Rc::new(move |_, capabilities, position, window, cx| {
                 let menu = if let Some(custom) = custom.as_ref() {
-                    custom(NativeMenu::new(), window, cx)
+                    custom(InputMenu::new(), window, cx)
                 } else {
                     let enabled = !capabilities.is_disabled();
                     // A read-only input can still navigate the code, it only
                     // rejects the items that would change the text.
                     let editable = enabled && !capabilities.is_readonly();
-                    let mut menu = NativeMenu::new();
+                    let mut menu = InputMenu::new();
                     if capabilities.is_code_editor() {
                         menu = menu
                             .menu_with_disabled(
-                                t!("Input.Go to Definition"),
+                                "Go to Definition",
                                 !(enabled && capabilities.has_definition()),
                                 Box::new(gpui_base::input::GoToDefinition),
                             )
                             .menu_with_disabled(
-                                t!("Input.Show Code Actions"),
+                                "Show Code Actions",
                                 !(editable && capabilities.has_code_actions()),
                                 Box::new(gpui_base::input::ToggleCodeActions),
                             )
                             .separator();
                     }
                     menu.menu_with_disabled(
-                        t!("Input.Cut"),
+                        "Cut",
                         !(editable && capabilities.is_copyable()),
                         Box::new(gpui_base::input::Cut),
                     )
                     .menu_with_disabled(
-                        t!("Input.Copy"),
+                        "Copy",
                         !capabilities.is_copyable(),
                         Box::new(gpui_base::input::Copy),
                     )
                     // Offered whenever the text can change, without peeking
                     // at the clipboard: the synchronous read is always empty
                     // on the web, and an empty clipboard pastes nothing.
-                    .menu_with_disabled(
-                        t!("Input.Paste"),
-                        !editable,
-                        Box::new(gpui_base::input::Paste),
-                    )
+                    .menu_with_disabled("Paste", !editable, Box::new(gpui_base::input::Paste))
                     .separator()
-                    .menu(
-                        t!("Input.Select All"),
-                        Box::new(gpui_base::input::SelectAll),
-                    )
+                    .menu("Select All", Box::new(gpui_base::input::SelectAll))
                 };
                 menu.show(position, window, cx);
             }),
@@ -1207,7 +1198,6 @@ mod tests {
             input: Entity<InputState>,
             textarea: Entity<crate::input::TextareaState>,
             editor: Entity<crate::input::EditorState>,
-            otp: Entity<gpui_base::OtpState>,
             other: gpui::FocusHandle,
         }
         impl Render for Probe {
@@ -1217,7 +1207,6 @@ mod tests {
                     .child(Input::new(&self.input))
                     .child(crate::input::Textarea::new(&self.textarea))
                     .child(crate::input::Editor::new(&self.editor))
-                    .child(crate::input::OtpInput::new(&self.otp))
             }
         }
 
@@ -1226,25 +1215,21 @@ mod tests {
         let mut textarea = None;
         let mut editor = None;
         let mut other_focus = None;
-        let mut otp = None;
         let window = cx.update(|cx| {
             cx.open_window(Default::default(), |window, cx| {
                 let state = cx.new(|cx| InputState::new(window, cx));
                 let textarea_state = cx.new(|cx| crate::input::TextareaState::new(window, cx));
                 let editor_state =
                     cx.new(|cx| crate::input::EditorState::new(window, cx).language("rust"));
-                let otp_state = cx.new(|cx| gpui_base::OtpState::new(6, window, cx));
                 input = Some(state.clone());
                 textarea = Some(textarea_state.clone());
                 editor = Some(editor_state.clone());
-                otp = Some(otp_state.clone());
                 let other = cx.focus_handle();
                 other_focus = Some(other.clone());
                 let probe = cx.new(|_| Probe {
                     input: state,
                     textarea: textarea_state,
                     editor: editor_state,
-                    otp: otp_state,
                     other,
                 });
                 cx.new(|cx| Root::new(probe, window, cx))
@@ -1254,7 +1239,6 @@ mod tests {
         let input = input.unwrap();
         let textarea = textarea.unwrap();
         let editor = editor.unwrap();
-        let otp = otp.unwrap();
         let other_focus = other_focus.unwrap();
         let mut cx = gpui::VisualTestContext::from_window(window.into(), cx);
 
@@ -1263,7 +1247,6 @@ mod tests {
             input.clone().into(),
             textarea.clone().into(),
             editor.clone().into(),
-            otp.clone().into(),
         ];
         for expected in cases {
             cx.update(|window, cx| {

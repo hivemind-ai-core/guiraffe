@@ -58,17 +58,6 @@ pub(crate) fn highlight_code(
     resolve_styles(&parse(syntax, code), &(0..code.len()), resolver)
 }
 
-/// Highlight names for `text`, for presentations that resolve styles later.
-pub(crate) fn capture_names(language: &str, text: &str) -> Vec<(Range<usize>, SharedString)> {
-    let Some(syntax) = find_syntax(language) else {
-        return Vec::new();
-    };
-    parse(syntax, text)
-        .into_iter()
-        .map(|(range, name)| (range, SharedString::new_static(name)))
-        .collect()
-}
-
 /// The syntax for a code fence or editor language name.
 ///
 /// Syntect matches a token against extensions and syntax names. Most of the

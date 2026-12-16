@@ -8,8 +8,6 @@ pub use gpui_base::input::{
 };
 pub use token::InputToken;
 pub mod language_config;
-mod number_input;
-mod otp_input;
 mod overlay;
 pub(crate) mod popovers;
 mod search;
@@ -56,8 +54,6 @@ pub use gpui_base::input::{
 pub use group::*;
 pub use input::*;
 pub use lsp_types::Position;
-pub use number_input::{NumberInput, NumberInputEvent, NumberStep, StepAction};
-pub use otp_input::*;
 pub use state::AnyInputState;
 pub use textarea::Textarea;
 

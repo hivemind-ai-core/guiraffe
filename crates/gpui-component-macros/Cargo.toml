@@ -27,9 +27,6 @@ name = "gpui_component_macros"
 path = "src/lib.rs"
 proc-macro = true
 
-[dependencies.proc-macro-crate]
-version = "3.5"
-
 [dependencies.proc-macro2]
 version = "1.0"
 

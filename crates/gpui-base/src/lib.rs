@@ -16,11 +16,12 @@ mod avatar;
 mod button;
 mod calendar;
 mod checkbox;
-mod collapsible;
 mod color_picker;
-mod combobox;
 pub mod component_traits;
-mod date_picker;
+// Hidden: the `inputs` document date widget still draws Kit's picker until #299 WP13
+// maps it onto `guiraffe_inputs::DatePicker`.
+#[doc(hidden)]
+pub mod date_picker;
 mod dialog;
 pub mod dock;
 mod element_ext;
@@ -28,32 +29,23 @@ mod event;
 mod focus_trap;
 mod geometry;
 mod global_state;
-pub mod grid_layout;
 mod history;
 mod hover_card;
 mod index_path;
 pub mod input;
-mod link;
 mod list_settings;
 #[cfg(all(target_os = "macos", not(test)))]
 mod macos_accessibility;
 mod measure;
 pub mod motion;
-mod nav_stack;
 mod number_input;
 mod observe;
-mod otp_input;
 mod overlay_stack;
 mod overscroll;
-mod pagination;
-pub mod plot;
 mod popover;
 mod popup;
 mod positioner;
 mod progress;
-pub mod questionnaire;
-mod radio;
-mod radio_group;
 mod reduce_motion;
 mod resizable;
 mod root;
@@ -63,25 +55,25 @@ mod scrollbar;
 mod select;
 mod selectable_text;
 mod sheet;
-pub mod slider;
 mod state_style;
 mod styled;
 mod switch;
-mod table;
-mod tabs;
 pub mod text;
 mod text_boundary;
 mod text_selection;
+// Hidden: Kit's dock tab bar draws with it (the public Tabs are deleted, #299 D4).
+#[doc(hidden)]
+pub mod tabs;
 mod theme;
+// Hidden: only the colour picker draws its HSLA channels with it (the public Kit
+// `Slider` is deleted, #299 D4).
+#[doc(hidden)]
+pub mod slider;
 pub mod theme_tokens;
 mod time_field;
 mod toast;
-mod toggle;
-mod toggle_group;
-mod toolbar;
 mod tooltip;
 mod touch_selection;
-mod tree;
 mod undo_history;
 mod virtual_list;
 
@@ -100,11 +92,10 @@ pub use calendar::{
 pub use checkbox::{
     Checkbox, CheckboxIndicator, CheckboxIndicatorStyles, CheckboxState, CheckboxStyles,
 };
-pub use collapsible::Collapsible;
 pub use color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState, ColorSwatch, HslaSliders};
-pub use combobox::Combobox;
 pub use component_traits::FocusableExt;
 pub use component_traits::{Disableable, Selectable};
+#[doc(hidden)]
 pub use date_picker::DatePicker;
 pub use dialog::{
     Dialog, DialogBackdrop, DialogChangeReason, DialogClose, DialogDescription, DialogHandle,
@@ -117,14 +108,10 @@ pub use focus_trap::FocusTrapElement;
 pub use focus_trap::active_focus_trap;
 pub use geometry::*;
 pub use global_state::{DeferredPopover, GlobalState};
-pub use grid_layout::{
-    GridArea, GridItem, GridLayout, GridLayoutEvent, GridLayoutState, grid_drag_handle,
-};
 pub use history::History;
 pub use hover_card::{HoverCard, HoverCardState};
 pub use index_path::IndexPath;
 pub use input::{Editor, Input, InputBase, InputStyles, Textarea};
-pub use link::{Link, LinkStyles};
 pub use list_settings::ListSettings;
 #[cfg(all(target_os = "macos", not(test)))]
 #[doc(hidden)]
@@ -140,22 +127,15 @@ pub use motion::{
     StaggerOrigin, StepPosition, Timing, TimingSample, Transition, TransitionId, TransitionState,
     animate_keyframes, spring, transition, transition_with_status,
 };
-pub use nav_stack::{NavMotion, NavOperation, NavPage, NavStack, NavStackEvent, NavStackState};
 pub use number_input::{
-    Decrement, Increment, NumberInput, NumberInputEvent, NumberInputText, NumberStep, StepAction,
-    step_value,
+    Decrement, Increment, NumberInputEvent, NumberStep, StepAction, step_value,
 };
 pub use observe::{ObservedElement, ObservedTextElement, TestSupportExt, TestTextExt};
-pub use otp_input::{OtpEvent, OtpInput, OtpState};
 pub use overlay_stack::{OverlayNode, OverlaySurface};
-pub use pagination::{Pagination, PaginationItem, PaginationState};
-pub use plot::PlotMotion;
 pub use popover::{Popover, PopoverState};
 pub use popup::{POPUP_PRIORITY, Popup};
 pub use positioner::{Align, Positioner, ResolvedPosition};
 pub use progress::{Progress, ProgressIndicator, ProgressTrack};
-pub use radio::{Radio, RadioStyles};
-pub use radio_group::RadioGroup;
 pub use reduce_motion::apply_system_reduce_motion;
 #[doc(hidden)]
 pub use resizable::PANEL_MIN_SIZE;
@@ -176,6 +156,7 @@ pub use scrollbar::{
 pub use select::Select;
 pub use selectable_text::SelectableText;
 pub use sheet::Sheet;
+#[doc(hidden)]
 pub use slider::{Slider, SliderIndicator, SliderThumb, SliderTrack};
 pub use state_style::StateStyle;
 #[cfg(any(feature = "inspector", debug_assertions))]
@@ -184,7 +165,7 @@ pub use styled::{RoleOverride, StyledExt, box_shadow, h_flex, v_flex};
 pub use switch::{
     Switch, SwitchStyles, SwitchThumb, SwitchThumbStyles, SwitchTrack, SwitchTrackStyles,
 };
-pub use table::{Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow};
+#[doc(hidden)]
 pub use tabs::{Tab, TabStyles, Tabs};
 pub use text::{
     InlineElement, InlineRenderContext, MarkdownExtensions, MarkdownNode, MarkdownParseContext,
@@ -198,7 +179,7 @@ pub use text_selection::{
     TextSelectionRegistration, TextSelectionRun, TextSelectionScopeId, TextSelectionSnapshot,
     TextSelectionWindowPoints, TouchHandleLayout,
 };
-pub use theme::{PlotTheme, ResizableTheme, ScrollbarTheme, Theme, ThemeAppearance};
+pub use theme::{ResizableTheme, ScrollbarTheme, Theme, ThemeAppearance};
 pub use theme_tokens::{
     ColorTokens, RadiusTokens, SemanticThemeTokens, ShadowTokens, SpacingTokens, TextStyleToken,
     TypographyTokens,
@@ -211,16 +192,10 @@ pub use toast::{
     Toast, ToastAdvance, ToastManager, ToastMotion, ToastOptions, ToastStack, ToastStackState,
     ToastTransitionStatus,
 };
-pub use toggle::{Toggle, ToggleStyles};
-pub use toggle_group::ToggleGroup;
-pub use toolbar::{Toolbar, ToolbarGroup};
 pub use tooltip::{
     Tooltip, TooltipDefaults, TooltipOverlay, TooltipPositioner, TooltipRequest, TooltipTransition,
 };
 pub use touch_selection::{SelectionEdge, TouchHandle, TouchSelectionSnapshot};
-pub use tree::{Tree, TreeEntry, TreeEntryState, TreeEvent, TreeItem, TreeState};
-#[doc(hidden)]
-pub use tree::{init as init_tree, key_context as tree_key_context};
 pub use undo_history::UndoHistory;
 #[doc(hidden)]
 pub use virtual_list::virtual_list;
@@ -245,14 +220,11 @@ pub fn init(cx: &mut App) {
     focus_trap::init(cx);
     popover::init(cx);
     sheet::init(cx);
-    combobox::init(cx);
     color_picker::init(cx);
     select::init(cx);
     number_input::init(cx);
     time_field::init(cx);
     input::init(cx);
-    tree::init(cx);
-    grid_layout::init(cx);
     text::init(cx);
     root::init(cx);
 }

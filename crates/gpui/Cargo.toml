@@ -34,7 +34,6 @@ inspector = [
     "gpui-component?/inspector",
 ]
 profiler = ["gpui/profiler"]
-speech = ["component", "gpui-component/speech"]
 syntect = ["component", "gpui-component/syntect"]
 test-support = [
     "gpui/test-support",

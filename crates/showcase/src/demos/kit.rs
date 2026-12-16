@@ -4,33 +4,20 @@
 use guiraffe_core::kit_size;
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,
-    Render, SharedString, Styled, Window,
+    Styled, Window,
     assets::IconName,
     component::{
         Disableable, Icon, IndexPath, Selectable, Sizable,
-        accordion::Accordion,
-        alert::Alert,
         avatar::{Avatar, AvatarGroup},
         badge::Badge,
-        breadcrumb::{Breadcrumb, BreadcrumbItem},
         button::{Button, ButtonGroup, ButtonVariants},
         checkbox::Checkbox,
-        date_picker::{DatePicker, DatePickerState},
-        form::{field as form_field, v_form},
-        input::{Input, InputGroup, InputState, NumberInput, Textarea, TextareaState},
+        input::{Input, InputGroup, InputState, Textarea, TextareaState},
         kbd::Kbd,
         menu::{DropdownMenu, PopupMenuItem},
-        pagination::Pagination,
-        progress::{Progress, ProgressCircle},
-        radio::{Radio, RadioGroup},
+        progress::Progress,
         select::{Select, SelectState},
-        skeleton::Skeleton,
-        slider::{Slider, SliderState},
-        spinner::Spinner,
         switch::Switch,
-        tab::{Tab, TabBar},
-        table::{Table, TableBody, TableCell, TableHead, TableHeader, TableRow},
-        tag::Tag,
     },
     div, px,
 };
@@ -64,7 +51,7 @@ pub fn entries() -> Vec<Entry> {
         ),
         entry(
             "Kit Text input",
-            "Input, password with reveal toggle, number stepper and textarea.",
+            "Input, password with reveal toggle and textarea.",
             inputs,
         ),
         entry(
@@ -73,64 +60,21 @@ pub fn entries() -> Vec<Entry> {
             select,
         ),
         entry(
-            "Kit Checkbox, Radio & Switch",
-            "Boolean and single-choice controls; click to toggle.",
+            "Kit Checkbox & Switch",
+            "Boolean controls; click to toggle.",
             toggles,
-        ),
-        entry(
-            "Kit Slider",
-            "Single value, range and vertical sliders.",
-            sliders,
-        ),
-        entry(
-            "Kit Date picker",
-            "Single date and range pickers with a calendar popup.",
-            dates,
-        ),
-        entry(
-            "Kit Tabs",
-            "TabBar in underline, pill, outline and segmented styles.",
-            tabs,
-        ),
-        entry(
-            "Kit Accordion",
-            "Collapsible sections; one or many open.",
-            accordion,
         ),
         entry(
             "Kit Dropdown menu",
             "A button that opens a popup menu.",
             menu,
         ),
-        entry(
-            "Kit Table",
-            "Static table with header and body rows.",
-            table,
-        ),
-        entry(
-            "Kit Badge & Tag",
-            "Count, dot and icon badges; colored tags.",
-            badges,
-        ),
-        entry(
-            "Kit Progress & loading",
-            "Bars, circles, spinners and skeletons.",
-            progress,
-        ),
+        entry("Kit Badge", "Count, dot and icon badges.", badges),
+        entry("Kit Progress & loading", "Progress bars.", progress),
         entry(
             "Kit Avatar & Kbd",
             "Initials avatars, groups and keyboard shortcuts.",
             avatars,
-        ),
-        entry(
-            "Kit Alert",
-            "Info, success, warning and error callouts.",
-            alerts,
-        ),
-        entry(
-            "Kit Breadcrumb & Pagination",
-            "Navigation trails and page pickers.",
-            navigation,
         ),
     ]
 }
@@ -248,7 +192,6 @@ struct InputDemo {
     text: Entity<InputState>,
     search: Entity<InputState>,
     password: Entity<InputState>,
-    number: Entity<InputState>,
     area: Entity<TextareaState>,
     email: Entity<InputState>,
 }
@@ -275,7 +218,6 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
                     .masked(true)
                     .default_value("hunter2")
             }),
-            number: cx.new(|cx| InputState::new(window, cx).default_value("42")),
             area: cx.new(|cx| {
                 TextareaState::new(window, cx)
                     .rows(3)
@@ -328,37 +270,16 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
                         .into_any_element(),
                 ))
                 .child(field(
-                    "Number",
-                    NumberInput::new(&s.number)
-                        .with_size(size)
-                        .disabled(off)
-                        .into_any_element(),
-                ))
-                .child(field(
                     "Textarea",
                     Textarea::new(&s.area).disabled(off).into_any_element(),
                 ))
                 .child(div().w(px(300.)).child({
                     let mode = v.index(3);
-                    let description = match mode {
-                        1 => "We send the invoice here.",
-                        2 => "Enter a complete address, like ada@example.com.",
-                        3 => "Managed by your organization.",
-                        _ => "Optional.",
-                    };
-                    v_form().child(
-                        form_field()
-                            .label("Work email")
-                            .required(mode >= 1)
-                            .description(description)
-                            .child(
-                                InputGroup::new("email-group")
-                                    .input(Input::new(&s.email).with_size(size))
-                                    .invalid(mode == 2)
-                                    .readonly(mode == 3)
-                                    .disabled(off),
-                            ),
-                    )
+                    InputGroup::new("email-group")
+                        .input(Input::new(&s.email).with_size(size))
+                        .invalid(mode == 2)
+                        .readonly(mode == 3)
+                        .disabled(off)
                 }))
                 .into_any_element()
         },
@@ -434,7 +355,6 @@ fn select(window: &mut Window, cx: &mut App) -> AnyView {
 struct ToggleState {
     terms: bool,
     news: bool,
-    plan: usize,
     wifi: bool,
     bluetooth: bool,
 }
@@ -449,7 +369,6 @@ fn toggles(window: &mut Window, cx: &mut App) -> AnyView {
         |_, _| ToggleState {
             terms: true,
             news: false,
-            plan: 1,
             wifi: true,
             bluetooth: false,
         },
@@ -467,7 +386,6 @@ fn toggles(window: &mut Window, cx: &mut App) -> AnyView {
                     })
                 }
             };
-            let s2 = s.clone();
             column([
                 example(
                     "Checkbox",
@@ -489,21 +407,6 @@ fn toggles(window: &mut Window, cx: &mut App) -> AnyView {
                                 .disabled(off)
                                 .on_click(set(s, |s, on| s.news = on)),
                         ),
-                ),
-                example(
-                    "RadioGroup",
-                    RadioGroup::horizontal("plan")
-                        .children(
-                            ["Free", "Pro", "Team"].map(|l| Radio::new(l).label(l).with_size(size)),
-                        )
-                        .selected_index(Some(st.plan))
-                        .disabled(off)
-                        .on_click(move |i, _, cx| {
-                            s2.update(cx, |p, cx| {
-                                p.state.plan = *i;
-                                cx.notify();
-                            })
-                        }),
                 ),
                 example(
                     "Switch",
@@ -535,155 +438,11 @@ fn toggles(window: &mut Window, cx: &mut App) -> AnyView {
 
 // ---- Sliders ----------------------------------------------------------------------------
 
-struct Sliders {
-    volume: Entity<SliderState>,
-    price: Entity<SliderState>,
-    eq: Entity<SliderState>,
-}
-
-impl Render for Sliders {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        column([
-            example(
-                "Single (0–100, step 1)",
-                div().w(px(360.)).child(Slider::new(&self.volume)),
-            ),
-            example(
-                "Range (price 20–80)",
-                div().w(px(360.)).child(Slider::new(&self.price)),
-            ),
-            example(
-                "Vertical and disabled",
-                row()
-                    .gap(px(40.))
-                    .child(div().h(px(120.)).child(Slider::new(&self.eq).vertical()))
-                    .child(
-                        div()
-                            .w(px(200.))
-                            .child(Slider::new(&self.volume).disabled(true)),
-                    ),
-            ),
-        ])
-    }
-}
-
-fn sliders(_: &mut Window, cx: &mut App) -> AnyView {
-    let volume = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(60.));
-    let price = cx.new(|_| {
-        SliderState::new()
-            .min(0.)
-            .max(100.)
-            .default_value(20.0..80.0)
-    });
-    let eq = cx.new(|_| SliderState::new().min(0.).max(10.).default_value(7.));
-    cx.new(|_| Sliders { volume, price, eq }).into()
-}
-
 // ---- Dates ------------------------------------------------------------------------------
-
-struct Dates {
-    single: Entity<DatePickerState>,
-    range: Entity<DatePickerState>,
-}
-
-impl Render for Dates {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        row()
-            .gap(px(20.))
-            .child(example(
-                "Single date",
-                div()
-                    .w(px(240.))
-                    .child(DatePicker::new(&self.single).placeholder("Pick a date")),
-            ))
-            .child(example(
-                "Range, two months",
-                div().w(px(300.)).child(
-                    DatePicker::new(&self.range)
-                        .number_of_months(2)
-                        .placeholder("Start – end")
-                        .cleanable(true),
-                ),
-            ))
-    }
-}
-
-fn dates(window: &mut Window, cx: &mut App) -> AnyView {
-    let single = cx.new(|cx| DatePickerState::new(window, cx));
-    let range = cx.new(|cx| DatePickerState::range(window, cx));
-    cx.new(|_| Dates { single, range }).into()
-}
 
 // ---- Tabs -------------------------------------------------------------------------------
 
-struct Tabs {
-    selected: usize,
-}
-
-impl Render for Tabs {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let labels = ["Overview", "Activity", "Settings"];
-        let bar = |id: &'static str, cx: &mut Context<Self>| {
-            let e = cx.entity();
-            TabBar::new(id)
-                .selected_index(self.selected)
-                .children(labels.map(|l| Tab::new().label(l)))
-                .on_click(move |i, _, cx| {
-                    e.update(cx, |t, cx| {
-                        t.selected = *i;
-                        cx.notify();
-                    })
-                })
-        };
-        column([
-            example("Underline", bar("t-u", cx).underline()),
-            example("Pill", bar("t-p", cx).pill()),
-            example("Outline", bar("t-o", cx).outline()),
-            example("Segmented, small", bar("t-s", cx).segmented().small()),
-        ])
-    }
-}
-
-fn tabs(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| Tabs { selected: 0 }).into()
-}
-
 // ---- Accordion --------------------------------------------------------------------------
-
-struct AccordionDemo {
-    open: Vec<usize>,
-}
-
-impl Render for AccordionDemo {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let e = cx.entity();
-        let items = [
-            ("What is GUIraffe?", "Mantine-style widgets on GPUI."),
-            (
-                "Does it theme Kit controls?",
-                "Yes: apply() syncs the Kit theme.",
-            ),
-            ("Can several be open?", "With multiple(true), yes."),
-        ];
-        let mut acc = Accordion::new("faq")
-            .multiple(true)
-            .on_toggle_click(move |open, _, cx| {
-                e.update(cx, |a, cx| {
-                    a.open = open.to_vec();
-                    cx.notify();
-                })
-            });
-        for (i, (q, a)) in items.into_iter().enumerate() {
-            let open = self.open.contains(&i);
-            acc = acc.item(move |it| it.title(q).open(open).child(a));
-        }
-        div().w(px(480.)).child(acc)
-    }
-}
-
-fn accordion(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| AccordionDemo { open: vec![0] }).into()
-}
 
 // ---- Stateless families -----------------------------------------------------------------
 
@@ -720,84 +479,30 @@ fn menu(_: &mut Window, cx: &mut App) -> AnyView {
     )
 }
 
-fn table(_: &mut Window, cx: &mut App) -> AnyView {
-    stateless(
-        |_, _| {
-            let rows = [
-                ("INV-001", "Paid", "Card", "$250.00"),
-                ("INV-002", "Pending", "PayPal", "$150.00"),
-                ("INV-003", "Unpaid", "Transfer", "$350.00"),
-                ("INV-004", "Paid", "Card", "$450.00"),
-            ];
-            let head = ["Invoice", "Status", "Method", "Amount"];
-            example(
-                "Invoices",
-                div().w(px(560.)).child(
-                    Table::new()
-                        .child(
-                            TableHeader::new().child(
-                                head.into_iter().fold(TableRow::new(), |r, h| {
-                                    r.child(TableHead::new().child(h))
-                                }),
-                            ),
-                        )
-                        .child(
-                            rows.into_iter()
-                                .fold(TableBody::new(), |b, (a, s, m, amt)| {
-                                    b.child(
-                                        TableRow::new()
-                                            .child(TableCell::new().child(a))
-                                            .child(TableCell::new().child(s))
-                                            .child(TableCell::new().child(m))
-                                            .child(TableCell::new().child(amt)),
-                                    )
-                                }),
-                        ),
-                ),
-            )
-        },
-        cx,
-    )
-}
-
 fn badges(_: &mut Window, cx: &mut App) -> AnyView {
     stateless(
         |_, _| {
-            column([
-                example(
-                    "Badge on a button",
-                    row()
-                        .gap(px(24.))
-                        .child(
-                            Badge::new()
-                                .count(3)
-                                .child(Button::new("inbox").label("Inbox")),
-                        )
-                        .child(
-                            Badge::new()
-                                .count(120)
-                                .max(99)
-                                .child(Button::new("n").label("Notifications")),
-                        )
-                        .child(
-                            Badge::new()
-                                .dot()
-                                .child(Button::new("d").icon(Icon::new(IconName::Bell)).ghost()),
-                        ),
-                ),
-                example(
-                    "Tags",
-                    row()
-                        .child(Tag::primary().child("Primary"))
-                        .child(Tag::secondary().child("Secondary"))
-                        .child(Tag::success().child("Shipped"))
-                        .child(Tag::warning().child("Pending"))
-                        .child(Tag::danger().child("Failed"))
-                        .child(Tag::info().child("Info"))
-                        .child(Tag::primary().outline().child("Outline"))
-                        .child(Tag::success().rounded_full().child("Rounded")),
-                ),
-            ])
+            column([example(
+                "Badge on a button",
+                row()
+                    .gap(px(24.))
+                    .child(
+                        Badge::new()
+                            .count(3)
+                            .child(Button::new("inbox").label("Inbox")),
+                    )
+                    .child(
+                        Badge::new()
+                            .count(120)
+                            .max(99)
+                            .child(Button::new("n").label("Notifications")),
+                    )
+                    .child(
+                        Badge::new()
+                            .dot()
+                            .child(Button::new("d").icon(Icon::new(IconName::Bell)).ghost()),
+                    ),
+            )])
         },
         cx,
     )
@@ -806,43 +511,17 @@ fn badges(_: &mut Window, cx: &mut App) -> AnyView {
 fn progress(_: &mut Window, cx: &mut App) -> AnyView {
     stateless(
         |_, _| {
-            column([
-                example(
-                    "Progress bars",
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(12.))
-                        .w(px(360.))
-                        .child(Progress::new("p1").value(25.))
-                        .child(Progress::new("p2").value(60.))
-                        .child(Progress::new("p3").value(90.).small()),
-                ),
-                example(
-                    "Circles and spinners",
-                    row()
-                        .gap(px(20.))
-                        .child(ProgressCircle::new("c1").value(35.))
-                        .child(ProgressCircle::new("c2").value(75.).large())
-                        .child(Spinner::new())
-                        .child(Spinner::new().large()),
-                ),
-                example(
-                    "Skeleton",
-                    div()
-                        .flex()
-                        .gap(px(12.))
-                        .child(Skeleton::new().size(px(48.)).rounded_full())
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(8.))
-                                .child(Skeleton::new().w(px(240.)).h(px(14.)))
-                                .child(Skeleton::new().secondary().w(px(180.)).h(px(14.))),
-                        ),
-                ),
-            ])
+            column([example(
+                "Progress bars",
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.))
+                    .w(px(360.))
+                    .child(Progress::new("p1").value(25.))
+                    .child(Progress::new("p2").value(60.))
+                    .child(Progress::new("p3").value(90.).small()),
+            )])
         },
         cx,
     )
@@ -890,61 +569,4 @@ fn avatars(_: &mut Window, cx: &mut App) -> AnyView {
         },
         cx,
     )
-}
-
-fn alerts(_: &mut Window, cx: &mut App) -> AnyView {
-    stateless(
-        |_, _| {
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .w(px(560.))
-                .child(Alert::new("a0", "Your trial ends in 3 days.").title("Heads up"))
-                .child(Alert::info("a1", "A new version is available."))
-                .child(Alert::success("a2", "Changes saved.").title("Saved"))
-                .child(Alert::warning("a3", "Disk is 90% full."))
-                .child(Alert::error("a4", "Payment failed. Check your card.").title("Error"))
-                .into_any_element()
-        },
-        cx,
-    )
-}
-
-struct Nav {
-    page: usize,
-}
-
-impl Render for Nav {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let e = cx.entity();
-        let crumbs: SharedString = format!("Page {}", self.page).into();
-        column([
-            example(
-                "Breadcrumb",
-                Breadcrumb::new()
-                    .child("Home")
-                    .child(BreadcrumbItem::new("Projects"))
-                    .child(BreadcrumbItem::new("Archived").disabled(true))
-                    .child(crumbs),
-            ),
-            example(
-                "Pagination (click a page)",
-                Pagination::new("pages")
-                    .current_page(self.page)
-                    .total_pages(12)
-                    .visible_pages(5)
-                    .on_click(move |p, _, cx| {
-                        e.update(cx, |n, cx| {
-                            n.page = *p;
-                            cx.notify();
-                        })
-                    }),
-            ),
-        ])
-    }
-}
-
-fn navigation(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| Nav { page: 4 }).into()
 }

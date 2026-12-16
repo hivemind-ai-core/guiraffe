@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use super::{EditorState, Input};
-use crate::native_menu::NativeMenu;
+use crate::input_menu::InputMenu;
 use crate::{ActiveTheme as _, RoleOverride, Sizable, Size, StyledExt as _};
 
 /// A code editor takes its rows from the font, so that a smaller or larger
@@ -31,7 +31,7 @@ pub struct Editor {
     /// An optional context menu builder to allow a custom context menu.
     ///
     /// If set, this overrides the built-in context menu.
-    context_menu_builder: Option<Rc<dyn Fn(NativeMenu, &mut Window, &mut App) -> NativeMenu>>,
+    context_menu_builder: Option<Rc<dyn Fn(InputMenu, &mut Window, &mut App) -> InputMenu>>,
 
     paste_handler: Option<Rc<dyn Fn(&gpui::ClipboardItem, &mut Window, &mut App) -> bool>>,
 }
@@ -108,7 +108,7 @@ impl Editor {
     /// default.
     pub fn context_menu(
         mut self,
-        f: impl Fn(NativeMenu, &mut Window, &mut App) -> NativeMenu + 'static,
+        f: impl Fn(InputMenu, &mut Window, &mut App) -> InputMenu + 'static,
     ) -> Self {
         self.context_menu_builder = Some(Rc::new(f));
         self

@@ -75,18 +75,10 @@ mod always {
 #[cfg(feature = "component")]
 mod component {
     use guiraffe_gpui::component::button::*;
-    use guiraffe_gpui::component::plot::{IntoPlot, Plot};
     use guiraffe_gpui::component::{ActiveTheme, Root, Size};
     use guiraffe_gpui::*;
 
     type Sizing = Size;
-
-    #[derive(IntoPlot)]
-    struct DerivedPlot;
-
-    impl Plot for DerivedPlot {
-        fn paint(&mut self, _: Bounds<Pixels>, _: &mut Window, _: &mut App) {}
-    }
 
     fn theme(cx: &App) -> Hsla {
         cx.theme().background

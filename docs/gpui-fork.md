@@ -67,6 +67,25 @@ and copyright holder and stating that GUIraffe modified it. GUIraffe's own crate
 Test fonts in `crates/gpui-core/test-assets/fonts` (IBM Plex Sans, Lilex) are under the SIL Open
 Font License; their license files sit beside them.
 
+## Kit pruning (#299)
+
+Kit controls GUIraffe has its own of, and Kit extras nobody uses, are deleted rather than kept
+(plan `docs/plans/299-kit-consolidation.md`): charts and plot (with the `IntoPlot` derive),
+accordion (styled), alert, attachment, breadcrumb, bubble, carousel, clipboard, collapsible,
+combobox, command, diff, empty, form, grid layout, group box, inspector, link, marker, message,
+message scroller, nav stack, number and OTP inputs, pagination, progress circle, questionnaire,
+radio, rating, setting, shimmer, sidebar, speech (the `speech` feature), status bar, stepper,
+table, tag, title bar, toggle (group), toolbar and tree. rust-i18n is gone: Kit's strings are
+English literals. The input context menu is always drawn by GPUI (`input_menu`); the macOS and
+Windows native menus are deleted.
+
+Kept, hidden from docs, until Phase 2 replaces their last users: `spinner` (Button and Input
+loading, icon buttons, overlay veils), `slider` (the colour picker and guiraffe-tree's property
+slider), `tab` and base `tabs` (the dock tab bar and the colour picker), base `date_picker` and
+component `date_picker` (the `inputs` document date widget), `label` (input completion and
+search), and private `separator` and `skeleton`. The base `Accordion` stays: `Disclosure` is
+built on it.
+
 ## Lints and tests
 
 The forked crates are in the gate like any member: `cargo fmt` applies, and clippy runs with

@@ -31,9 +31,7 @@ mod controls;
 #[cfg(all(feature = "test-support", feature = "component"))]
 mod date_picker;
 #[cfg(all(feature = "test-support", feature = "component"))]
-mod diff;
 #[cfg(all(feature = "test-support", feature = "component"))]
-mod disclosure;
 #[cfg(all(feature = "test-support", feature = "component"))]
 mod dock;
 #[cfg(all(feature = "test-support", feature = "component"))]
@@ -60,15 +58,12 @@ mod query_helpers;
 #[cfg(all(feature = "test-support", feature = "component"))]
 mod root;
 #[cfg(all(feature = "assets", feature = "test-support", feature = "component"))]
-mod search;
 #[cfg(all(feature = "test-support", feature = "component"))]
-mod semantic_controls;
 #[cfg(all(feature = "test-support", feature = "component"))]
-mod slider_steps;
 mod test_macro;
 #[cfg(all(feature = "test-support", feature = "component"))]
 mod text_selection;
-#[cfg(all(feature = "test-support", feature = "component"))]
 mod touch_selection;
+#[cfg(all(feature = "test-support", feature = "component"))]
 #[cfg(feature = "test-support")]
 mod window;

@@ -5,6 +5,7 @@ mod item;
 pub mod state;
 mod vec;
 
+#[allow(unused_imports)]
 pub(crate) use adapter::SearchableListAdapter;
 pub use change::SearchableListChange;
 pub use delegate::{SearchableListDelegate, SearchableListItem};

@@ -6,7 +6,6 @@ use guiraffe_gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled
 
 pub mod browser;
 pub mod calendar;
-pub mod charts;
 pub mod chat;
 pub mod code;
 pub mod commands;

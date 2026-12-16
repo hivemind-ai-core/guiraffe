@@ -4,19 +4,12 @@ use gpui::{
     App, Context, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Render, Styled,
     TestAppContext, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    checkbox::Checkbox,
-    radio::{Radio, RadioGroup},
-    switch::Switch,
-};
+use gpui_component::{Disableable, checkbox::Checkbox, switch::Switch};
 
 #[derive(Clone, Copy, Debug)]
 enum Control {
     Checkbox,
     Switch,
-    Radio,
-    RadioGroup,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -70,20 +63,6 @@ impl Render for Harness {
                     .label("Choice"),
                 bool
             ),
-            Control::Radio => bind!(
-                Radio::new("control")
-                    .checked(false)
-                    .disabled(self.disabled)
-                    .label("Choice"),
-                bool
-            ),
-            Control::RadioGroup => bind!(
-                RadioGroup::new("control")
-                    .selected_index(None)
-                    .child(Radio::new("choice").label("Choice"))
-                    .disabled(self.disabled),
-                usize
-            ),
         };
         div().id("parent").tab_group().w(px(200.)).child(
             div()
@@ -96,12 +75,7 @@ impl Render for Harness {
 #[gpui::test]
 fn controlled_change_callbacks_preserve_activation_and_replace_aliases(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
-    for control in [
-        Control::Checkbox,
-        Control::Switch,
-        Control::Radio,
-        Control::RadioGroup,
-    ] {
+    for control in [Control::Checkbox, Control::Switch] {
         for callback in [
             Callback::Click,
             Callback::Change,
@@ -139,10 +113,7 @@ fn controlled_change_callbacks_preserve_activation_and_replace_aliases(cx: &mut 
                     });
                     visual.simulate_event(KeyUpEvent { keystroke });
                 }
-                let expected = match control {
-                    Control::RadioGroup => "0",
-                    _ => "true",
-                };
+                let expected = "true";
                 assert_eq!(
                     *requests.borrow(),
                     if disabled {

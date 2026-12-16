@@ -1,4 +1,4 @@
-//! Issue 279, review follow-ups: lists opened from the keyboard, a Combobox, a context menu and
+//! Issue 279, review follow-ups: lists opened from the keyboard, a context menu and
 //! a dropdown opened while focus is elsewhere all count as inside the popover they lie in; a
 //! sibling's list does not.
 use std::{cell::RefCell, rc::Rc};
@@ -9,7 +9,6 @@ use guiraffe_gpui::{
     Window,
     base::OverlayNode,
     component::button::Button,
-    component::combobox::{Combobox, ComboboxState},
     component::menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
     component::popover::Popover,
     component::select::{Select, SelectState},
@@ -27,7 +26,6 @@ const OPTIONS: [&str; 12] = [
 
 struct Host {
     select: Entity<SelectState<Options>>,
-    combo: Entity<ComboboxState<Options>>,
     sibling: Entity<SelectState<Options>>,
     elsewhere: FocusHandle,
     log: Log,
@@ -40,7 +38,7 @@ fn item(log: &Log, label: &'static str) -> PopupMenuItem {
 
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let (select, combo, log) = (self.select.clone(), self.combo.clone(), self.log.clone());
+        let (select, log) = (self.select.clone(), self.log.clone());
         div()
             .size_full()
             .child(
@@ -57,7 +55,6 @@ impl Render for Host {
                             .flex_col()
                             .gap_2()
                             .child(Select::new(&select).w(px(160.)))
-                            .child(Combobox::new(&combo).w(px(160.)))
                             .child(
                                 div()
                                     .id("ctx")
@@ -118,7 +115,6 @@ impl Render for Host {
 struct Mounted<'a> {
     vcx: &'a mut VisualTestContext,
     select: Entity<SelectState<Options>>,
-    combo: Entity<ComboboxState<Options>>,
     sibling: Entity<SelectState<Options>>,
     elsewhere: FocusHandle,
     log: Log,
@@ -133,29 +129,21 @@ fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     let mut parts = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let select = cx.new(|cx| SelectState::new(OPTIONS.to_vec(), None, window, cx));
-        let combo = cx.new(|cx| ComboboxState::new(OPTIONS.to_vec(), Vec::new(), window, cx));
         let sibling = cx.new(|cx| SelectState::new(OPTIONS.to_vec(), None, window, cx));
         let elsewhere = cx.focus_handle();
-        parts = Some((
-            select.clone(),
-            combo.clone(),
-            sibling.clone(),
-            elsewhere.clone(),
-        ));
+        parts = Some((select.clone(), sibling.clone(), elsewhere.clone()));
         Host {
             select,
-            combo,
             sibling,
             elsewhere,
             log: log.clone(),
         }
     });
-    let (select, combo, sibling, elsewhere) = parts.unwrap_or_else(|| panic!("mounted"));
+    let (select, sibling, elsewhere) = parts.unwrap_or_else(|| panic!("mounted"));
     vcx.update(|window, cx| window.render_frame(cx));
     Mounted {
         vcx,
         select,
-        combo,
         sibling,
         elsewhere,
         log,
@@ -228,28 +216,6 @@ fn a_select_opened_from_the_keyboard_is_inside_the_popover(cx: &mut TestAppConte
     m.press_low_in(lists[0]);
     assert!(m.editor_open(), "a pick in it keeps the popover");
     assert!(m.surfaces(1).is_empty(), "and closes the list");
-}
-
-#[guiraffe_gpui::test]
-fn a_combobox_opened_from_the_keyboard_is_inside_the_popover(cx: &mut TestAppContext) {
-    let mut m = mount(cx);
-    m.open_editor();
-    let combo = m.combo.clone();
-    m.vcx.update(|window, cx| {
-        let handle = guiraffe_gpui::Focusable::focus_handle(combo.read(cx), cx);
-        handle.focus(window, cx)
-    });
-    m.vcx.run_until_parked();
-    m.vcx.simulate_keystrokes("down");
-    m.vcx.run_until_parked();
-    let lists = m.surfaces(1);
-    assert_eq!(
-        lists.len(),
-        1,
-        "Down opens the list as an overlay of the popover"
-    );
-    m.press_low_in(lists[0]);
-    assert!(m.editor_open(), "a pick in it keeps the popover");
 }
 
 #[guiraffe_gpui::test]

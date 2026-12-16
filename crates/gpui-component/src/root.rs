@@ -2,7 +2,7 @@ use crate::{
     ActiveTheme, ElementExt, Placement,
     dialog::{ANIMATION_DURATION, Dialog, DialogMotion},
     input::AnyInputState,
-    native_menu::FallbackMenuOverlay,
+    input_menu::InputMenuOverlay,
     notification::{Notification, NotificationList},
     sheet::Sheet,
     tooltip::render_tooltip,
@@ -34,7 +34,7 @@ pub(crate) struct WindowState {
     /// Bounds of the tooltip trigger last pressed, whose tooltip stays
     /// dismissed until the pointer moves outside them.
     tooltip_pressed_trigger: Option<Bounds<Pixels>>,
-    pub(crate) native_menu_overlay: Entity<FallbackMenuOverlay>,
+    pub(crate) input_menu_overlay: Entity<InputMenuOverlay>,
     touch_selection_overlay: Entity<WindowTouchSelectionOverlay>,
     sheet_size: Option<DefiniteLength>,
     pending_focus_restore: Option<WeakFocusHandle>,
@@ -112,7 +112,7 @@ impl WindowState {
             tooltip_hovered_trigger: None,
             tooltip_trigger_lifetime: std::rc::Weak::new(),
             tooltip_pressed_trigger: None,
-            native_menu_overlay: cx.new(|_| FallbackMenuOverlay::new()),
+            input_menu_overlay: cx.new(|_| InputMenuOverlay::new()),
             touch_selection_overlay: cx.new(|cx| WindowTouchSelectionOverlay::new(window, cx)),
             sheet_size: None,
             pending_focus_restore: None,
@@ -699,12 +699,12 @@ impl WindowState {
     }
 
     /// Get the fallback native-menu overlay entity for this window.
-    pub(crate) fn native_menu_overlay(
+    pub(crate) fn input_menu_overlay(
         window: &Window,
         cx: &App,
-    ) -> Option<Entity<FallbackMenuOverlay>> {
+    ) -> Option<Entity<InputMenuOverlay>> {
         let root = Self::entity(window, cx)?;
-        Some(root.read(cx).native_menu_overlay.clone())
+        Some(root.read(cx).input_menu_overlay.clone())
     }
 }
 
@@ -751,7 +751,7 @@ impl Render for WindowState {
             .child(self.touch_selection_overlay.clone())
             .child(self.tooltip_overlay.clone())
             .children(self.tooltip_press_listener(cx))
-            .child(self.native_menu_overlay.clone())
+            .child(self.input_menu_overlay.clone())
     }
 }
 

@@ -46,16 +46,6 @@ impl SyntaxHighlighter {
         true
     }
 
-    pub(crate) fn capture_names(
-        &mut self,
-        _text: &ropey::Rope,
-    ) -> Vec<(Range<usize>, SharedString)> {
-        #[cfg(feature = "syntect")]
-        return super::syntect_backend::capture_names(&self.language, &_text.to_string());
-        #[cfg(not(feature = "syntect"))]
-        Vec::new()
-    }
-
     pub fn edit_tree(&mut self, _edit: Option<crate::input::InputEdit>, _text: &ropey::Rope) {
         // No-op in WASM
     }
