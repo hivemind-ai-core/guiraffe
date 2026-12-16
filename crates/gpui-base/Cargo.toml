@@ -44,6 +44,10 @@ path = "tests/block_surface.rs"
 name = "element_ext"
 path = "tests/element_ext.rs"
 
+[[test]]
+name = "inline_hover_card"
+path = "tests/inline_hover_card.rs"
+
 [[bench]]
 name = "motion"
 path = "benches/motion.rs"
