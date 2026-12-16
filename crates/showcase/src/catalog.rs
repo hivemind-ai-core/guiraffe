@@ -23,6 +23,21 @@ pub struct Entry {
 /// hosts), with the reason they need no showcase entry of their own.
 pub const INTERNAL: &[(&str, &str, &str)] = &[
     (
+        "layout",
+        "ResizablePanel",
+        "Kit engine block moved into layout (#299 WP2); shown through Splitter and ScrollArea",
+    ),
+    (
+        "layout",
+        "ResizablePanelGroup",
+        "Kit engine block moved into layout (#299 WP2); shown through Splitter and ScrollArea",
+    ),
+    (
+        "layout",
+        "Scrollable",
+        "Kit engine block moved into layout (#299 WP2); shown through Splitter and ScrollArea",
+    ),
+    (
         "timeline",
         "PlotHandlesState",
         "a handle layer stacked over a PlotSurface; covered by the timeline plot_handles tests until it gets a showcase page (#281)",

@@ -123,7 +123,7 @@ impl RenderOnce for Group {
         if self.grow {
             element = element.flex_grow_1();
         }
-        element = gpui_base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             if self.grow {
                 // A growing group shares the width out between its children.

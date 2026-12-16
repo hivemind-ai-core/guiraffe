@@ -149,7 +149,7 @@ impl RenderOnce for Divider {
             }
         }
 
-        gpui_base::StyledExt::refine_style(element, &self.style)
+        guiraffe_gpui::StyledExt::refine_style(element, &self.style)
     }
 }
 

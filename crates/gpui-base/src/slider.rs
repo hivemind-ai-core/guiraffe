@@ -10,7 +10,7 @@ use gpui::{
     px,
 };
 
-use crate::{a11y_disabled::A11yDisabledExt as _, element_ext::ElementExt, geometry::AxisExt};
+use crate::{ElementExt, a11y_disabled::A11yDisabledExt as _, geometry::AxisExt};
 
 /// Events emitted by the [`SliderState`].
 pub enum SliderEvent {

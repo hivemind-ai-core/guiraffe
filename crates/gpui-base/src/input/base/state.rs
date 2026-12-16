@@ -43,8 +43,8 @@ use crate::input::movement::MoveDirection;
 use crate::input::{
     InputEdit, InputExtras as _, Position, RopeExt as _, element::RIGHT_MARGIN, layout::LastLayout,
 };
-use crate::overscroll::Overscroll;
 use crate::{AutoScroll, StepAction, TestSupportExt as _};
+use guiraffe_layout::scroll::overscroll::Overscroll;
 
 pub(super) const EDITOR_ELEMENT_ID: &str = "input-state";
 

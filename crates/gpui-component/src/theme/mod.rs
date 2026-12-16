@@ -208,6 +208,8 @@ pub struct DerivedTheme {
     pub theme: Theme,
     /// The Base theme it projects (what [`Theme::sync_base`] would install).
     pub base: gpui_base::Theme,
+    /// The scroll and splitter theme it projects.
+    pub chrome: guiraffe_layout::ChromeTheme,
     /// The text view defaults it projects.
     pub text_view_defaults: gpui_base::TextViewDefaults,
 }
@@ -387,6 +389,23 @@ impl Theme {
             gpui_base::ThemeAppearance::Light
         };
         theme.tokens = self.semantic_tokens();
+        theme.cursor_blink = self.cursor_blink;
+        theme
+    }
+
+    /// This theme projected onto the scroll and splitter blocks (`guiraffe_layout`).
+    fn chrome_theme(&self) -> guiraffe_layout::ChromeTheme {
+        let tokens = self.semantic_tokens();
+        let mut theme = guiraffe_layout::ChromeTheme::default();
+        theme.tokens = guiraffe_layout::ChromeTokens::new(
+            guiraffe_layout::ChromeColors::new(
+                tokens.colors.background,
+                tokens.colors.foreground,
+                tokens.colors.border,
+                tokens.colors.ring,
+            ),
+            tokens.radius.md,
+        );
         theme.scrollbar = gpui_base::ScrollbarTheme::new()
             .with_mode(self.scrollbar_mode)
             .with_motion(scrollbar_motion(self.scrollbar_mode))
@@ -429,7 +448,6 @@ impl Theme {
             );
         theme.resizable.handle = Some(self.border);
         theme.resizable.active_handle = Some(self.drag_border);
-        theme.cursor_blink = self.cursor_blink;
         theme
     }
 
@@ -451,6 +469,7 @@ impl Theme {
         let theme = Theme::global(cx).clone();
         let base_theme = theme.base_theme();
         cx.set_global(base_theme);
+        cx.set_global(theme.chrome_theme());
         crate::text::install_text_view_defaults(&theme, cx);
     }
 
@@ -470,10 +489,12 @@ impl Theme {
             .tokens
             .reconcile(&mut theme.colors, &colors_before, &tokens_before);
         let base = theme.base_theme();
+        let chrome = theme.chrome_theme();
         let text_view_defaults = crate::text::text_view_defaults(&theme);
         DerivedTheme {
             theme,
             base,
+            chrome,
             text_view_defaults,
         }
     }
@@ -1029,7 +1050,7 @@ mod base_theme_projection_tests {
             Theme::set_scrollbar_mode(ScrollbarMode::Always, cx);
             assert_eq!(Theme::global(cx).scrollbar_mode, ScrollbarMode::Always);
             assert_eq!(
-                gpui_base::Theme::global(cx).scrollbar.mode(),
+                guiraffe_layout::ChromeTheme::global(cx).scrollbar.mode(),
                 gpui_base::ScrollbarMode::Always
             );
             assert_styled_projection(cx);
@@ -1071,7 +1092,7 @@ mod base_theme_projection_tests {
             assert_eq!(bare.expand(), Duration::ZERO);
 
             Theme::set_scrollbar_mode(ScrollbarMode::Scrolling, cx);
-            let motion = gpui_base::Theme::global(cx).scrollbar.motion();
+            let motion = guiraffe_layout::ChromeTheme::global(cx).scrollbar.motion();
             assert_eq!(motion.idle(), SCROLLBAR_IDLE);
             assert_eq!(motion.enter(), SCROLLBAR_ENTER);
             assert_eq!(motion.exit(), SCROLLBAR_EXIT);
@@ -1083,7 +1104,7 @@ mod base_theme_projection_tests {
             );
 
             Theme::set_scrollbar_mode(ScrollbarMode::Hover, cx);
-            let motion = gpui_base::Theme::global(cx).scrollbar.motion();
+            let motion = guiraffe_layout::ChromeTheme::global(cx).scrollbar.motion();
             assert_eq!(motion.entrance(), gpui_base::ScrollbarEntrance::Fade);
             assert_eq!(
                 motion.thumb_hover_entrance(),
@@ -1107,9 +1128,11 @@ mod base_theme_projection_tests {
 
     fn assert_styled_projection(cx: &App) {
         let theme = Theme::global(cx);
-        let base = gpui_base::Theme::global(cx);
-
-        assert_eq!(base.tokens, theme.semantic_tokens());
+        assert_eq!(gpui_base::Theme::global(cx).tokens, theme.semantic_tokens());
+        let base = guiraffe_layout::ChromeTheme::global(cx);
+        let tokens = theme.semantic_tokens();
+        assert_eq!(base.tokens.colors.foreground, tokens.colors.foreground);
+        assert_eq!(base.tokens.radius.md, tokens.radius.md);
         assert_eq!(base.scrollbar.mode(), theme.scrollbar_mode);
         assert_eq!(
             base.scrollbar.motion(),

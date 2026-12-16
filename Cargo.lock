@@ -3087,6 +3087,7 @@ dependencies = [
  "guiraffe-gpui-core",
  "guiraffe-gpui-macros",
  "guiraffe-gpui-platform",
+ "guiraffe-layout",
  "guiraffe-motion",
  "html5ever",
  "imbl",
@@ -3131,6 +3132,7 @@ dependencies = [
  "guiraffe-gpui-base",
  "guiraffe-gpui-component-macros",
  "guiraffe-gpui-core",
+ "guiraffe-layout",
  "indoc",
  "instant",
  "itertools 0.13.0",
@@ -3489,8 +3491,12 @@ dependencies = [
  "guiraffe-motion",
  "guiraffe-test",
  "image",
+ "instant",
+ "schemars",
  "serde",
  "serde_json",
+ "smallvec",
+ "web-time",
 ]
 
 [[package]]

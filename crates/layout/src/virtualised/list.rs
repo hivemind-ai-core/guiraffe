@@ -4,19 +4,21 @@
 //!
 //! Only visible range are rendered for performance reasons.
 //!
-//! Inspired by `gpui::uniform_list`.
+//! Inspired by `guiraffe_gpui::uniform_list`.
 //! https://github.com/zed-industries/zed/blob/0ae1603610ab6b265bdfbee7b8dbc23c5ab06edc/crates/gpui/src/elements/uniform_list.rs
 //!
 //! Unlike the `uniform_list`, the each item can have different size.
 //!
 //! This is useful for more complex layout, for example, a table with different row height.
+// Kit code as it moved (plan #299 R3): its lint debt is allowed here and paid off in Phase 2.
+#![allow(clippy::style, clippy::complexity, clippy::perf, clippy::unwrap_used)]
 use std::{
     cell::RefCell,
     ops::{Deref, Range},
     rc::Rc,
 };
 
-use gpui::{
+use guiraffe_gpui::{
     Along, AnyElement, App, AvailableSpace, Axis, Bounds, ContentMask, Context,
     DeferredScrollToItem, Div, Element, ElementId, Entity, GlobalElementId, Half, Hitbox,
     InteractiveElement, IntoElement, IsZero as _, ListSizingBehavior, Pixels, Point, Render,
@@ -435,10 +437,10 @@ impl Element for VirtualList {
     fn request_layout(
         &mut self,
         global_id: Option<&GlobalElementId>,
-        inspector_id: Option<&gpui::InspectorElementId>,
+        inspector_id: Option<&guiraffe_gpui::InspectorElementId>,
         window: &mut Window,
         cx: &mut App,
-    ) -> (gpui::LayoutId, Self::RequestLayoutState) {
+    ) -> (guiraffe_gpui::LayoutId, Self::RequestLayoutState) {
         let rem_size = window.rem_size();
         let font_size = window.text_style().font_size.to_pixels(rem_size);
         let mut size_layout = ItemSizeLayout::default();
@@ -601,7 +603,7 @@ impl Element for VirtualList {
     fn prepaint(
         &mut self,
         global_id: Option<&GlobalElementId>,
-        inspector_id: Option<&gpui::InspectorElementId>,
+        inspector_id: Option<&guiraffe_gpui::InspectorElementId>,
         bounds: Bounds<Pixels>,
         layout: &mut Self::RequestLayoutState,
         window: &mut Window,
@@ -745,7 +747,7 @@ impl Element for VirtualList {
     fn paint(
         &mut self,
         global_id: Option<&GlobalElementId>,
-        inspector_id: Option<&gpui::InspectorElementId>,
+        inspector_id: Option<&guiraffe_gpui::InspectorElementId>,
         bounds: Bounds<Pixels>,
         layout: &mut Self::RequestLayoutState,
         hitbox: &mut Self::PrepaintState,
@@ -772,7 +774,7 @@ impl Element for VirtualList {
 mod tests {
     use super::*;
 
-    use gpui::{Context, ParentElement as _, TestAppContext, VisualTestContext};
+    use guiraffe_gpui::{Context, ParentElement as _, TestAppContext, VisualTestContext};
 
     struct VirtualListHarness {
         axis: Axis,
@@ -880,13 +882,13 @@ mod tests {
         assert!(visible_range(&origins, &sizes, px(300.)..px(360.)).is_empty());
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn vertical_visible_range_and_deferred_scroll_are_preserved(cx: &mut TestAppContext) {
         exercise_axis(cx, Axis::Vertical);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn horizontal_visible_range_and_deferred_scroll_are_preserved(cx: &mut TestAppContext) {
         exercise_axis(cx, Axis::Horizontal);
@@ -929,7 +931,7 @@ mod tests {
         second - first
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn changing_the_gap_moves_the_items(cx: &mut TestAppContext) {
         let (view, cx) = cx.add_window_view(|_, _| GeometryHarness {
             axis: Axis::Vertical,
@@ -948,7 +950,7 @@ mod tests {
         assert_eq!(second_item_offset(cx), point(px(0.), px(30.)));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn changing_the_axis_moves_the_items(cx: &mut TestAppContext) {
         let (view, cx) = cx.add_window_view(|_, _| GeometryHarness {
             axis: Axis::Vertical,
@@ -967,7 +969,7 @@ mod tests {
         assert_eq!(second_item_offset(cx), point(px(30.), px(0.)));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_horizontal_list_infers_its_height_from_its_items(cx: &mut TestAppContext) {
         struct InferHarness;
 
@@ -1005,7 +1007,7 @@ mod tests {
         assert_eq!(cx.debug_bounds("after-list").unwrap().top(), px(10.));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn empty_list_draws_without_requesting_items(cx: &mut TestAppContext) {
         let visible_ranges = Rc::new(RefCell::new(Vec::new()));
         let (_, cx) = cx.add_window_view({

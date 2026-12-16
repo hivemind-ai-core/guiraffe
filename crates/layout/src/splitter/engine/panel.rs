@@ -1,6 +1,6 @@
 use std::{ops::Range, rc::Rc};
 
-use gpui::{
+use guiraffe_gpui::{
     Along, AnyElement, App, AppContext, Axis, Bounds, Context, Element, ElementId, Empty, Entity,
     EventEmitter, InteractiveElement as _, IntoElement, IsZero as _, MouseMoveEvent, MouseUpEvent,
     ParentElement, Pixels, Render, RenderOnce, Style, StyleRefinement, Styled, Window, div,
@@ -33,7 +33,15 @@ pub struct ResizablePanelGroup {
     children: Vec<ResizablePanel>,
     on_resize: Rc<dyn Fn(&Entity<ResizableState>, &mut Window, &mut App)>,
     handle_appearance: Option<ResizeHandleRenderer>,
+    themed_handles: bool,
 }
+
+/// The divider appearance a styled layer installs for groups that ask for the themed
+/// handles ([`ResizablePanelGroup::themed_handles`]). Kit installs its pill at init.
+#[derive(Clone)]
+pub struct ThemedHandleAppearance(pub ResizeHandleRenderer);
+
+impl guiraffe_gpui::Global for ThemedHandleAppearance {}
 
 impl ResizablePanelGroup {
     /// Create a new resizable panel group.
@@ -46,7 +54,15 @@ impl ResizablePanelGroup {
             size: None,
             on_resize: Rc::new(|_, _, _| {}),
             handle_appearance: None,
+            themed_handles: false,
         }
+    }
+
+    /// Without an appearance of its own, draw every divider with the
+    /// [`ThemedHandleAppearance`] a styled layer installed, if any.
+    pub fn themed_handles(mut self) -> Self {
+        self.themed_handles = true;
+        self
     }
 
     /// Hand the painted part of every divider in this group to `appearance`.
@@ -133,6 +149,14 @@ impl EventEmitter<ResizablePanelEvent> for ResizablePanelGroup {}
 
 impl RenderOnce for ResizablePanelGroup {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let appearance = self.handle_appearance.clone().or_else(|| {
+            self.themed_handles
+                .then(|| {
+                    cx.try_global::<ThemedHandleAppearance>()
+                        .map(|a| a.0.clone())
+                })
+                .flatten()
+        });
         let state = self.state.unwrap_or(
             window.use_keyed_state(self.id.clone(), cx, |_, _| ResizableState::default()),
         );
@@ -165,7 +189,7 @@ impl RenderOnce for ResizablePanelGroup {
                         panel.panel_ix = ix;
                         panel.axis = self.axis;
                         panel.state = Some(state.clone());
-                        panel.handle_appearance = self.handle_appearance.clone();
+                        panel.handle_appearance = appearance.clone();
                         panel
                     }),
             )
@@ -431,7 +455,7 @@ impl Element for ResizePanelGroupElement {
     type RequestLayoutState = ();
     type PrepaintState = ();
 
-    fn id(&self) -> Option<gpui::ElementId> {
+    fn id(&self) -> Option<guiraffe_gpui::ElementId> {
         None
     }
 
@@ -441,18 +465,18 @@ impl Element for ResizePanelGroupElement {
 
     fn request_layout(
         &mut self,
-        _: Option<&gpui::GlobalElementId>,
-        _: Option<&gpui::InspectorElementId>,
+        _: Option<&guiraffe_gpui::GlobalElementId>,
+        _: Option<&guiraffe_gpui::InspectorElementId>,
         window: &mut Window,
         cx: &mut App,
-    ) -> (gpui::LayoutId, Self::RequestLayoutState) {
+    ) -> (guiraffe_gpui::LayoutId, Self::RequestLayoutState) {
         (window.request_layout(Style::default(), None, cx), ())
     }
 
     fn prepaint(
         &mut self,
-        _: Option<&gpui::GlobalElementId>,
-        _: Option<&gpui::InspectorElementId>,
+        _: Option<&guiraffe_gpui::GlobalElementId>,
+        _: Option<&guiraffe_gpui::InspectorElementId>,
         _: Bounds<Pixels>,
         _: &mut Self::RequestLayoutState,
         _window: &mut Window,
@@ -463,8 +487,8 @@ impl Element for ResizePanelGroupElement {
 
     fn paint(
         &mut self,
-        _: Option<&gpui::GlobalElementId>,
-        _: Option<&gpui::InspectorElementId>,
+        _: Option<&guiraffe_gpui::GlobalElementId>,
+        _: Option<&guiraffe_gpui::InspectorElementId>,
         _: Bounds<Pixels>,
         _: &mut Self::RequestLayoutState,
         _: &mut Self::PrepaintState,

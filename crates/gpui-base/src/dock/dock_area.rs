@@ -17,8 +17,8 @@ use gpui::{
 };
 
 use crate::{
-    ElementExt as _, Placement, ResizablePanelEvent, ResizableState, ResizeHandleContext,
-    h_resizable, resizable::PANEL_MIN_SIZE, resizable_panel, v_resizable,
+    ElementExt as _, PANEL_MIN_SIZE, Placement, ResizablePanelEvent, ResizableState,
+    ResizeHandleContext, h_resizable, resizable_panel, v_resizable,
 };
 
 use super::{

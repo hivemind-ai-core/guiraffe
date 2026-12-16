@@ -144,6 +144,10 @@ path = "../gpui"
 version = "0.1.0"
 path = "../core"
 
+[dependencies.guiraffe-layout]
+version = "0.1.0"
+path = "../layout"
+
 [dependencies.guiraffe-motion]
 version = "0.1.0"
 path = "../motion"

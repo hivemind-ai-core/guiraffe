@@ -133,6 +133,10 @@ package = "guiraffe-gpui-base"
 version = "0.1.0"
 path = "../core"
 
+[dependencies.guiraffe-layout]
+version = "0.1.0"
+path = "../layout"
+
 [dependencies.guiraffe-gpui]
 version = "0.1.0"
 path = "../gpui"

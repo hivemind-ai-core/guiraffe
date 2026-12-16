@@ -158,7 +158,7 @@ impl RenderOnce for Flex {
         if self.grow {
             element = element.flex_grow_1();
         }
-        element = gpui_base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::StyledExt::refine_style(element, &self.style);
         let column = matches!(
             self.direction,
             FlexDirection::Column | FlexDirection::ColumnReverse

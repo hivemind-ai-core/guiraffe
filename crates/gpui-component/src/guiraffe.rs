@@ -67,6 +67,7 @@ fn scope(theme: &GuiraffeTheme, patch: &ThemePatch, scope: GlobalScope, cx: &App
     scope
         .with(derived.theme)
         .with(derived.base)
+        .with(derived.chrome)
         .with(derived.text_view_defaults)
 }
 

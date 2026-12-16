@@ -6,7 +6,9 @@ use gpui::{
     EventEmitter, FocusHandle, InteractiveElement as _, IntoElement, ParentElement, Pixels,
     RenderOnce, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
-use gpui_base::{ElementExt as _, Sheet as BaseSheet, TextSelectionScopeId, actions::Cancel};
+use gpui_base::{
+    Sheet as BaseSheet, TextSelectionScopeExt as _, TextSelectionScopeId, actions::Cancel,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

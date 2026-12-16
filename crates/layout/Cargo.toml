@@ -9,21 +9,25 @@ homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
 rust-version.workspace = true
+build = "build.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-gpui-base.workspace = true
-gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-geometry.workspace = true
 guiraffe-motion.workspace = true
 serde.workspace = true
+schemars = "1"
+smallvec = "1"
+instant = { version = "0.1", features = ["wasm-bindgen"] }
+web-time = "1"
 serde_json.workspace = true
 
 [dev-dependencies]
+gpui-base.workspace = true
 gpui-component = { workspace = true, features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["snapshot", "render"] }
 image = { version = "0.25", default-features = false, features = ["png"] }

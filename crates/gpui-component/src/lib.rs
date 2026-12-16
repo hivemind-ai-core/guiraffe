@@ -127,6 +127,9 @@ pub fn init(cx: &mut App) {
     popover::init(cx);
     menu::init(cx);
     tooltip::init(cx);
+    cx.set_global(guiraffe_layout::splitter_engine::ThemedHandleAppearance(
+        resizable::resize_handle_appearance(),
+    ));
     // Last: the layer writes the GUIraffe theme into the Kit theme `theme::init` installed.
     guiraffe::init(cx);
 }

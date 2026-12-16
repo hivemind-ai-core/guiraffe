@@ -72,7 +72,7 @@ impl RenderOnce for Center {
         if let Some(min_height) = self.min_height {
             element = element.min_h(min_height);
         }
-        element = gpui_base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }

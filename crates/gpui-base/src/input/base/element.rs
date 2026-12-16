@@ -780,7 +780,7 @@ impl<M: InputModeKind> TextElement<M> {
                         .read(cx)
                         .takes_scroll(event.delta.pixel_delta(window.line_height()))
                 {
-                    crate::scroll_bounce::claim_scroll(hitbox, cx);
+                    guiraffe_layout::scroll::scroll_bounce::claim_scroll(hitbox, cx);
                 }
             }
         });

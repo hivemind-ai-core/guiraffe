@@ -2,7 +2,7 @@
 
 use crate::overscroll::Overscroll;
 use crate::{OngoingScrollExt as _, ScrollbarHandle};
-use gpui::{
+use guiraffe_gpui::{
     AnyElement, App, Bounds, ContentMask, DispatchPhase, Element, ElementId, Global,
     GlobalElementId, Hitbox, HitboxBehavior, HitboxId, InspectorElementId, IntoElement, LayoutId,
     OngoingScroll, Pixels, ScrollDelta, ScrollEvent, TouchPhase, Window, point, px,
@@ -78,7 +78,7 @@ impl ScrollBounceMotion {
 
     /// Time scale of the return once the finger lifts.
     ///
-    /// Read the way [`crate::Spring::new`] reads its response: the period one
+    /// Read the way [`Spring::new`](guiraffe_motion::kit::motion::Spring::new) reads its response: the period one
     /// full oscillation would take without damping, which is the scale the
     /// return is felt at rather than the moment it stops. The return is
     /// critically damped, so it never crosses the edge. A zero response snaps
@@ -264,7 +264,8 @@ impl Global for ScrollOwner {}
 /// Take the current wheel event from the scroll areas around `hitbox`.
 /// Call it in the capture phase, from a listener registered before the
 /// children paint, whenever the area would scroll for the event.
-pub(crate) fn claim_scroll(hitbox: HitboxId, cx: &mut App) {
+#[doc(hidden)]
+pub fn claim_scroll(hitbox: HitboxId, cx: &mut App) {
     cx.default_global::<ScrollOwner>().0 = Some(hitbox);
 }
 
@@ -808,7 +809,7 @@ impl Physics {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::{
+    use guiraffe_gpui::{
         Context, InteractiveElement as _, ParentElement as _, Render, ScrollHandle,
         StatefulInteractiveElement as _, Styled as _, TestAppContext, VisualTestContext, div,
     };
@@ -871,7 +872,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn fractional_wheel_input_keeps_scrolling_deep_in_a_long_list(cx: &mut TestAppContext) {
         for delta in [-0.09_f32, 0.09] {
             let mut app = cx.new_app();
@@ -900,7 +901,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn ordinary_mouse_wheel_keeps_the_shared_viewport_undisplaced(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
@@ -921,7 +922,7 @@ mod tests {
         assert_eq!(handle.bounds().origin, origin);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn wheel_scrolling_interrupts_the_shared_return(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
@@ -1021,7 +1022,7 @@ mod tests {
         draw(cx);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn the_innermost_area_takes_the_whole_gesture(cx: &mut TestAppContext) {
         let (areas, cx) = nested(cx, true);
         let inner_origin = areas.inner.bounds().origin.y;
@@ -1040,7 +1041,7 @@ mod tests {
         assert_eq!(areas.outer.offset().y, px(-50.));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_disabled_inner_area_still_keeps_its_scroll(cx: &mut TestAppContext) {
         let (areas, cx) = nested(cx, false);
         let inner_origin = areas.inner.bounds().origin.y;
@@ -1054,14 +1055,14 @@ mod tests {
         assert_eq!(areas.outer.offset().y, px(0.));
     }
 
-    struct ListTest(gpui::ListState);
+    struct ListTest(guiraffe_gpui::ListState);
 
     impl Render for ListTest {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             ScrollBounce::new(
                 "bounce-list",
                 &self.0,
-                gpui::list(self.0.clone(), |_, _, _| {
+                guiraffe_gpui::list(self.0.clone(), |_, _, _| {
                     div().h(px(40.)).into_any_element()
                 })
                 .w(px(200.))
@@ -1072,9 +1073,10 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn list_reverse_drag_preserves_events_before_the_next_frame(cx: &mut TestAppContext) {
-        let handle = gpui::ListState::new(30, gpui::ListAlignment::Top, px(0.)).measure_all();
+        let handle = guiraffe_gpui::ListState::new(30, guiraffe_gpui::ListAlignment::Top, px(0.))
+            .measure_all();
         let (_, cx) = cx.add_window_view({
             let handle = handle.clone();
             move |_, _| ListTest(handle)
@@ -1088,10 +1090,11 @@ mod tests {
         assert_eq!(handle.offset().y, px(-50.));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn trackpad_release_between_frames_does_not_bounce_in_the_middle(cx: &mut TestAppContext) {
-        let handle = gpui::ListState::new(30, gpui::ListAlignment::Top, px(0.)).measure_all();
+        let handle = guiraffe_gpui::ListState::new(30, guiraffe_gpui::ListAlignment::Top, px(0.))
+            .measure_all();
         let (_, cx) = cx.add_window_view({
             let handle = handle.clone();
             move |_, _| ListTest(handle)
@@ -1105,7 +1108,7 @@ mod tests {
         cx.update(|window, cx| {
             for (delta, phase) in [(-30., TouchPhase::Started), (0., TouchPhase::Ended)] {
                 window.dispatch_event(
-                    gpui::PlatformInput::Scroll(ScrollEvent {
+                    guiraffe_gpui::PlatformInput::Scroll(ScrollEvent {
                         position: point(px(100.), px(100.)),
                         delta: ScrollDelta::Pixels(point(px(0.), px(delta))),
                         touch_phase: phase,
@@ -1120,12 +1123,13 @@ mod tests {
         assert!(handle.offset().y < px(-300.) && handle.offset().y > px(-500.));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn trackpad_direction_change_between_frames_does_not_bounce_in_the_middle(
         cx: &mut TestAppContext,
     ) {
-        let handle = gpui::ListState::new(30, gpui::ListAlignment::Top, px(0.)).measure_all();
+        let handle = guiraffe_gpui::ListState::new(30, guiraffe_gpui::ListAlignment::Top, px(0.))
+            .measure_all();
         let (_, cx) = cx.add_window_view({
             let handle = handle.clone();
             move |_, _| ListTest(handle)
@@ -1137,7 +1141,7 @@ mod tests {
         cx.update(|window, cx| {
             for (delta, phase) in [(-30., TouchPhase::Started), (5., TouchPhase::Moved)] {
                 window.dispatch_event(
-                    gpui::PlatformInput::Scroll(ScrollEvent {
+                    guiraffe_gpui::PlatformInput::Scroll(ScrollEvent {
                         position: point(px(100.), px(100.)),
                         delta: ScrollDelta::Pixels(point(px(0.), px(delta))),
                         touch_phase: phase,
@@ -1152,12 +1156,14 @@ mod tests {
         assert_eq!(handle.viewport_bounds().origin.y, origin);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn list_stretches_only_the_distance_past_either_edge(cx: &mut TestAppContext) {
         for (start, delta, end) in [(-30., 50., 0.), (-970., -50., -1000.)] {
             let mut app = cx.new_app();
-            let handle = gpui::ListState::new(30, gpui::ListAlignment::Top, px(0.)).measure_all();
+            let handle =
+                guiraffe_gpui::ListState::new(30, guiraffe_gpui::ListAlignment::Top, px(0.))
+                    .measure_all();
             let (_, cx) = app.add_window_view({
                 let handle = handle.clone();
                 move |_, _| ListTest(handle)
@@ -1177,7 +1183,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reverse_drag_consumes_stretch_before_scrolling_content(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
@@ -1200,7 +1206,7 @@ mod tests {
         assert_eq!(handle.bounds().origin.y, origin);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn touch_release_ignores_momentum_until_a_new_touch_takes_over(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
@@ -1233,10 +1239,11 @@ mod tests {
         assert_eq!(handle.bounds().origin.y, origin);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn phaseless_wheel_scrolls_back_right_after_bouncing(cx: &mut TestAppContext) {
-        let handle = gpui::ListState::new(30, gpui::ListAlignment::Top, px(0.)).measure_all();
+        let handle = guiraffe_gpui::ListState::new(30, guiraffe_gpui::ListAlignment::Top, px(0.))
+            .measure_all();
         let (_, cx) = cx.add_window_view({
             let handle = handle.clone();
             move |_, _| ListTest(handle)
@@ -1255,7 +1262,7 @@ mod tests {
         assert_eq!(handle.viewport_bounds().origin.y, origin);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn phaseless_wheel_bounces_again_only_after_a_pause(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
@@ -1281,7 +1288,7 @@ mod tests {
         assert_eq!(handle.offset().y, px(0.));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn tiny_drag_catching_momentum_does_not_start_a_reverse_fling(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
@@ -1327,7 +1334,7 @@ mod tests {
         assert_eq!(handle.offset().y, stopped - px(30.));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn deliberate_drag_after_catching_momentum_can_fling(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
@@ -1351,7 +1358,7 @@ mod tests {
         assert_eq!(handle.offset().y, px(-136.));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn short_catch_release_still_stretches_past_the_edge(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
@@ -1373,7 +1380,7 @@ mod tests {
         assert!(handle.bounds().origin.y > origin);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn disabled_and_reduced_motion_leave_the_viewport_fixed(cx: &mut TestAppContext) {
         for enabled in [false, true] {
             let mut app = cx.new_app();
@@ -1406,7 +1413,7 @@ mod tests {
         assert_eq!(scroll.offset(), 0.);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn diagonal_wobble_stays_with_the_stretch(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
@@ -1428,7 +1435,7 @@ mod tests {
         cx.update(|window, cx| {
             for delta in [point(px(30.), px(-20.)), point(px(0.), px(-20.))] {
                 window.dispatch_event(
-                    gpui::PlatformInput::Scroll(ScrollEvent {
+                    guiraffe_gpui::PlatformInput::Scroll(ScrollEvent {
                         position: point(px(100.), px(100.)),
                         delta: ScrollDelta::Pixels(delta),
                         touch_phase: TouchPhase::Moved,

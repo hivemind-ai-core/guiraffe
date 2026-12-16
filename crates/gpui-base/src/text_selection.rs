@@ -3512,7 +3512,7 @@ pub(crate) fn clear_window_text_selection(window_id: gpui::WindowId, cx: &mut Ap
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ElementExt as _;
+    use crate::{ElementExt as _, TextSelectionScopeExt as _};
     use gpui::StatefulInteractiveElement as _;
     use gpui::{
         Bounds, ContentMask, Context, Hitbox, HitboxBehavior, HitboxId, InteractiveElement as _,

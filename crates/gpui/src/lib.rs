@@ -119,6 +119,7 @@ pub use ext::measure::measurement_enabled;
 #[cfg(any(feature = "inspector", debug_assertions))]
 pub use ext::styled::styled_ext_reflection_methods;
 pub use ext::{
+    element_ext::ElementExt,
     event::{InteractiveElementExt, OngoingScrollExt},
     geometry::{AxisExt, LengthExt, Placement, Side},
     measure::{Measure, measure, measure_if},

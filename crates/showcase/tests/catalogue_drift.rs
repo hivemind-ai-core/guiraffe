@@ -112,6 +112,130 @@ fn kind(surface: &str) -> Option<&'static str> {
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
     (
+        "layout::ResizablePanel",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanel::fixed",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanel::size",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanel::size_range",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanel::visible",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup::axis",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup::child",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup::children",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup::event Resized",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup::new",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup::on_resize",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup::size",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup::themed_handles",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup::with_handle_appearance",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizablePanelGroup::with_state",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::ResizableState::event Resized",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::Scrollable",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::Scrollable::id",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::Scrollable::scroll_bounce",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::VirtualList::track_scroll",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::VirtualList::with_item_to_measure_index",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::VirtualList::with_scroll_handle",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::VirtualList::with_sizing_behavior",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::fn h_resizable",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::fn h_virtual_list",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::fn horizontal_scroll_area",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::fn resizable_panel",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::fn v_resizable",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::fn v_virtual_list",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
+        "layout::fn virtual_list",
+        "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
+    ),
+    (
         "timeline::PlotHandlesState::set_context_menu",
         "Native menu builder for a Rust host's plot handles.",
     ),

@@ -1,7 +1,7 @@
 //! A twelve-column grid and the columns that fill it.
 
 use crate::gpui::IntoElement;
-use gpui_base::ElementExt as _;
+use guiraffe_gpui::ElementExt as _;
 
 use guiraffe_gpui::{
     AnyElement, App, ElementId, ParentElement as _, RenderOnce, StyleRefinement, Styled as _,
@@ -308,7 +308,7 @@ impl RenderOnce for Grid {
             });
         }
 
-        gpui_base::StyledExt::refine_style(grid, &self.style)
+        guiraffe_gpui::StyledExt::refine_style(grid, &self.style)
     }
 }
 
@@ -450,7 +450,7 @@ impl Col {
             .col_end(to_i16(placement.end))
             .row_start(1)
             .row_end(2);
-        element = gpui_base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }
@@ -470,7 +470,7 @@ impl Col {
         if offset > 0. {
             element = element.ml(guiraffe_gpui::relative(offset));
         }
-        element = gpui_base::StyledExt::refine_style(element, &self.style);
+        element = guiraffe_gpui::StyledExt::refine_style(element, &self.style);
         for child in self.children {
             element = element.child(child);
         }

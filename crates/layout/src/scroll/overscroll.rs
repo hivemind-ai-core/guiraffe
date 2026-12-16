@@ -5,7 +5,7 @@
 //! `ScrollBounce` can own a list or scroll area's vertical wheel handling.
 
 use crate::scroll_bounce::Physics;
-use gpui::TouchPhase;
+use guiraffe_gpui::TouchPhase;
 use std::time::Duration;
 #[cfg(not(target_family = "wasm"))]
 use std::time::Instant;
@@ -45,7 +45,8 @@ const SPEED_SPAN: Duration = Duration::from_millis(50);
 const ROUNDING: f32 = 0.01;
 
 #[derive(Default)]
-pub(crate) struct Overscroll {
+#[doc(hidden)]
+pub struct Overscroll {
     physics: Physics,
     sampled_at: Option<Instant>,
     last_packet_at: Option<Instant>,
@@ -69,11 +70,13 @@ pub(crate) struct Overscroll {
 }
 
 impl Overscroll {
-    pub(crate) fn set_motion(&mut self, motion: crate::ScrollBounceMotion) {
+    #[doc(hidden)]
+    pub fn set_motion(&mut self, motion: crate::ScrollBounceMotion) {
         self.physics.set_motion(motion);
     }
     /// How far the text is drawn from where it scrolled to.
-    pub(crate) fn offset(&self) -> f32 {
+    #[doc(hidden)]
+    pub fn offset(&self) -> f32 {
         self.physics.offset()
     }
 
@@ -115,7 +118,8 @@ impl Overscroll {
     /// Note a packet not handed to [`Self::packet`], such as a sideways one:
     /// it keeps the stream going, and a touch or a lift there still marks the
     /// stream as the trackpad's.
-    pub(crate) fn touch_phase(&mut self, phase: TouchPhase, now: Instant) {
+    #[doc(hidden)]
+    pub fn touch_phase(&mut self, phase: TouchPhase, now: Instant) {
         self.follow(now);
         if phase != TouchPhase::Moved {
             self.touched = true;
@@ -141,7 +145,8 @@ impl Overscroll {
     /// Handle one vertical packet of `dy` over a viewport `extent` tall.
     /// `scroll` moves the text by a delta and returns how much of it the text
     /// used. Returns whether the stretch changed.
-    pub(crate) fn packet(
+    #[doc(hidden)]
+    pub fn packet(
         &mut self,
         dy: f32,
         phase: TouchPhase,
@@ -232,7 +237,8 @@ impl Overscroll {
     }
 
     /// Advance the return to `now`. Returns whether it is still moving.
-    pub(crate) fn step(&mut self, now: Instant) -> bool {
+    #[doc(hidden)]
+    pub fn step(&mut self, now: Instant) -> bool {
         let elapsed = self
             .sampled_at
             .replace(now)
@@ -245,7 +251,8 @@ impl Overscroll {
     }
 
     /// Drop any stretch at once, as when bouncing is turned off.
-    pub(crate) fn reset(&mut self) {
+    #[doc(hidden)]
+    pub fn reset(&mut self) {
         let mut physics = std::mem::take(&mut self.physics);
         physics.reset();
         *self = Self {

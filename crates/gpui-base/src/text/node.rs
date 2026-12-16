@@ -1,3 +1,4 @@
+use guiraffe_layout::scroll::horizontal_scroll_area;
 use std::{
     borrow::Cow,
     collections::HashMap,
@@ -17,7 +18,6 @@ use markdown::mdast;
 
 use crate::{
     GlobalState, ScrollableMask, Scrollbar, StyledExt, h_flex,
-    scrollable_mask::horizontal_scroll_area,
     text::{
         CodeBlockActionsFn, CodeBlockHighlighterFn, LinkClickHandlerFn, MarkdownExtensions,
         MarkdownNode, TableActionsFn, TaskToggleEvent, TaskToggleHandlerFn,

@@ -55,6 +55,31 @@
 pub(crate) use guiraffe_gpui as gpui;
 
 mod align;
+mod chrome;
+/// Scrolling blocks moved from Kit: scrollbar, bounce, edge mask, auto-scroll.
+pub mod scroll;
+/// The resizable panel engine under [`Splitter`] (Kit's `resizable`).
+pub mod splitter_engine {
+    pub use crate::splitter::engine::*;
+}
+/// Kit's virtual list (variable item sizes, one axis). Phase 2 merges it with
+/// [`VirtualList`](crate::VirtualList).
+pub mod virtual_list {
+    pub use crate::virtualised::list::*;
+}
+pub use chrome::{
+    ChromeColors, ChromeRadius, ChromeTheme, ChromeTokens, ResizableTheme, ScrollbarTheme,
+};
+
+// Paths the moved Kit code was written against.
+pub(crate) use chrome::ChromeTheme as Theme;
+pub(crate) use guiraffe_gpui::{
+    AxisExt, ElementExt, InteractiveElementExt, OngoingScrollExt, StyledExt, TestSupportExt,
+    h_flex, v_flex,
+};
+pub(crate) use guiraffe_motion::kit::animation;
+pub(crate) use scroll::{ScrollBounceMotion, ScrollbarHandle, overscroll, scroll_bounce};
+pub(crate) use splitter::engine as resizable;
 mod app_shell;
 mod aspect_ratio;
 mod center;
@@ -88,7 +113,9 @@ use guiraffe_core::widget_spec;
 /// widgets keep their sizes in, unless the application has installed one of
 /// its own. It is idempotent: calling it twice changes nothing.
 pub fn init(cx: &mut guiraffe_gpui::App) {
-    gpui_component::init(cx);
+    if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
+        guiraffe_core::init(cx);
+    }
     data_ui::register(cx);
     if cx.try_global::<LayoutStore>().is_none() {
         cx.set_global(LayoutStore::in_memory());

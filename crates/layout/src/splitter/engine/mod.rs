@@ -1,6 +1,8 @@
+// Kit code as it moved (plan #299 R3): its lint debt is allowed here and paid off in Phase 2.
+#![allow(clippy::style, clippy::complexity, clippy::perf, clippy::unwrap_used)]
 use std::ops::Range;
 
-use gpui::{
+use guiraffe_gpui::{
     Along, App, Axis, Bounds, Context, ElementId, EventEmitter, IsZero, Pixels, Window, px,
 };
 
@@ -136,7 +138,8 @@ impl ResizableState {
     /// already decided how the space divides, and re-normalizing here would
     /// undo exactly that decision. Slots the caller left unconstrained keep
     /// whatever they had.
-    pub(crate) fn adopt_sizes(&mut self, sizes: &[Option<Pixels>], cx: &mut Context<Self>) {
+    #[doc(hidden)]
+    pub fn adopt_sizes(&mut self, sizes: &[Option<Pixels>], cx: &mut Context<Self>) {
         let mut changed = false;
         for (ix, size) in sizes.iter().enumerate() {
             // The preference is mirrored exactly, `None` included. That is the
@@ -170,12 +173,8 @@ impl ResizableState {
         }
     }
 
-    pub(crate) fn sync_panels_count(
-        &mut self,
-        axis: Axis,
-        panels_count: usize,
-        cx: &mut Context<Self>,
-    ) {
+    #[doc(hidden)]
+    pub fn sync_panels_count(&mut self, axis: Axis, panels_count: usize, cx: &mut Context<Self>) {
         let mut changed = self.axis != axis;
         self.axis = axis;
 
@@ -453,7 +452,7 @@ mod tests {
         rc::Rc,
     };
 
-    use gpui::{
+    use guiraffe_gpui::{
         App, AppContext as _, Context, InputEvent as _, InteractiveElement as _, IntoElement,
         Modifiers, MouseButton, ParentElement as _, Pixels, Render, Styled as _, TestAppContext,
         VisualTestContext, Window, div, point, prelude::FluentBuilder as _, px, size,
@@ -487,7 +486,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn mixed_sizing_is_stable_between_resize_and_followup_frame(cx: &mut TestAppContext) {
         let (view, cx) = cx.add_window_view(|_, _| MixedSizingHarness { width: px(800.) });
         cx.update(|window, cx| {
@@ -515,7 +514,7 @@ mod tests {
     struct FixedPanelHarness {
         width: Pixels,
         fixed: bool,
-        state: gpui::Entity<ResizableState>,
+        state: guiraffe_gpui::Entity<ResizableState>,
     }
 
     impl Render for FixedPanelHarness {
@@ -547,7 +546,7 @@ mod tests {
     /// panels share the rest in their proportions, and a container briefly
     /// too small for the fixed panel does not lose those proportions. A drag
     /// on another handle does not take space from it either.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn fixed_panel_keeps_its_size_across_a_container_resize(cx: &mut TestAppContext) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
         let (view, cx) = cx.add_window_view({
@@ -615,7 +614,7 @@ mod tests {
 
     /// A panel made fixed after its first frame, while its bounds stay the
     /// same, keeps its size on the next container resize.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn panel_made_fixed_in_place_keeps_its_size_across_a_container_resize(cx: &mut TestAppContext) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
         let (view, cx) = cx.add_window_view({
@@ -646,7 +645,7 @@ mod tests {
 
     struct CallerStateHarness {
         width: Pixels,
-        state: gpui::Entity<ResizableState>,
+        state: guiraffe_gpui::Entity<ResizableState>,
     }
 
     impl Render for CallerStateHarness {
@@ -667,7 +666,7 @@ mod tests {
     /// A group whose state the caller owns (`with_state`, as the dock does)
     /// has no `use_keyed_state` observer behind it, so the settling frame has
     /// to be scheduled by the deferred notify rather than by that observer.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn caller_owned_state_settles_on_the_same_frame(cx: &mut TestAppContext) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
         let (view, cx) = cx.add_window_view({
@@ -695,7 +694,7 @@ mod tests {
     }
 
     struct ResizableHarness {
-        state: gpui::Entity<ResizableState>,
+        state: guiraffe_gpui::Entity<ResizableState>,
         resizes: Rc<Cell<usize>>,
     }
 
@@ -726,7 +725,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) -> (
         &mut VisualTestContext,
-        gpui::Entity<ResizableState>,
+        guiraffe_gpui::Entity<ResizableState>,
         Rc<Cell<usize>>,
     ) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
@@ -743,7 +742,7 @@ mod tests {
 
     /// A view reading a [`ResizableState`], counting its renders.
     struct StateReader {
-        state: gpui::Entity<ResizableState>,
+        state: guiraffe_gpui::Entity<ResizableState>,
         renders: Rc<Cell<usize>>,
     }
 
@@ -757,8 +756,8 @@ mod tests {
 
     /// Panels beside a [`StateReader`] of their state.
     struct ReaderBesidePanels {
-        state: gpui::Entity<ResizableState>,
-        reader: gpui::Entity<StateReader>,
+        state: guiraffe_gpui::Entity<ResizableState>,
+        reader: guiraffe_gpui::Entity<StateReader>,
     }
 
     impl Render for ReaderBesidePanels {
@@ -779,7 +778,7 @@ mod tests {
     /// Drawing panels again at the bounds they had changes nothing in their
     /// state: a view reading it, beside them in a view drawn again, is not
     /// built again for it.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn redrawing_panels_where_they_were_leaves_their_readers_retained(cx: &mut TestAppContext) {
         let renders = Rc::new(Cell::new(0));
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
@@ -804,7 +803,7 @@ mod tests {
         assert_eq!(renders.get(), before, "the reader rendered again");
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn dynamic_panel_lifecycle_is_owned_by_resizable_state(cx: &mut TestAppContext) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
 
@@ -828,7 +827,7 @@ mod tests {
         });
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn group_measures_panels_and_programmatic_resize_uses_drag_rules(cx: &mut TestAppContext) {
         let (cx, state, _) = harness(cx);
         let first = cx.debug_bounds("first-panel").unwrap();
@@ -847,7 +846,7 @@ mod tests {
         });
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn dragging_the_handle_resizes_and_emits_once(cx: &mut TestAppContext) {
         let (cx, state, resizes) = harness(cx);
         let boundary = cx.debug_bounds("second-panel").unwrap().left();
@@ -879,7 +878,7 @@ mod tests {
         assert_eq!(resizes.get(), 1);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn dragging_before_the_next_paint_resizes_and_emits_once(cx: &mut TestAppContext) {
         let (cx, state, resizes) = harness(cx);
         let boundary = cx.debug_bounds("second-panel").unwrap().left();
@@ -888,7 +887,7 @@ mod tests {
         // allow a paint between events and hide stale listener state.
         cx.update(|window, cx| {
             window.dispatch_event(
-                gpui::MouseDownEvent {
+                guiraffe_gpui::MouseDownEvent {
                     position: point(boundary - px(2.), px(50.)),
                     button: MouseButton::Left,
                     click_count: 1,
@@ -899,7 +898,7 @@ mod tests {
             );
             for x in [boundary + px(10.), px(220.)] {
                 window.dispatch_event(
-                    gpui::MouseMoveEvent {
+                    guiraffe_gpui::MouseMoveEvent {
                         position: point(x, px(50.)),
                         pressed_button: Some(MouseButton::Left),
                         ..Default::default()
@@ -916,7 +915,7 @@ mod tests {
             // active index from the gesture that just finished.
             for _ in 0..2 {
                 window.dispatch_event(
-                    gpui::MouseUpEvent {
+                    guiraffe_gpui::MouseUpEvent {
                         position: point(px(220.), px(50.)),
                         button: MouseButton::Left,
                         click_count: 1,
@@ -927,7 +926,7 @@ mod tests {
                 );
             }
             window.dispatch_event(
-                gpui::MouseMoveEvent {
+                guiraffe_gpui::MouseMoveEvent {
                     position: point(px(260.), px(50.)),
                     ..Default::default()
                 }
@@ -940,7 +939,7 @@ mod tests {
         });
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn cancelled_drag_does_not_reuse_the_painted_index(cx: &mut TestAppContext) {
         let (cx, state, resizes) = harness(cx);
         let boundary = cx.debug_bounds("second-panel").unwrap().left();
@@ -964,7 +963,7 @@ mod tests {
             // Cancel after painting the active index, then deliver queued
             // events without replacing that frame's listeners.
             window.dispatch_event(
-                gpui::MouseMoveEvent {
+                guiraffe_gpui::MouseMoveEvent {
                     position: point(px(260.), px(50.)),
                     pressed_button: Some(MouseButton::Left),
                     ..Default::default()
@@ -973,7 +972,7 @@ mod tests {
                 cx,
             );
             window.dispatch_event(
-                gpui::MouseUpEvent {
+                guiraffe_gpui::MouseUpEvent {
                     position: point(px(260.), px(50.)),
                     button: MouseButton::Left,
                     click_count: 1,
@@ -1037,7 +1036,7 @@ mod tests {
     /// sheet's backdrop lit up as the pointer crossed where it lay, and a
     /// press there counted as a press on the handle. They ask the hitbox now,
     /// and an occluding element in front of it answers for it.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_covered_handle_stays_idle(cx: &mut TestAppContext) {
         let seen: Rc<RefCell<Vec<ResizeHandleState>>> = Rc::new(RefCell::new(Vec::new()));
         let (_, cx) = cx.add_window_view({
@@ -1064,7 +1063,7 @@ mod tests {
         assert_eq!(*seen.borrow(), vec![ResizeHandleState::Idle]);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_handle_reports_the_press_and_the_drag_to_its_renderer(cx: &mut TestAppContext) {
         let seen: Rc<RefCell<Vec<ResizeHandleState>>> = Rc::new(RefCell::new(Vec::new()));
         let (_, cx) = cx.add_window_view({
@@ -1129,7 +1128,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_group_size_binds_the_cross_axis(cx: &mut TestAppContext) {
         let (_, cx) = cx.add_window_view(|_, _| SizedGroupHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));

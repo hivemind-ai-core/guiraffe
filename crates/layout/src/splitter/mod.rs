@@ -1,11 +1,13 @@
 //! Panes with a divider between them.
 
+pub(crate) mod engine;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui_component::ResizableState;
-use gpui_component::resizable::{h_resizable, resizable_panel, v_resizable};
+use engine::ResizableState;
+use engine::{h_resizable, resizable_panel, v_resizable};
 use guiraffe_gpui::{
     AnyElement, App, AppContext as _, Context, ElementId, Entity, EventEmitter, Global,
     InteractiveElement as _, ParentElement as _, Pixels, RenderOnce, StyleRefinement, Styled as _,
@@ -636,7 +638,8 @@ impl RenderOnce for Splitter {
         let mut group = match self.orientation {
             Orientation::Horizontal => h_resizable(self.id.clone()),
             Orientation::Vertical => v_resizable(self.id.clone()),
-        };
+        }
+        .themed_handles();
 
         let group_state = self.state.read(cx).group().clone();
         group = group.with_state(&group_state);
@@ -725,7 +728,7 @@ impl RenderOnce for Splitter {
         state.update(cx, |state, _| state.begin(&sizes));
 
         let element = div().id(self.id.clone()).size_full().child(group);
-        gpui_base::StyledExt::refine_style(element, &self.style)
+        guiraffe_gpui::StyledExt::refine_style(element, &self.style)
     }
 }
 

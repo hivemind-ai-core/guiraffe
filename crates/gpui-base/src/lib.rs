@@ -11,7 +11,6 @@ mod alert_dialog;
 pub use guiraffe_motion::kit::animation;
 #[doc(hidden)]
 pub mod async_util;
-mod auto_scroll;
 mod avatar;
 mod button;
 mod calendar;
@@ -40,17 +39,12 @@ mod macos_accessibility;
 pub use guiraffe_motion::kit::motion;
 mod number_input;
 mod overlay_stack;
-mod overscroll;
 mod popover;
 mod popup;
 mod positioner;
 mod progress;
 use guiraffe_motion::kit::reduce_motion;
-mod resizable;
 mod root;
-mod scroll_bounce;
-mod scrollable_mask;
-mod scrollbar;
 mod select;
 mod selectable_text;
 mod sheet;
@@ -73,14 +67,12 @@ mod toast;
 mod tooltip;
 mod touch_selection;
 mod undo_history;
-mod virtual_list;
 
 pub use accordion::{Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger};
 pub use alert_dialog::{
     AlertDialog, AlertDialogAction, AlertDialogBackdrop, AlertDialogCancel, AlertDialogClose,
     AlertDialogDescription, AlertDialogPopup, AlertDialogTitle, AlertDialogTrigger,
 };
-pub use auto_scroll::AutoScroll;
 pub use avatar::{Avatar, AvatarFallback, AvatarImage};
 pub use button::{Button, ButtonStyles};
 pub use calendar::{
@@ -99,11 +91,32 @@ pub use dialog::{
     Dialog, DialogBackdrop, DialogChangeReason, DialogClose, DialogDescription, DialogHandle,
     DialogPopup, DialogTitle, DialogTrigger,
 };
-pub use element_ext::ElementExt;
+pub use element_ext::TextSelectionScopeExt;
 pub use focus_trap::FocusTrapElement;
 #[doc(hidden)]
 pub use focus_trap::active_focus_trap;
 pub use global_state::{DeferredPopover, GlobalState};
+pub use guiraffe_gpui::ElementExt;
+pub use guiraffe_layout::scroll::{AutoScroll, ScrollBounce, ScrollBounceMotion};
+pub use guiraffe_layout::scroll::{
+    HorizontalScrollClaim, RoundedFrameCover, ScrollableMask, last_horizontal_scroll_claim,
+};
+pub use guiraffe_layout::scroll::{
+    Scrollbar, ScrollbarAxis, ScrollbarEntrance, ScrollbarHandle, ScrollbarMode, ScrollbarMotion,
+    ScrollbarStyles, ScrollbarThumbStyle, ScrollbarTrackStyle,
+};
+#[doc(hidden)]
+pub use guiraffe_layout::splitter_engine::PANEL_MIN_SIZE;
+pub use guiraffe_layout::splitter_engine::{
+    HandleEdge, ResizablePanel, ResizablePanelEvent, ResizablePanelGroup, ResizableState,
+    ResizeHandle, ResizeHandleContext, ResizeHandleRenderer, ResizeHandleState, h_resizable,
+    resizable_panel, resize_handle, v_resizable,
+};
+#[doc(hidden)]
+pub use guiraffe_layout::virtual_list::virtual_list;
+pub use guiraffe_layout::virtual_list::{
+    VirtualList, VirtualListScrollHandle, h_virtual_list, v_virtual_list,
+};
 pub use history::History;
 pub use hover_card::{HoverCard, HoverCardState};
 pub use index_path::IndexPath;
@@ -129,22 +142,7 @@ pub use popup::{POPUP_PRIORITY, Popup};
 pub use positioner::{Align, Positioner, ResolvedPosition};
 pub use progress::{Progress, ProgressIndicator, ProgressTrack};
 pub use reduce_motion::apply_system_reduce_motion;
-#[doc(hidden)]
-pub use resizable::PANEL_MIN_SIZE;
-pub use resizable::{
-    HandleEdge, ResizablePanel, ResizablePanelEvent, ResizablePanelGroup, ResizableState,
-    ResizeHandle, ResizeHandleContext, ResizeHandleRenderer, ResizeHandleState, h_resizable,
-    resizable_panel, resize_handle, v_resizable,
-};
 pub use root::{Root, RootPlugin};
-pub use scroll_bounce::{ScrollBounce, ScrollBounceMotion};
-pub use scrollable_mask::{
-    HorizontalScrollClaim, RoundedFrameCover, ScrollableMask, last_horizontal_scroll_claim,
-};
-pub use scrollbar::{
-    Scrollbar, ScrollbarAxis, ScrollbarEntrance, ScrollbarHandle, ScrollbarMode, ScrollbarMotion,
-    ScrollbarStyles, ScrollbarThumbStyle, ScrollbarTrackStyle,
-};
 pub use select::Select;
 pub use selectable_text::SelectableText;
 pub use sheet::Sheet;
@@ -186,9 +184,6 @@ pub use tooltip::{
 };
 pub use touch_selection::{SelectionEdge, TouchHandle, TouchSelectionSnapshot};
 pub use undo_history::UndoHistory;
-#[doc(hidden)]
-pub use virtual_list::virtual_list;
-pub use virtual_list::{VirtualList, VirtualListScrollHandle, h_virtual_list, v_virtual_list};
 
 use gpui::App;
 
