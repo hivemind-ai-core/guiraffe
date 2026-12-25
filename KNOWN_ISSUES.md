@@ -239,6 +239,8 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
 
 ### Calendar
 
+- Date pickers: with the popover open, each month change after the first redraws the view that
+  hosts the picker once. Moving the day cursor redraws only the popover.
 - Edits emit `CalendarEvent::Announcement`. GPUI has no live region, so the host must announce.
 - Hidden virtualized hours aren't exposed to assistive technology.
 - Chips are reached with the roving cursor rather than Tab, and resize handles show only on the
