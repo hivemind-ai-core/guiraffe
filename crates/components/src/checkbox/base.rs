@@ -336,7 +336,9 @@ mod tests {
             Some(checked_color)
         );
         assert_eq!(
-            indicator(CheckboxState::Unchecked, false).style.border_color,
+            indicator(CheckboxState::Unchecked, false)
+                .style
+                .border_color,
             Some(instance_color)
         );
         assert_eq!(
