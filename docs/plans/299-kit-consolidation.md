@@ -322,6 +322,9 @@ overlap; Kit `lib.rs` conflicts are trivial). Removes about 110k lines.
 | **14 Dock** | `dnd/src/dock/` | M (~14k moved, little API change) | Fold Kit dock in under dnd's API; remove the re-export. |
 | **15 Facade + docs** (last) | `crates/gpui/src/lib.rs`, `crates/guiraffe`, docs (architecture, api-conventions §12.1 "Build on Kit controls" → "Build on GUIraffe controls", gpui-fork), showcase catalogue (`kit` entries become component entries), Passage migration note | S | Final facade surface (section 2); catalogue_drift and coverage tests. |
 
+WP15 sizing decision: settle on one Button size scale. An explicit `.size(Size::Sm)`
+uses the theme control height, while an inherited `Sm` uses compact toolbar geometry.
+
 Order and overlap: WP6 goes first in Phase 2 (Input, Tooltip and others use Button). WP7–14 then
 run in parallel. Shared files with small hunks: `components/src/controls.rs` (split per control in
 WP6, before the others branch), `ui/src/builtins.rs` (one arm per WP), `showcase/demos/kit.rs`
