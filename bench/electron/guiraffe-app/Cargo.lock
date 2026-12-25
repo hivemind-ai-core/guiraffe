@@ -2184,6 +2184,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85701631a9bbecf47e6d19f145e85e57767e7c50f7192d5b1bf65b5ef43cb373"
 
 [[package]]
+name = "guiraffe-charts"
+version = "0.1.0"
+dependencies = [
+ "guiraffe-components",
+ "guiraffe-core",
+ "guiraffe-geometry",
+ "guiraffe-gpui",
+ "guiraffe-timeline",
+]
+
+[[package]]
 name = "guiraffe-chat"
 version = "0.1.0"
 dependencies = [
@@ -2204,6 +2215,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "futures",
+ "guiraffe-charts",
  "guiraffe-chat",
  "guiraffe-components",
  "guiraffe-core",
@@ -2283,6 +2295,25 @@ dependencies = [
  "guiraffe-geometry",
  "guiraffe-gpui",
  "lru",
+]
+
+[[package]]
+name = "guiraffe-dnd"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "anyhow",
+ "guiraffe-components",
+ "guiraffe-core",
+ "guiraffe-geometry",
+ "guiraffe-gpui",
+ "guiraffe-icons",
+ "guiraffe-layout",
+ "guiraffe-windows",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "tracing",
 ]
 
 [[package]]
@@ -2635,9 +2666,6 @@ dependencies = [
  "guiraffe-gpui",
  "guiraffe-icons",
  "guiraffe-motion",
- "serde",
- "smallvec",
- "uuid",
  "web-time",
 ]
 
@@ -2723,6 +2751,34 @@ dependencies = [
  "unicode-segmentation",
  "web-time",
  "windows 0.58.0",
+]
+
+[[package]]
+name = "guiraffe-timeline"
+version = "0.1.0"
+dependencies = [
+ "guiraffe-components",
+ "guiraffe-core",
+ "guiraffe-dnd",
+ "guiraffe-geometry",
+ "guiraffe-gpui",
+ "guiraffe-icons",
+ "guiraffe-layout",
+ "guiraffe-state",
+ "image",
+]
+
+[[package]]
+name = "guiraffe-windows"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "guiraffe-components",
+ "guiraffe-core",
+ "guiraffe-gpui",
+ "guiraffe-motion",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

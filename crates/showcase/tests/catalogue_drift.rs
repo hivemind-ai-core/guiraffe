@@ -3477,6 +3477,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read ordered card ids from the reorder event.",
     ),
     (
+        "charts::ChartOptions::field data_table",
+        "Only native hosts can provide an alternate presentation of the chart values",
+    ),
+    (
         "charts::ChartView::canvas_paint_count",
         "Diagnostic counter for native tests.",
     ),

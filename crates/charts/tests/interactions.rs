@@ -66,6 +66,13 @@ struct TestChart {
 }
 
 fn mount(cx: &mut TestAppContext) -> (TestChart, &mut VisualTestContext) {
+    mount_with_options(cx, ChartOptions::default())
+}
+
+fn mount_with_options(
+    cx: &mut TestAppContext,
+    options: ChartOptions,
+) -> (TestChart, &mut VisualTestContext) {
     cx.update(|cx| {
         guiraffe_components::kit::base::init(cx);
         guiraffe_charts::init(cx);
@@ -87,7 +94,7 @@ fn mount(cx: &mut TestAppContext) -> (TestChart, &mut VisualTestContext) {
         );
         spec.x.domain = Domain::new(0., 10.);
         spec.y.domain = Domain::new(0., 10.);
-        let chart = ChartView::new(spec.prepare(), ChartOptions::default(), cx);
+        let chart = ChartView::new(spec.prepare(), options, cx);
         let log = events.clone();
         cx.subscribe(&chart, move |_, _, event, _| log.borrow_mut().push(*event))
             .detach();
@@ -148,6 +155,7 @@ fn native_hover_tooltip_selection_and_render_counts(cx: &mut TestAppContext) {
         Some(1)
     );
     window.update(|window, _| {
+        assert_eq!(window.find("chart-table-toggle").label(), Some("View data"));
         assert_eq!(window.find("chart-canvas").role(), Some(Role::Canvas));
         assert_eq!(window.find("chart-tooltip").role(), Some(Role::Tooltip));
     });
@@ -388,4 +396,23 @@ fn dense_scatter_paints_batches_and_picks_unsampled_source_points(cx: &mut TestA
             .map(|datum| datum.key),
         Some(8_999),
     );
+}
+
+#[guiraffe_gpui::test]
+fn hiding_legend_and_table_gives_the_plot_the_full_height(cx: &mut TestAppContext) {
+    let (_, window) = mount_with_options(
+        cx,
+        ChartOptions {
+            height: 280.,
+            legend: false,
+            data_table: false,
+            ..Default::default()
+        },
+    );
+    window.update(|window, _| {
+        assert!(window.try_find("chart-table-toggle").is_none());
+        let plot = window.find("chart-canvas").bounds();
+        assert_eq!(plot.origin.y, px(0.));
+        assert_eq!(plot.size.height, px(280.));
+    });
 }

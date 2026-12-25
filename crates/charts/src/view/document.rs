@@ -277,6 +277,7 @@ impl ChartDocument {
             options: ChartOptions {
                 height: node.prop(4).as_f64().unwrap_or(290.0).clamp(64.0, 4096.0) as f32,
                 legend: flag(5),
+                data_table: true,
                 crosshair: flag(6),
                 tooltip: flag(7),
                 navigation: flag(8),

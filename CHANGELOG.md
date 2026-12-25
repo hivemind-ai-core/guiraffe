@@ -904,3 +904,4 @@ Catalogue 1.4.0 snapshot `47c157efb68ef5f2` adds the token-backed `rotate` prope
 Catalogue 1.4.0 snapshot `590756710225ba2b` adds optional `stroke_width` to Flow graph edges (#271).
 Catalogue 1.4.0 snapshot `09871ccab6cbafcf` adds `highlight-query` to `tree-list` and `value-labels` to `bar-curve` (#292, #294).
 Catalogue 1.4.0 snapshot `ac81b633259fa751` adds the `picker` `exclude-weekdays` property and removes the `date-picker` and `time-field` kinds, which `picker` replaces.
+Catalogue 1.4.0 snapshot `4ba7cfc589ae6dcf` replaces the `button` descriptor with the one Button's properties and removes `resizable` from `drawer`, which never had an effect.
