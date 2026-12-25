@@ -2,6 +2,7 @@
 //! a dropdown opened while focus is elsewhere all count as inside the popover they lie in; a
 //! sibling's list does not.
 use guiraffe_components::kit::Sizable as _;
+use guiraffe_components::select::{Select, SelectState};
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
@@ -9,16 +10,14 @@ use guiraffe_components::kit::base::OverlayNode;
 use guiraffe_components::kit::{
     menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
     popover::Popover,
-    select::{Select, SelectState},
 };
 use guiraffe_gpui::{
-    AppContext as _, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
-    ParentElement, Pixels, Render, Styled, TestAppContext, TestSupportExt, VisualTestContext,
-    Window, div, point, px, test::TestWindowExt,
+    Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Pixels,
+    Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window, div, point, px,
+    test::TestWindowExt,
 };
 
 type Log = Rc<RefCell<Vec<&'static str>>>;
-type Options = Vec<&'static str>;
 
 const OPTIONS: [&str; 12] = [
     "Linear", "Exp", "Log", "Sine", "Square", "Ramp", "Step", "Random", "Hold", "Glide", "Pulse",
@@ -26,8 +25,8 @@ const OPTIONS: [&str; 12] = [
 ];
 
 struct Host {
-    select: Entity<SelectState<Options>>,
-    sibling: Entity<SelectState<Options>>,
+    select: Entity<SelectState>,
+    sibling: Entity<SelectState>,
     elsewhere: FocusHandle,
     log: Log,
 }
@@ -124,8 +123,8 @@ impl Render for Host {
 
 struct Mounted<'a> {
     vcx: &'a mut VisualTestContext,
-    select: Entity<SelectState<Options>>,
-    sibling: Entity<SelectState<Options>>,
+    select: Entity<SelectState>,
+    sibling: Entity<SelectState>,
     elsewhere: FocusHandle,
     log: Log,
 }
@@ -138,8 +137,8 @@ fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     let log = Log::default();
     let mut parts = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
-        let select = cx.new(|cx| SelectState::new(OPTIONS.to_vec(), None, window, cx));
-        let sibling = cx.new(|cx| SelectState::new(OPTIONS.to_vec(), None, window, cx));
+        let select = SelectState::builder().options(OPTIONS).build(window, cx);
+        let sibling = SelectState::builder().options(OPTIONS).build(window, cx);
         let elsewhere = cx.focus_handle();
         parts = Some((select.clone(), sibling.clone(), elsewhere.clone()));
         Host {

@@ -8,9 +8,7 @@
 use guiraffe_components::kit::Sizable as _;
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_components::controls::{
-    SelectControl, ToggleControl, ToggleStyle, ValueControl, ValueStyle,
-};
+use guiraffe_components::controls::{ToggleControl, ToggleStyle, ValueControl, ValueStyle};
 use guiraffe_components::mapping::ValueMap;
 use guiraffe_components::{SegmentedControl, Text};
 use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, Scheme, ThemePatch, theme_scope};
@@ -204,7 +202,7 @@ fn controls(
             .checked(true)
             .build(window, cx)
             .into(),
-        SelectControl::new()
+        guiraffe_components::SelectState::builder()
             .options(["Sine", "Saw"])
             .build(window, cx)
             .into(),

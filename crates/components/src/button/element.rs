@@ -6,9 +6,9 @@ use crate::button::ButtonIcon;
 use crate::kit::{
     ActiveTheme, Colorize as _, Disableable, FocusLine, Icon, Placement, RoleOverride, Selectable,
     Sizable, Size, StyleSized, StyledExt, focus_style, h_flex,
-    select::Caret,
     tooltip::{ManagedTooltipExt as _, Tooltip},
 };
+use crate::select::Caret;
 use gpui::{
     AnyElement, App, Background, ClickEvent, Corners, Edges, ElementId, FocusHandle, Hsla,
     InteractiveElement, Interactivity, IntoElement, MouseButton, ParentElement, Pixels, RenderOnce,

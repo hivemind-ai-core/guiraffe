@@ -256,35 +256,36 @@ eight allocates nothing and has a 8,000 instruction ceiling (6,407 measured).
 
 `guiraffe_components::controls` holds opt-in control entities including
 `ToggleControl` (checkbox, switch, chip or latched button by `ToggleStyle`), `ValueControl` (knob, slider, fader or number field by `ValueStyle`, #231), `TextInputControl`,
-`SelectControl`, `TabsControl` and `MenuControl`. The kit builders stay
+`TabsControl` and `MenuControl`; `guiraffe_components::SelectState` is one too. The kit builders stay
 untouched and remain the default for a control with no id or binding, so an
 unbound kit control costs what it did in 0.2.
 
 Each control has the same constructor surface, which `ui!` can lower to:
 
-- `XControl::new()` returns a builder that takes the kit's props (`label`,
+- `XControl::new()` (`SelectState::builder()`) returns a builder that takes the kit's props (`label`,
   `checked`, `range`, `options`, ...).
 - `.path(p)` registers the control on the window's bus at build time. No path
   means no registration. `.element_id(name)` names an unregistered control's
   element.
 - `.build(window, cx)` returns `Entity<XControl>`.
 - `control → store`: subscribe to its typed event (`ButtonEvent`,
-  `ToggleEvent`, `ValueEvent`, `TextInputEvent`, `SelectionEvent`,
+  `ToggleEvent`, `ValueEvent`, `TextInputEvent`, `SelectEvent`,
   `MenuEvent`).
 - `store → control`: host setters (`set_checked`, `set_value`, `set_selected`,
   `set_selected_value`) write state without emitting, so a store write never
   echoes as a user action. They take only `&mut Context`, so a Store watch can
   call them during its flush without a window. Kit state that needs a window
-  (slider, input, select) follows at the control's next render. Host writes
+  (slider, input, a select's open menu) follows at the control's next render. Host writes
   allocate nothing (`control_host_setters_allocate_nothing`).
 - One-way host setters: `set_disabled` and `set_label` on every control whose
   kit widget takes them (the label is the accessible name on slider and select;
   `set_placeholder` on the text input). Tabs and menu items are fixed at build.
-- `SelectControl<T>` selects typed values. `SelectControl::typed([(value,
-  label), ..])` binds a store enum directly. `set_selected_value(&T)` and the
-  `SelectedValue<T>` event carry the value; the index-based `SelectionEvent`
-  and `select` action stay. `SelectControl::new().options(labels)` is the
-  `SharedString` case.
+- `SelectState<T>` selects typed values. `.options([(value, label), ..])` binds
+  a store enum directly; plain labels are the `SharedString` case.
+  `set_selected_value(&T)` and `SelectEvent::Changed(Option<T>, Source)` carry
+  the value. The `select` action takes the option's index, counted through every
+  group, or null to clear a cleanable select. A disabled option answers
+  `ActionError::Disabled`.
 
 The control's own pointer and keyboard handlers build the erased action a bus
 client would send. A registered control dispatches it with `Source::Pointer`

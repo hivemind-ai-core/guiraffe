@@ -315,10 +315,10 @@ pub fn field<'a>(value: &'a Value, name: &'static str) -> Option<&'a Value> {
 // ---- Bound control entities (`guiraffe_components::controls`) ---------------------------
 
 use guiraffe_components::controls::{
-    SelectBuilder, SelectControl, SelectValue, SelectedValue, TextInputBuilder, TextInputControl,
-    TextInputEvent, ToggleBuilder, ToggleControl, ToggleEvent, ToggleStyle, ValueBuilder,
-    ValueControl, ValueEvent,
+    TextInputBuilder, TextInputControl, TextInputEvent, ToggleBuilder, ToggleControl, ToggleEvent,
+    ToggleStyle, ValueBuilder, ValueControl, ValueEvent,
 };
+use guiraffe_components::select::{SelectBuilder, SelectEvent, SelectState, SelectValue};
 use guiraffe_core::protocol::Source;
 
 pub use guiraffe_state::{derived, derived2, derived3, derived4};
@@ -383,7 +383,7 @@ impl ControlEntity for TextInputControl {
     }
 }
 
-impl<T: SelectValue> ControlEntity for SelectControl<T> {
+impl<T: SelectValue> ControlEntity for SelectState<T> {
     type Builder = SelectBuilder<T>;
     fn builder() -> SelectBuilder<T> {
         SelectBuilder::default()
@@ -394,6 +394,9 @@ impl<T: SelectValue> ControlEntity for SelectControl<T> {
         cx: &mut App,
     ) -> guiraffe_gpui::Entity<Self> {
         builder.build(window, cx)
+    }
+    fn focus(&self, cx: &App) -> Option<guiraffe_gpui::FocusHandle> {
+        Some(guiraffe_gpui::Focusable::focus_handle(self, cx))
     }
 }
 
@@ -471,15 +474,18 @@ impl ControlBinding for TextInputControl {
     }
 }
 
-/// A select binds the option's value: `SelectControl { value <=> theme  .values([...]) }`.
-impl<T: SelectValue> ControlBinding for SelectControl<T> {
+/// A select binds the option's value: `SelectState { value <=> theme  .options([...]) }`.
+impl<T: SelectValue> ControlBinding for SelectState<T> {
     type Value = T;
-    type Event = SelectedValue<T>;
+    type Event = SelectEvent<T>;
     fn initial(builder: SelectBuilder<T>, value: &T) -> SelectBuilder<T> {
-        builder.selected_value(value)
+        builder.selected_value(value.clone())
     }
-    fn edited(event: &SelectedValue<T>) -> Option<(T, Source)> {
-        Some((event.0.clone(), event.1))
+    fn edited(event: &SelectEvent<T>) -> Option<(T, Source)> {
+        match event {
+            SelectEvent::Changed(Some(value), source) => Some((value.clone(), *source)),
+            _ => None,
+        }
     }
     fn host_set(&mut self, value: &T, cx: &mut Context<Self>) {
         self.set_selected_value(value, cx);

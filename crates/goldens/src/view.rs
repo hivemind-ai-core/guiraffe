@@ -19,9 +19,10 @@ use guiraffe_commands::{
     },
 };
 use guiraffe_components::button::Button;
-use guiraffe_components::controls::{SelectControl, TextInputControl, ValueControl, ValueStyle};
+use guiraffe_components::controls::{TextInputControl, ValueControl, ValueStyle};
 use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::mapping::{Unit, ValueMap};
+use guiraffe_components::select::SelectState;
 use guiraffe_core::{
     GuiraffeTheme,
     protocol::{Action, names},
@@ -490,11 +491,11 @@ impl Render for ComparePanel {
                 store(store) {
                     div {
                         flex items_center  gap: px(8.)
-                        SelectControl {
+                        SelectState {
                             value <=> mode
                             .path(paths::MODE)
                             .label("View")
-                            .values(modes)
+                            .options(modes)
                         }
                         div {
                             w: px(160.)

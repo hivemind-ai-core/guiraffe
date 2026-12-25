@@ -48,8 +48,6 @@ pub mod popover;
 pub mod progress;
 pub mod resizable;
 pub mod scroll;
-pub mod searchable_list;
-pub mod select;
 // Private: the loading row of `list`.
 #[allow(dead_code)]
 mod skeleton;
@@ -125,6 +123,7 @@ pub fn init(cx: &mut App) {
     crate::kit::base::init(cx);
     input::init(cx);
     list::init(cx);
+    crate::select::init(cx);
     popover::init(cx);
     menu::init(cx);
     tooltip::init(cx);

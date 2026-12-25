@@ -9,9 +9,9 @@ use guiraffe_components::kit::{
     Disableable, FocusableExt, Sizable,
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
-    select::{Select, SelectEvent, SelectState},
     switch::Switch,
 };
+use guiraffe_components::select::{Select, SelectEvent, SelectState};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Role,
@@ -198,7 +198,7 @@ struct State {
     id: guiraffe_gpui::ElementId,
     selector: Option<SharedString>,
     input: Option<Entity<InputState>>,
-    select: Option<Entity<SelectState<Vec<SharedString>>>>,
+    select: Option<Entity<SelectState>>,
     _subscriptions: Vec<Subscription>,
 }
 fn options(value: &Value) -> Vec<SharedString> {
@@ -247,14 +247,15 @@ impl State {
                 None
             };
             let select = if matches!(kind, Kind::Select) {
-                let select =
-                    cx.new(|cx| SelectState::new(options(&props.options), None, window, cx));
-                select.update(cx, |state, cx| {
-                    state.set_selected_value(&props.value.display(), window, cx)
-                });
+                let select = SelectState::builder()
+                    .options(options(&props.options))
+                    .selected_value(props.value.display())
+                    .build(window, cx);
                 let target = weak.clone();
                 subscriptions.push(App::subscribe(cx, &select, move |_, event, cx| {
-                    let SelectEvent::Confirm(value) = event;
+                    let SelectEvent::Changed(value, _) = event else {
+                        return;
+                    };
                     let Some(state) = target
                         .upgrade()
                         .filter(|state| !state.props.borrow().disabled)
@@ -302,13 +303,13 @@ impl State {
         if let Some(select) = &self.select {
             if previous.options != props.options {
                 select.update(cx, |state, cx| {
-                    state.set_items(options(&props.options), window, cx)
+                    state.set_options(options(&props.options), cx)
                 });
             }
             if select.read(cx).selected_value().map(|value| value.as_ref()) != props.value.as_str()
             {
                 select.update(cx, |state, cx| {
-                    state.set_selected_value(&props.value.display(), window, cx)
+                    state.set_selected_value(&props.value.display(), cx)
                 });
                 changed = true;
             }

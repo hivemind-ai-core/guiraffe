@@ -1,4 +1,4 @@
-use gpui::{
+use guiraffe_gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement, RenderOnce,
     StyleRefinement, Styled, Window, prelude::FluentBuilder,
 };
@@ -8,14 +8,14 @@ use crate::kit::{
     h_flex,
 };
 
-/// A single row element used inside searchable-list dropdowns (Select, ComboBox, MultiComboBox).
+/// One row of a select menu.
 ///
 /// - `selected` — controls the cursor-highlight background (the `List` overwrites this field via
 ///   `Selectable::selected` to match the keyboard cursor position).
-/// - `checked` — controls the visibility of the trailing check icon; set by the adapter based on
-///   the current selection state and NOT overwritten by the `List`.
+/// - `checked` — controls the visibility of the trailing check icon; follows
+///   the selection and is NOT overwritten by the `List`.
 #[derive(IntoElement)]
-pub struct SearchableListItemElement {
+pub struct SelectRow {
     id: ElementId,
     size: Size,
     style: StyleRefinement,
@@ -29,10 +29,10 @@ pub struct SearchableListItemElement {
     check_icon: Option<Icon>,
 }
 
-impl SearchableListItemElement {
+impl SelectRow {
     pub fn new(ix: usize) -> Self {
         Self {
-            id: ("searchable-list-item", ix).into(),
+            id: ("select-row", ix).into(),
             size: Size::default(),
             style: StyleRefinement::default(),
             selected: false,
@@ -56,20 +56,20 @@ impl SearchableListItemElement {
     }
 }
 
-impl ParentElement for SearchableListItemElement {
+impl ParentElement for SelectRow {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         self.children.extend(elements);
     }
 }
 
-impl Disableable for SearchableListItemElement {
+impl Disableable for SelectRow {
     fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 }
 
-impl Selectable for SearchableListItemElement {
+impl Selectable for SelectRow {
     fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
         self
@@ -80,20 +80,20 @@ impl Selectable for SearchableListItemElement {
     }
 }
 
-impl Sizable for SearchableListItemElement {
+impl Sizable for SelectRow {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
         self.size = size.into();
         self
     }
 }
 
-impl Styled for SearchableListItemElement {
+impl Styled for SelectRow {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
-impl RenderOnce for SearchableListItemElement {
+impl RenderOnce for SelectRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         h_flex()
             .id(self.id)

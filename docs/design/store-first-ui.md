@@ -449,7 +449,7 @@ binding. Each fix moved that part back into `ui!`:
   so rows read the theme live and read the selection through a derived binding. A selection
   move renders two rows, and the row data no longer carries a `selected` copy;
 - `store!` setters moved under `Store::set().field(v)`;
-- `SelectControl` infers its value type, a call that starts a new line after a prop is its
+- `SelectState` infers its value type, a call that starts a new line after a prop is its
   own builder call, and `by_key`/`then` need no imports;
 - plain elements still need `.test_support()` to be found by tests. The guide says why.
 

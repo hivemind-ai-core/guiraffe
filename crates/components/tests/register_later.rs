@@ -236,7 +236,7 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
             ),
             (
                 "c/select",
-                SelectControl::new()
+                guiraffe_components::SelectState::builder()
                     .options(["One", "Two"])
                     .path("c/select")
                     .build_later(cx)

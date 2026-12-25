@@ -10,12 +10,12 @@ use guiraffe_charts::{
 use guiraffe_chat::{
     Chat, ChatEvent, ChatProps, ChatState, Message, MessageId, Role, stream::PushError,
 };
+use guiraffe_components::select::{Select, SelectEvent, SelectState};
 use guiraffe_components::button::{Button, Variant};
 use guiraffe_components::kit::{
     ActiveTheme, Sizable,
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState, Textarea, TextareaState},
-    select::{Select, SelectEvent, SelectState},
 };
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_core::{ColorName, Size};
@@ -476,7 +476,7 @@ impl Render for ChatPage {
 enum Field {
     Text(Entity<InputState>),
     Area(Entity<TextareaState>),
-    Country(Entity<SelectState<Vec<&'static str>>>),
+    Country(Entity<SelectState>),
     Terms,
 }
 
@@ -494,13 +494,15 @@ impl FormPage {
         let fields = (0..FIELDS)
             .map(|i| match i {
                 f::COUNTRY => {
-                    let s = cx.new(|cx| {
-                        SelectState::new(data::COUNTRIES.to_vec(), None, window, cx)
-                            .searchable(true)
-                    });
+                    let s = SelectState::builder()
+                        .options(data::COUNTRIES)
+                        .searchable(true)
+                        .build(window, cx);
                     subs.push(
-                        cx.subscribe(&s, |this: &mut Self, _, _: &SelectEvent<_>, cx| {
-                            this.changed(cx)
+                        cx.subscribe(&s, |this: &mut Self, _, e: &SelectEvent, cx| {
+                            if let SelectEvent::Changed(..) = e {
+                                this.changed(cx)
+                            }
                         }),
                     );
                     Field::Country(s)

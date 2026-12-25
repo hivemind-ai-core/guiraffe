@@ -2,24 +2,23 @@
 //! its submenu, a Select list, a nested popover) as inside. A press outside the whole stack
 //! closes it all; Escape closes one level at a time, and focus returns per issue 276.
 use guiraffe_components::kit::Sizable as _;
+use guiraffe_components::select::{Select, SelectState};
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::{
     menu::{DropdownMenu, PopupMenuItem},
     popover::Popover,
-    select::{Select, SelectState},
 };
 use guiraffe_gpui::{
-    AppContext as _, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window, div, point, px,
-    test::TestWindowExt,
+    Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render, Styled,
+    TestAppContext, TestSupportExt, VisualTestContext, Window, div, point, px, test::TestWindowExt,
 };
 
 type Log = Rc<RefCell<Vec<&'static str>>>;
 
 struct LinkEditor {
-    select: Entity<SelectState<Vec<&'static str>>>,
+    select: Entity<SelectState>,
     trigger: FocusHandle,
     log: Log,
 }
@@ -122,16 +121,11 @@ fn mount(cx: &mut TestAppContext) -> (&mut VisualTestContext, Log, FocusHandle) 
     let log = Log::default();
     let mut trigger = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
-        let select = cx.new(|cx| {
-            SelectState::new(
-                vec![
-                    "Linear", "Exp", "Log", "Sine", "Square", "Ramp", "Step", "Random",
-                ],
-                None,
-                window,
-                cx,
-            )
-        });
+        let select = SelectState::builder()
+            .options([
+                "Linear", "Exp", "Log", "Sine", "Square", "Ramp", "Step", "Random",
+            ])
+            .build(window, cx);
         let handle = cx.focus_handle();
         trigger = Some(handle.clone());
         LinkEditor {

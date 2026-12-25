@@ -14,7 +14,7 @@
 //! - `build(window, cx) -> Entity<XControl>`, or `build_later(cx)` where no window is at
 //!   hand: the path is reserved at once and registers in the window the control first
 //!   renders in, following it if it renders in another. Until then the bus answers
-//!   queries and actions for the path with `ActionError::NotMounted`. Text inputs, selects
+//!   queries and actions for the path with `ActionError::NotMounted`. Text inputs
 //!   and number fields make their kit state at that first render.
 //! - A typed event (`XEvent`) per user-visible change. Bindings subscribe to it for
 //!   `control → store`.
@@ -33,10 +33,9 @@ use crate::button::Button;
 pub use crate::button::Variant;
 use crate::kit::IconName;
 use crate::kit::{
-    Disableable, IndexPath, Selectable, Sizable, Size as KitSize,
+    Disableable, Selectable, Sizable, Size as KitSize,
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
-    select::{Select, SelectEvent, SelectState},
     switch::Switch,
 };
 use guiraffe_core::protocol::{
@@ -53,8 +52,8 @@ use std::rc::Rc;
 
 /// Identity shared by every control: its bus handle and element id base.
 #[derive(Clone, Debug)]
-struct Identity {
-    id: Option<ControlId>,
+pub(crate) struct Identity {
+    pub(crate) id: Option<ControlId>,
     base: SharedString,
     /// Source of a direct (unregistered) input while its `apply` runs.
     direct: Option<Source>,
@@ -69,10 +68,10 @@ struct Identity {
 }
 
 /// The window a control lives in, shared with its kit state subscriptions.
-type WindowCell = Rc<std::cell::Cell<Option<AnyWindowHandle>>>;
+pub(crate) type WindowCell = Rc<std::cell::Cell<Option<AnyWindowHandle>>>;
 
 impl Identity {
-    fn element(&self) -> ElementId {
+    pub(crate) fn element(&self) -> ElementId {
         ElementId::Name(self.base.clone())
     }
     fn child(&self, ix: usize) -> ElementId {
@@ -80,7 +79,7 @@ impl Identity {
     }
     /// The source of the edit being applied: the bus dispatch's, else the direct
     /// input's. A host calling `apply` itself is tagged `Host`.
-    fn source(&self, cx: &App) -> Source {
+    pub(crate) fn source(&self, cx: &App) -> Source {
         ActionBus::current_source(cx)
             .or(self.direct)
             .unwrap_or(Source::Host)
@@ -89,7 +88,7 @@ impl Identity {
 
 /// Build a control, registering its path in `window`; or, without a window, reserving the
 /// path for the window it first renders in ([`mount`]).
-fn build<T: Observe + Drive + Render + Identified>(
+pub(crate) fn build<T: Observe + Drive + Render + Identified>(
     kind: &'static str,
     capabilities: Capabilities,
     path: Option<SharedString>,
@@ -140,7 +139,11 @@ fn build<T: Observe + Drive + Render + Identified>(
 
 /// Register a control built without a window in the window it renders in, at its first
 /// render there. Once registered, a frame in the same window is one comparison.
-fn mount<T: Observe + Drive + Identified>(control: &mut T, window: &Window, cx: &mut Context<T>) {
+pub(crate) fn mount<T: Observe + Drive + Identified>(
+    control: &mut T,
+    window: &Window,
+    cx: &mut Context<T>,
+) {
     let identity = control.identity_mut();
     let handle = window.window_handle();
     if identity.window.get() != Some(handle) {
@@ -160,13 +163,13 @@ fn mount<T: Observe + Drive + Identified>(control: &mut T, window: &Window, cx: 
 }
 
 /// Access to the shared identity, for the routing helpers.
-trait Identified {
+pub(crate) trait Identified {
     fn identity_mut(&mut self) -> &mut Identity;
     fn identity(&self) -> &Identity;
 }
 
 /// Route a physical input exactly as a bus client would send it.
-fn route<T: Observe + Drive + Identified>(
+pub(crate) fn route<T: Observe + Drive + Identified>(
     this: &WeakEntity<T>,
     action: Action,
     source: Source,
@@ -210,7 +213,7 @@ fn in_window(window: &WindowCell, cx: &mut App, f: impl FnOnce(&mut Window, &mut
     }
 }
 
-fn action(name: &'static str, payload: Value) -> Action {
+pub(crate) fn action(name: &'static str, payload: Value) -> Action {
     Action {
         name: name.into(),
         payload,
@@ -231,7 +234,7 @@ fn num_payload(action: &Action) -> Result<f64, ActionError> {
     }
 }
 
-fn index_payload(action: &Action, len: usize) -> Result<usize, ActionError> {
+pub(crate) fn index_payload(action: &Action, len: usize) -> Result<usize, ActionError> {
     let value = num_payload(action)?;
     if value < 0.0 || value.fract() != 0.0 || value >= len as f64 {
         return Err(ActionError::Invalid("index out of range"));
@@ -239,7 +242,7 @@ fn index_payload(action: &Action, len: usize) -> Result<usize, ActionError> {
     Ok(value as usize)
 }
 
-fn enabled(disabled: bool) -> Result<(), ActionError> {
+pub(crate) fn enabled(disabled: bool) -> Result<(), ActionError> {
     if disabled {
         Err(ActionError::Disabled)
     } else {
@@ -291,9 +294,6 @@ impl ControlSize {
 
 mod text_input;
 pub use text_input::*;
-
-mod select;
-pub use select::*;
 
 mod menu;
 pub use menu::*;

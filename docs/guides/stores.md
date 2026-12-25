@@ -166,8 +166,8 @@ builder calls and costs the same (gated in `guiraffe-bench`).
 ### Protocol control entities
 
 The controls in `guiraffe_components::controls` (`ToggleControl`,
-`TextInputControl`, `SelectControl`, and `ValueControl`, the knob, slider, fader and number
-field from [Parameters](parameters.md)) own their state and register on the bus.
+`TextInputControl`, and `ValueControl`, the knob, slider, fader and number
+field from [Parameters](parameters.md)) and `guiraffe_components::SelectState` own their state and register on the bus.
 Bind one with a single binding. The rest of its body configures its builder:
 
 ```rust
@@ -175,7 +175,7 @@ ui! {
     store(prefs) {
         ToggleControl { checked <=> dark  .style(ToggleStyle::SWITCH)  .path("prefs/dark")  .label("Dark") }
         ValueControl { value <=> volume  .style(ValueStyle::SLIDER)  .path("prefs/volume")  .range(0., 1.) }
-        SelectControl { value <=> theme  .values([(Theme::Light, "Light"), (Theme::Dark, "Dark")]) }
+        SelectState { value <=> theme  .options([(Theme::Light, "Light"), (Theme::Dark, "Dark")]) }
         TextInputControl { value <=> reason  .path("review/reason")  handle: reason }
         Button("accept") { .label("Accept")  .path("review/accept")  on_click => Decide(Accept) }
     }
@@ -185,17 +185,17 @@ ui! {
 - `handle: h` fills a `guiraffe_ui::ControlHandle<C>` (create it once, in the view's
   constructor) with the control when it mounts. `h.entity()` is the control entity, and
   `h.focus_handle(cx)` is the handle that takes keyboard focus, for controls that take it
-  (text inputs).
+  (text inputs, selects).
 - `on_click => Event` on a `Button` dispatches the event with the activation's source
   (pointer, keyboard, shortcut, bus).
 - `.path(p)` registers the control on the bus. `.element_id(name)` names the element, and
   with both, the element id wins, so a test can find it by either.
-- `SelectControl` infers its value type from the binding; no turbofish.
+- `SelectState` infers its value type from the binding; no turbofish.
 
 The entity is built once with the lens's value. Edits arrive through its typed event and are
 written with `Set`, tagged with the source the event carries. Host writes reach it through its
-non-emitting setter, synchronously, so they never echo. `SelectControl<T>` binds the option's
-value (`.values([(Theme::Dark, "Dark"), …])`), not its index.
+non-emitting setter, synchronously, so they never echo. `SelectState<T>` binds the option's
+value (`.options([(Theme::Dark, "Dark"), …])`), not its index.
 
 ## Store-bound lists
 

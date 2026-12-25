@@ -47,6 +47,7 @@ pub mod progress_rail;
 pub mod retained_quads;
 pub mod ring;
 pub mod segmented;
+pub mod select;
 pub mod speed_dial;
 pub mod spoiler;
 pub mod strip;
@@ -102,6 +103,9 @@ pub use segmented::{
     SegmentId, SegmentTarget, SegmentedAction, SegmentedActivation, SegmentedChange,
     SegmentedControl, SegmentedDoc, SegmentedEvent, SegmentedIndicator, SegmentedItem,
     SegmentedLook, SegmentedOverflow, SegmentedRole, SegmentedStyle, segmented_store,
+};
+pub use select::{
+    Select, SelectEvent, SelectGroup, SelectOption, SelectProps, SelectState, SelectValue,
 };
 pub use speed_dial::{DialAction, DialArc, DialLayout, SpeedDial, SpeedDialEvent};
 pub use spoiler::Spoiler;

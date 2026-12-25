@@ -5,9 +5,7 @@
 //! `GUIRAFFE_UPDATE_SNAPSHOTS=1 cargo test -p guiraffe-components --test theme_scope_visual`.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use guiraffe_components::controls::{
-    SelectControl, ToggleControl, ToggleStyle, ValueControl, ValueStyle,
-};
+use guiraffe_components::controls::{ToggleControl, ToggleStyle, ValueControl, ValueStyle};
 use guiraffe_components::mapping::ValueMap;
 use guiraffe_components::{SegmentedControl, Text};
 use guiraffe_core::{ColorName, GuiraffeTheme, Rgb, Scheme, ThemePatch, ThemeScopeExt, apply};
@@ -109,7 +107,7 @@ fn controls(window: &mut Window, cx: &mut guiraffe_gpui::App) -> Vec<AnyView> {
             .checked(true)
             .build(window, cx)
             .into(),
-        SelectControl::new()
+        guiraffe_components::SelectState::builder()
             .options(["Sine", "Saw"])
             .build(window, cx)
             .into(),

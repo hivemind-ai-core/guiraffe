@@ -4,8 +4,8 @@ use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
 use guiraffe_components::controls::*;
-use guiraffe_components::kit::select::SelectEvent;
 use guiraffe_components::kit::{Disableable, IconName};
+use guiraffe_components::select::{SelectEvent, SelectState, SelectValue};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, ControlId, ControlSnapshot, Interceptor, Outcome, Source, names,
 };
@@ -126,6 +126,36 @@ fn click<T: 'static>(
     let id = vcx.update(|_, cx| id(entity.read(cx)));
     vcx.update(|window, cx| window.click(id, cx));
     vcx.run_until_parked();
+}
+
+/// Open the select's menu and click a row of it.
+fn pick_row<T: SelectValue>(
+    vcx: &mut VisualTestContext,
+    entity: &Entity<SelectState<T>>,
+    row: usize,
+) {
+    vcx.update(|window, cx| {
+        entity.update(cx, |select, cx| select.set_open(true, window, cx));
+        window.render_frame(cx);
+        window.click(
+            guiraffe_gpui::SharedString::from(format!("list-item-0,{row}")),
+            cx,
+        );
+    });
+    vcx.run_until_parked();
+}
+
+/// The events of a pick: a pointer's opens and closes the menu around it, a bus client's
+/// does not.
+fn picked<T: Clone>(change: SelectEvent<T>) -> Vec<SelectEvent<T>> {
+    match change {
+        SelectEvent::Changed(_, Source::Pointer) => vec![
+            SelectEvent::OpenChanged(true),
+            change,
+            SelectEvent::OpenChanged(false),
+        ],
+        _ => vec![change],
+    }
 }
 
 struct ButtonHost {
@@ -421,7 +451,7 @@ fn text_input_typing_and_bus_set_value_identically(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn select_confirm_and_bus_select_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = SelectControl::new()
+        let b = SelectState::builder()
             .options(["Red", "Green", "Blue"])
             .selected(0);
         match path {
@@ -432,19 +462,12 @@ fn select_confirm_and_bus_select_identically(cx: &mut TestAppContext) {
     });
     let hook = sources(vcx, None);
     let logs = [
-        record::<_, SelectionEvent>(vcx, &plain),
-        record::<_, SelectionEvent>(vcx, &physical),
-        record::<_, SelectionEvent>(vcx, &bus_side),
+        record::<_, SelectEvent>(vcx, &plain),
+        record::<_, SelectEvent>(vcx, &physical),
+        record::<_, SelectEvent>(vcx, &bus_side),
     ];
-    // The kit list's confirm, as a pointer click on an open dropdown emits it.
     for entity in [&plain, &physical] {
-        let state = vcx.update(|_, cx| entity.read(cx).state().expect("kit state").clone());
-        vcx.update(|_, cx| {
-            state.update(cx, |_, cx| {
-                cx.emit(SelectEvent::Confirm(Some("Blue".into())))
-            })
-        });
-        vcx.run_until_parked();
+        pick_row(vcx, entity, 2);
     }
     assert_eq!(
         bus(vcx, "test/bus", names::SELECT, Value::Num(2.0)),
@@ -455,7 +478,10 @@ fn select_confirm_and_bus_select_identically(cx: &mut TestAppContext) {
         Source::Pointer,
         Source::Mcp,
     ]) {
-        assert_eq!(*log.borrow(), [SelectionEvent::Selected(2, source)]);
+        assert_eq!(
+            *log.borrow(),
+            picked(SelectEvent::Changed(Some("Blue".into()), source))
+        );
         assert_eq!(vcx.update(|_, cx| entity.read(cx).selected()), Some(2));
     }
     assert_eq!(*hook.0.borrow(), [Source::Pointer, Source::Mcp]);
@@ -575,7 +601,10 @@ fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
                 .build(window, cx)
                 .into(),
             TextInputControl::new().build(window, cx).into(),
-            SelectControl::new().options(["a"]).build(window, cx).into(),
+            SelectState::builder()
+                .options(["a"])
+                .build(window, cx)
+                .into(),
             guiraffe_components::SegmentedControl::new(["a"], cx).into(),
             MenuControl::new().item("a").build(window, cx).into(),
         ];
@@ -599,7 +628,7 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
             .path("host/slider")
             .build(window, cx);
         let input = TextInputControl::new().path("host/input").build(window, cx);
-        let select = SelectControl::new()
+        let select = SelectState::builder()
             .options(["a", "b"])
             .path("host/select")
             .build(window, cx);
@@ -615,7 +644,7 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     let slider_log = record(vcx, &slider);
     let input_log = record::<_, TextInputEvent>(vcx, &input);
-    let select_log = record::<_, SelectionEvent>(vcx, &select);
+    let select_log = record::<_, SelectEvent>(vcx, &select);
     // App-only context, as inside a Store watch: no window in reach.
     vcx.update(|_, cx| {
         let app: &mut App = cx;
@@ -633,24 +662,16 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
-    let (slider_value, kit_input, kit_select) = vcx.update(|_, cx| {
+    let (slider_value, kit_input, selected) = vcx.update(|_, cx| {
         (
             slider.read(cx).value(),
             input.read(cx).input().expect("kit input").read(cx).value(),
-            select
-                .read(cx)
-                .state()
-                .expect("kit state")
-                .read(cx)
-                .selected_index(cx),
+            select.read(cx).selected(),
         )
     });
     assert_eq!(slider_value, 7.0);
     assert_eq!(kit_input.as_ref(), "typed by host");
-    assert_eq!(
-        kit_select,
-        Some(guiraffe_components::kit::IndexPath::new(1))
-    );
+    assert_eq!(selected, Some(1));
     assert!(slider_log.borrow().is_empty());
     assert!(input_log.borrow().is_empty());
     assert!(select_log.borrow().is_empty());
@@ -681,12 +702,13 @@ enum Theme {
 #[guiraffe_gpui::test]
 fn typed_select_binds_values_by_pointer_and_bus(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = SelectControl::typed([
-            (Theme::Light, "Light"),
-            (Theme::Dark, "Dark"),
-            (Theme::System, "System"),
-        ])
-        .selected_value(&Theme::Light);
+        let b = SelectState::builder()
+            .options([
+                (Theme::Light, "Light"),
+                (Theme::Dark, "Dark"),
+                (Theme::System, "System"),
+            ])
+            .selected_value(Theme::Light);
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -695,18 +717,12 @@ fn typed_select_binds_values_by_pointer_and_bus(cx: &mut TestAppContext) {
     });
     let hook = sources(vcx, None);
     let logs = [
-        record::<_, SelectedValue<Theme>>(vcx, &plain),
-        record::<_, SelectedValue<Theme>>(vcx, &physical),
-        record::<_, SelectedValue<Theme>>(vcx, &bus_side),
+        record::<_, SelectEvent<Theme>>(vcx, &plain),
+        record::<_, SelectEvent<Theme>>(vcx, &physical),
+        record::<_, SelectEvent<Theme>>(vcx, &bus_side),
     ];
     for entity in [&plain, &physical] {
-        let state = vcx.update(|_, cx| entity.read(cx).state().expect("kit state").clone());
-        vcx.update(|_, cx| {
-            state.update(cx, |_, cx| {
-                cx.emit(SelectEvent::Confirm(Some("Dark".into())))
-            })
-        });
-        vcx.run_until_parked();
+        pick_row(vcx, entity, 1);
     }
     assert_eq!(
         bus(vcx, "test/bus", names::SELECT, Value::Num(1.0)),
@@ -717,7 +733,10 @@ fn typed_select_binds_values_by_pointer_and_bus(cx: &mut TestAppContext) {
         Source::Pointer,
         Source::Mcp,
     ]) {
-        assert_eq!(*log.borrow(), [SelectedValue(Theme::Dark, source)]);
+        assert_eq!(
+            *log.borrow(),
+            picked(SelectEvent::Changed(Some(Theme::Dark), source))
+        );
         assert_eq!(
             vcx.update(|_, cx| entity.read(cx).selected_value().copied()),
             Some(Theme::Dark)

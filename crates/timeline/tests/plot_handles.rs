@@ -3,10 +3,8 @@
 //! handle (Popover::anchor_point) that keeps its Select open and returns focus to the handle.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_components::kit::{
-    popover::Popover,
-    select::{Select, SelectState},
-};
+use guiraffe_components::kit::popover::Popover;
+use guiraffe_components::select::{Select, SelectState};
 use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
@@ -43,7 +41,7 @@ struct Host {
     handles: Entity<PlotHandlesState>,
     positions: Vec<(u64, (f64, f64))>,
     editing: Option<u64>,
-    select: Entity<SelectState<Vec<&'static str>>>,
+    select: Entity<SelectState>,
     before: FocusHandle,
     renders: guiraffe_test::render::RenderCounter,
     keys: Rc<RefCell<Vec<String>>>,
@@ -174,8 +172,9 @@ fn mount_with(
             }
         })
         .detach();
-        let select =
-            cx.new(|cx| SelectState::new(vec!["Bell", "Shelf", "Cut", "Notch"], None, window, cx));
+        let select = SelectState::builder()
+            .options(["Bell", "Shelf", "Cut", "Notch"])
+            .build(window, cx);
         parts = Some(handles.clone());
         Host {
             handles,

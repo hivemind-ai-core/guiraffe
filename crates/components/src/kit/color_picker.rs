@@ -7,13 +7,13 @@ use gpui::{
 
 use crate::kit::base::{ColorPicker as BaseColorPicker, ColorSwatch};
 pub use crate::kit::base::{ColorPickerEvent, ColorPickerState};
+use crate::select::Caret;
 
 use crate::kit::{
     ActiveTheme as _, Colorize as _, Icon, Selectable, Sizable, Size, StyleSized, StyledExt as _,
     ThemeStyled as _, h_flex,
     input::{Input, input_style},
     popover::Popover,
-    select::Caret,
     separator::Separator,
     slider::Slider,
     tab::{Tab, TabBar},
@@ -567,7 +567,7 @@ impl RenderOnce for ColorPicker {
     }
 }
 
-/// A color picker drawn as a framed field, like a [`Select`](crate::kit::select::Select).
+/// A color picker drawn as a framed field, like a [`Select`](crate::select::Select).
 ///
 /// The field shows a swatch of the current color and its hex value; clicking
 /// anywhere on it opens the same popover as [`ColorPicker`]. Use it in forms,
@@ -601,7 +601,7 @@ impl ColorSelect {
 
     /// Set the text shown while no color is selected.
     ///
-    /// Default is the same placeholder as [`Select`](crate::kit::select::Select).
+    /// Default is the same placeholder as [`Select`](crate::select::Select).
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.picker.placeholder = Some(placeholder.into());
         self
@@ -801,7 +801,7 @@ impl Sizable for ColorPickerButton {
 
 impl ColorPickerButton {
     /// The framed trigger of a [`ColorSelect`]: the swatch, the hex value and
-    /// a caret, laid out like a [`Select`](crate::kit::select::Select) trigger.
+    /// a caret, laid out like a [`Select`](crate::select::Select) trigger.
     fn render_field(self, window: &mut Window, cx: &mut App) -> AnyElement {
         let (bg, fg) = input_style(false, cx);
         let outline_visible = self.selected || self.focused;

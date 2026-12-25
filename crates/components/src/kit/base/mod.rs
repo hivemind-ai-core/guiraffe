@@ -25,7 +25,6 @@ pub use guiraffe_motion::kit::motion;
 mod popover;
 mod progress;
 use guiraffe_motion::kit::reduce_motion;
-mod select;
 mod switch;
 pub use guiraffe_text::text;
 // Hidden: Kit's dock tab bar draws with it (the public Tabs are deleted, #299 D4).
@@ -116,7 +115,6 @@ pub use motion::{
 pub use popover::{Popover, PopoverState};
 pub use progress::{Progress, ProgressIndicator, ProgressTrack};
 pub use reduce_motion::apply_system_reduce_motion;
-pub use select::Select;
 #[doc(hidden)]
 pub use slider::{Slider, SliderIndicator, SliderThumb, SliderTrack};
 pub use switch::{
@@ -142,7 +140,6 @@ pub fn init(cx: &mut App) {
     reduce_motion::init(cx);
     popover::init(cx);
     color_picker::init(cx);
-    select::init(cx);
     guiraffe_core::root::init(cx);
 }
 

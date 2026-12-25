@@ -15,7 +15,7 @@ dependency graph for a second GPUI before mixing entities, windows or actions ac
 
 The facade exposes GPUI, extensions and test helpers. Split out imports that used to come
 through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone. Input,
-Select, PopupMenu, Tooltip, ColorPicker and the other remaining styled controls are in
+PopupMenu, Tooltip, ColorPicker and the other remaining styled controls are in
 `guiraffe_components::kit`, and their headless halves in `guiraffe_components::kit::base`.
 Those paths are transitional: Phase 2 replaces each control in place.
 
@@ -193,6 +193,50 @@ clicks, keyboard activation and the bus action `activate`. Use `on_activate` to 
 `Button("remove") { .path("edit/remove") on_click => Remove }`. Disabled and loading
 buttons reject activation.
 
+## WP8 Select
+
+There is one select: `guiraffe_components::{Select, SelectState, SelectEvent, SelectOption,
+SelectGroup, SelectProps}`. `SelectState<T>` is the control entity and `Select` draws it.
+Kit's `SelectState<D>`, its list delegates (`SelectItem`, `SelectDelegate`, `SearchableVec`
+and the rest of `kit::searchable_list`), the headless `kit::base::Select` and
+`controls::SelectControl` are gone.
+
+```rust
+use guiraffe_components::{Select, SelectEvent, SelectState};
+
+let mode = SelectState::builder()
+    .options([(Mode::Read, "Read"), (Mode::Write, "Write")])
+    .selected_value(Mode::Read)
+    .path("track/mode")
+    .build(window, cx);
+cx.subscribe(&mode, |this, _, event, cx| {
+    if let SelectEvent::Changed(Some(mode), source) = event {
+        this.set_mode(*mode, *source, cx);
+    }
+})
+.detach();
+// In render:
+Select::new(&mode).placeholder("Mode").w(px(160.))
+```
+
+| Before | Now |
+|---|---|
+| `SelectState::new(items, Some(IndexPath::new(1)), window, cx)` inside `cx.new` | `SelectState::builder().options(items).selected(1).build(window, cx)` |
+| `SelectControl::new()`, `SelectControl::typed(pairs)`, `.values(pairs)` | `SelectState::builder().options(labels or pairs)` |
+| `ui!`: `SelectControl { value <=> x .values(pairs) }` | `SelectState { value <=> x .options(pairs) }` |
+| `SelectItem` with `disabled`, `render`, `display_title` | `SelectOption::new(value, label)` with `.disabled(true)`, `.row(..)`, `.title(..)` |
+| `SearchableVec<SelectGroup<_>>` | `.groups([SelectGroup::new(title, options)])` |
+| `IndexPath` positions | `usize`, counted through every group |
+| `set_selected_index`, `set_selected_value`, `set_items` with a window | `set_selected`, `set_selected_value`, `set_options` or `set_groups`, without one |
+| `SelectEvent::Confirm(value)`, `SelectionEvent`, `SelectedValue` | `SelectEvent::Changed(Option<T>, Source)` |
+| `DismissEvent` | `SelectEvent::OpenChanged(false)` |
+| Key context `Select` | `GrSelect` |
+
+`Changed` reports a change only: picking the selected option again closes the menu and
+reports nothing, where `Confirm` fired again. Options are held by the state, so a select that
+fetches its choices calls `set_options` when they arrive; the per-item `matches` and async
+`perform_search` hooks have no replacement, and search matches labels.
+
 ## Planned per-control API changes (WP7–WP11)
 
 These packages are pending. Keep the current imports and event handling until the
@@ -202,7 +246,6 @@ preserves the existing public paths.
 | Package | Passage work to revisit |
 |---|---|
 | WP7 Input | Change events, programmatic writes and typed entry |
-| WP8 Select | Typed selection and protocol bindings |
 | WP9 Menus | Popup menus, context menus, key context and focus return |
 | WP10 Floating | Tooltip, popover and hover-card open state |
 | WP11 Display | Icon element, switches, checkboxes, progress, badges and color picker |

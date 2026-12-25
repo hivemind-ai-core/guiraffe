@@ -9,7 +9,6 @@ use gpui::{
 };
 use guiraffe_components::kit::{
     ActiveTheme as _, Selectable as _, Theme, ThemeConfig, list::ListItem,
-    searchable_list::SearchableListItemElement,
 };
 
 /// Records the text color its parent hands down to its content.
@@ -85,14 +84,14 @@ fn content_color(
 }
 
 #[gpui::test]
-fn searchable_list_cursor_and_hover_rows_use_accent_foreground(cx: &mut TestAppContext) {
+fn select_cursor_and_hover_rows_use_accent_foreground(cx: &mut TestAppContext) {
     init_blue_accent_theme(cx);
     let (foreground, accent_foreground) =
         cx.update(|cx| (cx.theme().foreground, cx.theme().accent_foreground));
 
     let row = |selected| {
         move |content: TextColor| {
-            SearchableListItemElement::new(0)
+            guiraffe_components::select::SelectRow::new(0)
                 .selected(selected)
                 .child(content)
                 .into_any_element()

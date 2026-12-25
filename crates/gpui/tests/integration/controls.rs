@@ -1,12 +1,12 @@
 use crate::common;
 use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::{
-    Disableable, IndexPath,
+    Disableable,
     checkbox::Checkbox,
-    select::{SearchableVec, Select, SelectEvent, SelectState},
     switch::Switch,
     tab::{Tab, TabBar},
 };
+use guiraffe_components::select::{Select, SelectEvent, SelectState};
 use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};
 use guiraffe_gpui::{
     AnyWindowHandle, AppContext, Context, Entity, TestAppContext, Window, div, prelude::*, px, size,
@@ -17,7 +17,7 @@ struct Form {
     agreed: bool,
     notifications: bool,
     tab: usize,
-    language: Entity<SelectState<SearchableVec<&'static str>>>,
+    language: Entity<SelectState>,
 }
 impl Render for Form {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -75,14 +75,10 @@ fn checkbox_switch_and_tabs_report_controlled_state(cx: &mut TestAppContext) {
             agreed: false,
             notifications: false,
             tab: 0,
-            language: cx.new(|cx| {
-                SelectState::new(
-                    SearchableVec::new(vec!["Rust", "Go"]),
-                    Some(IndexPath::new(0)),
-                    window,
-                    cx,
-                )
-            }),
+            language: SelectState::builder()
+                .options(["Rust", "Go"])
+                .selected(0)
+                .build(window, cx),
         })
     });
     cx.update_window(handle.into(), |_, window, cx| {
@@ -128,14 +124,10 @@ async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
             agreed: false,
             notifications: false,
             tab: 0,
-            language: cx.new(|cx| {
-                SelectState::new(
-                    SearchableVec::new(vec!["Rust", "Go"]),
-                    Some(IndexPath::new(0)),
-                    window,
-                    cx,
-                )
-            }),
+            language: SelectState::builder()
+                .options(["Rust", "Go"])
+                .selected(0)
+                .build(window, cx),
         })
     });
     cx.update_window(handle.into(), |_, window, cx| {
@@ -160,7 +152,7 @@ async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
 }
 
 #[guiraffe_gpui::test]
-fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut TestAppContext) {
+fn select_reports_each_open_and_close_once(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::kit::init);
     for searchable in [false, true] {
         let (handle, handle_content) =
@@ -169,15 +161,11 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
                     agreed: false,
                     notifications: false,
                     tab: 0,
-                    language: cx.new(|cx| {
-                        SelectState::new(
-                            SearchableVec::new(vec!["Rust", "Go"]),
-                            Some(IndexPath::new(0)),
-                            window,
-                            cx,
-                        )
+                    language: SelectState::builder()
+                        .options(["Rust", "Go"])
+                        .selected(0)
                         .searchable(searchable)
-                    }),
+                        .build(window, cx),
                 })
             });
         let language = common::update_content(handle, &handle_content, cx, |form, _, _| {
@@ -188,23 +176,18 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
             .unwrap();
         cx.run_until_parked();
         let events = Rc::new(RefCell::new(Vec::new()));
-        let _subscriptions = cx.update(|cx| {
-            let dismissed = events.clone();
-            let confirmed = events.clone();
-            [
-                cx.subscribe(&language, move |_, _: &guiraffe_gpui::DismissEvent, _| {
-                    dismissed.borrow_mut().push("dismiss");
-                }),
-                cx.subscribe(
-                    &language,
-                    move |_, _: &SelectEvent<SearchableVec<&str>>, _| {
-                        confirmed.borrow_mut().push("confirm");
-                    },
-                ),
-            ]
+        let _subscription = cx.update(|cx| {
+            let events = events.clone();
+            cx.subscribe(&language, move |_, event: &SelectEvent, _| {
+                events.borrow_mut().push(match event {
+                    SelectEvent::Changed(..) => "change",
+                    SelectEvent::OpenChanged(true) => "open",
+                    SelectEvent::OpenChanged(false) => "close",
+                });
+            })
         });
 
-        for close in ["escape", "outside", "blur", "confirm"] {
+        for close in ["escape", "outside", "blur", "same", "confirm"] {
             events.borrow_mut().clear();
             cx.update_window(handle.into(), |_, window, cx| {
                 window.render_frame(cx);
@@ -213,14 +196,20 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
             })
             .unwrap();
             cx.run_until_parked();
-            assert!(events.borrow().is_empty(), "opening must not dismiss");
+            assert_eq!(*events.borrow(), ["open"]);
+            events.borrow_mut().clear();
 
             cx.update_window(handle.into(), |_, window, cx| {
                 match close {
                     "escape" => window.press("escape", cx),
                     "outside" => window.click("agree", cx),
                     "blur" => window.blur(cx),
-                    "confirm" => window.press("enter", cx),
+                    // Picking the selected option again changes nothing.
+                    "same" => window.press("enter", cx),
+                    "confirm" => {
+                        window.press("down", cx);
+                        window.press("enter", cx);
+                    }
                     _ => unreachable!(),
                 }
                 window.render_frame(cx);
@@ -243,9 +232,9 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
             .unwrap();
             cx.run_until_parked();
             let expected = if close == "confirm" {
-                vec!["confirm", "dismiss"]
+                vec!["change", "close"]
             } else {
-                vec!["dismiss"]
+                vec!["close"]
             };
             assert_eq!(
                 *events.borrow(),
@@ -344,7 +333,7 @@ fn checkbox_click_cannot_fabricate_a_successful_state_change(cx: &mut TestAppCon
 }
 
 struct SearchableLanguageForm {
-    language: Entity<SelectState<SearchableVec<&'static str>>>,
+    language: Entity<SelectState>,
 }
 impl Render for SearchableLanguageForm {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -358,11 +347,13 @@ fn open_searchable_language(cx: &mut TestAppContext) -> AnyWindowHandle {
     cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| {
-            let items = SearchableVec::new(vec!["Dutch", "English", "French", "Hungarian"]);
+            let items = ["Dutch", "English", "French", "Hungarian"];
             SearchableLanguageForm {
-                language: cx.new(|cx| {
-                    SelectState::new(items, Some(IndexPath::new(1)), window, cx).searchable(true)
-                }),
+                language: SelectState::builder()
+                    .options(items)
+                    .selected(1)
+                    .searchable(true)
+                    .build(window, cx),
             }
         })
     });

@@ -599,16 +599,16 @@ fn control_binding(
 ) -> Option<TokenStream> {
     let last = path.segments.last()?;
     let name = last.ident.to_string();
-    if !name.ends_with("Control") {
+    if !name.ends_with("Control") && name != "SelectState" {
         return None;
     }
     let error = |message: &str| Some(Error::new_spanned(path, message).into_compile_error());
     if !args.is_empty() {
         return error("a control entity takes its id from `.path(…)` or `.element_id(…)`");
     }
-    // Generic controls infer their value type from the binding: `SelectControl { … }`.
+    // Generic controls infer their value type from the binding: `SelectState { … }`.
     let mut path = path.clone();
-    if name == "SelectControl"
+    if name == "SelectState"
         && let Some(last) = path.segments.last_mut()
         && last.arguments.is_empty()
     {

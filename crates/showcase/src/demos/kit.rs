@@ -3,7 +3,7 @@
 
 use guiraffe_components::button::{Button, ButtonGroup, DropdownButton};
 use guiraffe_components::kit::{
-    Disableable, Icon, IndexPath, Selectable, Sizable,
+    Disableable, Icon, Selectable, Sizable,
     avatar::{Avatar, AvatarGroup},
     badge::Badge,
     checkbox::Checkbox,
@@ -11,9 +11,9 @@ use guiraffe_components::kit::{
     kbd::Kbd,
     menu::{DropdownMenu, PopupMenuItem},
     progress::Progress,
-    select::{Select, SelectState},
     switch::Switch,
 };
+use guiraffe_components::select::{Select, SelectState};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,
     Styled, Window, div, px,
@@ -60,11 +60,19 @@ pub fn entries() -> Vec<Entry> {
             "Input, password with reveal toggle and textarea.",
             inputs,
         ),
-        entry(
-            "Kit Select",
-            "Single choice from a list, optionally searchable and clearable.",
-            select,
-        ),
+        Entry {
+            covers: &[
+                "components::Select",
+                "components::SelectState",
+                "components::SelectRow",
+                "components::Caret",
+            ],
+            ..entry(
+                "Kit Select",
+                "Single choice from a list, optionally searchable and clearable.",
+                select,
+            )
+        },
         entry(
             "Kit Checkbox & Switch",
             "Boolean controls; click to toggle.",
@@ -314,8 +322,8 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
 // ---- Select -----------------------------------------------------------------------------
 
 struct SelectDemo {
-    fruit: Entity<SelectState<Vec<&'static str>>>,
-    city: Entity<SelectState<Vec<&'static str>>>,
+    fruit: Entity<SelectState>,
+    city: Entity<SelectState>,
 }
 
 fn select(window: &mut Window, cx: &mut App) -> AnyView {
@@ -327,23 +335,14 @@ fn select(window: &mut Window, cx: &mut App) -> AnyView {
             Knob::toggle("Disabled"),
         ],
         |window, cx| SelectDemo {
-            fruit: cx.new(|cx| {
-                SelectState::new(
-                    vec!["Apple", "Banana", "Cherry", "Mango"],
-                    Some(IndexPath::new(1)),
-                    window,
-                    cx,
-                )
-            }),
-            city: cx.new(|cx| {
-                SelectState::new(
-                    vec!["Berlin", "Lagos", "Lima", "Osaka", "Oslo", "Perth"],
-                    None,
-                    window,
-                    cx,
-                )
+            fruit: SelectState::builder()
+                .options(["Apple", "Banana", "Cherry", "Mango"])
+                .selected(1)
+                .build(window, cx),
+            city: SelectState::builder()
+                .options(["Berlin", "Lagos", "Lima", "Osaka", "Oslo", "Perth"])
                 .searchable(true)
-            }),
+                .build(window, cx),
         },
         |s: &SelectDemo, v: &KnobValues, _, _| {
             let size = guiraffe_components::kit::Size::from(v.size(0));
