@@ -48,6 +48,7 @@ impl MarkdownPlugin for Mention {
         Some(InlineElement::new(
             HoverCard::new("mention-hover")
                 .anchor(gpui::Anchor::TopCenter)
+                .appearance(false)
                 .trigger(
                     div()
                         .debug_selector(|| "mention-trigger".into())
