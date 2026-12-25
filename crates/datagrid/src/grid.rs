@@ -22,7 +22,7 @@ use std::{
 };
 
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
-use guiraffe_components::kit::input::{
+use guiraffe_components::input::{
     Enter as InputEnter, Escape as InputEscape, IndentInline as InputTab, Input, InputState,
     MoveDown as InputDown, MoveLeft as InputLeft, MoveRight as InputRight, MoveUp as InputUp,
     OutdentInline as InputShiftTab,

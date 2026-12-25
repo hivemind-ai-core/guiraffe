@@ -6,13 +6,15 @@ use crate::{
 };
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::Selectable;
-use guiraffe_components::kit::{
-    Sizable, Size as ControlSize,
-    checkbox::Checkbox,
-    color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
+use guiraffe_components::{
     input::{IndentInline, Input, InputEvent, InputState, OutdentInline, Textarea, TextareaState},
-    menu::{ContextMenuExt, PopupMenuItem},
-    slider::{Slider, SliderEvent, SliderState, SliderValue},
+    kit::{
+        Sizable, Size as ControlSize,
+        checkbox::Checkbox,
+        color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
+        menu::{ContextMenuExt, PopupMenuItem},
+        slider::{Slider, SliderEvent, SliderState, SliderValue},
+    },
 };
 use guiraffe_core::{
     GuiraffeTheme, Variant,

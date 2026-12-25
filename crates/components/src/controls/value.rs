@@ -45,7 +45,7 @@ use super::{
     route,
 };
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
-use crate::kit::input::{Input, InputEvent, InputState};
+use crate::input::{Input, InputEvent, InputState};
 use crate::kit::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::style::{hsla, surfaces};

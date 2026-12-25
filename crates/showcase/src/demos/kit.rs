@@ -2,17 +2,19 @@
 //! (`guiraffe_core::apply`). These are Kit types, so the coverage scanner skips `kit` entries.
 
 use guiraffe_components::button::{Button, ButtonGroup, DropdownButton};
-use guiraffe_components::kit::{
-    Disableable, Icon, IndexPath, Selectable, Sizable,
-    avatar::{Avatar, AvatarGroup},
-    badge::Badge,
-    checkbox::Checkbox,
+use guiraffe_components::{
     input::{Input, InputGroup, InputState, Textarea, TextareaState},
-    kbd::Kbd,
-    menu::{DropdownMenu, PopupMenuItem},
-    progress::Progress,
-    select::{Select, SelectState},
-    switch::Switch,
+    kit::{
+        Disableable, Icon, IndexPath, Selectable, Sizable,
+        avatar::{Avatar, AvatarGroup},
+        badge::Badge,
+        checkbox::Checkbox,
+        kbd::Kbd,
+        menu::{DropdownMenu, PopupMenuItem},
+        progress::Progress,
+        select::{Select, SelectState},
+        switch::Switch,
+    },
 };
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,

@@ -8,14 +8,15 @@ use gpui::{
 };
 
 use crate::button::Button;
-use crate::kit::{
-    ActiveTheme, Disableable, ElementExt, IconName, Selectable, Sizable, h_flex,
+use crate::{
     input::{
         Enter, Escape, IndentInline, Input, InputBaseState, InputEvent, InputState, OutdentInline,
         Replace,
     },
-    label::Label,
-    v_flex,
+    kit::{
+        ActiveTheme, Disableable, ElementExt, IconName, Selectable, Sizable, h_flex, label::Label,
+        v_flex,
+    },
 };
 
 const CONTEXT: &'static str = "SearchPanel";
@@ -56,7 +57,7 @@ fn prev_scroll_direction(
     }
 }
 
-pub(super) struct SearchPanel<M: crate::kit::input::overlay::OverlayMode> {
+pub(super) struct SearchPanel<M: crate::input::overlay::OverlayMode> {
     editor: WeakEntity<InputBaseState<M>>,
     search_input: Entity<InputState>,
     replace_input: Entity<InputState>,
@@ -66,7 +67,7 @@ pub(super) struct SearchPanel<M: crate::kit::input::overlay::OverlayMode> {
     _subscriptions: Vec<Subscription>,
 }
 
-impl<M: crate::kit::input::overlay::OverlayMode> SearchPanel<M> {
+impl<M: crate::input::overlay::OverlayMode> SearchPanel<M> {
     pub(super) fn replace_mode(&self) -> bool {
         self.session.replace_mode
     }
@@ -305,13 +306,13 @@ impl<M: crate::kit::input::overlay::OverlayMode> SearchPanel<M> {
     }
 }
 
-impl<M: crate::kit::input::overlay::OverlayMode> Focusable for SearchPanel<M> {
+impl<M: crate::input::overlay::OverlayMode> Focusable for SearchPanel<M> {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
         self.search_input.read(cx).focus_handle(cx)
     }
 }
 
-impl<M: crate::kit::input::overlay::OverlayMode> Render for SearchPanel<M> {
+impl<M: crate::input::overlay::OverlayMode> Render for SearchPanel<M> {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.session.open {
             return Empty.into_any_element();

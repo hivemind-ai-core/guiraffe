@@ -12,13 +12,15 @@ use gpui::{
 const MAX_MENU_WIDTH: Pixels = px(320.);
 const MAX_MENU_HEIGHT: Pixels = px(480.);
 
-use crate::kit::{
-    ActiveTheme, IndexPath, Selectable, actions, h_flex,
+use crate::{
     input::{
         self, EditorState,
         popovers::{CaretAnchoredPopup, editor_popover},
     },
-    list::{List, ListDelegate, ListEvent, ListState},
+    kit::{
+        ActiveTheme, IndexPath, Selectable, actions, h_flex,
+        list::{List, ListDelegate, ListEvent, ListState},
+    },
 };
 
 struct MenuDelegate {

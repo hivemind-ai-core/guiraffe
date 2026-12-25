@@ -3,8 +3,8 @@
 //! cannot currently be covered through the public test API.
 
 use crate::common;
+use guiraffe_components::input::{Input, InputContentType, InputEvent, InputState};
 use guiraffe_components::kit::base::Root;
-use guiraffe_components::kit::input::{Input, InputContentType, InputEvent, InputState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable, Subscription,
     TestAppContext, Window, WindowHandle, div, point, prelude::*, test::TestWindowExt,

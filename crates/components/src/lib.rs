@@ -32,6 +32,7 @@ pub mod highlight;
 pub mod hit;
 pub mod icons;
 pub mod kbd;
+pub mod input;
 pub mod kit;
 pub mod level_bar;
 pub mod live_layer;

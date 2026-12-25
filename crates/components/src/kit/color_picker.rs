@@ -8,17 +8,19 @@ use gpui::{
 use crate::kit::base::{ColorPicker as BaseColorPicker, ColorSwatch};
 pub use crate::kit::base::{ColorPickerEvent, ColorPickerState};
 
-use crate::kit::{
-    ActiveTheme as _, Colorize as _, Icon, Selectable, Sizable, Size, StyleSized, StyledExt as _,
-    ThemeStyled as _, h_flex,
+use crate::{
     input::{Input, input_style},
-    popover::Popover,
-    select::Caret,
-    separator::Separator,
-    slider::Slider,
-    tab::{Tab, TabBar},
-    tooltip::{ManagedTooltipExt as _, Tooltip},
-    v_flex,
+    kit::{
+        ActiveTheme as _, Colorize as _, Icon, Selectable, Sizable, Size, StyleSized,
+        StyledExt as _, ThemeStyled as _, h_flex,
+        popover::Popover,
+        select::Caret,
+        separator::Separator,
+        slider::Slider,
+        tab::{Tab, TabBar},
+        tooltip::{ManagedTooltipExt as _, Tooltip},
+        v_flex,
+    },
 };
 
 fn color_palettes() -> Vec<Vec<Hsla>> {

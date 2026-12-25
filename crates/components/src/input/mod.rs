@@ -1,4 +1,6 @@
 mod clear_button;
+pub(crate) mod input_menu;
+pub(crate) mod touch_selection;
 mod content_type;
 mod input;
 mod token;

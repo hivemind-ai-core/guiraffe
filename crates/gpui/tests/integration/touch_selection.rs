@@ -2,12 +2,14 @@
 //! `Input` and in a `TextView`.
 
 use crate::common;
+use guiraffe_components::input::InputWindowExt as _;
 use guiraffe_components::kit::base::TextSelection;
-use guiraffe_components::kit::input::InputWindowExt as _;
-use guiraffe_components::kit::{
-    Root,
+use guiraffe_components::{
     input::{Input, InputState},
-    text::{TextView, TextViewState},
+    kit::{
+        Root,
+        text::{TextView, TextViewState},
+    },
 };
 use guiraffe_gpui::test::{TestSupportExt as _, TestWindowExt};
 use guiraffe_gpui::{

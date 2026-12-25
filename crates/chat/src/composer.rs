@@ -4,9 +4,9 @@ use crate::{
 };
 use guiraffe_components::Text;
 use guiraffe_components::kit::base::TestSupportExt;
-use guiraffe_components::kit::{
-    Disableable,
+use guiraffe_components::{
     input::{InputEvent, Textarea, TextareaState},
+    kit::Disableable,
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StyleContext, Variant};
 use guiraffe_gpui::{prelude::*, *};

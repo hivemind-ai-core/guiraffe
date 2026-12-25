@@ -5,7 +5,7 @@
 
 use crate::kit::Icon;
 #[cfg(test)]
-use crate::kit::icon::IconSource;
+use crate::kit::IconSource;
 
 use gpui::{Action, App, Pixels, Point, SharedString, Window};
 

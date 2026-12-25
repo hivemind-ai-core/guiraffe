@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use super::{Input, TextareaState};
-use crate::kit::input_menu::InputMenu;
+use crate::input::input_menu::InputMenu;
 use crate::kit::{RoleOverride, Sizable, Size, StyledExt as _};
 
 /// A styled ordinary multi-line text field.

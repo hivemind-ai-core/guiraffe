@@ -11,13 +11,15 @@ use guiraffe_chat::{
     Chat, ChatEvent, ChatProps, ChatState, Message, MessageId, Role, stream::PushError,
 };
 use guiraffe_components::button::{Button, Variant};
-use guiraffe_components::kit::{
-    ActiveTheme, Sizable,
-    checkbox::Checkbox,
-    input::{Input, InputEvent, InputState, Textarea, TextareaState},
-    select::{Select, SelectEvent, SelectState},
-};
 use guiraffe_components::{Card, Text, Title};
+use guiraffe_components::{
+    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    kit::{
+        ActiveTheme, Sizable,
+        checkbox::Checkbox,
+        select::{Select, SelectEvent, SelectState},
+    },
+};
 use guiraffe_core::{ColorName, Size};
 use guiraffe_datagrid::{
     Align, ArcSource, CellRef, ColumnDef, DataGrid, Filter, GridEvent, GridHandle, GridOptions,

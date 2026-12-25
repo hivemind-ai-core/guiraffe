@@ -1,6 +1,6 @@
 use gpui::{App, Window};
 
-use crate::kit::{input::AnyInputState, root::WindowState};
+use crate::{input::AnyInputState, kit::root::WindowState};
 
 /// What a window knows about its text inputs.
 pub trait InputWindowExt: Sized {

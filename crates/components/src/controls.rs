@@ -32,12 +32,14 @@
 use crate::button::Button;
 pub use crate::button::Variant;
 use crate::kit::IconName;
-use crate::kit::{
-    Disableable, IndexPath, Selectable, Sizable, Size as KitSize,
-    checkbox::Checkbox,
+use crate::{
     input::{Input, InputEvent, InputState},
-    select::{Select, SelectEvent, SelectState},
-    switch::Switch,
+    kit::{
+        Disableable, IndexPath, Selectable, Sizable, Size as KitSize,
+        checkbox::Checkbox,
+        select::{Select, SelectEvent, SelectState},
+        switch::Switch,
+    },
 };
 use guiraffe_core::protocol::{
     Action, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe, Outcome, Source,

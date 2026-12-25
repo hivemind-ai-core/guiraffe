@@ -15,7 +15,7 @@ mod history;
 mod lifecycle;
 #[path = "input/textarea.rs"]
 mod textarea;
-use guiraffe_components::kit::input::{Input, InputState};
+use guiraffe_components::input::{Input, InputState};
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
     AppContext, Context, Entity, TestAppContext, Window, WindowHandle, div, prelude::*, px,

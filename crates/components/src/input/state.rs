@@ -8,21 +8,21 @@ use super::{EditorState, InputState, TextareaState};
 ///
 /// [`InputState`], [`TextareaState`] and [`EditorState`] are
 /// separate types, so an API that refers to “whatever input is here” takes this
-/// enum instead of one of them. [`crate::kit::input::InputWindowExt::focused_input`] returns it.
+/// enum instead of one of them. [`crate::input::InputWindowExt::focused_input`] returns it.
 ///
 /// Use [`Self::as_input`] and friends to get the concrete state back, or
 /// [`Self::value`] and [`Self::focus_handle`] when the kind does not matter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AnyInputState {
-    /// A single-line [`crate::kit::input::Input`] state.
+    /// A single-line [`crate::input::Input`] state.
     Input(Entity<InputState>),
-    /// A multi-line [`crate::kit::input::Textarea`] state.
+    /// A multi-line [`crate::input::Textarea`] state.
     Textarea(Entity<TextareaState>),
-    /// A source-code [`crate::kit::input::Editor`] state.
+    /// A source-code [`crate::input::Editor`] state.
     Editor(Entity<EditorState>),
 }
 
-/// The three states the [`crate::kit::input::Input`] element can render.
+/// The three states the [`crate::input::Input`] element can render.
 ///
 /// Everything here forwards to a method the shared engine offers for every
 /// mode, which is why the element does not need to be generic over the mode to

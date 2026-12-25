@@ -21,9 +21,8 @@ pub mod global_state;
 mod guiraffe;
 mod icon;
 mod index_path;
-mod root;
+pub(crate) mod root;
 mod styled;
-mod touch_selection;
 mod virtual_list;
 mod window_border;
 
@@ -39,8 +38,6 @@ pub use guiraffe_text::description_list;
 pub use guiraffe_text::highlighter;
 pub mod history;
 pub mod hover_card;
-pub mod input;
-mod input_menu;
 pub mod kbd;
 pub mod list;
 pub mod menu;
@@ -88,7 +85,7 @@ pub use element_ext::*;
 pub use global_state::GlobalState;
 pub use icon::*;
 pub use index_path::IndexPath;
-pub use input::{Rope, RopeExt, RopeLines};
+pub use crate::input::{Rope, RopeExt, RopeLines};
 pub use resizable::{
     ResizablePanel, ResizablePanelEvent, ResizablePanelGroup, ResizableState, h_resizable,
     resizable_panel, resize_handle, resize_handle_appearance, v_resizable,
@@ -123,7 +120,7 @@ pub fn init(cx: &mut App) {
     global_state::init(cx);
     root::init(cx);
     crate::kit::base::init(cx);
-    input::init(cx);
+    crate::input::init(cx);
     list::init(cx);
     popover::init(cx);
     menu::init(cx);

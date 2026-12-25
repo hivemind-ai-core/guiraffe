@@ -50,8 +50,8 @@ use crate::{
     OverlayError, OverlayHost, search,
     stack::{OverlayId, OverlayKind, Policy},
 };
+use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::kit::base::TestSupportExt;
-use guiraffe_components::kit::input::{Input, InputEvent, InputState};
 use guiraffe_components::kit::tooltip::Tooltip;
 use guiraffe_components::kit::{Sizable, StyledExt};
 use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, StateKind, Variant};

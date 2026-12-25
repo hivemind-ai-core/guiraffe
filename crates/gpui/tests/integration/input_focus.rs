@@ -2,10 +2,10 @@ use crate::common;
 use guiraffe_components::kit::Sizable as _;
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::base::Root;
-use guiraffe_components::kit::input::{
+use guiraffe_components::input::{
     AnyInputState, Editor, EditorState, Input, InputState, Textarea, TextareaState,
 };
+use guiraffe_components::kit::base::Root;
 use guiraffe_gpui::{
     AppContext, Context, Entity, Focusable, TestAppContext, Window, WindowHandle, div, point,
     prelude::*,

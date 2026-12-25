@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use super::{EditorState, Input};
-use crate::kit::input_menu::InputMenu;
+use crate::input::input_menu::InputMenu;
 use crate::kit::{ActiveTheme as _, RoleOverride, Sizable, Size, StyledExt as _};
 
 /// A code editor takes its rows from the font, so that a smaller or larger
@@ -178,7 +178,7 @@ impl RenderOnce for Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::input::EditorState;
+    use crate::input::EditorState;
     use gpui::{
         AppContext as _, Context, InteractiveElement as _, ParentElement as _, Pixels, Render,
         TestAppContext, VisualTestContext, div, px,
@@ -289,9 +289,7 @@ mod tests {
 
     #[gpui::test]
     fn language_config_works_without_render_sync(cx: &mut TestAppContext) {
-        use crate::kit::input::{
-            AutoClosingPair, language_config::LanguageConfig, set_language_config,
-        };
+        use crate::input::{AutoClosingPair, language_config::LanguageConfig, set_language_config};
         use gpui::EntityInputHandler as _;
         cx.update(crate::kit::init);
         let mut state = None;
@@ -340,9 +338,7 @@ mod tests {
 
     #[gpui::test]
     fn aliases_share_config_even_when_registered_before_init(cx: &mut TestAppContext) {
-        use crate::kit::input::{
-            AutoClosingPair, language_config::LanguageConfig, set_language_config,
-        };
+        use crate::input::{AutoClosingPair, language_config::LanguageConfig, set_language_config};
         use gpui::EntityInputHandler as _;
         cx.update(|cx| {
             set_language_config(
@@ -439,11 +435,11 @@ mod tests {
     #[cfg(feature = "tree-sitter-rust")]
     #[gpui::test]
     fn generated_comment_closer_survives_syntax_changes(cx: &mut TestAppContext) {
-        use crate::kit::input::{AutoClosingPair, SyntaxContext, language_config::LanguageConfig};
+        use crate::input::{AutoClosingPair, SyntaxContext, language_config::LanguageConfig};
         use gpui::EntityInputHandler as _;
         cx.update(crate::kit::init);
         cx.update(|cx| {
-            crate::kit::input::set_language_config(
+            crate::input::set_language_config(
                 "rust",
                 LanguageConfig::default().auto_closing_pairs([AutoClosingPair::new("/*", "*/")
                     .not_in([SyntaxContext::String, SyntaxContext::Comment])]),

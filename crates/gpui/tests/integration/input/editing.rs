@@ -1,6 +1,6 @@
 use crate::common;
+use guiraffe_components::input::{Enter, Input, InputEvent, InputState};
 use guiraffe_components::kit::base::Root;
-use guiraffe_components::kit::input::{Enter, Input, InputEvent, InputState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, Entity, IntoElement, Render, SharedString,
     Subscription, TestAppContext, Window, WindowHandle, div, point, prelude::*, px, size,

@@ -11,7 +11,7 @@ use gpui::{
     InspectorElementId, IntoElement, LayoutId, Pixels, Point, Size, Style, WeakEntity, Window, px,
 };
 
-use crate::kit::input::{EditorState, PrepaintCaretGeometry};
+use crate::input::{EditorState, PrepaintCaretGeometry};
 
 /// Computes the caret-anchored popup origin from fresh prepaint geometry.
 ///

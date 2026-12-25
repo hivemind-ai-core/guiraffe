@@ -8,11 +8,11 @@ use gpui::{
 };
 
 use crate::button::Button;
+use crate::input::clear_button;
+use crate::input::input_menu::InputMenu;
+use crate::input::touch_selection::{EditMenuItem, TouchSelectionOverlay};
 use crate::kit::base::InputBase as BaseInput;
-use crate::kit::input::clear_button;
-use crate::kit::input_menu::InputMenu;
 use crate::kit::spinner::Spinner;
-use crate::kit::touch_selection::{EditMenuItem, TouchSelectionOverlay};
 use crate::kit::{ActiveTheme, Colorize, v_flex};
 use crate::kit::{IconName, Size};
 use crate::kit::{RoleOverride, Selectable, StyledExt, h_flex};
@@ -862,8 +862,8 @@ impl RenderOnce for Input {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::input::AnyInputState;
     use crate::kit::ElementExt as _;
-    use crate::kit::input::AnyInputState;
 
     #[test]
     fn content_types_map_to_accessibility_roles() {
@@ -1197,13 +1197,13 @@ mod tests {
 
     #[gpui::test]
     fn focused_input_registry_tracks_focus_and_blur(cx: &mut gpui::TestAppContext) {
-        use crate::kit::{Root, input::InputWindowExt as _};
+        use crate::{input::InputWindowExt as _, kit::Root};
         use gpui::{AppContext as _, Render};
 
         struct Probe {
             input: Entity<InputState>,
-            textarea: Entity<crate::kit::input::TextareaState>,
-            editor: Entity<crate::kit::input::EditorState>,
+            textarea: Entity<crate::input::TextareaState>,
+            editor: Entity<crate::input::EditorState>,
             other: gpui::FocusHandle,
         }
         impl Render for Probe {
@@ -1211,8 +1211,8 @@ mod tests {
                 div()
                     .child(div().track_focus(&self.other))
                     .child(Input::new(&self.input))
-                    .child(crate::kit::input::Textarea::new(&self.textarea))
-                    .child(crate::kit::input::Editor::new(&self.editor))
+                    .child(crate::input::Textarea::new(&self.textarea))
+                    .child(crate::input::Editor::new(&self.editor))
             }
         }
 
@@ -1224,9 +1224,9 @@ mod tests {
         let window = cx.update(|cx| {
             cx.open_window(Default::default(), |window, cx| {
                 let state = cx.new(|cx| InputState::new(window, cx));
-                let textarea_state = cx.new(|cx| crate::kit::input::TextareaState::new(window, cx));
+                let textarea_state = cx.new(|cx| crate::input::TextareaState::new(window, cx));
                 let editor_state =
-                    cx.new(|cx| crate::kit::input::EditorState::new(window, cx).language("rust"));
+                    cx.new(|cx| crate::input::EditorState::new(window, cx).language("rust"));
                 input = Some(state.clone());
                 textarea = Some(textarea_state.clone());
                 editor = Some(editor_state.clone());
@@ -1279,7 +1279,7 @@ mod tests {
 
     #[gpui::test]
     fn focused_input_registry_ignores_input_removed_while_focused(cx: &mut gpui::TestAppContext) {
-        use crate::kit::{Root, input::InputWindowExt as _};
+        use crate::{input::InputWindowExt as _, kit::Root};
         use gpui::{AppContext as _, Render};
 
         struct Probe {

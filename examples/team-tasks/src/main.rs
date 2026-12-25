@@ -2,11 +2,11 @@ use std::collections::HashMap;
 
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::Sizable;
-use guiraffe_components::kit::{
-    Disableable, Selectable,
-    input::{Input, InputState},
-};
 use guiraffe_components::{Card, Text, Title};
+use guiraffe_components::{
+    input::{Input, InputState},
+    kit::{Disableable, Selectable},
+};
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, SharedString, StyleRefinement, Window,

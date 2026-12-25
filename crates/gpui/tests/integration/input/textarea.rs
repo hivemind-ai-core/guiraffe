@@ -1,5 +1,5 @@
 //! Application-facing multiline editing and viewport regressions.
-use guiraffe_components::kit::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use guiraffe_components::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, ElementId, Entity, InputEvent as _, Modifiers,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta,

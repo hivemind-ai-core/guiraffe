@@ -5,12 +5,14 @@ use crate::{
     widget::{NodeView, Registry, Schema, Widget},
 };
 use guiraffe_components::controls::{ToggleLook, ToggleStyle};
-use guiraffe_components::kit::{
-    Disableable, FocusableExt, Sizable,
-    checkbox::Checkbox,
+use guiraffe_components::{
     input::{Input, InputEvent, InputState},
-    select::{Select, SelectEvent, SelectState},
-    switch::Switch,
+    kit::{
+        Disableable, FocusableExt, Sizable,
+        checkbox::Checkbox,
+        select::{Select, SelectEvent, SelectState},
+        switch::Switch,
+    },
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use guiraffe_gpui::{

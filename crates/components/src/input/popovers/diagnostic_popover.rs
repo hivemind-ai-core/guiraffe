@@ -4,12 +4,12 @@ use gpui::{
     App, AppContext as _, Context, Empty, Entity, IntoElement, Render, Styled, WeakEntity, Window,
 };
 
-use crate::kit::{
-    highlighter::DiagnosticEntry,
+use crate::{
     input::{
         EditorState,
         popovers::{Popover, render_markdown},
     },
+    kit::highlighter::DiagnosticEntry,
 };
 
 pub struct DiagnosticPopover {

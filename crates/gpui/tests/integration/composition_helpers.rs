@@ -1,8 +1,6 @@
 use crate::common;
 
-use guiraffe_components::kit::input::{
-    Editor, EditorState, Input, InputState, Textarea, TextareaState,
-};
+use guiraffe_components::input::{Editor, EditorState, Input, InputState, Textarea, TextareaState};
 use guiraffe_gpui::{
     App, AppContext, Context, ElementId, ElementInputHandler, Entity, Render, TestAppContext,
     Window, div,

@@ -7,9 +7,9 @@ use gpui::{
     px,
 };
 
-use crate::kit::{
-    StyledExt, ThemeStyled as _,
+use crate::{
     input::{EditorState, popovers::render_markdown},
+    kit::{StyledExt, ThemeStyled as _},
 };
 
 pub struct HoverPopover {

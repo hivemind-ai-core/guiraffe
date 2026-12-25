@@ -4,7 +4,7 @@
 
 use std::{fmt::Write as _, sync::Arc};
 
-use guiraffe_components::kit::input::{Input, InputEvent, InputState};
+use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::{SegmentedControl, SegmentedEvent, Text, Title};
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_datagrid::{

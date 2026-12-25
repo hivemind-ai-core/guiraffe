@@ -7,12 +7,11 @@ use guiraffe_components::kit::Sizable as _;
 use std::{sync::Arc, time::Duration};
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::{
-    Disableable, Selectable,
-    checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
-};
 use guiraffe_components::{Card, Text, Title};
+use guiraffe_components::{
+    input::{Input, InputEvent, InputState},
+    kit::{Disableable, Selectable, checkbox::Checkbox},
+};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,

@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use guiraffe_components::kit::input::{Input, InputEvent, InputState};
+use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::{Pill, Text};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Orientation, Press, PressableExt, Size, StateKind,

@@ -1,17 +1,15 @@
 use instant::Duration;
 use std::ops::Range;
 
+use crate::input::InputState;
 use crate::kit::actions::{Cancel, Confirm, SelectDown, SelectUp};
-use crate::kit::input::InputState;
 use crate::kit::list::cache::{MeasuredEntrySize, RowEntry, RowsCache};
-use crate::kit::{
-    ActiveTheme, IconName, Size,
-    input::{Input, InputEvent},
-    scroll::Scrollbar,
-    v_flex,
-};
 use crate::kit::{Icon, IndexPath, Selectable, Sizable, StyledExt};
 use crate::kit::{VirtualListScrollHandle, list::ListDelegate, v_virtual_list};
+use crate::{
+    input::{Input, InputEvent},
+    kit::{ActiveTheme, IconName, Size, scroll::Scrollbar, v_flex},
+};
 use gpui::{
     App, AvailableSpace, ClickEvent, Context, DefiniteLength, EdgesRefinement, EventEmitter,
     ListSizingBehavior, RenderOnce, Role, ScrollStrategy, SharedString, StatefulInteractiveElement,

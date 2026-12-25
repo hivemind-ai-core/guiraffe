@@ -48,15 +48,17 @@ fn retained_highlight_ranges(
     merged
 }
 
-use crate::kit::{
-    ActiveTheme, IndexPath, Selectable, ThemeStyled as _, actions, h_flex,
+use crate::{
     input::{
         self, EditorState,
         popovers::{CaretAnchoredPopup, editor_popover, render_markdown},
     },
-    label::Label,
-    list::{List, ListDelegate, ListEvent, ListState},
-    menu::MenuItemElement,
+    kit::{
+        ActiveTheme, IndexPath, Selectable, ThemeStyled as _, actions, h_flex,
+        label::Label,
+        list::{List, ListDelegate, ListEvent, ListState},
+        menu::MenuItemElement,
+    },
 };
 
 struct ContextMenuDelegate {

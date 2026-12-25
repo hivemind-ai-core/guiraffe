@@ -843,7 +843,7 @@ fn review_5_remove_middle_of_three_mixed_policy_modals(cx: &mut TestAppContext) 
     .expect("window");
 }
 struct KeyboardLoading {
-    input: guiraffe_gpui::Entity<guiraffe_components::kit::input::InputState>,
+    input: guiraffe_gpui::Entity<guiraffe_components::input::InputState>,
     loading: bool,
 }
 impl Render for KeyboardLoading {
@@ -851,13 +851,13 @@ impl Render for KeyboardLoading {
         div()
             .size_full()
             .relative()
-            .child(guiraffe_components::kit::input::Input::new(&self.input))
+            .child(guiraffe_components::input::Input::new(&self.input))
             .child(LoadingOverlay::new().visible(self.loading))
     }
 }
 #[guiraffe_gpui::test]
 fn review_13_loading_blocks_keyboard_then_restores_input(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::input::InputState;
+    use guiraffe_components::input::InputState;
     cx.update(init);
     let (handle, view) = cx
         .update(|cx| {
@@ -948,7 +948,7 @@ fn review_5_drawer_and_modals_rechain_focus_on_middle_removal(cx: &mut TestAppCo
 }
 #[guiraffe_gpui::test]
 fn review_5_removing_modal_rechains_focused_child_handles(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::input::{Input, InputState};
+    use guiraffe_components::input::{Input, InputState};
     cx.update(init);
     let handle = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {

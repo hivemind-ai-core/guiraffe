@@ -138,10 +138,10 @@ pub(crate) trait OverlayMode: InputModeKind + Sized {
     }
 }
 
-impl OverlayMode for crate::kit::input::InputMode {}
-impl OverlayMode for crate::kit::input::TextareaMode {}
+impl OverlayMode for crate::input::InputMode {}
+impl OverlayMode for crate::input::TextareaMode {}
 
-impl OverlayMode for crate::kit::input::EditorMode {
+impl OverlayMode for crate::input::EditorMode {
     fn install_action_handler(state: &Entity<InputBaseState<Self>>, cx: &mut App) {
         let id = state.entity_id();
         state.update(cx, move |state, _| {
@@ -460,7 +460,7 @@ mod tests {
     use lsp_types::{CodeAction, CompletionItem, Hover, HoverContents, MarkedString};
 
     struct OverlayProbe {
-        state: Entity<crate::kit::input::EditorState>,
+        state: Entity<crate::input::EditorState>,
     }
 
     impl Render for OverlayProbe {
@@ -484,7 +484,7 @@ mod tests {
     fn reopening_search_reselects_the_query(cx: &mut gpui::TestAppContext) {
         cx.update(crate::kit::init);
         let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
-            state: cx.new(|cx| crate::kit::input::EditorState::new(window, cx).searchable(true)),
+            state: cx.new(|cx| crate::input::EditorState::new(window, cx).searchable(true)),
         });
         let state = probe.read_with(cx, |probe, _| probe.state.clone());
 
@@ -537,7 +537,7 @@ mod tests {
     fn reopening_search_panel_preserves_the_previous_match(cx: &mut gpui::TestAppContext) {
         cx.update(crate::kit::init);
         let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
-            state: cx.new(|cx| crate::kit::input::EditorState::new(window, cx).searchable(true)),
+            state: cx.new(|cx| crate::input::EditorState::new(window, cx).searchable(true)),
         });
         let state = probe.read_with(cx, |probe, _| probe.state.clone());
 
@@ -577,7 +577,7 @@ mod tests {
     fn unchanged_content_keeps_the_overlay_signature(cx: &mut gpui::TestAppContext) {
         cx.update(crate::kit::init);
         let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
-            state: cx.new(|cx| crate::kit::input::EditorState::new(window, cx).language("sql")),
+            state: cx.new(|cx| crate::input::EditorState::new(window, cx).language("sql")),
         });
         let state = probe.read_with(cx, |probe, _| probe.state.clone());
 
@@ -632,7 +632,7 @@ mod tests {
         cx.update(crate::kit::init);
         let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
             state: cx.new(|cx| {
-                crate::kit::input::EditorState::new(window, cx)
+                crate::input::EditorState::new(window, cx)
                     .language("sql")
                     .searchable(true)
                     .replaceable(true)
@@ -685,7 +685,7 @@ mod tests {
             assert_eq!(overlays.len(), 5);
             assert_eq!(render_overlays(&state, window, cx).len(), 5);
             assert!(
-                cx.global::<InputOverlayRegistry<crate::kit::input::EditorMode>>()
+                cx.global::<InputOverlayRegistry<crate::input::EditorMode>>()
                     .hosts
                     .contains_key(&state.entity_id())
             );
@@ -701,7 +701,7 @@ mod tests {
             assert!(host.sync(&state, window, cx).is_empty());
             assert!(render_overlays(&state, window, cx).is_empty());
             assert!(
-                !cx.global::<InputOverlayRegistry<crate::kit::input::EditorMode>>()
+                !cx.global::<InputOverlayRegistry<crate::input::EditorMode>>()
                     .hosts
                     .contains_key(&state.entity_id())
             );
@@ -709,7 +709,7 @@ mod tests {
 
         let dropped_owner = cx.update(|window, cx| {
             let ephemeral = cx.new(|cx| {
-                crate::kit::input::EditorState::new(window, cx)
+                crate::input::EditorState::new(window, cx)
                     .language("sql")
                     .searchable(true)
             });
@@ -718,7 +718,7 @@ mod tests {
             ephemeral.update(cx, |state, cx| state.close_search(cx));
             assert!(render_overlays(&ephemeral, window, cx).is_empty());
             assert!(
-                !cx.global::<InputOverlayRegistry<crate::kit::input::EditorMode>>()
+                !cx.global::<InputOverlayRegistry<crate::input::EditorMode>>()
                     .hosts
                     .contains_key(&ephemeral.entity_id())
             );
@@ -743,11 +743,11 @@ mod tests {
     /// the overlay looks.
     #[gpui::test]
     fn typing_a_search_query_keeps_the_first_character(cx: &mut gpui::TestAppContext) {
-        use crate::kit::input::Editor;
+        use crate::input::Editor;
         use gpui::{Bounds, WindowBounds, WindowOptions, px, size};
 
         struct SearchProbe {
-            state: Entity<crate::kit::input::EditorState>,
+            state: Entity<crate::input::EditorState>,
         }
 
         impl Render for SearchProbe {
@@ -772,7 +772,7 @@ mod tests {
                     },
                     |window, cx| {
                         let state = cx.new(|cx| {
-                            crate::kit::input::EditorState::new(window, cx)
+                            crate::input::EditorState::new(window, cx)
                                 .default_value("{\"host\": \"a.test\"}")
                         });
                         editor = Some(state.clone());
@@ -796,7 +796,7 @@ mod tests {
         });
 
         let search_input = cx.update(|_, cx| {
-            cx.global::<InputOverlayRegistry<crate::kit::input::EditorMode>>()
+            cx.global::<InputOverlayRegistry<crate::input::EditorMode>>()
                 .hosts
                 .get(&state.entity_id())
                 .expect("open search registers an overlay host")

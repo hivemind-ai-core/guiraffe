@@ -11,14 +11,16 @@ fn main() {
 mod rendering {
     use guiraffe_components::button::Button;
     use guiraffe_components::kit::Sizable as _;
-    use guiraffe_components::kit::{
-        ActiveTheme, IconName, IndexPath, Theme, ThemeMode,
-        checkbox::Checkbox,
+    use guiraffe_components::{
         input::{Input, InputState},
-        list::{List, ListDelegate, ListItem, ListState},
-        menu::{PopupMenu, PopupMenuItem},
-        table::{Column, DataTable, TableDelegate, TableState},
-        text::{TextView, TextViewState},
+        kit::{
+            ActiveTheme, IconName, IndexPath, Theme, ThemeMode,
+            checkbox::Checkbox,
+            list::{List, ListDelegate, ListItem, ListState},
+            menu::{PopupMenu, PopupMenuItem},
+            table::{Column, DataTable, TableDelegate, TableState},
+            text::{TextView, TextViewState},
+        },
     };
     use guiraffe_gpui::{
         App, AppContext, AssetSource, Bounds, Context, Entity, Focusable as _, HeadlessAppContext,
