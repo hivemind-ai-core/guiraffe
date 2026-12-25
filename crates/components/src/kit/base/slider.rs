@@ -141,7 +141,7 @@ pub enum SliderScale {
     /// # For example
     ///
     /// ```
-    /// use crate::kit::base::slider::{SliderScale, SliderState};
+    /// use guiraffe_components::kit::base::slider::{SliderScale, SliderState};
     ///
     /// let slider = SliderState::new()
     ///     .min(1.0)    // Must be > 0 for logarithmic scale
