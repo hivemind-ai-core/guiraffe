@@ -660,27 +660,29 @@ fn an_open_popover_settles(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn paging_months_and_hovering_days_do_not_rerender_the_host(cx: &mut TestAppContext) {
-    // Driven through the API: the pointer helpers force full-window frames.
-    let m = mount::<DateRange>(cx, false, |p| p);
+    let m = mount::<DateRange>(cx, false, |p| p.focusable(true));
     let picker = m.picker.clone();
+    keyboard_focus_next(m.vcx);
     frames(m.vcx, 3);
     let closed = m.renders.get();
     m.vcx
         .update(|w, cx| picker.update(cx, |p, cx| p.set_open(true, w, cx)));
     frames(m.vcx, 3);
+    // gpui-fast re-renders the host once when the deferred popover view mounts.
+    let opened = m.renders.get() - closed;
+    assert!(opened <= 1, "opening: {opened}");
     let opened = m.renders.get();
     let month =
         |vcx: &mut VisualTestContext| vcx.update(|_, cx| picker.read(cx).shown_month_for_test(cx));
     let before = month(m.vcx);
-    click(m.vcx, "calendar-next");
+    // By keyboard, since any mouse press redraws the window.
+    m.vcx.simulate_keystrokes("pagedown");
     assert_ne!(month(m.vcx), before, "the calendar paged");
     frames(m.vcx, 3);
     // Arrow keys move the day cursor (a picker-only change).
     m.vcx
         .update(|w, cx| picker.update(cx, |p, cx| p.update_props(|p| p.color = None, w, cx)));
     frames(m.vcx, 3);
-    // gpui-fast re-renders the host once when the deferred popover view mounts.
-    assert!(opened - closed <= 1, "opening: {}", opened - closed);
     assert_eq!(
         m.renders.get(),
         opened,
