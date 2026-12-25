@@ -9,7 +9,7 @@ use guiraffe_gpui::{
 use std::rc::Rc;
 
 /// Identity shared by every control: its bus handle and element id base.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Identity {
     pub id: Option<ControlId>,
     base: SharedString,

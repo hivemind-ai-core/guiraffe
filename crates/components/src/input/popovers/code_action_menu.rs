@@ -134,13 +134,13 @@ impl ListDelegate for MenuDelegate {
         };
 
         self.menu.update(cx, |this, cx| {
-            this.select_item(&item, window, cx);
+            this.select_item(item, window, cx);
         });
     }
 }
 
 /// A context menu for code completions and code actions.
-pub struct CodeActionMenu {
+pub(crate) struct CodeActionMenu {
     offset: usize,
     state: WeakEntity<EditorState>,
     list: Entity<ListState<MenuDelegate>>,
@@ -171,11 +171,8 @@ impl CodeActionMenu {
             let _subscriptions =
                 vec![
                     cx.subscribe(&list, |this: &mut Self, _, ev: &ListEvent, cx| {
-                        match ev {
-                            ListEvent::Confirm(_) => {
-                                this.hide(cx);
-                            }
-                            _ => {}
+                        if let ListEvent::Confirm(_) = ev {
+                            this.hide(cx);
                         }
                         cx.notify();
                     }),

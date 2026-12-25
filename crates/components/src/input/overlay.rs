@@ -596,12 +596,21 @@ mod tests {
 
             let mut host = InputOverlayHost::new(state.clone(), window, cx);
             host.sync(&state, window, cx);
-            let after_first = host.lsp.as_ref().unwrap().completion_signature.revision;
+            let after_first = host
+                .lsp
+                .as_ref()
+                .expect("configured input present")
+                .completion_signature
+                .revision;
 
             // A second pass over untouched content.
             host.sync(&state, window, cx);
             assert_eq!(
-                host.lsp.as_ref().unwrap().completion_signature.revision,
+                host.lsp
+                    .as_ref()
+                    .expect("configured input present")
+                    .completion_signature
+                    .revision,
                 after_first,
                 "an unchanged frame must not bump the signature"
             );
@@ -620,7 +629,11 @@ mod tests {
             });
             host.sync(&state, window, cx);
             assert_ne!(
-                host.lsp.as_ref().unwrap().completion_signature.revision,
+                host.lsp
+                    .as_ref()
+                    .expect("configured input present")
+                    .completion_signature
+                    .revision,
                 after_first,
                 "new items must be noticed"
             );
@@ -781,8 +794,8 @@ mod tests {
                     },
                 )
             })
-            .unwrap();
-        let state = editor.unwrap();
+            .expect("test window available");
+        let state = editor.expect("editor created by the test window");
         let mut cx = gpui::VisualTestContext::from_window(window.into(), cx);
 
         cx.update(|window, cx| {
@@ -815,7 +828,7 @@ mod tests {
                 let text = ch.to_string();
                 let mut key = gpui::Keystroke::parse_with_os(&text, cx.platform_info().os)
                     .expect("a letter is a keystroke");
-                key.key_char = Some(text.into());
+                key.key_char = Some(text);
                 window.dispatch_keystroke(key, cx);
             });
             cx.update(|window, cx| {

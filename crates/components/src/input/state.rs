@@ -105,9 +105,18 @@ impl TextInputState {
             .update(cx, |state, cx| state.set_text_align(align, cx)))
     }
 
-    pub(crate) fn set_disabled(&self, disabled: bool, cx: &mut App) {
+    pub(crate) fn host_disabled(&self, cx: &App) -> bool {
+        dispatch!(self, |state| state.read(cx).host_disabled())
+    }
+
+    pub(crate) fn configure_focus(&self, pointer: bool, tab: bool, index: isize, cx: &mut App) {
         dispatch!(self, |state| state
-            .update(cx, |state, cx| state.set_disabled(disabled, cx)))
+            .update(cx, |state, _| state.configure_focus(pointer, tab, index)))
+    }
+
+    pub(crate) fn set_presentation_disabled(&self, disabled: bool, cx: &mut App) {
+        dispatch!(self, |state| state.update(cx, |state, cx| state
+            .set_presentation_disabled(disabled, cx)))
     }
 
     pub(crate) fn set_readonly(&self, readonly: bool, cx: &mut App) {
@@ -146,19 +155,7 @@ impl TextInputState {
             .update(cx, |state, _| state.ensure_highlighter_factory(factory)))
     }
 
-    pub(crate) fn on_context_menu(
-        &self,
-        handler: std::rc::Rc<
-            dyn Fn(
-                crate::kit::base::input::NativeMenu,
-                crate::kit::base::input::InputContextMenuCapabilities,
-                gpui::Point<gpui::Pixels>,
-                &mut Window,
-                &mut App,
-            ),
-        >,
-        cx: &mut App,
-    ) {
+    pub(crate) fn on_context_menu(&self, handler: ContextMenuHandler, cx: &mut App) {
         dispatch!(self, |state| state
             .update(cx, |state, _| state.on_context_menu(handler)))
     }
@@ -375,3 +372,13 @@ pub(super) fn sync_focused_input_registry(
         cx.notify();
     });
 }
+
+type ContextMenuHandler = std::rc::Rc<
+    dyn Fn(
+        crate::kit::base::input::NativeMenu,
+        crate::kit::base::input::InputContextMenuCapabilities,
+        gpui::Point<gpui::Pixels>,
+        &mut Window,
+        &mut App,
+    ),
+>;

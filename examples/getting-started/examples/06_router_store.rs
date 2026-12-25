@@ -180,7 +180,7 @@ impl Shell {
             &new_todo,
             window,
             |this, input, event: &InputEvent, window, cx| {
-                if let InputEvent::PressEnter { .. } = event {
+                if let InputEvent::Submitted { .. } = event {
                     let title = input.read(cx).value();
                     this.store.dispatch(AddTodo(title), cx);
                     input.update(cx, |input, cx| input.set_value("", window, cx));

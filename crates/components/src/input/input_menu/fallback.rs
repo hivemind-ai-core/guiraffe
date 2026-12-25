@@ -130,7 +130,6 @@ impl Render for InputMenuOverlay {
 }
 
 /// Show the fallback popup menu through [`crate::kit::Root`]'s overlay.
-#[allow(dead_code)] // Only called where the native menu falls back (e.g. Linux).
 pub(super) fn show(
     items: Vec<InputMenuItem>,
     position: Point<Pixels>,

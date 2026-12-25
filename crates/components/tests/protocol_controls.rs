@@ -4,6 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
 use guiraffe_components::controls::*;
+use guiraffe_components::input::{InputEvent, InputState};
 use guiraffe_components::kit::select::SelectEvent;
 use guiraffe_components::kit::{Disableable, IconName};
 use guiraffe_core::protocol::{
@@ -367,7 +368,7 @@ fn vetoed_slider_input_changes_nothing(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn text_input_typing_and_bus_set_value_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = TextInputControl::new().placeholder("Name");
+        let b = InputState::builder().placeholder("Name");
         match path {
             Some(path) => b.path(path),
             None => b,
@@ -381,7 +382,7 @@ fn text_input_typing_and_bus_set_value_identically(cx: &mut TestAppContext) {
         record(vcx, &bus_side),
     ];
     for entity in [&plain, &physical] {
-        let input = vcx.update(|_, cx| entity.read(cx).input().expect("kit input").clone());
+        let input = entity;
         vcx.update(|window, cx| {
             input.update(cx, |s, cx| s.focus(window, cx));
             window.input("Ada", cx);
@@ -398,17 +399,15 @@ fn text_input_typing_and_bus_set_value_identically(cx: &mut TestAppContext) {
         Source::Mcp,
     ]) {
         assert_eq!(
-            *log.borrow(),
-            [TextInputEvent::Changed("Ada".into(), source)]
+            log.borrow()
+                .iter()
+                .filter(|e| matches!(e, InputEvent::Changed(_)))
+                .cloned()
+                .collect::<Vec<_>>(),
+            [InputEvent::Changed(source)]
         );
-        let (value, kit) = vcx.update(|_, cx| {
-            let control = entity.read(cx);
-            (
-                control.value().clone(),
-                control.input().expect("kit input").read(cx).value(),
-            )
-        });
-        assert_eq!((value.as_ref(), kit.as_ref()), ("Ada", "Ada"));
+        let value = vcx.update(|_, cx| entity.read(cx).value());
+        assert_eq!(value.as_ref(), "Ada");
     }
     assert_eq!(*hook.0.borrow(), [Source::Keyboard, Source::Mcp]);
     assert_eq!(snapshot(vcx, "test/physical"), snapshot(vcx, "test/bus"));
@@ -574,7 +573,7 @@ fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
                 .style(ValueStyle::SLIDER)
                 .build(window, cx)
                 .into(),
-            TextInputControl::new().build(window, cx).into(),
+            InputState::builder().build(window, cx).into(),
             SelectControl::new().options(["a"]).build(window, cx).into(),
             guiraffe_components::SegmentedControl::new(["a"], cx).into(),
             MenuControl::new().item("a").build(window, cx).into(),
@@ -598,7 +597,7 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
             .range(0.0, 10.0)
             .path("host/slider")
             .build(window, cx);
-        let input = TextInputControl::new().path("host/input").build(window, cx);
+        let input = InputState::builder().path("host/input").build(window, cx);
         let select = SelectControl::new()
             .options(["a", "b"])
             .path("host/select")
@@ -614,7 +613,7 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
     let (slider, input, select) = built.unwrap_or_else(|| unreachable!());
     vcx.run_until_parked();
     let slider_log = record(vcx, &slider);
-    let input_log = record::<_, TextInputEvent>(vcx, &input);
+    let input_log = record::<_, InputEvent>(vcx, &input);
     let select_log = record::<_, SelectionEvent>(vcx, &select);
     // App-only context, as inside a Store watch: no window in reach.
     vcx.update(|_, cx| {
@@ -625,8 +624,8 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
             c.set_disabled(true, cx);
         });
         input.update(app, |c, cx| {
-            c.set_value("typed by host", cx);
-            c.set_placeholder("Name", cx);
+            c.set_bound_value("typed by host".into(), cx);
+            c.set_bound_placeholder("Name", cx);
         });
         select.update(app, |c, cx| c.set_selected(Some(1), cx));
     });
@@ -636,7 +635,7 @@ fn host_setters_need_no_window_and_never_emit(cx: &mut TestAppContext) {
     let (slider_value, kit_input, kit_select) = vcx.update(|_, cx| {
         (
             slider.read(cx).value(),
-            input.read(cx).input().expect("kit input").read(cx).value(),
+            input.read(cx).value(),
             select
                 .read(cx)
                 .state()
@@ -1138,5 +1137,69 @@ fn one_toggle_restyled_keeps_its_state_and_events(cx: &mut TestAppContext) {
             look: ToggleLook::Checkbox,
             ..ToggleStyle::SWITCH
         }
+    );
+}
+
+#[guiraffe_gpui::test]
+fn input_host_writes_are_silent_and_vetoed_edits_restore_the_host_value(cx: &mut TestAppContext) {
+    let ((_, input, _), vcx) = mount(cx, |path, window, cx| {
+        let builder = InputState::builder();
+        match path {
+            Some(path) => builder.path(path),
+            None => builder,
+        }
+        .build(window, cx)
+    });
+    vcx.update(|window, _| window.activate_window());
+    vcx.run_until_parked();
+    let log = record::<_, InputEvent>(vcx, &input);
+    vcx.update(|window, cx| input.update(cx, |s, cx| s.set_value("original", window, cx)));
+    vcx.run_until_parked();
+    assert!(log.borrow().is_empty());
+    let hook = sources(vcx, Some(ActionError::ReadOnly));
+    vcx.update(|window, cx| {
+        input.update(cx, |s, cx| s.focus(window, cx));
+        window.input("x", cx);
+    });
+    vcx.run_until_parked();
+    assert_eq!(*hook.0.borrow(), [Source::Keyboard]);
+    assert_eq!(vcx.update(|_, cx| input.read(cx).value()), "original");
+    assert_eq!(*log.borrow(), [InputEvent::Focus]);
+}
+
+#[guiraffe_gpui::test]
+fn input_reports_focus_submit_and_blur_in_order(cx: &mut TestAppContext) {
+    let ((input, _, _), vcx) = mount(cx, |_, window, cx| InputState::builder().build(window, cx));
+    vcx.update(|window, _| window.activate_window());
+    vcx.run_until_parked();
+    let log = record::<_, InputEvent>(vcx, &input);
+    vcx.update(|window, cx| {
+        input.update(cx, |s, cx| s.focus(window, cx));
+        window.render_frame(cx);
+        window.dispatch_action(
+            Box::new(guiraffe_components::input::Enter {
+                secondary: false,
+                shift: false,
+            }),
+            cx,
+        );
+    });
+    vcx.run_until_parked();
+    vcx.update(|window, cx| {
+        window.blur(cx);
+        window.render_frame(cx);
+    });
+    vcx.run_until_parked();
+    assert_eq!(
+        *log.borrow(),
+        [
+            InputEvent::Focus,
+            InputEvent::Submitted {
+                source: Source::Keyboard,
+                secondary: false,
+                shift: false,
+            },
+            InputEvent::Blur
+        ]
     );
 }

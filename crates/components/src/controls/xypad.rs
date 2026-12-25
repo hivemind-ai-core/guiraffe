@@ -647,7 +647,7 @@ impl XyPadControl {
             let handle = handle.clone();
             cx.subscribe(input, move |pad: &mut Self, _, event: &InputEvent, cx| {
                 let accept = match event {
-                    InputEvent::PressEnter { .. } => true,
+                    InputEvent::Submitted { .. } => true,
                     InputEvent::Blur => false,
                     _ => return,
                 };
@@ -1350,8 +1350,16 @@ fn pad_entry_row(
                 cx.stop_propagation();
             }
         })
-        .child(div().flex_1().child(Input::new(x)))
-        .child(div().flex_1().child(Input::new(y)))
+        .child(
+            div()
+                .flex_1()
+                .child(Input::new(x).size(guiraffe_core::Size::Md)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .child(Input::new(y).size(guiraffe_core::Size::Md)),
+        )
 }
 
 /// Route a committed position as a bus client would send it: a drag commit as a one-action

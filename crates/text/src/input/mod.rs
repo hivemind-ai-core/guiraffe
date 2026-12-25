@@ -84,7 +84,7 @@ pub(crate) fn init(cx: &mut App) {
 }
 
 pub use crate::number_input::{NumberInputEvent, NumberStep};
-pub use base::{InputBase, InputContextMenuCapabilities, InputStyles};
+pub use base::{InputBase, InputContextMenuCapabilities};
 pub use blink_cursor::CursorBlink;
 pub use cursor::Selection;
 pub use decorations::{

@@ -429,7 +429,7 @@ fn manual_completion_has_no_default_shortcut_and_host_bindings_are_editor_scoped
         cx.bind_keys([guiraffe_gpui::KeyBinding::new(
             "ctrl-alt-j",
             ShowCompletions,
-            Some("Input && mode == editor"),
+            Some("GrInput && mode == editor"),
         )])
     });
     cx.update_window(fixture.handle.into(), |_, window, cx| {
@@ -1614,7 +1614,7 @@ fn definition_fixture(
         cx.bind_keys([guiraffe_gpui::KeyBinding::new(
             "f12",
             guiraffe_components::input::GoToDefinition,
-            Some("Input"),
+            Some("GrInput"),
         )])
     });
     let provider = Rc::new(Definitions {

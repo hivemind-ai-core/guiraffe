@@ -64,8 +64,8 @@ impl Composer {
         });
         let subscription =
             cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
-                InputEvent::Change => this.refresh(cx),
-                InputEvent::PressEnter { shift: false, .. } => {
+                InputEvent::Changed(_) => this.refresh(cx),
+                InputEvent::Submitted { shift: false, .. } => {
                     if this.matches.is_empty() {
                         this.send(window, cx);
                     } else {

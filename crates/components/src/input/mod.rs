@@ -1,9 +1,9 @@
 mod clear_button;
-pub(crate) mod input_menu;
-pub(crate) mod touch_selection;
 mod content_type;
-mod input;
+mod field;
+pub(crate) mod input_menu;
 mod token;
+pub(crate) mod touch_selection;
 pub use crate::kit::base::input::{
     ActivateToken, InlineToken, InlineTokenClickEvent, InlineTokenContext, InlineTokenError,
     InlineTokenHoverEvent, InlineTokenSpan, InputContent,
@@ -26,17 +26,17 @@ pub use crate::kit::base::input::{
     DisplayMap, DisplayPoint, DocumentColorProvider, DocumentRangeSemanticTokensProvider,
     EditorState, Enter, Escape, FoldRange, GoToDefinition, GutterDecoration,
     GutterDecorationCollection, HighlightStyleResolver, HoverPopoverState, HoverProvider, Indent,
-    IndentInline, InputEdit, InputEditsEvent, InputEvent, InputHighlighter,
-    InputHighlighterFactory, InputState, Lsp, MaskPattern, MoveDown, MoveEnd, MoveHome, MoveLeft,
-    MovePageDown, MovePageUp, MoveRight, MoveToEnd, MoveToEndOfLine, MoveToNextWord,
-    MoveToPreviousWord, MoveToStart, MoveToStartOfLine, MoveUp, Outdent, OutdentInline,
-    OverviewRulerDecoration, OverviewRulerDecorationCollection, OverviewRulerLane, Paste, Point,
-    PrepaintCaretGeometry, RangeDecoration, RangeDecorationCollection, RangeDecorationStyle, Redo,
-    Replace, Rope, RopeExt, RopeLines, Search, SelectAll, SelectToEnd, SelectToEndOfLine,
-    SelectToNextWordEnd, SelectToPreviousWordStart, SelectToStart, SelectToStartOfLine, Selection,
-    ShowCharacterPalette, ShowCompletions, ShowDocumentHandler, TabSize, TextDecoration,
-    TextDecorationCollection, TextareaState, ToggleCodeActions, Undo, WrappingIndent,
-    highlight_characters, highlight_contains, highlight_prefix,
+    IndentInline, InputAction, InputBuilder, InputEdit, InputEditsEvent, InputEvent,
+    InputHighlighter, InputHighlighterFactory, InputState, Lsp, MaskPattern, MoveDown, MoveEnd,
+    MoveHome, MoveLeft, MovePageDown, MovePageUp, MoveRight, MoveToEnd, MoveToEndOfLine,
+    MoveToNextWord, MoveToPreviousWord, MoveToStart, MoveToStartOfLine, MoveUp, Outdent,
+    OutdentInline, OverviewRulerDecoration, OverviewRulerDecorationCollection, OverviewRulerLane,
+    Paste, Point, PrepaintCaretGeometry, RangeDecoration, RangeDecorationCollection,
+    RangeDecorationStyle, Redo, Replace, Rope, RopeExt, RopeLines, Search, SelectAll, SelectToEnd,
+    SelectToEndOfLine, SelectToNextWordEnd, SelectToPreviousWordStart, SelectToStart,
+    SelectToStartOfLine, Selection, ShowCharacterPalette, ShowCompletions, ShowDocumentHandler,
+    TabSize, TextDecoration, TextDecorationCollection, TextareaState, ToggleCodeActions, Undo,
+    WrappingIndent, highlight_characters, highlight_contains, highlight_prefix,
 };
 pub use crate::kit::base::input::{EditorMode, InputMode, InputModeKind, TextareaMode};
 #[cfg(not(guiraffe_tree_sitter))]
@@ -55,8 +55,8 @@ pub use crate::kit::base::input::{
     SyntaxContextProvider, set_language_config, set_language_provider,
 };
 pub use editor::Editor;
+pub use field::*;
 pub use group::*;
-pub use input::*;
 pub use lsp_types::Position;
 pub use state::AnyInputState;
 pub use textarea::Textarea;
@@ -67,3 +67,10 @@ pub use window_ext::forget_focused_input;
 pub(crate) fn init(cx: &mut gpui::App) {
     language_config::init(cx);
 }
+
+type ContextMenuBuilder = std::rc::Rc<
+    dyn Fn(input_menu::InputMenu, &mut gpui::Window, &mut gpui::App) -> input_menu::InputMenu,
+>;
+
+type PasteHandler =
+    std::rc::Rc<dyn Fn(&gpui::ClipboardItem, &mut gpui::Window, &mut gpui::App) -> bool>;

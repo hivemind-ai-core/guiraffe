@@ -23,6 +23,11 @@ pub struct Entry {
 /// hosts), with the reason they need no showcase entry of their own.
 pub const INTERNAL: &[(&str, &str, &str)] = &[
     (
+        "components",
+        "InputToken",
+        "Default child rendered by Input for inline token spans",
+    ),
+    (
         "overlays",
         "DrawerPanel",
         "Built by the drawer in the Toasts & confirm demo",
@@ -110,11 +115,6 @@ pub const INTERNAL: &[(&str, &str, &str)] = &[
     (
         "components",
         "SelectControl",
-        "drivable protocol wrapper of the kit control shown in the Kit entry",
-    ),
-    (
-        "components",
-        "TextInputControl",
         "drivable protocol wrapper of the kit control shown in the Kit entry",
     ),
     ("layout", "Col", "child of Grid; shown in the Grid entry"),

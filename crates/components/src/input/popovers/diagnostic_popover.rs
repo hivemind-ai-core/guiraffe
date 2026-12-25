@@ -12,7 +12,7 @@ use crate::{
     kit::highlighter::DiagnosticEntry,
 };
 
-pub struct DiagnosticPopover {
+pub(crate) struct DiagnosticPopover {
     state: WeakEntity<EditorState>,
     pub(crate) diagnostic: Rc<DiagnosticEntry>,
 }

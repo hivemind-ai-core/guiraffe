@@ -63,7 +63,7 @@ fn fixture(
         cx.new(|cx| {
             let input = cx.new(|cx| configure(InputState::new(window, cx)));
             let subscription = cx.subscribe(&input, |this: &mut Constraints, _, event, _| {
-                if matches!(event, InputEvent::Change) {
+                if matches!(event, InputEvent::Changed(_)) {
                     this.changes += 1;
                 }
             });

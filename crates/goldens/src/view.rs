@@ -19,7 +19,8 @@ use guiraffe_commands::{
     },
 };
 use guiraffe_components::button::Button;
-use guiraffe_components::controls::{SelectControl, TextInputControl, ValueControl, ValueStyle};
+use guiraffe_components::controls::{SelectControl, ValueControl, ValueStyle};
+use guiraffe_components::input::InputState;
 use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::mapping::{Unit, ValueMap};
 use guiraffe_core::{
@@ -191,7 +192,7 @@ pub struct ListPanel {
     focus: FocusHandle,
     status: Selected<(usize, usize, Option<SharedString>)>,
     /// The reason field, mounted by `ui!`: keyboard-only review focuses it (Alt+T).
-    reason: ControlHandle<TextInputControl>,
+    reason: ControlHandle<InputState>,
 }
 
 impl ListPanel {
@@ -251,7 +252,7 @@ impl Render for ListPanel {
                     div {
                         p: px(8.)  gap: px(6.)  flex flex_col  border_t_1
                         border_color: p.border
-                        TextInputControl {
+                        InputState {
                             value <=> reason
                             .path(paths::REASON)
                             .placeholder("Reason (optional)")

@@ -31,9 +31,9 @@ pub struct Editor {
     /// An optional context menu builder to allow a custom context menu.
     ///
     /// If set, this overrides the built-in context menu.
-    context_menu_builder: Option<Rc<dyn Fn(InputMenu, &mut Window, &mut App) -> InputMenu>>,
+    context_menu_builder: Option<super::ContextMenuBuilder>,
 
-    paste_handler: Option<Rc<dyn Fn(&gpui::ClipboardItem, &mut Window, &mut App) -> bool>>,
+    paste_handler: Option<super::PasteHandler>,
 }
 
 impl Editor {
@@ -211,7 +211,7 @@ mod tests {
                 text_size,
             }
         });
-        let state = state.unwrap();
+        let state = state.expect("editor state created by the test window");
         VisualTestContext::update(cx, |window, cx| window.draw(cx).clear(cx));
 
         cx.read(|cx| {
@@ -258,7 +258,7 @@ mod tests {
                 size,
             }
         });
-        let state = state.unwrap();
+        let state = state.expect("editor state created by the test window");
         VisualTestContext::update(cx, |window, cx| window.draw(cx).clear(cx));
 
         let frame = cx.debug_bounds("frame").expect("the frame must lay out");
@@ -310,7 +310,7 @@ mod tests {
                 text_size: None,
             }
         });
-        let state = state.unwrap();
+        let state = state.expect("editor state created by the test window");
         VisualTestContext::update(cx, |_, cx| {
             set_language_config(
                 "json",
@@ -421,7 +421,7 @@ mod tests {
                     text_size: None,
                 }
             });
-            let state = state.unwrap();
+            let state = state.expect("editor state created by the test window");
             VisualTestContext::update(cx, |window, cx| {
                 state.update(cx, |state, cx| {
                     state.set_highlighter("python", cx);
@@ -455,7 +455,7 @@ mod tests {
                 text_size: None,
             }
         });
-        let state = state.unwrap();
+        let state = state.expect("editor state created by the test window");
         VisualTestContext::update(cx, |window, cx| {
             state.update(cx, |state, cx| {
                 state.set_highlighter("rust", cx);

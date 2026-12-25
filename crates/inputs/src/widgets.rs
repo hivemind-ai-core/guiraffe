@@ -219,8 +219,8 @@ impl TagsInput {
                 &input,
                 window,
                 |this: &mut Self, _, e: &InputEvent, window, cx| match e {
-                    InputEvent::Change => this.on_change(window, cx),
-                    InputEvent::PressEnter { .. } => this.commit_rest(window, cx),
+                    InputEvent::Changed(_) => this.on_change(window, cx),
+                    InputEvent::Submitted { .. } => this.commit_rest(window, cx),
                     _ => {}
                 },
             );
@@ -327,7 +327,11 @@ impl Render for TagsInput {
                             this.backspace(cx);
                         }
                     }))
-                    .child(Input::new(&self.input).appearance(false)),
+                    .child(
+                        Input::new(&self.input)
+                            .size(guiraffe_core::Size::Md)
+                            .appearance(false),
+                    ),
             )
     }
 }

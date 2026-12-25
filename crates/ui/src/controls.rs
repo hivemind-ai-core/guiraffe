@@ -230,7 +230,7 @@ impl State {
                 });
                 let target = weak.clone();
                 subscriptions.push(App::subscribe(cx, &input, move |input, event, cx| {
-                    if !matches!(event, InputEvent::Change) {
+                    if !matches!(event, InputEvent::Changed(_)) {
                         return;
                     }
                     let Some(state) = target
@@ -420,7 +420,11 @@ impl Render for Control {
                 .as_ref()
                 .map(|input| {
                     let mut input = Input::new(input)
-                        .disabled(disabled)
+                        .props(guiraffe_components::input::InputProps {
+                            disabled,
+                            size: Some(control_size),
+                            ..Default::default()
+                        })
                         .with_size(size)
                         .text_size(font_size);
                     if let Some(border) = error_border {

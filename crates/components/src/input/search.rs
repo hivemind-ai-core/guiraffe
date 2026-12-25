@@ -19,7 +19,7 @@ use crate::{
     },
 };
 
-const CONTEXT: &'static str = "SearchPanel";
+const CONTEXT: &str = "SearchPanel";
 
 actions!(input, [Tab]);
 
@@ -101,11 +101,8 @@ impl<M: crate::input::overlay::OverlayMode> SearchPanel<M> {
                 vec![
                     cx.subscribe(&search_input, |this: &mut Self, _, ev: &InputEvent, cx| {
                         // Handle search input changes
-                        match ev {
-                            InputEvent::Change => {
-                                this.update_search_query(None, cx);
-                            }
-                            _ => {}
+                        if let InputEvent::Changed(_) = ev {
+                            this.update_search_query(None, cx);
                         }
                     }),
                 ];
@@ -144,7 +141,7 @@ impl<M: crate::input::overlay::OverlayMode> SearchPanel<M> {
             this.select_all(window, cx);
         });
 
-        // The `set_value` does not emit `InputEvent::Change`, so update the query
+        // The `set_value` does not emit `InputEvent::Changed`, so update the query
         // here to match the value of the search input.
         self.update_search_query(visible_range_offset, cx);
     }

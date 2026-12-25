@@ -127,7 +127,45 @@ pub fn input_style(disabled: bool, cx: &App) -> (Hsla, Hsla) {
     }
 }
 
-/// A text input element bind to an [`InputState`].
+/// Presentation shared by native and document inputs. Editing state belongs to InputState.
+#[derive(Clone, Debug)]
+pub struct InputProps {
+    pub size: Option<guiraffe_core::Size>,
+    pub disabled: bool,
+    pub readonly: bool,
+    pub cleanable: bool,
+    pub mask_toggle: bool,
+    pub appearance: bool,
+    pub bordered: bool,
+    pub focus_bordered: bool,
+    pub focus_policy: guiraffe_core::FocusPolicy,
+    pub tab_index: isize,
+    pub content_type: Option<InputContentType>,
+    pub accessibility_id: Option<SharedString>,
+    pub aria_label: Option<SharedString>,
+}
+
+impl Default for InputProps {
+    fn default() -> Self {
+        Self {
+            size: None,
+            disabled: false,
+            readonly: false,
+            cleanable: false,
+            mask_toggle: false,
+            appearance: true,
+            bordered: true,
+            focus_bordered: true,
+            focus_policy: Default::default(),
+            tab_index: 0,
+            content_type: None,
+            accessibility_id: None,
+            aria_label: None,
+        }
+    }
+}
+
+/// A single-line text field bound to an [`InputState`].
 #[derive(IntoElement)]
 pub struct Input {
     token_renderer: Option<crate::kit::base::input::InlineTokenRenderer>,
@@ -147,6 +185,7 @@ pub struct Input {
     readonly: bool,
     bordered: bool,
     focus_bordered: bool,
+    focus_policy: guiraffe_core::FocusPolicy,
     tab_index: isize,
     selected: bool,
     content_type: Option<InputContentType>,
@@ -157,11 +196,11 @@ pub struct Input {
     /// An optional context menu builder to allow a custom context menu on the input.
     ///
     /// If set, this overrides the built-in context menu.
-    context_menu_builder: Option<Rc<dyn Fn(InputMenu, &mut Window, &mut App) -> InputMenu>>,
+    context_menu_builder: Option<super::ContextMenuBuilder>,
 
     /// An optional paste handler. If set, it is invoked with the clipboard item
     /// before the default text insertion. Return `true` if handled.
-    paste_handler: Option<Rc<dyn Fn(&gpui::ClipboardItem, &mut Window, &mut App) -> bool>>,
+    paste_handler: Option<super::PasteHandler>,
 }
 
 impl Sizable for Input {
@@ -194,6 +233,35 @@ impl crate::kit::FocusableExt for Input {
 }
 
 impl Input {
+    pub fn props(mut self, props: InputProps) -> Self {
+        self.size = props
+            .size
+            .unwrap_or_else(|| guiraffe_core::StyleContext::current().control_size)
+            .into();
+        self.disabled = props.disabled;
+        self.readonly = props.readonly;
+        self.cleanable = props.cleanable;
+        self.mask_toggle = props.mask_toggle;
+        self.appearance = props.appearance;
+        self.bordered = props.bordered;
+        self.focus_bordered = props.focus_bordered;
+        self.focus_policy = props.focus_policy;
+        self.tab_index = props.tab_index;
+        self.content_type = props.content_type;
+        self.accessibility_id = props.accessibility_id;
+        self.aria_label = props.aria_label;
+        self
+    }
+
+    pub fn size(self, size: guiraffe_core::Size) -> Self {
+        self.with_size(size)
+    }
+
+    pub fn focus_policy(mut self, policy: guiraffe_core::FocusPolicy) -> Self {
+        self.focus_policy = policy;
+        self
+    }
+
     /// The element each atomic inline token renders as, in place of the default
     /// [`InputToken`](super::InputToken); editing and history stay
     /// with the input.
@@ -247,7 +315,7 @@ impl Input {
         Self {
             id: None,
             state,
-            size: Size::default(),
+            size: guiraffe_core::StyleContext::current().control_size.into(),
             style: StyleRefinement::default(),
             prefix: None,
             suffix: None,
@@ -259,6 +327,7 @@ impl Input {
             readonly: false,
             bordered: true,
             focus_bordered: true,
+            focus_policy: Default::default(),
             tab_index: 0,
             selected: false,
             content_type: None,
@@ -611,7 +680,17 @@ impl RenderOnce for Input {
             },
             cx,
         );
-        state.set_disabled(self.disabled, cx);
+        let disabled = self.disabled || state.host_disabled(cx);
+        let policy = self.focus_policy.resolve_in(
+            guiraffe_core::ResolvedFocus {
+                pointer: true,
+                tab: true,
+                indicator: guiraffe_core::FocusIndicator::Focused,
+            },
+            cx,
+        );
+        state.configure_focus(policy.pointer, policy.tab && !disabled, self.tab_index, cx);
+        state.set_presentation_disabled(disabled, cx);
         state.set_readonly(self.readonly, cx);
         state.set_text_align(text_align, cx);
         let custom = self.context_menu_builder.clone();
@@ -677,7 +756,6 @@ impl RenderOnce for Input {
 
         let presentation = state.presentation(cx);
         let content_type = self.content_type;
-        let disabled = self.disabled;
         let is_multi_line = presentation.is_multi_line();
         // Without a content type, a masked input is a password field to screen
         // readers, so they announce it as one.
@@ -750,11 +828,13 @@ impl RenderOnce for Input {
         );
         let id = self
             .id
+            .or_else(|| match &state {
+                TextInputState::Input(input) => input.read(cx).element_id(),
+                _ => None,
+            })
             .unwrap_or_else(|| ("input", state.entity_id()).into());
         BaseInput::new(id)
             .semantic_owner(state.entity_id())
-            .focused(focused)
-            .disabled(disabled)
             .track_focus(&frame_focus_handle)
             .on_mouse_down(MouseButton::Right, {
                 let state = state.clone();
@@ -767,14 +847,6 @@ impl RenderOnce for Input {
             })
             .when(disabled, |this| {
                 this.capture_any_mouse_down(|_, _, cx| cx.stop_propagation())
-            })
-            .styles(|styles| {
-                styles.focused(|style| {
-                    style.when(
-                        self.appearance && self.bordered && self.focus_bordered,
-                        |style| style.border_1().border_color(cx.theme().ring),
-                    )
-                })
             })
             // The editor owns text semantics. The frame still scopes addon
             // controls, custom IDs and focus styling without registering the
@@ -804,8 +876,15 @@ impl RenderOnce for Input {
             .gap(gap_x)
             .refine_style(&self.style)
             .when(
-                focused && self.appearance && self.bordered && self.focus_bordered,
-                |this| this.focus_ring_style(window, cx),
+                policy.indicator_visible(focused, window.last_input_was_keyboard())
+                    && self.appearance
+                    && self.bordered
+                    && self.focus_bordered,
+                |this| {
+                    this.focus_ring_style(window, cx)
+                        .border_1()
+                        .border_color(cx.theme().ring)
+                },
             )
             .children(prefix.map(|p| {
                 div()
@@ -848,10 +927,10 @@ impl RenderOnce for Input {
             .children(overlays.floating)
             .when_some(paste_handler, |this, handler| {
                 this.capture_action(move |_: &crate::kit::base::input::Paste, window, cx| {
-                    if let Some(clipboard) = cx.read_from_clipboard() {
-                        if handler(&clipboard, window, cx) {
-                            cx.stop_propagation();
-                        }
+                    if let Some(clipboard) = cx.read_from_clipboard()
+                        && handler(&clipboard, window, cx)
+                    {
+                        cx.stop_propagation();
                     }
                 })
             })
@@ -1240,12 +1319,12 @@ mod tests {
                 });
                 cx.new(|cx| Root::new(probe, window, cx))
             })
-            .unwrap()
+            .expect("test window available")
         });
-        let input = input.unwrap();
-        let textarea = textarea.unwrap();
-        let editor = editor.unwrap();
-        let other_focus = other_focus.unwrap();
+        let input = input.expect("input created by the test window");
+        let textarea = textarea.expect("textarea created by the test window");
+        let editor = editor.expect("editor created by the test window");
+        let other_focus = other_focus.expect("second focus target created");
         let mut cx = gpui::VisualTestContext::from_window(window.into(), cx);
 
         // Focusing each kind of input registers it, and blurring clears it.
@@ -1316,11 +1395,11 @@ mod tests {
                 probe_entity = Some(probe.clone());
                 cx.new(|cx| Root::new(probe, window, cx))
             })
-            .unwrap()
+            .expect("test window available")
         });
-        let input: AnyInputState = input.unwrap().into();
-        let other_focus = other_focus.unwrap();
-        let probe = probe_entity.unwrap();
+        let input: AnyInputState = input.expect("input created by the test window").into();
+        let other_focus = other_focus.expect("second focus target created");
+        let probe = probe_entity.expect("mounted focus probe");
         let mut cx = gpui::VisualTestContext::from_window(window.into(), cx);
 
         cx.update(|window, cx| {

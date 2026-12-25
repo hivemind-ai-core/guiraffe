@@ -156,7 +156,7 @@ impl SpotlightState {
         let placeholder = labels.placeholder.clone();
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let subscription = cx.subscribe_in(&input, window, |this, input, event, _, cx| {
-            if let InputEvent::Change = event {
+            if let InputEvent::Changed(_) = event {
                 let query = input.read(cx).value();
                 this.apply_query(&query, cx);
             }

@@ -87,7 +87,7 @@ pub use guiraffe_text::{
     Decrement, Increment, NumberInputEvent, NumberStep, StepAction, step_value,
 };
 pub use guiraffe_text::{DeferredPopover, GlobalState};
-pub use guiraffe_text::{Editor, Input, InputBase, InputStyles, Textarea};
+pub use guiraffe_text::{Editor, Input, InputBase, Textarea};
 pub use guiraffe_text::{
     InlineElement, InlineRenderContext, MarkdownExtensions, MarkdownNode, MarkdownParseContext,
     MarkdownPlugin, RangeHighlight, RangeHighlightError, RenderedText, SelectionFormat, TableData,

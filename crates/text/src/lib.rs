@@ -39,7 +39,7 @@ pub mod undo_history;
 
 pub use global_state::{DeferredPopover, GlobalState};
 pub use history::History;
-pub use input::{Editor, Input, InputBase, InputStyles, Textarea};
+pub use input::{Editor, Input, InputBase, Textarea};
 pub use number_input::{
     Decrement, Increment, NumberInputEvent, NumberStep, StepAction, step_value,
 };

@@ -18,7 +18,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new(
             "space",
             Confirm { secondary: false },
-            Some("Select && !Input"),
+            Some("Select && !GrInput"),
         ),
         KeyBinding::new("up", SelectUp, Some(CONTEXT)),
         KeyBinding::new("down", SelectDown, Some(CONTEXT)),

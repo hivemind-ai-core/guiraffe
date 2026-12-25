@@ -236,7 +236,7 @@ where
             input.set_value(query.clone(), window, cx);
         });
 
-        // `set_value` does not emit `InputEvent::Change`, so start the search here.
+        // `set_value` does not emit `InputEvent::Changed`, so start the search here.
         self.start_search(query.trim().to_string(), window, cx);
     }
 
@@ -293,7 +293,7 @@ where
         cx: &mut Context<Self>,
     ) {
         match event {
-            InputEvent::Change => {
+            InputEvent::Changed(_) => {
                 let text = state.read(cx).value();
                 let text = text.trim().to_string();
                 if Some(&text) == self.last_query.as_ref() {

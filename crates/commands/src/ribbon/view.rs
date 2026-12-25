@@ -543,7 +543,7 @@ impl RibbonState {
                     &input,
                     window,
                     |this: &mut Self, input, event: &InputEvent, window, cx| {
-                        if let InputEvent::PressEnter { .. } = event {
+                        if let InputEvent::Submitted { .. } = event {
                             let value = input.read(cx).value().to_string();
                             this.submit(&value, window, cx);
                         }

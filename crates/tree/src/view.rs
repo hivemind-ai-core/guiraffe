@@ -369,7 +369,7 @@ impl<const P: bool> TreeView<P> {
         }
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Filter properties"));
         let subscription = cx.subscribe(&input, |this, input, event, cx| {
-            if matches!(event, InputEvent::Change) {
+            if matches!(event, InputEvent::Changed(_)) {
                 let query = input.read(cx).value().trim().to_lowercase();
                 if this
                     .filter
@@ -1389,7 +1389,7 @@ impl<const P: bool> TreeView<P> {
                     &input,
                     window,
                     move |this, _, event, window, cx| {
-                        if matches!(event, InputEvent::PressEnter { .. })
+                        if matches!(event, InputEvent::Submitted { .. })
                             && this.edit.as_ref().is_some_and(|edit| edit.id == id)
                         {
                             this.commit_edit(window, cx);
@@ -1413,7 +1413,7 @@ impl<const P: bool> TreeView<P> {
             input.update(cx, |input, cx| input.set_value(text, window, cx));
             let subscription =
                 cx.subscribe_in(&input, window, move |this, _, event, window, cx| {
-                    if matches!(event, InputEvent::PressEnter { shift: false, .. })
+                    if matches!(event, InputEvent::Submitted { shift: false, .. })
                         && this.edit.as_ref().is_some_and(|edit| edit.id == id)
                     {
                         this.commit_edit(window, cx);
@@ -1431,7 +1431,7 @@ impl<const P: bool> TreeView<P> {
             input.update(cx, |input, cx| input.set_value(text, window, cx));
             let subscription =
                 cx.subscribe_in(&input, window, move |this, _, event, window, cx| {
-                    if matches!(event, InputEvent::PressEnter { .. })
+                    if matches!(event, InputEvent::Submitted { .. })
                         && this.edit.as_ref().is_some_and(|edit| edit.id == id)
                     {
                         this.commit_edit(window, cx);
@@ -2682,9 +2682,12 @@ impl<const P: bool> Render for TreeView<P> {
                     .items_center()
                     .gap(px(4.))
                     .child(
-                        div()
-                            .flex_1()
-                            .child(Input::new(input).aria_label("Filter properties").w_full()),
+                        div().flex_1().child(
+                            Input::new(input)
+                                .size(guiraffe_core::Size::Md)
+                                .aria_label("Filter properties")
+                                .w_full(),
+                        ),
                     )
                     .child(
                         Checkbox::new("show-advanced-properties")

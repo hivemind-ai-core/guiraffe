@@ -19,6 +19,7 @@ fn kind(surface: &str) -> Option<&'static str> {
         "code::DecorationLayerOptions" => "code-viewer",
         "flow-core::Edge" | "flow-core::LayoutOptions" => "flow",
         "components::CardSection" => "card-section",
+        "components::Input" | "components::InputProps" => "text-input",
         "components::Button" | "components::ButtonProps" => "button",
         "components::SpeedDial" => "speed-dial",
         "components::Spoiler" => "spoiler",
@@ -114,6 +115,388 @@ fn kind(surface: &str) -> Option<&'static str> {
 
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
+    (
+        "components::Editor",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::appearance",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::aria_label",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::bordered",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::context_menu",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::disabled",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::h",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::new",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::on_paste",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::readonly",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::role",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::tab_index",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Input::accessibility_id",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::appearance",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::Input::aria_label",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::bordered",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::Input::cleanable",
+        "Native clear button for an editor entity",
+    ),
+    (
+        "components::Input::content_type",
+        "Native platform text entry and password handling",
+    ),
+    (
+        "components::Input::context_menu",
+        "Callback receives native menu or clipboard data",
+    ),
+    (
+        "components::Input::focus_bordered",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::Input::focus_policy",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::h",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::Input::h_full",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::Input::id",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::mask_toggle",
+        "Native platform text entry and password handling",
+    ),
+    (
+        "components::Input::on_paste",
+        "Callback receives native menu or clipboard data",
+    ),
+    (
+        "components::Input::on_token_click",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::Input::on_token_hover",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    ("components::Input::prefix", "Native child element slot"),
+    (
+        "components::Input::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::Input::readonly",
+        "Native selectable read-only editor",
+    ),
+    (
+        "components::Input::role",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::size",
+        "Field geometry and decoration use the host style context",
+    ),
+    ("components::Input::suffix", "Native child element slot"),
+    (
+        "components::Input::tab_index",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::token",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::InputGroup",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::addon",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::aria_label",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::disabled",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::input",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::invalid",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::new",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::readonly",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupAddon",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupAddon::align",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupAddon::new",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::accessibility_label",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::dropdown_caret",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::icon",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::label",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::loading",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::loading_icon",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::new",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::on_click",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::outline",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::tab_index",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::tooltip",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::tooltip_show_delay",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::variant",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupInput",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupText",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupText::new",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupTextarea",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputProps::field accessibility_id",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::InputProps::field appearance",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::InputProps::field aria_label",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::InputProps::field bordered",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::InputProps::field cleanable",
+        "Native clear button for an editor entity",
+    ),
+    (
+        "components::InputProps::field content_type",
+        "Native platform text entry and password handling",
+    ),
+    (
+        "components::InputProps::field focus_bordered",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::InputProps::field focus_policy",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::InputProps::field mask_toggle",
+        "Native platform text entry and password handling",
+    ),
+    (
+        "components::InputProps::field readonly",
+        "Native selectable read-only editor",
+    ),
+    (
+        "components::InputProps::field size",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::InputProps::field tab_index",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::InputToken",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::InputToken::icon",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::InputToken::new",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::Textarea",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::accessibility_id",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::appearance",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::aria_label",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::bordered",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::context_menu",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::disabled",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::h",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::new",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::on_paste",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::on_token_click",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::Textarea::on_token_hover",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::Textarea::readonly",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::role",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::tab_index",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::token",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::fn clear_button",
+        "Native clear button for an editor entity",
+    ),
     (
         "components::Button::active_bg",
         "Native pressed-state paint",
@@ -4111,7 +4494,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
 const PROTOCOL_CONTROLS: &[&str] = &[
     "components::ToggleControl",
     "components::CycleControl",
-    "components::TextInputControl",
     "components::SelectControl",
     "components::MenuControl",
     "components::ValueControl",

@@ -199,14 +199,14 @@ impl ColorPickerState {
             &hex_input,
             window,
             |this, input, event: &InputEvent, window, cx| match event {
-                InputEvent::Change => {
+                InputEvent::Changed(_) => {
                     let value = input.read(cx).value();
                     if this.preview_hex(value.as_str(), window, cx) {
                         let color = this.preview.expect("valid hex leaves a preview");
                         this.sliders.write(color, window, cx);
                     }
                 }
-                InputEvent::PressEnter { .. } => {
+                InputEvent::Submitted { .. } => {
                     let value = input.read(cx).value();
                     this.commit_hex(value.as_str(), window, cx);
                 }
@@ -862,7 +862,9 @@ mod tests {
             let input = state.read(cx).hex_input().clone();
             input.update(cx, |input, cx| {
                 input.set_value("#00FF00", window, cx);
-                cx.emit(InputEvent::Change);
+                cx.emit(InputEvent::Changed(
+                    guiraffe_core::protocol::Source::Keyboard,
+                ));
             });
         });
 

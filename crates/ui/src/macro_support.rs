@@ -315,10 +315,10 @@ pub fn field<'a>(value: &'a Value, name: &'static str) -> Option<&'a Value> {
 // ---- Bound control entities (`guiraffe_components::controls`) ---------------------------
 
 use guiraffe_components::controls::{
-    SelectBuilder, SelectControl, SelectValue, SelectedValue, TextInputBuilder, TextInputControl,
-    TextInputEvent, ToggleBuilder, ToggleControl, ToggleEvent, ToggleStyle, ValueBuilder,
-    ValueControl, ValueEvent,
+    SelectBuilder, SelectControl, SelectValue, SelectedValue, ToggleBuilder, ToggleControl,
+    ToggleEvent, ToggleStyle, ValueBuilder, ValueControl, ValueEvent,
 };
+use guiraffe_components::input::{Input, InputBuilder, InputEvent, InputState};
 use guiraffe_core::protocol::Source;
 
 pub use guiraffe_state::{derived, derived2, derived3, derived4};
@@ -333,6 +333,9 @@ pub trait ControlEntity: Render + Sized + 'static {
         window: &mut Window,
         cx: &mut App,
     ) -> guiraffe_gpui::Entity<Self>;
+    fn element(control: guiraffe_gpui::Entity<Self>, _: &App) -> AnyElement {
+        AnyView::from(control).into_any_element()
+    }
     /// The handle that takes keyboard focus, for controls that take it.
     fn focus(&self, _cx: &App) -> Option<guiraffe_gpui::FocusHandle> {
         None
@@ -346,7 +349,7 @@ pub trait ControlBinding: ControlEntity + guiraffe_gpui::EventEmitter<Self::Even
     type Value: Clone + PartialEq + 'static;
     type Event: 'static;
     fn initial(builder: Self::Builder, value: &Self::Value) -> Self::Builder;
-    fn edited(event: &Self::Event) -> Option<(Self::Value, Source)>;
+    fn edited(&self, event: &Self::Event) -> Option<(Self::Value, Source)>;
     fn host_set(&mut self, value: &Self::Value, cx: &mut Context<Self>);
 }
 
@@ -365,21 +368,27 @@ impl ControlEntity for ToggleControl {
     }
 }
 
-impl ControlEntity for TextInputControl {
-    type Builder = TextInputBuilder;
-    fn builder() -> TextInputBuilder {
-        TextInputControl::new()
+impl ControlEntity for InputState {
+    type Builder = InputBuilder;
+    fn builder() -> InputBuilder {
+        InputBuilder::default()
     }
     fn build(
-        builder: TextInputBuilder,
+        builder: InputBuilder,
         window: &mut Window,
         cx: &mut App,
     ) -> guiraffe_gpui::Entity<Self> {
         builder.build(window, cx)
     }
     fn focus(&self, cx: &App) -> Option<guiraffe_gpui::FocusHandle> {
-        self.input()
-            .map(|input| guiraffe_gpui::Focusable::focus_handle(input.read(cx), cx))
+        Some(guiraffe_gpui::Focusable::focus_handle(self, cx))
+    }
+    fn element(control: guiraffe_gpui::Entity<Self>, _: &App) -> AnyElement {
+        use guiraffe_gpui::{ParentElement, Styled};
+        guiraffe_gpui::div()
+            .w_full()
+            .child(Input::new(&control).size(guiraffe_core::Size::Md))
+            .into_any_element()
     }
 }
 
@@ -422,7 +431,7 @@ macro_rules! param_entity {
             fn initial(builder: $builder, value: &f64) -> $builder {
                 builder.value(*value)
             }
-            fn edited(event: &ValueEvent) -> Option<(f64, Source)> {
+            fn edited(&self, event: &ValueEvent) -> Option<(f64, Source)> {
                 match event {
                     ValueEvent::Changed(value, source) => Some((*value, *source)),
                     _ => None,
@@ -444,7 +453,7 @@ macro_rules! toggle_binding {
             fn initial(builder: Self::Builder, value: &bool) -> Self::Builder {
                 builder.checked(*value)
             }
-            fn edited(event: &ToggleEvent) -> Option<(bool, Source)> {
+            fn edited(&self, event: &ToggleEvent) -> Option<(bool, Source)> {
                 let ToggleEvent::Changed(checked, source) = event;
                 Some((*checked, *source))
             }
@@ -456,18 +465,20 @@ macro_rules! toggle_binding {
 }
 toggle_binding!(ToggleControl);
 
-impl ControlBinding for TextInputControl {
+impl ControlBinding for InputState {
     type Value = SharedString;
-    type Event = TextInputEvent;
-    fn initial(builder: TextInputBuilder, value: &SharedString) -> TextInputBuilder {
+    type Event = InputEvent;
+    fn initial(builder: InputBuilder, value: &SharedString) -> InputBuilder {
         builder.value(value.clone())
     }
-    fn edited(event: &TextInputEvent) -> Option<(SharedString, Source)> {
-        let TextInputEvent::Changed(value, source) = event;
-        Some((value.clone(), *source))
+    fn edited(&self, event: &InputEvent) -> Option<(SharedString, Source)> {
+        let InputEvent::Changed(source) = event else {
+            return None;
+        };
+        Some((self.value(), *source))
     }
     fn host_set(&mut self, value: &SharedString, cx: &mut Context<Self>) {
-        self.set_value(value.clone(), cx);
+        self.set_bound_value(value.clone(), cx);
     }
 }
 
@@ -478,7 +489,7 @@ impl<T: SelectValue> ControlBinding for SelectControl<T> {
     fn initial(builder: SelectBuilder<T>, value: &T) -> SelectBuilder<T> {
         builder.selected_value(value)
     }
-    fn edited(event: &SelectedValue<T>) -> Option<(T, Source)> {
+    fn edited(&self, event: &SelectedValue<T>) -> Option<(T, Source)> {
         Some((event.0.clone(), event.1))
     }
     fn host_set(&mut self, value: &T, cx: &mut Context<Self>) {
@@ -487,7 +498,7 @@ impl<T: SelectValue> ControlBinding for SelectControl<T> {
 }
 
 /// A handle to a control entity mounted by `ui!`, for focus, tests and direct calls:
-/// `TextInputControl { value <=> reason  handle: self.reason.clone() }`. Create it once
+/// `InputState { value <=> reason  handle: self.reason.clone() }`. Create it once
 /// (in the view's constructor); it fills when the control mounts.
 pub struct ControlHandle<C>(std::rc::Rc<std::cell::RefCell<Option<guiraffe_gpui::WeakEntity<C>>>>);
 
@@ -544,7 +555,15 @@ struct ControlState<C> {
     _parts: Vec<SetupParts<C>>,
 }
 
-/// A protocol control entity mounted by `ui!`, with its binding, `on_click` and handle.
+// Keep presentation reads inside the keyed site. Otherwise the surrounding
+// view observes the input editor and redraws unrelated derived bindings.
+impl<C: ControlEntity> Render for ControlState<C> {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        C::element(self.control.clone(), cx)
+    }
+}
+
+/// A protocol control entity mounted by `ui!` with its binding and handle.
 /// Built once per site; host writes go through the control's non-emitting setter, edits come
 /// back from its typed event as `Set` events, and activations as events, tagged with their
 /// source.
@@ -602,9 +621,9 @@ impl<C: ControlEntity, S: Clone + PartialEq + 'static> ControlSite<C, S> {
             );
             let subscription = two_way.then(|| {
                 let store = store.downgrade();
-                cx.subscribe(control, move |_, event: &C::Event, cx| {
+                cx.subscribe(control, move |entity, event: &C::Event, cx| {
                     if let (Some((value, source)), Some(store)) =
-                        (C::edited(event), store.upgrade())
+                        (entity.read(cx).edited(event), store.upgrade())
                     {
                         store.set_from(lens, value, source, cx);
                     }
@@ -660,10 +679,9 @@ impl<C: ControlEntity, S: Clone + PartialEq + 'static> RenderOnce for ControlSit
                 _parts: parts,
             }
         });
-        let control = site.read(cx).control.clone();
         if let Some(handle) = handle {
-            handle.set(&control);
+            handle.set(&site.read(cx).control);
         }
-        AnyView::from(control)
+        site
     }
 }

@@ -62,7 +62,7 @@ impl Showcase {
             .unwrap_or(0);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search components…"));
         cx.subscribe_in(&search, window, |this, input, ev, _, cx| {
-            if let InputEvent::Change = ev {
+            if let InputEvent::Changed(_) = ev {
                 this.query = input.read(cx).value();
                 cx.notify();
             }
@@ -255,7 +255,11 @@ impl Render for Showcase {
                         .size(Size::Sm),
                     )
                     .child(div().flex_1())
-                    .child(div().w(px(260.)).child(Input::new(&self.search)))
+                    .child(
+                        div()
+                            .w(px(260.))
+                            .child(Input::new(&self.search).size(guiraffe_core::Size::Md)),
+                    )
                     .child(
                         ActionIcon::new(
                             "theme",

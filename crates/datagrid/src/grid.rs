@@ -3504,7 +3504,14 @@ impl Render for RowView {
                                     core.cancel_edit(window, cx);
                                 }
                             })
-                            .child(Input::new(input).appearance(false).h_full().w_full().p_0()),
+                            .child(
+                                Input::new(input)
+                                    .size(guiraffe_core::Size::Md)
+                                    .appearance(false)
+                                    .h_full()
+                                    .w_full()
+                                    .p_0(),
+                            ),
                     )
                     .child(cursor_box(hsla(if error.is_some() {
                         pal.error

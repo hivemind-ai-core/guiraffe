@@ -98,7 +98,7 @@ impl SignupForm {
             .into_iter()
             .map(|input| {
                 cx.subscribe(input, |_, _, event: &InputEvent, cx| {
-                    if matches!(event, InputEvent::Change) {
+                    if matches!(event, InputEvent::Changed(_)) {
                         cx.notify();
                     }
                 })

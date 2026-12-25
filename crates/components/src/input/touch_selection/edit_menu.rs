@@ -18,7 +18,7 @@ const ROW_HEIGHT: Pixels = px(32.);
 /// One command in the edit menu.
 pub(crate) struct EditMenuItem {
     label: SharedString,
-    on_click: Rc<dyn Fn(&mut Window, &mut App)>,
+    on_click: EditHandler,
 }
 
 impl EditMenuItem {
@@ -150,3 +150,5 @@ impl RenderOnce for EditMenu {
         .with_priority(crate::kit::base::POPUP_PRIORITY)
     }
 }
+
+type EditHandler = Rc<dyn Fn(&mut Window, &mut App)>;

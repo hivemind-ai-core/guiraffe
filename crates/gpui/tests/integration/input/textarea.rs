@@ -63,7 +63,10 @@ fn composer(
         cx.new(|cx| {
             let text = cx.new(|cx| configure(TextareaState::new(window, cx)));
             let subscription = cx.subscribe(&text, |this: &mut Composer, text, event, cx| {
-                if let InputEvent::PressEnter { secondary, shift } = event {
+                if let InputEvent::Submitted {
+                    secondary, shift, ..
+                } = event
+                {
                     this.enters
                         .push((*secondary, *shift, text.read(cx).value().to_string()));
                 }
