@@ -13,10 +13,8 @@ pub use multi_window::{DockAction, DockControl, DockablePanel};
 use guiraffe_gpui::{App, Entity, SharedString, Subscription, Window};
 use guiraffe_layout::LayoutStore;
 
-pub use gpui_component::dock::{
-    DockArea, DockAreaState, DockEvent, DockPlacement, DockSkin, Panel, PanelBuildContext,
-    PanelEvent, PanelRegistry, PanelState, panel_handle, register_panel,
-};
+pub(crate) mod kit;
+pub use kit::*;
 
 /// Construct a dock and its managed pointer-gesture overlay.
 ///
@@ -43,6 +41,7 @@ pub fn new_native_dock(
 }
 
 fn init(cx: &mut App) {
+    kit::init(cx);
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         gpui_component::init(cx);
     }

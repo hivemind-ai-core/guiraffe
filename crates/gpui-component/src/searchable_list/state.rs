@@ -253,7 +253,8 @@ where
 }
 
 /// `element` as the surface of `overlay` (its hitbox recorded), or unchanged without one.
-pub(crate) fn overlay_surface(
+#[doc(hidden)]
+pub fn overlay_surface(
     overlay: Option<&gpui_base::OverlayNode>,
     element: impl gpui::IntoElement,
 ) -> gpui::AnyElement {

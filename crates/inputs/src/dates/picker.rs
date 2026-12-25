@@ -2,7 +2,7 @@
 //! [`DateTimePicker`] and [`DateTimeRangePicker`].
 //!
 //! Built from Kit parts: Kit's [`CalendarState`] (selection, month/year views, disabled
-//! matcher) rendered through the unstyled `gpui_base::Calendar`, Kit's segmented
+//! matcher) rendered through the unstyled `base::Calendar`, Kit's segmented
 //! `TimeFieldState`/`base::TimeField` for times, Kit `Button`s for presets, and Kit's
 //! positioning via GPUI `anchored`. GUIraffe owns the trigger, the popover, the theme
 //! tokens and API conventions §12 behaviour, which Kit's `DatePicker` facade cannot be configured to
@@ -10,12 +10,15 @@
 
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
-use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
-use gpui_base::{
-    Calendar as BaseCalendar, CalendarEvent, CalendarItemKind, CalendarState, CalendarView, Date,
-    HourCycle, Matcher, TimeField as BaseTimeField, TimeFieldEvent, TimeFieldState, TimePrecision,
+use super::kit::base::calendar::{
+    Calendar as BaseCalendar, CalendarEvent, CalendarItem, CalendarItemKind, CalendarState,
+    CalendarView, Date, Matcher,
+};
+use super::kit::base::time_field::{
+    HourCycle, TimeField as BaseTimeField, TimeFieldEvent, TimeFieldState, TimePrecision,
     TimeSegment,
 };
+use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
 use gpui_component::{
     Disableable, Selectable, Sizable,
     button::{Button, ButtonVariants},
@@ -1142,7 +1145,7 @@ impl<V: PickerValue> Picker<V> {
                     .border_color(h(Rgb::TRANSPARENT))
                     .text_size(px(l.font))
                     .text_color(h(p.text));
-                let pressable = |el: gpui_base::CalendarItem, disabled: bool| {
+                let pressable = |el: CalendarItem, disabled: bool| {
                     if disabled {
                         el.text_color(h(p.disabled)).cursor_not_allowed()
                     } else {

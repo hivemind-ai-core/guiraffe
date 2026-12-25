@@ -4,7 +4,8 @@
 //! colors, sizing, and motion belong to applications or the
 //! `gpui-component` façade.
 
-mod a11y_disabled;
+#[doc(hidden)]
+pub mod a11y_disabled;
 mod accordion;
 pub use guiraffe_text::actions;
 mod alert_dialog;
@@ -13,19 +14,13 @@ pub use guiraffe_motion::kit::animation;
 pub use guiraffe_text::async_util;
 mod avatar;
 mod button;
-mod calendar;
 mod checkbox;
 mod color_picker;
 /// The control state traits, now in `guiraffe_core::props`.
 pub mod component_traits {
     pub use guiraffe_core::props::{Collapsible, Disableable, FocusableExt, Selectable};
 }
-// Hidden: the `inputs` document date widget still draws Kit's picker until #299 WP13
-// maps it onto `guiraffe_inputs::DatePicker`.
-#[doc(hidden)]
-pub mod date_picker;
 mod dialog;
-pub mod dock;
 mod hover_card;
 pub use guiraffe_text::input;
 mod list_settings;
@@ -45,7 +40,6 @@ pub mod tabs;
 #[doc(hidden)]
 pub mod slider;
 pub use guiraffe_text::theme_tokens;
-mod time_field;
 mod toast;
 mod tooltip;
 
@@ -56,18 +50,12 @@ pub use alert_dialog::{
 };
 pub use avatar::{Avatar, AvatarFallback, AvatarImage};
 pub use button::{Button, ButtonStyles};
-pub use calendar::{
-    Calendar, CalendarEvent, CalendarItem, CalendarItemKind, CalendarItemState, CalendarState,
-    CalendarView, Date, IntervalMatcher, Matcher, RangeMatcher,
-};
 pub use checkbox::{
     Checkbox, CheckboxIndicator, CheckboxIndicatorStyles, CheckboxState, CheckboxStyles,
 };
 pub use color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState, ColorSwatch, HslaSliders};
 pub use component_traits::FocusableExt;
 pub use component_traits::{Disableable, Selectable};
-#[doc(hidden)]
-pub use date_picker::DatePicker;
 pub use dialog::{
     Dialog, DialogBackdrop, DialogChangeReason, DialogClose, DialogDescription, DialogHandle,
     DialogPopup, DialogTitle, DialogTrigger,
@@ -151,10 +139,6 @@ pub use switch::{
 };
 #[doc(hidden)]
 pub use tabs::{Tab, TabStyles, Tabs};
-pub use time_field::{
-    HourCycle, TimeField, TimeFieldEvent, TimeFieldSegment, TimeFieldSegmentState, TimeFieldState,
-    TimePrecision, TimeSegment,
-};
 pub use toast::{
     Toast, ToastAdvance, ToastManager, ToastMotion, ToastOptions, ToastStack, ToastStackState,
     ToastTransitionStatus,
@@ -180,7 +164,6 @@ pub fn init(cx: &mut App) {
     sheet::init(cx);
     color_picker::init(cx);
     select::init(cx);
-    time_field::init(cx);
     guiraffe_core::root::init(cx);
 }
 

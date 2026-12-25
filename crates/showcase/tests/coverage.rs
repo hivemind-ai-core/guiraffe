@@ -27,6 +27,11 @@ fn scan(dir: &Path, krate: &str, out: &mut BTreeSet<(String, String)>) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let p = e.path();
+        // #299 WP5 keeps the moved Kit engines separate from document authoring.
+        // WP14 classifies the dock surface when it merges with the host API.
+        if p.ends_with("dnd/src/dock/kit") || p.ends_with("inputs/src/dates/kit") {
+            continue;
+        }
         if p.is_dir() {
             scan(&p, krate, out);
             continue;

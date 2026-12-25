@@ -1,6 +1,6 @@
 //! Explicit window moves for application-owned panel instances.
 use super::{DockArea, DockPlacement, Panel, panel_handle};
-use gpui_component::dock::{InsertTarget, NodeId, PaneRef, PaneTree, PanelId};
+use crate::dock::{InsertTarget, NodeId, PaneRef, PaneTree, PanelId};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe, names,
 };
@@ -452,8 +452,8 @@ mod tests {
     use super::*;
     #[test]
     fn returns_to_saved_tab_and_falls_back_when_group_is_removed() {
+        use crate::dock::RootKind;
         use gpui_base::Placement;
-        use gpui_component::dock::RootKind;
         let mut tree = PaneTree::new(RootKind::Any);
         let first = PanelId::from_u64(1);
         let second = PanelId::from_u64(2);

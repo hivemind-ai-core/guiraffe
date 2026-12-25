@@ -115,7 +115,8 @@ fn exposes_accessibility_value(content_type: Option<InputContentType>) -> bool {
 }
 
 /// Returns `(background, foreground)` colors for input-like components.
-pub(crate) fn input_style(disabled: bool, cx: &App) -> (Hsla, Hsla) {
+#[doc(hidden)]
+pub fn input_style(disabled: bool, cx: &App) -> (Hsla, Hsla) {
     if disabled {
         (
             cx.theme().input.mix_oklab(cx.theme().transparent, 0.8),

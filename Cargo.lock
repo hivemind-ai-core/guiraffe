@@ -2915,7 +2915,10 @@ dependencies = [
  "guiraffe-gpui-component",
  "guiraffe-layout",
  "guiraffe-windows",
+ "serde",
  "serde_json",
+ "smallvec",
+ "tracing",
 ]
 
 [[package]]
@@ -3449,6 +3452,7 @@ dependencies = [
  "guiraffe-gpui-assets",
  "guiraffe-gpui-base",
  "guiraffe-gpui-component",
+ "guiraffe-macros",
  "guiraffe-test",
  "image",
 ]
