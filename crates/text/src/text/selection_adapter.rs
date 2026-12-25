@@ -1,9 +1,8 @@
 use std::{cell::RefCell, ops::RangeInclusive, rc::Rc};
 
 use crate::{
-    GlobalState, TextSelectionContentKey, TextSelectionCoverage, TextSelectionEndpoint,
-    TextSelectionEvent, TextSelectionHandle, TextSelectionRegistration, TextSelectionRun,
-    TextSelectionSnapshot,
+    TextSelectionContentKey, TextSelectionCoverage, TextSelectionEndpoint, TextSelectionEvent,
+    TextSelectionHandle, TextSelectionRegistration, TextSelectionRun, TextSelectionSnapshot,
 };
 use gpui::{App, Bounds, EntityId, Hitbox, Pixels, Point, WeakEntity, Window};
 
@@ -233,7 +232,7 @@ impl TextViewSelectionAdapter {
                             projection.reset();
                         }
                         for (projection, cell) in &frame.copy_projections {
-                            match crate::global_state::confine_to_cell(
+                            match crate::draw_state::confine_to_cell(
                                 anchor_cell.map(|bounds| (start, bounds)),
                                 *cell,
                                 start,
@@ -309,7 +308,7 @@ impl TextViewSelectionAdapter {
 
     /// Registers `projection` as it paints, with the table cell it is in.
     pub(super) fn register_copy_projection(&self, projection: CopyProjection, cx: &App) {
-        let cell = GlobalState::global(cx).table_cell();
+        let cell = crate::draw_state::TextDrawState::global(cx).table_cell();
         self.frame
             .borrow_mut()
             .copy_projections
@@ -398,11 +397,11 @@ impl TextViewSelectionAdapter {
         cx: &App,
     ) -> Option<(Point<Pixels>, Point<Pixels>)> {
         let (anchor, cursor) = self.selection_points(cx)?;
-        crate::global_state::confine_to_cell(
+        crate::draw_state::confine_to_cell(
             self.selection
                 .table_cell_selection(cx)
                 .map(|bounds| (anchor, bounds)),
-            GlobalState::global(cx).table_cell(),
+            crate::draw_state::TextDrawState::global(cx).table_cell(),
             anchor,
             cursor,
         )

@@ -4,13 +4,13 @@
 //! alignment, and viewport clamping cannot drift apart between popups,
 //! tooltips, and menus.
 
-use gpui::{
+use crate::gpui::{
     Anchor, AnyElement, App, Bounds, Decorations, Display, Edges, Element, GlobalElementId,
     Half as _, HitboxBehavior, InspectorElementId, IntoElement, LayoutId, ParentElement, Pixels,
     Point, Position, Size, Style, Window, point, px,
 };
 
-use crate::Placement;
+use crate::gpui::Placement;
 use std::{cell::Cell, rc::Rc};
 
 /// Alignment of a popup along the side it is placed on.
@@ -334,7 +334,7 @@ impl Element for Positioner {
     type RequestLayoutState = PositionerState;
     type PrepaintState = ();
 
-    fn id(&self) -> Option<gpui::ElementId> {
+    fn id(&self) -> Option<crate::gpui::ElementId> {
         None
     }
 
@@ -451,7 +451,7 @@ impl IntoElement for Positioner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::Tiling;
+    use guiraffe_gpui::Tiling;
 
     const MARGIN: Pixels = px(4.);
 

@@ -1,6 +1,6 @@
 use std::fmt::{Debug, Display};
 
-use gpui::ElementId;
+use crate::gpui::ElementId;
 
 /// Represents an index path in a list, which consists of a section index,
 ///

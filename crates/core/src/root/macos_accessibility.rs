@@ -1,6 +1,8 @@
+// The Objective-C subclass that forwards hit tests needs raw messages.
+#![allow(unsafe_code)]
 use std::{ffi::CString, ptr::null_mut};
 
-use gpui::Window;
+use crate::gpui::Window;
 use objc2::{
     Message,
     encode::{Encode, EncodeArguments, EncodeReturn, Encoding},

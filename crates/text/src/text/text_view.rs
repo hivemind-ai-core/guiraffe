@@ -15,7 +15,7 @@ use crate::text::node::{CodeBlock, TableData};
 use crate::text::range_highlight::{PendingReveal, RevealProgress};
 use crate::text::state::{LineSpan, SelectionFormat, TextViewState};
 use crate::text::stream_fade::TextViewMotion;
-use crate::{GlobalState, TextSelection, text::TextViewStyle};
+use crate::{TextSelection, text::TextViewStyle};
 
 /// Type for code block actions generator function.
 pub(crate) type CodeBlockActionsFn =
@@ -928,9 +928,9 @@ impl Element for TextView {
         // (in addition to the paint-time push below): `Inline`s report their
         // line spans when `max_lines` is set, and table cells look for the
         // selection anchor.
-        GlobalState::global(cx).push_text_view_state(state.clone());
+        crate::draw_state::TextDrawState::global(cx).push_text_view_state(state.clone());
         request_layout.element.prepaint(window, cx);
-        GlobalState::global(cx).pop_text_view_state();
+        crate::draw_state::TextDrawState::global(cx).pop_text_view_state();
 
         let mut clip_bottom = None;
         if max_lines_active {
@@ -994,7 +994,7 @@ impl Element for TextView {
             state.read(cx).selection_adapter.begin_frame();
         }
 
-        GlobalState::global(cx).push_text_view_state(state.clone());
+        crate::draw_state::TextDrawState::global(cx).push_text_view_state(state.clone());
         if let Some(clip_bottom) = prepaint.clip_bottom {
             // Snap the `max_lines` clip to the last whole line that fits, so a
             // line of glyphs is never cut in half.
@@ -1007,7 +1007,7 @@ impl Element for TextView {
         } else {
             request_layout.element.paint(window, cx);
         }
-        GlobalState::global(cx).pop_text_view_state();
+        crate::draw_state::TextDrawState::global(cx).pop_text_view_state();
 
         // Every list has scrolled by now, so the line of a reveal is where
         // it ends up this frame.

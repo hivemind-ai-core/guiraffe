@@ -17,7 +17,7 @@ use gpui::{
 use markdown::mdast;
 
 use crate::{
-    GlobalState, ScrollableMask, Scrollbar, StyledExt, h_flex,
+    ScrollableMask, Scrollbar, StyledExt, h_flex,
     text::{
         CodeBlockActionsFn, CodeBlockHighlighterFn, LinkClickHandlerFn, MarkdownExtensions,
         MarkdownNode, TableActionsFn, TaskToggleEvent, TaskToggleHandlerFn,
@@ -495,14 +495,14 @@ impl Element for TableCellElement {
     ) {
         // Prepaint runs for the whole window before any text paints, so the
         // cell that holds the anchor is known to all text, in every view.
-        if let Some(view) = GlobalState::global(cx).text_view_state() {
+        if let Some(view) = crate::draw_state::TextDrawState::global(cx).text_view_state() {
             view.read(cx)
                 .selection_adapter
                 .record_table_cell(bounds, cx);
         }
-        GlobalState::global(cx).push_table_cell(bounds);
+        crate::draw_state::TextDrawState::global(cx).push_table_cell(bounds);
         self.0.prepaint(window, cx);
-        GlobalState::global(cx).pop_table_cell();
+        crate::draw_state::TextDrawState::global(cx).pop_table_cell();
     }
 
     fn paint(
@@ -515,9 +515,9 @@ impl Element for TableCellElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        GlobalState::global(cx).push_table_cell(bounds);
+        crate::draw_state::TextDrawState::global(cx).push_table_cell(bounds);
         self.0.paint(window, cx);
-        GlobalState::global(cx).pop_table_cell();
+        crate::draw_state::TextDrawState::global(cx).pop_table_cell();
     }
 }
 
@@ -599,7 +599,7 @@ impl Element for CustomBlockElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let view = GlobalState::global(cx).text_view_state();
+        let view = crate::draw_state::TextDrawState::global(cx).text_view_state();
         let selection = view.as_ref().and_then(|view| {
             let state = view.read(cx);
             if !state.is_selectable() {

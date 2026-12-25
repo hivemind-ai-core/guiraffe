@@ -1,12 +1,13 @@
 use std::{cell::Cell, rc::Rc};
 
-use gpui::{
+use crate::gpui::{
     Anchor, AnyElement, App, Bounds, Div, ElementId, InteractiveElement, Interactivity,
     IntoElement, ParentElement, Pixels, Point, RenderOnce, StatefulInteractiveElement,
     StyleRefinement, Styled, Window, canvas, deferred, div, point, px,
 };
 
-use crate::{Positioner, ResolvedPosition, StyledExt as _};
+use super::{Positioner, ResolvedPosition};
+use crate::gpui::StyledExt as _;
 
 /// Distance kept between a popup and the window edge.
 const WINDOW_MARGIN: Pixels = px(8.);
@@ -28,7 +29,7 @@ struct PopupAnchorState {
 #[derive(IntoElement)]
 pub struct Popup {
     id: ElementId,
-    base: gpui::Stateful<Div>,
+    base: crate::gpui::Stateful<Div>,
     style: StyleRefinement,
     anchor: Anchor,
     offset: Pixels,
@@ -206,13 +207,13 @@ impl RenderOnce for Popup {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::{Context, Render, px};
+    use guiraffe_gpui::{Context, Render, px};
 
     #[test]
     fn resolved_corner_preserves_existing_anchor_math() {
         let bounds = Bounds {
             origin: Point::new(px(100.), px(100.)),
-            size: gpui::Size::new(px(200.), px(50.)),
+            size: guiraffe_gpui::Size::new(px(200.), px(50.)),
         };
         assert_eq!(
             Popup::resolved_corner(Anchor::TopCenter, bounds),
@@ -275,9 +276,9 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
-    fn the_popup_surface_blocks_the_panel_it_covers(cx: &mut gpui::TestAppContext) {
+    fn the_popup_surface_blocks_the_panel_it_covers(cx: &mut guiraffe_gpui::TestAppContext) {
         let background_hovered = Rc::new(Cell::new(false));
         let content_hovered = Rc::new(Cell::new(false));
         let (_, window) = cx.add_window_view({
@@ -292,9 +293,9 @@ mod tests {
         window.update(|window, cx| window.draw(cx).clear(cx));
 
         window.simulate_mouse_move(
-            gpui::point(px(20.), px(110.)),
+            guiraffe_gpui::point(px(20.), px(110.)),
             None,
-            gpui::Modifiers::default(),
+            guiraffe_gpui::Modifiers::default(),
         );
         assert!(!background_hovered.get());
         // The surface blocks what is behind it, not its own content: the
@@ -304,9 +305,9 @@ mod tests {
         // The same pointer outside the surface still reaches the panel, so the
         // assertion above is about occlusion and not a dead listener.
         window.simulate_mouse_move(
-            gpui::point(px(150.), px(180.)),
+            guiraffe_gpui::point(px(150.), px(180.)),
             None,
-            gpui::Modifiers::default(),
+            guiraffe_gpui::Modifiers::default(),
         );
         assert!(background_hovered.get());
     }
@@ -339,8 +340,8 @@ mod tests {
     /// A closed popup notes its trigger's bounds without asking for another
     /// frame: a list of rows holding closed popups is not drawn again for
     /// each row that shows. Opened, it places its content at once.
-    #[gpui::test]
-    fn a_closed_popup_asks_for_no_frame_and_opens_at_once(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn a_closed_popup_asks_for_no_frame_and_opens_at_once(cx: &mut guiraffe_gpui::TestAppContext) {
         let (view, window) = cx.add_window_view(|_, _| ClosedHarness { open: false });
         window.update(|window, cx| {
             window.draw(cx).clear(cx);
@@ -354,24 +355,26 @@ mod tests {
         window.update(|window, cx| window.draw(cx).clear(cx));
         assert_eq!(
             window.debug_bounds("popup-content").unwrap().size,
-            gpui::Size::new(px(20.), px(20.))
+            guiraffe_gpui::Size::new(px(20.), px(20.))
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
-    fn trigger_capture_enables_deferred_content_on_the_next_frame(cx: &mut gpui::TestAppContext) {
+    fn trigger_capture_enables_deferred_content_on_the_next_frame(
+        cx: &mut guiraffe_gpui::TestAppContext,
+    ) {
         let (_, window) = cx.add_window_view(|_, _| Harness);
         window.update(|window, cx| window.draw(cx).clear(cx));
         window.update(|window, cx| window.draw(cx).clear(cx));
 
         assert_eq!(
             window.debug_bounds("popup-trigger").unwrap().size,
-            gpui::Size::new(px(100.), px(100.))
+            guiraffe_gpui::Size::new(px(100.), px(100.))
         );
         assert_eq!(
             window.debug_bounds("popup-content").unwrap().size,
-            gpui::Size::new(px(20.), px(20.))
+            guiraffe_gpui::Size::new(px(20.), px(20.))
         );
     }
 }

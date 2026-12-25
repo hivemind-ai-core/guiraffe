@@ -26,20 +26,13 @@ pub mod component_traits {
 pub mod date_picker;
 mod dialog;
 pub mod dock;
-mod focus_trap;
 mod hover_card;
-mod index_path;
 pub use guiraffe_text::input;
 mod list_settings;
-#[cfg(all(target_os = "macos", not(test)))]
-mod macos_accessibility;
 pub use guiraffe_motion::kit::motion;
 mod popover;
-mod popup;
-mod positioner;
 mod progress;
 use guiraffe_motion::kit::reduce_motion;
-mod root;
 mod select;
 mod sheet;
 mod switch;
@@ -79,9 +72,13 @@ pub use dialog::{
     Dialog, DialogBackdrop, DialogChangeReason, DialogClose, DialogDescription, DialogHandle,
     DialogPopup, DialogTitle, DialogTrigger,
 };
-pub use focus_trap::FocusTrapElement;
+pub use guiraffe_core::IndexPath;
+pub use guiraffe_core::root::FocusTrapElement;
 #[doc(hidden)]
-pub use focus_trap::active_focus_trap;
+pub use guiraffe_core::root::active_focus_trap;
+pub use guiraffe_core::root::{Align, Positioner, ResolvedPosition};
+pub use guiraffe_core::root::{POPUP_PRIORITY, Popup};
+pub use guiraffe_core::root::{Root, RootPlugin, open_window};
 pub use guiraffe_gpui::ElementExt;
 pub use guiraffe_layout::scroll::{AutoScroll, ScrollBounce, ScrollBounceMotion};
 pub use guiraffe_layout::scroll::{
@@ -133,11 +130,7 @@ pub use guiraffe_text::{
     TextSelectionWindowPoints, TouchHandleLayout,
 };
 pub use hover_card::{HoverCard, HoverCardState};
-pub use index_path::IndexPath;
 pub use list_settings::ListSettings;
-#[cfg(all(target_os = "macos", not(test)))]
-#[doc(hidden)]
-pub use macos_accessibility::install_window_hit_test_forwarder;
 pub use motion::{
     Discrete, DiscreteError, Easing, EasingError, Interpolate, IterationCount, Keyframe,
     KeyframeError, Keyframes, LinearStop, MotionPhase, MotionReveal, MotionStatus, MotionTransform,
@@ -147,11 +140,8 @@ pub use motion::{
     animate_keyframes, spring, transition, transition_with_status,
 };
 pub use popover::{Popover, PopoverState};
-pub use popup::{POPUP_PRIORITY, Popup};
-pub use positioner::{Align, Positioner, ResolvedPosition};
 pub use progress::{Progress, ProgressIndicator, ProgressTrack};
 pub use reduce_motion::apply_system_reduce_motion;
-pub use root::{Root, RootPlugin};
 pub use select::Select;
 pub use sheet::Sheet;
 #[doc(hidden)]
@@ -181,40 +171,17 @@ pub(crate) use guiraffe_text::{
     text_boundary, text_selection, theme, touch_selection, undo_history,
 };
 
-/// Open a window with a Base [`Root`] and return the window and application content.
-/// Applications own quit/close actions and confirmation flows.
-/// Call [`init`] before opening application windows.
-/// The builder returns application content, not another Root.
-///
-/// In an async context, call this inside `cx.update`.
-pub fn open_window<V: gpui::Render>(
-    options: gpui::WindowOptions,
-    cx: &mut App,
-    build: impl FnOnce(&mut gpui::Window, &mut App) -> gpui::Entity<V>,
-) -> anyhow::Result<(gpui::AnyWindowHandle, gpui::Entity<V>)> {
-    use gpui::AppContext as _;
-    let mut built = None;
-    let window = cx.open_window(options, |window, cx| {
-        let view = build(window, cx);
-        built = Some(view.clone());
-        cx.new(|cx| Root::new(view, window, cx))
-    })?;
-    let view = built.ok_or_else(|| anyhow::anyhow!("open_window did not run its build closure"))?;
-    Ok((window.into(), view))
-}
-
 /// Initializes global infrastructure owned by the base layer.
 pub fn init(cx: &mut App) {
     guiraffe_text::init(cx);
     reduce_motion::init(cx);
     dialog::init(cx);
-    focus_trap::init(cx);
     popover::init(cx);
     sheet::init(cx);
     color_picker::init(cx);
     select::init(cx);
     time_field::init(cx);
-    root::init(cx);
+    guiraffe_core::root::init(cx);
 }
 
 #[doc(hidden)]

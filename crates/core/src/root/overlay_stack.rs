@@ -14,12 +14,12 @@ use std::{
     rc::{Rc, Weak},
 };
 
-use gpui::{
+use crate::gpui::{
     AnyElement, App, Bounds, Element, ElementId, FocusHandle, GlobalElementId, Hitbox,
     HitboxBehavior, InspectorElementId, IntoElement, LayoutId, Pixels, Point, Window, WindowId,
 };
 
-use crate::GlobalState;
+use super::GlobalState;
 
 pub(crate) struct Entry {
     window: WindowId,
@@ -218,7 +218,7 @@ impl Element for OverlaySurface {
         let mut child = self
             .child
             .take()
-            .unwrap_or_else(|| gpui::Empty.into_any_element());
+            .unwrap_or_else(|| crate::gpui::Empty.into_any_element());
         let layout_id = child.request_layout(window, cx);
         (layout_id, child)
     }
@@ -300,7 +300,7 @@ impl Element for TriggerNode {
         let mut child = self
             .child
             .take()
-            .unwrap_or_else(|| gpui::Empty.into_any_element());
+            .unwrap_or_else(|| crate::gpui::Empty.into_any_element());
         let layout_id = child.request_layout(window, cx);
         (layout_id, child)
     }

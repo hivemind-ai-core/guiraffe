@@ -4,12 +4,13 @@
 // Kit code as it moved (plan #299 R3): its lint debt is allowed here and paid off in Phase 2.
 #![allow(clippy::style, clippy::complexity, clippy::perf, clippy::unwrap_used)]
 
-pub mod actions;
+pub use guiraffe_core::actions;
 #[doc(hidden)]
 pub mod async_util;
 pub mod description_list;
+mod draw_state;
 #[doc(hidden)]
-pub mod global_state;
+pub use guiraffe_core::root::global_state;
 #[doc(hidden)]
 pub mod highlighter;
 pub mod history;
@@ -17,11 +18,11 @@ pub mod input;
 #[doc(hidden)]
 pub mod number_input;
 #[doc(hidden)]
-pub mod overlay_stack;
+pub use guiraffe_core::root::overlay_stack;
 #[doc(hidden)]
 pub mod selectable_text;
 #[doc(hidden)]
-pub mod state_style;
+pub use guiraffe_core::state_style;
 pub mod styled;
 pub mod text;
 #[doc(hidden)]
@@ -95,7 +96,8 @@ impl<T: gpui::IntoElement> TextSelectionScopeExt for T {}
 /// Installs the Base theme, the global state, and the text view and input bindings.
 pub fn init(cx: &mut gpui::App) {
     let _ = Theme::global_mut(cx);
-    GlobalState::init(cx);
+    draw_state::init(cx);
+    text_selection::install_in_root(cx);
     number_input::init(cx);
     input::init(cx);
     text::init(cx);

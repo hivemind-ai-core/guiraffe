@@ -1,4 +1,4 @@
-use gpui::{Refineable as _, StyleRefinement, Styled, prelude::FluentBuilder};
+use crate::gpui::{Refineable as _, StyleRefinement, Styled, prelude::FluentBuilder};
 
 /// A semantic-state style builder.
 ///

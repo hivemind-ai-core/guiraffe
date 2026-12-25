@@ -2227,7 +2227,7 @@ impl WindowSelectionState {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<SelectionUnit> {
-        GlobalState::init(cx);
+        crate::draw_state::init(cx);
         if GlobalState::is_text_selection_suppressed(cx) {
             return None;
         }
@@ -2394,7 +2394,7 @@ impl WindowSelectionState {
         window: Option<&mut Window>,
         cx: &mut App,
     ) {
-        GlobalState::init(cx);
+        crate::draw_state::init(cx);
         if GlobalState::is_text_selection_suppressed(cx) {
             self.pending_extension_anchor = None;
             return;
@@ -2993,6 +2993,40 @@ impl TextSelection {
     }
 }
 
+/// Puts the [`TextSelectionLayer`] under the content of every window root, with the copy action
+/// for what it selects.
+pub(crate) fn install_in_root(cx: &mut App) {
+    use gpui::{InteractiveElement as _, ParentElement as _};
+    if !guiraffe_core::Root::extend_surface(cx, |surface| {
+        surface.on_action(copy_selection).child(TextSelectionLayer)
+    }) {
+        return;
+    }
+    cx.bind_keys([
+        #[cfg(target_os = "macos")]
+        gpui::KeyBinding::new(
+            "cmd-c",
+            crate::input::Copy,
+            Some(guiraffe_core::root::CONTEXT),
+        ),
+        #[cfg(not(target_os = "macos"))]
+        gpui::KeyBinding::new(
+            "ctrl-c",
+            crate::input::Copy,
+            Some(guiraffe_core::root::CONTEXT),
+        ),
+    ]);
+}
+
+fn copy_selection(_: &crate::input::Copy, window: &mut Window, cx: &mut App) {
+    let text = TextSelection::selected_text(window, cx).trim().to_string();
+    if text.is_empty() {
+        cx.propagate();
+        return;
+    }
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+}
+
 /// A zero-sized root layer which enables text selection for a window.
 ///
 /// Mount one as the root's first child. Its stable `"window-text-selection"`
@@ -3130,7 +3164,7 @@ impl Element for TextSelectionLayer {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
-        GlobalState::init(cx);
+        crate::draw_state::init(cx);
         let state = retain_text_selection_state(global_id, window, cx);
         state.read(cx).layer_painted.set(true);
         // The handles and the menu register again as they paint this frame.
@@ -3277,7 +3311,7 @@ fn paint_text_selection(state: &Entity<WindowSelectionState>, window: &mut Windo
             return;
         }
         if phase.capture() {
-            GlobalState::init(cx);
+            crate::draw_state::init(cx);
             GlobalState::reset_text_selection_suppression(cx);
             let handlers = state.update(cx, |state, cx| {
                 if state.mouse_down_prepared {
@@ -3346,7 +3380,7 @@ fn paint_text_selection(state: &Entity<WindowSelectionState>, window: &mut Windo
             {
                 return;
             }
-            GlobalState::init(cx);
+            crate::draw_state::init(cx);
             GlobalState::reset_text_selection_suppression(cx);
             let handlers = state.update(cx, |state, cx| state.prepare_for_mouse_down(false, cx));
             dispatch_clear_handlers(handlers, cx);
@@ -4337,7 +4371,7 @@ mod tests {
             assert_eq!(selection_state.selected_text(cx), "modal");
 
             selection_state.clear(cx);
-            GlobalState::init(cx);
+            crate::draw_state::init(cx);
             GlobalState::suppress_text_selection(cx);
             selection_state.begin(point(px(1.), px(21.)), false, cx);
             selection_state.update(point(px(8.), px(21.)), cx);

@@ -1,22 +1,39 @@
-//! Window roots and presentation-layer plugins.
-use crate::input::Copy;
-use crate::{StyledExt, TextSelectionLayer};
-use gpui::{
-    AnyElement, AnyView, App, AppContext, ClipboardItem, Context, Div, Entity, Global,
-    InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Stateful, StyleRefinement,
-    Styled, Window, actions, div,
+//! The window root and what every window-level surface shares: presentation-layer plugins, the
+//! overlay stack, popup positioning and focus traps.
+// Kit code as it moved (plan #299 R3): its lint debt is allowed here and paid off in Phase 2.
+#![allow(clippy::style, clippy::complexity, clippy::perf, clippy::unwrap_used)]
+
+pub mod focus_trap;
+pub mod global_state;
+#[cfg(all(target_os = "macos", not(test)))]
+mod macos_accessibility;
+pub mod overlay_stack;
+pub mod popup;
+pub mod positioner;
+
+pub use focus_trap::{FocusTrapElement, active_focus_trap};
+pub use global_state::{DeferredPopover, GlobalState};
+pub use overlay_stack::{OverlayNode, OverlaySurface};
+pub use popup::{POPUP_PRIORITY, Popup};
+pub use positioner::{Align, Positioner, ResolvedPosition};
+
+use crate::gpui::{
+    AnyElement, AnyView, App, AppContext, Context, Div, Entity, Global, InteractiveElement,
+    IntoElement, KeyBinding, ParentElement, Render, Stateful, StyleRefinement, Styled,
+    StyledExt as _, Window, actions, div,
 };
 use std::{any::TypeId, rc::Rc};
 
 actions!(root, [Tab, TabPrev]);
-const CONTEXT: &str = "Root";
+/// The key context of the window root.
+pub const CONTEXT: &str = "Root";
 
 /// Scan at most one cycle of the rendered tab order, preserving containment
 /// regardless of how many controls exist behind a modal. GPUI exposes traversal
 /// but not candidate enumeration. This scan is synchronous: only the final
 /// focus path is published at the next draw, not the background candidates.
 fn advance_focus(window: &mut Window, cx: &mut App, advance: fn(&mut Window, &mut App)) {
-    let Some(container) = crate::active_focus_trap(window, cx) else {
+    let Some(container) = active_focus_trap(window, cx) else {
         advance(window, cx);
         return;
     };
@@ -39,14 +56,20 @@ fn advance_focus(window: &mut Window, cx: &mut App, advance: fn(&mut Window, &mu
     }
 }
 
-pub(crate) fn init(cx: &mut App) {
+struct Initialized;
+impl Global for Initialized {}
+
+/// Installs the globals and keys of the window root. Does nothing the second time.
+pub fn init(cx: &mut App) {
+    if cx.has_global::<Initialized>() {
+        return;
+    }
+    cx.set_global(Initialized);
+    GlobalState::init(cx);
+    focus_trap::init(cx);
     cx.bind_keys([
         KeyBinding::new("tab", Tab, Some(CONTEXT)),
         KeyBinding::new("shift-tab", TabPrev, Some(CONTEXT)),
-        #[cfg(target_os = "macos")]
-        KeyBinding::new("cmd-c", Copy, Some(CONTEXT)),
-        #[cfg(not(target_os = "macos"))]
-        KeyBinding::new("ctrl-c", Copy, Some(CONTEXT)),
     ]);
 }
 
@@ -109,6 +132,30 @@ type Decorate = Rc<dyn Fn(AnyElement, &Root, &mut Window, &mut App) -> AnyElemen
 #[derive(Default)]
 struct PluginRegistry(Vec<(TypeId, PluginFactory)>);
 impl Global for PluginRegistry {}
+
+type ExtendSurface = fn(Stateful<Div>) -> Stateful<Div>;
+#[derive(Default)]
+struct SurfaceExtensions(Vec<ExtendSurface>);
+impl Global for SurfaceExtensions {}
+
+/// Opens a window with a [`Root`] and returns the window and its application content.
+///
+/// The application owns its quit and close actions. Call the crates' `init` first. In an async
+/// context, call this inside `cx.update`.
+pub fn open_window<V: Render>(
+    options: crate::gpui::WindowOptions,
+    cx: &mut App,
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+) -> anyhow::Result<(crate::gpui::AnyWindowHandle, Entity<V>)> {
+    let mut built = None;
+    let window = cx.open_window(options, |window, cx| {
+        let view = build(window, cx);
+        built = Some(view.clone());
+        cx.new(|cx| Root::new(view, window, cx))
+    })?;
+    let view = built.ok_or_else(|| anyhow::anyhow!("open_window did not run its build closure"))?;
+    Ok((window.into(), view))
+}
 struct Plugin {
     view: AnyView,
     prepare: Prepare,
@@ -124,6 +171,22 @@ pub struct Root {
 }
 
 impl Root {
+    /// Adds handlers and children to the surface of every root, under the application content.
+    /// Returns whether `extend` was new; registering it again does nothing.
+    ///
+    /// For window-level facilities of crates above core, such as text selection.
+    pub fn extend_surface(cx: &mut App, extend: ExtendSurface) -> bool {
+        let extensions = &mut cx.default_global::<SurfaceExtensions>().0;
+        if extensions
+            .iter()
+            .any(|known| std::ptr::fn_addr_eq(*known, extend))
+        {
+            return false;
+        }
+        extensions.push(extend);
+        true
+    }
+
     /// Register a presentation plugin once per application. Re-registering its
     /// type replaces the factory for future windows rather than mounting it twice.
     pub fn register_plugin<V: RootPlugin>(
@@ -174,7 +237,7 @@ impl Root {
 
     pub fn new(view: impl Into<AnyView>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         #[cfg(all(target_os = "macos", not(test)))]
-        crate::install_window_hit_test_forwarder(window);
+        macos_accessibility::install_window_hit_test_forwarder(window);
         let factories = cx
             .try_global::<PluginRegistry>()
             .map(|e| e.0.clone())
@@ -226,17 +289,6 @@ impl Root {
     fn on_action_tab_prev(&mut self, _: &TabPrev, window: &mut Window, cx: &mut Context<Self>) {
         advance_focus(window, cx, Window::focus_prev);
     }
-
-    fn on_action_copy(&mut self, _: &Copy, window: &mut Window, cx: &mut Context<Self>) {
-        let text = crate::TextSelection::selected_text(window, cx)
-            .trim()
-            .to_string();
-        if text.is_empty() {
-            cx.propagate();
-            return;
-        }
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
-    }
 }
 impl Styled for Root {
     fn style(&mut self) -> &mut StyleRefinement {
@@ -246,7 +298,7 @@ impl Styled for Root {
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(guiraffe_test_support)]
-        crate::test_support::begin_frame(window);
+        crate::gpui::test_support::begin_frame(window);
         for plugin in &self.plugins {
             (plugin.prepare)(window, cx);
         }
@@ -255,17 +307,21 @@ impl Render for Root {
             .key_context(CONTEXT)
             .on_action(cx.listener(Self::on_action_tab))
             .on_action(cx.listener(Self::on_action_tab_prev))
-            .on_action(cx.listener(Self::on_action_copy))
             .relative()
-            .size_full()
-            .child(TextSelectionLayer)
-            .child(self.view.clone())
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .children(self.plugins.iter().map(|plugin| plugin.view.clone())),
-            );
+            .size_full();
+        for extend in cx
+            .try_global::<SurfaceExtensions>()
+            .map(|e| e.0.clone())
+            .unwrap_or_default()
+        {
+            content = extend(content);
+        }
+        let mut content = content.child(self.view.clone()).child(
+            div()
+                .absolute()
+                .inset_0()
+                .children(self.plugins.iter().map(|plugin| plugin.view.clone())),
+        );
         for plugin in &self.plugins {
             (plugin.style)(&mut content, window, cx);
         }
@@ -280,8 +336,7 @@ impl Render for Root {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::FocusTrapElement as _;
-    use gpui::{FocusHandle, Subscription, TestAppContext, VisualTestContext, px};
+    use guiraffe_gpui::{FocusHandle, Subscription, TestAppContext, VisualTestContext, px};
     use std::cell::Cell;
 
     struct TrapContent {
@@ -330,7 +385,7 @@ mod tests {
         Vec<FocusHandle>,
         Rc<Cell<usize>>,
     ) {
-        cx.update(crate::init);
+        cx.update(init);
         let (container, controls, background) = cx.update(|cx| {
             (
                 cx.focus_handle(),
@@ -389,7 +444,7 @@ mod tests {
         });
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn focus_trap_wraps_forward_past_more_than_100_background_stops(cx: &mut TestAppContext) {
         let (cx, container, controls, _, background_focuses) = trap_harness(cx, 2);
         cx.update(|window, cx| {
@@ -404,7 +459,7 @@ mod tests {
         assert_eq!(background_focuses.get(), 0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn focus_trap_wraps_backward_past_more_than_100_background_stops(cx: &mut TestAppContext) {
         let (cx, container, controls, _, background_focuses) = trap_harness(cx, 2);
         cx.update(|window, cx| {
@@ -419,7 +474,7 @@ mod tests {
         assert_eq!(background_focuses.get(), 0);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn focus_trap_without_tab_stops_keeps_its_container_focused(cx: &mut TestAppContext) {
         let (cx, container, _, _, background_focuses) = trap_harness(cx, 0);
         cx.update(|window, cx| {
@@ -448,7 +503,7 @@ mod tests {
             .focus(window, cx);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn focus_trap_search_ends_at_a_short_cycle_on_its_container(cx: &mut TestAppContext) {
         let (cx, container, controls, background, _) = trap_harness(cx, 2);
         cx.update(|window, cx| {
@@ -465,7 +520,7 @@ mod tests {
         assert!(SCRIPTED_STOPS.with(|stops| stops.borrow().is_empty()));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn inactive_focus_trap_does_not_capture_background_navigation(cx: &mut TestAppContext) {
         let (cx, _, _, background, background_focuses) = trap_harness(cx, 2);
         cx.update(|window, cx| {
@@ -506,10 +561,10 @@ mod tests {
         Layer
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn plugin_registration_is_idempotent_and_state_is_per_window(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            crate::init(cx);
+            init(cx);
             Root::register_plugin(cx, layer);
             Root::register_plugin(cx, layer);
         });
@@ -560,9 +615,9 @@ mod tests {
             }
         }
 
-        #[gpui::test]
+        #[guiraffe_gpui::test]
         fn nested_traps_keep_the_innermost_scope_across_close_and_reopen(cx: &mut TestAppContext) {
-            cx.update(crate::init);
+            cx.update(init);
             let (containers, controls) = cx.update(|cx| {
                 (
                     (0..6).map(|_| cx.focus_handle()).collect::<Vec<_>>(),

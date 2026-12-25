@@ -1,6 +1,6 @@
 //! Common actions shared by keyboard-driven GPUI controls.
 
-use gpui::{Action, actions};
+use crate::gpui::{Action, actions};
 use serde::Deserialize;
 
 #[derive(Clone, Action, PartialEq, Eq, Deserialize)]

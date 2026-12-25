@@ -10,6 +10,10 @@
 //! }
 //! ```
 
+/// GPUI under the name its macros expand to.
+pub(crate) use guiraffe_gpui as gpui;
+
+pub mod actions;
 pub mod check_state;
 pub mod color;
 pub mod color_theme;
@@ -18,10 +22,12 @@ pub mod control;
 pub mod cursor;
 pub mod fill_paint;
 pub mod focus_policy;
+pub mod index_path;
 pub mod menu_section;
 pub mod modifiers;
 pub mod orientation;
 pub mod palette;
+pub mod root;
 pub mod severity;
 pub mod signal;
 pub mod theme;
@@ -33,6 +39,7 @@ pub mod variant;
 pub mod kit_bridge;
 pub mod live;
 pub mod state;
+pub mod state_style;
 pub use check_state::CheckState;
 pub use color::Rgb;
 pub use color_theme::{
@@ -52,6 +59,7 @@ pub use focus_policy::{
 };
 /// The drag axis lock, shared with GPUI-free crates (see `guiraffe-geometry`).
 pub use guiraffe_geometry::{AxisLock, Modifier, Modifiers, apply as apply_axis_lock};
+pub use index_path::IndexPath;
 pub use kit_bridge::KitColors;
 pub use menu_section::{
     MenuHighlight, MenuSectionAlign, MenuSectionId, MenuSectionStyle, MenuSectionStyles,
@@ -60,10 +68,15 @@ pub use menu_section::{
 pub use modifiers::ModifiersExt;
 pub use orientation::Orientation;
 pub use palette::{ColorName, Shade};
+pub use root::{
+    DeferredPopover, FocusTrapElement, GlobalState, OverlayNode, OverlaySurface, POPUP_PRIORITY,
+    Popup, Positioner, ResolvedPosition, Root, RootPlugin, open_window,
+};
 pub use severity::Severity;
 pub use state::{
     Contrast, DragPreviewColors, FocusRingShortfall, StateColors, StateKind, contrast_checks,
 };
+pub use state_style::StateStyle;
 pub use theme::{
     CONTRAST_MARGIN, GuiraffeTheme, Recipes, SURFACE_STEP, Scheme, SelectedColors, SurfaceShades,
     Surfaces, apply, readable_shade, set_scheme,
@@ -73,11 +86,12 @@ pub use theme_scope::{SurfacePatch, ThemePatch, ThemeScope, ThemeScopeExt, theme
 pub use tokens::{ShadowLayer, Size, shadow};
 pub use variant::{Variant, VariantColors};
 
-/// Install the default GUIraffe theme and the theme scope registry. Crates that derive a theme
+/// Install the default GUIraffe theme, the theme scope registry and the window root's keys. Crates that derive a theme
 /// layer from it (Kit's controls) register the layer from their own `init`.
 pub fn init(cx: &mut guiraffe_gpui::App) {
     apply(GuiraffeTheme::default(), cx);
     theme_scope::init(cx);
+    root::init(cx);
 }
 
 #[cfg(test)]

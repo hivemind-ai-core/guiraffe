@@ -878,7 +878,7 @@ impl Inline {
     }
 
     fn prepaint_link_tooltip(&mut self, hitbox: &Hitbox, window: &mut Window, cx: &mut App) {
-        let Some(view) = GlobalState::global(cx).text_view_state() else {
+        let Some(view) = crate::draw_state::TextDrawState::global(cx).text_view_state() else {
             return;
         };
         let Some(builder) = view.read(cx).link_tooltip.clone() else {
@@ -965,7 +965,8 @@ impl Inline {
         bounds: &Bounds<Pixels>,
         cx: &mut App,
     ) -> (bool, bool, Option<Selection>) {
-        let Some(text_view_state) = GlobalState::global(cx).text_view_state() else {
+        let Some(text_view_state) = crate::draw_state::TextDrawState::global(cx).text_view_state()
+        else {
             return (false, false, None);
         };
 
@@ -1207,7 +1208,9 @@ impl Element for Inline {
         // `max_lines` can snap its clip to a whole-line boundary. The state
         // stack only holds an entry during prepaint when that view set
         // `max_lines`, so this is a no-op otherwise.
-        if let Some(text_view_state) = GlobalState::global(cx).text_view_state() {
+        if let Some(text_view_state) =
+            crate::draw_state::TextDrawState::global(cx).text_view_state()
+        {
             let state = text_view_state.read(cx);
             if state.max_lines.is_some()
                 && let Ok(mut line_spans) = state.line_spans.lock()
@@ -1292,7 +1295,7 @@ impl Element for Inline {
         }
 
         if self.link_tooltip
-            && let Some(view) = GlobalState::global(cx).text_view_state()
+            && let Some(view) = crate::draw_state::TextDrawState::global(cx).text_view_state()
         {
             let key = state_key(&self.state);
             let target = hovered_link.as_ref().and_then(|range| {
@@ -1320,7 +1323,7 @@ impl Element for Inline {
         }
 
         if let Some(selection) = state.selection {
-            let color = GlobalState::global(cx)
+            let color = crate::draw_state::TextDrawState::global(cx)
                 .text_view_state()
                 .map(|state| state.read(cx).text_view_style.selection())
                 .unwrap_or_else(|| crate::Theme::global(cx).tokens.colors.selection);
@@ -1333,7 +1336,8 @@ impl Element for Inline {
                 |rect| window.paint_quad(gpui::fill(rect, color)),
             );
             if let Some((start, end)) = Self::selection_edges(&selection, &text_layout)
-                && let Some(text_view_state) = GlobalState::global(cx).text_view_state()
+                && let Some(text_view_state) =
+                    crate::draw_state::TextDrawState::global(cx).text_view_state()
             {
                 text_view_state
                     .read(cx)
@@ -1347,7 +1351,9 @@ impl Element for Inline {
         _ = text_layout.paint_foreground(window, cx);
 
         if is_selectable {
-            if let Some(text_view_state) = GlobalState::global(cx).text_view_state() {
+            if let Some(text_view_state) =
+                crate::draw_state::TextDrawState::global(cx).text_view_state()
+            {
                 let copy_layout = PaintedSelectionLayout::new(&text_layout);
                 let text_bounds = Self::text_line_bounds(
                     &copy_layout,
@@ -1386,7 +1392,8 @@ impl Element for Inline {
                 let text_layout = text_layout.clone();
                 let inline_state = self.state.clone();
                 let text = self.text.clone();
-                let text_view_state = GlobalState::global(cx).text_view_state();
+                let text_view_state =
+                    crate::draw_state::TextDrawState::global(cx).text_view_state();
                 let line_bounds = self.selection_bounds;
                 move |event: &MouseDownEvent, phase, window, cx| {
                     if !phase.bubble()
@@ -1499,7 +1506,8 @@ impl Element for Inline {
                 let links = self.links.clone();
                 let text_layout = text_layout.clone();
                 let hitbox = hitbox.clone();
-                let text_view_state = GlobalState::global(cx).text_view_state();
+                let text_view_state =
+                    crate::draw_state::TextDrawState::global(cx).text_view_state();
                 let link_click_handler = self.link_click_handler.clone();
 
                 move |event: &MouseUpEvent, phase, window, cx| {

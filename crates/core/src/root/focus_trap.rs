@@ -1,4 +1,4 @@
-use gpui::{
+use crate::gpui::{
     AnyElement, App, Bounds, Element, ElementId, FocusHandle, Global, GlobalElementId,
     InteractiveElement, Interactivity, IntoElement, LayoutId, ParentElement, Pixels,
     StatefulInteractiveElement, StyleRefinement, Styled, WeakFocusHandle, Window,
@@ -182,26 +182,26 @@ impl<E: InteractiveElement + ParentElement + Styled + Element + 'static> Element
         None
     }
 
-    fn a11y_role(&self) -> Option<gpui::Role> {
+    fn a11y_role(&self) -> Option<crate::gpui::Role> {
         self.base.a11y_role()
     }
 
-    fn write_a11y_info(&self, node: &mut gpui::accesskit::Node) {
+    fn write_a11y_info(&self, node: &mut crate::gpui::accesskit::Node) {
         self.base.write_a11y_info(node);
     }
 
     fn a11y_synthetic_children(
         &mut self,
         prepaint: &mut Self::PrepaintState,
-        builder: &mut gpui::A11ySubtreeBuilder,
+        builder: &mut crate::gpui::A11ySubtreeBuilder,
     ) {
         self.base.a11y_synthetic_children(prepaint, builder);
     }
 
     fn request_layout(
         &mut self,
-        global_id: Option<&gpui::GlobalElementId>,
-        _inspector_id: Option<&gpui::InspectorElementId>,
+        global_id: Option<&crate::gpui::GlobalElementId>,
+        _inspector_id: Option<&crate::gpui::InspectorElementId>,
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
@@ -213,8 +213,8 @@ impl<E: InteractiveElement + ParentElement + Styled + Element + 'static> Element
 
     fn prepaint(
         &mut self,
-        global_id: Option<&gpui::GlobalElementId>,
-        inspector_id: Option<&gpui::InspectorElementId>,
+        global_id: Option<&crate::gpui::GlobalElementId>,
+        inspector_id: Option<&crate::gpui::InspectorElementId>,
         bounds: Bounds<Pixels>,
         request_layout: &mut Self::RequestLayoutState,
         window: &mut Window,
@@ -226,8 +226,8 @@ impl<E: InteractiveElement + ParentElement + Styled + Element + 'static> Element
 
     fn paint(
         &mut self,
-        global_id: Option<&gpui::GlobalElementId>,
-        inspector_id: Option<&gpui::InspectorElementId>,
+        global_id: Option<&crate::gpui::GlobalElementId>,
+        inspector_id: Option<&crate::gpui::InspectorElementId>,
         bounds: Bounds<Pixels>,
         request_layout: &mut Self::RequestLayoutState,
         prepaint: &mut Self::PrepaintState,
@@ -255,10 +255,10 @@ pub fn active_focus_trap(window: &Window, cx: &App) -> Option<FocusHandle> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::TestSupportExt as _;
-    use gpui::{Role, TestAppContext, accesskit, div};
+    use guiraffe_gpui::TestSupportExt as _;
+    use guiraffe_gpui::{Role, TestAppContext, accesskit, div};
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn trap_exports_inner_semantics_through_the_outer_native_hooks(cx: &mut TestAppContext) {
         cx.update(|cx| {
             for (role, name) in [

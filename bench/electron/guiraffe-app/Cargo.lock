@@ -2334,12 +2334,17 @@ dependencies = [
 name = "guiraffe-core"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "bitflags 2.13.2",
  "guiraffe-geometry",
  "guiraffe-gpui",
  "guiraffe-gpui-assets",
  "guiraffe-motion",
  "imbl",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
  "schemars",
  "serde",
  "serde_json",

@@ -785,7 +785,7 @@ impl Element for InlineFlow {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let preserve_selection = crate::GlobalState::global(cx)
+        let preserve_selection = crate::draw_state::TextDrawState::global(cx)
             .text_view_state()
             .is_some_and(|view| view.read(cx).preserve_inline_selection);
         for item in &self.items {
