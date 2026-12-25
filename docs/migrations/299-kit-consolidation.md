@@ -331,6 +331,27 @@ For a path and protocol events, use `ToggleControl` with the checkbox or switch 
   for the framed field previously called `ColorSelect`. Change bindings from
   `ColorPicker` to `GrColorPicker`. Use `ColorSwatch` for standalone colors.
 
+## WP15 Remaining controls
+
+- Import `List`, `ListState`, `ListDelegate`, `ListItem` and `ListSettings` from
+  `guiraffe_components::list`. Change the key context from `List` to `GrList`.
+  Pass row state and the accessible name to `ListItem::props(ListItemProps { .. })`.
+  Keep the row ID, children and handlers on the element. To change the default
+  active highlight, set `active_highlight` on a default `ListSettings` and install
+  it with `cx.set_global(settings)`. The default is enabled.
+- Use `guiraffe_components::controls::ValueControl` with `ValueStyle::SLIDER`.
+  The color picker's HSLA channel handles now hold `ValueControl` entities.
+  Read `value()` for the committed number or `shown()` for a drag preview.
+  `set_value(value, cx)` is silent. The tree property editor commits
+  `ValueEvent::Changed(value, source)` and keeps the configured range and step.
+- Use `SegmentedControl` for panel selection, as in the color picker. Its
+  `set_selected_index` is a host write. Subscribe to `SegmentedEvent::Selected`
+  for user selection. Dock tabs are private to `guiraffe_dnd`.
+- Use `Disclosure` with `DisclosureStyle::ACCORDION` for expandable sections.
+  The heading, trigger and panel are internal parts of that control.
+- The private label, separator and skeleton helpers are gone. Use a styled
+  `div()` with text, a one-pixel rule, or animated placeholder bars.
+
 ## Before you migrate
 
 Verify the final imports against the release revision before changing Passage. The
