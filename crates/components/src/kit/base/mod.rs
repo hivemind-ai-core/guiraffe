@@ -6,7 +6,6 @@
 
 #[doc(hidden)]
 pub mod a11y_disabled;
-mod accordion;
 pub use guiraffe_motion::kit::animation;
 pub use guiraffe_text::actions;
 #[doc(hidden)]
@@ -29,7 +28,6 @@ pub mod tabs;
 pub mod slider;
 pub use guiraffe_text::theme_tokens;
 
-pub use accordion::{Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger};
 pub use component_traits::FocusableExt;
 pub use component_traits::{Disableable, Selectable};
 pub use guiraffe_core::IndexPath;

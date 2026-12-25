@@ -93,11 +93,6 @@ impl AccordionItem {
         self
     }
 
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
     pub fn header(mut self, header: AccordionHeader) -> Self {
         self.header = Some(header);
         self
@@ -307,6 +302,7 @@ impl AccordionTrigger {
     }
 
     /// Handles a requested change to the controlled expanded state.
+    #[cfg(test)]
     pub fn on_change(
         mut self,
         handler: impl Fn(bool, &ClickEvent, &mut Window, &mut App) + 'static,
@@ -503,5 +499,26 @@ mod tests {
         let nodes = captured.borrow();
         assert_eq!(nodes[0].role(), Role::Heading);
         assert_eq!(nodes[1].role(), Role::Region);
+    }
+
+    #[gpui::test]
+    fn trigger_forwards_focus_binding(cx: &mut gpui::TestAppContext) {
+        use guiraffe_gpui::test::TestWindowExt as _;
+        struct FocusPart(gpui::FocusHandle);
+        impl Render for FocusPart {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                AccordionTrigger::new("disclosure")
+                    .track_focus(&self.0)
+                    .size_8()
+            }
+        }
+        let (view, window) = cx.add_window_view(|_, cx| FocusPart(cx.focus_handle()));
+        window.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            assert_eq!(window.find("disclosure").focused(), Some(false));
+            window.focus(&view.read(cx).0.clone(), cx);
+            window.draw(cx).clear(cx);
+            assert_eq!(window.find("disclosure").focused(), Some(true));
+        });
     }
 }
