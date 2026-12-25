@@ -88,7 +88,11 @@ pub fn entries() -> Vec<Entry> {
             krate: "layout",
             name: "Splitter",
             summary: "Resizable panes with min/max sizes and persisted layout.",
-            covers: &["Splitter"],
+            covers: &[
+                "Splitter",
+                "layout::ResizablePanel",
+                "layout::ResizablePanelGroup",
+            ],
             demo: splitter,
         },
         Entry {
