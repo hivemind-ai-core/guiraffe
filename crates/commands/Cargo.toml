@@ -15,7 +15,7 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
-guiraffe-gpui-assets.workspace = true
+guiraffe-icons.workspace = true
 gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true

@@ -46,7 +46,7 @@ impl Render for Example {
 }
 fn main() {
     guiraffe_gpui::application()
-        .with_assets(guiraffe_gpui_assets::Assets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT)
         .run(|cx| {
             guiraffe_chat::init(cx);
             if let Err(error) = cx.open_window(WindowOptions::default(), |window, cx| {

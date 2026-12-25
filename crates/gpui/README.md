@@ -40,7 +40,7 @@ observation code read `DEP_GUIRAFFE_GPUI_TEST_SUPPORT` in their `build.rs` and s
 whatever feature set Cargo unifies for them.
 
 `guiraffe_gpui::application()` opens the platform. The controls live in `guiraffe-gpui-component`
-(imported as `gpui_component`) and the icons in `guiraffe-gpui-assets`, which
+(imported as `gpui_component`) and the icons in `guiraffe-icons`, which
 depend on this crate and on `guiraffe-core`; `gpui_component::init` initializes
 the GUIraffe theme and the controls:
 

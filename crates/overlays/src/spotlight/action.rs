@@ -1,6 +1,6 @@
 //! Spotlight data: actions and their shortcut chips. Plain data, no window needed.
 use guiraffe_gpui::SharedString;
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 /// A keyboard shortcut shown as keycap chips on the right of a result row.
 ///
@@ -87,7 +87,7 @@ impl Shortcut {
 ///
 /// ```
 /// use guiraffe_overlays::spotlight::SpotlightAction;
-/// use guiraffe_gpui_assets::IconName;
+/// use guiraffe_icons::IconName;
 /// let action = SpotlightAction::new("git.commit", "Commit staged changes")
 ///     .description("Record the staged changes in the repository")
 ///     .group("Git")

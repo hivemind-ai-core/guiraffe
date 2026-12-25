@@ -35,8 +35,7 @@ impl LockStyle {
                         .top_0()
                         .text_size(px(10.))
                         .child(
-                            gpui_component::Icon::new(guiraffe_gpui_assets::IconName::Lock)
-                                .size(px(10.)),
+                            gpui_component::Icon::new(guiraffe_icons::IconName::Lock).size(px(10.)),
                         ),
                 ),
             Self::Dimmed => element

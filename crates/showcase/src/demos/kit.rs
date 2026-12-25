@@ -18,7 +18,7 @@ use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,
     Styled, Window, div, px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 use super::{column, example};
 use crate::{

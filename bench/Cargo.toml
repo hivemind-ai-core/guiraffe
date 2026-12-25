@@ -14,7 +14,7 @@ instruction-counts = ["dep:iai-callgrind"]
 warm-repaint-probe = []
 
 [dependencies]
-guiraffe-gpui-assets.workspace = true
+guiraffe-icons.workspace = true
 guiraffe-geometry.workspace = true
 guiraffe-code.workspace = true
 guiraffe-commands.workspace = true

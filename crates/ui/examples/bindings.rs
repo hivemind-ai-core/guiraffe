@@ -84,7 +84,7 @@ const DOC: &str = r#"{"version":1,"root":{"kind":"stack","children":[
 ]}}"#;
 fn main() {
     guiraffe_gpui::application()
-        .with_assets(guiraffe_gpui_assets::Assets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT)
         .run(|cx| {
             guiraffe_components::init(cx);
             let document = match Document::from_json(DOC) {

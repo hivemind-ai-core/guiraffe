@@ -476,7 +476,7 @@ impl RenderOnce for Strip {
                             };
                             let mut item =
                                 PopupMenuItem::new(entry.label.clone()).disabled(entry.disabled);
-                            if let Some(icon) = entry.icon.clone() {
+                            if let Some(icon) = entry.icon {
                                 item = item.icon(icon);
                             }
                             if let Some(f) = entry.activate.clone() {

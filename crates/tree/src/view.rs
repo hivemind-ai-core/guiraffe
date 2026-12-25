@@ -25,7 +25,7 @@ use guiraffe_gpui::{
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role,
     ScrollEvent, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, Window, div, px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 use std::{cell::Cell, ops::Range, rc::Rc, time::Instant};
 
 const ROW: f64 = 36.;

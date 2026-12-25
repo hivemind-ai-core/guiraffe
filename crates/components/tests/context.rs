@@ -5,7 +5,7 @@ use guiraffe_core::{GuiraffeTheme, Size, StyleContext, provide};
 use guiraffe_gpui::{
     Context, IntoElement, ParentElement, Render, Styled, TestAppContext, Window, div, prelude::*,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 struct Scene;
 

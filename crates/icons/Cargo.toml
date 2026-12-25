@@ -1,6 +1,6 @@
 [package]
 name = "guiraffe-icons"
-description = "The full Lucide icon set as a GPUI asset source (guiraffe-gpui bundles only ~100 of the icons its IconName enum names)."
+description = "Named Lucide and GUIraffe icons with full and compact GPUI asset bundles."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,5 +15,5 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-guiraffe-gpui-assets.workspace = true
+anyhow.workspace = true
 guiraffe-gpui.workspace = true

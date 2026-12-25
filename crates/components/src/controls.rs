@@ -519,7 +519,7 @@ impl Render for ButtonControl {
         if !self.label.is_empty() {
             button = button.label(self.label.clone());
         }
-        if let Some(icon) = self.icon.clone() {
+        if let Some(icon) = self.icon {
             button = button.icon(icon);
         }
         if let Some(tooltip) = &self.tooltip {

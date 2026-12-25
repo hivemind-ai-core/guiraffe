@@ -189,11 +189,9 @@ fn main() {
 
 ### Icons
 
-The default `assets` feature bundles the [Lucide](https://lucide.dev) icon set
-as `gpui-kit-assets`; pass it to the application with
-`guiraffe_gpui::application().with_assets(guiraffe_gpui_assets::Assets)`. To ship your
-own icons instead, leave that feature out and name the SVG files as defined in
-[IconName](https://github.com/longbridge/gpui-kit/blob/main/crates/component/src/icon.rs#L86).
+The compact component bundle lives in `guiraffe-icons`. Register it with
+`guiraffe_gpui::application().with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT)`. For all named icons, use
+`guiraffe_icons::GuiraffeAssets::default()`. Custom names implement `guiraffe_icons::IconNamed`.
 
 ## Skills for AI Coding Agents
 

@@ -8,7 +8,7 @@ use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Window, div, prelude::*, px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 use guiraffe_motion::{
     Animated, Presence, Spring, Timing, TransitionKind, framed, sample_presence, set_presence,
 };

@@ -195,7 +195,7 @@ fn register(commands: &Commands, cx: &mut App) {
 fn main() {
     let auto = std::env::args().any(|a| a == "--auto");
     guiraffe_gpui::application()
-        .with_assets(guiraffe_gpui_assets::Assets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT)
         .run(move |cx| {
             gpui_component::init(cx);
             gpui_component::init(cx);

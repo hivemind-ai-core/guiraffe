@@ -12,7 +12,7 @@ use guiraffe_gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window, div,
     prelude::*, px, uniform_list,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 /// Stateless command-routing boundary. All focused descendants reuse their actual
 /// GPUI key contexts; only keyboard routing lives here, not the registry's data.

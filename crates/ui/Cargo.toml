@@ -27,7 +27,7 @@ serde_json.workspace = true
 imbl = "7.0"
 
 [dev-dependencies]
-guiraffe-gpui-assets.workspace = true
+guiraffe-icons.workspace = true
 gpui-component = { workspace = true, features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["render"] }
 guiraffe-ui = { path = ".", features = ["test-support"] }

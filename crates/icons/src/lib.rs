@@ -1,10 +1,8 @@
 //! GUIraffe icons: the complete Lucide set (ISC licence, see `assets/LICENSE-lucide`) served
 //! as a GPUI asset source.
 //!
-//! gpui-kit's `IconName` enum names every Lucide icon, but its asset bundle ships only about
-//! 100 SVGs, so most names silently render blank. [`GuiraffeAssets`] serves every Lucide icon
-//! and delegates everything else to gpui-kit's assets:
-//!
+//! [`GuiraffeAssets`] serves the full catalogue. [`GuiraffeAssets::COMPONENT`]
+//! preserves the compact component bundle and its original SVGs.
 //! ```ignore
 //! guiraffe_gpui::application().with_assets(guiraffe_icons::GuiraffeAssets::default()).run(|cx| { /* … */ });
 //! ```
@@ -37,6 +35,12 @@ use std::{
 
 use guiraffe_gpui::{AssetSource, Result, SharedString};
 
+mod names;
+mod selected;
+pub use names::{IconName, IconNamed, resolve_icon_path, set_icon_resolver};
+#[doc(hidden)]
+pub use selected::__private;
+type IconTable = &'static [(&'static str, &'static [u8])];
 include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 
 /// GUIraffe's interpolation icons (Lucide has none), in Lucide's style: 24×24, 2px
@@ -101,13 +105,32 @@ impl Default for IconStroke {
     }
 }
 
-/// Lucide icons, GUIraffe's own icons and gpui-kit's assets, with an app-wide icon stroke.
-#[derive(Clone, Copy, Debug, Default)]
+/// Bundled icons with an app-wide stroke.
+#[derive(Clone, Copy, Debug)]
 pub struct GuiraffeAssets {
+    table: IconTable,
+    strict: bool,
     stroke: IconStroke,
 }
 
+impl Default for GuiraffeAssets {
+    fn default() -> Self {
+        Self {
+            table: ICONS,
+            strict: false,
+            stroke: IconStroke::LUCIDE,
+        }
+    }
+}
+
 impl GuiraffeAssets {
+    /// Only the SVGs used by the built-in controls.
+    pub const COMPONENT: Self = Self {
+        table: COMPONENT_ICONS,
+        strict: true,
+        stroke: IconStroke::LUCIDE,
+    };
+
     /// Serve every GUIraffe and Lucide icon with `stroke` (per-icon [`stroked`] paths still
     /// win). The default is Lucide's own stroke.
     pub fn with_stroke(mut self, stroke: IconStroke) -> Self {
@@ -219,31 +242,37 @@ fn restroke(svg: &[u8], stroke: IconStroke) -> Vec<u8> {
 }
 
 /// The SVG of `path` at `stroke`, rewritten once per pair and kept for the process.
-fn icon_with_stroke(path: &str, stroke: IconStroke) -> Option<&'static [u8]> {
-    let bytes = icon(path)?;
+fn icon_with_stroke(table: IconTable, path: &str, stroke: IconStroke) -> Option<&'static [u8]> {
+    let bytes = lookup(table, path)?;
     if stroke == IconStroke::LUCIDE {
         return Some(bytes);
     }
-    type Cache = Mutex<HashMap<(IconStroke, String), &'static [u8]>>;
+    // A component and a full-catalogue SVG can share a path but differ in
+    // geometry. Static slices identify the artwork without allocating a key.
+    type Cache = Mutex<HashMap<(IconStroke, usize, usize), &'static [u8]>>;
     static CACHE: OnceLock<Cache> = OnceLock::new();
     let mut cache = match CACHE.get_or_init(Default::default).lock() {
         Ok(g) => g,
         Err(poisoned) => poisoned.into_inner(),
     };
     let entry = cache
-        .entry((stroke, path.to_string()))
+        .entry((stroke, bytes.as_ptr() as usize, bytes.len()))
         // Leaked on purpose: one entry per (icon, stroke) the app uses, bounded and live for
         // the whole process like the embedded table it sits beside.
         .or_insert_with(|| Box::leak(restroke(bytes, stroke).into_boxed_slice()));
     Some(*entry)
 }
 
-/// The embedded SVG for `path` (e.g. `icons/sparkles.svg`), if it is a Lucide icon.
+/// The embedded SVG for `path` (e.g. `icons/sparkles.svg`), if it is bundled.
 pub fn icon(path: &str) -> Option<&'static [u8]> {
-    ICONS
+    lookup(ICONS, path)
+}
+
+fn lookup(table: IconTable, path: &str) -> Option<&'static [u8]> {
+    table
         .binary_search_by(|(p, _)| (*p).cmp(path))
         .ok()
-        .map(|i| ICONS[i].1)
+        .map(|i| table[i].1)
 }
 
 /// Number of embedded icons.
@@ -254,26 +283,22 @@ pub fn count() -> usize {
 impl AssetSource for GuiraffeAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         let found = match parse_stroked(path) {
-            Some((stroke, plain)) => icon_with_stroke(&plain, stroke),
-            None => icon_with_stroke(path, self.stroke),
+            Some((stroke, plain)) => icon_with_stroke(self.table, &plain, stroke),
+            None => icon_with_stroke(self.table, path, self.stroke),
         };
-        match found {
-            Some(bytes) => Ok(Some(Cow::Borrowed(bytes))),
-            None => guiraffe_gpui_assets::Assets.load(path),
+        if found.is_none() && !path.is_empty() && self.strict {
+            anyhow::bail!("could not find asset at path \"{path}\"");
         }
+        Ok(found.map(Cow::Borrowed))
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        let mut out: Vec<SharedString> = guiraffe_gpui_assets::Assets.list(path)?;
-        out.extend(
-            ICONS
-                .iter()
-                .filter(|(p, _)| p.starts_with(path))
-                .map(|(p, _)| SharedString::from(*p)),
-        );
-        out.sort();
-        out.dedup();
-        Ok(out)
+        Ok(self
+            .table
+            .iter()
+            .filter(|(p, _)| p.starts_with(path))
+            .map(|(p, _)| SharedString::from(*p))
+            .collect())
     }
 }
 
@@ -293,7 +318,7 @@ mod tests {
     }
 
     #[test]
-    fn icons_guiraffe_gpui_lacks_are_served() {
+    fn full_catalogue_serves_icons_outside_the_component_bundle() {
         assert!(count() > 2000, "{}", count());
         for name in [
             "sparkles",
@@ -332,9 +357,9 @@ mod tests {
     }
 
     #[test]
-    fn every_name_in_guiraffe_gpuis_icon_enum_resolves() {
+    fn named_icons_resolve_across_the_catalogue() {
         // The enum's names are the Lucide set; spot-check across the alphabet.
-        use guiraffe_gpui_assets::IconName as I;
+        use crate::IconName as I;
         for icon in [
             I::Activity,
             I::Bell,

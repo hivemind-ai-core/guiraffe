@@ -16,7 +16,7 @@ use guiraffe_gpui::{
     Context, ElementId, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px, size, test::TestWindowExt,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 /// A user selection and its source, as these tests compare it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -9,7 +9,7 @@ use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled,
     Window, div, px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 use guiraffe_tree::{
     Children, EditButtons, NodeId, Property, PropertyOptions, RowDensity, RowStyle, TreeData,
     TreeEvent, TreeSource, TreeView, Value,

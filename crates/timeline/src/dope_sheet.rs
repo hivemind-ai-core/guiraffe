@@ -28,7 +28,7 @@ use guiraffe_gpui::{
     MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Role, SharedString, Styled,
     TestSupportExt, Window, canvas, div, prelude::*, px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 pub use hit::{DopeHit, DopeTarget};
 use std::{
     cell::{Cell, RefCell},

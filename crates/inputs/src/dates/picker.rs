@@ -34,7 +34,7 @@ use guiraffe_gpui::{
     ParentElement, Render, Role, SharedString, StatefulInteractiveElement, Styled, Subscription,
     TestSupportExt, Window, actions, anchored, deferred, div, point, prelude::*, px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 use super::{
     locale::{DateLocale, HourFormat, format_pattern},

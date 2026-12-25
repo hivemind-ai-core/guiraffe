@@ -93,7 +93,7 @@ path = "../gpui-macros"
 [dev-dependencies]
 gpui-base.workspace = true
 gpui-component = { package = "guiraffe-gpui-component", path = "../gpui-component", features = ["test-support"] }
-guiraffe-gpui-assets = { path = "../gpui-assets" }
+guiraffe-icons = { path = "../icons" }
 gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["windows-manifest-provided-by-host", "test-support"] }
 
 [dev-dependencies.chrono]

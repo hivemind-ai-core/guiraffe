@@ -145,15 +145,8 @@ path = "../layout"
 version = "0.1.0"
 path = "../gpui"
 
-[dependencies.gpui-component-macros]
-version = "0.1.0"
-path = "../gpui-component-macros"
-package = "guiraffe-gpui-component-macros"
-
-[dependencies.guiraffe-gpui-assets]
-version = "0.1.0"
-path = "../gpui-assets"
-package = "guiraffe-gpui-assets"
+[dependencies.guiraffe-icons]
+workspace = true
 
 [dependencies.instant]
 version = "0.1"

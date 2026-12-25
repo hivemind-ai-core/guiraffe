@@ -16,7 +16,6 @@ workspace = true
 
 [dependencies]
 gpui-base.workspace = true
-guiraffe-gpui-assets.workspace = true
 gpui-component.workspace = true
 image = { version = "0.25", default-features = false }
 guiraffe-gpui.workspace = true

@@ -12,7 +12,7 @@ file; THIRD_PARTY_LICENSES.md lists them all.
   Apache-2.0. Forked as guiraffe-gpui-core, guiraffe-gpui-macros,
   guiraffe-gpui-platform, guiraffe-gpui-wgpu, guiraffe-gpui-linux,
   guiraffe-gpui-macos, guiraffe-gpui-apple and guiraffe-gpui-windows.
-- GPUI Kit (gpui-kit, gpui-base, gpui-component, gpui-component-macros,
+- GPUI Kit (gpui-kit, gpui-base, gpui-component,
   gpui-kit-assets), copyright 2024 - 2026 Longbridge (longbridge/gpui-kit),
   Apache-2.0. Forked as guiraffe-gpui and the guiraffe-gpui-* Kit crates; parts
   of it are being absorbed into other GUIraffe crates (see docs/gpui-fork.md).
@@ -21,6 +21,6 @@ file; THIRD_PARTY_LICENSES.md lists them all.
 - mermaid-rs-renderer, copyright 2026 the mermaid-rs-renderer contributors, MIT.
   Forked as guiraffe-mermaid-renderer, which stays under MIT.
 - Lucide icons, copyright 2026 Lucide Icons and Contributors, ISC. Shipped in
-  guiraffe-icons and guiraffe-gpui-assets.
+  guiraffe-icons.
 
 The modifications are listed in docs/gpui-fork.md.

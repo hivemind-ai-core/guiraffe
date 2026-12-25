@@ -859,7 +859,7 @@ impl CommandRibbon {
                             Button::new("ribbon-parent")
                                 .ghost()
                                 .xsmall()
-                                .icon(guiraffe_gpui_assets::IconName::ArrowLeft)
+                                .icon(guiraffe_icons::IconName::ArrowLeft)
                                 .tooltip("Parent menu · Backspace")
                                 .accessibility_label("Parent menu")
                                 .tab_stop(false)
@@ -872,7 +872,7 @@ impl CommandRibbon {
                             Button::new("ribbon-root")
                                 .ghost()
                                 .xsmall()
-                                .icon(guiraffe_gpui_assets::IconName::ArrowUp)
+                                .icon(guiraffe_icons::IconName::ArrowUp)
                                 .tooltip("Root menu · Escape")
                                 .accessibility_label("Root menu")
                                 .tab_stop(false)
@@ -1001,8 +1001,8 @@ fn row_view(
     // The menu convention: an active toggle's check mark (a dash when mixed) takes the
     // leading slot, over its icon.
     let mark = active.map(|state| match state {
-        guiraffe_core::CheckState::Mixed => guiraffe_gpui_assets::IconName::Minus,
-        _ => guiraffe_gpui_assets::IconName::Check,
+        guiraffe_core::CheckState::Mixed => guiraffe_icons::IconName::Minus,
+        _ => guiraffe_icons::IconName::Check,
     });
     let icon_slot = div()
         .w(px(height * 0.75))
@@ -1056,7 +1056,7 @@ fn row_view(
                     .flex_shrink_0()
                     .when(row.submenu, |m| {
                         m.child(
-                            Icon::new(guiraffe_gpui_assets::IconName::ChevronRight)
+                            Icon::new(guiraffe_icons::IconName::ChevronRight)
                                 .xsmall()
                                 .text_color(dimmed),
                         )

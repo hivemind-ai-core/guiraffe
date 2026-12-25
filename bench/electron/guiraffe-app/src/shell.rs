@@ -1,11 +1,11 @@
 //! App shell: router sidebar, header with the theme toggle, Ctrl/Cmd+K command palette.
 
+use guiraffe_components::{ActionIcon, Text, Title};
+use guiraffe_core::{GuiraffeTheme, Scheme, Size, Variant, set_scheme};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, KeyBinding, ParentElement, Render,
     Styled, Window, actions, div, prelude::*, px,
 };
-use guiraffe_components::{ActionIcon, Text, Title};
-use guiraffe_core::{GuiraffeTheme, Scheme, Size, Variant, set_scheme};
 use guiraffe_overlays::{SpotlightAction, SpotlightState};
 use guiraffe_router::{Route, Router, routes};
 
@@ -198,9 +198,9 @@ impl Render for Shell {
                         ActionIcon::new(
                             "theme",
                             if dark {
-                                guiraffe_gpui_assets::IconName::Sun
+                                guiraffe_icons::IconName::Sun
                             } else {
-                                guiraffe_gpui_assets::IconName::Moon
+                                guiraffe_icons::IconName::Moon
                             },
                         )
                         .variant(Variant::Default)

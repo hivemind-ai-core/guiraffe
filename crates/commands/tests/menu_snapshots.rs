@@ -43,7 +43,7 @@ fn menu_in_both_schemes() {
         let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
-            Arc::new(guiraffe_gpui_assets::Assets),
+            Arc::new(guiraffe_icons::GuiraffeAssets::COMPONENT),
             guiraffe_gpui::platform::current_headless_renderer,
         );
         cx.update(|cx| {

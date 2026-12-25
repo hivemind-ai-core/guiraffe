@@ -120,7 +120,7 @@ fn run(component: &str, nightly: bool, renderer: bool) -> Result<()> {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = HeadlessAppContext::with_platform(
         text,
-        Arc::new(guiraffe_gpui_assets::Assets),
+        Arc::new(guiraffe_icons::GuiraffeAssets::COMPONENT),
         move || {
             if renderer {
                 guiraffe_gpui::platform::current_headless_renderer()

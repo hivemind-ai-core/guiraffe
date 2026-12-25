@@ -9,7 +9,7 @@ use guiraffe_gpui::{
     ParentElement, Render, Role, Styled, TestAppContext, VisualTestContext, Window, div, px,
     test::{TestQueryExt, TestWindowExt},
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 use guiraffe_test::layout::{assert_same_bounds, capture};
 
 struct Host {

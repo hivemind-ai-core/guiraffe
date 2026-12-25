@@ -26,7 +26,7 @@ mod rendering {
         px, size,
         test::{TestEventExt, TestQueryExt, TestWindowExt},
     };
-    use guiraffe_gpui_assets::Assets;
+    use guiraffe_icons::GuiraffeAssets;
     use std::{borrow::Cow, cell::Cell, rc::Rc, sync::Arc};
 
     // A deliberate rendering defect: the production Checkbox keeps its state and
@@ -39,11 +39,11 @@ mod rendering {
                     br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>"#,
                 )))
             } else {
-                Assets.load(path)
+                GuiraffeAssets::COMPONENT.load(path)
             }
         }
         fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-            Assets.list(path)
+            GuiraffeAssets::COMPONENT.list(path)
         }
     }
 
@@ -101,8 +101,8 @@ mod rendering {
     }
 
     fn pixels_detect_missing_check_even_when_checked_state_is_correct() {
-        let expected = checkbox_pixels(Arc::new(Assets));
-        let repeated = checkbox_pixels(Arc::new(Assets));
+        let expected = checkbox_pixels(Arc::new(GuiraffeAssets::COMPONENT));
+        let repeated = checkbox_pixels(Arc::new(GuiraffeAssets::COMPONENT));
         assert!(
             expected == repeated,
             "identical controls must render deterministically"
@@ -134,7 +134,7 @@ mod rendering {
     }
 
     fn checkbox_release_repaints_the_controlled_value(mode: ThemeMode) {
-        let mut cx = context(Arc::new(Assets));
+        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         cx.update(|cx| Theme::change(mode, None, cx));
         let checked = Rc::new(Cell::new(false));
         let changes = Rc::new(Cell::new(0));
@@ -243,7 +243,7 @@ mod rendering {
     }
 
     fn pixels_detect_missing_input_text_even_when_value_is_correct() {
-        let mut cx = context(Arc::new(Assets));
+        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         let (handle, _) = cx
             .update(|cx| {
                 gpui_base::open_window(
@@ -325,7 +325,7 @@ mod rendering {
     /// is a line laid out wider than the space it was wrapped for, which a
     /// clipping parent would cut off.
     fn ink_past_wrap_width(width: f32) -> usize {
-        let mut cx = context(Arc::new(Assets));
+        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         let window_width = width + WRAP_PAD * 2. + 60.;
         let (handle, _) = cx
             .update(|cx| {
@@ -386,7 +386,7 @@ mod rendering {
     /// selection color the selected text must still be painted over it,
     /// not hidden behind a solid block.
     fn selected_text_stays_over_an_opaque_selection() {
-        let mut cx = context(Arc::new(Assets));
+        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         let selection = hsla(0.6, 0.9, 0.5, 1.);
         let foreground = cx.update(|cx| {
             Theme::global_mut(cx).selection = selection;
@@ -576,7 +576,7 @@ mod rendering {
     }
 
     fn focus_lines_stay_off_content_and_contrast_with_fills(mode: ThemeMode) {
-        let mut cx = context(Arc::new(Assets));
+        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         let handle = buttons_window(&mut cx, mode);
         let (ring, corner) = cx.update(|cx| {
             (
@@ -656,7 +656,7 @@ mod rendering {
     }
 
     fn clicking_a_button_draws_no_focus_line() {
-        let mut cx = context(Arc::new(Assets));
+        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         let handle = buttons_window(&mut cx, ThemeMode::Light);
         for (id, _) in BUTTONS {
             cx.update_window(handle, |_, window, cx| {
@@ -744,7 +744,7 @@ mod rendering {
     /// under a still pointer must neither leave the hovered item lit next to
     /// the cursor nor put the highlight out.
     fn menu_highlight_is_the_keyboard_cursor() {
-        let mut cx = context(Arc::new(Assets));
+        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         cx.update(|cx| Theme::change(ThemeMode::Light, None, cx));
         let handle = open_window(&mut cx, (320., 240.), |window, cx| {
             let menu = PopupMenu::build(window, cx, |menu, _, _| {
@@ -848,7 +848,7 @@ mod rendering {
     /// it, and the hover highlight must yield to it, so the two never read as
     /// two cursors; hovering alone must not select.
     fn list_selection_is_the_keyboard_cursor() {
-        let mut cx = context(Arc::new(Assets));
+        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         cx.update(|cx| Theme::change(ThemeMode::Light, None, cx));
         let handle = open_window(&mut cx, (320., 240.), |window, cx| {
             let list = cx.new(|cx| ListState::new(Rows, window, cx));
@@ -959,7 +959,7 @@ mod rendering {
     /// A table is a Tab stop, so Tab into it must show focus on its edge;
     /// clicking a row focuses it too, and must not.
     fn table_shows_keyboard_focus_only(focus_ring: bool) {
-        let mut cx = context(Arc::new(Assets));
+        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         let handle = table_window(&mut cx, focus_ring);
         let bounds = table_bounds(&mut cx, handle);
         let ring = cx.update(|cx| Rgba::from(cx.theme().ring));
@@ -992,7 +992,7 @@ mod rendering {
             );
         }
 
-        let mut cx = context(Arc::new(Assets));
+        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         let handle = table_window(&mut cx, focus_ring);
         let bounds = table_bounds(&mut cx, handle);
         let offset = guiraffe_gpui::point(px(40.), bounds.size.height - px(20.));

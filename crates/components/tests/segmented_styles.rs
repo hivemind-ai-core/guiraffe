@@ -17,7 +17,7 @@ use guiraffe_gpui::{
     VisualTestContext, Window, div, px, size,
     test::{TestQueryExt, TestWindowExt},
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 struct Host(Entity<SegmentedControl>);
 

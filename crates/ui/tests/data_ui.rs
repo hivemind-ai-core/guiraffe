@@ -2212,7 +2212,7 @@ fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
     use guiraffe_components::{ActionIcon, ProgressRail, ProgressRailStyle, RailItem, ThemeIcon};
     use guiraffe_core::{ColorName, Size, Variant};
     use guiraffe_gpui::{Entity, ParentElement, div, px};
-    use guiraffe_gpui_assets::IconName;
+    use guiraffe_icons::IconName;
     use guiraffe_layout::{Orientation, Splitter, SplitterState};
     use guiraffe_ui::ui;
 
@@ -2486,7 +2486,7 @@ fn ui_macro_accepts_tree_board_flame_graph_and_disclosure_state() {
     use guiraffe_dnd::{Card, SortableBoard};
     use guiraffe_flamegraph::{FlameGraph, FlameLayout};
     use guiraffe_gpui::{App, AppContext as _, SharedString};
-    use guiraffe_gpui_assets::IconName;
+    use guiraffe_icons::IconName;
     use guiraffe_tree::{PropertyGrid, RowStyle, TreeData, TreeList};
     use std::rc::Rc;
 

@@ -7,7 +7,7 @@ unmodified stay normal crates.io dependencies, pinned to exact versions.
 
 GUIraffe code depends on `guiraffe-gpui` (`use guiraffe_gpui::...`): GPUI, its platform, the
 element extensions and UI test observation. The Kit layers are their own dependencies
-(`gpui-base`, `gpui-component`, `guiraffe-gpui-assets`) above it.
+(`gpui-base`, `gpui-component`, `guiraffe-icons`) above it.
 Applications can take everything through the `guiraffe` umbrella crate instead
 (`guiraffe::gpui`, `guiraffe::components`, ...; larger blocks behind features).
 
@@ -32,8 +32,7 @@ the Metal shaders only when the build host is macOS.
 | `crates/gpui-windows` | `guiraffe-gpui-windows` (`gpui_windows`) | `gpui-fast-windows` 0.1.15 | Depends on the forked core |
 | `crates/gpui-base` | `guiraffe-gpui-base` (`gpui_base`) | `gpui-base` 0.9.1 | Local changes below; built on the forked core only |
 | `crates/gpui-component` | `guiraffe-gpui-component` (`gpui_component`) | `gpui-component` 0.9.1 | Local changes below; built on the forked core only |
-| `crates/gpui-component-macros` | `guiraffe-gpui-component-macros` | `gpui-component-macros` 0.9.1 | Looks up the new package names |
-| `crates/gpui-assets` | `guiraffe-gpui-assets` (`guiraffe_gpui_assets`) | `gpui-kit-assets` 0.9.1 | Built on the forked core only (it depended on `gpui-pre`) |
+| `crates/icons` | `guiraffe-icons` (`guiraffe_icons`) | `gpui-kit-assets` 0.9.1 | Absorbed into guiraffe-icons with a generated IconName and a compact component bundle (#299) |
 | `crates/taffy` | `guiraffe-taffy` (`taffy`) | `taffy` 0.15.1 | Scratch reuse (below) |
 | `crates/mermaid-renderer` | `guiraffe-mermaid-renderer` (`mermaid_rs_renderer`) | `mermaid-rs-renderer` 0.3.1 | Layout and routing changes ([proposal](gpui-fork/upstream-mermaid.md)) |
 
@@ -89,7 +88,7 @@ built on it.
 
 The Kit crates sit above `guiraffe-core`: `guiraffe-gpui` re-exports GPUI and Base only, and
 GUIraffe crates depend on `guiraffe-gpui-component` (`gpui_component`) and
-`guiraffe-gpui-assets` directly. Core knows nothing of Kit; Kit registers its colour table as a
+`guiraffe-icons` directly. Core knows nothing of Kit; Kit registers its colour table as a
 `ThemeLayer` (`register_theme_layer`), which `apply` and scoped themes run. So
 `gpui_component::init` is the one init an app calls: it runs `guiraffe_core::init`, keeps a
 theme applied before it, and initializing again is a no-op. The shared text context menu moved
