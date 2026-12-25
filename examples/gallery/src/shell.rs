@@ -148,6 +148,7 @@ impl Render for Gallery {
                         let controls = div().flex().items_center().gap(px(Size::Xs.spacing()));
                         #[cfg(feature = "devtools")]
                         let controls = {
+                            use guiraffe_core::props::Sizable as _;
                             let tools = self.devtools.clone();
                             controls.child(
                                 div().debug_selector(|| "gallery-devtools".into()).child(
