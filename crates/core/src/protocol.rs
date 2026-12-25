@@ -798,6 +798,7 @@ impl ActionBus {
         Self::bus(window, cx).into_iter().flat_map(|bus| {
             bus.entries
                 .iter()
+                .filter(|(_, entry)| entry.lifetime.is_upgradable())
                 .map(|(id, entry)| (*id, entry.kind, entry.capabilities))
         })
     }
@@ -807,7 +808,10 @@ impl ActionBus {
         cx: &App,
     ) -> Option<(&'static str, Capabilities)> {
         let entry = Self::bus(window, cx).ok()?.entries.get(&id)?;
-        Some((entry.kind, entry.capabilities))
+        entry
+            .lifetime
+            .is_upgradable()
+            .then_some((entry.kind, entry.capabilities))
     }
     pub fn query(id: ControlId, window: &Window, cx: &App) -> Result<ControlSnapshot, ActionError> {
         Self::bus(window, cx)
@@ -1113,6 +1117,21 @@ mod tests {
             Ok(Toggled(self.0))
         }
     }
+    #[guiraffe_gpui::test]
+    fn dropped_controls_disappear_before_release_callbacks_run(cx: &mut TestAppContext) {
+        let (_, vcx) = cx.add_window_view(|_, _| Empty);
+        // Let GPUI deliver entity creation before dropping the last handle.
+        let toggle = vcx.update(|_, cx| cx.new(|_| Toggle(false)));
+        vcx.update(|window, cx| {
+            let id = ActionBus::register("p", &toggle, "toggle", Capabilities::TOGGLE, window, cx);
+            assert!(ActionBus::describe(id, window, cx).is_some());
+            assert!(ActionBus::controls(window, cx).any(|e| e.0 == id));
+            drop(toggle);
+            assert!(ActionBus::describe(id, window, cx).is_none());
+            assert!(!ActionBus::controls(window, cx).any(|e| e.0 == id));
+        });
+    }
+
     #[guiraffe_gpui::test]
     fn a_displaced_owners_release_leaves_the_new_occupant(cx: &mut TestAppContext) {
         let (_, vcx) = cx.add_window_view(|_, _| Empty);
