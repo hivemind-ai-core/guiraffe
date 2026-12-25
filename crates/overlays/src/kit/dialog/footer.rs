@@ -1,14 +1,10 @@
-use gpui::{
+use guiraffe_gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement, ParentElement, RenderOnce,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
 };
 
-use crate::kit::{
-    ActiveTheme as _, StyledExt as _,
-    button::Button,
-    dialog::{Confirm, DialogDispatchAnchor},
-    h_flex,
-};
+use crate::kit::dialog::{Confirm, DialogDispatchAnchor};
+use guiraffe_components::kit::{ActiveTheme as _, StyledExt as _, button::Button, h_flex};
 
 /// Footer section of a dialog, typically contains action buttons.
 ///

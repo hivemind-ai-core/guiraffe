@@ -82,7 +82,7 @@ fn test_input_group_builder(cx: &mut TestAppContext) {
 mod interaction {
     use super::*;
     use crate::kit::base::test_support::{ElementSnapshot, find};
-    use crate::kit::{Root, WindowExt as _};
+    use crate::kit::{Root, input::InputWindowExt as _};
     use gpui::{
         ClipboardEntry, ClipboardItem, Context, Entity, EntityInputHandler as _, FocusHandle,
         InputEvent as _, LongPressEvent, Modifiers, Render, TouchPhase, VisualTestContext, point,

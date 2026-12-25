@@ -10,7 +10,7 @@ use crate::kit::base::{
     Toast as BaseToast, ToastManager, ToastMotion, ToastOptions, ToastStack, ToastStackState,
     ToastTransitionStatus,
 };
-use gpui::{
+use guiraffe_gpui::{
     Anchor, Animation, AnimationExt, AnyElement, AnyWindowHandle, App, AppContext, ClickEvent,
     Context, DismissEvent, ElementId, Entity, EventEmitter, FocusHandle, Global,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, SharedString,
@@ -19,18 +19,17 @@ use gpui::{
     relative,
 };
 
-use crate::kit::{
-    ActiveTheme as _, Edges, Icon, IconName, Sizable as _, StyledExt, TITLE_BAR_HEIGHT,
+use guiraffe_components::kit::theme::{NotificationDelivery, NotificationSettings};
+use guiraffe_components::kit::{
+    ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt,
     animation::cubic_bezier,
     button::{Button, ButtonVariants as _},
-    styled::toast_shadow,
-    v_flex,
+    toast_shadow, v_flex,
 };
 
 const NOTIFICATION_TRANSITION_DURATION: Duration = Duration::from_millis(400);
 const NOTIFICATION_EXIT_DURATION: Duration = Duration::from_millis(200);
 const NOTIFICATION_TRANSITION_OFFSET: Pixels = px(96.);
-const DEFAULT_NOTIFICATION_WIDTH: Pixels = px(382.);
 const NOTIFICATION_ADVANCE_INTERVAL: Duration = Duration::from_millis(50);
 struct DismissRequest;
 
@@ -51,31 +50,6 @@ impl NotificationType {
             Self::Warning => Icon::new(IconName::TriangleAlert).text_color(cx.theme().warning),
             Self::Error => Icon::new(IconName::CircleX).text_color(cx.theme().danger),
         }
-    }
-}
-
-/// Where a notification is presented: as an in-app toast, in the operating
-/// system's notification center, or both.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum NotificationDelivery {
-    /// Show only the in-app toast.
-    #[default]
-    InApp,
-    /// Post only to the OS notification center; no in-app toast is shown.
-    System,
-    /// Show the in-app toast and post to the OS notification center.
-    InAppAndSystem,
-}
-
-impl NotificationDelivery {
-    /// Whether this delivery shows an in-app toast.
-    pub fn includes_in_app(&self) -> bool {
-        matches!(self, Self::InApp | Self::InAppAndSystem)
-    }
-
-    /// Whether this delivery posts to the OS notification center.
-    pub fn includes_system(&self) -> bool {
-        matches!(self, Self::System | Self::InAppAndSystem)
     }
 }
 
@@ -293,7 +267,7 @@ impl Notification {
     /// `.app` in a location the system trusts, such as `/Applications` (posts
     /// are silently dropped under plain `cargo run`, and the first post
     /// triggers the authorization prompt); on Windows the application must
-    /// call [`gpui::App::set_app_identity`] early in startup; on Linux a
+    /// call [`guiraffe_gpui::App::set_app_identity`] early in startup; on Linux a
     /// notification daemon must be present and retraction is unsupported
     /// (dismissed notifications age out).
     pub fn delivery(mut self, delivery: NotificationDelivery) -> Self {
@@ -565,63 +539,13 @@ impl Render for Notification {
     }
 }
 
-/// The settings for notifications.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct NotificationSettings {
-    /// The placement of the notifications, default: [`Anchor::TopRight`]
-    ///
-    /// A single notification can override this with [`Notification::placement`].
-    pub placement: Anchor,
-    /// The margins of the notification with respect to the window edges.
-    pub margins: Edges<Pixels>,
-    /// The maximum number of notifications to show at once, default: 10
-    pub max_items: usize,
-    /// The width of the notifications, default: 382px
-    pub width: Pixels,
-    /// Where notifications are delivered, default: [`NotificationDelivery::InApp`]
-    ///
-    /// A single notification can override this with [`Notification::delivery`].
-    pub delivery: NotificationDelivery,
-}
-
-impl gpui::Global for NotificationSettings {}
-
-impl NotificationSettings {
-    /// The settings in effect: the design system's, or the defaults when none
-    /// has installed any.
-    pub fn global(cx: &gpui::App) -> &NotificationSettings {
-        static DEFAULT: std::sync::LazyLock<NotificationSettings> =
-            std::sync::LazyLock::new(NotificationSettings::default);
-        cx.try_global::<NotificationSettings>().unwrap_or(&DEFAULT)
-    }
-}
-
-impl Default for NotificationSettings {
-    fn default() -> Self {
-        let offset = px(16.);
-        Self {
-            placement: Anchor::TopRight,
-            margins: Edges {
-                top: TITLE_BAR_HEIGHT + offset, // avoid overlap with title bar
-                right: offset,
-                bottom: offset,
-                left: offset,
-            },
-            max_items: 10,
-            width: DEFAULT_NOTIFICATION_WIDTH,
-            delivery: NotificationDelivery::default(),
-        }
-    }
-}
-
 /// Registers the app-global system-notification response handler.
 ///
 /// gpui keeps a single such handler (later registrations replace earlier
-/// ones), so gpui-component owns it: applications must not call
-/// [`gpui::App::on_system_notification_response`] after `crate::kit::init`.
+/// ones), so this crate owns it: applications must not call
+/// [`guiraffe_gpui::App::on_system_notification_response`] after `guiraffe_overlays::init`.
 /// Responses to notifications the application posts itself are ignored here.
-pub(crate) fn init(cx: &mut App) {
+pub(super) fn init(cx: &mut App) {
     cx.on_system_notification_response(SystemNotificationRegistry::handle_response);
 }
 
@@ -1054,8 +978,8 @@ impl NotificationList {
 impl Render for NotificationList {
     fn render(
         &mut self,
-        window: &mut gpui::Window,
-        cx: &mut gpui::Context<Self>,
+        window: &mut guiraffe_gpui::Window,
+        cx: &mut guiraffe_gpui::Context<Self>,
     ) -> impl IntoElement {
         let size = window.fully_visible_bounds().size;
         let settings = &NotificationSettings::global(cx);
@@ -1122,8 +1046,8 @@ impl Render for NotificationList {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::theme::Theme;
-    use gpui::{TestAppContext, VisualTestContext};
+    use guiraffe_components::kit::theme::Theme;
+    use guiraffe_gpui::{TestAppContext, VisualTestContext};
 
     struct FooKind;
     struct BarKind;
@@ -1216,7 +1140,7 @@ mod tests {
     /// A stack's element id must not depend on how many other placements are
     /// mounted: a changing id drops the element state of the whole subtree,
     /// which replays each notification's enter animation.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn stack_element_id_survives_other_placements_disappearing(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_global(Theme::default()));
         let (root, cx) = cx.add_window_view(|window, cx| TestRoot {
@@ -1262,7 +1186,7 @@ mod tests {
         assert_eq!(right_id(cx), before);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn per_notification_placement_stacks_by_anchor(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_global(Theme::default()));
         let (root, cx) = cx.add_window_view(|window, cx| TestRoot {
@@ -1310,7 +1234,7 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn closing_toast_stays_mounted_until_its_transition_finishes(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_global(Theme::default()));
         let (root, cx) = cx.add_window_view(|window, cx| TestRoot {
@@ -1342,7 +1266,7 @@ mod tests {
         assert!(ids(&list, cx).is_empty());
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn lifecycle_clock_runs_only_while_a_notification_is_mounted(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_global(Theme::default()));
         let (root, cx) = cx.add_window_view(|window, cx| TestRoot {
@@ -1383,7 +1307,7 @@ mod tests {
         assert!(!list.read_with(cx, |list, _| list.is_advancing));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn lifecycle_clock_rests_while_only_persistent_notifications_are_shown(
         cx: &mut TestAppContext,
     ) {
@@ -1438,7 +1362,7 @@ mod tests {
         assert!(!list.read_with(cx, |list, _| list.is_advancing));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn inactive_window_does_not_pause_autohide(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_global(Theme::default()));
         let (root, cx) = cx.add_window_view(|window, cx| TestRoot {
@@ -1474,7 +1398,7 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn focus_pauses_autohide_and_present_phase_is_projected(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_global(Theme::default()));
         let (root, cx) = cx.add_window_view(|window, cx| TestRoot {
@@ -1527,7 +1451,7 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn close_by_type_removes_id_and_all_id1_of_same_type(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_global(Theme::default()));
         let (root, cx) = cx.add_window_view(|window, cx| TestRoot {
@@ -1574,7 +1498,7 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn close_with_id_and_element_id_removes_only_matching_key(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_global(Theme::default()));
         let (root, cx) = cx.add_window_view(|window, cx| TestRoot {
@@ -1619,7 +1543,7 @@ mod tests {
         assert!(remaining.contains(&NotificationId::Id(TypeId::of::<FooKind>())));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn close_with_only_type_id_does_not_match_id1_entries(cx: &mut TestAppContext) {
         // The plain `close(TypeId)` form (used by the legacy code path) must keep
         // its narrow semantics: it only matches `NotificationId::Id`, not
@@ -1647,7 +1571,7 @@ mod tests {
         assert_eq!(ids(&list, cx).len(), 1, "id1 entry should remain untouched");
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn close_by_type_with_no_match_is_noop(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_global(Theme::default()));
         let (root, cx) = cx.add_window_view(|window, cx| TestRoot {
@@ -1674,7 +1598,7 @@ mod tests {
 
     /// Applications may post their own system notifications; a response for
     /// one of those must not be retracted or dispatched by the library.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn response_for_a_foreign_tag_is_ignored(cx: &mut TestAppContext) {
         cx.update(|cx| {
             init(cx);
@@ -1688,7 +1612,7 @@ mod tests {
         assert!(cx.dismissed_system_notifications().is_empty());
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn system_delivery_posts_to_center_without_in_app_toast(cx: &mut TestAppContext) {
         cx.update(|cx| {
             cx.set_global(Theme::default());
@@ -1746,7 +1670,7 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn system_click_activates_window_closes_toast_and_fires_on_click(cx: &mut TestAppContext) {
         cx.update(|cx| {
             cx.set_global(Theme::default());
@@ -1791,7 +1715,7 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn explicit_close_retracts_system_notification_but_autohide_does_not(cx: &mut TestAppContext) {
         cx.update(|cx| {
             cx.set_global(Theme::default());

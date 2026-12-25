@@ -292,7 +292,8 @@ impl Button {
     }
 
     /// Uses a behavior primitive supplied by a compound Base control.
-    pub(crate) fn with_base(mut self, base: crate::kit::base::Button) -> Self {
+    #[doc(hidden)]
+    pub fn with_base(mut self, base: crate::kit::base::Button) -> Self {
         self.base = base;
         self
     }

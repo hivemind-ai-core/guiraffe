@@ -7,9 +7,8 @@
 #[doc(hidden)]
 pub mod a11y_disabled;
 mod accordion;
-pub use guiraffe_text::actions;
-mod alert_dialog;
 pub use guiraffe_motion::kit::animation;
+pub use guiraffe_text::actions;
 #[doc(hidden)]
 pub use guiraffe_text::async_util;
 mod avatar;
@@ -20,7 +19,6 @@ mod color_picker;
 pub mod component_traits {
     pub use guiraffe_core::props::{Collapsible, Disableable, FocusableExt, Selectable};
 }
-mod dialog;
 mod hover_card;
 pub use guiraffe_text::input;
 mod list_settings;
@@ -29,7 +27,6 @@ mod popover;
 mod progress;
 use guiraffe_motion::kit::reduce_motion;
 mod select;
-mod sheet;
 mod switch;
 pub use guiraffe_text::text;
 // Hidden: Kit's dock tab bar draws with it (the public Tabs are deleted, #299 D4).
@@ -40,14 +37,9 @@ pub mod tabs;
 #[doc(hidden)]
 pub mod slider;
 pub use guiraffe_text::theme_tokens;
-mod toast;
 mod tooltip;
 
 pub use accordion::{Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger};
-pub use alert_dialog::{
-    AlertDialog, AlertDialogAction, AlertDialogBackdrop, AlertDialogCancel, AlertDialogClose,
-    AlertDialogDescription, AlertDialogPopup, AlertDialogTitle, AlertDialogTrigger,
-};
 pub use avatar::{Avatar, AvatarFallback, AvatarImage};
 pub use button::{Button, ButtonStyles};
 pub use checkbox::{
@@ -56,10 +48,6 @@ pub use checkbox::{
 pub use color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState, ColorSwatch, HslaSliders};
 pub use component_traits::FocusableExt;
 pub use component_traits::{Disableable, Selectable};
-pub use dialog::{
-    Dialog, DialogBackdrop, DialogChangeReason, DialogClose, DialogDescription, DialogHandle,
-    DialogPopup, DialogTitle, DialogTrigger,
-};
 pub use guiraffe_core::IndexPath;
 pub use guiraffe_core::root::FocusTrapElement;
 #[doc(hidden)]
@@ -131,7 +119,6 @@ pub use popover::{Popover, PopoverState};
 pub use progress::{Progress, ProgressIndicator, ProgressTrack};
 pub use reduce_motion::apply_system_reduce_motion;
 pub use select::Select;
-pub use sheet::Sheet;
 #[doc(hidden)]
 pub use slider::{Slider, SliderIndicator, SliderThumb, SliderTrack};
 pub use switch::{
@@ -139,10 +126,6 @@ pub use switch::{
 };
 #[doc(hidden)]
 pub use tabs::{Tab, TabStyles, Tabs};
-pub use toast::{
-    Toast, ToastAdvance, ToastManager, ToastMotion, ToastOptions, ToastStack, ToastStackState,
-    ToastTransitionStatus,
-};
 pub use tooltip::{
     Tooltip, TooltipDefaults, TooltipOverlay, TooltipPositioner, TooltipRequest, TooltipTransition,
 };
@@ -159,9 +142,7 @@ pub(crate) use guiraffe_text::{
 pub fn init(cx: &mut App) {
     guiraffe_text::init(cx);
     reduce_motion::init(cx);
-    dialog::init(cx);
     popover::init(cx);
-    sheet::init(cx);
     color_picker::init(cx);
     select::init(cx);
     guiraffe_core::root::init(cx);

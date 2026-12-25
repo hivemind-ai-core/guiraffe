@@ -1,47 +1,43 @@
-use crate::kit::base::DialogTitle as BaseDialogTitle;
-use gpui::{
+use guiraffe_gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window,
-    relative,
 };
 
-use crate::kit::StyledExt as _;
+use guiraffe_components::kit::{ActiveTheme as _, StyledExt as _, v_flex};
 
-/// Title element for a dialog header.
+/// Content container for a dialog.
 #[derive(IntoElement)]
-pub struct DialogTitle {
-    base: BaseDialogTitle,
+pub struct DialogContent {
     style: StyleRefinement,
     children: Vec<AnyElement>,
 }
 
-impl DialogTitle {
+impl DialogContent {
     pub fn new() -> Self {
         Self {
-            base: BaseDialogTitle::new(),
             style: StyleRefinement::default(),
-            children: vec![],
+            children: Vec::new(),
         }
     }
 }
 
-impl ParentElement for DialogTitle {
+impl ParentElement for DialogContent {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         self.children.extend(elements);
     }
 }
 
-impl Styled for DialogTitle {
+impl Styled for DialogContent {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
-impl RenderOnce for DialogTitle {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.base
-            .text_base()
-            .font_semibold()
-            .line_height(relative(1.25))
+impl RenderOnce for DialogContent {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        v_flex()
+            .w_full()
+            .flex_1()
+            .rounded(cx.theme().radius_lg)
             .refine_style(&self.style)
             .children(self.children)
     }

@@ -3,8 +3,9 @@
 
 use crate::common;
 use guiraffe_components::kit::base::TextSelection;
+use guiraffe_components::kit::input::InputWindowExt as _;
 use guiraffe_components::kit::{
-    Root, WindowExt as _,
+    Root,
     input::{Input, InputState},
     text::{TextView, TextViewState},
 };

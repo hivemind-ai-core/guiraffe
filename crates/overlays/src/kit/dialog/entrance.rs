@@ -1,4 +1,4 @@
-use gpui::{
+use guiraffe_gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
     LayoutId, Pixels, Window, point, px,
 };
@@ -108,7 +108,7 @@ impl Element for EntranceSurface {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::{
+    use guiraffe_gpui::{
         Anchor, Context, InteractiveElement as _, ParentElement as _, Render,
         StatefulInteractiveElement as _, Styled as _, TestAppContext, div, size,
     };
@@ -134,7 +134,7 @@ mod tests {
             );
             surface.progress = self.progress;
             div().size_full().child(
-                crate::kit::base::Positioner::corner(
+                guiraffe_components::kit::base::Positioner::corner(
                     Anchor::TopLeft,
                     point(px(100.), self.requested_y),
                 )
@@ -144,7 +144,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn fade_slide_uses_resolved_bounds_and_keeps_the_surface_inside_the_window(
         cx: &mut TestAppContext,
     ) {

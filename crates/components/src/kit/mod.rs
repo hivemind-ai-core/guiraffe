@@ -26,7 +26,6 @@ mod styled;
 mod touch_selection;
 mod virtual_list;
 mod window_border;
-mod window_ext;
 
 pub(crate) mod actions {
     pub use crate::kit::base::actions::*;
@@ -38,7 +37,6 @@ pub mod button;
 pub mod checkbox;
 pub mod color_picker;
 pub use guiraffe_text::description_list;
-pub mod dialog;
 pub use guiraffe_text::highlighter;
 pub mod history;
 pub mod hover_card;
@@ -47,7 +45,6 @@ mod input_menu;
 pub mod kbd;
 pub mod list;
 pub mod menu;
-pub mod notification;
 pub mod popover;
 pub mod progress;
 pub mod resizable;
@@ -72,7 +69,6 @@ pub mod tab;
 pub mod label;
 // Hidden: the colour picker's channel sliders and guiraffe-tree's property slider
 // still draw it; they move to `ValueControl` in #299 Phase 2 (D4).
-pub mod sheet;
 #[doc(hidden)]
 pub mod slider;
 pub mod switch;
@@ -103,7 +99,8 @@ pub use text_menu::{TextMenu, TextMenuItem, TextMenuSpec};
 pub use theme::*;
 pub use virtual_list::{VirtualList, VirtualListScrollHandle, h_virtual_list, v_virtual_list};
 pub use window_border::{WindowBorder, window_border, window_corner_radii, window_paddings};
-pub use window_ext::WindowExt;
+#[doc(hidden)]
+pub use window_border::{window_content_insets, window_safe_insets};
 
 /// The height of the window title bar overlays keep clear of.
 pub const TITLE_BAR_HEIGHT: gpui::Pixels = gpui::px(34.);
@@ -128,9 +125,7 @@ pub fn init(cx: &mut App) {
     root::init(cx);
     crate::kit::base::init(cx);
     input::init(cx);
-    sheet::init(cx);
     list::init(cx);
-    notification::init(cx);
     popover::init(cx);
     menu::init(cx);
     tooltip::init(cx);

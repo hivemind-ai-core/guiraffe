@@ -82,7 +82,8 @@ pub(crate) fn popover_shadow(ring: Hsla, strength: f32) -> Vec<BoxShadow> {
 /// there is no ring layer here. Its corner radius is left to the caller.
 ///
 /// The radii are Tailwind's halved, for the reason [`popover_shadow`] explains.
-pub(crate) fn toast_shadow(strength: f32) -> Vec<BoxShadow> {
+#[doc(hidden)]
+pub fn toast_shadow(strength: f32) -> Vec<BoxShadow> {
     let ink = hsla(0., 0., 0., SURFACE_SHADOW_INK * strength.clamp(0., 1.));
     vec![
         BoxShadow::new(px(0.), px(10.), ink)

@@ -1,49 +1,47 @@
-use gpui::{
+use crate::kit::base::DialogTitle as BaseDialogTitle;
+use guiraffe_gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window,
+    relative,
 };
 
-use crate::kit::{StyledExt as _, v_flex};
+use guiraffe_components::kit::StyledExt as _;
 
-/// Header section of a dialog, typically contains DialogTitle and DialogDescription.
-///
-/// # Examples
-///
-/// ```ignore
-/// DialogHeader::new()
-///     .child(DialogTitle::new().child("Delete Account"))
-///     .child(DialogDescription::new().child("This action cannot be undone."))
-/// ```
+/// Title element for a dialog header.
 #[derive(IntoElement)]
-pub struct DialogHeader {
+pub struct DialogTitle {
+    base: BaseDialogTitle,
     style: StyleRefinement,
     children: Vec<AnyElement>,
 }
 
-impl DialogHeader {
+impl DialogTitle {
     pub fn new() -> Self {
         Self {
+            base: BaseDialogTitle::new(),
             style: StyleRefinement::default(),
-            children: Vec::new(),
+            children: vec![],
         }
     }
 }
 
-impl ParentElement for DialogHeader {
+impl ParentElement for DialogTitle {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         self.children.extend(elements);
     }
 }
 
-impl Styled for DialogHeader {
+impl Styled for DialogTitle {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
-impl RenderOnce for DialogHeader {
+impl RenderOnce for DialogTitle {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        v_flex()
-            .gap_2()
+        self.base
+            .text_base()
+            .font_semibold()
+            .line_height(relative(1.25))
             .refine_style(&self.style)
             .children(self.children)
     }

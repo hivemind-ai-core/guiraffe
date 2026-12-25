@@ -86,24 +86,26 @@ component `date_picker` (the `inputs` document date widget), `label` (input comp
 search), and private `separator` and `skeleton`. The base `Accordion` stays: `Disclosure` is
 built on it.
 
-The Kit crates sit above `guiraffe-core`: `guiraffe-gpui` re-exports GPUI and Base only, and
-GUIraffe crates depend on `guiraffe-gpui-component` (`gpui_component`) and
-`guiraffe-icons` directly. Core knows nothing of Kit; Kit registers its colour table as a
-`ThemeLayer` (`register_theme_layer`), which `apply` and scoped themes run. So
-`gpui_component::init` is the one init an app calls: it runs `guiraffe_core::init`, keeps a
-theme applied before it, and initializing again is a no-op. The shared text context menu moved
-to `gpui_component::text_menu`, and `kit_size(size)` became `gpui_component::Size::from(size)`.
-The facade does not depend on Base: `open_window` and `init` moved to `gpui_base` (re-exported
-by `gpui_component`), and the extensions and `test_support` moved down into the facade. Code that
-builds observation types uses `cfg(guiraffe_test_support)` from the facade's `links` metadata
-(see the facade README), never its own `test-support` feature.
+The Kit crates are absorbed. The remaining styled controls are `guiraffe_components::kit`, their
+headless halves `guiraffe_components::kit::base`; the dock is in `guiraffe-dnd`, the calendar and
+time field in `guiraffe-inputs`, the icons in `guiraffe-icons`, and the dialogs, sheets and
+notifications in `guiraffe_overlays::kit`. Their code is unchanged apart from paths, with its lint
+debt allowed per module (plan R3); Phase 2 of #299 turns each into the one GUIraffe control.
 
-Phase 1 of #299 also moved Kit code into GUIraffe crates, unchanged apart from paths (lint debt
-allowed per module, plan R3): Kit motion to `guiraffe_motion::kit`, the control props to
-`guiraffe_core::props`, Base's scroll blocks, virtual list and resizable engine to
-`guiraffe_layout` (`scroll`, `virtual_list`, `splitter_engine`; they read a `ChromeTheme` Kit
-projects), and Base's text view, text selection, input engine, Base theme and global state to
-the new `guiraffe-text`. `gpui_base` re-exports all of it under the old paths.
+Core knows nothing of these controls: they register their colour table as a `ThemeLayer`
+(`register_theme_layer`), which `apply` and scoped themes run. `guiraffe_components::init` runs
+`guiraffe_core::init` and keeps a theme applied before it; `guiraffe_overlays::init` runs both and
+adds the window layers. Initializing again is a no-op.
+
+The window root, overlay stack, popup positioning and focus traps are in `guiraffe_core::root`. Each
+crate adds its own `RootPlugin`, and `RootPlugin::ORDER` sets which is drawn on top. Code that builds
+observation types uses `cfg(guiraffe_test_support)` from the facade's `links` metadata (see the
+facade README), never its own `test-support` feature.
+
+Kit motion is `guiraffe_motion::kit`, the control props `guiraffe_core::props`, the scroll blocks,
+virtual list and resizable engine `guiraffe_layout` (`scroll`, `virtual_list`, `splitter_engine`;
+they read a `ChromeTheme` the Kit theme projects), and the text view, text selection, input engine
+and global state `guiraffe-text`.
 
 The Kit theme is split the same way. `guiraffe_core::color_theme` holds the plain data: the
 colour table (`ThemeColors`, `ThemeTokens`), `ThemeMode`, the highlight theme with its defaults

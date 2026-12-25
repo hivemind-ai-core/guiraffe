@@ -1,55 +1,25 @@
-use crate::kit::base::TestSupportExt as _;
+use guiraffe_components::kit::base::TestSupportExt as _;
 use std::{rc::Rc, time::Duration};
 
-use crate::kit::base::{
-    Sheet as BaseSheet, TextSelectionScopeExt as _, TextSelectionScopeId, actions::Cancel,
+use crate::kit::base::Sheet as BaseSheet;
+use guiraffe_components::kit::base::{
+    TextSelectionScopeExt as _, TextSelectionScopeId, actions::Cancel,
 };
-use gpui::{
+use guiraffe_gpui::{
     Animation, AnimationExt as _, AnyElement, App, ClickEvent, DefiniteLength, DismissEvent, Edges,
-    EventEmitter, FocusHandle, InteractiveElement as _, IntoElement, ParentElement, Pixels,
-    RenderOnce, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    EventEmitter, FocusHandle, InteractiveElement as _, IntoElement, ParentElement, RenderOnce,
+    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
 
-use crate::kit::{
-    ActiveTheme, IconName, Placement, Sizable, StyledExt as _, TITLE_BAR_HEIGHT, WindowExt as _,
+use crate::kit::{WindowExt as _, dialog::overlay_color};
+use guiraffe_components::kit::theme::SheetSettings;
+use guiraffe_components::kit::{
+    ActiveTheme, IconName, Placement, Sizable, StyledExt as _,
     button::{Button, ButtonVariants as _},
-    dialog::overlay_color,
     h_flex,
     scroll::ScrollableElement as _,
     v_flex,
 };
-
-pub(crate) fn init(_: &mut App) {}
-
-/// The settings for sheets.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[non_exhaustive]
-pub struct SheetSettings {
-    /// The margin top for the sheet, default is [`TITLE_BAR_HEIGHT`].
-    pub margin_top: Pixels,
-}
-
-impl gpui::Global for SheetSettings {}
-
-impl SheetSettings {
-    /// The settings in effect: the design system's, or the defaults when none
-    /// has installed any.
-    pub fn global(cx: &gpui::App) -> &SheetSettings {
-        static DEFAULT: std::sync::LazyLock<SheetSettings> =
-            std::sync::LazyLock::new(SheetSettings::default);
-        cx.try_global::<SheetSettings>().unwrap_or(&DEFAULT)
-    }
-}
-
-impl Default for SheetSettings {
-    fn default() -> Self {
-        Self {
-            margin_top: TITLE_BAR_HEIGHT,
-        }
-    }
-}
 
 /// Sheet component that slides in from the side of the window.
 #[derive(IntoElement)]
@@ -140,7 +110,7 @@ impl ParentElement for Sheet {
     }
 }
 impl Styled for Sheet {
-    fn style(&mut self) -> &mut gpui::StyleRefinement {
+    fn style(&mut self) -> &mut guiraffe_gpui::StyleRefinement {
         &mut self.style
     }
 }
@@ -149,8 +119,8 @@ impl RenderOnce for Sheet {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let placement = self.placement;
         let selection_scope = self.selection_scope;
-        let frame_insets = crate::kit::window_border::window_content_insets(window);
-        let safe_insets = crate::kit::window_border::window_safe_insets(window);
+        let frame_insets = guiraffe_components::kit::window_content_insets(window);
+        let safe_insets = guiraffe_components::kit::window_safe_insets(window);
         let frame_insets = Edges {
             top: frame_insets.top.max(safe_insets.top),
             right: frame_insets.right.max(safe_insets.right),
@@ -158,7 +128,7 @@ impl RenderOnce for Sheet {
             left: frame_insets.left.max(safe_insets.left),
         };
         let size = window.viewport_size()
-            - gpui::size(
+            - guiraffe_gpui::size(
                 frame_insets.left + frame_insets.right,
                 frame_insets.top + frame_insets.bottom,
             );

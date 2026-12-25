@@ -1,13 +1,13 @@
-use gpui::prelude::FluentBuilder as _;
-use gpui::{
+use guiraffe_gpui::prelude::FluentBuilder as _;
+use guiraffe_gpui::{
     App, ClickEvent, FocusHandle, InteractiveElement as _, IntoElement, MouseButton, ParentElement,
     Pixels, RenderOnce, Role, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
     div,
 };
 use smallvec::SmallVec;
 
-use crate::kit::base::StyledExt as _;
 use crate::kit::base::{Dialog, DialogChangeReason, DialogHandle};
+use guiraffe_components::kit::base::StyledExt as _;
 
 macro_rules! alert_part {
     ($name:ident, $id:literal) => {
@@ -17,7 +17,7 @@ macro_rules! alert_part {
         #[derive(IntoElement)]
         pub struct $name {
             style: StyleRefinement,
-            children: SmallVec<[gpui::AnyElement; 2]>,
+            children: SmallVec<[guiraffe_gpui::AnyElement; 2]>,
         }
         impl $name {
             pub fn new() -> Self {
@@ -33,7 +33,7 @@ macro_rules! alert_part {
             }
         }
         impl ParentElement for $name {
-            fn extend(&mut self, elements: impl IntoIterator<Item = gpui::AnyElement>) {
+            fn extend(&mut self, elements: impl IntoIterator<Item = guiraffe_gpui::AnyElement>) {
                 self.children.extend(elements);
             }
         }
@@ -62,7 +62,7 @@ alert_part!(AlertDialogDescription, "alert-dialog-description");
 
 #[derive(IntoElement)]
 pub struct AlertDialogTrigger {
-    trigger: gpui::AnyElement,
+    trigger: guiraffe_gpui::AnyElement,
     open: std::rc::Rc<dyn Fn(&mut Window, &mut App)>,
     handle: Option<DialogHandle>,
 }
@@ -102,7 +102,7 @@ macro_rules! alert_close_part {
         #[derive(IntoElement)]
         pub struct $name {
             style: StyleRefinement,
-            children: SmallVec<[gpui::AnyElement; 1]>,
+            children: SmallVec<[guiraffe_gpui::AnyElement; 1]>,
         }
         impl $name {
             pub fn new() -> Self {
@@ -118,7 +118,7 @@ macro_rules! alert_close_part {
             }
         }
         impl ParentElement for $name {
-            fn extend(&mut self, elements: impl IntoIterator<Item = gpui::AnyElement>) {
+            fn extend(&mut self, elements: impl IntoIterator<Item = guiraffe_gpui::AnyElement>) {
                 self.children.extend(elements);
             }
         }
@@ -132,7 +132,10 @@ macro_rules! alert_close_part {
                 div()
                     .id($id)
                     .on_click(|_, window, cx| {
-                        window.dispatch_action(Box::new(crate::kit::base::actions::Cancel), cx)
+                        window.dispatch_action(
+                            Box::new(guiraffe_components::kit::base::actions::Cancel),
+                            cx,
+                        )
                     })
                     .children(self.children)
                     .refine_style(&self.style)
@@ -147,7 +150,7 @@ alert_close_part!(AlertDialogCancel, "alert-dialog-cancel");
 #[derive(IntoElement)]
 pub struct AlertDialogAction {
     style: StyleRefinement,
-    children: SmallVec<[gpui::AnyElement; 1]>,
+    children: SmallVec<[guiraffe_gpui::AnyElement; 1]>,
 }
 
 impl AlertDialogAction {
@@ -166,7 +169,7 @@ impl Default for AlertDialogAction {
 }
 
 impl ParentElement for AlertDialogAction {
-    fn extend(&mut self, elements: impl IntoIterator<Item = gpui::AnyElement>) {
+    fn extend(&mut self, elements: impl IntoIterator<Item = guiraffe_gpui::AnyElement>) {
         self.children.extend(elements);
     }
 }
@@ -183,7 +186,7 @@ impl RenderOnce for AlertDialogAction {
             .id("alert-dialog-action")
             .on_click(|_, window, cx| {
                 window.dispatch_action(
-                    Box::new(crate::kit::base::actions::Confirm { secondary: false }),
+                    Box::new(guiraffe_components::kit::base::actions::Confirm { secondary: false }),
                     cx,
                 )
             })
@@ -281,7 +284,7 @@ impl Styled for AlertDialog {
     }
 }
 impl ParentElement for AlertDialog {
-    fn extend(&mut self, elements: impl IntoIterator<Item = gpui::AnyElement>) {
+    fn extend(&mut self, elements: impl IntoIterator<Item = guiraffe_gpui::AnyElement>) {
         self.0.extend(elements);
     }
 }
@@ -295,7 +298,7 @@ impl IntoElement for AlertDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::{Context, Render, div, point, px};
+    use guiraffe_gpui::{Context, Render, div, point, px};
     use std::{cell::Cell, rc::Rc};
 
     struct Harness {
@@ -311,9 +314,9 @@ mod tests {
         }
     }
 
-    #[gpui::test]
-    fn backdrop_is_not_closable_by_default(cx: &mut gpui::TestAppContext) {
-        cx.update(crate::kit::base::init);
+    #[guiraffe_gpui::test]
+    fn backdrop_is_not_closable_by_default(cx: &mut guiraffe_gpui::TestAppContext) {
+        cx.update(guiraffe_components::kit::base::init);
         let close_requested = Rc::new(Cell::new(false));
         let (_, cx) = cx.add_window_view({
             let close_requested = close_requested.clone();
@@ -328,9 +331,9 @@ mod tests {
 
     /// The host centers its popup by default; styling the alert dialog
     /// replaces that layout just as it does for a plain dialog.
-    #[gpui::test]
-    fn host_style_positions_the_popup(cx: &mut gpui::TestAppContext) {
-        use gpui::{Bounds, canvas};
+    #[guiraffe_gpui::test]
+    fn host_style_positions_the_popup(cx: &mut guiraffe_gpui::TestAppContext) {
+        use guiraffe_gpui::{Bounds, canvas};
 
         struct TopLeft(Rc<Cell<Bounds<Pixels>>>);
         impl Render for TopLeft {
@@ -342,7 +345,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::base::init);
+        cx.update(guiraffe_components::kit::base::init);
         let bounds = Rc::new(Cell::new(Bounds::default()));
         let (_, cx) = cx.add_window_view({
             let bounds = bounds.clone();

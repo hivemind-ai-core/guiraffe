@@ -1,7 +1,7 @@
 # Passage migration for GUIraffe #299
 
-This note describes the integration branch at `6fb5783b`. It covers the GPUI fold and the
-first part of [Kit consolidation](../plans/299-kit-consolidation.md). Wait for the tested
+This note describes the integration branch at the end of Phase 1. It covers the GPUI fold and
+the first part of [Kit consolidation](../plans/299-kit-consolidation.md). Wait for the tested
 release revision before updating Passage's production pin. The control changes at the end
 of this note are still planned.
 
@@ -14,18 +14,18 @@ GUIraffe carries its own [fork and platform backends](../gpui-fork.md). Check th
 dependency graph for a second GPUI before mixing entities, windows or actions across crates.
 
 The facade exposes GPUI, extensions and test helpers. Split out imports that used to come
-through `gpui_kit::base` or `gpui_kit::component`. At this revision, remaining Kit controls
-such as Button, Input, Select, PopupMenu, Tooltip and ColorPicker still live in package
-`guiraffe-gpui-component` (Rust import `gpui_component`). The remaining foundation crate
-is `guiraffe-gpui-base` (Rust import `gpui_base`). Both are transitional.
+through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone. Button, Input,
+Select, PopupMenu, Tooltip, ColorPicker and the other remaining styled controls are in
+`guiraffe_components::kit`, and their headless halves in `guiraffe_components::kit::base`.
+Those paths are transitional: Phase 2 replaces each control in place.
 
 GUIraffe is now Apache-2.0. Update the dependency and attribution inventory using the
 [licence](../../LICENSE), [NOTICE](../../NOTICE) and [third-party licences](../../THIRD_PARTY_LICENSES.md).
 These include the separate Lucide ISC and Feather notices.
 
 For example, change `gpui_kit::component::menu::PopupMenu` to
-`gpui_component::menu::PopupMenu` at this revision. The key context is still
-`PopupMenu` and input subscriptions still match `gpui_component::input::InputEvent::Change`.
+`guiraffe_components::kit::menu::PopupMenu` at this revision. The key context is still
+`PopupMenu` and input subscriptions still match `guiraffe_components::kit::input::InputEvent::Change`.
 Keep the proposed `GrMenu` and `Changed(source)` changes out of this migration.
 Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 `guiraffe_core::GuiraffeTheme`.
@@ -35,7 +35,7 @@ Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 - Use `guiraffe_gpui::application()`. Install the icon source before opening windows.
 - Initialize the controls Passage uses. **Date and time field key bindings require
   `guiraffe_inputs::init(cx)`**. This also initializes components. Initializing only
-  `gpui_component` no longer installs those bindings.
+  `guiraffe_components` no longer installs those bindings.
 - Call `guiraffe_dnd::init(cx)` for docking and drag handling. Register panel factories
   before restoring saved layouts.
 - Import `open_window`, `Root`, `RootPlugin`, `GlobalState`, `OverlayNode`, `OverlaySurface`,
@@ -51,7 +51,7 @@ Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 | Kit test helpers and text observation | Enable `guiraffe-gpui/test-support`. Use `guiraffe_gpui::test_support` and `guiraffe_gpui::{TestSupportExt, TestTextExt}`. |
 | Base geometry, styling and placement | `guiraffe_gpui::{Placement, Side, StyledExt, KitEdges}` |
 | Control sizing and state traits | `guiraffe_core::props::{Sizable, Size, Disableable, Selectable, FocusableExt}` |
-| Text engine, editor state, selection and highlighting | `guiraffe_text::{text, input, text_selection, selectable_text, highlighter, styled, description_list}`. The styled input control still lives in `gpui_component::input`. |
+| Text engine, editor state, selection and highlighting | `guiraffe_text::{text, input, text_selection, selectable_text, highlighter, styled, description_list}`. The styled input control still lives in `guiraffe_components::kit::input`. |
 | Scrollbar, scrolling, virtual list and resizable panels | `guiraffe_layout::scroll::{Scrollbar, ScrollableElement, ScrollbarMode}`, `guiraffe_layout::virtual_list` and `guiraffe_layout::splitter_engine` |
 | Kit easing, springs and animation helpers | `guiraffe_motion::kit::motion::{Easing, Spring}` and `guiraffe_motion::kit::animation`. The crate-root motion types have a separate API. |
 | Kit dock types and panel traits | `guiraffe_dnd::dock::{DockArea, DockLayout, DockSkin, BasePanel, Panel, PanelEvent, panel_handle}`. Use `new_dock` for the managed drag overlay. |
@@ -61,6 +61,23 @@ Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 Keep the two size scales distinct. Kit builders still take `guiraffe_core::props::Size::Small`.
 Convert a theme size with `guiraffe_core::props::Size::from(guiraffe_core::Size::Sm)`.
 Both `Lg` and `Xl` currently map to `Large`.
+
+### Dialogs, sheets and notifications
+
+They live in `guiraffe-overlays`. Call `guiraffe_overlays::init(cx)` before opening a window;
+`guiraffe_components::init` alone no longer installs them, and opening a dialog in such a
+window panics with a message saying so.
+
+| Item | New path |
+|---|---|
+| `WindowExt` (dialogs, sheets, notifications) | `guiraffe_overlays::kit::WindowExt` |
+| `dialog::*`, `sheet::Sheet`, `notification::{Notification, NotificationType}` | `guiraffe_overlays::kit::{dialog, sheet, notification}` |
+| Headless `Dialog`, `AlertDialog`, `Sheet`, `Toast*` parts | `guiraffe_overlays::kit::base` |
+| `NotificationSettings`, `NotificationDelivery`, `SheetSettings` | `guiraffe_components::kit::theme` |
+| `window.focused_input(cx)`, `window.has_focused_input(cx)` | `guiraffe_components::kit::input::InputWindowExt` |
+
+A `RootPlugin` can set `const ORDER: i32` to place itself under (negative) or over (positive)
+the plugins that use the default of 0. Equal orders keep registration order.
 
 ### Dates and times
 
@@ -79,7 +96,7 @@ The full catalogue prefers GUIraffe's Lucide artwork where the collections overl
 Use the compact bundle for comparisons against the old component bundle.
 
 There is one generated `IconName`. Check exhaustive matches against the expanded enum.
-The `Icon` element is still `gpui_component::Icon`. Import `gpui_component::IconNameExt`
+The `Icon` element is `guiraffe_components::kit::Icon`. Import `guiraffe_components::kit::IconNameExt`
 for `name.view(cx)`. For custom names implement `guiraffe_icons::IconNamed`.
 The directory-scanning `icon_named!` macro is gone. The separate
 `guiraffe_icons::icon_assets!` macro still embeds a selection of named SVGs.

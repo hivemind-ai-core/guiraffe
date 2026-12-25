@@ -1,9 +1,9 @@
 use crate::kit::base::DialogDescription as BaseDialogDescription;
-use gpui::{
+use guiraffe_gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window,
 };
 
-use crate::kit::{ActiveTheme as _, StyledExt as _};
+use guiraffe_components::kit::{ActiveTheme as _, StyledExt as _};
 
 /// Description element for a dialog header.
 ///

@@ -119,7 +119,7 @@ pub fn window_paddings(window: &Window) -> Edges<Pixels> {
 /// This is [`window_paddings`] plus the frame's own border, which the window
 /// wrapper draws on every side it is not tiled against. Allows to lay an element
 /// flush against the inside of the window frame.
-pub(crate) fn window_content_insets(window: &Window) -> Edges<Pixels> {
+pub fn window_content_insets(window: &Window) -> Edges<Pixels> {
     let shadow_size = window.client_inset().unwrap_or(SHADOW_SIZE);
     match window.window_decorations() {
         Decorations::Server => Edges::all(px(0.0)),
@@ -145,7 +145,7 @@ pub(crate) fn window_content_insets(window: &Window) -> Edges<Pixels> {
 /// Per-side inset from the window bounds to the part of the window that is
 /// fully visible: not under the system bars, a display cutout or the on-screen
 /// keyboard ([`Window::fully_visible_bounds`]). Zero on desktop.
-pub(crate) fn window_safe_insets(window: &Window) -> Edges<Pixels> {
+pub fn window_safe_insets(window: &Window) -> Edges<Pixels> {
     let viewport = window.viewport_size();
     let visible = window.fully_visible_bounds();
     Edges {

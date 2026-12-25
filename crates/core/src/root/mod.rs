@@ -87,14 +87,18 @@ pub fn init(cx: &mut App) {
 ///    by the plugin.
 ///
 /// The plugin's [`Render`] output is mounted as an overlay above application
-/// content. Plugins and their overlays are processed in registration order, so
-/// later plugins appear above earlier ones. Notify the plugin entity after its
+/// content. Plugins and their overlays are processed by [`RootPlugin::ORDER`], then in
+/// registration order, so later plugins appear above earlier ones. Notify the plugin entity after its
 /// state changes to render the root again; `prepare` and `style` must not notify,
 /// because they run during that render.
 ///
 /// Factories are captured when a root is created, so registration affects only
 /// future windows.
 pub trait RootPlugin: Render + Sized {
+    /// Where this plugin sits among the window's plugins. Lower orders are processed first and
+    /// drawn underneath; equal orders keep registration order.
+    const ORDER: i32 = 0;
+
     /// Synchronize settings derived from this plugin with the window.
     ///
     /// This runs before the root surface and plugin overlays are built. It is
@@ -130,7 +134,13 @@ type Prepare = Rc<dyn Fn(&mut Window, &mut App)>;
 type SurfaceStyle = Rc<dyn Fn(&mut Stateful<Div>, &mut Window, &mut App)>;
 type Decorate = Rc<dyn Fn(AnyElement, &Root, &mut Window, &mut App) -> AnyElement>;
 #[derive(Default)]
-struct PluginRegistry(Vec<(TypeId, PluginFactory)>);
+struct PluginRegistry(Vec<PluginEntry>);
+#[derive(Clone)]
+struct PluginEntry {
+    id: TypeId,
+    order: i32,
+    build: PluginFactory,
+}
 impl Global for PluginRegistry {}
 
 type ExtendSurface = fn(Stateful<Div>) -> Stateful<Div>;
@@ -228,10 +238,21 @@ impl Root {
             }
         });
         let plugins = &mut cx.global_mut::<PluginRegistry>().0;
-        if let Some(entry) = plugins.iter_mut().find(|(id, _)| *id == TypeId::of::<V>()) {
-            entry.1 = factory;
+        if let Some(entry) = plugins
+            .iter_mut()
+            .find(|entry| entry.id == TypeId::of::<V>())
+        {
+            entry.build = factory;
         } else {
-            plugins.push((TypeId::of::<V>(), factory));
+            let at = plugins.partition_point(|entry| entry.order <= V::ORDER);
+            plugins.insert(
+                at,
+                PluginEntry {
+                    id: TypeId::of::<V>(),
+                    order: V::ORDER,
+                    build: factory,
+                },
+            );
         }
     }
 
@@ -247,7 +268,7 @@ impl Root {
             style: StyleRefinement::default(),
             plugins: factories
                 .into_iter()
-                .map(|(_, build)| build(window, cx))
+                .map(|entry| (entry.build)(window, cx))
                 .collect(),
         }
     }
@@ -581,6 +602,33 @@ mod tests {
             ids.push(id);
         }
         assert_ne!(ids[0], ids[1]);
+    }
+
+    struct Under;
+    impl Render for Under {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+        }
+    }
+    impl RootPlugin for Under {
+        const ORDER: i32 = -1;
+    }
+
+    #[guiraffe_gpui::test]
+    fn a_lower_order_goes_underneath_whenever_it_was_registered(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            init(cx);
+            Root::register_plugin(cx, layer);
+            Root::register_plugin(cx, |_, _| Under);
+        });
+        let (root, _) = cx.add_window_view(|window, cx| {
+            let content = cx.new(|_| Content);
+            Root::new(content, window, cx)
+        });
+        root.read_with(cx, |root, _| {
+            assert!(root.plugins[0].view.clone().downcast::<Under>().is_ok());
+            assert!(root.plugins[1].view.clone().downcast::<Layer>().is_ok());
+        });
     }
 
     mod nested_traps {

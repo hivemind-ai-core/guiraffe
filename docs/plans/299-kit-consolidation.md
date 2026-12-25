@@ -158,7 +158,7 @@ Where things go:
 - **dock**: dnd.
 - **input and text editing**: engine in guiraffe-text; the styled `Input`/`InputState` control
   in components.
-- **component macros**: deleted (see above). `#[derive(Props)]` stays in guiraffe-macros.
+- **component macros**: deleted (see above). There is no `#[derive(Props)]`; props are plain structs.
 - **assets**: guiraffe-icons.
 
 The facade `guiraffe-gpui` (`guiraffe_gpui`) ends up with:
@@ -199,8 +199,9 @@ guiraffe-macros) would take one more off.
    Primary → Filled/primary; Secondary → Default; Danger → Filled/`Severity::Danger` colour;
    Ghost → Subtle; Link/Text → Transparent; Custom → `Styled` override. `selected_variant` and
    `takes_selected_color` become Button's own `.selected(true)` behaviour (§5 selected token).
-   `ButtonRounded` → `.radius(Size)`. Each control gets an `XProps` struct with `#[derive(Props)]`
-   (§2) as it is ported, so the IR and ui builtins read the same props.
+   `ButtonRounded` → `.radius(Size)`. Each control gets a plain
+   `XProps` struct (`Clone + Debug + Default`, as `MenuProps` and `RibbonProps` are) and a
+   `.props(XProps)` builder as it is ported, so the ui builtins fill the same props.
 4. **Sizes**: one `guiraffe_core::Size`. Kit `Size::{XSmall, Small, Medium, Large, Size(px)}`
    maps to `Xs/Sm/Md/Lg` (`Size(px)` → a `Styled` override). The default comes from
    `StyleContext` (control size, density), not a per-widget default (§5).

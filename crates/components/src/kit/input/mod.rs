@@ -47,6 +47,7 @@ mod editor;
 mod group;
 mod state;
 mod textarea;
+mod window_ext;
 pub use crate::kit::base::input::{
     AutoClosingPair, BracketPair, IndentationRules, LanguageProvider, SyntaxContext,
     SyntaxContextProvider, set_language_config, set_language_provider,
@@ -57,6 +58,9 @@ pub use input::*;
 pub use lsp_types::Position;
 pub use state::AnyInputState;
 pub use textarea::Textarea;
+pub use window_ext::InputWindowExt;
+#[doc(hidden)]
+pub use window_ext::forget_focused_input;
 
 pub(crate) fn init(cx: &mut gpui::App) {
     language_config::init(cx);
