@@ -1196,7 +1196,7 @@ mod tests {
 
     #[gpui::test]
     fn focused_input_registry_tracks_focus_and_blur(cx: &mut gpui::TestAppContext) {
-        use crate::kit::{Root, WindowExt as _};
+        use crate::kit::{Root, input::InputWindowExt as _};
         use gpui::{AppContext as _, Render};
 
         struct Probe {
@@ -1278,7 +1278,7 @@ mod tests {
 
     #[gpui::test]
     fn focused_input_registry_ignores_input_removed_while_focused(cx: &mut gpui::TestAppContext) {
-        use crate::kit::{Root, WindowExt as _};
+        use crate::kit::{Root, input::InputWindowExt as _};
         use gpui::{AppContext as _, Render};
 
         struct Probe {

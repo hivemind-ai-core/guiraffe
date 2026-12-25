@@ -1,4 +1,8 @@
 //! Window-local Controls bridge. Register before creating a Root.
+use crate::kit::{
+    WindowExt,
+    notification::{Notification, NotificationType},
+};
 use crate::modal::{ManagedModal, Modal as Dialog};
 use crate::{
     ConfirmResult,
@@ -7,11 +11,7 @@ use crate::{
     toast::{Toast, ToastId, ToastPosition, ToastQueue},
 };
 use guiraffe_components::kit::base::{Root, RootPlugin, TestSupportExt};
-use guiraffe_components::kit::{
-    WindowExt,
-    notification::{Notification, NotificationType},
-    progress::Progress,
-};
+use guiraffe_components::kit::progress::Progress;
 use guiraffe_core::{GuiraffeTheme, Severity, Size};
 use guiraffe_gpui::StatefulInteractiveElement;
 use guiraffe_gpui::prelude::FluentBuilder;
@@ -398,12 +398,12 @@ impl OverlayHost {
                         move |content, _, _| content.child(message.clone())
                     })
                     .footer(
-                        guiraffe_components::kit::dialog::DialogFooter::new()
+                        crate::kit::dialog::DialogFooter::new()
                             .child(
-                                guiraffe_components::kit::dialog::DialogClose::new()
+                                crate::kit::dialog::DialogClose::new()
                                     .trigger(|button| button.label("Cancel")),
                             )
-                            .child(guiraffe_components::kit::dialog::DialogAction::new().child(
+                            .child(crate::kit::dialog::DialogAction::new().child(
                                 guiraffe_components::kit::button::Button::new("ok").label("OK"),
                             )),
                     )
@@ -678,7 +678,7 @@ fn notification(
         .when_some(notification_type(severity), |note, kind| {
             note.with_type(kind)
         })
-        .delivery(guiraffe_components::kit::notification::NotificationDelivery::InApp)
+        .delivery(guiraffe_components::kit::theme::NotificationDelivery::InApp)
         .placement(anchor(toast.position))
         .on_close(move |window, cx| {
             let closed = closed.clone();
@@ -869,6 +869,7 @@ pub fn init(cx: &mut App) {
     } else {
         guiraffe_components::kit::init(cx);
     }
+    crate::kit::init(cx);
     Root::register_plugin::<OverlayHost>(cx, OverlayHost::new);
     cx.bind_keys([guiraffe_gpui::KeyBinding::new(
         "escape",
@@ -948,11 +949,7 @@ impl Drawer {
         self,
         window: &mut Window,
         cx: &mut App,
-        build: impl Fn(
-            guiraffe_components::kit::sheet::Sheet,
-            &mut Window,
-            &mut App,
-        ) -> guiraffe_components::kit::sheet::Sheet
+        build: impl Fn(crate::kit::sheet::Sheet, &mut Window, &mut App) -> crate::kit::sheet::Sheet
         + 'static,
     ) -> Result<OverlayId, OverlayError> {
         self.open_with_close(window, cx, build, |_, _| {})
@@ -962,11 +959,7 @@ impl Drawer {
         self,
         window: &mut Window,
         cx: &mut App,
-        build: impl Fn(
-            guiraffe_components::kit::sheet::Sheet,
-            &mut Window,
-            &mut App,
-        ) -> guiraffe_components::kit::sheet::Sheet
+        build: impl Fn(crate::kit::sheet::Sheet, &mut Window, &mut App) -> crate::kit::sheet::Sheet
         + 'static,
         close: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Result<OverlayId, OverlayError> {

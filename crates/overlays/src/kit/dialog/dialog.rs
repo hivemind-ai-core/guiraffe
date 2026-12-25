@@ -1,10 +1,12 @@
 use super::entrance::{DialogEntrance, EntranceSurface};
-use crate::kit::base::TestSupportExt as _;
-use crate::kit::root::WindowState;
+use crate::kit::window_layers::WindowLayers;
+use guiraffe_components::kit::base::TestSupportExt as _;
 use std::{rc::Rc, sync::LazyLock, time::Duration};
 
-use crate::kit::base::{TextSelectionScopeExt as _, TextSelectionScopeId, motion::Transition};
-use gpui::{
+use guiraffe_components::kit::base::{
+    TextSelectionScopeExt as _, TextSelectionScopeId, motion::Transition,
+};
+use guiraffe_gpui::{
     Action, Anchor, AnyElement, App, BoxShadow, ClickEvent, Edges, FocusHandle, Hsla,
     InteractiveElement, IntoElement, ParentElement, Pixels, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, WindowControlArea, anchored, div, hsla, point,
@@ -12,16 +14,19 @@ use gpui::{
 };
 
 use crate::kit::{
-    ActiveTheme as _, IconName, Sizable as _, StyledExt, TITLE_BAR_HEIGHT, WindowExt as _,
+    WindowExt as _,
+    dialog::{DialogContent, DialogDispatchAnchor, DialogTitle},
+};
+use guiraffe_components::kit::{
+    ActiveTheme as _, IconName, Sizable as _, StyledExt, TITLE_BAR_HEIGHT,
     animation::cubic_bezier,
     button::{Button, ButtonVariant, ButtonVariants as _},
-    dialog::{DialogContent, DialogDispatchAnchor, DialogTitle},
     scroll::ScrollableElement as _,
     v_flex,
 };
 
 pub static ANIMATION_DURATION: LazyLock<Duration> = LazyLock::new(|| Duration::from_secs_f64(0.25));
-pub use crate::kit::base::actions::{Cancel, Confirm};
+pub use guiraffe_components::kit::base::actions::{Cancel, Confirm};
 
 type OkHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> bool + 'static>;
 type CancelHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> bool + 'static>;
@@ -582,7 +587,7 @@ impl Dialog {
     }
 
     fn defer_close_dialog(window: &mut Window, cx: &mut App) {
-        WindowState::update(window, cx, |root, window, cx| {
+        WindowLayers::update(window, cx, |root, window, cx| {
             root.defer_close_dialog(window, cx);
         });
     }
@@ -595,7 +600,7 @@ impl ParentElement for Dialog {
 }
 
 impl Styled for Dialog {
-    fn style(&mut self) -> &mut gpui::StyleRefinement {
+    fn style(&mut self) -> &mut guiraffe_gpui::StyleRefinement {
         &mut self.style
     }
 }
@@ -646,9 +651,9 @@ impl RenderOnce for Dialog {
         let on_ok = self.button_props.ok_handler();
         let on_cancel = self.button_props.cancel_handler();
 
-        let window_paddings = crate::kit::window_border::window_paddings(window);
+        let window_paddings = guiraffe_components::kit::window_paddings(window);
         let view_size = window.viewport_size()
-            - gpui::size(
+            - guiraffe_gpui::size(
                 window_paddings.left + window_paddings.right,
                 window_paddings.top + window_paddings.bottom,
             );
@@ -700,7 +705,7 @@ impl RenderOnce for Dialog {
 
         // The newest dialog still open owns Escape, the backdrop, and the
         // focus trap; a closing dialog keeps its layer only to finish leaving.
-        let topmost = WindowState::read(window, cx)
+        let topmost = WindowLayers::read(window, cx)
             .active_dialogs
             .iter()
             .rposition(|dialog| !dialog.closing);
@@ -759,7 +764,7 @@ impl RenderOnce for Dialog {
                                 }
                             })
                             .popup(
-                                crate::kit::base::Positioner::corner(
+                                guiraffe_components::kit::base::Positioner::corner(
                                     anchor,
                                     point(window_paddings.left + x, window_paddings.top + y),
                                 )
@@ -920,7 +925,7 @@ impl RenderOnce for Dialog {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use gpui::{
+    use guiraffe_gpui::{
         AppContext as _, Bounds, Context, Render, StatefulInteractiveElement as _, TestAppContext,
         VisualTestContext, size,
     };
@@ -952,7 +957,7 @@ pub(crate) mod tests {
     /// motion reduced so the entrance animation settles on its first frame.
     pub(crate) fn window(
         cx: &mut TestAppContext,
-        window_size: gpui::Size<Pixels>,
+        window_size: guiraffe_gpui::Size<Pixels>,
     ) -> &mut VisualTestContext {
         let (cx, _) = window_with_click_count(cx, window_size);
         cx
@@ -962,17 +967,17 @@ pub(crate) mod tests {
     /// dialog was pressed.
     fn window_with_click_count(
         cx: &mut TestAppContext,
-        window_size: gpui::Size<Pixels>,
+        window_size: guiraffe_gpui::Size<Pixels>,
     ) -> (&mut VisualTestContext, Rc<Cell<usize>>) {
         cx.update(|cx| {
-            crate::kit::init(cx);
+            crate::init(cx);
             cx.set_reduce_motion(true);
         });
         let clicks = Rc::new(Cell::new(0));
         let counter = clicks.clone();
         let (_, cx) = cx.add_window_view(|window, cx| {
             let view = cx.new(|_| DialogHost { clicks: counter });
-            crate::kit::Root::new(view, window, cx)
+            guiraffe_components::kit::Root::new(view, window, cx)
         });
         cx.simulate_resize(window_size);
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -1005,7 +1010,7 @@ pub(crate) mod tests {
 
     /// The clamp must not touch a dialog that already fits: the default width
     /// and the tenth-of-the-viewport top offset are the documented contract.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_dialog_that_fits_keeps_its_default_width_and_top_offset(cx: &mut TestAppContext) {
         let cx = window(cx, size(px(1000.), px(800.)));
         open(cx, |dialog, _, _| dialog.title("Fits").child("body"));
@@ -1020,7 +1025,7 @@ pub(crate) mod tests {
     /// instead of running off both edges. It also gives up the usual top
     /// offset so that space is available to its content, while its footer
     /// remains inside the surface rather than clipped below it.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_dialog_larger_than_the_window_stays_inside_it(cx: &mut TestAppContext) {
         let viewport = size(px(400.), px(300.));
         let cx = window(cx, viewport);
@@ -1051,7 +1056,7 @@ pub(crate) mod tests {
     }
 
     /// `Dialog::button_props` overrides only the fields it sets.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn dialog_button_props_merge_with_what_the_dialog_already_carries(cx: &mut TestAppContext) {
         let cx = window(cx, size(px(400.), px(300.)));
         cx.update(|_, cx| {
@@ -1068,7 +1073,7 @@ pub(crate) mod tests {
 
     /// Each stacked dialog steps down 16px; the deepest one must still end
     /// above the bottom margin.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn stacked_dialogs_each_fit_the_window(cx: &mut TestAppContext) {
         let viewport = size(px(400.), px(300.));
         let cx = window(cx, viewport);
@@ -1087,9 +1092,9 @@ pub(crate) mod tests {
         assert!(second.size.height < first.size.height);
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn test_dialog_entrance_builder(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(guiraffe_components::kit::init);
         cx.update(|cx| {
             assert_eq!(Dialog::new(cx).props.entrance, DialogEntrance::SlideDown);
             for entrance in [
@@ -1103,7 +1108,7 @@ pub(crate) mod tests {
         });
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reduced_motion_displays_every_entrance_at_rest(cx: &mut TestAppContext) {
         for entrance in [
             DialogEntrance::SlideDown,
@@ -1123,7 +1128,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn no_entrance_displays_immediately_and_keeps_keyboard_dismissal(cx: &mut TestAppContext) {
         let cx = window(cx, size(px(1000.), px(800.)));
         cx.update(|_, cx| cx.set_reduce_motion(false));
@@ -1136,12 +1141,12 @@ pub(crate) mod tests {
         });
         assert_eq!(surface(cx, 0).top(), px(300.));
         cx.simulate_keystrokes("escape");
-        cx.update(|window, cx| assert!(WindowState::read(window, cx).active_dialogs.is_empty()));
+        cx.update(|window, cx| assert!(WindowLayers::read(window, cx).active_dialogs.is_empty()));
     }
 
     /// Closing keeps the dialog mounted until the entrance plays back out, and
     /// the dialog stops counting as active before it leaves the screen.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn closing_plays_the_entrance_backwards_before_the_dialog_unmounts(cx: &mut TestAppContext) {
         let cx = window(cx, size(px(1000.), px(800.)));
         cx.update(|_, cx| cx.set_reduce_motion(false));
@@ -1156,7 +1161,7 @@ pub(crate) mod tests {
         // The exit starts from the resting position and the dialog is already
         // logically inactive, though it still paints.
         cx.update(|window, cx| {
-            assert_eq!(WindowState::read(window, cx).active_dialogs.len(), 1);
+            assert_eq!(WindowLayers::read(window, cx).active_dialogs.len(), 1);
             assert!(!window.has_active_dialog(cx));
         });
         assert_eq!(surface(cx, 0).top(), px(300.));
@@ -1165,7 +1170,7 @@ pub(crate) mod tests {
         cx.background_executor
             .advance_clock(*ANIMATION_DURATION / 2);
         frame(cx);
-        cx.update(|window, cx| assert_eq!(WindowState::read(window, cx).active_dialogs.len(), 1));
+        cx.update(|window, cx| assert_eq!(WindowLayers::read(window, cx).active_dialogs.len(), 1));
         let halfway = surface(cx, 0).top();
         assert!(
             halfway > px(0.) && halfway < px(300.),
@@ -1177,30 +1182,30 @@ pub(crate) mod tests {
             .advance_clock(*ANIMATION_DURATION / 2 + Duration::from_millis(1));
         frame(cx);
         cx.update(|window, cx| {
-            assert!(WindowState::read(window, cx).active_dialogs.is_empty());
+            assert!(WindowLayers::read(window, cx).active_dialogs.is_empty());
             assert!(!window.has_active_dialog(cx));
         });
         assert!(cx.debug_bounds("dialog-0").is_none());
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reduced_motion_closes_in_a_single_frame(cx: &mut TestAppContext) {
         let cx = window(cx, size(px(1000.), px(800.)));
         open(cx, |dialog, _, _| dialog.title("Reduced").child("body"));
         cx.update(|window, cx| window.close_dialog(cx));
         cx.update(|window, cx| {
-            assert!(WindowState::read(window, cx).active_dialogs.is_empty());
+            assert!(WindowLayers::read(window, cx).active_dialogs.is_empty());
             assert!(!window.has_active_dialog(cx));
         });
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn zero_theme_duration_closes_fade_entrances_immediately(cx: &mut TestAppContext) {
         for entrance in [DialogEntrance::Fade, DialogEntrance::FadeSlide] {
             let cx = window(cx, size(px(1000.), px(800.)));
             cx.update(|_, cx| {
                 cx.set_reduce_motion(false);
-                crate::kit::Theme::update(cx, |theme| {
+                guiraffe_components::kit::Theme::update(cx, |theme| {
                     theme.motion.duration_normal = Duration::ZERO
                 });
             });
@@ -1209,7 +1214,7 @@ pub(crate) mod tests {
             });
             cx.update(|window, cx| window.close_dialog(cx));
             cx.update(|window, cx| {
-                assert!(WindowState::read(window, cx).active_dialogs.is_empty());
+                assert!(WindowLayers::read(window, cx).active_dialogs.is_empty());
                 assert!(!window.has_active_dialog(cx));
             });
         }
@@ -1217,7 +1222,7 @@ pub(crate) mod tests {
 
     /// Opening a new dialog while the previous one is leaving keeps both
     /// mounted for the exit: the new dialog owns focus and survives it.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn reopening_during_the_exit_keeps_the_new_dialog(cx: &mut TestAppContext) {
         let cx = window(cx, size(px(1000.), px(800.)));
         cx.update(|_, cx| cx.set_reduce_motion(false));
@@ -1229,7 +1234,7 @@ pub(crate) mod tests {
 
         open(cx, |dialog, _, _| dialog.title("Second").child("body"));
         cx.update(|window, cx| {
-            let state = WindowState::read(window, cx);
+            let state = WindowLayers::read(window, cx);
             assert_eq!(state.active_dialogs.len(), 2);
             assert!(state.active_dialogs[0].closing);
             assert!(!state.active_dialogs[1].closing);
@@ -1245,7 +1250,7 @@ pub(crate) mod tests {
         // The old dialog is gone and the new one moves up to its layer.
         frame(cx);
         cx.update(|window, cx| {
-            let state = WindowState::read(window, cx);
+            let state = WindowLayers::read(window, cx);
             assert_eq!(state.active_dialogs.len(), 1);
             assert!(!state.active_dialogs[0].closing);
             assert!(state.active_dialogs[0].focus_handle().is_focused(window));
@@ -1257,7 +1262,7 @@ pub(crate) mod tests {
 
     /// Closing the top of a stack only removes that dialog: the one below stays
     /// mounted and becomes the active dialog for the duration of the exit.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn closing_the_top_dialog_leaves_the_one_below_mounted(cx: &mut TestAppContext) {
         let cx = window(cx, size(px(1000.), px(800.)));
         cx.update(|_, cx| cx.set_reduce_motion(false));
@@ -1269,7 +1274,7 @@ pub(crate) mod tests {
         cx.update(|window, cx| window.close_dialog(cx));
         frame(cx);
         cx.update(|window, cx| {
-            assert_eq!(WindowState::read(window, cx).active_dialogs.len(), 2);
+            assert_eq!(WindowLayers::read(window, cx).active_dialogs.len(), 2);
             assert!(window.has_active_dialog(cx));
         });
         assert!(
@@ -1285,7 +1290,7 @@ pub(crate) mod tests {
             .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
         frame(cx);
         cx.update(|window, cx| {
-            assert_eq!(WindowState::read(window, cx).active_dialogs.len(), 1);
+            assert_eq!(WindowLayers::read(window, cx).active_dialogs.len(), 1);
             assert!(window.has_active_dialog(cx));
         });
         assert!(cx.debug_bounds("dialog-0").is_some());
@@ -1294,7 +1299,7 @@ pub(crate) mod tests {
 
     /// A leaving dialog releases input: a press that the open backdrop used to
     /// swallow now reaches the application beneath it.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn closing_dialog_does_not_block_input_beneath_it(cx: &mut TestAppContext) {
         let (cx, clicks) = window_with_click_count(cx, size(px(1000.), px(800.)));
         cx.update(|_, cx| cx.set_reduce_motion(false));
@@ -1309,14 +1314,14 @@ pub(crate) mod tests {
         // The open dialog covers the window: the backdrop stops the press
         // before it can reach the target underneath.
         let backdrop_point = point(px(100.), px(60.));
-        cx.simulate_click(backdrop_point, gpui::Modifiers::default());
+        cx.simulate_click(backdrop_point, guiraffe_gpui::Modifiers::default());
         assert_eq!(clicks.get(), 0, "an open dialog blocked the application");
 
         cx.background_executor.advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| window.close_dialog(cx));
         frame(cx);
-        cx.simulate_click(backdrop_point, gpui::Modifiers::default());
+        cx.simulate_click(backdrop_point, guiraffe_gpui::Modifiers::default());
         assert_eq!(
             clicks.get(),
             1,
@@ -1324,13 +1329,13 @@ pub(crate) mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn zero_theme_duration_displays_fade_entrances_immediately(cx: &mut TestAppContext) {
         for entrance in [DialogEntrance::Fade, DialogEntrance::FadeSlide] {
             let cx = window(cx, size(px(1000.), px(800.)));
             cx.update(|_, cx| {
                 cx.set_reduce_motion(false);
-                crate::kit::Theme::update(cx, |theme| {
+                guiraffe_components::kit::Theme::update(cx, |theme| {
                     theme.motion.duration_normal = Duration::ZERO
                 });
             });
@@ -1345,7 +1350,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn alert_dialog_uses_the_same_entrance(cx: &mut TestAppContext) {
         for entrance in [
             DialogEntrance::SlideDown,
@@ -1372,7 +1377,7 @@ pub(crate) mod tests {
 
     /// Closing fades the surface itself, not only the layer: the base host
     /// paints in a deferred pass, where ancestor opacity no longer applies.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn closing_fades_the_dialog_surface(cx: &mut TestAppContext) {
         let cx = window(cx, size(px(1000.), px(800.)));
         cx.update(|_, cx| cx.set_reduce_motion(false));
@@ -1403,7 +1408,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn closing_during_entrance_reverses_from_the_current_sample(cx: &mut TestAppContext) {
         for entrance in [
             DialogEntrance::SlideDown,
@@ -1437,10 +1442,10 @@ pub(crate) mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn exiting_content_rejects_clicks_focus_and_text_input(cx: &mut TestAppContext) {
-        use crate::kit::input::{Input, InputState};
-        use gpui::Focusable as _;
+        use guiraffe_components::kit::input::{Input, InputState};
+        use guiraffe_gpui::Focusable as _;
 
         for deferred in [false, true] {
             let cx = window(cx, size(px(1000.), px(800.)));
@@ -1470,7 +1475,7 @@ pub(crate) mod tests {
             cx.background_executor.advance_clock(*ANIMATION_DURATION);
             frame(cx);
             let button = cx.debug_bounds("exit-button").unwrap().center();
-            cx.simulate_click(button, gpui::Modifiers::default());
+            cx.simulate_click(button, guiraffe_gpui::Modifiers::default());
             assert_eq!(clicks.get(), 1);
             cx.update(|window, cx| input.focus_handle(cx).focus(window, cx));
             cx.simulate_input("before");
@@ -1484,10 +1489,10 @@ pub(crate) mod tests {
             });
             frame(cx);
             let button = cx.debug_bounds("exit-button").unwrap().center();
-            cx.simulate_click(button, gpui::Modifiers::default());
+            cx.simulate_click(button, guiraffe_gpui::Modifiers::default());
             assert_eq!(clicks.get(), 1, "a closing footer button ran its callback");
             let field = cx.debug_bounds("exit-input").unwrap().center();
-            cx.simulate_click(field, gpui::Modifiers::default());
+            cx.simulate_click(field, guiraffe_gpui::Modifiers::default());
             cx.simulate_input("after");
             assert_eq!(input.read_with(cx, |input, _| input.value()), "before");
             for key in ["tab", "shift-tab"] {

@@ -1,13 +1,13 @@
-use crate::kit::base::TestSupportExt as _;
+use guiraffe_components::kit::base::TestSupportExt as _;
 use std::rc::Rc;
 
-use gpui::{
+use guiraffe_gpui::{
     AnyElement, App, ClickEvent, FocusHandle, InteractiveElement as _, IntoElement, KeyBinding,
     MouseButton, ParentElement, Pixels, RenderOnce, StyleRefinement, Styled, Window, anchored, div,
     point, prelude::FluentBuilder as _, px,
 };
 
-use crate::kit::base::{FocusTrapElement as _, StyledExt as _, actions::Cancel};
+use guiraffe_components::kit::base::{FocusTrapElement as _, StyledExt as _, actions::Cancel};
 
 const CONTEXT: &str = "Sheet";
 
@@ -30,7 +30,7 @@ pub fn init(cx: &mut App) {
 /// Escape handling, overlay dismissal, and close callback ordering.
 #[derive(IntoElement)]
 pub struct Sheet {
-    base: gpui::Div,
+    base: guiraffe_gpui::Div,
     style: StyleRefinement,
     focus: FocusHandle,
     overlay_interactive: bool,
@@ -169,7 +169,7 @@ impl RenderOnce for Sheet {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::{Context, Render, point, px};
+    use guiraffe_gpui::{Context, Render, point, px};
     use std::{cell::RefCell, rc::Rc};
 
     struct Harness {
@@ -203,10 +203,13 @@ mod tests {
     }
 
     fn harness(
-        cx: &mut gpui::TestAppContext,
+        cx: &mut guiraffe_gpui::TestAppContext,
         closable: bool,
-    ) -> (&mut gpui::VisualTestContext, Rc<RefCell<Vec<&'static str>>>) {
-        cx.update(crate::kit::base::init);
+    ) -> (
+        &mut guiraffe_gpui::VisualTestContext,
+        Rc<RefCell<Vec<&'static str>>>,
+    ) {
+        cx.update(guiraffe_components::kit::base::init);
         let focus = cx.update(|cx| cx.focus_handle());
         let events = Rc::new(RefCell::new(Vec::new()));
         let (_, cx) = cx.add_window_view({
@@ -224,31 +227,35 @@ mod tests {
         (cx, events)
     }
 
-    #[gpui::test]
-    fn overlay_close_requests_then_notifies(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn overlay_close_requests_then_notifies(cx: &mut guiraffe_gpui::TestAppContext) {
         let (cx, events) = harness(cx, true);
         cx.simulate_click(point(px(20.), px(20.)), Default::default());
         assert_eq!(&*events.borrow(), &["request", "closed"]);
     }
 
-    #[gpui::test]
-    fn non_closable_overlay_does_not_request_close(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn non_closable_overlay_does_not_request_close(cx: &mut guiraffe_gpui::TestAppContext) {
         let (cx, events) = harness(cx, false);
         cx.simulate_click(point(px(20.), px(20.)), Default::default());
         assert!(events.borrow().is_empty());
     }
 
-    #[gpui::test]
-    fn escape_uses_the_same_close_order_and_registers_focus_trap(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn escape_uses_the_same_close_order_and_registers_focus_trap(
+        cx: &mut guiraffe_gpui::TestAppContext,
+    ) {
         let (cx, events) = harness(cx, true);
-        assert!(cx.update(|window, cx| crate::kit::base::active_focus_trap(window, cx).is_some()));
+        assert!(cx.update(|window, cx| {
+            guiraffe_components::kit::base::active_focus_trap(window, cx).is_some()
+        }));
         cx.dispatch_action(Cancel);
         assert_eq!(&*events.borrow(), &["request", "closed"]);
     }
 
-    #[gpui::test]
-    fn pointer_above_the_dismiss_cutoff_is_ignored(cx: &mut gpui::TestAppContext) {
-        cx.update(crate::kit::base::init);
+    #[guiraffe_gpui::test]
+    fn pointer_above_the_dismiss_cutoff_is_ignored(cx: &mut guiraffe_gpui::TestAppContext) {
+        cx.update(guiraffe_components::kit::base::init);
         let focus = cx.update(|cx| cx.focus_handle());
         let events = Rc::new(RefCell::new(Vec::new()));
         let (_, cx) = cx.add_window_view({

@@ -2,10 +2,7 @@ pub use crate::kit::base::{
     ColorTokens, RadiusTokens, SemanticThemeTokens, ShadowTokens, SpacingTokens, TextStyleToken,
     TypographyTokens,
 };
-use crate::kit::{
-    highlighter::HighlightTheme, list::ListSettings, notification::NotificationSettings,
-    scroll::ScrollbarMode, sheet::SheetSettings,
-};
+use crate::kit::{highlighter::HighlightTheme, list::ListSettings, scroll::ScrollbarMode};
 use gpui::{
     App, Global, Hsla, IsZero as _, Pixels, SharedString, Window, prelude::FluentBuilder as _, px,
 };
@@ -21,6 +18,7 @@ use std::{
 mod color;
 mod mono_font;
 mod motion;
+mod overlay_settings;
 mod registry;
 mod schema;
 mod system_font;
@@ -28,6 +26,7 @@ mod system_font;
 pub use color::*;
 pub use guiraffe_core::color_theme::{ThemeColors, ThemeMode, ThemeToken, ThemeTokens};
 pub use motion::*;
+pub use overlay_settings::*;
 pub use registry::*;
 pub use schema::*;
 

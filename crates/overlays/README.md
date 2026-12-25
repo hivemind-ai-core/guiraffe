@@ -8,7 +8,7 @@ For managed windows, return the idempotent `root(content, window, cx)` helper fr
   independently identified modal layers, context factories and awaitable confirms.
   `close` removes any owned ID and re-chains focus, without popping native dialogs.
 - `Modal` is the managed builder. Existing repository builder call sites compile through inference; explicit
-  `guiraffe_components::kit::dialog::Dialog` annotations must become `Modal`. The adapter
+  `guiraffe_overlays::kit::dialog::Dialog` annotations must become `Modal`. The adapter
   uses Base Dialog focus/actions and Controls title/content/footer/close parts.
   GUIraffe owns IDs, focus restoration and guiraffe-motion Presence transitions.
 - `Drawer`: four-sided Controls Sheet. One Sheet per window; open it before modals.

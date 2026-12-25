@@ -2,12 +2,13 @@
 //! still gets its dialogs, including when its content is cached.
 
 use crate::common;
-use guiraffe_components::kit::{Root, WindowExt as _, notification::Notification};
+use guiraffe_components::kit::Root;
 use guiraffe_gpui::test::TestWindowExt as _;
 use guiraffe_gpui::{
     App, AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _,
     TestAppContext, Window, WindowOptions, div, px, size,
 };
+use guiraffe_overlays::kit::{WindowExt as _, notification::Notification};
 
 /// A view that never mentions the layers.
 struct PlainView;
@@ -26,7 +27,7 @@ fn open_and_notify(window: &mut Window, cx: &mut App) {
 #[guiraffe_gpui::test]
 fn a_root_renders_the_layers_a_plain_view_leaves_out(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_overlays::init(cx);
         // This test checks layer hosting, independently of animation time.
         cx.set_reduce_motion(true);
     });
@@ -54,7 +55,7 @@ fn a_root_renders_the_layers_a_plain_view_leaves_out(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn open_window_wraps_the_view_in_a_root_and_returns_the_view(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_overlays::init(cx);
         // This test checks layer hosting, independently of animation time.
         cx.set_reduce_motion(true);
     });
@@ -84,7 +85,7 @@ fn open_window_wraps_the_view_in_a_root_and_returns_the_view(cx: &mut TestAppCon
 #[guiraffe_gpui::test]
 fn automatic_notifications_are_positioned_inside_the_window(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_overlays::init(cx);
         cx.set_reduce_motion(true);
     });
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(600.))), |_window, cx| {
@@ -106,7 +107,7 @@ fn automatic_notifications_are_positioned_inside_the_window(cx: &mut TestAppCont
 #[guiraffe_gpui::test]
 fn initialization_leaves_quit_and_close_shortcuts_to_the_application(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_overlays::init(cx);
         for shortcut in ["cmd-q", "cmd-w", "alt-f4"] {
             let keystroke = guiraffe_gpui::Keystroke::parse(shortcut).unwrap();
             assert!(
@@ -145,7 +146,7 @@ impl Render for CachedContentHost {
 #[guiraffe_gpui::test]
 fn cached_content_does_not_duplicate_automatic_layers(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_overlays::init(cx);
         cx.set_reduce_motion(true);
     });
     let renders = std::rc::Rc::new(std::cell::Cell::new(0));

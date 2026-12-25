@@ -14,6 +14,7 @@ mod confirm;
 mod data_ui;
 mod document_services;
 mod host;
+pub mod kit;
 mod kit_surfaces;
 pub mod position;
 pub mod search;

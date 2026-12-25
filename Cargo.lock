@@ -2932,6 +2932,7 @@ dependencies = [
  "guiraffe-gpui-macros",
  "guiraffe-gpui-platform",
  "guiraffe-icons",
+ "guiraffe-overlays",
  "instant",
  "lsp-types",
  "schemars",
@@ -3360,7 +3361,11 @@ dependencies = [
  "guiraffe-windows",
  "notify-rust",
  "proptest",
+ "serde",
+ "smallvec",
  "thiserror 2.0.21",
+ "uuid",
+ "web-time",
 ]
 
 [[package]]

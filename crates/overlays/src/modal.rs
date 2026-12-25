@@ -1,10 +1,9 @@
 //! Managed modal surfaces reuse Base focus/action handling and Controls content parts.
+use crate::kit::base::Dialog as BaseDialog;
+use crate::kit::dialog::{DialogClose, DialogContent, DialogTitle};
 use crate::{OverlayHost, stack::OverlayId};
-use guiraffe_components::kit::base::{Dialog as BaseDialog, TestSupportExt};
-use guiraffe_components::kit::{
-    StyledExt,
-    dialog::{DialogClose, DialogContent, DialogTitle},
-};
+use guiraffe_components::kit::StyledExt;
+use guiraffe_components::kit::base::TestSupportExt;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,

@@ -1,12 +1,11 @@
-use crate::kit::root::WindowState;
+use crate::kit::window_layers::WindowLayers;
 use crate::kit::{
-    Placement,
     dialog::{AlertDialog, Dialog},
-    input::AnyInputState,
     notification::Notification,
     sheet::Sheet,
 };
-use gpui::{App, ElementId, Entity, Window};
+use guiraffe_components::kit::Placement;
+use guiraffe_gpui::{App, ElementId, Entity, Window};
 use std::rc::Rc;
 
 /// Extension trait for [`Window`] to add dialog, sheet .. functionality.
@@ -44,7 +43,7 @@ pub trait WindowExt: Sized {
     /// View caching means a displayed frame need not rebuild the layer; the
     /// builder is not a periodic update callback. Keep it cheap and idempotent.
     ///
-    /// Create persistent entities, such as an [`InputState`](crate::kit::input::InputState)
+    /// Create persistent entities, such as an [`InputState`](guiraffe_components::kit::input::InputState)
     /// or a child view, before opening and capture their handles in the builder.
     /// Creating them with `cx.new(...)` inside the builder replaces them on
     /// each rebuild and loses their editing state.
@@ -129,16 +128,6 @@ pub trait WindowExt: Sized {
 
     /// Returns number of notifications.
     fn notifications(&mut self, cx: &mut App) -> Rc<Vec<Entity<Notification>>>;
-
-    /// Return the currently focused input state.
-    ///
-    /// Covers `Input`, `Textarea`, `Editor` and `OtpInput`, use
-    /// [`AnyInputState::as_input`] and friends to get the concrete state.
-    /// A registration whose focus handle is no longer focused (e.g. the input
-    /// was removed from the tree while focused) is treated as `None`.
-    fn focused_input(&mut self, cx: &mut App) -> Option<AnyInputState>;
-    /// Returns true if there is a focused Input entity.
-    fn has_focused_input(&mut self, cx: &mut App) -> bool;
 }
 
 impl WindowExt for Window {
@@ -155,19 +144,19 @@ impl WindowExt for Window {
     where
         F: Fn(Sheet, &mut Window, &mut App) -> Sheet + 'static,
     {
-        WindowState::update(self, cx, move |root, window, cx| {
+        WindowLayers::update(self, cx, move |root, window, cx| {
             root.open_sheet_at(placement, build, window, cx);
         })
     }
 
     #[inline]
     fn has_active_sheet(&mut self, cx: &mut App) -> bool {
-        WindowState::read(self, cx).active_sheet.is_some()
+        WindowLayers::read(self, cx).active_sheet.is_some()
     }
 
     #[inline]
     fn close_sheet(&mut self, cx: &mut App) {
-        WindowState::update(self, cx, |root, window, cx| {
+        WindowLayers::update(self, cx, |root, window, cx| {
             root.close_sheet(window, cx);
         })
     }
@@ -177,7 +166,7 @@ impl WindowExt for Window {
     where
         F: Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
     {
-        WindowState::update(self, cx, move |root, window, cx| {
+        WindowLayers::update(self, cx, move |root, window, cx| {
             root.open_dialog(build, window, cx);
         })
     }
@@ -194,7 +183,7 @@ impl WindowExt for Window {
 
     #[inline]
     fn has_active_dialog(&mut self, cx: &mut App) -> bool {
-        WindowState::read(self, cx)
+        WindowLayers::read(self, cx)
             .active_dialogs
             .iter()
             .any(|dialog| !dialog.closing)
@@ -202,14 +191,14 @@ impl WindowExt for Window {
 
     #[inline]
     fn close_dialog(&mut self, cx: &mut App) {
-        WindowState::update(self, cx, |root, window, cx| {
+        WindowLayers::update(self, cx, |root, window, cx| {
             root.close_dialog(window, cx);
         })
     }
 
     #[inline]
     fn close_all_dialogs(&mut self, cx: &mut App) {
-        WindowState::update(self, cx, |root, window, cx| {
+        WindowLayers::update(self, cx, |root, window, cx| {
             root.close_all_dialogs(window, cx);
         })
     }
@@ -217,14 +206,14 @@ impl WindowExt for Window {
     #[inline]
     fn push_notification(&mut self, note: impl Into<Notification>, cx: &mut App) {
         let note = note.into();
-        WindowState::update(self, cx, |root, window, cx| {
+        WindowLayers::update(self, cx, |root, window, cx| {
             root.push_notification(note, window, cx);
         })
     }
 
     #[inline]
     fn remove_notification<T: Sized + 'static>(&mut self, cx: &mut App) {
-        WindowState::update(self, cx, |root, window, cx| {
+        WindowLayers::update(self, cx, |root, window, cx| {
             root.remove_notification::<T>(window, cx);
         })
     }
@@ -236,14 +225,14 @@ impl WindowExt for Window {
         cx: &mut App,
     ) {
         let key = key.into();
-        WindowState::update(self, cx, |root, window, cx| {
+        WindowLayers::update(self, cx, |root, window, cx| {
             root.remove_notification1::<T>(key, window, cx);
         })
     }
 
     #[inline]
     fn clear_notifications(&mut self, cx: &mut App) {
-        WindowState::update(self, cx, |root, window, cx| {
+        WindowLayers::update(self, cx, |root, window, cx| {
             root.clear_notifications(window, cx);
         })
     }
@@ -251,32 +240,10 @@ impl WindowExt for Window {
     #[inline]
     fn notifications(&mut self, cx: &mut App) -> Rc<Vec<Entity<Notification>>> {
         Rc::new(
-            WindowState::read(self, cx)
+            WindowLayers::read(self, cx)
                 .notification
                 .read(cx)
                 .notifications(),
         )
-    }
-
-    #[inline]
-    fn has_focused_input(&mut self, cx: &mut App) -> bool {
-        self.focused_input(cx).is_some()
-    }
-
-    fn focused_input(&mut self, cx: &mut App) -> Option<AnyInputState> {
-        let state = WindowState::read(self, cx).focused_input.clone()?;
-        if state.focus_handle(cx).is_focused(self) {
-            return Some(state);
-        }
-
-        // An input removed from the tree while focused never re-renders to
-        // unregister itself; drop the stale registration lazily.
-        WindowState::try_update(self, cx, |root, _, cx| {
-            if root.focused_input.as_ref() == Some(&state) {
-                root.focused_input = None;
-                cx.notify();
-            }
-        });
-        None
     }
 }

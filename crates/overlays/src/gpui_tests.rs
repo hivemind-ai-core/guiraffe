@@ -670,7 +670,8 @@ fn affix_anchors_all_six_positions(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn review_1_system_delivery_still_stores_managed_toast(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::{WindowExt, notification::NotificationDelivery, theme::Theme};
+    use crate::kit::WindowExt;
+    use guiraffe_components::kit::theme::{NotificationDelivery, Theme};
     cx.update(init);
     let handle = open(cx);
     cx.update(|cx| Theme::global_mut(cx).notification.delivery = NotificationDelivery::System);
@@ -686,7 +687,8 @@ fn review_1_system_delivery_still_stores_managed_toast(cx: &mut TestAppContext) 
 }
 #[guiraffe_gpui::test]
 fn review_1_unmanaged_notifications_do_not_hide_admitted_toasts(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::{WindowExt, notification::Notification, theme::Theme};
+    use crate::kit::{WindowExt, notification::Notification};
+    use guiraffe_components::kit::theme::Theme;
     cx.update(init);
     let handle = open(cx);
     cx.update(|cx| Theme::global_mut(cx).notification.max_items = 1);
@@ -704,7 +706,7 @@ fn review_1_unmanaged_notifications_do_not_hide_admitted_toasts(cx: &mut TestApp
 }
 #[guiraffe_gpui::test]
 fn review_2_update_retains_native_entity_and_order(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::WindowExt;
+    use crate::kit::WindowExt;
     cx.update(init);
     let handle = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -731,7 +733,8 @@ fn review_2_update_retains_native_entity_and_order(cx: &mut TestAppContext) {
 }
 #[guiraffe_gpui::test]
 fn review_1_later_unmanaged_arrival_requeues_and_releases_capacity(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::{WindowExt, notification::Notification, theme::Theme};
+    use crate::kit::{WindowExt, notification::Notification};
+    use guiraffe_components::kit::theme::Theme;
     struct Other;
     cx.update(init);
     let handle = open(cx);
@@ -853,7 +856,7 @@ fn review_8_tooltip_ui_uses_cross_axis_solver(cx: &mut TestAppContext) {
 }
 #[guiraffe_gpui::test]
 fn review_5_remove_managed_id_below_unmanaged_without_closing_it(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::WindowExt;
+    use crate::kit::WindowExt;
     cx.update(init);
     let handle = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -982,7 +985,7 @@ fn review_13_loading_blocks_keyboard_then_restores_input(cx: &mut TestAppContext
 }
 #[guiraffe_gpui::test]
 fn review_5_native_close_restores_focus_after_managed_removal(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::WindowExt;
+    use crate::kit::WindowExt;
     cx.update(init);
     let handle = open(cx);
     let original = cx
@@ -1006,7 +1009,7 @@ fn review_5_native_close_restores_focus_after_managed_removal(cx: &mut TestAppCo
 }
 #[guiraffe_gpui::test]
 fn review_5_managed_dialog_can_open_above_existing_native(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::WindowExt;
+    use crate::kit::WindowExt;
     cx.update(init);
     let handle = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1188,7 +1191,8 @@ fn escape_closes_popover_before_its_modal_and_restores_focus(cx: &mut TestAppCon
 
 #[guiraffe_gpui::test]
 fn validation_failure_keeps_modal_and_focus_inside(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::{button::Button, dialog::DialogAction};
+    use crate::kit::dialog::DialogAction;
+    use guiraffe_components::kit::button::Button;
 
     cx.update(init);
     let handle = open(cx);

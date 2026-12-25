@@ -1,15 +1,18 @@
 use crate::common;
 use guiraffe_components::kit::{
-    Root, WindowExt,
+    Root,
     button::Button,
-    dialog::{DialogAction, DialogClose, DialogFooter},
     input::{Input, InputState},
-    notification::Notification,
 };
 use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Bounds, Context, Entity, Focusable, TestAppContext, Window, div, point, prelude::*,
     px, size,
+};
+use guiraffe_overlays::kit::{
+    WindowExt,
+    dialog::{DialogAction, DialogClose, DialogFooter},
+    notification::Notification,
 };
 use std::time::Duration;
 
@@ -86,7 +89,7 @@ impl Render for Workspace {
 #[guiraffe_gpui::test]
 async fn dialog_validates_scoped_input_saves_and_dismisses_notification(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_overlays::init(cx);
         // Validation and scoped input should not depend on animation progress.
         cx.set_reduce_motion(true);
     });
@@ -152,7 +155,7 @@ async fn dialog_validates_scoped_input_saves_and_dismisses_notification(cx: &mut
 
 #[guiraffe_gpui::test]
 async fn find_all_counts_stacked_notifications(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_overlays::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(700.))), |window, cx| {
         cx.new(|cx| Workspace {
             saved: cx.new(|cx| InputState::new(window, cx)),
@@ -178,7 +181,7 @@ async fn find_all_counts_stacked_notifications(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 async fn escape_dismisses_dialog_and_sheet_and_restores_focus(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_overlays::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(700.))), |window, cx| {
         let view = cx.new(|cx| Workspace {
             saved: cx.new(|cx| InputState::new(window, cx)),
@@ -238,7 +241,7 @@ async fn escape_dismisses_dialog_and_sheet_and_restores_focus(cx: &mut TestAppCo
 
 #[guiraffe_gpui::test]
 async fn sheet_and_notifications_stay_in_the_fully_visible_area(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_overlays::init);
     let (handle, _) = common::open_window(cx, Some(size(px(400.), px(800.))), |window, cx| {
         cx.new(|cx| Workspace {
             saved: cx.new(|cx| InputState::new(window, cx)),
@@ -279,7 +282,7 @@ async fn sheet_and_notifications_stay_in_the_fully_visible_area(cx: &mut TestApp
 
 #[guiraffe_gpui::test]
 async fn notification_auto_dismisses_after_its_timer(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_overlays::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(700.))), |window, cx| {
         let view = cx.new(|cx| Workspace {
             saved: cx.new(|cx| InputState::new(window, cx)),
@@ -360,7 +363,7 @@ async fn open_dialog_and_steal_focus(
     cx: &mut TestAppContext,
     open: &'static str,
 ) -> guiraffe_gpui::AnyWindowHandle {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_overlays::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(700.))), |window, cx| {
         let view = cx.new(|cx| Stealer {
             outside: cx.new(|cx| InputState::new(window, cx)),

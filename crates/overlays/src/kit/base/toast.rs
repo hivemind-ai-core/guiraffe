@@ -1,18 +1,18 @@
-use crate::kit::base::TestSupportExt as _;
+use guiraffe_components::kit::base::TestSupportExt as _;
 #[cfg(not(target_family = "wasm"))]
 use std::time::Instant;
 use std::{cell::RefCell, collections::VecDeque, rc::Rc, time::Duration};
 #[cfg(target_family = "wasm")]
 use web_time::Instant;
 
-use gpui::{
+use guiraffe_gpui::{
     Anchor, AnyElement, App, Div, ElementId, FocusHandle, InteractiveElement, Interactivity,
     IntoElement, MouseMoveEvent, ParentElement, Pixels, RenderOnce, Role, Stateful,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas, div,
     prelude::FluentBuilder as _, px,
 };
 
-use crate::kit::base::{
+use guiraffe_components::kit::base::{
     ElementExt as _, StyledExt as _,
     motion::{Spring, spring},
 };
@@ -281,7 +281,7 @@ impl<I: Clone + Eq, T> ToastManager<I, T> {
 #[derive(IntoElement)]
 pub struct ToastStack {
     id: ElementId,
-    base: crate::kit::base::ObservedElement<Stateful<Div>>,
+    base: guiraffe_components::kit::base::ObservedElement<Stateful<Div>>,
     style: StyleRefinement,
     state: ToastStackState,
     motion: ToastMotion,
@@ -354,7 +354,7 @@ impl InteractiveElement for ToastStack {
         self.base.interactivity()
     }
 
-    fn track_focus(mut self, handle: &gpui::FocusHandle) -> Self {
+    fn track_focus(mut self, handle: &guiraffe_gpui::FocusHandle) -> Self {
         self.base = self.base.track_focus(handle);
         self
     }
@@ -596,7 +596,7 @@ pub enum ToastTransitionStatus {
 /// An unstyled semantic toast root. Applications own all presentation and motion.
 #[derive(IntoElement)]
 pub struct Toast {
-    base: crate::kit::base::ObservedElement<Stateful<Div>>,
+    base: guiraffe_components::kit::base::ObservedElement<Stateful<Div>>,
     style: StyleRefinement,
     transition_status: ToastTransitionStatus,
     children: Vec<AnyElement>,
@@ -642,7 +642,7 @@ impl InteractiveElement for Toast {
         self.base.interactivity()
     }
 
-    fn track_focus(mut self, handle: &gpui::FocusHandle) -> Self {
+    fn track_focus(mut self, handle: &guiraffe_gpui::FocusHandle) -> Self {
         self.base = self.base.track_focus(handle);
         self
     }
@@ -662,7 +662,7 @@ impl RenderOnce for Toast {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::{Element as _, accesskit, point};
+    use guiraffe_gpui::{Element as _, accesskit, point};
 
     #[test]
     fn manager_pauses_timeout_and_removes_only_after_exit() {
@@ -791,8 +791,8 @@ mod tests {
         );
     }
 
-    #[gpui::test]
-    fn toast_exposes_alert_semantics(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn toast_exposes_alert_semantics(cx: &mut guiraffe_gpui::TestAppContext) {
         let window = cx.add_empty_window();
         window.update(|window, cx| {
             let mut node = accesskit::Node::new(Role::Alert);
@@ -804,13 +804,19 @@ mod tests {
         });
     }
 
-    #[gpui::test]
-    fn stack_bootstraps_measurement_without_zero_height_clipping(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn stack_bootstraps_measurement_without_zero_height_clipping(
+        cx: &mut guiraffe_gpui::TestAppContext,
+    ) {
         struct Harness {
             state: ToastStackState,
         }
-        impl gpui::Render for Harness {
-            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        impl guiraffe_gpui::Render for Harness {
+            fn render(
+                &mut self,
+                _: &mut Window,
+                _: &mut guiraffe_gpui::Context<Self>,
+            ) -> impl IntoElement {
                 ToastStack::new("stack", self.state.clone())
                     .w(px(300.))
                     .item("first", div().h(px(80.)).child("Visible"))
@@ -833,14 +839,18 @@ mod tests {
         });
     }
 
-    #[gpui::test]
-    fn stack_expands_for_hover_and_focus(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn stack_expands_for_hover_and_focus(cx: &mut guiraffe_gpui::TestAppContext) {
         struct Harness {
             state: ToastStackState,
             focus: FocusHandle,
         }
-        impl gpui::Render for Harness {
-            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        impl guiraffe_gpui::Render for Harness {
+            fn render(
+                &mut self,
+                _: &mut Window,
+                _: &mut guiraffe_gpui::Context<Self>,
+            ) -> impl IntoElement {
                 ToastStack::new("stack", self.state.clone())
                     .focus_handle(self.focus.clone())
                     .w(px(300.))
@@ -854,19 +864,35 @@ mod tests {
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
-        cx.simulate_mouse_move(point(px(10.), px(10.)), None, gpui::Modifiers::default());
+        cx.simulate_mouse_move(
+            point(px(10.), px(10.)),
+            None,
+            guiraffe_gpui::Modifiers::default(),
+        );
         cx.update(|window, cx| window.draw(cx).clear(cx));
         view.read_with(cx, |view, _| assert!(view.state.is_expanded()));
 
-        cx.simulate_mouse_move(point(px(400.), px(400.)), None, gpui::Modifiers::default());
+        cx.simulate_mouse_move(
+            point(px(400.), px(400.)),
+            None,
+            guiraffe_gpui::Modifiers::default(),
+        );
         cx.update(|window, cx| window.draw(cx).clear(cx));
         view.read_with(cx, |view, _| assert!(!view.state.is_expanded()));
 
-        cx.simulate_mouse_move(point(px(10.), px(10.)), None, gpui::Modifiers::default());
+        cx.simulate_mouse_move(
+            point(px(10.), px(10.)),
+            None,
+            guiraffe_gpui::Modifiers::default(),
+        );
         cx.update(|window, cx| window.draw(cx).clear(cx));
         view.read_with(cx, |view, _| assert!(view.state.is_expanded()));
 
-        cx.simulate_mouse_move(point(px(400.), px(400.)), None, gpui::Modifiers::default());
+        cx.simulate_mouse_move(
+            point(px(400.), px(400.)),
+            None,
+            guiraffe_gpui::Modifiers::default(),
+        );
         cx.update(|window, cx| window.draw(cx).clear(cx));
         view.read_with(cx, |view, _| assert!(!view.state.is_expanded()));
 
@@ -878,15 +904,21 @@ mod tests {
         view.read_with(cx, |view, _| assert!(view.state.is_expanded()));
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
-    fn keyed_stack_reflow_moves_from_the_current_visual_position(cx: &mut gpui::TestAppContext) {
+    fn keyed_stack_reflow_moves_from_the_current_visual_position(
+        cx: &mut guiraffe_gpui::TestAppContext,
+    ) {
         struct Harness {
             state: ToastStackState,
             show_second: bool,
         }
-        impl gpui::Render for Harness {
-            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        impl guiraffe_gpui::Render for Harness {
+            fn render(
+                &mut self,
+                _: &mut Window,
+                _: &mut guiraffe_gpui::Context<Self>,
+            ) -> impl IntoElement {
                 ToastStack::new("stack", self.state.clone())
                     .w(px(300.))
                     .item(
@@ -938,17 +970,21 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn bottom_stack_reflow_moves_up_without_an_opposite_direction_jump(
-        cx: &mut gpui::TestAppContext,
+        cx: &mut guiraffe_gpui::TestAppContext,
     ) {
         struct Harness {
             state: ToastStackState,
             show_second: bool,
         }
-        impl gpui::Render for Harness {
-            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        impl guiraffe_gpui::Render for Harness {
+            fn render(
+                &mut self,
+                _: &mut Window,
+                _: &mut guiraffe_gpui::Context<Self>,
+            ) -> impl IntoElement {
                 div().relative().size(px(300.)).child(
                     ToastStack::new("bottom-stack", self.state.clone())
                         .placement(Anchor::BottomRight)

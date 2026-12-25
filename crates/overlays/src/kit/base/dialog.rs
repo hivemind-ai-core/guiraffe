@@ -1,10 +1,10 @@
-use crate::kit::base::TestSupportExt as _;
+use guiraffe_components::kit::base::TestSupportExt as _;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
 };
 
-use gpui::{
+use guiraffe_gpui::{
     AnyElement, App, ClickEvent, FocusHandle, InteractiveElement as _, IntoElement, KeyBinding,
     MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window, anchored, deferred, div,
@@ -12,8 +12,8 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use crate::kit::base::actions::{Cancel, Confirm};
-use crate::kit::base::{FocusTrapElement as _, StyledExt as _};
+use guiraffe_components::kit::base::actions::{Cancel, Confirm};
+use guiraffe_components::kit::base::{FocusTrapElement as _, StyledExt as _};
 
 const CONTEXT: &str = "Dialog";
 type Decision = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> bool>;
@@ -253,7 +253,7 @@ dialog_part!(
 /// Unstyled title slot for a dialog surface.
 #[derive(IntoElement)]
 pub struct DialogTitle {
-    base: gpui::Div,
+    base: guiraffe_gpui::Div,
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 2]>,
 }
@@ -295,7 +295,7 @@ impl RenderOnce for DialogTitle {
 /// Unstyled descriptive-content slot for a dialog surface.
 #[derive(IntoElement)]
 pub struct DialogDescription {
-    base: gpui::Div,
+    base: guiraffe_gpui::Div,
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 2]>,
 }
@@ -362,10 +362,10 @@ impl DialogClose {
     /// The wrapper does not also handle clicks when a trigger is supplied.
     pub fn trigger<E: IntoElement>(
         mut self,
-        build: impl FnOnce(crate::kit::base::Button) -> E,
+        build: impl FnOnce(guiraffe_components::kit::base::Button) -> E,
     ) -> Self {
         let anchor = self.anchor.clone();
-        let button = crate::kit::base::Button::new("close")
+        let button = guiraffe_components::kit::base::Button::new("close")
             .accessibility_label("Close")
             .on_click(move |_, window, cx| Self::activate(&anchor, window, cx));
         self.trigger = Some(build(button).into_any_element());
@@ -661,11 +661,11 @@ impl RenderOnce for Dialog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::{Context, Render, point};
+    use guiraffe_gpui::{Context, Render, point};
     use std::{cell::RefCell, rc::Rc};
 
-    #[gpui::test]
-    fn a_dialog_takes_an_accessible_name(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn a_dialog_takes_an_accessible_name(cx: &mut guiraffe_gpui::TestAppContext) {
         struct Named;
         impl Render for Named {
             fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -676,11 +676,11 @@ mod tests {
                 )
             }
         }
-        cx.update(crate::kit::base::init);
+        cx.update(guiraffe_components::kit::base::init);
         let (_, cx) = cx.add_window_view(|_, _| Named);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let dialog = cx.update(|window, _| {
-            crate::kit::base::test_support::snapshots(window)
+            guiraffe_components::kit::base::test_support::snapshots(window)
                 .into_iter()
                 .find(|node| node.role() == Some(Role::Dialog))
                 .expect("a dialog node")
@@ -688,9 +688,9 @@ mod tests {
         assert_eq!(dialog.label(), Some("Discard draft?"));
     }
 
-    #[gpui::test]
-    fn close_trigger_supplies_accessible_button(cx: &mut gpui::TestAppContext) {
-        use gpui::{Element as _, accesskit, canvas};
+    #[guiraffe_gpui::test]
+    fn close_trigger_supplies_accessible_button(cx: &mut guiraffe_gpui::TestAppContext) {
+        use guiraffe_gpui::{Element as _, accesskit, canvas};
         use std::sync::{Arc, Mutex};
 
         struct Probe(Arc<Mutex<Option<accesskit::Node>>>);
@@ -722,9 +722,11 @@ mod tests {
         assert!(node.supports_action(accesskit::Action::Click));
     }
 
-    #[gpui::test]
-    fn close_trigger_activates_once_and_respects_cancel_veto(cx: &mut gpui::TestAppContext) {
-        use gpui::{KeyDownEvent, KeyUpEvent, Keystroke};
+    #[guiraffe_gpui::test]
+    fn close_trigger_activates_once_and_respects_cancel_veto(
+        cx: &mut guiraffe_gpui::TestAppContext,
+    ) {
+        use guiraffe_gpui::{KeyDownEvent, KeyUpEvent, Keystroke};
 
         struct Harness {
             focus: FocusHandle,
@@ -751,7 +753,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::base::init);
+        cx.update(guiraffe_components::kit::base::init);
         let handle = DialogHandle::new(true);
         let attempts = Rc::new(Cell::new(0));
         let (view, cx) = cx.add_window_view({
@@ -800,8 +802,8 @@ mod tests {
         }
     }
 
-    #[gpui::test]
-    fn trigger_opens_shared_handle_and_reports_reason(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn trigger_opens_shared_handle_and_reports_reason(cx: &mut guiraffe_gpui::TestAppContext) {
         let handle = DialogHandle::new(false);
         let changes = Rc::new(RefCell::new(Vec::new()));
         *handle.on_open_change.borrow_mut() = Some({
@@ -825,9 +827,9 @@ mod tests {
     /// The backdrop is the dimming surface every caller hands over as an
     /// `absolute()` element, so it has to have the host's box to resolve
     /// against — a collapsed wrapper leaves it zero-sized and invisible.
-    #[gpui::test]
-    fn the_backdrop_fills_the_host(cx: &mut gpui::TestAppContext) {
-        use gpui::{Bounds, canvas};
+    #[guiraffe_gpui::test]
+    fn the_backdrop_fills_the_host(cx: &mut guiraffe_gpui::TestAppContext) {
+        use guiraffe_gpui::{Bounds, canvas};
         use std::cell::Cell;
 
         struct Harness {
@@ -852,7 +854,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::base::init);
+        cx.update(guiraffe_components::kit::base::init);
         let bounds = Rc::new(Cell::new(Bounds::default()));
         let (_, cx) = cx.add_window_view({
             let bounds = bounds.clone();
@@ -876,8 +878,8 @@ mod tests {
 
     /// The backdrop sits under the popup, so a press on the popup must not
     /// reach it and dismiss the dialog.
-    #[gpui::test]
-    fn pressing_the_popup_does_not_dismiss(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn pressing_the_popup_does_not_dismiss(cx: &mut guiraffe_gpui::TestAppContext) {
         struct Harness(DialogHandle);
         impl Render for Harness {
             fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -888,7 +890,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::base::init);
+        cx.update(guiraffe_components::kit::base::init);
         let handle = DialogHandle::new(true);
         let (_, cx) = cx.add_window_view({
             let handle = handle.clone();
@@ -912,9 +914,9 @@ mod tests {
         assert!(!handle.is_open(), "a press on the backdrop still dismisses");
     }
 
-    #[gpui::test]
-    fn the_popup_is_centered_by_default(cx: &mut gpui::TestAppContext) {
-        use gpui::{Bounds, canvas};
+    #[guiraffe_gpui::test]
+    fn the_popup_is_centered_by_default(cx: &mut guiraffe_gpui::TestAppContext) {
+        use guiraffe_gpui::{Bounds, canvas};
         use std::cell::Cell;
 
         struct Harness(Rc<Cell<Bounds<Pixels>>>);
@@ -927,7 +929,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::base::init);
+        cx.update(guiraffe_components::kit::base::init);
         let bounds = Rc::new(Cell::new(Bounds::default()));
         let (_, cx) = cx.add_window_view({
             let bounds = bounds.clone();

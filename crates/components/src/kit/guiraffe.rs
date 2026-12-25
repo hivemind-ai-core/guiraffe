@@ -314,10 +314,10 @@ mod tests {
                 assert_projected(&kit, guiraffe_core::ColorTheme::global(cx), "global");
                 assert_eq!(crate::kit::base::ListSettings::global(cx), &kit.list);
                 assert_eq!(
-                    crate::kit::notification::NotificationSettings::global(cx),
+                    crate::kit::theme::NotificationSettings::global(cx),
                     &kit.notification
                 );
-                assert_eq!(crate::kit::sheet::SheetSettings::global(cx), &kit.sheet);
+                assert_eq!(crate::kit::theme::SheetSettings::global(cx), &kit.sheet);
                 assert_eq!(
                     guiraffe_core::ColorTheme::global(cx).primary,
                     GuiraffeTheme::global(cx)
