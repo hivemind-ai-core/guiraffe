@@ -28,10 +28,11 @@ fn scan(dir: &Path, krate: &str, out: &mut BTreeSet<(String, String)>) {
     for e in rd.flatten() {
         let p = e.path();
         // #299 WP5 keeps the moved Kit engines separate from document authoring.
-        // WP14 classifies the dock surface when it merges with the host API.
+        // WP15 classifies whatever is still public once each package has merged its controls.
         if p.ends_with("components/src/kit")
             || p.ends_with("dnd/src/dock/kit")
             || p.ends_with("inputs/src/dates/kit")
+            || p.ends_with("overlays/src/kit")
         {
             continue;
         }
