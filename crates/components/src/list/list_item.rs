@@ -317,6 +317,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn applying_props_preserves_identity_and_individual_overrides() {
+        let mut row = ListItem::new("row")
+            .props(ListItemProps {
+                selected: true,
+                disabled: true,
+                accessibility_label: Some("File".into()),
+                ..Default::default()
+            })
+            .disabled(false);
+        assert!(row.is_selected());
+        assert!(!row.disabled);
+        assert_eq!(row.accessibility_label.as_deref(), Some("File"));
+        assert_eq!(row.interactivity().element_id, Some("row".into()));
+    }
+
     #[gpui::test]
     fn test_list_item_interactivity(_cx: &mut gpui::TestAppContext) {
         let mut item = ListItem::new("item")

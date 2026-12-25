@@ -115,6 +115,7 @@ impl HslaSliders {
                 .style(ValueStyle::SLIDER)
                 .label(label)
                 .range(0., 1.)
+                .value(0.)
                 .build_later(cx)
         };
         Self {
@@ -145,12 +146,12 @@ impl HslaSliders {
         &self.alpha
     }
 
-    fn read(&self, cx: &App) -> Hsla {
+    fn read(&self, cx: &App, channel: fn(&ValueControl) -> f64) -> Hsla {
         hsla(
-            self.hue.read(cx).value() as f32,
-            self.saturation.read(cx).value() as f32,
-            self.lightness.read(cx).value() as f32,
-            self.alpha.read(cx).value() as f32,
+            channel(self.hue.read(cx)) as f32,
+            channel(self.saturation.read(cx)) as f32,
+            channel(self.lightness.read(cx)) as f32,
+            channel(self.alpha.read(cx)) as f32,
         )
     }
 
@@ -227,24 +228,38 @@ impl ColorPickerState {
                 cx.notify();
             }
         }));
-        subscriptions.extend(
-            [
-                sliders.hue.clone(),
-                sliders.saturation.clone(),
-                sliders.lightness.clone(),
-                sliders.alpha.clone(),
-            ]
-            .iter()
-            .map(|slider| {
-                cx.subscribe_in(slider, window, |this, _, event: &ValueEvent, window, cx| {
-                    if !matches!(event, ValueEvent::Changed(..)) {
-                        return;
+        for slider in [
+            &sliders.hue,
+            &sliders.saturation,
+            &sliders.lightness,
+            &sliders.alpha,
+        ] {
+            // Preview the drag without turning host writes or cancelled gestures into edits.
+            let mut previewing = false;
+            subscriptions.push(
+                cx.observe_in(slider, window, move |this, control, window, cx| {
+                    if control.read(cx).preview().is_some() {
+                        previewing = true;
+                        this.preview_color(this.sliders.read(cx, ValueControl::shown), window, cx);
+                    } else if std::mem::take(&mut previewing) {
+                        this.clear_preview(window, cx);
                     }
-                    let color = this.sliders.read(cx);
-                    this.update_value_from_slider(color, window, cx);
-                })
-            }),
-        );
+                }),
+            );
+            subscriptions.push(cx.subscribe_in(
+                slider,
+                window,
+                |this, _, event: &ValueEvent, window, cx| {
+                    if matches!(event, ValueEvent::Changed(..)) {
+                        this.update_value_from_slider(
+                            this.sliders.read(cx, ValueControl::value),
+                            window,
+                            cx,
+                        );
+                    }
+                },
+            ));
+        }
 
         Self {
             focus_handle: cx.focus_handle(),
@@ -667,6 +682,42 @@ mod tests {
             assert_eq!(state.hex_input().read(cx).value().as_str(), "#FF0000");
             assert_eq!(state.sliders().lightness().read(cx).value() as f32, 0.5);
         });
+    }
+
+    #[gpui::test]
+    fn host_writes_are_silent_and_panel_selection_stays_in_sync(cx: &mut TestAppContext) {
+        let (state, cx) = state(cx);
+        let changes = Rc::new(RefCell::new(Vec::new()));
+        let _watch = cx.update(|_, cx| {
+            let changes = changes.clone();
+            cx.subscribe(&state, move |_, event: &ColorPickerEvent, _| {
+                let ColorPickerEvent::Change(color) = event;
+                changes.borrow_mut().push(*color);
+            })
+        });
+        let value = hsla(0.1234, 0.5678, 0.309, 0.765);
+        let panels = cx.update(|window, cx| {
+            state.update(cx, |state, cx| {
+                state.set_value(value, window, cx);
+                state.set_active_tab(1, cx);
+                state.panels.clone()
+            })
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            panels.read_with(cx, |panels, cx| panels.selected_index(cx)),
+            Some(1)
+        );
+        assert_eq!(
+            state.read_with(cx, |picker, cx| picker
+                .sliders
+                .read(cx, ValueControl::value)),
+            value
+        );
+        panels.update(cx, |panels, cx| panels.select(0, cx));
+        cx.run_until_parked();
+        assert_eq!(state.read_with(cx, |picker, _| picker.active_tab()), 0);
+        assert!(changes.borrow().is_empty());
     }
 
     #[gpui::test]

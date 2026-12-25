@@ -1755,6 +1755,7 @@ mod slider_tests {
             ValueControl::new()
                 .style(ValueStyle::SLIDER)
                 .range(0., 100.)
+                .value(0.)
                 .disabled(disabled)
                 .build_later(cx)
         });
