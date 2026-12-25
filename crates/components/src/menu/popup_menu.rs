@@ -2,13 +2,14 @@ use super::{
     item::{Kind, PopupMenuItem},
     row::MenuRow,
 };
+use crate::icon::{Icon, IconName};
+use crate::kbd::Kbd;
 use crate::kit::ThemeStyled as _;
 use crate::kit::actions::{Cancel, Confirm, SelectDown, SelectUp};
 use crate::kit::actions::{SelectLeft, SelectRight};
 use crate::kit::base::TestSupportExt as _;
 use crate::kit::scroll::ScrollableElement;
-use crate::kit::{ActiveTheme, ElementExt, Icon, IconName, Sizable as _, h_flex, v_flex};
-use crate::kit::{Side, kbd::Kbd};
+use crate::kit::{ActiveTheme, ElementExt, Side, Sizable as _, h_flex, v_flex};
 use gpui::{
     Action, Anchor, App, AppContext, Bounds, Context, DismissEvent, Edges, Entity, EventEmitter,
     FocusHandle, Focusable, InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels,

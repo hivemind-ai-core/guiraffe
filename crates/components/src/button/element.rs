@@ -3,12 +3,15 @@ mod activation;
 use std::{rc::Rc, time::Duration};
 
 use crate::button::ButtonIcon;
-use crate::kit::{
-    ActiveTheme, Colorize as _, Disableable, FocusLine, Icon, Placement, RoleOverride, Selectable,
-    Sizable, Size, StyleSized, StyledExt, focus_style, h_flex,
-};
 use crate::select::Caret;
 use crate::tooltip::{ManagedTooltipExt as _, Tooltip};
+use crate::{
+    icon::Icon,
+    kit::{
+        ActiveTheme, Colorize as _, Disableable, FocusLine, Placement, RoleOverride, Selectable,
+        Sizable, Size, StyleSized, StyledExt, focus_style, h_flex,
+    },
+};
 use gpui::{
     AnyElement, App, Background, ClickEvent, Corners, Edges, ElementId, FocusHandle, Hsla,
     InteractiveElement, Interactivity, IntoElement, MouseButton, ParentElement, Pixels, RenderOnce,
@@ -1498,7 +1501,7 @@ type HoverHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::IconName;
+    use crate::icon::IconName;
     use gpui::{linear_color_stop, linear_gradient, px};
 
     /// A button's announced name is its label, unless it was given one — which

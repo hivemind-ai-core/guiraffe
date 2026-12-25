@@ -5,9 +5,9 @@ use std::{cell::RefCell, rc::Rc};
 use guiraffe_components::button::Button;
 use guiraffe_components::controls::*;
 use guiraffe_components::input::{InputEvent, InputState};
-use guiraffe_components::kit::{Disableable, IconName};
 use guiraffe_components::menu::{MenuEvent, PopupMenu, PopupMenuItem};
 use guiraffe_components::select::{SelectEvent, SelectState, SelectValue};
+use guiraffe_components::{icon::IconName, kit::Disableable};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, ControlId, ControlSnapshot, Interceptor, Outcome, Source, names,
 };

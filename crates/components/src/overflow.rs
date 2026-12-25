@@ -23,7 +23,8 @@
 use std::{cell::RefCell, rc::Rc};
 
 use crate::button::Button;
-use crate::kit::{IconName, Selectable, Sizable, Size as KitSize};
+use crate::icon::IconName;
+use crate::kit::{Selectable, Sizable, Size as KitSize};
 use crate::menu::{DropdownMenu, PopupMenu};
 use guiraffe_core::Size;
 use guiraffe_gpui::{

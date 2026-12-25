@@ -1458,7 +1458,11 @@ fn document_toggles_accept_native_focus_accessibility_and_tooltip_options(cx: &m
 
 #[test]
 fn ui_macro_accepts_native_checkbox_and_switch_options() {
-    use guiraffe_components::kit::{FocusableExt, Sizable, checkbox::Checkbox, switch::Switch};
+    use guiraffe_components::{
+        checkbox::Checkbox,
+        kit::{FocusableExt, Sizable},
+        switch::Switch,
+    };
     use guiraffe_gpui::{Role, px};
     use std::time::Duration;
 
@@ -2164,7 +2168,7 @@ fn native_commands_icons_steps_and_splitter_render(cx: &mut TestAppContext) {
 #[test]
 fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
     use guiraffe_commands::{CommandScope, Commands, Menu};
-    use guiraffe_components::{ActionIcon, ProgressRail, ProgressRailStyle, RailItem, ThemeIcon};
+    use guiraffe_components::{ActionIcon, Icon, ProgressRail, ProgressRailStyle, RailItem};
     use guiraffe_core::{ColorName, Size, Variant};
     use guiraffe_gpui::{Entity, ParentElement, div, px};
     use guiraffe_icons::IconName;
@@ -2181,7 +2185,7 @@ fn ui_macro_accepts_native_commands_icons_steps_and_splitter_panes() {
         };
         let controls = ui! {
             div {
-                ThemeIcon(IconName::Check) { radius: Size::Xs; variant: Variant::Outline }
+                Icon(IconName::Check) { radius: Size::Xs; variant: Variant::Outline }
                 ActionIcon("search", IconName::Check) { label: "Search"; color: ColorName::Teal; focusable: true }
                 ProgressRail(ProgressRailStyle::STEPPER, [RailItem::new("Start")]) { active: 0; size: Size::Sm; rail_style: focusable }
             }

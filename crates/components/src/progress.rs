@@ -1,7 +1,10 @@
-use crate::kit::base::{
-    Progress as BaseProgress, ProgressIndicator, ProgressTrack, Transition, transition,
-};
 use crate::kit::{ActiveTheme, Sizable, Size, StyledExt};
+use crate::{
+    kit::base::{Transition, transition},
+    progress::base::Progress as BaseProgress,
+    progress::base::ProgressIndicator,
+    progress::base::ProgressTrack,
+};
 use gpui::{
     Animation, AnimationExt as _, App, Background, ElementId, Hsla, IntoElement, IsZero as _,
     ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window, ease_in_out,
@@ -19,6 +22,36 @@ pub struct Progress {
     accessibility_label: Option<SharedString>,
     size: Size,
     loading: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct ProgressProps {
+    pub value: f32,
+    pub loading: bool,
+    pub color: Option<Hsla>,
+    pub accessibility_label: Option<SharedString>,
+    pub size: guiraffe_core::Size,
+}
+impl Default for ProgressProps {
+    fn default() -> Self {
+        Self {
+            value: Default::default(),
+            loading: Default::default(),
+            color: Default::default(),
+            accessibility_label: Default::default(),
+            size: guiraffe_core::Size::Md,
+        }
+    }
+}
+impl Progress {
+    pub fn props(mut self, props: ProgressProps) -> Self {
+        self.value = props.value.clamp(0., 100.);
+        self.loading = props.loading;
+        self.color = props.color;
+        self.accessibility_label = props.accessibility_label;
+        self.size = props.size.into();
+        self
+    }
 }
 
 impl Progress {
@@ -90,8 +123,10 @@ impl RenderOnce for Progress {
         let reduce_motion = cx.reduce_motion();
 
         let radius = self.style.corner_radii.clone();
-        let mut inner_style = StyleRefinement::default();
-        inner_style.corner_radii = radius;
+        let inner_style = StyleRefinement {
+            corner_radii: radius,
+            ..Default::default()
+        };
 
         let (height, pill_radius) = match self.size {
             Size::XSmall => (px(4.), px(2.)),
@@ -187,3 +222,6 @@ mod tests {
         );
     }
 }
+
+#[doc(hidden)]
+pub mod base;

@@ -15,7 +15,7 @@ dependency graph for a second GPUI before mixing entities, windows or actions ac
 
 The facade exposes GPUI, extensions and test helpers. Split out imports that used to come
 through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone.
-ColorPicker and the other remaining styled controls are in
+The remaining Kit controls (`slider`, `tab`, `list`) are in
 `guiraffe_components::kit`, and their headless halves in `guiraffe_components::kit::base`.
 Those paths are transitional: Phase 2 replaces each control in place.
 
@@ -118,7 +118,7 @@ The full catalogue prefers GUIraffe's Lucide artwork where the collections overl
 Use the compact bundle for comparisons against the old component bundle.
 
 There is one generated `IconName`. Check exhaustive matches against the expanded enum.
-The `Icon` element is `guiraffe_components::kit::Icon`. Import `guiraffe_components::kit::IconNameExt`
+The `Icon` element is `guiraffe_components::Icon`. Import `guiraffe_components::icon::IconNameExt`
 for `name.view(cx)`. For custom names implement `guiraffe_icons::IconNamed`.
 The directory-scanning `icon_named!` macro is gone. The separate
 `guiraffe_icons::icon_assets!` macro still embeds a selection of named SVGs.
@@ -311,16 +311,28 @@ exports the four controls, and `guiraffe_overlays::position` is now
 A popover is now one element rather than a surface inside a dialog, so its `Styled` calls
 apply to the element that takes focus.
 
-## Planned per-control API changes (WP11)
+## WP11 Display
 
-These packages are pending. Keep the current imports and event handling until the
-corresponding package lands. The source split under `guiraffe_components::controls`
-preserves the existing public paths.
+Import `Avatar`, `Badge`, `Checkbox`, `ColorPicker`, `Kbd`, `Progress` and `Switch`
+directly from `guiraffe_components`. Pass presentation options with `.props(...)`
+or individual builders. Keep callbacks and child elements on the builder.
+Use `Styled` with conditional refinements for checked and disabled visuals.
+For a path and protocol events, use `ToggleControl` with the checkbox or switch look.
 
-| Package | Passage work to revisit |
-|---|---|
-| WP11 Display | Icon element, switches, checkboxes, progress, badges and color picker |
+- Replace `ThemeIcon::new(name)` with `Icon::themed(name)` and its `.size(size)`
+  with `.tile_size(size)`. Use `Icon::new(name)` for a bare glyph and
+  `Icon::from_asset(path)` for a themed asset. The document name remains `theme-icon`.
+- Use `Loader::spinner()` for an inline loading icon. A button can supply its own
+  loading glyph with `.loading_icon(...)`.
+- Use `AvatarGroup::new(people)` for a row of people with overflow counts.
+  Replace the old empty group and `.children(avatars)` with
+  `AvatarGroup::from_avatars(avatars)`. Set `.limit(3)` to retain the old cutoff.
+- Use `ColorPicker::new(&state)` for a compact trigger or `ColorPicker::field(&state)`
+  for the framed field previously called `ColorSelect`. Change bindings from
+  `ColorPicker` to `GrColorPicker`. Use `ColorSwatch` for standalone colors.
+
+## Before you migrate
 
 Verify the final imports against the release revision before changing Passage. The
 [planning table](../plans/299-kit-consolidation.md#6-passage-migration-impact) records
-the proposed endpoints.
+the endpoints.

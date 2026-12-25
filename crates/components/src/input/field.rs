@@ -7,16 +7,16 @@ use gpui::{
     SharedString, StyleRefinement, Styled, TextAlign, TouchPhase, Window, div, px, relative,
 };
 
+use crate::Loader;
 use crate::button::Button;
 use crate::input::clear_button;
 use crate::input::input_menu::InputMenu;
 use crate::input::touch_selection::{EditMenuItem, TouchSelectionOverlay};
 use crate::kit::base::InputBase as BaseInput;
-use crate::kit::spinner::Spinner;
 use crate::kit::{ActiveTheme, Colorize, v_flex};
-use crate::kit::{IconName, Size};
 use crate::kit::{RoleOverride, Selectable, StyledExt, h_flex};
 use crate::kit::{Sizable, StyleSized};
+use crate::{icon::IconName, kit::Size};
 
 use super::state::{TextInputState, sync_focused_input_registry};
 use super::{InputContentType, InputState, sync_native_content_type};
@@ -906,7 +906,7 @@ impl RenderOnce for Input {
                         .cursor_default()
                         .when(presentation.is_disabled(), |this| this.opacity(0.5))
                         .when(presentation.is_loading(), |this| {
-                            this.child(Spinner::new().color(cx.theme().muted_foreground))
+                            this.child(Loader::spinner().text_color(cx.theme().muted_foreground))
                         })
                         .when(self.mask_toggle, |this| {
                             this.child(Self::render_toggle_mask_button(&state, cx))

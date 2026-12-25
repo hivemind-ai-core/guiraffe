@@ -4,8 +4,8 @@ use guiraffe_components::kit::Sizable as _;
 use std::time::Duration;
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::{Icon, Side, kbd::Kbd};
 use guiraffe_components::menu::PopupMenuItem;
+use guiraffe_components::{icon::Icon, kbd::Kbd, kit::Side};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,

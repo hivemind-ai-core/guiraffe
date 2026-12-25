@@ -78,7 +78,7 @@ fn test_input_group_builder(cx: &mut TestAppContext) {
         );
 
         let button = InputGroupButton::new("icon")
-            .icon(crate::kit::IconName::Copy)
+            .icon(crate::icon::IconName::Copy)
             .small();
         assert_eq!(button.size, Size::Small);
         assert!(button.button.is_icon_only());

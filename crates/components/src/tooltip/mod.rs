@@ -1,5 +1,6 @@
 //! Hints: [`Tooltip`], shown on hover, and [`FloatingTooltip`], placed by its host.
-use crate::kit::{ActiveTheme, StyledExt, kbd::Kbd, text::Text};
+use crate::kbd::Kbd;
+use crate::kit::{ActiveTheme, StyledExt, text::Text};
 use gpui::{
     Action, AnyElement, AnyView, App, AppContext, Context, Div, InteractiveElement, IntoElement,
     ParentElement, Render, Role, SharedString, Stateful, StatefulInteractiveElement,

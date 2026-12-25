@@ -1,4 +1,16 @@
+use crate::style::{hsla, radius, variant};
+use gpui::{ParentElement as _, div, px};
+use guiraffe_core::{ColorName, Size as ControlSize, Variant};
 use std::sync::Arc;
+
+/// Optional tile around a glyph. Without a tile the SVG inherits text metrics.
+#[derive(Clone, Debug, Default)]
+pub struct IconProps {
+    pub variant: Option<Variant>,
+    pub color: Option<ColorName>,
+    pub size: Option<ControlSize>,
+    pub radius: Option<ControlSize>,
+}
 
 use crate::kit::{ActiveTheme, Sizable, Size};
 use gpui::{
@@ -35,6 +47,9 @@ pub(crate) enum IconSource {
 pub struct Icon {
     style: StyleRefinement,
     source: IconSource,
+    props: IconProps,
+    literal_path: bool,
+    spinning: bool,
     text_color: Option<Hsla>,
     size: Option<Size>,
     transformation: Option<Transformation>,
@@ -45,6 +60,9 @@ impl Default for Icon {
         Self {
             style: StyleRefinement::default(),
             source: IconSource::Path("".into()),
+            props: IconProps::default(),
+            literal_path: false,
+            spinning: false,
             text_color: None,
             size: None,
             transformation: None,
@@ -57,6 +75,42 @@ impl Icon {
         icon.into()
     }
 
+    /// Draw a named glyph on a filled tile.
+    pub fn themed(name: IconName) -> Self {
+        Self::new(name).variant(Variant::Filled)
+    }
+
+    /// Use a literal application asset path on a tile, bypassing name resolution.
+    pub fn from_asset(path: impl Into<SharedString>) -> Self {
+        Self {
+            source: IconSource::Path(path.into()),
+            literal_path: true,
+            ..Self::default()
+        }
+        .variant(Variant::Filled)
+    }
+
+    pub fn props(mut self, props: IconProps) -> Self {
+        self.props = props;
+        self
+    }
+    pub fn variant(mut self, variant: Variant) -> Self {
+        self.props.variant = Some(variant);
+        self
+    }
+    pub fn color(mut self, color: ColorName) -> Self {
+        self.props.color = Some(color);
+        self
+    }
+    pub fn tile_size(mut self, size: ControlSize) -> Self {
+        self.props.size = Some(size);
+        self
+    }
+    pub fn radius(mut self, radius: ControlSize) -> Self {
+        self.props.radius = Some(radius);
+        self
+    }
+
     fn build(name: impl IconNamed) -> Self {
         Self::default().path(name.path())
     }
@@ -66,6 +120,7 @@ impl Icon {
     /// For example: `icons/foo.svg`
     /// Replaces any previously set path or SVG data.
     pub fn path(mut self, path: impl Into<SharedString>) -> Self {
+        self.literal_path = false;
         self.source = IconSource::Path(path.into());
         self
     }
@@ -77,7 +132,7 @@ impl Icon {
     /// Parsing and rendering follow GPUI's SVG behavior.
     ///
     /// ```
-    /// use guiraffe_components::kit::Icon;
+    /// use guiraffe_components::icon::Icon;
     ///
     /// let bytes = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     ///     <path d="M4 12h16" stroke="currentColor"/>
@@ -118,10 +173,66 @@ impl Icon {
     }
 
     fn resolved(mut self, cx: &App) -> Self {
-        if let IconSource::Path(path) = self.source {
+        if !self.literal_path
+            && let IconSource::Path(path) = self.source
+        {
             self.source = IconSource::Path(resolve_icon_path(path, cx));
         }
         self
+    }
+
+    pub(crate) fn spinning(mut self) -> Self {
+        self.spinning = true;
+        self
+    }
+
+    pub(crate) fn is_spinner(&self) -> bool {
+        self.spinning
+    }
+
+    fn draw(mut self, window: &Window, cx: &App, fallback: Hsla) -> AnyElement {
+        if std::mem::take(&mut self.spinning) {
+            use gpui::{Animation, AnimationExt as _, ease_in_out, percentage};
+            return div()
+                .child(
+                    self.with_animation(
+                        "circle",
+                        Animation::new(instant::Duration::from_millis(800))
+                            .repeat()
+                            .with_easing(ease_in_out),
+                        |this, delta| this.rotate(percentage(delta)),
+                    ),
+                )
+                .into_any_element();
+        }
+        let Some(kind) = self.props.variant else {
+            let text_size = window.text_style().font_size.to_pixels(window.rem_size());
+            return self
+                .resolved(cx)
+                .into_svg(text_size, fallback)
+                .into_any_element();
+        };
+        let size = self
+            .props
+            .size
+            .unwrap_or(guiraffe_core::StyleContext::current().control_size);
+        let v = variant(cx, self.props.color, kind);
+        let style = std::mem::take(&mut self.style);
+        let glyph = px(size.icon_size());
+        let foreground = hsla(v.foreground);
+        let tile = div()
+            .size(px(crate::icons::icon_box(size)))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(radius(self.props.radius, cx))
+            .bg(hsla(v.background))
+            .border_1()
+            .border_color(hsla(v.border))
+            .text_color(foreground)
+            .text_size(glyph)
+            .child(self.resolved(cx).into_svg(glyph, foreground));
+        crate::style::refine(tile, &style).into_any_element()
     }
 
     fn into_svg(self, text_size: Pixels, fallback_color: Hsla) -> Svg {
@@ -173,9 +284,7 @@ impl Sizable for Icon {
 
 impl RenderOnce for Icon {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let text_size = window.text_style().font_size.to_pixels(window.rem_size());
-        self.resolved(cx)
-            .into_svg(text_size, window.text_style().color)
+        self.draw(window, cx, window.text_style().color)
     }
 }
 
@@ -187,10 +296,7 @@ impl From<Icon> for AnyElement {
 
 impl Render for Icon {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let text_size = window.text_style().font_size.to_pixels(window.rem_size());
-        self.clone()
-            .resolved(cx)
-            .into_svg(text_size, cx.theme().foreground)
+        self.clone().draw(window, cx, cx.theme().foreground)
     }
 }
 
@@ -200,7 +306,7 @@ mod tests {
     use gpui::{px, size};
     use std::rc::Rc;
 
-    const SVG: &[u8] = include_bytes!("../../../icons/assets/kit/arrow-up.svg");
+    const SVG: &[u8] = include_bytes!("../../icons/assets/kit/arrow-up.svg");
 
     #[test]
     fn test_icon_builder_preserves_owned_data_and_transform_on_clone() {

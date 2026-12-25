@@ -9,12 +9,14 @@ use guiraffe_components::{
         Editor, EditorState, Input, InputGroup, InputGroupAddon, InputGroupButton, InputGroupText,
         InputState, Textarea, TextareaState,
     },
-    kit::{
-        Disableable, Icon, Selectable, Sizable,
-        avatar::{Avatar, AvatarGroup},
+    {
+        AvatarGroup,
+        avatar::Avatar,
         badge::Badge,
         checkbox::Checkbox,
+        icon::Icon,
         kbd::Kbd,
+        kit::{Disableable, Selectable, Sizable},
         progress::Progress,
         switch::Switch,
     },
@@ -84,11 +86,20 @@ pub fn entries() -> Vec<Entry> {
                 select,
             )
         },
-        entry(
-            "Kit Checkbox & Switch",
-            "Boolean controls; click to toggle.",
-            toggles,
-        ),
+        Entry {
+            covers: &[
+                "components::Checkbox",
+                "components::Switch",
+                "components::CheckboxIndicator",
+                "components::SwitchTrack",
+                "components::SwitchThumb",
+            ],
+            ..entry(
+                "Kit Checkbox & Switch",
+                "Boolean controls; click to toggle.",
+                toggles,
+            )
+        },
         Entry {
             covers: &["components::PopupMenu", "components::DropdownMenuPopover"],
             ..entry(
@@ -97,13 +108,27 @@ pub fn entries() -> Vec<Entry> {
                 menu,
             )
         },
-        entry("Kit Badge", "Count, dot and icon badges.", badges),
-        entry("Kit Progress & loading", "Progress bars.", progress),
-        entry(
-            "Kit Avatar & Kbd",
-            "Initials avatars, groups and keyboard shortcuts.",
-            avatars,
-        ),
+        Entry {
+            covers: &["components::Badge"],
+            ..entry("Kit Badge", "Count, dot and icon badges.", badges)
+        },
+        Entry {
+            covers: &["components::Progress"],
+            ..entry("Kit Progress & loading", "Progress bars.", progress)
+        },
+        Entry {
+            covers: &[
+                "components::Avatar",
+                "components::AvatarImage",
+                "components::AvatarFallback",
+                "components::Kbd",
+            ],
+            ..entry(
+                "Kit Avatar & Kbd",
+                "Initials avatars, groups and keyboard shortcuts.",
+                avatars,
+            )
+        },
     ]
 }
 
@@ -628,10 +653,10 @@ fn avatars(_: &mut Window, cx: &mut App) -> AnyView {
                 example(
                     "Group, limited to 3",
                     div().flex().child(
-                        AvatarGroup::new()
+                        AvatarGroup::from_avatars(people.map(|p| Avatar::new().name(p)))
+                            .size(guiraffe_core::Size::Md)
                             .limit(3)
-                            .ellipsis()
-                            .children(people.map(|p| Avatar::new().name(p))),
+                            .ellipsis(),
                     ),
                 ),
                 example(

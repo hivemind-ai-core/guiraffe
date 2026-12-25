@@ -1,5 +1,6 @@
 use super::PopupMenu;
-use crate::kit::{Icon, Side};
+use crate::icon::Icon;
+use crate::kit::Side;
 use gpui::{
     Action, AnyElement, App, ClickEvent, Entity, IntoElement, SharedString, Window,
     prelude::FluentBuilder,

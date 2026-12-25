@@ -36,15 +36,15 @@ impl Render for KitchenSink {
                     .flex()
                     .gap(px(8.0))
                     .items_center()
-                    .child(ThemeIcon::new(IconName::Bell))
+                    .child(Icon::themed(IconName::Bell))
                     .child(
-                        ThemeIcon::new(IconName::Star)
+                        Icon::themed(IconName::Star)
                             .color(ColorName::Teal)
                             .variant(Variant::Light),
                     )
                     .child(ActionIcon::new("a", IconName::Settings).variant(Variant::Outline))
                     .child(
-                        Indicator::new(ThemeIcon::new(IconName::Inbox).color(ColorName::Grape))
+                        Indicator::new(Icon::themed(IconName::Inbox).color(ColorName::Grape))
                             .label("3"),
                     )
                     .child(Pill::new("p", "React").on_remove(|_, _, _| {}))

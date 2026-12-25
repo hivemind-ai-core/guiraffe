@@ -5,16 +5,19 @@ use crate::{
     stack::{OverlayId, Policy},
 };
 use guiraffe_components::button::{Button, Variant};
-use guiraffe_components::kit::{
-    ActiveTheme as _, IconName, Sizable as _, StyledExt as _,
-    base::{
-        FocusTrapElement as _, TestSupportExt as _, TextSelectionScopeExt as _,
-        TextSelectionScopeId, actions::Cancel,
+use guiraffe_components::{
+    icon::IconName,
+    kit::{
+        ActiveTheme as _, Sizable as _, StyledExt as _,
+        base::{
+            FocusTrapElement as _, TestSupportExt as _, TextSelectionScopeExt as _,
+            TextSelectionScopeId, actions::Cancel,
+        },
+        h_flex,
+        scroll::ScrollableElement as _,
+        theme::SheetSettings,
+        v_flex,
     },
-    h_flex,
-    scroll::ScrollableElement as _,
-    theme::SheetSettings,
-    v_flex,
 };
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{

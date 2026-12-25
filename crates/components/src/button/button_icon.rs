@@ -1,11 +1,15 @@
-use crate::kit::{Icon, Sizable, Size, spinner::Spinner};
-use gpui::{App, IntoElement, RenderOnce, Window, prelude::FluentBuilder};
+use crate::{
+    Loader,
+    icon::Icon,
+    kit::{Sizable, Size},
+};
+use gpui::{App, IntoElement, RenderOnce, Window};
 
 /// Button icon which can be an Icon or Spinner, used for `icon` method of Button.
 #[doc(hidden)]
 #[derive(IntoElement)]
 pub struct ButtonIcon {
-    icon: ButtonIconVariant,
+    icon: Icon,
     loading_icon: Option<Icon>,
     loading: bool,
     size: Size,
@@ -13,7 +17,7 @@ pub struct ButtonIcon {
 
 impl<T> From<T> for ButtonIcon
 where
-    T: Into<ButtonIconVariant>,
+    T: Into<Icon>,
 {
     fn from(icon: T) -> Self {
         ButtonIcon::new(icon)
@@ -22,7 +26,7 @@ where
 
 impl ButtonIcon {
     /// Creates a new ButtonIcon with the given icon.
-    pub fn new(icon: impl Into<ButtonIconVariant>) -> Self {
+    pub fn new(icon: impl Into<Icon>) -> Self {
         Self {
             icon: icon.into(),
             loading_icon: None,
@@ -49,63 +53,14 @@ impl Sizable for ButtonIcon {
     }
 }
 
-/// Button icon which can be an Icon or Spinner, used for `icon` method of Button.
-#[doc(hidden)]
-#[derive(IntoElement)]
-pub enum ButtonIconVariant {
-    Icon(Icon),
-    Spinner(Spinner),
-}
-
-impl<T> From<T> for ButtonIconVariant
-where
-    T: Into<Icon>,
-{
-    fn from(icon: T) -> Self {
-        Self::Icon(icon.into())
-    }
-}
-
-impl From<Spinner> for ButtonIconVariant {
-    fn from(spinner: Spinner) -> Self {
-        Self::Spinner(spinner)
-    }
-}
-
-impl ButtonIconVariant {
-    /// Returns true if the ButtonIconKind is an Icon.
-    #[inline]
-    pub(crate) fn is_spinner(&self) -> bool {
-        matches!(self, Self::Spinner(_))
-    }
-}
-
-impl Sizable for ButtonIconVariant {
-    fn with_size(self, size: impl Into<crate::kit::Size>) -> Self {
-        match self {
-            Self::Icon(icon) => Self::Icon(icon.with_size(size)),
-            Self::Spinner(spinner) => Self::Spinner(spinner.with_size(size)),
-        }
-    }
-}
-
-impl RenderOnce for ButtonIconVariant {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        match self {
-            Self::Icon(icon) => icon.into_any_element(),
-            Self::Spinner(spinner) => spinner.into_any_element(),
-        }
-    }
-}
-
 impl RenderOnce for ButtonIcon {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         if self.loading {
             if self.icon.is_spinner() {
                 self.icon.with_size(self.size).into_any_element()
             } else {
-                Spinner::new()
-                    .when_some(self.loading_icon, |this, icon| this.icon(icon))
+                self.loading_icon
+                    .map_or_else(Loader::spinner, Icon::spinning)
                     .with_size(self.size)
                     .into_any_element()
             }
@@ -118,7 +73,7 @@ impl RenderOnce for ButtonIcon {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::IconName;
+    use crate::icon::IconName;
 
     #[gpui::test]
     fn test_button_icon_builder(_cx: &mut gpui::TestAppContext) {
@@ -136,17 +91,17 @@ mod tests {
     #[gpui::test]
     fn test_button_icon_variant_types(_cx: &mut gpui::TestAppContext) {
         // Test Icon variant
-        let icon_variant = ButtonIconVariant::Icon(Icon::new(IconName::Plus));
+        let icon_variant = Icon::new(IconName::Plus);
         assert!(!icon_variant.is_spinner());
 
         // Test Spinner variant
-        let spinner_variant = ButtonIconVariant::Spinner(Spinner::new());
+        let spinner_variant = Loader::spinner();
         assert!(spinner_variant.is_spinner());
     }
 
     #[test]
     fn test_custom_data_icon_converts_through_component_slots() {
-        use crate::kit::IconSource;
+        use crate::icon::IconSource;
         use crate::menu::PopupMenuItem;
 
         struct Search;
@@ -159,9 +114,7 @@ mod tests {
         let button = ButtonIcon::from(Search)
             .loading(true)
             .loading_icon(Some(Search.into()));
-        let ButtonIconVariant::Icon(icon) = button.icon else {
-            panic!("custom data icons must use the standard icon variant");
-        };
+        let icon = button.icon;
         assert!(matches!(icon.source_ref(), IconSource::Data(_)));
         assert!(button.loading);
         assert!(matches!(

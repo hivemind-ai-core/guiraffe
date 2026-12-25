@@ -35,7 +35,7 @@ impl LockStyle {
                         .top_0()
                         .text_size(px(10.))
                         .child(
-                            guiraffe_components::kit::Icon::new(guiraffe_icons::IconName::Lock)
+                            guiraffe_components::icon::Icon::new(guiraffe_icons::IconName::Lock)
                                 .size(px(10.)),
                         ),
                 ),

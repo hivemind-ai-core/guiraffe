@@ -2,7 +2,7 @@
 use std::rc::Rc;
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::{Icon, IconName, Sizable, progress::Progress};
+use guiraffe_components::{icon::Icon, icon::IconName, kit::Sizable, progress::Progress};
 use guiraffe_core::{GuiraffeTheme, Rgb, Size, Variant};
 use guiraffe_gpui::{
     App, BoxShadow, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement,

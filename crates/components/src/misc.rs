@@ -1,7 +1,7 @@
 //! Blockquote, Indicator and Pill.
 
+use crate::badge::Badge;
 use crate::kit::Sizable;
-use crate::kit::badge::Badge;
 use guiraffe_core::{ColorName, Size, Variant};
 use guiraffe_gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,

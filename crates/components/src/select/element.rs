@@ -1,5 +1,6 @@
 use super::{SelectState, SelectValue, list::Empty};
-use crate::kit::{Disableable, FocusableExt, Icon, Sizable, Size};
+use crate::icon::Icon;
+use crate::kit::{Disableable, FocusableExt, Sizable, Size};
 use guiraffe_gpui::{
     AnyElement, App, ElementId, Entity, IntoElement, Length, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, rems,

@@ -3,7 +3,10 @@ use gpui::{
     div, prelude::FluentBuilder, px, relative,
 };
 
-use crate::kit::{ActiveTheme, Icon, Sizable, Size, StyledExt, ThemeStyled as _, h_flex, white};
+use crate::{
+    icon::Icon,
+    kit::{ActiveTheme, Sizable, Size, StyledExt, ThemeStyled as _, h_flex, white},
+};
 
 #[derive(Default, Clone)]
 enum BadgeVariant {
@@ -11,19 +14,6 @@ enum BadgeVariant {
     Number,
     Dot,
     Icon(Box<Icon>),
-}
-
-#[allow(unused)]
-impl BadgeVariant {
-    #[inline]
-    fn is_icon(&self) -> bool {
-        matches!(self, BadgeVariant::Icon(_))
-    }
-
-    #[inline]
-    fn is_number(&self) -> bool {
-        matches!(self, BadgeVariant::Number)
-    }
 }
 
 /// A badge for displaying a count, dot, or icon on an element.
@@ -36,6 +26,40 @@ pub struct Badge {
     children: Vec<AnyElement>,
     color: Option<Hsla>,
     size: Size,
+}
+
+#[derive(Clone, Debug)]
+pub struct BadgeProps {
+    pub count: usize,
+    pub max: usize,
+    pub dot: bool,
+    pub size: guiraffe_core::Size,
+    pub color: Option<Hsla>,
+}
+impl Default for BadgeProps {
+    fn default() -> Self {
+        Self {
+            count: Default::default(),
+            max: 99,
+            dot: Default::default(),
+            size: guiraffe_core::Size::Md,
+            color: Default::default(),
+        }
+    }
+}
+impl Badge {
+    pub fn props(mut self, props: BadgeProps) -> Self {
+        self.count = props.count;
+        self.max = props.max;
+        if props.dot {
+            self.variant = BadgeVariant::Dot;
+        } else if matches!(self.variant, BadgeVariant::Dot) {
+            self.variant = BadgeVariant::Number;
+        }
+        self.size = props.size.into();
+        self.color = props.color;
+        self
+    }
 }
 
 impl Badge {
@@ -161,5 +185,37 @@ impl RenderOnce for Badge {
                         }),
                 )
             })
+    }
+}
+
+impl Default for Badge {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn props_and_builders_share_badge_presentation() {
+        let color = gpui::hsla(0.5, 0.6, 0.7, 1.0);
+        let built = Badge::new().count(12).max(9).color(color).dot();
+        let configured = Badge::new().props(BadgeProps {
+            count: 12,
+            max: 9,
+            color: Some(color),
+            dot: true,
+            ..Default::default()
+        });
+        assert_eq!(configured.count, built.count);
+        assert_eq!(configured.max, built.max);
+        assert_eq!(configured.color, built.color);
+        assert_eq!(configured.size, built.size);
+        assert!(matches!(configured.variant, BadgeVariant::Dot));
+        let reset = configured.props(BadgeProps::default()).count(4);
+        assert_eq!(reset.count, 4);
+        assert!(matches!(reset.variant, BadgeVariant::Number));
     }
 }

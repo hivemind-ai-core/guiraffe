@@ -31,9 +31,11 @@
 //! `decrement` take `Null`.
 use crate::button::Button;
 pub use crate::button::Variant;
-use crate::kit::IconName;
-use crate::kit::{
-    Disableable, Selectable, Sizable, Size as KitSize, checkbox::Checkbox, switch::Switch,
+use crate::icon::IconName;
+use crate::{
+    checkbox::Checkbox,
+    kit::{Disableable, Selectable, Sizable, Size as KitSize},
+    switch::Switch,
 };
 use guiraffe_core::protocol::{
     Action, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe, Outcome, Source,

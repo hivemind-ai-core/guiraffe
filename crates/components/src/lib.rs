@@ -19,8 +19,12 @@ pub mod avatar_group;
 pub mod burger;
 pub mod button;
 pub use button::{Button, ButtonGroup, ButtonProps, DropdownButton};
+pub mod avatar;
+pub mod badge;
 pub mod cached_canvas;
 pub mod canvas;
+pub mod checkbox;
+pub mod color_picker;
 pub mod color_swatch;
 pub mod controls;
 pub mod copy_button;
@@ -31,6 +35,7 @@ pub mod gesture;
 pub mod highlight;
 pub mod hit;
 pub mod hover_card;
+pub mod icon;
 pub mod icons;
 pub mod input;
 pub mod kbd;
@@ -48,6 +53,7 @@ pub mod overflow;
 pub mod paper;
 pub mod popover;
 pub mod position;
+pub mod progress;
 pub mod progress_rail;
 pub mod retained_quads;
 pub mod ring;
@@ -57,20 +63,25 @@ pub mod speed_dial;
 pub mod spoiler;
 pub mod strip;
 mod style;
+pub mod switch;
 pub mod text_menu;
 pub mod tooltip;
 mod turned_text;
 pub mod typography;
 pub mod viewport;
 
-pub use avatar_group::{AvatarGroup, Person};
+pub use avatar::{Avatar, AvatarProps};
+pub use avatar_group::{AvatarGroup, AvatarGroupProps, Person};
+pub use badge::{Badge, BadgeProps};
 pub use burger::Burger;
 pub use cached_canvas::{CachedCanvas, CachedCanvasState, CachedPath};
 pub use canvas::{
     Canvas, CanvasEvent, CanvasState, Direction, ItemKeyEvent, ItemKeyOutcome, ItemNavigation,
     VirtualItem,
 };
-pub use color_swatch::{ColorSwatch, SwatchSelected, check_color};
+pub use checkbox::{Checkbox, CheckboxProps};
+pub use color_picker::{ColorPicker, ColorPickerEvent, ColorPickerProps, ColorPickerState};
+pub use color_swatch::{ColorSwatch, ColorSwatchProps, SwatchSelected, check_color};
 pub use copy_button::CopyButton;
 pub use disclosure::{
     BodyHeight, ChevronPosition, Disclosure, DisclosureChange, DisclosureItem, DisclosureStyle,
@@ -83,8 +94,9 @@ pub use gesture::{
 pub use guiraffe_gpui::QuarterTurn;
 pub use highlight::{Highlight, Mark, highlight_ranges};
 pub use hover_card::{HoverCard, HoverCardProps, HoverCardState};
-pub use icons::{ActionIcon, ThemeIcon, close_button};
-pub use kbd::{KbdGroup, KbdSeparator};
+pub use icon::{Icon, IconProps};
+pub use icons::{ActionIcon, ActionIconProps, close_button};
+pub use kbd::{Kbd, KbdGroup, KbdProps, KbdSeparator};
 pub use level_bar::{
     LevelBar, LevelBarOptions, LevelColors, LevelReading, LevelScale, LevelZone, ScaleMark,
     ScaleSide, paint_level_bar, scale_label, scale_marks,
@@ -102,6 +114,7 @@ pub use misc::{Blockquote, Indicator, IndicatorPosition, Pill};
 pub use overflow::{OverflowRow, OverflowSplit, OverflowState, overflow_split};
 pub use paper::{Card, CardSection, Paper};
 pub use popover::{Popover, PopoverProps, PopoverState};
+pub use progress::{Progress, ProgressProps};
 pub use progress_rail::{
     ActiveLook, ProgressRail, ProgressRailStyle, RailBullet, RailItem, RailState,
     connector_complete, rail_state,
@@ -121,6 +134,7 @@ pub use spoiler::Spoiler;
 pub use strip::{
     Ring, Strip, StripAlign, StripItem, StripKey, StripLayout, ring_offsets, strip_step,
 };
+pub use switch::{Switch, SwitchProps};
 pub use tooltip::{FloatingTooltip, Tooltip, TooltipDefaults};
 pub use typography::{Text, Title};
 

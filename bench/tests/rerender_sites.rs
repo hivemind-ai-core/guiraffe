@@ -15,7 +15,7 @@
 
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::{Sizable, badge::Badge, checkbox::Checkbox};
+use guiraffe_components::{badge::Badge, checkbox::Checkbox, kit::Sizable};
 use guiraffe_gpui::{
     AnyView, AppContext, Context, Entity, HeadlessAppContext, InteractiveElement, IntoElement,
     ParentElement, Render, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,

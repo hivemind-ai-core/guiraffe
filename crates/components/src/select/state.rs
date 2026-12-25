@@ -3,9 +3,10 @@ use super::{
     list::{Empty, OptionList},
     options::Options,
 };
+use crate::icon::Icon;
 use crate::input::{clear_button, input_style};
 use crate::kit::{
-    ActiveTheme as _, Disableable as _, ElementExt as _, Icon, Sizable as _, StyleSized as _,
+    ActiveTheme as _, Disableable as _, ElementExt as _, Sizable as _, StyleSized as _,
     StyledExt as _, ThemeStyled as _,
     actions::{Cancel, Confirm, SelectDown, SelectUp},
     base::{

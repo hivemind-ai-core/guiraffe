@@ -153,7 +153,7 @@ mod tests {
 
     use super::*;
     use crate::button::ButtonFrame as Button;
-    use crate::kit::base::{Checkbox, Switch};
+    use crate::{checkbox::base::Checkbox, switch::base::Switch};
 
     /// The accessibility node a rendered control writes.
     fn node_of(element: impl IntoElement) -> accesskit::Node {

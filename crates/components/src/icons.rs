@@ -1,4 +1,4 @@
-//! ThemeIcon, ActionIcon and CloseButton.
+//! ActionIcon and CloseButton.
 
 use crate::tooltip::Tooltip;
 use guiraffe_core::{
@@ -11,7 +11,7 @@ use guiraffe_gpui::{
 };
 use guiraffe_icons::IconName;
 
-use crate::style::{hsla, radius, variant};
+use crate::style::radius;
 
 enum ComponentIcon {
     Named(IconName),
@@ -55,80 +55,11 @@ impl RenderOnce for AssetIcon {
     }
 }
 
-/// An icon inside a colored, variant-styled square.
-#[derive(IntoElement)]
-pub struct ThemeIcon {
-    icon: ComponentIcon,
-    /// `None`: inherit the context's control size.
-    size: Option<Size>,
-    color: Option<ColorName>,
-    variant: Variant,
-    radius: Option<Size>,
-    style: StyleRefinement,
-}
-
-impl ThemeIcon {
-    pub fn new(icon: IconName) -> Self {
-        Self::with_icon(ComponentIcon::Named(icon))
-    }
-
-    /// Build the themed icon from a path in the application's SVG assets.
-    pub fn from_asset(path: impl Into<SharedString>) -> Self {
-        Self::with_icon(ComponentIcon::Asset(path.into()))
-    }
-
-    fn with_icon(icon: ComponentIcon) -> Self {
-        Self {
-            icon,
-            size: None,
-            color: None,
-            variant: Variant::Filled,
-            radius: None,
-            style: StyleRefinement::default(),
-        }
-    }
-    pub fn color(mut self, c: ColorName) -> Self {
-        self.color = Some(c);
-        self
-    }
-}
-
-crate::props!(ThemeIcon { size: Size => size, variant: Variant => variant });
-crate::styled!(ThemeIcon, ActionIcon);
-
-impl ThemeIcon {
-    pub fn radius(mut self, r: Size) -> Self {
-        self.radius = Some(r);
-        self
-    }
-}
+crate::styled!(ActionIcon);
 
 /// Box side for icon containers (Mantine's ThemeIcon/ActionIcon sizes are ~control height × 0.67).
 pub fn icon_box(size: Size) -> f32 {
     (size.control_height() * 0.67).round()
-}
-
-impl RenderOnce for ThemeIcon {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let size = self
-            .size
-            .unwrap_or(guiraffe_core::StyleContext::current().control_size);
-        let v = variant(cx, self.color, self.variant);
-        let side = px(icon_box(size));
-        let el = div()
-            .size(side)
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(radius(self.radius, cx))
-            .bg(hsla(v.background))
-            .border_1()
-            .border_color(hsla(v.border))
-            .text_color(hsla(v.foreground))
-            .text_size(px(size.icon_size()))
-            .child(self.icon.into_element());
-        crate::style::refine(el, &self.style)
-    }
 }
 
 type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
@@ -170,6 +101,33 @@ pub struct ActionIcon {
     tooltip: Option<SharedString>,
     on_click: Option<OnClick>,
     style: StyleRefinement,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ActionIconProps {
+    pub size: Option<Size>,
+    pub color: Option<ColorName>,
+    pub variant: Option<Variant>,
+    pub disabled: bool,
+    pub loading: bool,
+    pub focusable: Option<bool>,
+    pub label: Option<SharedString>,
+    pub toggled: Option<bool>,
+    pub tooltip: Option<SharedString>,
+}
+impl ActionIcon {
+    pub fn props(mut self, props: ActionIconProps) -> Self {
+        self.size = props.size;
+        self.color = props.color;
+        self.variant = props.variant;
+        self.disabled = props.disabled;
+        self.loading = props.loading;
+        self.focusable = props.focusable;
+        self.label = props.label;
+        self.toggled = props.toggled;
+        self.tooltip = props.tooltip;
+        self
+    }
 }
 
 impl ActionIcon {
@@ -306,7 +264,7 @@ impl RenderOnce for ActionIcon {
             .text_size(px(size.icon_size()))
             .when(loading, |el| {
                 el.child(crate::kit::Sizable::with_size(
-                    crate::kit::spinner::Spinner::new(),
+                    crate::Loader::spinner(),
                     crate::kit::Size::Small,
                 ))
             })

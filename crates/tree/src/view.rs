@@ -9,11 +9,13 @@ use guiraffe_components::kit::base::Selectable;
 use guiraffe_components::menu::{ContextMenuExt, PopupMenuItem};
 use guiraffe_components::{
     input::{IndentInline, Input, InputEvent, InputState, OutdentInline, Textarea, TextareaState},
-    kit::{
-        Sizable, Size as ControlSize,
+    {
         checkbox::Checkbox,
         color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
-        slider::{Slider, SliderEvent, SliderState, SliderValue},
+        kit::{
+            Sizable, Size as ControlSize,
+            slider::{Slider, SliderEvent, SliderState, SliderValue},
+        },
     },
 };
 use guiraffe_core::{

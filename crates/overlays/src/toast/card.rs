@@ -5,9 +5,14 @@ use super::{
 };
 use crate::OverlayHost;
 use guiraffe_components::button::{Button, Variant};
-use guiraffe_components::kit::{
-    ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, animation::cubic_bezier,
-    base::TestSupportExt as _, progress::Progress, toast_shadow, v_flex,
+use guiraffe_components::{
+    icon::Icon,
+    icon::IconName,
+    kit::{
+        ActiveTheme as _, Sizable as _, StyledExt as _, animation::cubic_bezier,
+        base::TestSupportExt as _, toast_shadow, v_flex,
+    },
+    progress::Progress,
 };
 use guiraffe_core::{
     GuiraffeTheme, Severity,

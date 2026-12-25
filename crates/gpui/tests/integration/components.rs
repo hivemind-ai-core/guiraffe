@@ -4,7 +4,8 @@ use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::popover::Popover;
 use guiraffe_components::{
     input::{Input, InputState, Textarea, TextareaState},
-    kit::{Disableable, progress::Progress},
+    kit::Disableable,
+    progress::Progress,
 };
 use guiraffe_gpui::test::{TestQueryExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{

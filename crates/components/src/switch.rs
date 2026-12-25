@@ -1,9 +1,12 @@
-use crate::kit::base::{Switch as BaseSwitch, SwitchThumb, SwitchTrack, spring};
 use crate::kit::{
     ActiveTheme, Disableable, FocusableExt, Side, Sizable, Size, StyleSized as _, StyledExt,
     ThemeStyled as _, text::Text,
 };
 use crate::tooltip::ComponentTooltip;
+use crate::{
+    kit::base::spring, switch::base::Switch as BaseSwitch, switch::base::SwitchThumb,
+    switch::base::SwitchTrack,
+};
 use gpui::{
     App, Background, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement as _,
     RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
@@ -22,13 +25,55 @@ pub struct Switch {
     /// The announced name, when the visible label is not it.
     accessibility_label: Option<SharedString>,
     label_side: Side,
-    on_click: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
+    on_click: Option<ChangeListener>,
     size: Size,
     color: Option<Hsla>,
     tooltip: ComponentTooltip,
     tab_stop: bool,
     tab_index: isize,
     focus_ring_enabled: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct SwitchProps {
+    pub checked: bool,
+    pub label: Option<SharedString>,
+    pub accessibility_label: Option<SharedString>,
+    pub disabled: bool,
+    pub size: guiraffe_core::Size,
+    pub tab_stop: bool,
+    pub tab_index: isize,
+    pub focus_ring_enabled: bool,
+    pub color: Option<Hsla>,
+}
+impl Default for SwitchProps {
+    fn default() -> Self {
+        Self {
+            checked: Default::default(),
+            label: Default::default(),
+            accessibility_label: Default::default(),
+            disabled: Default::default(),
+            size: guiraffe_core::Size::Md,
+            tab_stop: true,
+            tab_index: Default::default(),
+            focus_ring_enabled: true,
+            color: Default::default(),
+        }
+    }
+}
+impl Switch {
+    pub fn props(mut self, props: SwitchProps) -> Self {
+        self.checked = props.checked;
+        self.label = props.label.map(Into::into);
+        self.accessibility_label = props.accessibility_label;
+        self.disabled = props.disabled;
+        self.size = props.size.into();
+        self.tab_stop = props.tab_stop;
+        self.tab_index = props.tab_index;
+        self.focus_ring_enabled = props.focus_ring_enabled;
+        self.color = props.color;
+        self
+    }
 }
 
 impl Switch {
@@ -230,10 +275,8 @@ impl RenderOnce for Switch {
             BaseSwitch::new(self.id.clone())
                 .checked(checked)
                 .disabled(self.disabled)
-                .styles(|styles| {
-                    styles.disabled(|style| {
-                        style.text_color(disabled_label_color).cursor_not_allowed()
-                    })
+                .when(self.disabled, |style| {
+                    style.text_color(disabled_label_color).cursor_not_allowed()
                 })
                 .when_some(accessibility_label, |this, label| {
                     this.accessibility_label(label)
@@ -272,11 +315,8 @@ impl RenderOnce for Switch {
                         .border_color(cx.theme().transparent)
                         .p(inset - px(1.))
                         .when(!checked, |this| this.bg(unchecked_bg))
-                        .styles(|styles| {
-                            styles
-                                .checked(|style| style.bg(checked_bg))
-                                .disabled(|style| style.bg(disabled_bg))
-                        })
+                        .when(checked, |style| style.bg(checked_bg))
+                        .when(self.disabled, |style| style.bg(disabled_bg))
                         // The ring hugs the track, not the row, so the label
                         // stays outside it.
                         .when(is_focused && self.focus_ring_enabled, |this| {
@@ -285,7 +325,7 @@ impl RenderOnce for Switch {
                         .map(|this| self.tooltip.apply(this))
                         .child(
                             // Switch Toggle
-                            SwitchThumb::new(checked)
+                            SwitchThumb::new()
                                 .rounded(radius)
                                 .size(bar_width)
                                 .left(thumb_x)
@@ -393,8 +433,9 @@ mod tests {
     }
 
     fn activate_key(cx: &mut VisualTestContext, key: &str) {
-        let keystroke =
-            cx.update(|_, cx| Keystroke::parse_with_os(key, cx.platform_info().os).unwrap());
+        let keystroke = cx.update(|_, cx| {
+            Keystroke::parse_with_os(key, cx.platform_info().os).expect("switch fixture laid out")
+        });
         cx.simulate_event(KeyDownEvent {
             keystroke: keystroke.clone(),
             is_held: false,
@@ -481,8 +522,12 @@ mod tests {
         let ring = cx
             .debug_bounds("focus-ring")
             .expect("a focused switch must draw its focus ring");
-        let bar = cx.debug_bounds("switch-bar").unwrap();
-        let label = cx.debug_bounds("switch-label").unwrap();
+        let bar = cx
+            .debug_bounds("switch-bar")
+            .expect("switch fixture laid out");
+        let label = cx
+            .debug_bounds("switch-label")
+            .expect("switch fixture laid out");
         assert!(ring.contains(&bar.origin), "the ring surrounds the track");
         assert!(
             ring.right() < label.origin.x,
@@ -555,9 +600,15 @@ mod tests {
                     });
                     cx.update(|window, cx| window.draw(cx).clear(cx));
 
-                    let container = cx.debug_bounds("narrow-switch").unwrap();
-                    let track = cx.debug_bounds("switch-bar").unwrap();
-                    let label = cx.debug_bounds("switch-label").unwrap();
+                    let container = cx
+                        .debug_bounds("narrow-switch")
+                        .expect("switch fixture laid out");
+                    let track = cx
+                        .debug_bounds("switch-bar")
+                        .expect("switch fixture laid out");
+                    let label = cx
+                        .debug_bounds("switch-label")
+                        .expect("switch fixture laid out");
                     assert_eq!(track.size.width, px(width), "the track must not shrink");
                     assert_eq!(track.size.height, px(height));
                     assert!(label.origin.x >= track.right());
@@ -597,3 +648,8 @@ mod tests {
         assert_eq!(bar.origin.y, label.origin.y);
     }
 }
+
+#[doc(hidden)]
+pub mod base;
+
+type ChangeListener = Rc<dyn Fn(&bool, &mut Window, &mut App)>;

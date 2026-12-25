@@ -1,5 +1,8 @@
 use super::InlineTokenContext;
-use crate::kit::{ActiveTheme as _, Icon, StyledExt as _};
+use crate::{
+    icon::Icon,
+    kit::{ActiveTheme as _, StyledExt as _},
+};
 use gpui::{
     App, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, StyleRefinement,
     Styled, Window, div, prelude::FluentBuilder as _,

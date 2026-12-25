@@ -15,11 +15,14 @@ use super::{
 };
 use crate::button::Button;
 use crate::kit::scroll::ScrollableMask;
-use crate::kit::{
-    ActiveTheme, ElementExt, Icon, InteractiveElementExt as _, Selectable, Sizable, Size,
-    StyledExt, h_flex, styled::raised_shadow,
-};
 use crate::menu::{DropdownMenu as _, PopupMenuItem};
+use crate::{
+    icon::Icon,
+    kit::{
+        ActiveTheme, ElementExt, InteractiveElementExt as _, Selectable, Sizable, Size, StyledExt,
+        h_flex, styled::raised_shadow,
+    },
+};
 
 struct TabIndicatorBounds {
     container: Bounds<Pixels>,

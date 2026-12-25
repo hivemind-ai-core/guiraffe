@@ -394,13 +394,13 @@ async fn wait_for_has_a_bounded_failure(cx: &mut TestAppContext) {
 }
 
 struct ChoiceStates {
-    checkbox: guiraffe_components::kit::base::CheckboxState,
+    checkbox: guiraffe_components::checkbox::base::CheckboxState,
 }
 impl Render for ChoiceStates {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let checkbox = cx.entity();
         div().flex().gap_4().child(
-            guiraffe_components::kit::base::Checkbox::new("mixed")
+            guiraffe_components::checkbox::base::Checkbox::new("mixed")
                 .state(self.checkbox)
                 .size(px(40.))
                 .on_change(move |state, _, _, cx| {
@@ -417,7 +417,7 @@ fn mixed_checkbox_reports_its_states(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| {
         cx.new(|_| ChoiceStates {
-            checkbox: guiraffe_components::kit::base::CheckboxState::Indeterminate,
+            checkbox: guiraffe_components::checkbox::base::CheckboxState::Indeterminate,
         })
     });
     cx.update_window(handle.into(), |_, window, cx| {

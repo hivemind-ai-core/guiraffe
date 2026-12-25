@@ -1,11 +1,12 @@
 use std::{rc::Rc, time::Duration};
 
-use crate::kit::base::{CheckboxIndicator, spring};
-use crate::kit::{
-    ActiveTheme, Disableable, IconName, RoleOverride, Selectable, Sizable, Size, text::Text, v_flex,
-};
 use crate::kit::{StyleSized as _, StyledExt as _, ThemeStyled as _};
 use crate::tooltip::ComponentTooltip;
+use crate::{checkbox::base::CheckboxIndicator, kit::base::spring};
+use crate::{
+    icon::IconName,
+    kit::{ActiveTheme, Disableable, RoleOverride, Selectable, Sizable, Size, text::Text, v_flex},
+};
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, MouseButton, ParentElement,
     RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
@@ -16,7 +17,7 @@ use gpui::{
 #[derive(IntoElement)]
 pub struct Checkbox {
     id: ElementId,
-    base: crate::kit::base::Checkbox,
+    base: crate::checkbox::base::Checkbox,
     style: StyleRefinement,
     // `Text` is legacy presentation state. During render it is composed into
     // the Base Checkbox child seam together with application children.
@@ -28,10 +29,49 @@ pub struct Checkbox {
     size: Size,
     tab_stop: bool,
     tab_index: isize,
-    on_click: Option<Rc<dyn Fn(&bool, &mut Window, &mut App) + 'static>>,
+    on_click: Option<ChangeListener>,
     tooltip: ComponentTooltip,
     role: RoleOverride,
     focus_ring_enabled: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct CheckboxProps {
+    pub checked: bool,
+    pub label: Option<SharedString>,
+    pub accessibility_label: Option<SharedString>,
+    pub disabled: bool,
+    pub size: guiraffe_core::Size,
+    pub tab_stop: bool,
+    pub tab_index: isize,
+    pub focus_ring_enabled: bool,
+}
+impl Default for CheckboxProps {
+    fn default() -> Self {
+        Self {
+            checked: Default::default(),
+            label: Default::default(),
+            accessibility_label: Default::default(),
+            disabled: Default::default(),
+            size: guiraffe_core::Size::Md,
+            tab_stop: true,
+            tab_index: Default::default(),
+            focus_ring_enabled: true,
+        }
+    }
+}
+impl Checkbox {
+    pub fn props(mut self, props: CheckboxProps) -> Self {
+        self.checked = props.checked;
+        self.label = props.label.map(Into::into);
+        self.accessibility_label = props.accessibility_label;
+        self.disabled = props.disabled;
+        self.size = props.size.into();
+        self.tab_stop = props.tab_stop;
+        self.tab_index = props.tab_index;
+        self.focus_ring_enabled = props.focus_ring_enabled;
+        self
+    }
 }
 
 impl Checkbox {
@@ -40,7 +80,7 @@ impl Checkbox {
         let id = id.into();
         Self {
             id: id.clone(),
-            base: crate::kit::base::Checkbox::new(id),
+            base: crate::checkbox::base::Checkbox::new(id),
             style: StyleRefinement::default(),
             label: None,
             accessibility_label: None,
@@ -218,7 +258,7 @@ pub(crate) fn checkbox_check_icon(
         })
         .text_color(color)
         .when(opacity > 0., |this| {
-            this.path(crate::kit::resolve_icon_path(IconName::Check.path(), cx))
+            this.path(crate::icon::resolve_icon_path(IconName::Check.path(), cx))
                 .opacity(opacity)
         })
 }
@@ -255,17 +295,10 @@ impl RenderOnce for Checkbox {
         };
         let radius = cx.theme().radius.min(px(4.));
         let disabled_text_color = cx.theme().muted_foreground;
-        let instance_style = self.style.clone();
+
         base.role(self.role)
             .checked(checked)
             .disabled(self.disabled)
-            .styles(|styles| {
-                styles.disabled(|style| {
-                    style
-                        .text_color(disabled_text_color)
-                        .refine_style(&instance_style)
-                })
-            })
             .tab_stop(self.tab_stop)
             .tab_index(self.tab_index)
             .track_focus(&focus_handle)
@@ -282,7 +315,11 @@ impl RenderOnce for Checkbox {
             .gap_2()
             .items_start()
             .line_height(relative(1.))
-            .text_color(cx.theme().foreground)
+            .text_color(if self.disabled {
+                disabled_text_color
+            } else {
+                cx.theme().foreground
+            })
             .map(|this| match self.size {
                 Size::Size(_) => this,
                 size => this.input_text_size(size),
@@ -307,18 +344,15 @@ impl RenderOnce for Checkbox {
                         this.bg(cx.theme().input_background())
                             .when(!self.disabled, |this| this.border_color(unchecked_border))
                     })
-                    .styles(|styles| {
-                        styles
-                            .checked(|style| {
-                                style
-                                    .border_color(checked_color)
-                                    .bg(cx.theme().tokens.primary)
-                            })
-                            .disabled(|style| {
-                                style
-                                    .border_color(disabled_indicator_color)
-                                    .when(checked, |style| style.bg(disabled_indicator_color))
-                            })
+                    .when(checked, |style| {
+                        style
+                            .border_color(checked_color)
+                            .bg(cx.theme().tokens.primary)
+                    })
+                    .when(self.disabled, |style| {
+                        style
+                            .border_color(disabled_indicator_color)
+                            .when(checked, |style| style.bg(disabled_indicator_color))
                     })
                     .child(checkbox_check_icon(
                         self.id,
@@ -441,8 +475,9 @@ mod tests {
     }
 
     fn activate_key(cx: &mut VisualTestContext, key: &str) {
-        let keystroke =
-            cx.update(|_, cx| Keystroke::parse_with_os(key, cx.platform_info().os).unwrap());
+        let keystroke = cx.update(|_, cx| {
+            Keystroke::parse_with_os(key, cx.platform_info().os).expect("valid test keystroke")
+        });
         cx.simulate_event(KeyDownEvent {
             keystroke: keystroke.clone(),
             is_held: false,
@@ -524,7 +559,7 @@ mod tests {
             crate::kit::init(cx);
             cx.set_reduce_motion(true);
             let asked = asked.clone();
-            crate::kit::set_icon_resolver(cx, move |path, _| {
+            crate::icon::set_icon_resolver(cx, move |path, _| {
                 asked.borrow_mut().push(path.to_string());
                 None
             });
@@ -538,3 +573,8 @@ mod tests {
         );
     }
 }
+
+#[doc(hidden)]
+pub mod base;
+
+type ChangeListener = Rc<dyn Fn(&bool, &mut Window, &mut App) + 'static>;

@@ -19,7 +19,6 @@ mod component_traits;
 mod element_ext;
 pub mod global_state;
 mod guiraffe;
-mod icon;
 mod index_path;
 pub(crate) mod root;
 mod styled;
@@ -30,16 +29,10 @@ pub(crate) mod actions {
     pub use crate::kit::base::actions::*;
 }
 
-pub mod avatar;
-pub mod badge;
-pub mod checkbox;
-pub mod color_picker;
 pub use guiraffe_text::description_list;
 pub use guiraffe_text::highlighter;
 pub mod history;
-pub mod kbd;
 pub mod list;
-pub mod progress;
 pub mod resizable;
 pub mod scroll;
 // Private: the loading row of `list`.
@@ -48,10 +41,6 @@ mod skeleton;
 // Private: the colour picker separators.
 #[allow(dead_code)]
 pub(crate) mod separator;
-// Hidden: the rotating loading icon of Button, Input, `guiraffe_components` icon buttons
-// and overlay veils. It folds into `guiraffe_components::Loader` in #299 WP11.
-#[doc(hidden)]
-pub mod spinner;
 // Hidden: the dock's tab bar and the colour picker's panel switch (the public Tabs are deleted, #299 D4).
 #[doc(hidden)]
 pub mod tab;
@@ -62,7 +51,6 @@ pub mod label;
 // still draw it; they move to `ValueControl` in #299 Phase 2 (D4).
 #[doc(hidden)]
 pub mod slider;
-pub mod switch;
 pub mod text;
 pub mod theme;
 
@@ -77,7 +65,6 @@ pub use crate::kit::base::{
 };
 pub use element_ext::*;
 pub use global_state::GlobalState;
-pub use icon::*;
 pub use index_path::IndexPath;
 pub use resizable::{
     ResizablePanel, ResizablePanelEvent, ResizablePanelGroup, ResizableState, h_resizable,

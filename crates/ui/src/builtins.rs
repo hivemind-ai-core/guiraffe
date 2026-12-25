@@ -69,7 +69,7 @@ fn chunk_rows(kids: Vec<AnyElement>, cols: usize) -> Vec<Vec<AnyElement>> {
 fn button(n: &NodeView<'_>) -> Button {
     use guiraffe_components::{
         button::ButtonProps,
-        kit::{Icon, Placement},
+        {icon::Icon, kit::Placement},
     };
     use guiraffe_core::{ColorName, Size, Variant};
     use guiraffe_gpui::Styled as _;
@@ -578,13 +578,13 @@ pub fn register(r: &mut Registry) {
                 .prop(n.prop_index("icon"))
                 .as_str()
                 .unwrap_or("icons/check.svg");
-            let mut icon = guiraffe_components::ThemeIcon::from_asset(path.to_owned())
+            let mut icon = guiraffe_components::Icon::from_asset(path.to_owned())
                 .variant(component_variant(n).unwrap_or(Variant::Filled));
             if let Some(color) = n.color(n.prop_index("color")) {
                 icon = icon.color(color);
             }
             if let Some(size) = n.size(n.prop_index("size")) {
-                icon = icon.size(size);
+                icon = icon.tile_size(size);
             }
             if let Some(radius) = n.size(n.prop_index("radius")) {
                 icon = icon.radius(radius);
@@ -626,7 +626,7 @@ pub fn register(r: &mut Registry) {
                 }
                 if let Some(icon) = entry.field(&icon).as_str() {
                     step = step
-                        .bullet(guiraffe_components::kit::Icon::default().path(icon.to_owned()));
+                        .bullet(guiraffe_components::icon::Icon::default().path(icon.to_owned()));
                 }
                 Some(step)
             });

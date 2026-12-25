@@ -3,8 +3,8 @@
 //! `cargo run -p getting-started-examples --example 05_theme`
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::{Sizable, switch::Switch};
 use guiraffe_components::{Card, SegmentedControl, SegmentedEvent, Text, Title};
+use guiraffe_components::{kit::Sizable, switch::Switch};
 use guiraffe_core::{
     ColorName, Density, GuiraffeTheme, Scheme, Size, StyleContext, StylePatch, apply, provide,
     set_scheme,

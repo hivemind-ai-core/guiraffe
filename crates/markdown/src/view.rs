@@ -591,7 +591,7 @@ fn copy_button(
     code: &guiraffe_components::kit::base::text::CodeBlock,
 ) -> guiraffe_gpui::AnyElement {
     use guiraffe_components::button::Button;
-    use guiraffe_components::kit::{IconName, Sizable as _};
+    use guiraffe_components::{icon::IconName, kit::Sizable as _};
     use guiraffe_gpui::prelude::FluentBuilder as _;
     use guiraffe_gpui::{ClipboardItem, ElementId, IntoElement, RenderOnce, Window};
     use std::time::Duration;

@@ -5,11 +5,17 @@ use crate::input::InputState;
 use crate::kit::actions::{Cancel, Confirm, SelectDown, SelectUp};
 use crate::kit::base::TestSupportExt as _;
 use crate::kit::list::cache::{MeasuredEntrySize, RowEntry, RowsCache};
-use crate::kit::{Icon, IndexPath, Selectable, Sizable, StyledExt};
 use crate::kit::{VirtualListScrollHandle, list::ListDelegate, v_virtual_list};
 use crate::{
+    icon::Icon,
+    kit::{IndexPath, Selectable, Sizable, StyledExt},
+};
+use crate::{
     input::{Input, InputEvent},
-    kit::{ActiveTheme, IconName, Size, scroll::Scrollbar, v_flex},
+    {
+        icon::IconName,
+        kit::{ActiveTheme, Size, scroll::Scrollbar, v_flex},
+    },
 };
 use gpui::{
     App, AvailableSpace, ClickEvent, Context, DefiniteLength, EdgesRefinement, EventEmitter,

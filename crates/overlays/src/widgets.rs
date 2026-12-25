@@ -1,6 +1,6 @@
 //! Small token-styled overlay elements.
 use guiraffe_components::kit::base::TestSupportExt;
-use guiraffe_components::kit::{StyledExt, spinner::Spinner};
+use guiraffe_components::{Loader, kit::StyledExt};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 use guiraffe_gpui::{
     AnyElement, App, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled, Window,
@@ -57,7 +57,7 @@ impl RenderOnce for LoadingOverlay {
         let theme = GuiraffeTheme::global(cx);
         // Scheme-aware scrim token (API conventions §12.1), not a raw alpha on the variant color.
         let backdrop = theme.veil().to_hsla();
-        let mut spinner = Spinner::new();
+        let mut spinner = Loader::spinner();
         if self.color.is_some() || self.variant != Variant::Light {
             let colors = theme.variant(self.color, self.variant);
             // A bare spinner sits on the veil, without the filled variant's surface.
@@ -66,7 +66,7 @@ impl RenderOnce for LoadingOverlay {
             } else {
                 colors.foreground
             };
-            spinner = spinner.color(ink.to_hsla());
+            spinner = spinner.text_color(ink.to_hsla());
         }
         let surface = div()
             .id("guiraffe-loading-overlay")

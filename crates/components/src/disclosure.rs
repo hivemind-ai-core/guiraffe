@@ -9,7 +9,7 @@ use crate::kit::base::{
     Accordion as KitAccordion, AccordionHeader, AccordionItem as KitItem, AccordionPanel,
     AccordionTrigger, MotionReveal,
 };
-use crate::kit::{Icon, IconName};
+use crate::{icon::Icon, icon::IconName};
 use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Press, PressableExt, Size, keyed_focus};
 use guiraffe_gpui::{prelude::*, *};
 

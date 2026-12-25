@@ -14,12 +14,15 @@ mod rendering {
     use guiraffe_components::menu::{PopupMenu, PopupMenuItem};
     use guiraffe_components::{
         input::{Input, InputState},
-        kit::{
-            ActiveTheme, IconName, IndexPath, Theme, ThemeMode,
+        {
             checkbox::Checkbox,
-            list::{List, ListDelegate, ListItem, ListState},
-            table::{Column, DataTable, TableDelegate, TableState},
-            text::{TextView, TextViewState},
+            icon::IconName,
+            kit::{
+                ActiveTheme, IndexPath, Theme, ThemeMode,
+                list::{List, ListDelegate, ListItem, ListState},
+                table::{Column, DataTable, TableDelegate, TableState},
+                text::{TextView, TextViewState},
+            },
         },
     };
     use guiraffe_gpui::{

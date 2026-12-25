@@ -3,7 +3,7 @@ use crate::{
     events::EventLog,
     knobs::{Knob, playground_with_update},
 };
-use guiraffe_components::kit::Icon;
+use guiraffe_components::icon::Icon;
 use guiraffe_flamegraph::{ColourScheme, FlameGraph, Frame, FrameSource, Orientation};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled,
@@ -36,7 +36,11 @@ pub fn entries() -> [Entry; 3] {
             krate: "tree",
             name: "Property grid",
             summary: "Edit settings inline. Enter commits, Escape cancels, Tab moves to the next value.",
-            covers: &["TreeView"],
+            covers: &[
+                "TreeView",
+                "components::ColorPicker",
+                "components::ColorPickerState",
+            ],
             demo: tree::<true>,
         },
     ]

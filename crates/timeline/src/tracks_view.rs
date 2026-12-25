@@ -3124,7 +3124,7 @@ impl TracksView {
                                 i,
                                 guiraffe_components::button::Button::new(("track-lock", i))
                                     .with_size(guiraffe_components::kit::Size::Medium)
-                                    .icon(guiraffe_components::kit::Icon::new(if locked {
+                                    .icon(guiraffe_components::icon::Icon::new(if locked {
                                         guiraffe_icons::IconName::Lock
                                     } else {
                                         guiraffe_icons::IconName::LockOpen

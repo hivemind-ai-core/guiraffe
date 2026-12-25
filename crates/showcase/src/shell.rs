@@ -329,13 +329,32 @@ impl Render for Showcase {
                                                 .to_string(),
                                             "recipes" => "DataUi screen document".to_string(),
                                             "charts" => "guiraffe-charts".to_string(),
+                                            // The story names the themed presentation of Icon.
+                                            "components" if e.name == "ThemeIcon & ActionIcon" => {
+                                                format!(
+                                                    "guiraffe-components · {}",
+                                                    e.name.replace(" & ", ", ")
+                                                )
+                                            }
                                             k => {
-                                                // A control another crate owns goes by its plain name.
-                                                let names = e
+                                                // Qualified names belong to another crate or to
+                                                // supporting controls. They are the caption only
+                                                // when the entry covers nothing of its own.
+                                                let mut names = e
                                                     .covers
                                                     .iter()
-                                                    .map(|c| c.rsplit("::").next().unwrap_or(*c))
+                                                    .copied()
+                                                    .filter(|name| !name.contains("::"))
                                                     .collect::<Vec<_>>();
+                                                if names.is_empty() {
+                                                    names = e
+                                                        .covers
+                                                        .iter()
+                                                        .map(|c| {
+                                                            c.rsplit("::").next().unwrap_or(*c)
+                                                        })
+                                                        .collect();
+                                                }
                                                 format!("guiraffe-{} · {}", k, names.join(", "))
                                             }
                                         })
