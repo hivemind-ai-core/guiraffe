@@ -892,18 +892,18 @@ impl TabGroupContext {
     }
 }
 
-/// Appearance for a tab group. Base draws none of it.
+/// Appearance for a tab group. The engine draws none of it.
 ///
 /// The two frame hooks return the element itself rather than wrapping one,
-/// because base attaches focus, keyboard grouping, and drop handling to the
+/// because the engine attaches focus, keyboard grouping, and drop handling to the
 /// very elements the skin styles: a wrapper would put the hit area and the
 /// painted area on different elements.
 #[allow(unused_variables)]
 pub trait TabGroupRenderer: 'static {
-    /// The group's outer frame, which base tracks focus on.
+    /// The group's outer frame, which the engine tracks focus on.
     ///
     /// Identified rather than plain, so a skin can add a role, a tooltip, or
-    /// scroll tracking; `Stateful<Div>` does everything base needs from it.
+    /// scroll tracking; `Stateful<Div>` does everything the engine needs from it.
     /// Appearance only. The group is laid out as a column that fills its slot
     /// around whatever this returns, because a group that does not is a strip
     /// of tabs with no content under it.
@@ -913,7 +913,7 @@ pub trait TabGroupRenderer: 'static {
         div().id("tab-group")
     }
 
-    /// The region below the tab bar, which base installs drop handling on.
+    /// The region below the tab bar, which the engine installs drop handling on.
     fn content_frame(
         &self,
         group: &TabGroupContext,
@@ -981,7 +981,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::dock::kit::base::test_support::{
+    use crate::dock::engine::test_support::{
         PanelSignal, build_group, drain, drain_active, log_of, panel_id,
     };
 
@@ -1467,7 +1467,7 @@ mod tests {
         );
     }
 
-    /// A real drag over a locked group must resolve nothing: base installs no
+    /// A real drag over a locked group must resolve nothing: the engine installs no
     /// drop handling on one, so the placement is never computed and the layout
     /// tree is never asked to move anything.
     #[guiraffe_gpui::test]
@@ -1589,7 +1589,7 @@ mod tests {
         }
     }
 
-    /// A skin that records which hooks base calls, and lays its two frames out
+    /// A skin that records which hooks the engine calls, and lays its two frames out
     /// at known coordinates so a test can tell them apart by hit geometry.
     struct RecordingRenderer {
         calls: Rc<RefCell<Vec<&'static str>>>,
@@ -1695,7 +1695,7 @@ mod tests {
             let views: Vec<Arc<dyn PanelView>> = names
                 .iter()
                 .map(|name| {
-                    Arc::new(crate::dock::kit::base::test_support::TestPanel::logging(
+                    Arc::new(crate::dock::engine::test_support::TestPanel::logging(
                         name, &log, cx,
                     )) as _
                 })
@@ -1731,7 +1731,7 @@ mod tests {
         );
     }
 
-    /// The composition contract every later renderer copies: which hooks base
+    /// The composition contract every later renderer copies: which hooks the engine
     /// calls, and in what order.
     #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
@@ -1747,7 +1747,7 @@ mod tests {
         );
     }
 
-    /// With nothing to display base asks for the empty element instead of the
+    /// With nothing to display the engine asks for the empty element instead of the
     /// active panel, and never for both.
     #[guiraffe_gpui::test]
     #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
@@ -1764,7 +1764,7 @@ mod tests {
 
     /// The drop listeners must sit on the content frame, not the outer frame:
     /// a drag over the group resolves against the content frame's own bounds,
-    /// which the skin — not base — decides.
+    /// which the skin — not the engine — decides.
     #[guiraffe_gpui::test]
     fn the_content_frame_is_what_a_drag_is_measured_against(cx: &mut TestAppContext) {
         let (group, calls, cx) = build_skinned_group(&["a", "b"], cx);

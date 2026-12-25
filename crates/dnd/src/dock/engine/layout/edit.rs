@@ -142,14 +142,14 @@ impl PaneTree {
                 return;
             };
 
-            if let Some(actual) = measured.get(&id) {
-                if actual.len() == sizes.len() {
-                    for (slot, size) in sizes.iter_mut().zip(actual) {
-                        // A zero means the split has not been laid out yet, so
-                        // the slot keeps whatever it already had.
-                        if *size > Pixels::ZERO {
-                            *slot = Some(*size);
-                        }
+            if let Some(actual) = measured.get(&id)
+                && actual.len() == sizes.len()
+            {
+                for (slot, size) in sizes.iter_mut().zip(actual) {
+                    // A zero means the split has not been laid out yet, so
+                    // the slot keeps whatever it already had.
+                    if *size > Pixels::ZERO {
+                        *slot = Some(*size);
                     }
                 }
             }

@@ -1,6 +1,6 @@
-//! The gpui-component appearance for a tab group.
+//! The standard appearance for a tab group.
 //!
-//! `crate::dock::kit::base::TabGroup` owns the behavior — membership, the displayed
+//! `crate::dock::engine::TabGroup` owns the behavior — membership, the displayed
 //! tab, drag hit-testing, the zoom flag — and draws none of it. Everything
 //! visible is here: the tab bar, the toolbar, the ellipsis menu, the dock
 //! collapse affordances, the drop placeholder, and the styled drag preview.
@@ -12,7 +12,7 @@ use std::{
     sync::Arc,
 };
 
-use crate::dock::kit::base::{
+use crate::dock::engine::{
     AnyDrag, DockPlacement, DragPanel, DropIndicator, NodeId, PaneNode, PaneRef, PanelId,
     TabGroupContext, TabGroupRenderer,
 };
@@ -24,7 +24,7 @@ use guiraffe_gpui::{
     prelude::FluentBuilder as _, px,
 };
 
-use crate::dock::kit::{
+use crate::dock::skin::{
     ClosePanel, PanelControl, PanelHandle, PanelStyle, SkinShared, ToggleZoom, toggle_dock_by_user,
 };
 use guiraffe_components::kit::{
@@ -49,17 +49,17 @@ const TAB_SELECTOR: &str = "dock-tab";
 /// its placement.
 const DOCK_TOGGLE_SELECTOR: &str = "dock-toggle";
 
-/// The size the styled drag preview occupies, reported to base so a drop
+/// The size the styled drag preview occupies, reported to the engine so a drop
 /// placeholder knows where to fly in from.
 const DRAG_PREVIEW_SIZE: guiraffe_gpui::Size<guiraffe_gpui::Pixels> =
     guiraffe_gpui::size(px(96.), px(30.));
 
 /// The preview that follows the cursor while a panel is dragged.
 ///
-/// `crate::dock::kit::base::DragPanel` is the payload and draws nothing; this is the
+/// `crate::dock::engine::DragPanel` is the payload and draws nothing; this is the
 /// appearance half, reintroduced here.
 pub struct DragPanelPreview {
-    panel: Arc<dyn crate::dock::kit::base::PanelView>,
+    panel: Arc<dyn crate::dock::engine::PanelView>,
 }
 
 impl Render for DragPanelPreview {
@@ -82,10 +82,10 @@ impl Render for DragPanelPreview {
     }
 }
 
-/// A panel's title, or its registered name when it reached base without this
+/// A panel's title, or its registered name when it reached the engine without this
 /// crate's handle and so carries no presentation. See [`PanelHandle::of`].
 pub(crate) fn panel_title(
-    panel: &Arc<dyn crate::dock::kit::base::PanelView>,
+    panel: &Arc<dyn crate::dock::engine::PanelView>,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
@@ -135,8 +135,8 @@ fn warn_unwrapped_once(panel: PanelId, name: &'static str) {
 /// when there is none to offer.
 ///
 /// Two questions, and both have to be asked. [`Panel::zoom_control`] says
-/// *where* the control appears; [`crate::dock::kit::base::Panel::zoomable`] says
-/// whether zooming happens at all, and base refuses a zoom that fails it. The
+/// *where* the control appears; [`crate::dock::engine::Panel::zoomable`] says
+/// whether zooming happens at all, and the engine refuses a zoom that fails it. The
 /// old dock had a single `zoomable() -> Option<PanelControl>` that could not
 /// disagree with itself; split across the seam it can, and a panel answering
 /// `zoomable() == false` with `zoom_control() == Some(Toolbar)` would
@@ -469,10 +469,10 @@ impl TabGroupSkin {
 
         // Bring a newly displayed tab into view. The group owns selection now,
         // so the skin notices the change rather than being told about it.
-        if self.last_active_ix.replace(Some(active_ix)) != Some(active_ix) {
-            if let Some(visible_ix) = visible.iter().position(|ix| *ix == active_ix) {
-                self.scroll_handle.scroll_to_item(visible_ix);
-            }
+        if self.last_active_ix.replace(Some(active_ix)) != Some(active_ix)
+            && let Some(visible_ix) = visible.iter().position(|ix| *ix == active_ix)
+        {
+            self.scroll_handle.scroll_to_item(visible_ix);
         }
 
         TabBar::new("tab-bar")
@@ -702,7 +702,7 @@ impl TabGroupRenderer for TabGroupSkin {
     fn frame(&self, group: &TabGroupContext, _: &mut Window, cx: &mut App) -> Stateful<Div> {
         let control = zoom_control(group, cx);
 
-        // The column, the fill and the clip are base's now, applied around
+        // The column, the fill and the clip are the engine's now, applied around
         // this. What is left is the background and the two actions.
         div()
             .id("tab-panel")
@@ -749,7 +749,7 @@ impl TabGroupRenderer for TabGroupSkin {
                 .and_then(PanelHandle::of)
                 .is_none_or(|handle| handle.inner_padding(cx));
 
-        // The fill and the collapsed-group exception are base's; the padding
+        // The fill and the collapsed-group exception are the engine's; the padding
         // is this skin's, and is the only reason this hook is implemented.
         div().id("active-panel").when(padded, |this| this.pt_2())
     }
@@ -853,16 +853,14 @@ mod tests {
         sync::Arc,
     };
 
-    use crate::dock::kit::base::{
-        DockArea, DockAreaRenderer, DockLayout, DockPlacement, PanelEvent,
-    };
+    use crate::dock::engine::{DockArea, DockAreaRenderer, DockLayout, DockPlacement, PanelEvent};
     use guiraffe_gpui::{
         Entity, EventEmitter, FocusHandle, Focusable, Modifiers, MouseButton, Pixels,
         TestAppContext, VisualTestContext,
     };
 
     use super::*;
-    use crate::dock::kit::{
+    use crate::dock::skin::{
         DockSkin, Panel, panel_handle,
         test_support::{HideableProbe, MeasuredProbe},
     };
@@ -880,7 +878,7 @@ mod tests {
         }
     }
 
-    impl crate::dock::kit::base::Panel for Probe {
+    impl crate::dock::engine::Panel for Probe {
         fn panel_name(&self) -> &'static str {
             "Probe"
         }
@@ -959,7 +957,7 @@ mod tests {
     }
 
     /// The gate carried forward from the old `TabPanel::render`, which wrapped
-    /// `on_drag` in `.when(state.draggable, ..)`. Base does not enforce it:
+    /// `on_drag` in `.when(state.draggable, ..)`. The engine does not enforce it:
     /// `TabGroupContext::drag_panel` answers for any tab in range.
     #[guiraffe_gpui::test]
     fn the_last_group_in_a_dock_offers_no_drag(cx: &mut TestAppContext) {
@@ -971,7 +969,7 @@ mod tests {
         });
         cx.run_until_parked();
         log.borrow_mut().draggable.clear();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
 
         assert_eq!(
             log.borrow().draggable,
@@ -999,7 +997,7 @@ mod tests {
         });
         cx.run_until_parked();
         log.borrow_mut().draggable.clear();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
 
         assert_eq!(
             log.borrow().draggable,
@@ -1022,7 +1020,7 @@ mod tests {
         }
     }
 
-    impl crate::dock::kit::base::Panel for ToolbarZoomProbe {
+    impl crate::dock::engine::Panel for ToolbarZoomProbe {
         fn panel_name(&self) -> &'static str {
             "ToolbarZoomProbe"
         }
@@ -1048,7 +1046,7 @@ mod tests {
         }
     }
 
-    /// A panel that offers no zoom control but leaves base's `zoomable`
+    /// A panel that offers no zoom control but leaves the engine's `zoomable`
     /// default alone. Withholding the control is meant to be enough.
     struct NoControlProbe {
         focus_handle: FocusHandle,
@@ -1062,7 +1060,7 @@ mod tests {
         }
     }
 
-    impl crate::dock::kit::base::Panel for NoControlProbe {
+    impl crate::dock::engine::Panel for NoControlProbe {
         fn panel_name(&self) -> &'static str {
             "NoControlProbe"
         }
@@ -1088,13 +1086,13 @@ mod tests {
         }
     }
 
-    /// A panel that says "never zoom" in base's half but still names a place
+    /// A panel that says "never zoom" in the engine's half but still names a place
     /// for the control in this crate's half.
     struct UnzoomableProbe {
         focus_handle: FocusHandle,
     }
 
-    impl crate::dock::kit::base::Panel for UnzoomableProbe {
+    impl crate::dock::engine::Panel for UnzoomableProbe {
         fn panel_name(&self) -> &'static str {
             "UnzoomableProbe"
         }
@@ -1132,7 +1130,7 @@ mod tests {
     /// itself would pass with the bug in place.
     fn drew_zoom_control(
         cx: &mut TestAppContext,
-        panel: impl FnOnce(&mut App) -> Arc<dyn crate::dock::kit::base::PanelView>,
+        panel: impl FnOnce(&mut App) -> Arc<dyn crate::dock::engine::PanelView>,
     ) -> bool {
         cx.update(|cx| {
             crate::init(cx);
@@ -1147,12 +1145,12 @@ mod tests {
             area.update(cx, |area, cx| area.set_center(layout, window, cx));
         });
         cx.run_until_parked();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
         cx.debug_bounds(ZOOM_CONTROL_SELECTOR).is_some()
     }
 
-    /// The two halves of the old `zoomable()` can now disagree, and base is
-    /// the one that decides. A control drawn against base's refusal is dead:
+    /// The two halves of the old `zoomable()` can now disagree, and the engine is
+    /// the one that decides. A control drawn against the engine's refusal is dead:
     /// pressing it does nothing.
     #[guiraffe_gpui::test]
     fn a_panel_base_will_not_zoom_gets_no_zoom_control(cx: &mut TestAppContext) {
@@ -1231,7 +1229,7 @@ mod tests {
             });
         });
         cx.run_until_parked();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
 
         let window_height = cx.update(|window, _| window.viewport_size().height);
         assert!(
@@ -1305,8 +1303,8 @@ mod tests {
         cx.run_until_parked();
         let draw = |cx: &mut VisualTestContext| {
             cx.update(|window, _| window.refresh());
-            cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
-            cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+            cx.update(crate::dock::skin::test_redraw);
+            cx.update(crate::dock::skin::test_redraw);
         };
         draw(cx);
 
@@ -1361,7 +1359,7 @@ mod tests {
     }
 
     /// The old dock installed `ToggleZoom` and `ClosePanel` on the tab panel
-    /// itself; base installs neither, so the skin's `frame` is the only place
+    /// itself; the engine installs neither, so the skin's `frame` is the only place
     /// the keybindings reach.
     #[guiraffe_gpui::test]
     fn the_zoom_action_reaches_the_group_through_the_skin(cx: &mut TestAppContext) {
@@ -1385,18 +1383,17 @@ mod tests {
         });
         cx.run_until_parked();
 
-        assert_eq!(cx.read(|cx| area.read(cx).is_zoomed()), false);
+        assert!(!cx.read(|cx| area.read(cx).is_zoomed()));
         cx.dispatch_action(ToggleZoom);
         cx.run_until_parked();
-        assert_eq!(
+        assert!(
             cx.read(|cx| area.read(cx).is_zoomed()),
-            true,
             "the skin's frame is what carries the ToggleZoom handler"
         );
 
         cx.dispatch_action(ToggleZoom);
         cx.run_until_parked();
-        assert_eq!(cx.read(|cx| area.read(cx).is_zoomed()), false);
+        assert!(!cx.read(|cx| area.read(cx).is_zoomed()));
     }
 
     /// Withholding the control withholds the whole affordance, keybinding
@@ -1428,9 +1425,8 @@ mod tests {
 
         cx.dispatch_action(ToggleZoom);
         cx.run_until_parked();
-        assert_eq!(
-            cx.read(|cx| area.read(cx).is_zoomed()),
-            false,
+        assert!(
+            !cx.read(|cx| area.read(cx).is_zoomed()),
             "no control means no zoom, however the zoom was asked for"
         );
     }
@@ -1467,7 +1463,7 @@ mod tests {
             area.update(cx, |area, cx| area.set_center(layout, window, cx));
         });
         cx.run_until_parked();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
 
         let window_height = cx.update(|window, _| window.viewport_size().height);
         let content = height.get();
@@ -1517,9 +1513,8 @@ mod tests {
 
         cx.dispatch_action(ToggleZoom);
         cx.run_until_parked();
-        assert_eq!(
-            cx.read(|cx| area.read(cx).is_zoomed()),
-            false,
+        assert!(
+            !cx.read(|cx| area.read(cx).is_zoomed()),
             "a collapsed group installs no action handler"
         );
     }
@@ -1533,7 +1528,7 @@ mod tests {
             height: Rc<Cell<Pixels>>,
         }
 
-        impl crate::dock::kit::base::Panel for Chromeless {
+        impl crate::dock::engine::Panel for Chromeless {
             fn panel_name(&self) -> &'static str {
                 "Chromeless"
             }
@@ -1562,7 +1557,7 @@ mod tests {
             }
         }
 
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
 
         let measure = |cx: &mut TestAppContext, chromeless: bool| -> Pixels {
             let height = Rc::new(Cell::new(px(0.)));
@@ -1572,7 +1567,7 @@ mod tests {
             });
             let measured = height.clone();
             cx.update(|window, cx| {
-                let panel: Arc<dyn crate::dock::kit::base::PanelView> = if chromeless {
+                let panel: Arc<dyn crate::dock::engine::PanelView> = if chromeless {
                     panel_handle(cx.new(|cx| Chromeless {
                         focus_handle: cx.focus_handle(),
                         height: measured,
@@ -1584,7 +1579,7 @@ mod tests {
                 area.update(cx, |area, cx| area.set_center(layout, window, cx));
             });
             cx.run_until_parked();
-            cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+            cx.update(crate::dock::skin::test_redraw);
             height.get()
         };
 
@@ -1615,7 +1610,7 @@ mod tests {
         }
     }
 
-    impl crate::dock::kit::base::Panel for TabProbe {
+    impl crate::dock::engine::Panel for TabProbe {
         fn panel_name(&self) -> &'static str {
             "TabProbe"
         }
@@ -1652,7 +1647,7 @@ mod tests {
     /// filler (a lone panel draws no tab bar) that never draws one, so the
     /// probe is unambiguous.
     fn drew_close_button(cx: &mut TestAppContext, closable: bool, enabled: bool) -> bool {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let mut skin = None;
         let (area, cx) = cx.add_window_view(|window, cx| {
             let renderer = DockSkin::new(cx);
@@ -1672,7 +1667,7 @@ mod tests {
             area.update(cx, |area, cx| area.set_center(layout, window, cx));
         });
         cx.run_until_parked();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
         let button = cx.debug_bounds(CLOSE_BUTTON_SELECTOR);
         if enabled && closable {
             assert_eq!(
@@ -1709,7 +1704,7 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn close_button_visibility_updates_after_the_skin_setting_changes(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let mut skin = None;
         let (area, cx) = cx.add_window_view(|window, cx| {
             let renderer = DockSkin::new(cx);
@@ -1734,7 +1729,7 @@ mod tests {
         for (visible, expected) in [(false, false), (true, true), (false, false)] {
             cx.update(|_, cx| skin.set_close_button_visible(visible, cx));
             cx.run_until_parked();
-            cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+            cx.update(crate::dock::skin::test_redraw);
             assert_eq!(cx.debug_bounds(CLOSE_BUTTON_SELECTOR).is_some(), expected);
         }
     }
@@ -1744,7 +1739,7 @@ mod tests {
     /// non-closable filler, so the only close button is the one under test.
     #[guiraffe_gpui::test]
     fn clicking_a_close_button_removes_only_that_tab(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let mut skin = None;
         let (area, cx) = cx.add_window_view(|window, cx| {
             let renderer = DockSkin::new(cx);
@@ -1769,7 +1764,7 @@ mod tests {
             (ids.0, ids.1, activated)
         });
         cx.run_until_parked();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
 
         assert!(
             cx.update(|_, cx| area.read(cx).panel(closable_id).is_some()),
@@ -1817,7 +1812,7 @@ mod tests {
             area.update(cx, |area, cx| area.set_center(layout, window, cx));
         });
         cx.run_until_parked();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
 
         // `debug_bounds` takes a `'static` selector.
         let tab = |cx: &mut VisualTestContext, ix: usize| {
@@ -1837,7 +1832,7 @@ mod tests {
             clipped.origin + guiraffe_gpui::point(px(4.), px(16.)),
             Modifiers::none(),
         );
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
         assert_eq!(first_left(cx), start, "the first frame has not snapped");
 
         let mut lefts = Vec::new();
@@ -1846,7 +1841,7 @@ mod tests {
                 .advance_clock(std::time::Duration::from_millis(16));
             cx.update(|window, cx| {
                 window.simulate_next_frame(cx);
-                crate::dock::kit::test_redraw(window, cx);
+                crate::dock::skin::test_redraw(window, cx);
             });
             lefts.push(first_left(cx));
         }
@@ -1862,7 +1857,7 @@ mod tests {
     /// does not.
     #[guiraffe_gpui::test]
     fn the_collapse_button_reports_the_toggle(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let (area, cx) = cx.add_window_view(|window, cx| {
             DockArea::new("toggle", None, window, cx).with_renderer(DockSkin::new(cx))
         });
@@ -1878,7 +1873,7 @@ mod tests {
             let events = events.clone();
             cx.subscribe(
                 &area,
-                move |_, event: &crate::dock::kit::DockToggleEvent, _| {
+                move |_, event: &crate::dock::skin::DockToggleEvent, _| {
                     events
                         .borrow_mut()
                         .push((event.placement(), event.is_open()));
@@ -1887,7 +1882,7 @@ mod tests {
             .detach();
         });
         cx.run_until_parked();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
 
         let selector = format!("{DOCK_TOGGLE_SELECTOR}-{:?}", DockPlacement::Left).leak();
         let button = cx
@@ -1915,7 +1910,7 @@ mod tests {
     /// reports it.
     #[guiraffe_gpui::test]
     fn opening_the_bottom_strip_reports_the_toggle(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let (area, cx) = cx.add_window_view(|window, cx| {
             DockArea::new("strip", None, window, cx).with_renderer(DockSkin::new(cx))
         });
@@ -1933,7 +1928,7 @@ mod tests {
             let events = events.clone();
             cx.subscribe(
                 &area,
-                move |_, event: &crate::dock::kit::DockToggleEvent, _| {
+                move |_, event: &crate::dock::skin::DockToggleEvent, _| {
                     events
                         .borrow_mut()
                         .push((event.placement(), event.is_open()));
@@ -1942,7 +1937,7 @@ mod tests {
             .detach();
         });
         cx.run_until_parked();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
         assert!(!cx.read(|cx| area.read(cx).is_dock_open(DockPlacement::Bottom)));
 
         let tab = cx
@@ -1956,7 +1951,7 @@ mod tests {
     /// A dock that refuses to close is not reported as toggled.
     #[guiraffe_gpui::test]
     fn a_refused_toggle_is_not_reported(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let (area, cx) = cx.add_window_view(|window, cx| {
             DockArea::new("refuse", None, window, cx).with_renderer(DockSkin::new(cx))
         });
@@ -1970,7 +1965,7 @@ mod tests {
             let events = events.clone();
             cx.subscribe(
                 &area,
-                move |_, event: &crate::dock::kit::DockToggleEvent, _| {
+                move |_, event: &crate::dock::skin::DockToggleEvent, _| {
                     events
                         .borrow_mut()
                         .push((event.placement(), event.is_open()));
@@ -1993,7 +1988,7 @@ mod tests {
     /// changes.
     #[guiraffe_gpui::test]
     fn a_collapsed_group_draws_no_close_button(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let mut skin = None;
         let (area, cx) = cx.add_window_view(|window, cx| {
             let renderer = DockSkin::new(cx);
@@ -2017,7 +2012,7 @@ mod tests {
             });
         });
         cx.run_until_parked();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
         assert!(
             cx.debug_bounds(CLOSE_BUTTON_SELECTOR).is_some(),
             "an open group with two closable panels offers a close button"
@@ -2031,7 +2026,7 @@ mod tests {
             });
         });
         cx.run_until_parked();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
         assert!(
             cx.debug_bounds(CLOSE_BUTTON_SELECTOR).is_none(),
             "a collapsed group must not offer a close button"

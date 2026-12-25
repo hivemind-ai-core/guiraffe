@@ -54,7 +54,7 @@ Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 | Text engine, editor state, selection and highlighting | `guiraffe_text::{text, input, text_selection, selectable_text, highlighter, styled, description_list}`. The styled input control still lives in `guiraffe_components::kit::input`. |
 | Scrollbar, scrolling, virtual list and resizable panels | `guiraffe_layout::scroll::{Scrollbar, ScrollableElement, ScrollbarMode}`, `guiraffe_layout::virtual_list` and `guiraffe_layout::splitter_engine` |
 | Kit easing, springs and animation helpers | `guiraffe_motion::kit::motion::{Easing, Spring}` and `guiraffe_motion::kit::animation`. The crate-root motion types have a separate API. |
-| Kit dock types and panel traits | `guiraffe_dnd::dock::{DockArea, DockLayout, DockSkin, BasePanel, Panel, PanelEvent, panel_handle}`. Use `new_dock` for the managed drag overlay. |
+| Kit dock types and panel traits | `guiraffe_dnd::dock::{DockArea, DockLayout, DockSkin, BasePanel, Panel, PanelEvent, panel_handle}`. Use `new_dock` for the managed drag overlay. The panicking `From<&dyn PanelView> for Entity<T>` is gone; use `panel.view().downcast::<T>()` and handle the error. |
 | Kit date picker and time field | `guiraffe_inputs::{DatePicker, DateRangePicker, DateTimePicker, DateTimeRangePicker, TimePicker, PickerProps, PickerEvent}` |
 | Shared icon names and path resolution | `guiraffe_icons::{IconName, IconNamed, resolve_icon_path, set_icon_resolver}` |
 
@@ -139,7 +139,7 @@ Check the intended orientation and range with `ValueStyle::SLIDER` or `FADER`.
 Test a complete pointer drag, keyboard edit and undo. Do not assume a one-to-one
 mapping from Kit's release event to `ValueEvent::Changed`.
 
-## Planned per-control API changes (WP6–WP14)
+## Planned per-control API changes (WP6–WP12)
 
 These packages are pending. Keep the current imports and event handling until the
 corresponding package lands. The source split under `guiraffe_components::controls`
@@ -154,7 +154,6 @@ preserves the existing public paths.
 | WP10 Floating | Tooltip, popover and hover-card open state |
 | WP11 Display | Icon element, switches, checkboxes, progress, badges and color picker |
 | WP12 Overlays | Dialog slots, modal and drawer services, notifications and root plugins |
-| WP14 Dock | Final dock API and saved-layout round trips |
 
 Verify the final imports against the release revision before changing Passage. The
 [planning table](../plans/299-kit-consolidation.md#6-passage-migration-impact) records

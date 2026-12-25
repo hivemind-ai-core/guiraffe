@@ -157,9 +157,9 @@ fn normalize_node(node: &mut PaneNode, changed: &mut bool) {
             // which inherits the slot size the split occupied. The child is
             // moved out rather than cloned — it can carry an arbitrarily deep
             // subtree, and this runs on every edit.
-            for ix in 0..children.len() {
+            for child in children.iter_mut() {
                 let is_single = matches!(
-                    children[ix].kind_ref(),
+                    child.kind_ref(),
                     NodeKind::Split { children: inner, .. } if inner.len() == 1
                 );
                 if !is_single {
@@ -167,12 +167,12 @@ fn normalize_node(node: &mut PaneNode, changed: &mut bool) {
                 }
                 let NodeKind::Split {
                     children: inner, ..
-                } = children[ix].kind_mut()
+                } = child.kind_mut()
                 else {
                     continue;
                 };
                 let replacement = inner.remove(0);
-                children[ix] = replacement;
+                *child = replacement;
                 *changed = true;
             }
 

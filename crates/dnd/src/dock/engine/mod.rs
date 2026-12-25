@@ -48,7 +48,7 @@
 //!
 //! # The renderer seam
 //!
-//! Base supplies behavior; the host supplies appearance. Nothing in this
+//! The engine supplies behavior; the host supplies appearance. Nothing in this
 //! module paints a color, a border, or a size. Two traits carry the
 //! appearance in:
 //!
@@ -58,7 +58,7 @@
 //! - [`TabGroupRenderer`] — the tab bar, how the displayed panel is placed,
 //!   and the drop indicator.
 //!
-//! A renderer never sees a drag event or a mouse position. Base attaches the
+//! A renderer never sees a drag event or a mouse position. The engine attaches the
 //! drag sources, drop hit-testing, focus, and keyboard handling to the very
 //! elements the renderer returns, and hands it resolved state through
 //! [`DockContext`] and [`TabGroupContext`] — each of which
@@ -73,7 +73,7 @@
 //! titles, toolbars, and menus. A panel type implements both.
 //!
 //! Every hook is optional in the same way: a renderer that declines one gets
-//! base's own minimum for it. [`DockAreaRenderer::render_split_handle`] is the
+//! the engine's own minimum for it. [`DockAreaRenderer::render_split_handle`] is the
 //! clearest case — return `None` and the divider falls back to a one-pixel
 //! line colored from `Theme::resizable`, so a skin with no opinion about
 //! dividers implements nothing, while one that has an opinion replaces the
@@ -121,7 +121,7 @@
 //! their own chrome and expose CSS as the way to change it.
 //!
 //! This module takes the same separation one step further: the engine paints
-//! nothing at all. A renderer returns elements and base attaches the drag
+//! nothing at all. A renderer returns elements and the engine attaches the drag
 //! sources, drop hit-testing, focus and keyboard handling to the elements it
 //! got back, so appearance is not a set of overrides on top of a default look —
 //! there is no default look. [`crate::dock::DockSkin`] supplies the standard appearance.
@@ -179,7 +179,7 @@ pub use dock_area::{DockArea, DockAreaRenderer, DockContext, DockEvent};
 pub use dock_placement::DockSizing;
 pub use drag::{AnyDrag, DragPanel, DropIndicator, DropPlaceholderBounds, DropTarget};
 // `split_placement_at` stays internal for the same reason: where a drop lands
-// is base's decision, and a renderer is told the result through
+// is the engine's decision, and a renderer is told the result through
 // `TabGroupContext::drop_indicator`.
 pub use layout::{
     DockLayout, EditResult, InsertTarget, NodeId, PaneNode, PaneRef, PaneTree, PanelId, RootKind,

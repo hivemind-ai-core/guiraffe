@@ -138,7 +138,7 @@ impl Default for PanelState {
 impl PanelState {
     /// Create a new leaf state for a panel with the given name.
     ///
-    /// The base layer has no `Panel` trait yet (`guiraffe_dnd::dock::Panel`
+    /// The the engine layer has no `Panel` trait yet (`guiraffe_dnd::dock::Panel`
     /// is layered above), so this takes the name directly rather than
     /// deriving it from a panel value.
     pub fn new(panel_name: impl Into<String>) -> Self {
@@ -217,7 +217,7 @@ mod tests {
         );
 
         let left = state.left_dock.unwrap();
-        assert_eq!(left.open(), true);
+        assert!(left.open());
         assert_eq!(left.size(), px(350.0));
         assert_eq!(left.placement(), DockPlacement::Left);
         assert_eq!(left.panel().panel_name, "TabPanel");
@@ -225,7 +225,7 @@ mod tests {
         assert_eq!(left.panel().children[0].panel_name, "StoryContainer");
 
         let bottom = state.bottom_dock.unwrap();
-        assert_eq!(bottom.open(), true);
+        assert!(bottom.open());
         assert_eq!(bottom.size(), px(200.0));
         assert_eq!(bottom.placement(), DockPlacement::Bottom);
         assert_eq!(bottom.panel().panel_name, "TabPanel");
@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(bottom.panel().children[0].panel_name, "StoryContainer");
 
         let right = state.right_dock.unwrap();
-        assert_eq!(right.open(), true);
+        assert!(right.open());
         assert_eq!(right.size(), px(320.0));
         assert_eq!(right.placement(), DockPlacement::Right);
         assert_eq!(right.panel().panel_name, "TabPanel");

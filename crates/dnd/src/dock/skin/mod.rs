@@ -1,13 +1,8 @@
-#![allow(clippy::style, clippy::complexity, clippy::perf)]
-#![allow(clippy::unwrap_used)]
-
-//! The gpui-component appearance for the dock.
+//! The dock's standard appearance.
 //!
-//! The layout tree, the persisted schema, the drag geometry, the active-panel
-//! state machine and the container entities all live in
-//! [`crate::dock::kit::base`]. This module is the skin over them: it re-exports the
-//! types a consumer needs, adds the presentation half of the panel traits
-//! (see [`panel`]), and implements base's two renderer traits.
+//! The layout tree, the persisted schema, the drag geometry, the active-panel state machine and
+//! the container entities live in [`crate::dock::engine`]. This module adds the presentation half
+//! of the panel traits (see [`panel`]) and implements the engine's two renderer traits.
 //!
 //! ```ignore
 //! let area = cx.new(|cx| {
@@ -18,7 +13,6 @@
 //! A [`DockArea`] built without [`DockSkin`] still docks, drags and persists —
 //! it simply draws no chrome at all.
 
-mod base;
 mod dock;
 mod invalid_panel;
 mod panel;
@@ -32,33 +26,8 @@ use guiraffe_gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, SharedString, WeakEntity, Window, actions,
 };
 
-/// The behavior half of the panel traits, which every panel implements
-/// alongside [`Panel`]. Exported under this name because `Panel` in this
-/// module is the presentation half that extends it.
-pub use crate::dock::kit::base::Panel as BasePanel;
-/// The object-safe counterpart of [`BasePanel`], for the same reason.
-pub use crate::dock::kit::base::PanelView as BasePanelView;
-/// Everything [`crate::dock::kit::base`] exports, so a consumer never has to depend
-/// on the foundation crate directly to write a skin or read a container's
-/// state. Kept in step with base's own list by
-/// `every_base_dock_export_is_reachable_from_here`.
-///
-/// Two names are handled elsewhere and one is deliberately absent:
-/// base's `Panel` and `PanelView` arrive as [`BasePanel`] and [`BasePanelView`]
-/// because this module's `Panel`/`PanelView` are the presentation halves that
-/// extend them, and base's `Dock` — a plain state struct holding one dock's
-/// open, collapsible, size and resizing flags — is not re-exported at all,
-/// because the name meant a panel container in every released version of this
-/// crate and handing it back with a different meaning is worse than dropping
-/// it. A skin reads a dock through [`DockContext`].
-pub use crate::dock::kit::base::{
-    AnyDrag, DockArea, DockAreaRenderer, DockAreaState, DockContext, DockEvent, DockLayout,
-    DockPlacement, DockSizing, DockState, DragPanel, DropIndicator, DropPlaceholderBounds,
-    DropTarget, EditResult, InsertTarget, NodeId, PaneNode, PaneRef, PaneTree, PanelBuildContext,
-    PanelBuilder, PanelEvent, PanelId, PanelInfo, PanelRegistry, PanelSource, PanelState, RootKind,
-    TabGroup, TabGroupConstraints, TabGroupContext, TabGroupEvent, TabGroupRenderer,
-    register_panel,
-};
+use crate::dock::engine::{DockArea, DockPlacement, PanelRegistry};
+
 pub use panel::*;
 pub use tab_panel::DragPanelPreview;
 
@@ -174,7 +143,7 @@ impl SkinShared {
     }
 }
 
-/// The gpui-component appearance for a [`DockArea`], and the handle its
+/// The standard appearance for a [`DockArea`], and the handle its
 /// settings are changed through.
 ///
 /// Install it at construction, where the area's own weak handle is available:
@@ -258,84 +227,5 @@ impl DockSkin {
     pub fn set_close_button_visible(&self, visible: bool, cx: &mut App) {
         self.shared.close_button_visible.set(visible);
         self.shared.notify(cx);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    /// Every name `crate::dock::kit::base` exports has to be reachable from
-    /// `guiraffe_dnd::dock`, or an application cannot write its own skin
-    /// without depending on the foundation crate directly.
-    ///
-    /// This reads both export lists rather than naming them, because the way
-    /// this went wrong was checking the list against a description of base
-    /// instead of against base itself: a hand-written list cannot notice a
-    /// name base gained after it was written; two names were missing when
-    /// this was added.
-    ///
-    /// The parse is deliberately crude — it takes the braces of each
-    /// `pub use ...::{..}` and the tail of each single-name `pub use a::b;` —
-    /// so a reformat of either file could trip it. That failure says "look at
-    /// the two lists", which is the right thing to do anyway.
-    fn exported_names(source: &str, prefix: &str) -> Vec<String> {
-        let mut names = Vec::new();
-        let mut rest = source;
-        while let Some(at) = rest.find(prefix) {
-            rest = &rest[at + prefix.len()..];
-            let Some(end) = rest.find(';') else { break };
-            let (item, tail) = rest.split_at(end);
-            rest = tail;
-            let item = item.trim();
-            let list = match (item.find('{'), item.rfind('}')) {
-                (Some(open), Some(close)) if open < close => &item[open + 1..close],
-                // `pub use a::b;` — the name is the last path segment.
-                _ => item.rsplit("::").next().unwrap_or(""),
-            };
-            names.extend(
-                list.split(',')
-                    .map(|name| name.split(" as ").next().unwrap_or("").trim().to_string())
-                    .filter(|name| !name.is_empty()),
-            );
-        }
-        names.sort();
-        names.dedup();
-        names
-    }
-
-    #[test]
-    fn every_base_dock_export_is_reachable_from_here() {
-        let base = include_str!("base/mod.rs");
-        let skin = include_str!("mod.rs");
-
-        let exported = exported_names(base, "pub use ");
-        assert!(
-            exported.len() > 30,
-            "the parse found only {} names in base's dock module, so it is \
-             reading the wrong thing rather than reporting the truth",
-            exported.len()
-        );
-
-        let reachable = exported_names(skin, "pub use crate::dock::kit::base::");
-        // `Panel` and `PanelView` are re-exported under other names because
-        // this module's own `Panel`/`PanelView` extend them; `Dock` is a
-        // documented omission. See the doc on the re-export block.
-        let renamed = ["Panel", "PanelView"];
-        let omitted = ["Dock"];
-
-        let missing: Vec<&String> = exported
-            .iter()
-            .filter(|name| {
-                !reachable.contains(name)
-                    && !renamed.contains(&name.as_str())
-                    && !omitted.contains(&name.as_str())
-            })
-            .collect();
-
-        assert!(
-            missing.is_empty(),
-            "crate::dock::kit::base exports these, and guiraffe_dnd::dock does not \
-             re-export them: {missing:?}. Add them to the list, or add the \
-             name to `omitted` with the reason on the re-export block."
-        );
     }
 }

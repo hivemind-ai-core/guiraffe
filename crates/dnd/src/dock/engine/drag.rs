@@ -24,7 +24,7 @@ use super::layout::{NodeId, PanelId};
 
 /// A panel being dragged out of a tab group.
 ///
-/// The panel is carried as a [`PanelId`] rather than a view handle: the base
+/// The panel is carried as a [`PanelId`] rather than a view handle: the engine
 /// layer has no `PanelView` trait or `TabPanel` entity of its own (those are
 /// layered above), and the layout algebra already addresses panels this way
 /// (see `insert_panel`/`remove_panel`/`move_panel` in `layout::edit`). A
@@ -97,7 +97,7 @@ impl DragPanel {
 }
 
 impl Render for DragPanel {
-    /// Base draws nothing: the styled drag preview is appearance and belongs
+    /// The engine draws nothing: the styled drag preview is appearance and belongs
     /// to `crates/component`, which reintroduces it as a separate render type.
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         Empty
