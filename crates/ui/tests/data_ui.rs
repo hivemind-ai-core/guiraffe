@@ -2388,7 +2388,6 @@ fn modal_and_toast_documents_use_the_native_window_overlay_stack(cx: &mut TestAp
                     .prop("position", "left")
                     .prop("size", "sm")
                     .prop("close-on-escape", false)
-                    .prop("resizable", false)
                     .on("close", "close-results"),
             ),
     );
