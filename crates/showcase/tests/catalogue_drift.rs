@@ -112,6 +112,66 @@ fn kind(surface: &str) -> Option<&'static str> {
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
     (
+        "core::Root",
+        "The window root is created by the host with the window, not by a document.",
+    ),
+    (
+        "core::Root::extend_surface",
+        "The window root is created by the host with the window, not by a document.",
+    ),
+    (
+        "core::Root::new",
+        "The window root is created by the host with the window, not by a document.",
+    ),
+    (
+        "core::Root::plugin",
+        "The window root is created by the host with the window, not by a document.",
+    ),
+    (
+        "core::Root::read",
+        "The window root is created by the host with the window, not by a document.",
+    ),
+    (
+        "core::Root::register_plugin",
+        "The window root is created by the host with the window, not by a document.",
+    ),
+    (
+        "core::Root::update",
+        "The window root is created by the host with the window, not by a document.",
+    ),
+    (
+        "core::Root::view",
+        "The window root is created by the host with the window, not by a document.",
+    ),
+    (
+        "core::Popup",
+        "Unstyled anchored layer; documents use the popover, menu and select controls built on it.",
+    ),
+    (
+        "core::Popup::anchor",
+        "Unstyled anchored layer; documents use the popover, menu and select controls built on it.",
+    ),
+    (
+        "core::Popup::content",
+        "Unstyled anchored layer; documents use the popover, menu and select controls built on it.",
+    ),
+    (
+        "core::Popup::new",
+        "Unstyled anchored layer; documents use the popover, menu and select controls built on it.",
+    ),
+    (
+        "core::Popup::offset",
+        "Unstyled anchored layer; documents use the popover, menu and select controls built on it.",
+    ),
+    (
+        "core::Popup::on_position",
+        "Unstyled anchored layer; documents use the popover, menu and select controls built on it.",
+    ),
+    (
+        "core::Popup::resolved_corner",
+        "Unstyled anchored layer; documents use the popover, menu and select controls built on it.",
+    ),
+    (
         "layout::ResizablePanel",
         "Kit engine block moved into layout (#299 WP2): Splitter, ScrollArea and VirtualList are the documented surface; Phase 2 decides what stays public.",
     ),

@@ -23,6 +23,16 @@ pub struct Entry {
 /// hosts), with the reason they need no showcase entry of their own.
 pub const INTERNAL: &[(&str, &str, &str)] = &[
     (
+        "core",
+        "Root",
+        "The window root every demo runs in; it draws nothing of its own",
+    ),
+    (
+        "core",
+        "Popup",
+        "Unstyled anchored layer behind the select, menu and popover demos",
+    ),
+    (
         "layout",
         "ResizablePanel",
         "Kit engine block moved into layout (#299 WP2); shown through Splitter and ScrollArea",
