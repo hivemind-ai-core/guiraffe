@@ -3,6 +3,8 @@ use crate::widget_value::Value;
 use guiraffe_gpui::{App, Context, Entity, Global, Window, WindowId};
 use std::{cell::Cell, collections::HashMap, panic::Location, rc::Rc};
 
+#[doc(hidden)]
+pub mod control;
 mod record;
 pub use record::{Recorded, Recorder, replay};
 
