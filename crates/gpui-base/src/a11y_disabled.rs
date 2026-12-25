@@ -10,7 +10,8 @@ use gpui::{
 };
 
 /// A control's root element whose accessibility node may be marked disabled.
-pub(crate) struct A11yDisabled<E> {
+#[doc(hidden)]
+pub struct A11yDisabled<E> {
     inner: E,
     disabled: bool,
 }
@@ -25,7 +26,8 @@ impl<E> A11yDisabled<E> {
 ///
 /// Call it at the end of the control's builder chain. With `test-support`, the
 /// wrapper goes inside the observation, so its snapshot reports the flag too.
-pub(crate) trait A11yDisabledExt: Sized {
+#[doc(hidden)]
+pub trait A11yDisabledExt: Sized {
     type Output: IntoElement;
 
     fn a11y_disabled(self, disabled: bool) -> Self::Output;
@@ -147,10 +149,10 @@ impl<E: Element> Element for A11yDisabled<E> {
 mod tests {
     use std::sync::{Arc, Mutex};
 
-    use gpui::{AppContext as _, Context, IntoElement, Render, RenderOnce, TestAppContext, canvas};
+    use gpui::{Context, IntoElement, Render, RenderOnce, TestAppContext, canvas};
 
     use super::*;
-    use crate::{Button, Checkbox, Select, Switch, TimeField, TimeFieldState};
+    use crate::{Button, Checkbox, Select, Switch};
 
     /// The accessibility node a rendered control writes.
     fn node_of(element: impl IntoElement) -> accesskit::Node {
@@ -171,7 +173,6 @@ mod tests {
             let captured = self.captured.clone();
             canvas(
                 move |_, window, cx| {
-                    let time = cx.new(|cx| TimeFieldState::new(window, cx));
                     let mut nodes = captured.lock().unwrap();
                     nodes.clear();
                     for disabled in [false, true] {
@@ -199,15 +200,6 @@ mod tests {
                             disabled,
                             node_of(Select::new("select").disabled(disabled).render(window, cx)),
                         ));
-                        nodes.push((
-                            "time_field",
-                            disabled,
-                            node_of(
-                                TimeField::new("time-field", &time)
-                                    .disabled(disabled)
-                                    .render(window, cx),
-                            ),
-                        ));
                     }
                 },
                 |_, _, _, _| {},
@@ -225,7 +217,7 @@ mod tests {
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let nodes = captured.lock().unwrap();
-        assert_eq!(nodes.len(), 10);
+        assert_eq!(nodes.len(), 8);
         for (name, disabled, node) in nodes.iter() {
             assert_ne!(node.role(), gpui::Role::Unknown, "{name} wrote no node");
             assert_eq!(node.is_disabled(), *disabled, "{name}, disabled {disabled}");

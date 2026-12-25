@@ -1,13 +1,13 @@
 use chrono::Weekday;
-use gpui::{
+use guiraffe_gpui::{
     App, ElementId, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce,
     SharedString, StyleRefinement, Styled, Window, prelude::FluentBuilder as _, px,
 };
 
-use crate::{ActiveTheme, Icon, IconName, Sizable, Size, StyledExt as _};
+use gpui_component::{ActiveTheme, Icon, IconName, Sizable, Size, StyledExt as _};
 
-use gpui_base::{Calendar as BaseCalendar, CalendarItemKind};
-pub use gpui_base::{CalendarEvent, CalendarState, Date, Matcher};
+use super::base::calendar::{Calendar as BaseCalendar, CalendarItemKind};
+pub use super::base::calendar::{CalendarEvent, CalendarState, Date, Matcher};
 
 fn month_name(month: i32) -> SharedString {
     match month {

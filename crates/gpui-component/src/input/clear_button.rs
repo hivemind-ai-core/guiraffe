@@ -6,7 +6,8 @@ use crate::{
 };
 
 #[inline]
-pub(crate) fn clear_button(_: &App) -> Button {
+#[doc(hidden)]
+pub fn clear_button(_: &App) -> Button {
     Button::new("clean")
         .icon(Icon::new(IconName::Close))
         // Icon-only: screen readers have nothing else to announce.

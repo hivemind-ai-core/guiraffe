@@ -15,6 +15,8 @@
 //! - a range cannot carry times.
 
 mod document;
+#[allow(dead_code)] // Private Kit builders retained for the document picker merge (#299 WP13).
+pub(crate) mod kit;
 pub mod locale;
 pub mod logic;
 pub mod picker;
@@ -34,6 +36,7 @@ pub use wrapper::{FrameColors, InputVariant, InputWrapper, error_color, frame_co
 
 /// Register the picker key bindings and the `picker` / `input-wrapper` document widgets.
 pub fn init(cx: &mut guiraffe_gpui::App) {
+    kit::init(cx);
     picker::init(cx);
     document::register(cx);
 }

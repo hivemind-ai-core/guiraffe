@@ -8,7 +8,6 @@ mod icon;
 mod index_path;
 mod root;
 mod styled;
-mod time;
 mod touch_selection;
 mod virtual_list;
 mod window_border;
@@ -88,9 +87,6 @@ pub use resizable::{
 pub use styled::*;
 pub use text_menu::{TextMenu, TextMenuItem, TextMenuSpec};
 pub use theme::*;
-#[doc(hidden)]
-pub use time::date_picker;
-pub use time::{calendar, time_field};
 pub use virtual_list::{VirtualList, VirtualListScrollHandle, h_virtual_list, v_virtual_list};
 pub use window_border::{WindowBorder, window_border, window_corner_radii, window_paddings};
 pub use window_ext::WindowExt;
@@ -118,7 +114,6 @@ pub fn init(cx: &mut App) {
     root::init(cx);
     gpui_base::init(cx);
     input::init(cx);
-    date_picker::init(cx);
     sheet::init(cx);
     list::init(cx);
     notification::init(cx);

@@ -1,28 +1,29 @@
+use gpui_base::actions::{Cancel, Confirm};
 use std::rc::Rc;
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Weekday};
-use gpui::{
+use guiraffe_gpui::{
     App, AppContext, Bounds, ClickEvent, Context, ElementId, Empty, Entity, EventEmitter,
     FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyBinding, MouseButton,
     ParentElement as _, Pixels, Render, RenderOnce, SharedString, StatefulInteractiveElement as _,
     StyleRefinement, Styled, Subscription, Window, deferred, div, prelude::FluentBuilder as _, px,
 };
 
-use crate::ThemeStyled as _;
-use crate::{
+use gpui_component::ThemeStyled as _;
+use gpui_component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyleSized as _, StyledExt as _,
-    actions::{Cancel, Confirm},
     button::{Button, ButtonVariants as _},
     h_flex,
     input::{Delete, clear_button, input_style},
     v_flex,
 };
 
+use super::base::date_picker::DatePicker as BaseDatePicker;
 use super::calendar::{Calendar, CalendarEvent, CalendarState, Date, Matcher};
 use super::time_field::{
     HourCycle, TimeField, TimeFieldEvent, TimeFieldState, TimePrecision, tabular_figures,
 };
-use gpui_base::{DatePicker as BaseDatePicker, ElementExt as _};
+use gpui_base::ElementExt as _;
 
 const CONTEXT: &'static str = "DatePicker";
 pub(crate) fn init(cx: &mut App) {
@@ -478,7 +479,7 @@ impl DatePickerState {
     // This is because mouse down out the Calendar, GPUI will move focus to the container.
     // So we need to move focus back to the Picker Input.
     //
-    // But if mouse down target is some other focusable element (e.g.: [`crate::Input`]), we should not move focus.
+    // But if mouse down target is some other focusable element (e.g.: [`gpui_component::Input`]), we should not move focus.
     fn focus_back_if_need(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.open {
             return;
@@ -493,7 +494,12 @@ impl DatePickerState {
         }
     }
 
-    fn clean(&mut self, _: &gpui::ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn clean(
+        &mut self,
+        _: &guiraffe_gpui::ClickEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         cx.stop_propagation();
         let default_time = self.default_time;
         self.set_times(default_time, default_time, window, cx);
@@ -509,7 +515,7 @@ impl DatePickerState {
 
     fn toggle_calendar(
         &mut self,
-        _: &gpui::ClickEvent,
+        _: &guiraffe_gpui::ClickEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -590,7 +596,7 @@ impl Disableable for DatePicker {
     }
 }
 
-impl crate::FocusableExt for DatePicker {
+impl gpui_component::FocusableExt for DatePicker {
     fn focus_ring(mut self, enabled: bool) -> Self {
         self.focus_ring_enabled = enabled;
         self
@@ -602,7 +608,7 @@ impl crate::FocusableExt for DatePicker {
 }
 
 impl Render for DatePickerState {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl gpui::IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl guiraffe_gpui::IntoElement {
         Empty
     }
 }
@@ -798,7 +804,7 @@ impl RenderOnce for DatePicker {
             )
             .when(state.open, |this| {
                 this.child(
-                    deferred(crate::popover::dropdown_popup(
+                    deferred(gpui_component::popover::dropdown_popup(
                         ("date-picker-popup", self.state.entity_id()),
                         state.bounds,
                         div()
@@ -811,7 +817,7 @@ impl RenderOnce for DatePicker {
                                     view.on_escape(&Cancel, window, cx);
                                 }),
                             )
-                            .child(crate::searchable_list::state::overlay_surface(
+                            .child(gpui_component::searchable_list::state::overlay_surface(
                                 state.overlay.as_ref(),
                                 h_flex()
                                     .gap_3()

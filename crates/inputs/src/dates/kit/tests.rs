@@ -1,9 +1,41 @@
-use crate::common;
-use gpui_component::{
-    Disableable,
+mod common {
+    //! Fixtures use the production window entry point with deterministic test bounds.
+    use gpui_base::Root;
+    use guiraffe_gpui::{
+        App, Bounds, Entity, Pixels, Point, Render, Size, TestAppContext, Window, WindowBounds,
+        WindowHandle, WindowOptions,
+    };
+
+    pub fn open_window<V: Render>(
+        cx: &mut TestAppContext,
+        size: Option<Size<Pixels>>,
+        build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+    ) -> (WindowHandle<Root>, Entity<V>) {
+        cx.update(|cx| {
+            let bounds = size
+                .map(|size| Bounds {
+                    origin: Point::default(),
+                    size,
+                })
+                .unwrap_or_else(|| Bounds::maximized(None, cx));
+            let (window, content) = gpui_base::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    ..Default::default()
+                },
+                cx,
+                build,
+            )
+            .expect("open test window");
+            (window.downcast::<Root>().expect("Base Root"), content)
+        })
+    }
+}
+use super::{
     date_picker::{DatePicker, DatePickerEvent, DatePickerState, DateRangePreset, DateTime},
     time_field::{HourCycle, TimePrecision},
 };
+use gpui_component::Disableable;
 use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Context, ElementId, Entity, TestAppContext, Window, div, prelude::*, px, size,
@@ -28,7 +60,7 @@ impl Render for Schedule {
 }
 #[guiraffe_gpui::test]
 async fn date_picker_opens_selects_preset_clears_and_cancels(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let mut id: Option<ElementId> = None;
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| {
@@ -85,7 +117,7 @@ async fn date_picker_opens_selects_preset_clears_and_cancels(cx: &mut TestAppCon
 }
 #[guiraffe_gpui::test]
 fn disabled_date_picker_does_not_open(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let mut id: Option<ElementId> = None;
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| {
@@ -138,7 +170,7 @@ fn at(value: &str) -> chrono::NaiveDateTime {
 
 #[guiraffe_gpui::test]
 fn date_time_picker_reports_each_edit_and_stays_open(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let mut id: Option<ElementId> = None;
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(600.))), |window, cx| {
         cx.new(|cx| {
@@ -202,7 +234,7 @@ fn date_time_picker_reports_each_edit_and_stays_open(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn twelve_hour_picker_types_the_period(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let mut id: Option<ElementId> = None;
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(600.))), |window, cx| {
         cx.new(|cx| {
@@ -245,7 +277,7 @@ fn twelve_hour_picker_types_the_period(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn range_picker_edits_dates_only(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let mut id: Option<ElementId> = None;
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(600.))), |window, cx| {
         cx.new(|cx| {
@@ -293,4 +325,24 @@ fn range_picker_edits_dates_only(cx: &mut TestAppContext) {
             )]
         );
     });
+}
+
+#[test]
+fn ui_macro_uses_native_date_and_time_builder_methods() {
+    use super::{
+        date_picker::{DatePicker, DatePickerState},
+        time_field::{TimeField, TimeFieldState},
+    };
+    use gpui_component::Sizable;
+    use guiraffe_macros::ui;
+
+    fn example(date: &Entity<DatePickerState>, time: &Entity<TimeFieldState>) -> impl IntoElement {
+        ui! {
+            div {
+                DatePicker(date) { placeholder: "Choose"; cleanable: true; appearance: false; number_of_months: 2; disabled: false }
+                TimeField(time) { invalid: true; disabled: false; with_size: px(32.) }
+            }
+        }
+    }
+    let _ = example;
 }

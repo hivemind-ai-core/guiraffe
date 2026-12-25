@@ -3447,6 +3447,7 @@ dependencies = [
  "guiraffe-gpui-assets",
  "guiraffe-gpui-base",
  "guiraffe-gpui-component",
+ "guiraffe-macros",
  "guiraffe-test",
  "image",
 ]

@@ -15,7 +15,8 @@ mod syntax_context;
 
 #[cfg(not(guiraffe_tree_sitter))]
 pub use crate::highlighter::Tree;
-pub(crate) use clear_button::*;
+#[doc(hidden)]
+pub use clear_button::clear_button;
 pub use content_type::*;
 pub use gpui_base::input::CursorBlink;
 /// The shared editing engine. Internal to the framework: components reach it

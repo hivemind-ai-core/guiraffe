@@ -1258,25 +1258,6 @@ fn native_date_and_time_documents_validate_and_render(cx: &mut TestAppContext) {
     window.run_until_parked();
 }
 
-#[test]
-fn ui_macro_uses_native_date_and_time_builder_methods() {
-    use gpui_component::{
-        Disableable, Sizable,
-        date_picker::{DatePicker, DatePickerState},
-        time_field::{TimeField, TimeFieldState},
-    };
-
-    fn example(date: &Entity<DatePickerState>, time: &Entity<TimeFieldState>) -> impl IntoElement {
-        ui! {
-            div {
-                DatePicker(date) { placeholder: "Choose"; cleanable: true; appearance: false; number_of_months: 2; disabled: false }
-                TimeField(time) { invalid: true; disabled: false; with_size: px(32.) }
-            }
-        }
-    }
-    let _ = example;
-}
-
 #[guiraffe_gpui::test]
 fn flow_document_accepts_and_renders_native_graph_records(cx: &mut TestAppContext) {
     cx.update(guiraffe_flow::init);

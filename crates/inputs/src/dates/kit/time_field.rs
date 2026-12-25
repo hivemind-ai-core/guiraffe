@@ -1,17 +1,19 @@
 use std::sync::Arc;
 
-use gpui::{
+use guiraffe_gpui::{
     App, ElementId, Entity, Focusable as _, FontFeatures, IntoElement, ParentElement as _,
     RenderOnce, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
 };
 
-use crate::{
+use gpui_component::{
     ActiveTheme as _, Disableable, Sizable, Size, StyleSized as _, StyledExt as _,
     ThemeStyled as _, input::input_style,
 };
 
-use gpui_base::TimeField as BaseTimeField;
-pub use gpui_base::{HourCycle, TimeFieldEvent, TimeFieldState, TimePrecision, TimeSegment};
+use super::base::time_field::TimeField as BaseTimeField;
+pub use super::base::time_field::{
+    HourCycle, TimeFieldEvent, TimeFieldState, TimePrecision, TimeSegment,
+};
 
 /// Digits of equal width (OpenType `tnum`), so a value that changes while it
 /// is edited keeps its width instead of shifting with each digit.
@@ -26,7 +28,9 @@ fn period_label(pm: bool) -> impl IntoElement {
         div()
             .col_start(1)
             .row_start(1)
-            .when(!active, |this| this.text_color(gpui::transparent_black()))
+            .when(!active, |this| {
+                this.text_color(guiraffe_gpui::transparent_black())
+            })
             .child(text)
     };
     div()
@@ -144,12 +148,12 @@ impl RenderOnce for TimeField {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{AppContext as _, px};
+    use guiraffe_gpui::{AppContext as _, px};
 
     use super::*;
 
-    #[gpui::test]
-    fn test_time_field_builder(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn test_time_field_builder(cx: &mut guiraffe_gpui::TestAppContext) {
         let window = cx.add_empty_window();
         let state = window.update(|window, cx| {
             cx.new(|cx| {
@@ -171,34 +175,39 @@ mod tests {
         assert!(field.invalid);
     }
 
-    #[cfg(guiraffe_test_support)]
     struct FieldHarness {
         state: Entity<TimeFieldState>,
     }
 
-    #[cfg(guiraffe_test_support)]
-    impl gpui::Render for FieldHarness {
-        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+    impl guiraffe_gpui::Render for FieldHarness {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut guiraffe_gpui::Context<Self>,
+        ) -> impl IntoElement {
             div().child(TimeField::new(&self.state).with_id("time").w(px(200.)))
         }
     }
 
-    #[cfg(guiraffe_test_support)]
-    fn click_at(cx: &mut gpui::VisualTestContext, position: gpui::Point<gpui::Pixels>) {
-        cx.simulate_click(position, gpui::Modifiers::default());
+    fn click_at(
+        cx: &mut guiraffe_gpui::VisualTestContext,
+        position: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
+    ) {
+        cx.simulate_click(position, guiraffe_gpui::Modifiers::default());
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 
-    #[cfg(guiraffe_test_support)]
-    #[gpui::test]
-    fn pressing_outside_the_segments_focuses_the_first_segment(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn pressing_outside_the_segments_focuses_the_first_segment(
+        cx: &mut guiraffe_gpui::TestAppContext,
+    ) {
         cx.update(crate::init);
         let (view, cx) = cx.add_window_view(|window, cx| FieldHarness {
             state: cx.new(|cx| TimeFieldState::new(window, cx)),
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let state = cx.update(|_, cx| view.read(cx).state.clone());
-        let segment = |cx: &mut gpui::VisualTestContext, id: &'static str| {
+        let segment = |cx: &mut guiraffe_gpui::VisualTestContext, id: &'static str| {
             cx.update(|window, _| {
                 gpui_base::test_support::find(window, &[], &ElementId::from(id))
                     .expect("segment is painted")
@@ -206,7 +215,7 @@ mod tests {
                     .center()
             })
         };
-        let blank = gpui::point(px(180.), segment(cx, "hour").y);
+        let blank = guiraffe_gpui::point(px(180.), segment(cx, "hour").y);
 
         click_at(cx, blank);
         cx.update(|window, cx| {

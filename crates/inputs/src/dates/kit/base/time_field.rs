@@ -1,15 +1,15 @@
-use crate::TestSupportExt as _;
+use gpui_base::TestSupportExt as _;
 use std::rc::Rc;
 
 use chrono::{NaiveTime, Timelike as _};
-use gpui::{
+use guiraffe_gpui::{
     AnyElement, App, Context, ElementId, Empty, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent,
     ParentElement, Render, RenderOnce, Role, SharedString, StatefulInteractiveElement,
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
 };
 
-use crate::{
+use gpui_base::{
     Decrement, Increment, StyledExt as _,
     a11y_disabled::A11yDisabledExt as _,
     actions::{SelectLeft, SelectNextColumn, SelectPrevColumn, SelectRight},
@@ -489,7 +489,7 @@ type SegmentRenderer =
 /// An unstyled, pre-wired segment passed to the [`TimeField`] segment slot.
 #[derive(IntoElement)]
 pub struct TimeFieldSegment {
-    base: crate::ObservedElement<gpui::Stateful<gpui::Div>>,
+    base: gpui_base::ObservedElement<guiraffe_gpui::Stateful<guiraffe_gpui::Div>>,
     style: StyleRefinement,
     children: Vec<AnyElement>,
 }
@@ -513,7 +513,7 @@ impl Styled for TimeFieldSegment {
     }
 }
 impl InteractiveElement for TimeFieldSegment {
-    fn interactivity(&mut self) -> &mut gpui::Interactivity {
+    fn interactivity(&mut self) -> &mut guiraffe_gpui::Interactivity {
         self.base.interactivity()
     }
 }
@@ -798,9 +798,9 @@ mod tests {
         assert!(!editor.input_digit(1), "digits do not edit the period");
     }
 
-    #[gpui::test]
-    fn the_separator_is_a_colon_unless_set(cx: &mut gpui::TestAppContext) {
-        use gpui::AppContext as _;
+    #[guiraffe_gpui::test]
+    fn the_separator_is_a_colon_unless_set(cx: &mut guiraffe_gpui::TestAppContext) {
+        use guiraffe_gpui::AppContext as _;
 
         let cx = cx.add_empty_window();
         let state = cx.update(|window, cx| cx.new(|cx| TimeFieldState::new(window, cx)));
@@ -812,5 +812,29 @@ mod tests {
                 .as_ref(),
             "."
         );
+    }
+}
+
+#[cfg(test)]
+mod disabled_tests {
+    use super::*;
+    use guiraffe_gpui::{AppContext as _, Element, TestAppContext, accesskit};
+
+    #[guiraffe_gpui::test]
+    fn a_disabled_time_field_marks_its_node_disabled(cx: &mut TestAppContext) {
+        let (_, cx) = cx.add_window_view(|window, cx| TimeFieldState::new(window, cx));
+        cx.update(|window, cx| {
+            let time = cx.new(|cx| TimeFieldState::new(window, cx));
+            for disabled in [false, true] {
+                let element = TimeField::new("time-field", &time)
+                    .disabled(disabled)
+                    .render(window, cx)
+                    .into_element();
+                let mut node = accesskit::Node::new(element.a11y_role().unwrap_or(Role::Unknown));
+                element.write_a11y_info(&mut node);
+                assert_ne!(node.role(), Role::Unknown);
+                assert_eq!(node.is_disabled(), disabled);
+            }
+        });
     }
 }

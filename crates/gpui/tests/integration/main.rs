@@ -29,8 +29,6 @@ mod control_steps;
 #[cfg(feature = "test-support")]
 mod controls;
 #[cfg(feature = "test-support")]
-mod date_picker;
-#[cfg(feature = "test-support")]
 mod environment;
 #[cfg(feature = "test-support")]
 mod event_helpers;
