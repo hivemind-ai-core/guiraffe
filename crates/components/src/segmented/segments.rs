@@ -71,17 +71,23 @@ impl SegmentedControl {
         } else {
             (false, false)
         };
-        let indicator = (self.laid_out && self.shown && !doc.is_empty()).then(|| {
+        let pill = || {
             div()
                 .debug_selector(|| "segment-indicator".into())
                 .absolute()
+                .rounded(r)
+                .bg(hsla(chip))
+                .shadow(shadows(Size::Xs, cx))
+        };
+        // Before measurement the selected cell supplies the exact bounds. The
+        // first sync jumps to that same rectangle before the spring takes over.
+        let mut initial = (!self.laid_out && selected.is_some()).then(|| pill().inset_0());
+        let indicator = (self.laid_out && self.shown && !doc.is_empty()).then(|| {
+            pill()
                 .top(px(top))
                 .left(px(left))
                 .w(px(width))
                 .h(px(height))
-                .rounded(r)
-                .bg(hsla(chip))
-                .shadow(shadows(Size::Xs, cx))
         });
         let items = doc
             .items()
@@ -144,6 +150,7 @@ impl SegmentedControl {
                             })
                     }
                 })
+                .when(on, |el| el.children(initial.take()))
                 .when_some(item.icon.clone(), |el, path| {
                     el.child(Icon::empty().path(path).size(px(size.icon_size())))
                 })
