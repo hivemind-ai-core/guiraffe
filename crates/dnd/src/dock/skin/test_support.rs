@@ -4,17 +4,17 @@
 //! `mod tests` because the same double is needed by more than one of them: a
 //! tab group and a dock each hand a panel to a different frame, and the
 //! question — did the panel get a height? — is the same. Mirrors
-//! `crate::dock::kit::base::test_support`.
+//! `crate::dock::engine::test_support`.
 
 use std::{cell::Cell, rc::Rc};
 
-use crate::dock::kit::base::PanelEvent;
+use crate::dock::engine::PanelEvent;
 use guiraffe_gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
     Pixels, Render, Styled as _, Window, div,
 };
 
-use crate::dock::kit::Panel;
+use crate::dock::skin::Panel;
 use guiraffe_components::kit::ElementExt as _;
 
 /// A panel that records the height its container actually gave it.
@@ -36,7 +36,7 @@ impl MeasuredProbe {
     }
 }
 
-impl crate::dock::kit::base::Panel for MeasuredProbe {
+impl crate::dock::engine::Panel for MeasuredProbe {
     fn panel_name(&self) -> &'static str {
         "MeasuredProbe"
     }
@@ -79,7 +79,7 @@ impl SizedProbe {
     }
 }
 
-impl crate::dock::kit::base::Panel for SizedProbe {
+impl crate::dock::engine::Panel for SizedProbe {
     fn panel_name(&self) -> &'static str {
         "SizedProbe"
     }
@@ -129,7 +129,7 @@ impl HideableProbe {
     }
 }
 
-impl crate::dock::kit::base::Panel for HideableProbe {
+impl crate::dock::engine::Panel for HideableProbe {
     fn panel_name(&self) -> &'static str {
         "HideableProbe"
     }

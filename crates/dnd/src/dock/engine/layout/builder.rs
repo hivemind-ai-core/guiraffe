@@ -6,7 +6,10 @@ use guiraffe_gpui::{App, Axis, Entity, Pixels};
 
 use super::node::{NodeKind, PaneNode, PanelId};
 use super::tree::{PaneTree, RootKind};
-use crate::dock::kit::base::panel::{Panel, PanelView};
+use crate::dock::engine::panel::{Panel, PanelView};
+
+/// Panel views paired with the ids their tree was built from.
+pub(crate) type PlacedPanels = Vec<(PanelId, Arc<dyn PanelView>)>;
 
 /// Describes a layout without constructing any entity.
 ///
@@ -93,7 +96,7 @@ impl DockLayout {
 
     /// Add an already-wrapped panel handle to a tab group.
     ///
-    /// The companion to [`Self::panel`], for a layer that hands base its own
+    /// The companion to [`Self::panel`], for a layer that hands the engine its own
     /// concrete handle — see [`PanelView::as_any`] — rather than a bare
     /// entity. `cx` is here because the id has to come from
     /// [`PanelView::panel_id`]: unlike [`Self::panel`], there is no entity in
@@ -128,20 +131,13 @@ impl DockLayout {
     /// than as bare views: recovering an id from a view means calling
     /// [`PanelView::panel_id`], and nothing here would notice if a `PanelView`
     /// implementation ever answered with something other than its entity id.
-    pub(crate) fn build(
-        self,
-        tree: &mut PaneTree,
-    ) -> (PaneNode, Vec<(PanelId, Arc<dyn PanelView>)>) {
+    pub(crate) fn build(self, tree: &mut PaneTree) -> (PaneNode, PlacedPanels) {
         let mut panels = Vec::new();
         let node = self.build_node(tree, &mut panels);
         (node, panels)
     }
 
-    fn build_node(
-        self,
-        tree: &mut PaneTree,
-        collected: &mut Vec<(PanelId, Arc<dyn PanelView>)>,
-    ) -> PaneNode {
+    fn build_node(self, tree: &mut PaneTree, collected: &mut PlacedPanels) -> PaneNode {
         let id = tree.allocate_node_id();
         match self.kind {
             BuilderKind::Split { axis, children } => {
@@ -179,13 +175,10 @@ impl PaneTree {
     /// Build a whole tree from a described layout.
     ///
     /// The `RootKind::Split` wrap mirrors the one in
-    /// [`PaneTree::from_state`](crate::dock::kit::base::PaneTree::from_state): a
+    /// [`PaneTree::from_state`](crate::dock::engine::PaneTree::from_state): a
     /// center whose described root is a tab group still has to serialize as a
     /// `StackPanel`.
-    pub(crate) fn from_layout(
-        layout: DockLayout,
-        root_kind: RootKind,
-    ) -> (Self, Vec<(PanelId, Arc<dyn PanelView>)>) {
+    pub(crate) fn from_layout(layout: DockLayout, root_kind: RootKind) -> (Self, PlacedPanels) {
         let mut tree = PaneTree::new(root_kind);
         let (root, panels) = layout.build(&mut tree);
 
@@ -216,7 +209,7 @@ mod tests {
 
     use super::super::PaneRef;
     use super::*;
-    use crate::dock::kit::base::test_support::TestPanel;
+    use crate::dock::engine::test_support::TestPanel;
 
     #[guiraffe_gpui::test]
     fn a_described_split_lowers_to_a_split_of_tab_groups(cx: &mut TestAppContext) {

@@ -382,7 +382,7 @@ impl DockArea {
 
     /// Add an already-wrapped panel handle to a region.
     ///
-    /// The companion to [`Self::add_panel`], for a layer that hands base its
+    /// The companion to [`Self::add_panel`], for a layer that hands the engine its
     /// own concrete handle — see [`PanelView::as_any`] — rather than a bare
     /// entity. The id comes from [`PanelView::panel_id`], which is the only
     /// place it can come from once the entity is behind the handle.
@@ -540,15 +540,14 @@ impl DockArea {
 
         self.commit_changed(changed, window, cx);
 
-        if let Some(active) = was_active {
-            if let Some(cached) = self
+        if let Some(active) = was_active
+            && let Some(cached) = self
                 .layout(destination)
                 .and_then(|tree| tree.find_panel_node(panel))
                 .and_then(|node| self.groups.get(&node))
-            {
-                let group = cached.entity.clone();
-                group.update(cx, |group, _| group.seed_active(panel, active));
-            }
+        {
+            let group = cached.entity.clone();
+            group.update(cx, |group, _| group.seed_active(panel, active));
         }
     }
 
@@ -1435,7 +1434,7 @@ impl DockArea {
 
                 self.renderer
                     .split_frame(node.id(), axis, window, cx)
-                    // A split frame with no size collapses: base puts it
+                    // A split frame with no size collapses: the engine puts it
                     // between a `resizable_panel` and the resizable group, and
                     // between `center_frame` and the centre's root split, and
                     // neither parent sizes it. `size_full` and `flex_1` are
@@ -1851,7 +1850,7 @@ impl DockContext {
         (self.on_toggle)(window, cx);
     }
 
-    /// Resize from a pointer position in window coordinates. Base clamps it
+    /// Resize from a pointer position in window coordinates. The engine clamps it
     /// against the area bounds and the opposite dock.
     pub fn resize_to(&self, pointer: Point<Pixels>, window: &mut Window, cx: &mut App) {
         (self.on_resize)(pointer, window, cx);
@@ -1892,15 +1891,15 @@ pub fn dock_frame(dock: &DockContext, size: Pixels) -> Div {
         .map(|this| match dock.placement() {
             DockPlacement::Left | DockPlacement::Right => this.flex_row().h_full().w(size),
             DockPlacement::Bottom => this.w_full().h(size),
-            // Base never builds a dock for the centre.
+            // The engine never builds a dock for the centre.
             DockPlacement::Center => this,
         })
 }
 
-/// Appearance for the dock area. Base draws none of it.
+/// Appearance for the dock area. The engine draws none of it.
 ///
 /// The frame hooks return the element itself rather than wrapping one, for the
-/// same reason [`TabGroupRenderer`]'s do: base tracks focus and records the
+/// same reason [`TabGroupRenderer`]'s do: the engine tracks focus and records the
 /// area bounds on the very element the skin styles.
 ///
 /// There is no separate `render_resize_handle` hook. A handle needs to be
@@ -1909,7 +1908,7 @@ pub fn dock_frame(dock: &DockContext, size: Pixels) -> Div {
 /// [`DockContext::resize_to`].
 #[allow(unused_variables)]
 pub trait DockAreaRenderer: 'static {
-    /// The area's outer frame, which base records its bounds on.
+    /// The area's outer frame, which the engine records its bounds on.
     /// Appearance only. The area is laid out as a row around whatever this
     /// returns, because that is what makes a dock a column beside the centre
     /// rather than a block above it, and a renderer cannot be expected to know
@@ -1918,10 +1917,10 @@ pub trait DockAreaRenderer: 'static {
         div().id("dock-area")
     }
 
-    /// One split container's frame, around base's resizable group.
+    /// One split container's frame, around the engine's resizable group.
     ///
     /// This one really is a wrapper, unlike the other frame hooks, and
-    /// deliberately: base attaches nothing to it, so there is no hit area to
+    /// deliberately: the engine attaches nothing to it, so there is no hit area to
     /// separate from the painted area. It exists because the old `StackPanel`
     /// carried real appearance here — a background and an overflow clip — and
     /// without it a skin could style a dock and a tab group but nothing in
@@ -1946,9 +1945,9 @@ pub trait DockAreaRenderer: 'static {
 
     /// The painted part of the divider between two slots of a split.
     ///
-    /// `None` keeps base's own one-pixel line, so a skin that has no opinion
+    /// `None` keeps the engine's own one-pixel line, so a skin that has no opinion
     /// about dividers implements nothing. The hit area, the cursor and the
-    /// drag itself stay with base either way — this hook supplies appearance
+    /// drag itself stay with the engine either way — this hook supplies appearance
     /// only, and is told the axis and whether the divider is being dragged.
     fn render_split_handle(
         &self,
@@ -1979,17 +1978,17 @@ pub trait DockAreaRenderer: 'static {
 
     /// The stand-in for a panel this build cannot construct — one whose
     /// `panel_name` no [`PanelRegistry`] builder answers to. `None` takes
-    /// base's own placeholder, which draws nothing.
+    /// the engine's own placeholder, which draws nothing.
     ///
     /// The hook exists because a placeholder cannot be wrapped after the
-    /// fact: presentation reaches base only through the handle a panel is
+    /// fact: presentation reaches the engine only through the handle a panel is
     /// registered behind, so whoever creates the panel decides what it can
     /// draw. An "unknown panel" message is presentation, so the skin creates
     /// that panel or does without one.
     ///
     /// A placeholder is what gets written back out on the next save, so one
     /// supplied here should answer [`Panel::dump`] with `state` unchanged —
-    /// otherwise saving after a load erases the panel it stood in for. Base's
+    /// otherwise saving after a load erases the panel it stood in for. The engine's
     /// own placeholder does; nothing here can enforce it of a skin's.
     fn build_placeholder(
         &self,
@@ -2046,8 +2045,8 @@ mod tests {
     };
 
     use super::*;
-    use crate::dock::kit::base::TabGroupContext;
-    use crate::dock::kit::base::test_support::{
+    use crate::dock::engine::TabGroupContext;
+    use crate::dock::engine::test_support::{
         Log, PanelSignal, TestPanel, drain, drain_active, log_of,
     };
 
@@ -2207,7 +2206,7 @@ mod tests {
 
     fn register_test_panels(cx: &mut App) {
         for name in ["Alpha", "Beta", "Gamma"] {
-            crate::dock::kit::base::registry::register_panel(cx, name, move |_, _, cx| {
+            crate::dock::engine::registry::register_panel(cx, name, move |_, _, cx| {
                 Arc::new(TestPanel::new(name, cx)) as Arc<dyn PanelView>
             });
         }
@@ -3309,7 +3308,7 @@ mod tests {
     }
 
     /// A panel no builder answers for becomes the skin's placeholder rather
-    /// than base's draw-nothing one, so the "unknown panel" message the old
+    /// than the engine's draw-nothing one, so the "unknown panel" message the old
     /// `InvalidPanel` drew has somewhere to live.
     #[guiraffe_gpui::test]
     fn an_unbuildable_panel_becomes_the_skins_placeholder(cx: &mut TestAppContext) {
@@ -3679,7 +3678,7 @@ mod tests {
         assert!(!is_center_empty(&area, cx));
     }
 
-    /// The pre-wrapped companion of `add_panel`, for a layer that hands base
+    /// The pre-wrapped companion of `add_panel`, for a layer that hands the engine
     /// its own handle. The panel it registers is the very handle it was
     /// given, keyed by the id that handle reports.
     #[guiraffe_gpui::test]

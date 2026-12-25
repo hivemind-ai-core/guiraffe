@@ -1,9 +1,9 @@
-//! The gpui-component appearance for the dock area: the outer frame, the
+//! The standard appearance for the dock area: the outer frame, the
 //! split frames, and one dock's chrome.
 
 use std::{rc::Rc, sync::Arc};
 
-use crate::dock::kit::base::{
+use crate::dock::engine::{
     DockAreaRenderer, DockContext, DockEvent, DockPlacement, NodeId, PanelState, PanelView,
     TabGroupRenderer,
 };
@@ -14,7 +14,7 @@ use guiraffe_gpui::{
     Styled as _, Window, div,
 };
 
-use crate::dock::kit::{
+use crate::dock::skin::{
     DockSkin, SkinShared, invalid_panel::InvalidPanel, panel_handle, report_user_toggle,
     tab_panel::TabGroupSkin,
 };
@@ -32,7 +32,7 @@ impl Render for ResizePanel {
 }
 
 impl DockAreaRenderer for DockSkin {
-    // The row, the fill and the clip are base's now -- applied around whatever
+    // The row, the fill and the clip are the engine's now -- applied around whatever
     // these return -- so a skin that has no appearance to add returns a bare
     // frame and still gets a dock area the right shape.
     fn frame(&self, _: &mut Window, _: &mut App) -> Stateful<Div> {
@@ -53,7 +53,7 @@ impl DockAreaRenderer for DockSkin {
     }
 
     fn split_frame(&self, node: NodeId, _: Axis, _: &mut Window, cx: &mut App) -> Stateful<Div> {
-        // The size is base's; the background is this skin's, and is the only
+        // The size is the engine's; the background is this skin's, and is the only
         // reason this hook is implemented at all.
         div()
             .id(("dock-split-frame", node.as_u64()))
@@ -218,7 +218,7 @@ impl Element for DockResizeTracker {
                 if !phase.bubble() || shared.resizing_dock().get() != Some(placement) {
                     return;
                 }
-                // Base opens, closes and sizes the dock from the pointer, so a
+                // The engine opens, closes and sizes the dock from the pointer, so a
                 // drag that started on a closed dock reopens it too.
                 dock.resize_to(event.position, window, cx);
             }
@@ -256,36 +256,36 @@ mod tests {
 
     use std::cell::Cell;
 
-    use crate::dock::kit::base::DockAreaRenderer;
+    use crate::dock::engine::DockAreaRenderer;
 
     use guiraffe_components::kit::base::PANEL_MIN_SIZE;
 
-    use crate::dock::kit::{
+    use crate::dock::{
         DockArea, DockLayout, DockPlacement, DockSkin,
-        test_support::{MeasuredProbe, SizedProbe},
+        skin::test_support::{MeasuredProbe, SizedProbe},
     };
 
     /// A renderer that draws no chrome at all: every hook at its trait default.
     ///
     /// This is the position every renderer that is not `DockSkin` starts from,
     /// including the one gpui-shell installs so a script can draw the chrome
-    /// itself, and the shape of what it gets is base's promise.
+    /// itself, and the shape of what it gets is the engine's promise.
     struct ChromelessDockSkin;
 
     impl DockAreaRenderer for ChromelessDockSkin {
-        fn tab_group_renderer(&self) -> Rc<dyn crate::dock::kit::base::TabGroupRenderer> {
+        fn tab_group_renderer(&self) -> Rc<dyn crate::dock::engine::TabGroupRenderer> {
             Rc::new(ChromelessTabs)
         }
     }
 
     struct ChromelessTabs;
-    impl crate::dock::kit::base::TabGroupRenderer for ChromelessTabs {
+    impl crate::dock::engine::TabGroupRenderer for ChromelessTabs {
         // The one hook with no default, because a group with no tab bar has no
         // way to choose between its panels. Drawn as nothing, so the height it
         // leaves the content is the whole group.
         fn render_tab_bar(
             &self,
-            _: &crate::dock::kit::base::TabGroupContext,
+            _: &crate::dock::engine::TabGroupContext,
             _: &mut Window,
             _: &mut App,
         ) -> guiraffe_gpui::AnyElement {
@@ -293,7 +293,7 @@ mod tests {
         }
     }
 
-    /// A dock's box is base's, not its renderer's.
+    /// A dock's box is the engine's, not its renderer's.
     ///
     /// This is the regression. The extent lived in `DockSkin::render_dock`, so
     /// it was reachable only through that one renderer, and `render_dock`'s
@@ -303,7 +303,7 @@ mod tests {
     /// and nothing said why.
     #[guiraffe_gpui::test]
     fn a_dock_is_its_own_width_under_a_renderer_that_draws_no_chrome(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let measured = Rc::new(Cell::new(guiraffe_gpui::Size::default()));
         let probe = measured.clone();
         let centre = Rc::new(Cell::new(guiraffe_gpui::Size::default()));
@@ -368,7 +368,7 @@ mod tests {
     }
 
     fn area_with_side_docks(cx: &mut TestAppContext) -> (Entity<DockArea>, &mut VisualTestContext) {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let (area, cx) = cx.add_window_view(|window, cx| {
             DockArea::new("test", None, window, cx).with_renderer(DockSkin::new(cx))
         });
@@ -450,7 +450,7 @@ mod tests {
     }
     #[guiraffe_gpui::test]
     fn dragging_the_bottom_dock_closed_and_open_reports_each_toggle(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let (area, cx) = cx.add_window_view(|window, cx| {
             DockArea::new("test", None, window, cx).with_renderer(DockSkin::new(cx))
         });
@@ -474,7 +474,7 @@ mod tests {
             let events = events.clone();
             cx.subscribe(
                 &area,
-                move |_, event: &crate::dock::kit::DockToggleEvent, _| {
+                move |_, event: &crate::dock::skin::DockToggleEvent, _| {
                     events
                         .borrow_mut()
                         .push((event.placement(), event.is_open()));
@@ -527,7 +527,7 @@ mod tests {
     fn dragging_the_bottom_handle_below_the_minimum_snaps_to_the_nearer_end(
         cx: &mut TestAppContext,
     ) {
-        cx.update(|cx| crate::init(cx));
+        cx.update(crate::init);
         let (area, cx) = cx.add_window_view(|window, cx| {
             DockArea::new("test", None, window, cx).with_renderer(DockSkin::new(cx))
         });

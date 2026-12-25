@@ -12,9 +12,9 @@ use guiraffe_components::kit::base::PANEL_MIN_SIZE;
 use super::state::DockPlacement;
 
 /// Pure arithmetic for resizing one dock. The caller supplies the area
-/// bounds and the opposite dock's size; base does not reach across entities
+/// bounds and the opposite dock's size; the engine does not reach across entities
 /// to find them — the original `Dock::resize` read sibling dock sizes
-/// straight off the (application-owned) `DockArea` entity, which base has no
+/// straight off the (application-owned) `DockArea` entity, which the engine has no
 /// way to do.
 #[derive(Clone, Copy, Debug)]
 pub struct DockSizing {

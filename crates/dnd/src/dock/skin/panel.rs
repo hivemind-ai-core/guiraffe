@@ -1,24 +1,24 @@
 //! The presentation half of a dockable panel, and the concrete handle that
 //! carries it back across the renderer seam.
 //!
-//! `gpui-base` owns panel *behavior*: [`crate::dock::kit::base::Panel`] and its
+//! the engine owns panel *behavior*: [`crate::dock::engine::Panel`] and its
 //! object-safe mirror answer for the name, the id, closability, visibility,
 //! and the activation callbacks. Everything a tab bar actually draws — the
 //! title, the tab name, the toolbar, the ellipsis menu — is presentation and
 //! lives here.
 //!
-//! A sub-trait alone cannot join the two. Base hands a skin
-//! `Arc<dyn crate::dock::kit::base::PanelView>`; `Arc<dyn PanelView>` coerces *to*
-//! that, and Rust has no coercion back, so a renderer holding base's handle
+//! A sub-trait alone cannot join the two. The engine hands a skin
+//! `Arc<dyn crate::dock::engine::PanelView>`; `Arc<dyn PanelView>` coerces *to*
+//! that, and Rust has no coercion back, so a renderer holding the engine's handle
 //! can never reach a presentation method through it. What does work is a
 //! *concrete* type: [`PanelHandle`] wraps `Arc<dyn PanelView>` and implements
-//! base's trait by delegation, so base holds a `PanelHandle` and the skin
+//! the engine's trait by delegation, so the engine holds a `PanelHandle` and the skin
 //! recovers it with [`PanelHandle::of`], which downcasts to a single known
 //! type.
 
 use std::{any::Any, sync::Arc};
 
-use crate::dock::kit::base::{PanelId, PanelState, TabGroup};
+use crate::dock::engine::{PanelId, PanelState, TabGroup};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, Context, Entity, FocusHandle, Hsla, IntoElement, SharedString,
     WeakEntity, Window,
@@ -61,13 +61,13 @@ impl PanelControl {
     }
 }
 
-/// What a panel draws, on top of the behavior [`crate::dock::kit::base::Panel`]
+/// What a panel draws, on top of the behavior [`crate::dock::engine::Panel`]
 /// defines.
 ///
-/// Everything here has a default, so a panel that only implements base's trait
+/// Everything here has a default, so a panel that only implements the engine's trait
 /// plus this one gets an unnamed title and no chrome.
 #[allow(unused_variables)]
-pub trait Panel: crate::dock::kit::base::Panel {
+pub trait Panel: crate::dock::engine::Panel {
     /// The short name shown when a tab bar has no room for the full title.
     ///
     /// Used by an already-collapsed tab group, where only the strip of tabs is
@@ -124,8 +124,8 @@ pub trait Panel: crate::dock::kit::base::Panel {
     /// the control while zoomed would otherwise strand the user with no way
     /// back.
     ///
-    /// [`crate::dock::kit::base::Panel::zoomable`] is the other half: it decides
-    /// whether zooming happens at all, and base refuses a zoom that fails it
+    /// [`crate::dock::engine::Panel::zoomable`] is the other half: it decides
+    /// whether zooming happens at all, and the engine refuses a zoom that fails it
     /// however the zoom was asked for.
     fn zoom_control(&self, cx: &App) -> Option<PanelControl> {
         Some(PanelControl::Menu)
@@ -149,7 +149,7 @@ pub trait Panel: crate::dock::kit::base::Panel {
 
 /// Object-safe counterpart of [`Panel`], and the presentation half of the
 /// handle a skin holds.
-pub trait PanelView: crate::dock::kit::base::PanelView {
+pub trait PanelView: crate::dock::engine::PanelView {
     fn tab_name(&self, cx: &App) -> Option<SharedString>;
     fn title(&self, window: &mut Window, cx: &mut App) -> AnyElement;
     fn title_style(&self, cx: &App) -> Option<TitleStyle>;
@@ -202,13 +202,13 @@ impl<T: Panel> PanelView for Entity<T> {
     }
 }
 
-/// The panel handle `gpui-base` holds on this crate's behalf.
+/// The panel handle the engine holds on this crate's behalf.
 ///
-/// Concrete on purpose. Base stores it as
-/// `Arc<dyn crate::dock::kit::base::PanelView>`, and every renderer hook — the tab
+/// Concrete on purpose. The engine stores it as
+/// `Arc<dyn crate::dock::engine::PanelView>`, and every renderer hook — the tab
 /// bar most of all — gets it back with [`Self::of`], which is an `Any`
 /// downcast to this one type. That is the only recovery Rust offers: the
-/// sub-trait object `Arc<dyn PanelView>` cannot be reconstructed from base's
+/// sub-trait object `Arc<dyn PanelView>` cannot be reconstructed from the engine's
 /// handle, but a concrete wrapper around it can be.
 #[derive(Clone)]
 pub struct PanelHandle(Arc<dyn PanelView>);
@@ -223,13 +223,13 @@ impl PanelHandle {
         Self(panel)
     }
 
-    /// Recover the handle behind one of base's, or `None` when base is
+    /// Recover the handle behind one of the engine's, or `None` when the engine is
     /// holding a panel this crate did not wrap — a bare `Entity<P>` handed
-    /// straight to [`crate::dock::kit::base::DockLayout::panel`], say. A skin must
-    /// draw something for that case; base's own
-    /// [`crate::dock::kit::base::PanelView::panel_name`] is the fallback with no
+    /// straight to [`crate::dock::engine::DockLayout::panel`], say. A skin must
+    /// draw something for that case; the engine's own
+    /// [`crate::dock::engine::PanelView::panel_name`] is the fallback with no
     /// obligations on the panel author.
-    pub fn of(panel: &Arc<dyn crate::dock::kit::base::PanelView>) -> Option<&Self> {
+    pub fn of(panel: &Arc<dyn crate::dock::engine::PanelView>) -> Option<&Self> {
         panel.as_any().downcast_ref::<Self>()
     }
 
@@ -255,7 +255,7 @@ impl std::ops::Deref for PanelHandle {
     }
 }
 
-impl crate::dock::kit::base::PanelView for PanelHandle {
+impl crate::dock::engine::PanelView for PanelHandle {
     fn panel_name(&self, cx: &App) -> &'static str {
         self.0.panel_name(cx)
     }
@@ -309,19 +309,19 @@ impl crate::dock::kit::base::PanelView for PanelHandle {
     }
 }
 
-/// Wrap `panel` so base carries its presentation across the renderer seam.
+/// Wrap `panel` so the engine carries its presentation across the renderer seam.
 ///
 /// This is what every entry point into the dock wants:
 /// `DockLayout::tabs().panel_view(panel_handle(story), cx)`,
 /// `DockArea::add_panel_view(panel_handle(story), ..)`, and the closure a
-/// [`register_panel`](crate::dock::kit::base::register_panel) builder returns.
+/// [`register_panel`](crate::dock::engine::register_panel) builder returns.
 ///
-/// Base's own `DockLayout::panel` and `DockArea::add_panel` also accept a
+/// The engine's own `DockLayout::panel` and `DockArea::add_panel` also accept a
 /// panel — a `guiraffe_dnd::dock::Panel` is a
-/// `crate::dock::kit::base::Panel` — but they store the bare entity, and a skin
+/// `crate::dock::engine::Panel` — but they store the bare entity, and a skin
 /// cannot recover presentation from one. Such a panel still docks, drags and
 /// persists; it just draws its `panel_name` where its title would be.
-pub fn panel_handle<P: Panel>(panel: Entity<P>) -> Arc<dyn crate::dock::kit::base::PanelView> {
+pub fn panel_handle<P: Panel>(panel: Entity<P>) -> Arc<dyn crate::dock::engine::PanelView> {
     Arc::new(PanelHandle::new(panel))
 }
 
@@ -329,7 +329,7 @@ pub fn panel_handle<P: Panel>(panel: Entity<P>) -> Arc<dyn crate::dock::kit::bas
 mod tests {
     use std::{cell::RefCell, rc::Rc};
 
-    use crate::dock::kit::base::{
+    use crate::dock::engine::{
         DockArea, DockAreaRenderer, DockLayout, PanelEvent, TabGroupContext, TabGroupRenderer,
     };
     use guiraffe_gpui::{
@@ -354,7 +354,7 @@ mod tests {
         }
     }
 
-    impl crate::dock::kit::base::Panel for Probe {
+    impl crate::dock::engine::Panel for Probe {
         fn panel_name(&self) -> &'static str {
             "Probe"
         }
@@ -393,7 +393,7 @@ mod tests {
         deferred: Option<DeferredRead>,
     }
 
-    /// The skin: a tab bar that recovers this crate's handle out of base's and
+    /// The skin: a tab bar that recovers this crate's handle out of the engine's and
     /// reads presentation off it.
     struct Skin {
         recovered: Rc<RefCell<Recovered>>,
@@ -447,11 +447,11 @@ mod tests {
     }
 
     /// The seam this module exists for: a panel wrapped in a [`PanelHandle`],
-    /// installed through base's `DockLayout`, comes back to the skin's tab bar
+    /// installed through the engine's `DockLayout`, comes back to the skin's tab bar
     /// as a handle it can read presentation off.
     ///
     /// Nothing in `TabGroupContext` is typed to this crate — the renderer
-    /// holds `Arc<dyn crate::dock::kit::base::PanelView>` — so if the `Any` downcast
+    /// holds `Arc<dyn crate::dock::engine::PanelView>` — so if the `Any` downcast
     /// stopped working the recorded name would be `None` and this fails.
     #[guiraffe_gpui::test]
     fn the_tab_bar_recovers_presentation_from_a_base_panel_handle(cx: &mut TestAppContext) {
@@ -474,7 +474,7 @@ mod tests {
         });
         cx.run_until_parked();
         recovered.borrow_mut().tab_names.clear();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
 
         assert_eq!(
             recovered.borrow().tab_names,
@@ -490,9 +490,9 @@ mod tests {
     }
 
     /// A panel rebuilt from persisted state is recoverable too. This needs no
-    /// new entry point: [`crate::dock::kit::base::register_panel`] already takes a
-    /// builder returning `Arc<dyn crate::dock::kit::base::PanelView>`, so the skin's
-    /// builder returns a [`PanelHandle`] and base stores that handle as-is.
+    /// new entry point: [`crate::dock::engine::register_panel`] already takes a
+    /// builder returning `Arc<dyn crate::dock::engine::PanelView>`, so the skin's
+    /// builder returns a [`PanelHandle`] and the engine stores that handle as-is.
     #[guiraffe_gpui::test]
     fn a_panel_rebuilt_from_persisted_state_is_recoverable(cx: &mut TestAppContext) {
         cx.update(|cx| {
@@ -508,9 +508,9 @@ mod tests {
         });
 
         cx.update(|window, cx| {
-            crate::dock::kit::base::register_panel(cx, "Probe", |_, _, cx| {
+            crate::dock::engine::register_panel(cx, "Probe", |_, _, cx| {
                 Arc::new(PanelHandle::new(Probe::new("Restored Tab", cx)))
-                    as Arc<dyn crate::dock::kit::base::PanelView>
+                    as Arc<dyn crate::dock::engine::PanelView>
             });
             let panel = PanelHandle::new(Probe::new("Probe Tab", cx));
             let layout = DockLayout::tabs().panel_view(Arc::new(panel), cx);
@@ -522,7 +522,7 @@ mod tests {
         cx.update(|window, cx| area.update(cx, |area, cx| area.load(state, window, cx).unwrap()));
         cx.run_until_parked();
         recovered.borrow_mut().tab_names.clear();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
 
         assert_eq!(
             recovered.borrow().tab_names,
@@ -531,7 +531,7 @@ mod tests {
         );
     }
 
-    /// The other half of [`PanelHandle::of`]'s contract: a panel base was
+    /// The other half of [`PanelHandle::of`]'s contract: a panel the engine was
     /// handed directly is not this crate's handle, and the skin is told so
     /// rather than being handed something wrong.
     #[guiraffe_gpui::test]
@@ -554,7 +554,7 @@ mod tests {
         });
         cx.run_until_parked();
         recovered.borrow_mut().tab_names.clear();
-        cx.update(|window, cx| crate::dock::kit::test_redraw(window, cx));
+        cx.update(crate::dock::skin::test_redraw);
 
         assert_eq!(
             recovered.borrow().tab_names,

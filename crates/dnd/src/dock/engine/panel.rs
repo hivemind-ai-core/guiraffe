@@ -83,7 +83,7 @@ pub trait Panel: EventEmitter<PanelEvent> + Render + Focusable {
 
     /// The panel's own persisted state, written into the layout under its
     /// [`panel_name`](Panel::panel_name) and handed back to the
-    /// [`PanelRegistry`](crate::dock::kit::base::PanelRegistry) builder on the next load.
+    /// [`PanelRegistry`](crate::dock::engine::PanelRegistry) builder on the next load.
     ///
     /// The default records the name and nothing else, which is enough for a
     /// panel whose builder can reconstruct it from the name alone.
@@ -111,7 +111,7 @@ pub trait PanelView: 'static + Send + Sync {
 
     /// The concrete value behind this handle.
     ///
-    /// A layer above base cannot recover its own richer panel trait object
+    /// A layer above the engine cannot recover its own richer panel trait object
     /// from this one: `Arc<dyn some_skin::PanelView>` coerces *to*
     /// `Arc<dyn PanelView>`, and Rust has no coercion back — a sub-trait
     /// object cannot be recovered from a super-trait object. The registry
@@ -119,7 +119,7 @@ pub trait PanelView: 'static + Send + Sync {
     ///
     /// So a layer that needs more off a panel than this trait carries defines
     /// a *concrete* handle type, implements this trait for it by delegation,
-    /// hands base that, and recovers it here with
+    /// hands the engine that, and recovers it here with
     /// `panel.as_any().downcast_ref::<ItsOwnHandle>()`. That downcast works
     /// precisely because the type it names is concrete.
     ///
@@ -192,12 +192,6 @@ impl<T: Panel> PanelView for Entity<T> {
 impl From<&dyn PanelView> for AnyView {
     fn from(handle: &dyn PanelView) -> Self {
         handle.view()
-    }
-}
-
-impl<T: Panel> From<&dyn PanelView> for Entity<T> {
-    fn from(value: &dyn PanelView) -> Self {
-        value.view().downcast::<T>().unwrap()
     }
 }
 
@@ -290,7 +284,7 @@ mod tests {
 
         cx.read(|cx| {
             assert_eq!(view.panel_name(cx), "Probe");
-            assert_eq!(view.visible(cx), false);
+            assert!(!view.visible(cx));
             assert_eq!(view.panel_id(cx), PanelId::from(panel.entity_id()));
         });
     }

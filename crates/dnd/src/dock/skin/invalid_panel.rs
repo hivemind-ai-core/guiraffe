@@ -1,18 +1,18 @@
-use crate::dock::kit::base::{PanelEvent, PanelState};
+use crate::dock::engine::{PanelEvent, PanelState};
 use guiraffe_gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, IntoElement, ParentElement as _, Render,
     Styled as _, Window, div,
 };
 
-use crate::dock::kit::Panel;
+use crate::dock::skin::Panel;
 use guiraffe_components::kit::ActiveTheme as _;
 
 /// Stands in for a panel this build cannot construct — one whose
-/// `panel_name` no [`PanelRegistry`](crate::dock::kit::base::PanelRegistry) builder
+/// `panel_name` no [`PanelRegistry`](crate::dock::engine::PanelRegistry) builder
 /// answers to.
 ///
 /// It reports the original [`PanelState`] from
-/// [`dump`](crate::dock::kit::base::Panel::dump), so a layout written by a build that
+/// [`dump`](crate::dock::engine::Panel::dump), so a layout written by a build that
 /// knows the panel survives a load and a save here rather than losing it.
 pub(crate) struct InvalidPanel {
     focus_handle: FocusHandle,
@@ -34,7 +34,7 @@ impl InvalidPanel {
     }
 }
 
-impl crate::dock::kit::base::Panel for InvalidPanel {
+impl crate::dock::engine::Panel for InvalidPanel {
     fn panel_name(&self) -> &'static str {
         "InvalidPanel"
     }

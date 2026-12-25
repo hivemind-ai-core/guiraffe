@@ -53,15 +53,14 @@ impl<'a> PanelBuildContext<'a> {
 ///
 /// Building a panel that was never registered returns `None` rather than a
 /// placeholder view: rendering an "invalid panel" placeholder is presentation
-/// behavior that belongs above this seam, not inside `gpui-base`. `DockArea`
+/// behavior that belongs above this seam, not inside the engine. `DockArea`
 /// substitutes a draw-nothing placeholder that carries the original
 /// `PanelState` forward, so an unknown panel survives a round trip.
 pub struct PanelRegistry {
-    items: HashMap<
-        String,
-        Arc<dyn Fn(PanelBuildContext, &mut Window, &mut App) -> Arc<dyn PanelView>>,
-    >,
+    items: HashMap<String, BuildPanel>,
 }
+
+type BuildPanel = Arc<dyn Fn(PanelBuildContext, &mut Window, &mut App) -> Arc<dyn PanelView>>;
 
 impl PanelRegistry {
     /// Initialize the panel registry.

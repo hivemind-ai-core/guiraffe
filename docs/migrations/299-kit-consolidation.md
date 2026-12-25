@@ -138,7 +138,6 @@ preserves the existing public paths.
 | WP11 Display | Icon element, switches, checkboxes, progress, badges and color picker |
 | WP12 Overlays | Dialog slots, modal and drawer services, notifications and root plugins |
 | WP13 Dates | Document picker parity, time precision, hour cycle and range presets |
-| WP14 Dock | Final dock API and saved-layout round trips |
 
 Verify the final imports against the release revision before changing Passage. The
 [planning table](../plans/299-kit-consolidation.md#6-passage-migration-impact) records
