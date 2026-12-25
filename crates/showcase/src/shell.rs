@@ -329,8 +329,23 @@ impl Render for Showcase {
                                                 .to_string(),
                                             "recipes" => "DataUi screen document".to_string(),
                                             "charts" => "guiraffe-charts".to_string(),
+                                            // The story names the themed presentation of Icon.
+                                            "components" if e.name == "ThemeIcon & ActionIcon" => {
+                                                format!(
+                                                    "guiraffe-components · {}",
+                                                    e.name.replace(" & ", ", ")
+                                                )
+                                            }
                                             k => {
-                                                format!("guiraffe-{} · {}", k, e.covers.join(", "))
+                                                // Qualified names track supporting controls from
+                                                // other crates, outside this package's caption.
+                                                let local = e
+                                                    .covers
+                                                    .iter()
+                                                    .copied()
+                                                    .filter(|name| !name.contains("::"))
+                                                    .collect::<Vec<_>>();
+                                                format!("guiraffe-{} · {}", k, local.join(", "))
                                             }
                                         })
                                         .size(Size::Xs)
