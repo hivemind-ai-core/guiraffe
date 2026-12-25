@@ -3,9 +3,9 @@ use crate::dock::{
     DockArea, DockAreaRenderer, DockContext, DockPlacement, DropPlaceholderBounds, InsertTarget,
     NodeId, PaneNode, PaneRef, PanelHandle, PanelId, TabGroupContext, TabGroupRenderer,
 };
-use gpui_base::{ElementExt, Placement, TestSupportExt};
 use guiraffe_components::ActionIcon;
 use guiraffe_components::gesture::{Drag as GestureDrag, GestureExt, GestureStep, Gestures};
+use guiraffe_components::kit::base::{ElementExt, Placement, TestSupportExt};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, RING_WIDTH, Size, StateKind, Variant, keyed_focus, ring_visible,
 };

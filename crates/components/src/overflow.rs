@@ -22,7 +22,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_component::{
+use crate::kit::{
     IconName, Selectable, Sizable, Size as KitSize,
     button::{Button, ButtonVariants},
     menu::{DropdownMenu, PopupMenu},

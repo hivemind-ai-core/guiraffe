@@ -11,7 +11,6 @@ publish = false
 
 [dependencies]
 guiraffe-gpui = { path = "../../../crates/gpui" }
-gpui-component = { package = "guiraffe-gpui-component", path = "../../../crates/gpui-component", features = ["syntect"] }
 guiraffe-core = { path = "../../../crates/core" }
 guiraffe-components = { path = "../../../crates/components" }
 guiraffe-overlays = { path = "../../../crates/overlays" }

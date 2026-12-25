@@ -103,7 +103,7 @@ fn main() {
                     cx,
                 )
                 .expect("valid example document");
-                cx.new(|cx| gpui_component::Root::new(host, window, cx))
+                cx.new(|cx| guiraffe_components::kit::Root::new(host, window, cx))
             });
             if let Err(error) = result {
                 eprintln!("Cannot open example: {error}");

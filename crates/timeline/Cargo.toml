@@ -15,8 +15,6 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
-gpui-base.workspace = true
-gpui-component.workspace = true
 image = { version = "0.25", default-features = false }
 guiraffe-gpui.workspace = true
 guiraffe-components.workspace = true
@@ -28,7 +26,6 @@ guiraffe-layout.workspace = true
 guiraffe-state.workspace = true
 
 [dev-dependencies]
-gpui-component = { workspace = true, features = ["test-support"] }
 serde_json.workspace = true
 proptest = "1"
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }

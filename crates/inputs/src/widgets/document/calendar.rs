@@ -6,7 +6,7 @@ use crate::dates::kit::{
     time_field::{HourCycle, TimeField, TimeFieldEvent, TimeFieldState, TimePrecision},
 };
 use chrono::{Datelike as _, NaiveDate, NaiveDateTime, NaiveTime, Weekday};
-use gpui_component::{Disableable, FocusableExt, Sizable};
+use guiraffe_components::kit::{Disableable, FocusableExt, Sizable};
 use guiraffe_core::{
     Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},

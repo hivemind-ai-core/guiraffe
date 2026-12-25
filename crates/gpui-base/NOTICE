@@ -1,8 +1,0 @@
-guiraffe-gpui-base
-Copyright the GUIraffe authors.
-
-This crate is a modified copy of gpui-base 0.9.1 from crates.io,
-copyright Longbridge (longbridge/gpui-kit), licensed under Apache-2.0.
-GUIraffe modified it; the changes are listed in docs/gpui-fork.md in the GUIraffe repository
-(https://github.com/hivemind-ai-core/guiraffe). The upstream license text is in the LICENSE
-file(s) of this crate and still applies to the work as modified.

@@ -28,11 +28,11 @@ The fold made the forked crates workspace members, so their own tests run in `ca
 --workspace` for the first time. These fail and are `#[ignore]`d with a reason, not yet
 investigated (`cargo test -p <crate> -- --ignored` runs them):
 
-- `guiraffe-gpui-base`: 28 lib tests (dock tab group, input, nav stack, popup, scrollbar, scroll
+- `guiraffe-components`: 28 lib tests (dock tab group, input, nav stack, popup, scrollbar, scroll
   bounce, text selection, text view, toast, toolbar, virtual list). Upstream already recorded five
   of them failing on GPUI Fast 0.1.15 (docs/gpui-fork.md). #299 ports these controls and removes
   the crate.
-- `guiraffe-gpui-component`: 2 lib tests; `guiraffe-gpui` (the Kit umbrella's suite): 2
+- `guiraffe-components`: 2 lib tests; `guiraffe-gpui` (the Kit umbrella's suite): 2
   integration tests.
 - `guiraffe-gpui-core`: `a_cached_view_inside_a_deferred_draw_repaints_alone` (the host renders
   twice).

@@ -3,7 +3,7 @@
 //! `cargo run -p getting-started-examples --example 03_form`
 //! `cargo test -p getting-started-examples --example 03_form` runs the validation tests.
 
-use gpui_component::{
+use guiraffe_components::kit::{
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
@@ -209,7 +209,7 @@ fn main() {
             guiraffe_inputs::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let form = cx.new(|cx| SignupForm::new(window, cx));
-                cx.new(|cx| gpui_component::Root::new(form, window, cx))
+                cx.new(|cx| guiraffe_components::kit::Root::new(form, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the form window: {error}");

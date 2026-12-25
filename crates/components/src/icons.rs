@@ -1,6 +1,6 @@
 //! ThemeIcon, ActionIcon and CloseButton.
 
-use gpui_component::tooltip::Tooltip;
+use crate::kit::tooltip::Tooltip;
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Press, PressableExt, Size, Variant, keyed_focus,
 };
@@ -305,9 +305,9 @@ impl RenderOnce for ActionIcon {
             .border_1()
             .text_size(px(size.icon_size()))
             .when(loading, |el| {
-                el.child(gpui_component::Sizable::with_size(
-                    gpui_component::spinner::Spinner::new(),
-                    gpui_component::Size::Small,
+                el.child(crate::kit::Sizable::with_size(
+                    crate::kit::spinner::Spinner::new(),
+                    crate::kit::Size::Small,
                 ))
             })
             .when(!loading, |el| el.child(self.icon.into_element()))

@@ -1,4 +1,4 @@
-use gpui_base::actions::{Cancel, Confirm};
+use guiraffe_components::kit::base::actions::{Cancel, Confirm};
 use std::rc::Rc;
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Weekday};
@@ -9,8 +9,8 @@ use guiraffe_gpui::{
     StyleRefinement, Styled, Subscription, Window, deferred, div, prelude::FluentBuilder as _, px,
 };
 
-use gpui_component::ThemeStyled as _;
-use gpui_component::{
+use guiraffe_components::kit::ThemeStyled as _;
+use guiraffe_components::kit::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyleSized as _, StyledExt as _,
     button::{Button, ButtonVariants as _},
     h_flex,
@@ -23,7 +23,7 @@ use super::calendar::{Calendar, CalendarEvent, CalendarState, Date, Matcher};
 use super::time_field::{
     HourCycle, TimeField, TimeFieldEvent, TimeFieldState, TimePrecision, tabular_figures,
 };
-use gpui_base::ElementExt as _;
+use guiraffe_components::kit::base::ElementExt as _;
 
 const CONTEXT: &'static str = "DatePicker";
 pub(crate) fn init(cx: &mut App) {
@@ -155,7 +155,7 @@ pub struct DatePickerState {
     date: Date,
     open: bool,
     /// The open popup's place in the window's overlay stack.
-    overlay: Option<gpui_base::OverlayNode>,
+    overlay: Option<guiraffe_components::kit::base::OverlayNode>,
     calendar: Entity<CalendarState>,
     date_format: Option<SharedString>,
     number_of_months: usize,
@@ -451,7 +451,7 @@ impl DatePickerState {
             self.overlay = None;
         } else if !self.open {
             // Its popup is an overlay of whatever the focus is in (a popover it lies in).
-            self.overlay = Some(gpui_base::OverlayNode::open(
+            self.overlay = Some(guiraffe_components::kit::base::OverlayNode::open(
                 &self.focus_handle,
                 None,
                 window,
@@ -479,7 +479,7 @@ impl DatePickerState {
     // This is because mouse down out the Calendar, GPUI will move focus to the container.
     // So we need to move focus back to the Picker Input.
     //
-    // But if mouse down target is some other focusable element (e.g.: [`gpui_component::Input`]), we should not move focus.
+    // But if mouse down target is some other focusable element (e.g.: [`guiraffe_components::kit::Input`]), we should not move focus.
     fn focus_back_if_need(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.open {
             return;
@@ -596,7 +596,7 @@ impl Disableable for DatePicker {
     }
 }
 
-impl gpui_component::FocusableExt for DatePicker {
+impl guiraffe_components::kit::FocusableExt for DatePicker {
     fn focus_ring(mut self, enabled: bool) -> Self {
         self.focus_ring_enabled = enabled;
         self
@@ -804,7 +804,7 @@ impl RenderOnce for DatePicker {
             )
             .when(state.open, |this| {
                 this.child(
-                    deferred(gpui_component::popover::dropdown_popup(
+                    deferred(guiraffe_components::kit::popover::dropdown_popup(
                         ("date-picker-popup", self.state.entity_id()),
                         state.bounds,
                         div()
@@ -817,59 +817,70 @@ impl RenderOnce for DatePicker {
                                     view.on_escape(&Cancel, window, cx);
                                 }),
                             )
-                            .child(gpui_component::searchable_list::state::overlay_surface(
-                                state.overlay.as_ref(),
-                                h_flex()
-                                    .gap_3()
-                                    .h_full()
-                                    .items_start()
-                                    .when_some(self.presets.clone(), |this, presets| {
-                                        this.child(v_flex().my_1().gap_2().justify_end().children(
-                                            presets.into_iter().enumerate().map(|(i, preset)| {
-                                                Button::new(("preset", i))
-                                                    .small()
-                                                    .ghost()
-                                                    .tab_stop(false)
-                                                    .label(preset.label.clone())
-                                                    .on_click(window.listener_for(
-                                                        &self.state,
-                                                        move |this, _, window, cx| {
-                                                            this.select_preset(&preset, window, cx);
+                            .child(
+                                guiraffe_components::kit::searchable_list::state::overlay_surface(
+                                    state.overlay.as_ref(),
+                                    h_flex()
+                                        .gap_3()
+                                        .h_full()
+                                        .items_start()
+                                        .when_some(self.presets.clone(), |this, presets| {
+                                            this.child(
+                                                v_flex().my_1().gap_2().justify_end().children(
+                                                    presets.into_iter().enumerate().map(
+                                                        |(i, preset)| {
+                                                            Button::new(("preset", i))
+                                                                .small()
+                                                                .ghost()
+                                                                .tab_stop(false)
+                                                                .label(preset.label.clone())
+                                                                .on_click(window.listener_for(
+                                                                    &self.state,
+                                                                    move |this, _, window, cx| {
+                                                                        this.select_preset(
+                                                                            &preset, window, cx,
+                                                                        );
+                                                                    },
+                                                                ))
                                                         },
-                                                    ))
-                                            }),
-                                        ))
-                                    })
-                                    .child(
-                                        v_flex()
-                                            .child(
-                                                Calendar::new(&state.calendar)
-                                                    .number_of_months(self.number_of_months)
-                                                    .first_day_of_week(state.first_day_of_week)
-                                                    .border_0()
-                                                    .rounded_none()
-                                                    .p_0()
-                                                    .map(|this| match self.size {
-                                                        Size::Small => {
-                                                            this.w(px(196.) * month_count)
-                                                        }
-                                                        Size::Large => {
-                                                            this.w(px(280.) * month_count)
-                                                        }
-                                                        _ => this.w(px(224.) * month_count),
-                                                    })
-                                                    .with_size(self.size),
+                                                    ),
+                                                ),
                                             )
-                                            .when_some(state.edited_time_precision(), |this, _| {
-                                                this.child(Self::render_time_field(
-                                                    self.size, state, cx,
-                                                ))
-                                            }),
-                                    ),
-                            )),
+                                        })
+                                        .child(
+                                            v_flex()
+                                                .child(
+                                                    Calendar::new(&state.calendar)
+                                                        .number_of_months(self.number_of_months)
+                                                        .first_day_of_week(state.first_day_of_week)
+                                                        .border_0()
+                                                        .rounded_none()
+                                                        .p_0()
+                                                        .map(|this| match self.size {
+                                                            Size::Small => {
+                                                                this.w(px(196.) * month_count)
+                                                            }
+                                                            Size::Large => {
+                                                                this.w(px(280.) * month_count)
+                                                            }
+                                                            _ => this.w(px(224.) * month_count),
+                                                        })
+                                                        .with_size(self.size),
+                                                )
+                                                .when_some(
+                                                    state.edited_time_precision(),
+                                                    |this, _| {
+                                                        this.child(Self::render_time_field(
+                                                            self.size, state, cx,
+                                                        ))
+                                                    },
+                                                ),
+                                        ),
+                                ),
+                            ),
                         cx,
                     ))
-                    .with_priority(gpui_base::POPUP_PRIORITY),
+                    .with_priority(guiraffe_components::kit::base::POPUP_PRIORITY),
                 )
             })
     }

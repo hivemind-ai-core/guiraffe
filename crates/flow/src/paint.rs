@@ -1519,18 +1519,22 @@ mod tests {
             )
             .expect("graph");
             let (window, view) = cx.update(|cx| {
-                gpui_component::init(cx);
-                gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
-                    cx.new(|cx| {
-                        crate::FlowViewport::new(graph, cx).expect("flow").options(
-                            crate::FlowOptions {
-                                fit_on_init: false,
-                                minimap: false,
-                                ..Default::default()
-                            },
-                        )
-                    })
-                })
+                guiraffe_components::kit::init(cx);
+                guiraffe_components::kit::base::open_window(
+                    WindowOptions::default(),
+                    cx,
+                    |_, cx| {
+                        cx.new(|cx| {
+                            crate::FlowViewport::new(graph, cx).expect("flow").options(
+                                crate::FlowOptions {
+                                    fit_on_init: false,
+                                    minimap: false,
+                                    ..Default::default()
+                                },
+                            )
+                        })
+                    },
+                )
                 .expect("window")
             });
             window
@@ -1593,8 +1597,8 @@ mod tests {
         )
         .expect("graph");
         let (window, view) = cx.update(|cx| {
-            gpui_component::init(cx);
-            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_components::kit::init(cx);
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
                         .expect("flow")
@@ -1637,8 +1641,8 @@ mod tests {
         )
         .expect("graph");
         let (window, view) = cx.update(|cx| {
-            gpui_component::init(cx);
-            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_components::kit::init(cx);
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
                         .expect("flow")
@@ -1697,8 +1701,8 @@ mod tests {
         )
         .expect("graph");
         let (window, view) = cx.update(|cx| {
-            gpui_component::init(cx);
-            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_components::kit::init(cx);
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
                         .expect("flow")
@@ -1798,8 +1802,8 @@ mod tests {
         let graph =
             Graph::from_parts([Node::new(1, "", WorldPoint::new(100., 100.))], []).expect("graph");
         let (w, v) = cx.update(|cx| {
-            gpui_component::init(cx);
-            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_components::kit::init(cx);
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| crate::FlowViewport::new(graph, cx).expect("flow"))
             })
             .expect("window")
@@ -1921,8 +1925,8 @@ mod tests {
         )
         .expect("graph");
         let (w, v) = cx.update(|cx| {
-            gpui_component::init(cx);
-            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_components::kit::init(cx);
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     crate::FlowViewport::new(graph, cx)
                         .expect("flow")

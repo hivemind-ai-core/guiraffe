@@ -1,7 +1,7 @@
 //! The themed notification card. Usable on its own (in-app) and inside notification windows.
 use std::rc::Rc;
 
-use gpui_component::{
+use guiraffe_components::kit::{
     Icon, IconName, Sizable,
     button::{Button, ButtonVariants},
     progress::Progress,

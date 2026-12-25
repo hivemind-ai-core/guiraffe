@@ -7,7 +7,7 @@ use crate::dock::kit::base::{
     DockAreaRenderer, DockContext, DockEvent, DockPlacement, NodeId, PanelState, PanelView,
     TabGroupRenderer,
 };
-use gpui_base::{HandleEdge, ResizeHandleContext};
+use guiraffe_components::kit::base::{HandleEdge, ResizeHandleContext};
 use guiraffe_gpui::{
     AnyElement, App, AppContext as _, Axis, Context, Div, Element, Empty, InteractiveElement as _,
     IntoElement, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Render, Stateful, Style,
@@ -18,7 +18,7 @@ use crate::dock::kit::{
     DockSkin, SkinShared, invalid_panel::InvalidPanel, panel_handle, report_user_toggle,
     tab_panel::TabGroupSkin,
 };
-use gpui_component::{ActiveTheme as _, resizable::render_resize_handle, resize_handle};
+use guiraffe_components::kit::{ActiveTheme as _, resizable::render_resize_handle, resize_handle};
 
 /// The payload a dock's resize handle drags. It draws nothing: the handle
 /// itself is the affordance.
@@ -258,7 +258,7 @@ mod tests {
 
     use crate::dock::kit::base::DockAreaRenderer;
 
-    use gpui_base::PANEL_MIN_SIZE;
+    use guiraffe_components::kit::base::PANEL_MIN_SIZE;
 
     use crate::dock::kit::{
         DockArea, DockLayout, DockPlacement, DockSkin,

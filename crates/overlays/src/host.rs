@@ -6,8 +6,8 @@ use crate::{
     stack::{Dismiss, OverlayId, OverlayKind, OverlayStack, Policy},
     toast::{Toast, ToastId, ToastPosition, ToastQueue},
 };
-use gpui_base::{Root, RootPlugin, TestSupportExt};
-use gpui_component::{
+use guiraffe_components::kit::base::{Root, RootPlugin, TestSupportExt};
+use guiraffe_components::kit::{
     WindowExt,
     notification::{Notification, NotificationType},
     progress::Progress,
@@ -398,15 +398,14 @@ impl OverlayHost {
                         move |content, _, _| content.child(message.clone())
                     })
                     .footer(
-                        gpui_component::dialog::DialogFooter::new()
+                        guiraffe_components::kit::dialog::DialogFooter::new()
                             .child(
-                                gpui_component::dialog::DialogClose::new()
+                                guiraffe_components::kit::dialog::DialogClose::new()
                                     .trigger(|button| button.label("Cancel")),
                             )
-                            .child(
-                                gpui_component::dialog::DialogAction::new()
-                                    .child(gpui_component::button::Button::new("ok").label("OK")),
-                            ),
+                            .child(guiraffe_components::kit::dialog::DialogAction::new().child(
+                                guiraffe_components::kit::button::Button::new("ok").label("OK"),
+                            )),
                     )
                     .on_ok({
                         let callback_id = callback_id.clone();
@@ -575,7 +574,7 @@ impl OverlayHost {
             .iter()
             .filter(|n| !self.owned_notes.contains(&n.entity_id()))
             .count();
-        let cap = gpui_component::theme::Theme::global(cx)
+        let cap = guiraffe_components::kit::theme::Theme::global(cx)
             .notification
             .max_items;
         self.toasts.set_limit(
@@ -679,7 +678,7 @@ fn notification(
         .when_some(notification_type(severity), |note, kind| {
             note.with_type(kind)
         })
-        .delivery(gpui_component::notification::NotificationDelivery::InApp)
+        .delivery(guiraffe_components::kit::notification::NotificationDelivery::InApp)
         .placement(anchor(toast.position))
         .on_close(move |window, cx| {
             let closed = closed.clone();
@@ -734,7 +733,7 @@ fn notification(
                         div()
                             .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
                             .child(
-                                gpui_component::button::Button::new((
+                                guiraffe_components::kit::button::Button::new((
                                     "guiraffe-toast-action",
                                     id.0,
                                 ))
@@ -817,7 +816,7 @@ impl Render for OverlayHost {
                 .zip(&self.native_snapshot)
                 .any(|(n, id)| n.entity_id() != *id)
             || self.native_cap
-                != gpui_component::theme::Theme::global(cx)
+                != guiraffe_components::kit::theme::Theme::global(cx)
                     .notification
                     .max_items;
         if changed && !self.reconcile_pending {
@@ -864,11 +863,11 @@ pub fn init(cx: &mut App) {
         return;
     }
     let theme = cx.try_global::<GuiraffeTheme>().cloned();
-    gpui_component::init(cx);
+    guiraffe_components::kit::init(cx);
     if let Some(theme) = theme {
         guiraffe_core::apply(theme, cx);
     } else {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
     }
     Root::register_plugin::<OverlayHost>(cx, OverlayHost::new);
     cx.bind_keys([guiraffe_gpui::KeyBinding::new(
@@ -950,10 +949,10 @@ impl Drawer {
         window: &mut Window,
         cx: &mut App,
         build: impl Fn(
-            gpui_component::sheet::Sheet,
+            guiraffe_components::kit::sheet::Sheet,
             &mut Window,
             &mut App,
-        ) -> gpui_component::sheet::Sheet
+        ) -> guiraffe_components::kit::sheet::Sheet
         + 'static,
     ) -> Result<OverlayId, OverlayError> {
         self.open_with_close(window, cx, build, |_, _| {})
@@ -964,10 +963,10 @@ impl Drawer {
         window: &mut Window,
         cx: &mut App,
         build: impl Fn(
-            gpui_component::sheet::Sheet,
+            guiraffe_components::kit::sheet::Sheet,
             &mut Window,
             &mut App,
-        ) -> gpui_component::sheet::Sheet
+        ) -> guiraffe_components::kit::sheet::Sheet
         + 'static,
         close: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Result<OverlayId, OverlayError> {
@@ -981,10 +980,10 @@ impl Drawer {
             id
         });
         let placement = match self.side {
-            crate::position::Side::Top => gpui_component::Placement::Top,
-            crate::position::Side::Bottom => gpui_component::Placement::Bottom,
-            crate::position::Side::Left => gpui_component::Placement::Left,
-            crate::position::Side::Right => gpui_component::Placement::Right,
+            crate::position::Side::Top => guiraffe_components::kit::Placement::Top,
+            crate::position::Side::Bottom => guiraffe_components::kit::Placement::Bottom,
+            crate::position::Side::Left => guiraffe_components::kit::Placement::Left,
+            crate::position::Side::Right => guiraffe_components::kit::Placement::Right,
         };
         let previous = window.focused(cx).map(|focus| focus.downgrade());
         let close = std::rc::Rc::new(close);

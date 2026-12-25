@@ -1,4 +1,4 @@
-use gpui_component::{Root, button::Button};
+use guiraffe_components::kit::{Root, button::Button};
 use guiraffe_gpui::{AppContext, WindowOptions, div, prelude::*};
 use guiraffe_ui::ui;
 

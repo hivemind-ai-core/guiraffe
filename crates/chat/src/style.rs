@@ -1,6 +1,6 @@
 //! Controls keep native focus, keyboard and accessibility behavior while their
 //! size and color recipes come from GUIraffe's inherited context and theme.
-use gpui_component::{
+use guiraffe_components::kit::{
     Sizable,
     button::{Button, ButtonCustomVariant, ButtonVariants},
 };

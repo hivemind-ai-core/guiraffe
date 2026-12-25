@@ -138,7 +138,7 @@ fn typed_ports_and_coloured_edges_in_both_schemes() -> anyhow::Result<()> {
         let editor = editor.clone();
         let image = Snapshotter::new()?
             .with_setup(move |cx| {
-                gpui_component::init(cx);
+                guiraffe_components::kit::init(cx);
                 apply(
                     GuiraffeTheme {
                         scheme,
@@ -158,7 +158,7 @@ fn typed_ports_and_coloured_edges_in_both_schemes() -> anyhow::Result<()> {
 
 #[guiraffe_gpui::test]
 fn styled_ports_keep_their_hit_targets_and_anchors(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let open = |cx: &mut TestAppContext, graph: Graph| {
         let (view, vcx) = cx.add_window_view(move |_, cx| {
             FlowState::new(graph, cx)

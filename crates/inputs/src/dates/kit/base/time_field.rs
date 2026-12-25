@@ -1,4 +1,4 @@
-use gpui_base::TestSupportExt as _;
+use guiraffe_components::kit::base::TestSupportExt as _;
 use std::rc::Rc;
 
 use chrono::{NaiveTime, Timelike as _};
@@ -9,7 +9,7 @@ use guiraffe_gpui::{
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
 };
 
-use gpui_base::{
+use guiraffe_components::kit::base::{
     Decrement, Increment, StyledExt as _,
     a11y_disabled::A11yDisabledExt as _,
     actions::{SelectLeft, SelectNextColumn, SelectPrevColumn, SelectRight},
@@ -489,7 +489,9 @@ type SegmentRenderer =
 /// An unstyled, pre-wired segment passed to the [`TimeField`] segment slot.
 #[derive(IntoElement)]
 pub struct TimeFieldSegment {
-    base: gpui_base::ObservedElement<guiraffe_gpui::Stateful<guiraffe_gpui::Div>>,
+    base: guiraffe_components::kit::base::ObservedElement<
+        guiraffe_gpui::Stateful<guiraffe_gpui::Div>,
+    >,
     style: StyleRefinement,
     children: Vec<AnyElement>,
 }

@@ -15,7 +15,7 @@ use guiraffe_gpui::{
 };
 
 use crate::dock::kit::Panel;
-use gpui_component::ElementExt as _;
+use guiraffe_components::kit::ElementExt as _;
 
 /// A panel that records the height its container actually gave it.
 ///

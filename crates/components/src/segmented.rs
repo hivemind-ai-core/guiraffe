@@ -43,7 +43,7 @@
 
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
-use gpui_component::menu::PopupMenuItem;
+use crate::kit::menu::PopupMenuItem;
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Rgb, Size, Variant,
     focus_policy::ResolvedFocus,
@@ -1033,7 +1033,7 @@ impl SegmentedControl {
                         activate(&view, id, Source::Pointer, window, cx)
                     });
                 if let Some(path) = icon {
-                    item = item.icon(gpui_component::Icon::empty().path(path));
+                    item = item.icon(crate::kit::Icon::empty().path(path));
                 }
                 menu = menu.item(item);
             }
@@ -1258,7 +1258,7 @@ fn tooltip(
     tip: SharedString,
 ) -> impl Fn(&mut Window, &mut App) -> guiraffe_gpui::AnyView + 'static {
     move |window, cx| {
-        let inner = gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx);
+        let inner = crate::kit::tooltip::Tooltip::new(tip.clone()).build(window, cx);
         cx.new(|_| SegmentTooltip(inner)).into()
     }
 }

@@ -196,8 +196,7 @@ mod fork_tests {
         for required in [
             "guiraffe-gpui",
             "guiraffe-gpui-core",
-            "guiraffe-gpui-base",
-            "guiraffe-gpui-component",
+            "guiraffe-gpui-platform",
         ] {
             assert!(
                 seen.iter().any(|s| s == required),

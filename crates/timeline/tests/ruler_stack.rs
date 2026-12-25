@@ -34,7 +34,7 @@ fn mount(
     &mut VisualTestContext,
 ) {
     cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let store = cx.update(|cx| {

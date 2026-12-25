@@ -19,11 +19,11 @@ use super::kit::base::time_field::{
     TimeSegment,
 };
 use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
-use gpui_component::{
+use guiraffe_components::close_button;
+use guiraffe_components::kit::{
     Disableable, Selectable, Sizable,
     button::{Button, ButtonVariants},
 };
-use guiraffe_components::close_button;
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
     focus_ring, ring_visible,
@@ -324,7 +324,7 @@ pub struct Picker<V: PickerValue> {
     open: bool,
     /// The open popover's place in the window's overlay stack, so presses on it count as
     /// inside a popover the picker lies in.
-    overlay: Option<gpui_base::OverlayNode>,
+    overlay: Option<guiraffe_components::kit::base::OverlayNode>,
     focus: FocusHandle,
     calendar: Entity<CalendarState>,
     start_time: Entity<TimeFieldState>,
@@ -726,9 +726,9 @@ impl<V: PickerValue> Picker<V> {
 
     fn apply_open(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.overlay = open.then(|| {
-            self.overlay
-                .clone()
-                .unwrap_or_else(|| gpui_base::OverlayNode::open(&self.focus, None, window, cx))
+            self.overlay.clone().unwrap_or_else(|| {
+                guiraffe_components::kit::base::OverlayNode::open(&self.focus, None, window, cx)
+            })
         });
         self.open = open;
         self.hover = None;
@@ -1374,7 +1374,7 @@ impl<V: PickerValue> Picker<V> {
                     let e = entity.clone();
                     Button::new(("gr-preset", i))
                         .ghost()
-                        .with_size(gpui_component::Size::from(Size::Sm.min(size)))
+                        .with_size(guiraffe_components::kit::Size::from(Size::Sm.min(size)))
                         .label(self.preset_labels.get(i).cloned().unwrap_or_default())
                         .w_full()
                         .selected(active)
@@ -1440,7 +1440,7 @@ impl<V: PickerValue> Picker<V> {
                     div().flex().justify_end().child(
                         Button::new("gr-done")
                             .primary()
-                            .with_size(gpui_component::Size::from(Size::Sm.min(size)))
+                            .with_size(guiraffe_components::kit::Size::from(Size::Sm.min(size)))
                             .label(l.done)
                             .tab_stop(tab)
                             .on_click(move |_, window, cx| {

@@ -15,7 +15,7 @@ mod history;
 mod lifecycle;
 #[path = "input/textarea.rs"]
 mod textarea;
-use gpui_component::input::{Input, InputState};
+use guiraffe_components::kit::input::{Input, InputState};
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
     AppContext, Context, Entity, TestAppContext, Window, WindowHandle, div, prelude::*, px,
@@ -53,8 +53,13 @@ impl Render for Inputs {
             )
     }
 }
-fn inputs(cx: &mut TestAppContext) -> (WindowHandle<gpui_base::Root>, Entity<Inputs>) {
-    cx.update(gpui_component::init);
+fn inputs(
+    cx: &mut TestAppContext,
+) -> (
+    WindowHandle<guiraffe_components::kit::base::Root>,
+    Entity<Inputs>,
+) {
+    cx.update(guiraffe_components::kit::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| Inputs {
             first: cx.new(|cx| InputState::new(window, cx)),
@@ -148,7 +153,7 @@ impl Render for Cleanable {
 
 #[guiraffe_gpui::test]
 fn clear_button_is_named(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, None, |window, cx| {
         cx.new(|cx| Cleanable {
             query: cx.new(|cx| InputState::new(window, cx).default_value("query")),
@@ -177,7 +182,7 @@ impl Render for Prompted {
 
 #[guiraffe_gpui::test]
 fn placeholder_is_read_from_the_editor_and_is_not_a_value(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, None, |window, cx| {
         cx.new(|cx| Prompted {
             name: cx.new(|cx| InputState::new(window, cx).placeholder("Untitled")),
@@ -278,8 +283,13 @@ impl Render for ScopedInputs {
             )
     }
 }
-fn scoped_inputs(cx: &mut TestAppContext) -> (WindowHandle<gpui_base::Root>, Entity<ScopedInputs>) {
-    cx.update(gpui_component::init);
+fn scoped_inputs(
+    cx: &mut TestAppContext,
+) -> (
+    WindowHandle<guiraffe_components::kit::base::Root>,
+    Entity<ScopedInputs>,
+) {
+    cx.update(guiraffe_components::kit::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| ScopedInputs {
             left: cx.new(|cx| InputState::new(window, cx)),

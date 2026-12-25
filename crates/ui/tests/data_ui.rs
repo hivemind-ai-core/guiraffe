@@ -1504,7 +1504,7 @@ fn document_toggles_accept_native_focus_accessibility_and_tooltip_options(cx: &m
 
 #[test]
 fn ui_macro_accepts_native_checkbox_and_switch_options() {
-    use gpui_component::{FocusableExt, Sizable, checkbox::Checkbox, switch::Switch};
+    use guiraffe_components::kit::{FocusableExt, Sizable, checkbox::Checkbox, switch::Switch};
     use guiraffe_gpui::{Role, px};
     use std::time::Duration;
 
@@ -2351,7 +2351,7 @@ fn native_spoiler_speed_dial_and_card_sections_validate_and_render(cx: &mut Test
 
 #[test]
 fn ui_macro_accepts_native_responsive_grid_card_and_scoped_button() {
-    use gpui_component::button::Button;
+    use guiraffe_components::kit::button::Button;
     use guiraffe_components::{Card, CardSection, ScopedButton};
     use guiraffe_gpui::{Entity, ParentElement, px};
     use guiraffe_layout::{AppShell, AppShellState, Breakpoint, Col, Grid, Justify, Responsive};
@@ -2640,7 +2640,7 @@ fn calendar_document_validates_and_mounts_records(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_calls_reexported_overlay_builders() {
-    use gpui_component::button::Button;
+    use guiraffe_components::kit::button::Button;
     use guiraffe_gpui::Anchor;
     use guiraffe_overlays::{ContextMenuExt, DropdownMenu, HoverCard, Popover, Tooltip};
     use std::time::Duration;

@@ -1,5 +1,5 @@
 use super::*;
-use gpui_base::Root;
+use guiraffe_components::kit::base::Root;
 use guiraffe_gpui::{
     Bounds, TestAppContext, WindowBounds, WindowHandle, WindowOptions, point, px, size,
     test::TestWindowExt,

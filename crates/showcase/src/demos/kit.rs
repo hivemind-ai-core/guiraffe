@@ -1,7 +1,7 @@
 //! GPUI Controls (gpui-kit's `component` layer), themed by GUIraffe's bridge
 //! (`guiraffe_core::apply`). These are Kit types, so the coverage scanner skips `kit` entries.
 
-use gpui_component::{
+use guiraffe_components::kit::{
     Disableable, Icon, IndexPath, Selectable, Sizable,
     avatar::{Avatar, AvatarGroup},
     badge::Badge,
@@ -121,7 +121,7 @@ fn buttons(window: &mut Window, cx: &mut App) -> AnyView {
         ],
         |_, _| (),
         |_: &(), v: &KnobValues, _, _| {
-            let size = gpui_component::Size::from(v.size(1));
+            let size = guiraffe_components::kit::Size::from(v.size(1));
             let make = |id: &'static str, label: &'static str| {
                 let b = Button::new(id)
                     .label(label)
@@ -228,7 +228,7 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
             }),
         },
         |s: &InputDemo, v: &KnobValues, _, _| {
-            let size = gpui_component::Size::from(v.size(0));
+            let size = guiraffe_components::kit::Size::from(v.size(0));
             let off = v.on(1);
             let field = |label: &'static str, el: AnyElement| {
                 div()
@@ -321,7 +321,7 @@ fn select(window: &mut Window, cx: &mut App) -> AnyView {
             }),
         },
         |s: &SelectDemo, v: &KnobValues, _, _| {
-            let size = gpui_component::Size::from(v.size(0));
+            let size = guiraffe_components::kit::Size::from(v.size(0));
             row()
                 .child(
                     div().w(px(220.)).child(
@@ -371,7 +371,7 @@ fn toggles(window: &mut Window, cx: &mut App) -> AnyView {
             bluetooth: false,
         },
         |st: &ToggleState, v: &KnobValues, _, cx: &mut Context<Preview<ToggleState>>| {
-            let size = gpui_component::Size::from(v.size(0));
+            let size = guiraffe_components::kit::Size::from(v.size(0));
             let off = v.on(1);
             let st = *st;
             let s = &cx.entity();

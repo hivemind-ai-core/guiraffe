@@ -1,5 +1,5 @@
 //! Run with `cargo run -p guiraffe-overlays --example overlays`.
-use gpui_component::button::Button;
+use guiraffe_components::kit::button::Button;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions, div, px,

@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use gpui_component::IconNamed;
+use crate::kit::IconNamed;
 use guiraffe_core::{
     protocol::{Action, ActionError, bus_id, names},
     widget_value::Value,

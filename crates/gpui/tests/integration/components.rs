@@ -1,5 +1,5 @@
 use crate::common;
-use gpui_component::{
+use guiraffe_components::kit::{
     Disableable,
     button::{Button, DropdownButton},
     input::{Input, InputState, Textarea, TextareaState},
@@ -49,7 +49,7 @@ impl Render for Controls {
 
 #[guiraffe_gpui::test]
 fn kit_controls_use_native_events_and_report_state(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, handle_content) =
         common::open_window(cx, Some(size(px(600.), px(500.))), |window, cx| {
             cx.new(|cx| Controls {
@@ -115,7 +115,7 @@ impl Render for PopoverKeyboard {
 
 #[guiraffe_gpui::test]
 fn popover_content_keeps_keyboard_activation_and_text_input(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     for activation in ["enter", "space"] {
         let (handle, view) =
             common::open_window(cx, Some(size(px(600.), px(500.))), |window, cx| {
@@ -173,7 +173,7 @@ impl Render for NamedButton {
 
 #[guiraffe_gpui::test]
 fn button_reports_accessibility_name_without_claiming_visible_text(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| NamedButton));
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
@@ -202,7 +202,7 @@ impl Render for NamedDropdownButtons {
 
 #[guiraffe_gpui::test]
 fn dropdown_button_names_its_menu_trigger(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| NamedDropdownButtons));
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
@@ -224,7 +224,7 @@ struct ScrollFocus {
 }
 impl Render for ScrollFocus {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        use gpui_component::scroll::ScrollableElement as _;
+        use guiraffe_components::kit::scroll::ScrollableElement as _;
         div()
             .id("original")
             .test_support()
@@ -237,7 +237,7 @@ impl Render for ScrollFocus {
 #[guiraffe_gpui::test]
 #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
 fn scrollable_elements_forward_observed_focus_binding(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| ScrollFocus {
             focus: cx.focus_handle(),
@@ -279,7 +279,7 @@ impl Render for Progresses {
 
 #[guiraffe_gpui::test]
 fn progress_is_observable(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Progresses));
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);

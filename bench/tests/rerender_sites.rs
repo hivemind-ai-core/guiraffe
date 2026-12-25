@@ -13,8 +13,8 @@
 //! notified without new data; or `store`, the plain view showing a keyed
 //! Store selection, its label edited through the Store each time.
 
-use gpui_component::{Sizable, badge::Badge, button::Button, checkbox::Checkbox};
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_components::kit::{Sizable, badge::Badge, button::Button, checkbox::Checkbox};
 use guiraffe_gpui::{
     AnyView, AppContext, Context, Entity, HeadlessAppContext, InteractiveElement, IntoElement,
     ParentElement, Render, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,

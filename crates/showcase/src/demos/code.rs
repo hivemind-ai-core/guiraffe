@@ -5,9 +5,6 @@
 use super::{column, example};
 use crate::catalog::Entry;
 use crate::knobs::{Knob, KnobValues, Preview, playground_with_update};
-use gpui_component::Disableable;
-use gpui_component::button::Button;
-use gpui_component::text::{MarkdownExtensions, TextView, TextViewState};
 use guiraffe_code::{
     Anchor, AnchorBias, Annotation, AnnotationKind, BlameCommit, CodeDocument, CodeHandle,
     CodeOptions, CodeViewer, DecorationInput, DecorationStyle, Decorations, Fold, GutterColumn,
@@ -15,6 +12,9 @@ use guiraffe_code::{
     TraceHandle, UnderlinePattern,
 };
 use guiraffe_components::Text;
+use guiraffe_components::kit::Disableable;
+use guiraffe_components::kit::button::Button;
+use guiraffe_components::kit::text::{MarkdownExtensions, TextView, TextViewState};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render,

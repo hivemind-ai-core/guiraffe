@@ -3,7 +3,7 @@ use crate::{
     toast::{Toast, ToastId},
     *,
 };
-use gpui_base::{Root, TestSupportExt};
+use guiraffe_components::kit::base::{Root, TestSupportExt};
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
     AppContext, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render,
@@ -136,7 +136,8 @@ fn stacked_modal_escape_policy_and_focus_restore(cx: &mut TestAppContext) {
             .expect("second");
             window.render_frame(cx);
             window.press("tab", cx);
-            let trap = gpui_base::active_focus_trap(window, cx).expect("modal trap");
+            let trap =
+                guiraffe_components::kit::base::active_focus_trap(window, cx).expect("modal trap");
             assert!(trap.contains_focused(window, cx));
             window.press("escape", cx);
             assert_eq!(
@@ -375,7 +376,7 @@ fn loading_overlay_blocks_pointer_only_when_visible(cx: &mut TestAppContext) {
     let output = clicks.clone();
     let (handle, view) = cx
         .update(|cx| {
-            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| Loading {
                     loading: true,
                     clicks: output,
@@ -461,7 +462,7 @@ fn window_destruction_cancels_pending_confirm(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn repeated_init_preserves_theme_and_window_state(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         guiraffe_core::apply(
             guiraffe_core::GuiraffeTheme {
                 primary: guiraffe_core::ColorName::Violet,
@@ -632,7 +633,7 @@ fn affix_anchors_all_six_positions(cx: &mut TestAppContext) {
     cx.update(init);
     let (handle, view) = cx
         .update(|cx| {
-            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| AffixDemo {
                     position: toast::ToastPosition::TopLeft,
                 })
@@ -669,7 +670,7 @@ fn affix_anchors_all_six_positions(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn review_1_system_delivery_still_stores_managed_toast(cx: &mut TestAppContext) {
-    use gpui_component::{WindowExt, notification::NotificationDelivery, theme::Theme};
+    use guiraffe_components::kit::{WindowExt, notification::NotificationDelivery, theme::Theme};
     cx.update(init);
     let handle = open(cx);
     cx.update(|cx| Theme::global_mut(cx).notification.delivery = NotificationDelivery::System);
@@ -685,7 +686,7 @@ fn review_1_system_delivery_still_stores_managed_toast(cx: &mut TestAppContext) 
 }
 #[guiraffe_gpui::test]
 fn review_1_unmanaged_notifications_do_not_hide_admitted_toasts(cx: &mut TestAppContext) {
-    use gpui_component::{WindowExt, notification::Notification, theme::Theme};
+    use guiraffe_components::kit::{WindowExt, notification::Notification, theme::Theme};
     cx.update(init);
     let handle = open(cx);
     cx.update(|cx| Theme::global_mut(cx).notification.max_items = 1);
@@ -703,7 +704,7 @@ fn review_1_unmanaged_notifications_do_not_hide_admitted_toasts(cx: &mut TestApp
 }
 #[guiraffe_gpui::test]
 fn review_2_update_retains_native_entity_and_order(cx: &mut TestAppContext) {
-    use gpui_component::WindowExt;
+    use guiraffe_components::kit::WindowExt;
     cx.update(init);
     let handle = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -730,7 +731,7 @@ fn review_2_update_retains_native_entity_and_order(cx: &mut TestAppContext) {
 }
 #[guiraffe_gpui::test]
 fn review_1_later_unmanaged_arrival_requeues_and_releases_capacity(cx: &mut TestAppContext) {
-    use gpui_component::{WindowExt, notification::Notification, theme::Theme};
+    use guiraffe_components::kit::{WindowExt, notification::Notification, theme::Theme};
     struct Other;
     cx.update(init);
     let handle = open(cx);
@@ -789,7 +790,7 @@ fn review_4_stacked_confirm_resolves_its_own_id(cx: &mut TestAppContext) {
             window.render_frame(cx);
             window.focus(&first_focus, cx);
             window.dispatch_action(
-                Box::new(gpui_base::actions::Confirm { secondary: false }),
+                Box::new(guiraffe_components::kit::base::actions::Confirm { secondary: false }),
                 cx,
             );
             (first, second)
@@ -834,7 +835,7 @@ fn review_8_tooltip_ui_uses_cross_axis_solver(cx: &mut TestAppContext) {
     cx.update(init);
     let (handle, _) = cx
         .update(|cx| {
-            gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| PositionedTooltip)
             })
         })
@@ -852,7 +853,7 @@ fn review_8_tooltip_ui_uses_cross_axis_solver(cx: &mut TestAppContext) {
 }
 #[guiraffe_gpui::test]
 fn review_5_remove_managed_id_below_unmanaged_without_closing_it(cx: &mut TestAppContext) {
-    use gpui_component::WindowExt;
+    use guiraffe_components::kit::WindowExt;
     cx.update(init);
     let handle = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -924,7 +925,7 @@ fn review_5_remove_middle_of_three_mixed_policy_modals(cx: &mut TestAppContext) 
     .expect("window");
 }
 struct KeyboardLoading {
-    input: guiraffe_gpui::Entity<gpui_component::input::InputState>,
+    input: guiraffe_gpui::Entity<guiraffe_components::kit::input::InputState>,
     loading: bool,
 }
 impl Render for KeyboardLoading {
@@ -932,29 +933,33 @@ impl Render for KeyboardLoading {
         div()
             .size_full()
             .relative()
-            .child(gpui_component::input::Input::new(&self.input))
+            .child(guiraffe_components::kit::input::Input::new(&self.input))
             .child(LoadingOverlay::new().visible(self.loading))
     }
 }
 #[guiraffe_gpui::test]
 fn review_13_loading_blocks_keyboard_then_restores_input(cx: &mut TestAppContext) {
-    use gpui_component::input::InputState;
+    use guiraffe_components::kit::input::InputState;
     cx.update(init);
     let (handle, view) = cx
         .update(|cx| {
-            gpui_base::open_window(WindowOptions::default(), cx, |window, cx| {
-                cx.new(|cx| {
-                    let input = cx.new(|cx| {
-                        let input = InputState::new(window, cx);
-                        input.focus(window, cx);
-                        input
-                    });
-                    KeyboardLoading {
-                        input,
-                        loading: true,
-                    }
-                })
-            })
+            guiraffe_components::kit::base::open_window(
+                WindowOptions::default(),
+                cx,
+                |window, cx| {
+                    cx.new(|cx| {
+                        let input = cx.new(|cx| {
+                            let input = InputState::new(window, cx);
+                            input.focus(window, cx);
+                            input
+                        });
+                        KeyboardLoading {
+                            input,
+                            loading: true,
+                        }
+                    })
+                },
+            )
         })
         .expect("window");
     cx.update_window(handle, |_, window, cx| {
@@ -977,7 +982,7 @@ fn review_13_loading_blocks_keyboard_then_restores_input(cx: &mut TestAppContext
 }
 #[guiraffe_gpui::test]
 fn review_5_native_close_restores_focus_after_managed_removal(cx: &mut TestAppContext) {
-    use gpui_component::WindowExt;
+    use guiraffe_components::kit::WindowExt;
     cx.update(init);
     let handle = open(cx);
     let original = cx
@@ -1001,7 +1006,7 @@ fn review_5_native_close_restores_focus_after_managed_removal(cx: &mut TestAppCo
 }
 #[guiraffe_gpui::test]
 fn review_5_managed_dialog_can_open_above_existing_native(cx: &mut TestAppContext) {
-    use gpui_component::WindowExt;
+    use guiraffe_components::kit::WindowExt;
     cx.update(init);
     let handle = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1075,7 +1080,7 @@ fn review_5_drawer_and_modals_rechain_focus_on_middle_removal(cx: &mut TestAppCo
 }
 #[guiraffe_gpui::test]
 fn review_5_removing_modal_rechains_focused_child_handles(cx: &mut TestAppContext) {
-    use gpui_component::input::{Input, InputState};
+    use guiraffe_components::kit::input::{Input, InputState};
     cx.update(init);
     let handle = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1147,7 +1152,7 @@ fn modal_close_button_cancels_and_restores_focus(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn escape_closes_popover_before_its_modal_and_restores_focus(cx: &mut TestAppContext) {
-    use gpui_component::button::Button;
+    use guiraffe_components::kit::button::Button;
 
     cx.update(init);
     let handle = open(cx);
@@ -1183,7 +1188,7 @@ fn escape_closes_popover_before_its_modal_and_restores_focus(cx: &mut TestAppCon
 
 #[guiraffe_gpui::test]
 fn validation_failure_keeps_modal_and_focus_inside(cx: &mut TestAppContext) {
-    use gpui_component::{button::Button, dialog::DialogAction};
+    use guiraffe_components::kit::{button::Button, dialog::DialogAction};
 
     cx.update(init);
     let handle = open(cx);
@@ -1205,7 +1210,8 @@ fn validation_failure_keeps_modal_and_focus_inside(cx: &mut TestAppContext) {
         assert_eq!(attempts.get(), 1);
         let host = OverlayHost::entity(window, cx).expect("host");
         assert_eq!(host.read(cx).stack().top().map(|entry| entry.id), Some(id));
-        let trap = gpui_base::active_focus_trap(window, cx).expect("modal trap");
+        let trap =
+            guiraffe_components::kit::base::active_focus_trap(window, cx).expect("modal trap");
         assert!(trap.contains_focused(window, cx));
     })
     .expect("window");

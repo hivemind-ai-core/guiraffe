@@ -1,4 +1,4 @@
-use gpui_base::TestSupportExt as _;
+use guiraffe_components::kit::base::TestSupportExt as _;
 use std::rc::Rc;
 
 use guiraffe_gpui::{
@@ -7,7 +7,7 @@ use guiraffe_gpui::{
     div,
 };
 
-use gpui_base::{
+use guiraffe_components::kit::base::{
     StyledExt as _,
     a11y_disabled::A11yDisabledExt as _,
     actions::{Cancel, Confirm},
@@ -19,7 +19,7 @@ type OpenChange = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 /// positioning, and visual presentation; Base owns focus and open/dismiss keyboard behavior.
 #[derive(IntoElement)]
 pub struct DatePicker {
-    base: gpui_base::ObservedElement<guiraffe_gpui::Stateful<Div>>,
+    base: guiraffe_components::kit::base::ObservedElement<guiraffe_gpui::Stateful<Div>>,
     open: bool,
     disabled: bool,
     focus_handle: FocusHandle,

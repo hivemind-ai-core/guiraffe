@@ -1,5 +1,5 @@
-use gpui_base::Root;
-use gpui_component::button::Button;
+use guiraffe_components::kit::base::Root;
+use guiraffe_components::kit::button::Button;
 use guiraffe_components::{
     controls::{ValueControl, ValueStyle},
     mapping::ValueMap,
@@ -44,7 +44,7 @@ fn mount(
     FocusHandle,
 ) {
     cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         guiraffe_components::init(cx);
     });
     let mut parts = None;

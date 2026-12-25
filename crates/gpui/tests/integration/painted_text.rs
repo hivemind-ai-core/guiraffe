@@ -1,6 +1,8 @@
 use crate::common;
-use gpui_base::test_support::texts;
-use gpui_component::{avatar::Avatar, button::Button, kbd::Kbd, label::Label, text::TextView};
+use guiraffe_components::kit::base::test_support::texts;
+use guiraffe_components::kit::{
+    avatar::Avatar, button::Button, kbd::Kbd, label::Label, text::TextView,
+};
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
     AppContext, Context, Keystroke, TestAppContext, Window, div, prelude::*, px, size,
@@ -27,7 +29,7 @@ impl Render for Painted {
 
 #[guiraffe_gpui::test]
 fn painted_text_and_alternative_text_are_observed(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(500.))), |_, cx| {
         cx.new(|_| Painted)
     });
@@ -58,7 +60,7 @@ fn painted_text_and_alternative_text_are_observed(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn each_frame_replaces_the_text_of_the_last(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(500.))), |_, cx| {
         cx.new(|_| Painted)
     });

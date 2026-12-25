@@ -50,10 +50,10 @@ use crate::{
     OverlayError, OverlayHost, search,
     stack::{OverlayId, OverlayKind, Policy},
 };
-use gpui_base::TestSupportExt;
-use gpui_component::input::{Input, InputEvent, InputState};
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{Sizable, StyledExt};
+use guiraffe_components::kit::base::TestSupportExt;
+use guiraffe_components::kit::input::{Input, InputEvent, InputState};
+use guiraffe_components::kit::tooltip::Tooltip;
+use guiraffe_components::kit::{Sizable, StyledExt};
 use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, StateKind, Variant};
 use guiraffe_gpui::prelude::FluentBuilder;
 use guiraffe_gpui::{
@@ -1276,7 +1276,7 @@ impl Render for SpotlightState {
                         div().flex_1().text_size(px(Size::Lg.font_size())).child(
                             Input::new(&self.input)
                                 .appearance(false)
-                                .with_size(gpui_component::Size::from(Size::Lg))
+                                .with_size(guiraffe_components::kit::Size::from(Size::Lg))
                                 .aria_label(self.labels.placeholder.clone()),
                         ),
                     )

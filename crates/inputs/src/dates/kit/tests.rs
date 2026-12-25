@@ -1,6 +1,6 @@
 mod common {
     //! Fixtures use the production window entry point with deterministic test bounds.
-    use gpui_base::Root;
+    use guiraffe_components::kit::base::Root;
     use guiraffe_gpui::{
         App, Bounds, Entity, Pixels, Point, Render, Size, TestAppContext, Window, WindowBounds,
         WindowHandle, WindowOptions,
@@ -18,7 +18,7 @@ mod common {
                     size,
                 })
                 .unwrap_or_else(|| Bounds::maximized(None, cx));
-            let (window, content) = gpui_base::open_window(
+            let (window, content) = guiraffe_components::kit::base::open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     ..Default::default()
@@ -35,7 +35,7 @@ use super::{
     date_picker::{DatePicker, DatePickerEvent, DatePickerState, DateRangePreset, DateTime},
     time_field::{HourCycle, TimePrecision},
 };
-use gpui_component::Disableable;
+use guiraffe_components::kit::Disableable;
 use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Context, ElementId, Entity, TestAppContext, Window, div, prelude::*, px, size,
@@ -333,7 +333,7 @@ fn ui_macro_uses_native_date_and_time_builder_methods() {
         date_picker::{DatePicker, DatePickerState},
         time_field::{TimeField, TimeFieldState},
     };
-    use gpui_component::Sizable;
+    use guiraffe_components::kit::Sizable;
     use guiraffe_macros::ui;
 
     fn example(date: &Entity<DatePickerState>, time: &Entity<TimeFieldState>) -> impl IntoElement {

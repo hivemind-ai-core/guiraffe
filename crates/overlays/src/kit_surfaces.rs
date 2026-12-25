@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui_component::{Icon, Side, button::Button, kbd::Kbd, menu::PopupMenuItem};
+use guiraffe_components::kit::{Icon, Side, button::Button, kbd::Kbd, menu::PopupMenuItem};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,

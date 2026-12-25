@@ -69,7 +69,7 @@ struct Fixture {
 }
 
 fn fixture(cx: &mut TestAppContext) -> Fixture {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     cx.update(guiraffe_layout::init);
     let renders: [RenderCounter; 3] = Default::default();
     let presses: [Rc<Cell<usize>>; 3] = Default::default();

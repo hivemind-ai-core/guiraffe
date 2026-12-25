@@ -313,16 +313,18 @@ fn unchanged_repaints_allocate_nothing(cx: &mut TestAppContext) {
     ] {
         let mut mounted = None;
         let window = cx.update(|cx| {
-            let opened = gpui_base::open_window(Default::default(), cx, |_, cx| {
-                let state = cx.new(|cx| CalendarState::new(model(), date(), CalendarZone::Utc, cx));
-                mounted = Some(state.clone());
-                state.update(cx, |state, cx| {
-                    state.set_now(instant(21, 11), cx);
-                    state.set_view(view, cx);
+            let opened =
+                guiraffe_components::kit::base::open_window(Default::default(), cx, |_, cx| {
+                    let state =
+                        cx.new(|cx| CalendarState::new(model(), date(), CalendarZone::Utc, cx));
+                    mounted = Some(state.clone());
+                    state.update(cx, |state, cx| {
+                        state.set_now(instant(21, 11), cx);
+                        state.set_view(view, cx);
+                    });
+                    let host = cx.new(|_| Host { state });
+                    cx.new(|_| ReplayHost(host.into()))
                 });
-                let host = cx.new(|_| Host { state });
-                cx.new(|_| ReplayHost(host.into()))
-            });
             opened
                 .unwrap_or_else(|error| panic!("open {view:?}: {error}"))
                 .0
@@ -330,7 +332,7 @@ fn unchanged_repaints_allocate_nothing(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let mut draw = || {
             let counted = window.update(cx, |_, window, cx| {
-                gpui_base::test_support::begin_frame(window);
+                guiraffe_components::kit::base::test_support::begin_frame(window);
                 let before = allocations();
                 window.draw(cx).clear(cx);
                 allocations() - before

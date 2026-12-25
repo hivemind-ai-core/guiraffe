@@ -1,5 +1,5 @@
 use crate::common;
-use gpui_component::{
+use guiraffe_components::kit::{
     Disableable, IndexPath,
     checkbox::Checkbox,
     select::{SearchableVec, Select, SelectEvent, SelectState},
@@ -68,7 +68,7 @@ impl Render for Form {
 
 #[guiraffe_gpui::test]
 fn checkbox_switch_and_tabs_report_controlled_state(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| Form {
             agreed: false,
@@ -121,7 +121,7 @@ fn checkbox_switch_and_tabs_report_controlled_state(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| Form {
             agreed: false,
@@ -160,7 +160,7 @@ async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     for searchable in [false, true] {
         let (handle, handle_content) =
             common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
@@ -258,7 +258,7 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
 struct HoverHelp;
 impl Render for HoverHelp {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        use gpui_component::{button::Button, hover_card::HoverCard};
+        use guiraffe_components::kit::{button::Button, hover_card::HoverCard};
         use guiraffe_gpui::test::TestSupportExt as _;
         div().size_full().flex().flex_col().gap_8().children([
             HoverCard::new("help")
@@ -287,7 +287,7 @@ impl Render for HoverHelp {
 
 #[guiraffe_gpui::test]
 async fn real_hover_card_opens_and_closes_after_pointer_delays(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |_window, cx| {
         let view = cx.new(|_| HoverHelp);
         view
@@ -325,7 +325,7 @@ impl Render for DisconnectedCheckbox {
 
 #[guiraffe_gpui::test]
 fn checkbox_click_cannot_fabricate_a_successful_state_change(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| DisconnectedCheckbox));
     cx.update_window(handle.into(), |_, window, cx| {
         window.click("agree", cx);
@@ -348,7 +348,7 @@ impl Render for SearchableLanguageForm {
 }
 
 fn open_searchable_language(cx: &mut TestAppContext) -> AnyWindowHandle {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| {
             let items = SearchableVec::new(vec!["Dutch", "English", "French", "Hungarian"]);

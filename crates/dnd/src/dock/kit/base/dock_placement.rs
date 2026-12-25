@@ -7,7 +7,7 @@
 
 use guiraffe_gpui::{Bounds, Pixels, Point, px};
 
-use gpui_base::PANEL_MIN_SIZE;
+use guiraffe_components::kit::base::PANEL_MIN_SIZE;
 
 use super::state::DockPlacement;
 

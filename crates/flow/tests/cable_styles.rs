@@ -51,7 +51,7 @@ fn solid_dashed_and_dotted_at_two_zooms_in_both_themes() -> anyhow::Result<()> {
             let graph = graph()?;
             let image = Snapshotter::new()?
                 .with_setup(move |cx| {
-                    gpui_component::init(cx);
+                    guiraffe_components::kit::init(cx);
                     apply(
                         GuiraffeTheme {
                             scheme,

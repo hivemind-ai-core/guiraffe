@@ -17,13 +17,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
     )?;
     guiraffe_gpui::application().run(move |cx| {
-        gpui_component::init(cx);
-        let result = gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| match Flow::new(graph, cx) {
-                Ok(flow) => flow,
-                Err(error) => panic!("validated demo: {error}"),
-            })
-        });
+        guiraffe_components::kit::init(cx);
+        let result =
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+                cx.new(|cx| match Flow::new(graph, cx) {
+                    Ok(flow) => flow,
+                    Err(error) => panic!("validated demo: {error}"),
+                })
+            });
         if let Err(error) = result {
             eprintln!("{error}");
         }

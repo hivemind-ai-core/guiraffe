@@ -3,7 +3,7 @@
 //! handle (Popover::anchor_point) that keeps its Select open and returns focus to the handle.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_component::{
+use guiraffe_components::kit::{
     popover::Popover,
     select::{Select, SelectState},
 };
@@ -150,7 +150,7 @@ fn mount_with(
     positions: Vec<(u64, (f64, f64))>,
 ) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         guiraffe_core::apply(Default::default(), cx);
         guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
@@ -391,7 +391,9 @@ fn native_menu_resolves_the_pressed_handle_before_release(cx: &mut TestAppContex
             h.set_context_menu(
                 Some(Rc::new(move |key, menu, _, _| {
                     log.borrow_mut().push(key);
-                    menu.item(gpui_component::menu::PopupMenuItem::new("Reset point"))
+                    menu.item(guiraffe_components::kit::menu::PopupMenuItem::new(
+                        "Reset point",
+                    ))
                 })),
                 cx,
             )
@@ -427,7 +429,7 @@ fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppC
         }
     }
     cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         guiraffe_core::apply(Default::default(), cx);
         guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
@@ -442,7 +444,7 @@ fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppC
                 Some(Rc::new(move |key, menu, _, _| {
                     let picked = picked.clone();
                     menu.item(
-                        gpui_component::menu::PopupMenuItem::new("Reset point")
+                        guiraffe_components::kit::menu::PopupMenuItem::new("Reset point")
                             .on_click(move |_, _, _| picked.set(key)),
                     )
                 })),
@@ -458,7 +460,7 @@ fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppC
     vcx.run_until_parked();
     vcx.update(|w, cx| {
         w.render_frame(cx);
-        let (_, bounds) = gpui_base::OverlayNode::surfaces(w, cx)
+        let (_, bounds) = guiraffe_components::kit::base::OverlayNode::surfaces(w, cx)
             .into_iter()
             .find(|(depth, _)| *depth == 1)
             .expect("nested menu");
@@ -618,7 +620,7 @@ fn the_anchored_popover_opens_at_the_handle_keeps_its_select_and_returns_focus(
     m.vcx.run_until_parked();
     let list = m.vcx.update(|window, cx| {
         window.render_frame(cx);
-        gpui_base::OverlayNode::surfaces(window, cx)
+        guiraffe_components::kit::base::OverlayNode::surfaces(window, cx)
             .into_iter()
             .find(|(depth, _)| *depth == 1)
             .map(|(_, bounds)| bounds)

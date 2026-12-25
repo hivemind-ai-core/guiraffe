@@ -3,7 +3,7 @@
 //! [`SegmentedStyle::TABS`], [`SegmentedStyle::TABS_VERTICAL`] and
 //! [`SegmentedStyle::PILL_TABS`].
 
-use gpui_component::{Icon, IconName};
+use crate::kit::{Icon, IconName};
 use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Size, StateKind, Variant, protocol::Source};
 use guiraffe_gpui::{
     Context, IntoElement, MouseButton, ParentElement, SharedString, TestSupportExt, Window, div,

@@ -10,14 +10,12 @@ publish = false
 workspace = true
 
 [dependencies]
-gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-components.workspace = true
 guiraffe-ui.workspace = true
 
 [dev-dependencies]
-gpui-component = { workspace = true, features = ["test-support"] }
 anyhow.workspace = true
 guiraffe-test = { path = "../../crates/test", features = ["snapshot"] }
 

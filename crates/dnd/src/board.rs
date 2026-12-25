@@ -4,9 +4,9 @@ use crate::{
     edge_scroll,
     sortable::{SortDrag, SortEvent, Sortable},
 };
-use gpui_base::{ElementExt, TestSupportExt, spring};
-use gpui_component::ActiveTheme;
 use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
+use guiraffe_components::kit::ActiveTheme;
+use guiraffe_components::kit::base::{ElementExt, TestSupportExt, spring};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, RING_OFFSET, RING_WIDTH, Size, StateColors, StateKind, Variant,
     focus_ring, ring_visible,
@@ -734,14 +734,15 @@ impl Render for SortableBoard {
             })
             .unwrap_or_default();
         let columns = self.lists().iter().enumerate().map(|(list, cards)| {
-            let measure_card =
-                |row: gpui_base::ObservedElement<guiraffe_gpui::Stateful<guiraffe_gpui::Div>>,
-                 index| {
-                    let targets = targets.clone();
-                    row.on_prepaint(move |bounds, _, _| {
-                        targets.borrow_mut().cards.insert((list, index), bounds);
-                    })
-                };
+            let measure_card = |row: guiraffe_components::kit::base::ObservedElement<
+                guiraffe_gpui::Stateful<guiraffe_gpui::Div>,
+            >,
+                                index| {
+                let targets = targets.clone();
+                row.on_prepaint(move |bounds, _, _| {
+                    targets.borrow_mut().cards.insert((list, index), bounds);
+                })
+            };
             let rows = cards.iter().enumerate().filter_map(|(index, card)| {
                 let focus = self.focus.get(&card.id)?;
                 self.pick(scope, list, index)?;
@@ -925,7 +926,7 @@ mod tests {
         let events = Rc::new(RefCell::new(Vec::new()));
         let log = events.clone();
         let board = cx.update(|cx| {
-            gpui_component::init(cx);
+            guiraffe_components::kit::init(cx);
             let board = cx.new(|cx| {
                 SortableBoard::new(
                     vec![
@@ -1008,7 +1009,7 @@ mod tests {
         let renders = Rc::new(Cell::new(0));
         let counter = renders.clone();
         let (root, window) = cx.add_window_view(move |_, cx| {
-            gpui_component::init(cx);
+            guiraffe_components::kit::init(cx);
             let board = cx.new(|cx| {
                 SortableBoard::new(
                     vec![
@@ -1199,7 +1200,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn columns_are_the_drop_targets(cx: &mut TestAppContext) {
         let board = cx.update(|cx| {
-            gpui_component::init(cx);
+            guiraffe_components::kit::init(cx);
             cx.new(|cx| {
                 board_with(
                     vec![
@@ -1249,7 +1250,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn drop_feedback_shows_only_while_dragging(cx: &mut TestAppContext) {
         let board = cx.update(|cx| {
-            gpui_component::init(cx);
+            guiraffe_components::kit::init(cx);
             cx.new(|cx| board_with(vec![("Backlog", vec![1, 2]), ("Done", vec![])], cx))
         });
         let view = board.clone();

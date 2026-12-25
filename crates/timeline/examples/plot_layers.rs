@@ -6,7 +6,7 @@ fn main() {
     guiraffe_gpui::application()
         .with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT)
         .run(|cx| {
-            gpui_component::init(cx);
+            guiraffe_components::kit::init(cx);
             guiraffe_core::apply(Default::default(), cx);
             let result = cx.open_window(WindowOptions::default(), |window, cx| {
                 let mut curve = Curve::default();
@@ -24,7 +24,7 @@ fn main() {
                     view.insert_at(0.5, cx);
                     view.select_key(0, 1, cx);
                 });
-                cx.new(|cx| gpui_component::Root::new(view, window, cx))
+                cx.new(|cx| guiraffe_components::kit::Root::new(view, window, cx))
             });
             if let Err(error) = result {
                 eprintln!("Cannot open plot example: {error}");

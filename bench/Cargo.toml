@@ -47,8 +47,6 @@ nix = { version = "0.31", features = ["signal", "process"] }
 iai-callgrind = { version = "=0.16.1", optional = true }
 
 [dev-dependencies]
-gpui-base.workspace = true
-gpui-component = { workspace = true, features = ["test-support"] }
 guiraffe-test = { path = "../crates/test", features = ["render"] }
 nix = { version = "0.31", features = ["time"] }
 backtrace = "0.3"

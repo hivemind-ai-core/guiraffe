@@ -1,6 +1,6 @@
 use crate::common;
-use gpui_base::Root;
-use gpui_component::input::{Enter, Input, InputEvent, InputState};
+use guiraffe_components::kit::base::Root;
+use guiraffe_components::kit::input::{Enter, Input, InputEvent, InputState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, Entity, IntoElement, Render, SharedString,
     Subscription, TestAppContext, Window, WindowHandle, div, point, prelude::*, px, size,
@@ -40,7 +40,7 @@ impl Render for EditingForm {
 }
 
 fn editing_form(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<EditingForm>) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     common::open_window(cx, Some(size(px(640.), px(360.))), |window, cx| {
         cx.new(|cx| {
             let first = cx.new(|cx| InputState::new(window, cx));

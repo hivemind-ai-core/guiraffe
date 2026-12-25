@@ -4,7 +4,7 @@
 
 use std::{fmt::Write as _, sync::Arc};
 
-use gpui_component::input::{Input, InputEvent, InputState};
+use guiraffe_components::kit::input::{Input, InputEvent, InputState};
 use guiraffe_components::{SegmentedControl, SegmentedEvent, Text, Title};
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_datagrid::{
@@ -215,7 +215,7 @@ fn main() {
             guiraffe_datagrid::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let orders = cx.new(|cx| Orders::new(window, cx));
-                cx.new(|cx| gpui_component::Root::new(orders, window, cx))
+                cx.new(|cx| guiraffe_components::kit::Root::new(orders, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the orders window: {error}");

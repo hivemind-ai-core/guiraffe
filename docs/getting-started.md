@@ -200,7 +200,7 @@ fn main() {
             guiraffe_components::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let hello = cx.new(|_| Hello);
-                cx.new(|cx| gpui_component::Root::new(hello, window, cx))
+                cx.new(|cx| guiraffe_components::kit::Root::new(hello, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the window: {error}");
@@ -756,7 +756,7 @@ impl RenderOnce for SaveButton {
         Button::new("save")
             .label(format!("Save ({:?})", ctx.control_size))
             .primary()
-            .with_size(gpui_component::Size::from(ctx.control_size))
+            .with_size(guiraffe_components::kit::Size::from(ctx.control_size))
     }
 }
 

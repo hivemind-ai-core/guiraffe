@@ -18,7 +18,7 @@ use crate::NodeId;
 /// stay listed as its path. It runs in bounded steps on the UI thread, so keep it cheap.
 pub type RowFilter = Rc<dyn Fn(NodeId) -> bool>;
 
-pub(super) type Row = gpui_base::ObservedElement<Stateful<Div>>;
+pub(super) type Row = guiraffe_components::kit::base::ObservedElement<Stateful<Div>>;
 type PressPosition = Rc<dyn Fn(&App) -> Option<Point<Pixels>>>;
 #[derive(Clone)]
 pub(super) struct NativeRow {
@@ -338,8 +338,8 @@ mod tests {
         &mut VisualTestContext,
     ) {
         cx.update(|cx| {
-            gpui_base::init(cx);
-            gpui_component::init(cx);
+            guiraffe_components::kit::base::init(cx);
+            guiraffe_components::kit::init(cx);
             guiraffe_core::apply(Default::default(), cx);
             guiraffe_dnd::init(cx);
         });
@@ -362,7 +362,7 @@ mod tests {
                 tree: view.clone(),
                 dropped: dropped.clone(),
             });
-            gpui_base::Root::new(panel, window, cx)
+            guiraffe_components::kit::base::Root::new(panel, window, cx)
         });
         window.run_until_parked();
         (view, events, dropped, window)

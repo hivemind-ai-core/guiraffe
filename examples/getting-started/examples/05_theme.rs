@@ -2,7 +2,7 @@
 //!
 //! `cargo run -p getting-started-examples --example 05_theme`
 
-use gpui_component::{
+use guiraffe_components::kit::{
     Sizable,
     button::{Button, ButtonVariants},
     switch::Switch,
@@ -40,7 +40,7 @@ impl RenderOnce for SaveButton {
         Button::new("save")
             .label(format!("Save ({:?})", ctx.control_size))
             .primary()
-            .with_size(gpui_component::Size::from(ctx.control_size))
+            .with_size(guiraffe_components::kit::Size::from(ctx.control_size))
     }
 }
 
@@ -218,7 +218,7 @@ fn main() {
             );
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let lab = cx.new(ThemeLab::new);
-                cx.new(|cx| gpui_component::Root::new(lab, window, cx))
+                cx.new(|cx| guiraffe_components::kit::Root::new(lab, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the theme window: {error}");

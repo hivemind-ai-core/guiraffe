@@ -9,27 +9,62 @@ homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
 rust-version.workspace = true
+build = "build.rs"
+
+[features]
+# The criterion bench. Opt-in, so workspace test builds do not unify GPUI's bench support.
+bench = ["gpui/bench-support"]
+decimal = ["guiraffe-text/decimal"]
+inspector = ["gpui/inspector", "guiraffe-text/inspector"]
+syntect = ["guiraffe-text/syntect"]
+tree-sitter = ["guiraffe-text/tree-sitter"]
+tree-sitter-cmake = ["tree-sitter", "guiraffe-text/tree-sitter-cmake"]
+tree-sitter-python = ["tree-sitter", "guiraffe-text/tree-sitter-python"]
+tree-sitter-rust = ["tree-sitter", "guiraffe-text/tree-sitter-rust"]
+
+[[bench]]
+name = "motion"
+harness = false
+required-features = ["bench"]
 
 [lints]
 workspace = true
 
 [dependencies]
-gpui-base.workspace = true
 guiraffe-icons.workspace = true
-gpui-component.workspace = true
 anyhow.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-layout.workspace = true
 guiraffe-geometry.workspace = true
 guiraffe-motion.workspace = true
+guiraffe-text.workspace = true
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", version = "0.1.0", features = ["windows-manifest-provided-by-host"] }
+instant = { version = "0.1", features = ["wasm-bindgen"] }
+itertools = "0.13.0"
+lsp-types = { version = "0.97.0", features = ["proposed"] }
+notify = "8.2.0"
+once_cell = "1.19.0"
+paste = "1"
+regex = "1"
+ropey = { version = "=2.0.0-beta.1", features = ["metric_chars", "metric_lines_lf", "metric_utf16"] }
+schemars = "1"
+serde.workspace = true
+serde_json.workspace = true
+smallvec.workspace = true
+smol = "2"
+tracing = "0.1.41"
+uuid = "1.10"
+web-time = "1"
 guiraffe-state.workspace = true
 
 [dev-dependencies]
-gpui-component = { workspace = true, features = ["test-support"] }
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["windows-manifest-provided-by-host", "test-support"] }
+criterion = "0.8"
+indoc = "2"
+markdown = { version = "1.0.0", features = ["serde"] }
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["snapshot", "render", "layout", "inspect"] }
-serde_json.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
 proptest = "1"
 

@@ -5,7 +5,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use gpui_component::{
+use guiraffe_components::kit::{
     Disableable, Selectable,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
@@ -403,7 +403,7 @@ fn main() {
                 let shell = cx.new(|cx| Shell::new(store, window, cx));
                 #[cfg(feature = "devtools")]
                 shell.read(cx).devtools.clone().focus(window, cx);
-                cx.new(|cx| gpui_component::Root::new(shell, window, cx))
+                cx.new(|cx| guiraffe_components::kit::Root::new(shell, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the todos window: {error}");

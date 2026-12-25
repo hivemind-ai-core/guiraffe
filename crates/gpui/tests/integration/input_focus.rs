@@ -1,7 +1,7 @@
 use crate::common;
 
-use gpui_base::Root;
-use gpui_component::{
+use guiraffe_components::kit::base::Root;
+use guiraffe_components::kit::{
     button::Button,
     input::{AnyInputState, Editor, EditorState, Input, InputState, Textarea, TextareaState},
 };
@@ -53,7 +53,7 @@ impl Render for InputFocus {
 }
 
 fn open_inputs(cx: &mut TestAppContext, buttons: bool) -> (WindowHandle<Root>, Entity<InputFocus>) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| InputFocus {
             inputs: std::array::from_fn(|_| cx.new(|cx| InputState::new(window, cx))),
@@ -276,7 +276,7 @@ impl Render for MultilineFocus {
 }
 
 fn exercise_multiline_body_focus(cx: &mut TestAppContext, code_editor: bool) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, view) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| MultilineFocus {
             previous: cx.new(|cx| InputState::new(window, cx)),

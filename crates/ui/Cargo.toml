@@ -15,7 +15,6 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
-gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-macros.workspace = true
@@ -28,7 +27,6 @@ imbl = "7.0"
 
 [dev-dependencies]
 guiraffe-icons.workspace = true
-gpui-component = { workspace = true, features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["render"] }
 guiraffe-ui = { path = ".", features = ["test-support"] }
 serde_json.workspace = true

@@ -4,14 +4,14 @@ use crate::{
     Payload, Value,
     widget::{NodeView, Registry, Schema, Widget},
 };
-use gpui_component::{
+use guiraffe_components::controls::{ToggleLook, ToggleStyle};
+use guiraffe_components::kit::{
     Disableable, FocusableExt, Sizable,
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
     select::{Select, SelectEvent, SelectState},
     switch::Switch,
 };
-use guiraffe_components::controls::{ToggleLook, ToggleStyle};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Role,

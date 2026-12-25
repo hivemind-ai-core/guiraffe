@@ -19,7 +19,7 @@ default = []
 devtools = ["dep:guiraffe-gpui", "guiraffe-gpui/profiler", "dep:guiraffe-core", "dep:guiraffe-state", "dep:guiraffe-motion", "dep:serde_json"]
 
 [dependencies]
-gpui-component.workspace = true
+guiraffe-components.workspace = true
 guiraffe-gpui = { workspace = true, optional = true }
 guiraffe-core = { workspace = true, optional = true }
 guiraffe-state = { workspace = true, optional = true }
@@ -27,7 +27,6 @@ guiraffe-motion = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
-gpui-component = { workspace = true, features = ["test-support"] }
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["snapshot", "render"] }
 

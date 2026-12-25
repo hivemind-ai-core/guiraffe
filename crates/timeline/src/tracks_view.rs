@@ -3121,8 +3121,8 @@ impl TracksView {
                             .child(crate::locks::probe(
                                 "track-lock",
                                 i,
-                                gpui_component::button::Button::new(("track-lock", i))
-                                    .icon(gpui_component::Icon::new(if locked {
+                                guiraffe_components::kit::button::Button::new(("track-lock", i))
+                                    .icon(guiraffe_components::kit::Icon::new(if locked {
                                         guiraffe_icons::IconName::Lock
                                     } else {
                                         guiraffe_icons::IconName::LockOpen

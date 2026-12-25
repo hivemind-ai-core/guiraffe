@@ -91,7 +91,7 @@ fn mount_impl(
         let ui = DataUi::new(&doc, Arc::new(Registry::with_builtins()), logic, cx).expect("host");
         mounted = Some(ui.clone());
         let view: guiraffe_gpui::AnyView = if native_root {
-            cx.new(|cx| gpui_component::Root::new(ui, window, cx))
+            cx.new(|cx| guiraffe_components::kit::Root::new(ui, window, cx))
                 .into()
         } else {
             ui.into()

@@ -51,7 +51,7 @@ impl Render for Host {
 #[guiraffe_gpui::test]
 fn keyboard_toggle_polling_and_controls_preserve_app_renders(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         init(cx);
         init(cx);
     });
@@ -280,7 +280,7 @@ fn panels_in_both_schemes() {
         let mut snap = Snapshotter::new()
             .unwrap_or_else(|e| panic!("{e}"))
             .with_setup(move |cx| {
-                gpui_component::init(cx);
+                guiraffe_components::kit::init(cx);
                 guiraffe_core::apply(
                     GuiraffeTheme {
                         scheme,
@@ -367,7 +367,7 @@ fn panels_in_both_schemes() {
 
 #[guiraffe_gpui::test]
 fn root_focus_supports_shortcut_without_a_focused_app_control(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let mut handle = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let tools = Devtools::new(cx);

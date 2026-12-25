@@ -4,14 +4,14 @@ use std::{
     rc::Rc,
 };
 
-use gpui_component::{
+use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_components::kit::{
     Sizable,
     badge::Badge,
     button::Button,
     checkbox::Checkbox,
     input::{Input, InputState},
 };
-use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, Focusable, HeadlessAppContext, InteractiveElement,
     IntoElement, Keystroke, Modifiers, MouseMoveEvent, ParentElement, PlatformInput, Render,

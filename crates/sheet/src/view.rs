@@ -6,8 +6,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui_component::input::{Input, InputState};
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
+use guiraffe_components::kit::input::{Input, InputState};
 use guiraffe_core::{GuiraffeTheme, Variant, state::StateKind};
 use guiraffe_datagrid::Nav;
 use guiraffe_gpui::{

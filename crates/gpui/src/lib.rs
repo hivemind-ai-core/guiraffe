@@ -5,7 +5,7 @@
 //!
 //! On desktop, `application` opens the platform. Mobile applications supply their backend
 //! to `Application::with_platform`. Windows with a Root, and the controls, come from the
-//! crates above (`gpui_component::init` and `gpui_component::open_window`):
+//! crates above (`guiraffe_components::kit::init` and `guiraffe_components::kit::open_window`):
 //!
 //! ```no_run
 //! use guiraffe_gpui::*;

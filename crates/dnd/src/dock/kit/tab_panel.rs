@@ -16,7 +16,7 @@ use crate::dock::kit::base::{
     AnyDrag, DockPlacement, DragPanel, DropIndicator, NodeId, PaneNode, PaneRef, PanelId,
     TabGroupContext, TabGroupRenderer,
 };
-use gpui_base::spring;
+use guiraffe_components::kit::base::spring;
 use guiraffe_gpui::{
     Anchor, AnyElement, AnyView, App, AppContext as _, Context, Div, Empty,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, ScrollHandle, SharedString,
@@ -27,7 +27,7 @@ use guiraffe_gpui::{
 use crate::dock::kit::{
     ClosePanel, PanelControl, PanelHandle, PanelStyle, SkinShared, ToggleZoom, toggle_dock_by_user,
 };
-use gpui_component::{
+use guiraffe_components::kit::{
     ActiveTheme as _, IconName, Selectable as _, Sizable as _,
     button::{Button, ButtonCustomVariant, ButtonVariants as _},
     h_flex,
@@ -866,7 +866,7 @@ mod tests {
         DockSkin, Panel, panel_handle,
         test_support::{HideableProbe, MeasuredProbe},
     };
-    use gpui_component::ElementExt as _;
+    use guiraffe_components::kit::ElementExt as _;
 
     struct Probe {
         focus_handle: FocusHandle,

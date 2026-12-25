@@ -14,9 +14,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-gpui-base.workspace = true
 guiraffe-icons.workspace = true
-gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-components.workspace = true
@@ -24,7 +22,6 @@ chrono.workspace = true
 
 [dev-dependencies]
 guiraffe-macros.workspace = true
-gpui-component = { workspace = true, features = ["test-support"] }
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["snapshot", "render", "layout"] }
 image = { version = "0.25", default-features = false, features = ["png"] }

@@ -25,7 +25,7 @@ fn graph() -> Graph {
 type Sources = Rc<RefCell<Vec<Source>>>;
 
 fn mount(cx: &mut TestAppContext) -> (Entity<FlowState>, Sources, Sources, &mut VisualTestContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (view, vcx) =
         cx.add_window_view(|_, cx| FlowState::new(graph(), cx).unwrap_or_else(|e| panic!("{e:?}")));
     vcx.run_until_parked();

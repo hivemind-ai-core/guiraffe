@@ -29,9 +29,9 @@
 //! Payloads: `set_value` takes a `Bool`, `Num` or `Str` matching the control.
 //! `select` and a menu's `activate` take a `Num` index. `increment` and
 //! `decrement` take `Null`.
-use gpui_component::IconName;
-pub use gpui_component::button::ButtonVariant;
-use gpui_component::{
+use crate::kit::IconName;
+pub use crate::kit::button::ButtonVariant;
+use crate::kit::{
     Disableable, IndexPath, Selectable, Sizable, Size as KitSize,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,

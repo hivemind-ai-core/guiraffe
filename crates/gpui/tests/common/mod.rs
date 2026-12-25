@@ -1,6 +1,6 @@
 //! Fixtures use the production window entry point with deterministic test bounds.
 #![allow(dead_code)]
-use gpui_base::Root;
+use guiraffe_components::kit::base::Root;
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Bounds, Context, Entity, Pixels, Point, Render, Size,
     TestAppContext, Window, WindowBounds, WindowHandle, WindowOptions,
@@ -18,7 +18,7 @@ pub fn open_window<V: Render>(
                 size,
             })
             .unwrap_or_else(|| Bounds::maximized(None, cx));
-        let (window, content) = gpui_base::open_window(
+        let (window, content) = guiraffe_components::kit::base::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()

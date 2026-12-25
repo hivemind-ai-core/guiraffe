@@ -1,5 +1,5 @@
 mod common;
-use gpui_component::{
+use guiraffe_components::kit::{
     button::Button,
     input::{Input, InputState},
 };
@@ -55,7 +55,7 @@ impl Render for Profile {
 
 #[guiraffe_gpui::test]
 fn saves_a_profile_through_the_ui(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, profile) =
         common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
             let view = cx.new(|cx| Profile {

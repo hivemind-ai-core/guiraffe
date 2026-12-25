@@ -93,8 +93,8 @@ fn kit_root_replays_until_child_notification_or_refresh(cx: &mut TestAppContext)
     let paints = Rc::new(Cell::new(0));
     let (handle, child) = cx
         .update(|cx| {
-            gpui_base::init(cx);
-            gpui_base::open_window(Default::default(), cx, |_, cx| {
+            guiraffe_components::kit::base::init(cx);
+            guiraffe_components::kit::base::open_window(Default::default(), cx, |_, cx| {
                 cx.new(|_| Paths(paints.clone()))
             })
         })

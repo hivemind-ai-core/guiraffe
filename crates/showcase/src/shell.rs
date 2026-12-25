@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use gpui_component::input::{Input, InputEvent, InputState};
+use guiraffe_components::kit::input::{Input, InputEvent, InputState};
 use guiraffe_components::{ActionIcon, Text, Title};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Scheme, Size, StateKind, Variant, focus_ring, focus_scope,

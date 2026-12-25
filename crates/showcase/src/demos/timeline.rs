@@ -8,7 +8,7 @@ use guiraffe_gpui::{
 };
 use guiraffe_timeline::*;
 
-use gpui_component::button::Button;
+use guiraffe_components::kit::button::Button;
 use guiraffe_components::{SegmentedControl, SegmentedEvent, Text};
 use guiraffe_core::{ColorName, Size};
 

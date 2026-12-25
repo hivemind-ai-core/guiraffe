@@ -5,4 +5,4 @@ selection, the text input engine, and the Base theme and global state they draw 
 register with.
 
 Moved from GPUI Kit Base (Apache-2.0, Longbridge) in #299; modified by the GUIraffe
-authors. `gpui_base` re-exports everything here under its old paths.
+authors. `guiraffe_components::kit::base` re-exports everything here under its old paths.

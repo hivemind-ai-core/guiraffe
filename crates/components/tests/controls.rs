@@ -1,7 +1,7 @@
 //! API conventions §12.5 interaction tests for ActionIcon, close_button and Pill remove.
 use std::{cell::Cell, rc::Rc};
 
-use gpui_component::input::{Input, InputState};
+use guiraffe_components::kit::input::{Input, InputState};
 use guiraffe_components::{ActionIcon, Pill, close_button};
 use guiraffe_core::focus_scope;
 use guiraffe_gpui::{

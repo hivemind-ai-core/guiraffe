@@ -1,4 +1,4 @@
-use gpui_component::input::{Input, InputEvent, InputState};
+use guiraffe_components::kit::input::{Input, InputEvent, InputState};
 use guiraffe_gpui::{
     AppContext, ClipboardItem, Context, Entity, TestAppContext, Window, WindowHandle, div,
     prelude::*, test::TestWindowExt,
@@ -37,8 +37,13 @@ impl Render for HistoryInputs {
     }
 }
 
-fn inputs(cx: &mut TestAppContext) -> (WindowHandle<gpui_base::Root>, Entity<HistoryInputs>) {
-    cx.update(gpui_component::init);
+fn inputs(
+    cx: &mut TestAppContext,
+) -> (
+    WindowHandle<guiraffe_components::kit::base::Root>,
+    Entity<HistoryInputs>,
+) {
+    cx.update(guiraffe_components::kit::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| HistoryInputs {
             text: cx.new(|cx| InputState::new(window, cx)),

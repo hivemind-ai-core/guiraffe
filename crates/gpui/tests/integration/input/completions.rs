@@ -9,7 +9,7 @@ use std::{
     task::{Poll, Waker},
 };
 
-use gpui_component::input::{
+use guiraffe_components::kit::input::{
     CodeActionProvider, CompletionProvider, Editor, EditorState, Input, InputEvent, InputState,
     Rope, ShowCompletions,
 };
@@ -165,7 +165,7 @@ impl Render for CompletionEditor {
 }
 
 struct Fixture {
-    handle: WindowHandle<gpui_base::Root>,
+    handle: WindowHandle<guiraffe_components::kit::base::Root>,
     state: Entity<EditorState>,
     provider: Rc<Suggestions>,
     view: Entity<CompletionEditor>,
@@ -193,7 +193,7 @@ impl Fixture {
     }
 
     fn with_activation(cx: &mut TestAppContext, provider: Suggestions, activate: bool) -> Self {
-        cx.update(gpui_component::init);
+        cx.update(guiraffe_components::kit::init);
         let provider = Rc::new(provider);
         let (handle, view) =
             common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
@@ -1561,7 +1561,7 @@ impl Definitions {
     }
 }
 
-impl gpui_component::input::DefinitionProvider for Definitions {
+impl guiraffe_components::kit::input::DefinitionProvider for Definitions {
     fn definitions(
         &self,
         text: &Rope,
@@ -1613,7 +1613,7 @@ fn definition_fixture(
     cx.update(|cx| {
         cx.bind_keys([guiraffe_gpui::KeyBinding::new(
             "f12",
-            gpui_component::input::GoToDefinition,
+            guiraffe_components::kit::input::GoToDefinition,
             Some("Input"),
         )])
     });

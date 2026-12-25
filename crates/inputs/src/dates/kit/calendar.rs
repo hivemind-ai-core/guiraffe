@@ -4,7 +4,7 @@ use guiraffe_gpui::{
     SharedString, StyleRefinement, Styled, Window, prelude::FluentBuilder as _, px,
 };
 
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable, Size, StyledExt as _};
+use guiraffe_components::kit::{ActiveTheme, Icon, IconName, Sizable, Size, StyledExt as _};
 
 use super::base::calendar::{Calendar as BaseCalendar, CalendarItemKind};
 pub use super::base::calendar::{CalendarEvent, CalendarState, Date, Matcher};

@@ -59,8 +59,11 @@ fn seen(phase: &'static str, cx: &guiraffe_gpui::App) -> Seen {
         primary: t.primary_color(),
         body: t.surface_shades().body,
         text: t.surface_shades().text,
-        kit_primary: gpui_component::theme::Theme::global(cx).primary,
-        base_foreground: gpui_base::Theme::global(cx).tokens.colors.foreground,
+        kit_primary: guiraffe_components::kit::theme::Theme::global(cx).primary,
+        base_foreground: guiraffe_components::kit::base::Theme::global(cx)
+            .tokens
+            .colors
+            .foreground,
         outline: t.surface_shades().outline,
         scope: guiraffe_gpui::active_global_scope(),
     }
@@ -578,7 +581,7 @@ fn a_global_theme_change_reaches_scoped_faceplates(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn a_popover_inside_a_scope_paints_with_the_scope_palette(cx: &mut TestAppContext) {
-    use gpui_component::{button::Button, popover::Popover};
+    use guiraffe_components::kit::{button::Button, popover::Popover};
     struct Host;
     impl Render for Host {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

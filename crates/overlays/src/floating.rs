@@ -1,6 +1,6 @@
 //! Controlled floating tooltip; anchor coordinates are window logical pixels.
 use crate::position::{FloatingOptions, Rect};
-use gpui_base::TestSupportExt;
+use guiraffe_components::kit::base::TestSupportExt;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, px,
@@ -37,7 +37,7 @@ impl RenderOnce for FloatingTooltip {
         let theme = GuiraffeTheme::global(cx);
         let surface = theme.surfaces();
         let content = div().id(self.id).test_support().child(
-            gpui_base::Tooltip::new("tooltip-surface")
+            guiraffe_components::kit::base::Tooltip::new("tooltip-surface")
                 .bg(surface.surface.to_hsla())
                 .border_1()
                 .border_color(surface.border.to_hsla())

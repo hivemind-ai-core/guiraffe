@@ -20,7 +20,7 @@ pub fn is_forked_crate(name: &str) -> bool {
 
 pub fn public_surface(crates: &Path) -> BTreeSet<String> {
     let mut result = BTreeSet::new();
-    let kit_components = crates.join("gpui-component/src");
+    let kit_components = crates.join("components/src/kit");
     let mut kit_modules = BTreeMap::new();
     for dir in fs::read_dir(crates).expect("workspace crates") {
         let dir = dir.expect("crate directory entry");
@@ -79,7 +79,10 @@ fn rust_files(dir: &Path) -> Vec<std::path::PathBuf> {
         }
         // #299 WP5 keeps the moved Kit engines separate from document authoring.
         // WP14 classifies the dock surface when it merges with the host API.
-        if path.ends_with("dnd/src/dock/kit") || path.ends_with("inputs/src/dates/kit") {
+        if path.ends_with("components/src/kit")
+            || path.ends_with("dnd/src/dock/kit")
+            || path.ends_with("inputs/src/dates/kit")
+        {
             continue;
         }
         if path.is_dir() {
@@ -216,8 +219,10 @@ impl Inventory {
                     }
                 }
                 Item::Use(item) if matches!(item.vis, Visibility::Public(_)) => {
-                    if let UseTree::Path(kit) = &item.tree
-                        && kit.ident == "gpui_component"
+                    if let UseTree::Path(root) = &item.tree
+                        && (root.ident == "guiraffe_components" || root.ident == "crate")
+                        && let UseTree::Path(kit) = root.tree.as_ref()
+                        && kit.ident == "kit"
                     {
                         collect_imports(&kit.tree, Path::new(""), &mut self.kit_imports);
                     }

@@ -19,8 +19,8 @@ mod style;
 mod widget_specs;
 pub use composer::Composer;
 
-use gpui_base::TestSupportExt;
 use guiraffe_components::Text;
+use guiraffe_components::kit::base::TestSupportExt;
 use guiraffe_core::{GuiraffeTheme, Size, StyleContext};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, Global, IntoElement, ParentElement, Render,

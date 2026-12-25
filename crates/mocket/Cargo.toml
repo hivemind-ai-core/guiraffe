@@ -24,7 +24,6 @@ name = "guiraffe-mocket"
 path = "src/main.rs"
 
 [dev-dependencies]
-gpui-component = { workspace = true, features = ["test-support"] }
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["snapshot"] }
 guiraffe-components = { path = "../components" }

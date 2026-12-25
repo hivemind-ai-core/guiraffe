@@ -259,7 +259,7 @@ fn shell(splitter: &Entity<SplitterState>) -> Div {
 fn main() {
     guiraffe_gpui::application().run(|cx| {
         guiraffe_layout::init(cx);
-        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
             let splitter = SplitterState::new(cx);
             let shell = AppShellState::new(cx);
             let main = cx.new(|_| GalleryMain {

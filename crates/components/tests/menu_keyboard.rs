@@ -1,7 +1,7 @@
 //! Keyboard navigation in a menu with section labels skips the labels (issue 149).
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_component::{menu::PopupMenu, menu::PopupMenuItem};
+use guiraffe_components::kit::{menu::PopupMenu, menu::PopupMenuItem};
 use guiraffe_gpui::{
     Context, Entity, Focusable, IntoElement, ParentElement, Render, TestAppContext, Window, div, px,
 };

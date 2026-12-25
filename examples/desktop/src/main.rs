@@ -11,8 +11,8 @@
 //! to bring it back; use the tray menu's Quit to exit).
 use std::time::Duration;
 
-use gpui_component::button::Button;
 use guiraffe_commands::{Command, CommandId, Commands, Payload};
+use guiraffe_components::kit::button::Button;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions,
@@ -197,8 +197,8 @@ fn main() {
     guiraffe_gpui::application()
         .with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT)
         .run(move |cx| {
-            gpui_component::init(cx);
-            gpui_component::init(cx);
+            guiraffe_components::kit::init(cx);
+            guiraffe_components::kit::init(cx);
             guiraffe_commands::init(cx);
             desktop::init(cx);
             WindowManager::init(

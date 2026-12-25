@@ -24,7 +24,7 @@ use guiraffe_gpui::{
     WeakEntity, Window,
 };
 
-use gpui_component::{button::Button, menu::PopupMenu};
+use guiraffe_components::kit::{button::Button, menu::PopupMenu};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelStyle {
@@ -456,7 +456,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn the_tab_bar_recovers_presentation_from_a_base_panel_handle(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            let _ = gpui_base::Theme::global_mut(cx);
+            let _ = guiraffe_components::kit::base::Theme::global_mut(cx);
         });
         let recovered = Rc::new(RefCell::new(Recovered::default()));
         let skin = Rc::new(Skin {
@@ -496,7 +496,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn a_panel_rebuilt_from_persisted_state_is_recoverable(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            let _ = gpui_base::Theme::global_mut(cx);
+            let _ = guiraffe_components::kit::base::Theme::global_mut(cx);
         });
         let recovered = Rc::new(RefCell::new(Recovered::default()));
         let skin = Rc::new(Skin {
@@ -537,7 +537,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn a_panel_base_was_handed_directly_is_not_recoverable(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            let _ = gpui_base::Theme::global_mut(cx);
+            let _ = guiraffe_components::kit::base::Theme::global_mut(cx);
         });
         let recovered = Rc::new(RefCell::new(Recovered::default()));
         let skin = Rc::new(Skin {

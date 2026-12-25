@@ -33,7 +33,9 @@ impl Render for Host {
 }
 
 /// A menu over 3 categories × 6 commands, mounted in a real headless window.
-fn mount(cx: &mut TestAppContext) -> guiraffe_gpui::WindowHandle<gpui_base::Root> {
+fn mount(
+    cx: &mut TestAppContext,
+) -> guiraffe_gpui::WindowHandle<guiraffe_components::kit::base::Root> {
     cx.update(init);
     cx.update(|cx| {
         let commands = Commands::new(cx);
@@ -87,7 +89,7 @@ fn median(values: &[u64]) -> u64 {
 
 fn count_repaint(
     cx: &mut TestAppContext,
-    window: guiraffe_gpui::WindowHandle<gpui_base::Root>,
+    window: guiraffe_gpui::WindowHandle<guiraffe_components::kit::base::Root>,
 ) -> guiraffe_test::alloc::Counts {
     let (_, counts) = count_allocations(|| {
         cx.update_window(window.into(), |_, window, cx| {

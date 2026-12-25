@@ -128,7 +128,7 @@ fn open(
         let sibling = cx.new(|_| Sibling(RenderCounter::new()));
         let root = cx.new(|_| Root { host, sibling });
         scene = Some(root.clone());
-        gpui_base::Root::new(root, window, cx)
+        guiraffe_components::kit::base::Root::new(root, window, cx)
     });
     let root = scene.unwrap_or_else(|| panic!("calendar test root missing"));
     let (state, counter) = vcx.update(|_, cx| {

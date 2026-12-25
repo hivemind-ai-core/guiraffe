@@ -2,7 +2,6 @@
 //! of the same window without the ribbon (the leader is a once-per-window keystroke
 //! interceptor, not a per-frame listener). An open, unchanged ribbon
 //! stays within budget and does not grow.
-use gpui_base::Root;
 use guiraffe_commands::{
     Command, CommandId, Commands, Payload, init,
     ribbon::{
@@ -10,6 +9,7 @@ use guiraffe_commands::{
         RibbonModel, RibbonState, ribbon_scope,
     },
 };
+use guiraffe_components::kit::base::Root;
 use guiraffe_gpui::{
     AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render, Styled,
     TestAppContext, Window, WindowBounds, WindowHandle, WindowOptions, div, point, px, size,

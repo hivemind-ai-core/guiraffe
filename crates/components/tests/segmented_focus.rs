@@ -1,8 +1,8 @@
 //! SegmentedControl, API conventions §12 / §12.2: no focus on click, opt-in keyboard, disabled,
 //! AccessKit roles, and layout that never moves on focus / click / selection.
 //! Regression: the showcase Grid knob ("4 / 6 / 12") grew by a 1px border on click/focus.
-use gpui_component::input::{Input, InputState};
 use guiraffe_components::SegmentedControl;
+use guiraffe_components::kit::input::{Input, InputState};
 use guiraffe_core::focus_scope;
 use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,

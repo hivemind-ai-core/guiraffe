@@ -32,20 +32,20 @@ reachable by name:
 
 It also owns what every layer above shares: the element extensions (`StyledExt`,
 `h_flex`/`v_flex`, `InteractiveElementExt`, `Placement`, `measure`) and UI test
-observation (`TestSupportExt`, `test_support`). Base (`guiraffe-gpui-base`) depends on it.
+observation (`TestSupportExt`, `test_support`). Base (`guiraffe-components`) depends on it.
 
 `test-support` is published through Cargo `links` metadata: crates above that build
 observation code read `DEP_GUIRAFFE_GPUI_TEST_SUPPORT` in their `build.rs` and set
 `cfg(guiraffe_test_support)`, so they always agree with this crate's `ObservedElement`
 whatever feature set Cargo unifies for them.
 
-`guiraffe_gpui::application()` opens the platform. The controls live in `guiraffe-gpui-component`
-(imported as `gpui_component`) and the icons in `guiraffe-icons`, which
-depend on this crate and on `guiraffe-core`; `gpui_component::init` initializes
+`guiraffe_gpui::application()` opens the platform. The controls live in `guiraffe-components`
+(imported as `guiraffe_components::kit`) and the icons in `guiraffe-icons`, which
+depend on this crate and on `guiraffe-core`; `guiraffe_components::kit::init` initializes
 the GUIraffe theme and the controls:
 
 ```rust
-use gpui_component::button::*;
+use guiraffe_components::kit::button::*;
 use guiraffe_gpui::*;
 
 struct Hello;
@@ -58,15 +58,15 @@ impl Render for Hello {
 
 fn main() {
     guiraffe_gpui::application().run(|cx| {
-        gpui_component::init(cx);
-        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
+        guiraffe_components::kit::init(cx);
+        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
             .expect("failed to open window");
     });
 }
 ```
 
 The `inspector`, `decimal`, `syntect` and `tree-sitter-*` features are on
-`guiraffe-gpui-component`. `test-support` turns on GPUI's test harness
+`guiraffe-components`. `test-support` turns on GPUI's test harness
 for `#[guiraffe_gpui::test]`, `TestAppContext`, `VisualTestContext`, and native-platform
 rendering support; enable it under `[dev-dependencies]`. It also exposes
 `guiraffe_gpui::test::{TestWindowExt, TestAppContextExt, TestSupportExt, ElementSnapshot}` for

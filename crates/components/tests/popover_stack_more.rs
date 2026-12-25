@@ -3,8 +3,8 @@
 //! sibling's list does not.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_base::OverlayNode;
-use gpui_component::{
+use guiraffe_components::kit::base::OverlayNode;
+use guiraffe_components::kit::{
     button::Button,
     menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
     popover::Popover,
@@ -122,7 +122,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         guiraffe_components::init(cx);
     });
     let log = Log::default();

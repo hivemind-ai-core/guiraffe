@@ -5,7 +5,7 @@ use guiraffe_gpui::{
     RenderOnce, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
 };
 
-use gpui_component::{
+use guiraffe_components::kit::{
     ActiveTheme as _, Disableable, Sizable, Size, StyleSized as _, StyledExt as _,
     ThemeStyled as _, input::input_style,
 };
@@ -209,10 +209,14 @@ mod tests {
         let state = cx.update(|_, cx| view.read(cx).state.clone());
         let segment = |cx: &mut guiraffe_gpui::VisualTestContext, id: &'static str| {
             cx.update(|window, _| {
-                gpui_base::test_support::find(window, &[], &ElementId::from(id))
-                    .expect("segment is painted")
-                    .bounds()
-                    .center()
+                guiraffe_components::kit::base::test_support::find(
+                    window,
+                    &[],
+                    &ElementId::from(id),
+                )
+                .expect("segment is painted")
+                .bounds()
+                .center()
             })
         };
         let blank = guiraffe_gpui::point(px(180.), segment(cx, "hour").y);

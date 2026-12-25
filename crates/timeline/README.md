@@ -1,6 +1,6 @@
 # guiraffe-timeline
 
-Time-based plots and editors on `PlotSurface`, with pure axis, curve, channel-selection, clip and schedule models. Initialize Kit with `gpui_component::init(cx)` and apply a `GuiraffeTheme` before constructing native views.
+Time-based plots and editors on `PlotSurface`, with pure axis, curve, channel-selection, clip and schedule models. Initialize Kit with `guiraffe_components::kit::init(cx)` and apply a `GuiraffeTheme` before constructing native views.
 
 `PlotSurface` has an x `Axis`, optional y `ValueRange` and ordered `Layer` stack. Custom layers append visible-coordinate `plot::Primitive` commands in `Layer::prepaint`; the native canvas paints them in order. Built-ins are `Ruler`, `Gridlines`, `GridMarks`, `Playhead`, `SelectionBox`, `Markers`, `Zebra` and `BackgroundBands`. `add_layer`, `insert_layer` and `clear_layers` control composition. `navigate` implements pan/anchored zoom, and `fit` frames a range. Ruler layers target a separate header, sharing the body axis.
 

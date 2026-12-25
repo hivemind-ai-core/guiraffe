@@ -29,7 +29,7 @@ ksni = { version = "0.3.7", optional = true, default-features = false, features 
 tray-icon = { version = "0.26", optional = true, default-features = false }
 
 [dev-dependencies]
-gpui-component = { workspace = true, features = ["test-support"] }
+guiraffe-components = { path = "../components" }
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 
 [features]

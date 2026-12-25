@@ -3,8 +3,8 @@
 //! cannot currently be covered through the public test API.
 
 use crate::common;
-use gpui_base::Root;
-use gpui_component::input::{Input, InputContentType, InputEvent, InputState};
+use guiraffe_components::kit::base::Root;
+use guiraffe_components::kit::input::{Input, InputContentType, InputEvent, InputState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable, Subscription,
     TestAppContext, Window, WindowHandle, div, point, prelude::*, test::TestWindowExt,
@@ -58,7 +58,7 @@ fn fixture(
     cx: &mut TestAppContext,
     configure: impl FnOnce(InputState) -> InputState,
 ) -> (WindowHandle<Root>, Entity<Constraints>) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| {
             let input = cx.new(|cx| configure(InputState::new(window, cx)));

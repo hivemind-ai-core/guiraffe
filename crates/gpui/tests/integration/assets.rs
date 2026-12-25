@@ -19,8 +19,8 @@ fn assets_are_usable_through_kit_without_component() {
 
 #[test]
 fn component_uses_the_shared_names_for_elements_and_views() {
-    use gpui_component::IconName as ComponentIconName;
-    use gpui_component::{Icon, IconNameExt};
+    use guiraffe_components::kit::IconName as ComponentIconName;
+    use guiraffe_components::kit::{Icon, IconNameExt};
     let _: fn(ComponentIconName, &mut guiraffe_gpui::App) -> guiraffe_gpui::Entity<Icon> =
         ComponentIconName::view;
     assert_eq!(ComponentIconName::Search.path(), "icons/search.svg");

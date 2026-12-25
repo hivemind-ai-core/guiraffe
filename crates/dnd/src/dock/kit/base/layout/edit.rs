@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use guiraffe_gpui::Pixels;
 
-use gpui_base::Placement;
+use guiraffe_components::kit::base::Placement;
 
 use super::node::{NodeId, NodeKind, PaneNode, PanelId};
 use super::tree::PaneTree;
@@ -347,7 +347,7 @@ fn split_parent_of(path: &super::tree::NodePath) -> Option<(super::tree::NodePat
 #[cfg(test)]
 mod tests {
     use super::super::*;
-    use gpui_base::Placement;
+    use guiraffe_components::kit::base::Placement;
     use guiraffe_gpui::{Axis, px};
 
     fn panel(n: u64) -> PanelId {

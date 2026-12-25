@@ -1,7 +1,7 @@
 //! The segment engine: equal-height segments on a track, with a measured indicator layer
 //! that slides with a spring (or jumps). Draws [`SegmentedStyle::SEGMENTED`].
 
-use gpui_component::{
+use crate::kit::{
     Icon, IconName, Sizable,
     button::{Button, ButtonVariants},
 };

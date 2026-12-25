@@ -3,8 +3,8 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use gpui_base::TestSupportExt;
-use gpui_component::button::Button;
+use guiraffe_components::kit::base::TestSupportExt;
+use guiraffe_components::kit::button::Button;
 use guiraffe_components::{Text, Title};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
 use guiraffe_gpui::{

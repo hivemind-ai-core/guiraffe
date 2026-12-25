@@ -31,6 +31,7 @@ pub mod highlight;
 pub mod hit;
 pub mod icons;
 pub mod kbd;
+pub mod kit;
 pub mod level_bar;
 pub mod live_layer;
 pub mod live_readout;
@@ -111,7 +112,7 @@ pub use typography::{Text, Title};
 
 /// Initialize dependencies (theme, motion). Idempotent.
 pub fn init(cx: &mut guiraffe_gpui::App) {
-    gpui_component::init(cx);
+    crate::kit::init(cx);
     guiraffe_motion::init(cx);
     segmented::init(cx);
     canvas::init(cx);

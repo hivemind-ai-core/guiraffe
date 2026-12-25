@@ -1,7 +1,7 @@
 //! The dock area: the trees, the entity cache that mirrors them, and the
 //! reconciliation that keeps the two in step.
 
-use gpui_base::TestSupportExt as _;
+use guiraffe_components::kit::base::TestSupportExt as _;
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
@@ -16,7 +16,7 @@ use guiraffe_gpui::{
     div, prelude::FluentBuilder as _, px,
 };
 
-use gpui_base::{
+use guiraffe_components::kit::base::{
     ElementExt as _, PANEL_MIN_SIZE, Placement, ResizablePanelEvent, ResizableState,
     ResizeHandleContext, h_resizable, resizable_panel, v_resizable,
 };
@@ -2082,7 +2082,7 @@ mod tests {
 
     fn setup(cx: &mut TestAppContext) -> (Entity<DockArea>, &mut VisualTestContext) {
         cx.update(|cx| {
-            let _ = gpui_base::Theme::global_mut(cx);
+            let _ = guiraffe_components::kit::base::Theme::global_mut(cx);
         });
         cx.add_window_view(|window, cx| DockArea::new("test-dock", None, window, cx))
     }
@@ -3314,7 +3314,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn an_unbuildable_panel_becomes_the_skins_placeholder(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            let _ = gpui_base::Theme::global_mut(cx);
+            let _ = guiraffe_components::kit::base::Theme::global_mut(cx);
         });
         let asked: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
         let skin = Rc::new(PlaceholderSkin {
@@ -4094,7 +4094,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) -> (Entity<DockArea>, DrawLog, &mut VisualTestContext) {
         cx.update(|cx| {
-            let _ = gpui_base::Theme::global_mut(cx);
+            let _ = guiraffe_components::kit::base::Theme::global_mut(cx);
         });
         let tab_bars: DrawLog = Rc::default();
         let skin = Rc::new(RecordingSkin {

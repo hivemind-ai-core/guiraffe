@@ -3,7 +3,7 @@ use crate::{
     message::{Disclosures, MessageView, RowLayout},
     scroll::Stickiness,
 };
-use gpui_base::TestSupportExt;
+use guiraffe_components::kit::base::TestSupportExt;
 use guiraffe_core::{Size, StyleContext, Variant};
 use guiraffe_gpui::{prelude::*, *};
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
@@ -359,7 +359,7 @@ impl Render for History {
 mod tests {
     use super::{History, RETAINED_ROWS, RowCache};
     use crate::{Message, MessageId, Role};
-    use gpui_base::TextSelection;
+    use guiraffe_components::kit::base::TextSelection;
     use guiraffe_gpui::{
         AppContext, Entity, ListOffset, Modifiers, MouseButton, Pixels, Point, TestAppContext,
         VisualTestContext, point, px,

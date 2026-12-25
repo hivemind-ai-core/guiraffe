@@ -5,11 +5,11 @@
 use crate::disclosure_motion;
 use std::rc::Rc;
 
-use gpui_base::{
+use crate::kit::base::{
     Accordion as KitAccordion, AccordionHeader, AccordionItem as KitItem, AccordionPanel,
     AccordionTrigger, MotionReveal,
 };
-use gpui_component::{Icon, IconName};
+use crate::kit::{Icon, IconName};
 use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Press, PressableExt, Size, keyed_focus};
 use guiraffe_gpui::{prelude::*, *};
 

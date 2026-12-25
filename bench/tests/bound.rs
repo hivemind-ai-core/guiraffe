@@ -8,8 +8,8 @@
 
 use std::cell::{Cell, RefCell};
 
-use gpui_component::{Sizable, badge::Badge, checkbox::Checkbox};
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_components::kit::{Sizable, badge::Badge, checkbox::Checkbox};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,
     SharedString, Styled, Window, WindowHandle, div, px, size,

@@ -17,10 +17,10 @@ use crate::plot::append_diamond;
 use crate::{
     Axis, LockStyle, Playhead, PlotSurface, SelectionBox, TimeFormat, Zebra, dope_model::DopeModel,
 };
-use gpui_component::{ActiveTheme, Theme, tooltip::Tooltip};
 use guiraffe_components::gesture::{
     Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures, Modifiers,
 };
+use guiraffe_components::kit::{ActiveTheme, Theme, tooltip::Tooltip};
 use guiraffe_core::{A11yDisabledExt, ColorName, GuiraffeTheme, StateKind, Variant};
 use guiraffe_geometry::spatial::GRAB_HANDLE;
 use guiraffe_gpui::{

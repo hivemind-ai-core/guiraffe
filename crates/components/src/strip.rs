@@ -25,7 +25,7 @@
 
 use std::rc::Rc;
 
-use gpui_component::{IconName, menu::PopupMenuItem};
+use crate::kit::{IconName, menu::PopupMenuItem};
 use guiraffe_core::{
     Orientation, Size,
     protocol::{Action, ActionBus, ControlId, Source, names},

@@ -652,11 +652,11 @@ impl guiraffe_gpui::Render for PanelDemo {
 }
 
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
-    use gpui_component::IconName;
     use guiraffe_components::controls::{
         ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
         ToggleStyle, ValueControl, ValueStyle,
     };
+    use guiraffe_components::kit::IconName;
     let button = |b: guiraffe_components::controls::ButtonBuilder,
                   window: &mut Window,
                   cx: &mut App| { AnyView::from(b.small().build(window, cx)) };
@@ -779,7 +779,7 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Ten editing tools in rows of three widths: what doesn't fit moves into the "…" menu.
 fn overflow_toolbar(_: &mut Window, cx: &mut App) -> AnyView {
-    use gpui_component::{Sizable, button::Button};
+    use guiraffe_components::kit::{Sizable, button::Button};
     const TOOLS: [&str; 10] = [
         "Select",
         "Draw",

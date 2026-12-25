@@ -1823,7 +1823,7 @@ impl Render for FlowViewport {
                     .top(px(p.y - 34.))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
-                        gpui_component::button::Button::new("flow-delete")
+                        guiraffe_components::kit::button::Button::new("flow-delete")
                             .label("Delete selected")
                             .tab_stop(guiraffe_core::tab_stop(None))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -1856,7 +1856,7 @@ impl Render for FlowViewport {
 }
 impl FlowViewport {
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        use gpui_component::button::Button;
+        use guiraffe_components::kit::button::Button;
         div()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .absolute()
@@ -1908,7 +1908,7 @@ mod widget_specs;
 /// Register the retained node graph for document authoring.
 pub fn init(cx: &mut App) {
     if !cx.has_global::<GuiraffeTheme>() {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
     }
     state::document::register(cx);
 }

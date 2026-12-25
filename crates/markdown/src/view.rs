@@ -63,7 +63,7 @@ pub struct MarkdownState {
     /// incremental runs (its settled point belongs to different text).
     replaced: u64,
     stats: MarkdownStats,
-    menu: gpui_component::TextMenu,
+    menu: guiraffe_components::kit::TextMenu,
     /// Markdown extensions, built once so a re-parse never happens because a
     /// host rebuilt the element.
     #[cfg(feature = "mermaid")]
@@ -100,7 +100,7 @@ impl MarkdownState {
         let share_initial_parse =
             source.len() > 32 * 1024 && pushed == source.len() && !source.contains('$');
         let (text, initial_analysis) = if share_initial_parse {
-            let (sender, receiver) = gpui_base::async_util::unbounded();
+            let (sender, receiver) = guiraffe_components::kit::base::async_util::unbounded();
             let mut analysis = DocumentAnalysis::default();
             let text = cx.new(|cx| {
                 TextViewState::markdown_with_initial_sections(
@@ -143,7 +143,7 @@ impl MarkdownState {
             dirty: false,
             replaced: 0,
             stats: MarkdownStats::default(),
-            menu: gpui_component::TextMenu::new(),
+            menu: guiraffe_components::kit::TextMenu::new(),
             #[cfg(feature = "mermaid")]
             extensions: Self::extensions(),
         };
@@ -179,7 +179,7 @@ impl MarkdownState {
     }
 
     /// The selection context menu (Copy, Select all) shown on right-click / Shift+F10.
-    pub fn context_menu(&self) -> &gpui_component::TextMenu {
+    pub fn context_menu(&self) -> &guiraffe_components::kit::TextMenu {
         &self.menu
     }
 
@@ -573,7 +573,7 @@ impl RenderOnce for MarkdownView {
             return root;
         }
         let menu = state.read(cx).menu.clone();
-        gpui_component::text_menu::text_view_menu(
+        guiraffe_components::kit::text_menu::text_view_menu(
             root,
             format!("markdown/{id}"),
             &menu,
@@ -587,8 +587,10 @@ impl RenderOnce for MarkdownView {
 
 /// The copy affordance shown under a code block: a ghost icon button that copies the
 /// code and shows a check mark for two seconds.
-fn copy_button(code: &gpui_base::text::CodeBlock) -> guiraffe_gpui::AnyElement {
-    use gpui_component::{
+fn copy_button(
+    code: &guiraffe_components::kit::base::text::CodeBlock,
+) -> guiraffe_gpui::AnyElement {
+    use guiraffe_components::kit::{
         IconName, Sizable as _,
         button::{Button, ButtonVariants as _},
     };

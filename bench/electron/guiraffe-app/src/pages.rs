@@ -4,7 +4,7 @@
 use std::{sync::Arc, time::Duration};
 
 use guiraffe_gpui::{AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, prelude::*, px};
-use gpui_component::{
+use guiraffe_components::kit::{
         ActiveTheme, Sizable,
         button::{Button, ButtonVariants},
         chart::{BarChart, LineChart},

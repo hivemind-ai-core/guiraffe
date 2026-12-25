@@ -11,7 +11,6 @@ use crate::{
         Decide, Decision, Export, LoadRequest, Loaded, LoadedGolden, Mode, Review, Row, Shared,
     },
 };
-use gpui_component::button::Button;
 use guiraffe_commands::{
     Command, CommandId, CommandScope, Commands, Handler, Keybinding,
     ribbon::{
@@ -22,6 +21,7 @@ use guiraffe_commands::{
 use guiraffe_components::controls::{
     ButtonControl, SelectControl, TextInputControl, ValueControl, ValueStyle,
 };
+use guiraffe_components::kit::button::Button;
 use guiraffe_components::mapping::{Unit, ValueMap};
 use guiraffe_core::{
     GuiraffeTheme,

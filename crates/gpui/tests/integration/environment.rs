@@ -1,6 +1,6 @@
 use crate::common;
 
-use gpui_component::{
+use guiraffe_components::kit::{
     button::Button,
     input::{Input, InputState},
 };
@@ -36,7 +36,7 @@ impl Render for Editor {
 
 #[guiraffe_gpui::test]
 fn resize_and_display_scale_keep_input_state_and_pointer_targets(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, editor) = common::open_window(cx, Some(size(px(640.), px(360.))), |window, cx| {
         cx.new(|cx| Editor {
             input: cx.new(|cx| InputState::new(window, cx)),
@@ -73,7 +73,7 @@ fn resize_and_display_scale_keep_input_state_and_pointer_targets(cx: &mut TestAp
 
 #[guiraffe_gpui::test]
 fn clipboard_transfers_between_windows_without_sharing_editor_state(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (source, source_editor) =
         common::open_window(cx, Some(size(px(400.), px(200.))), |window, cx| {
             cx.new(|cx| Editor {

@@ -15,8 +15,6 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
-gpui-base.workspace = true
-gpui-component.workspace = true
 guiraffe-text.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
@@ -29,7 +27,6 @@ schemars = "1"
 
 [dev-dependencies]
 guiraffe-icons.workspace = true
-gpui-component = { workspace = true, features = ["test-support"] }
 guiraffe-text = { workspace = true, features = ["syntect"] }
 proptest = "1"
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }

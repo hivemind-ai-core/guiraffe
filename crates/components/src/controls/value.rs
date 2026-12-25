@@ -45,10 +45,10 @@ use super::{
     route,
 };
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
+use crate::kit::input::{Input, InputEvent, InputState};
+use crate::kit::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::style::{hsla, surfaces};
-use gpui_component::input::{Input, InputEvent, InputState};
-use gpui_component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use guiraffe_core::ModifiersExt as _;
 use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::protocol::{
@@ -1252,7 +1252,7 @@ impl Render for ValueControl {
             .when(compact && appearance.readout && editing.is_none(), |el| {
                 let tip = text.clone();
                 el.tooltip(move |window, cx| {
-                    gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                    crate::kit::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                 })
             })
             .when(appearance.caption == ValueCaption::Above, |el| {

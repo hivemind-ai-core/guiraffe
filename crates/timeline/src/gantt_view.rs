@@ -830,8 +830,8 @@ impl Render for GanttHeader {
                     .child(crate::locks::probe(
                         "task-lock",
                         i,
-                        gpui_component::button::Button::new(("task-lock", i))
-                            .icon(gpui_component::Icon::new(if locked {
+                        guiraffe_components::kit::button::Button::new(("task-lock", i))
+                            .icon(guiraffe_components::kit::Icon::new(if locked {
                                 guiraffe_icons::IconName::Lock
                             } else {
                                 guiraffe_icons::IconName::LockOpen
@@ -1176,7 +1176,7 @@ mod tests {
         }
 
         cx.update(|cx| {
-            gpui_component::init(cx);
+            guiraffe_components::kit::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let gantt = cx.update(|cx| GanttView::new(tasks(), TimeFormat::Seconds, cx));

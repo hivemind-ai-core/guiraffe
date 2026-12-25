@@ -172,8 +172,8 @@ fn golden_with<const P: bool>(
         let image = Snapshotter::new()
             .unwrap_or_else(|error| panic!("{error}"))
             .with_setup(move |cx| {
-                gpui_base::init(cx);
-                gpui_component::init(cx);
+                guiraffe_components::kit::base::init(cx);
+                guiraffe_components::kit::init(cx);
                 guiraffe_core::apply(
                     GuiraffeTheme {
                         scheme,
@@ -192,7 +192,7 @@ fn golden_with<const P: bool>(
                         view.set_expanded(9, true, cx);
                         build(view, window, cx)
                     });
-                    cx.new(|cx| gpui_base::Root::new(view, window, cx))
+                    cx.new(|cx| guiraffe_components::kit::base::Root::new(view, window, cx))
                 },
             )
             .unwrap_or_else(|error| panic!("{name}: {error:#}"));

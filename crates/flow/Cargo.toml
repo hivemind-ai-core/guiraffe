@@ -15,8 +15,6 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
-gpui-base.workspace = true
-gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-components.workspace = true
@@ -26,7 +24,6 @@ guiraffe-state.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-gpui-component = { workspace = true, features = ["test-support"] }
 anyhow.workspace = true
 guiraffe-test = { path = "../test", features = ["snapshot"] }
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }

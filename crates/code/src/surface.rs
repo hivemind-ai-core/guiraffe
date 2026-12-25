@@ -216,7 +216,7 @@ pub(crate) struct Shared {
     pub text_epoch: Cell<u64>,
     pub overlay_view: RefCell<Option<WeakEntity<OverlayLayer>>>,
     pub focus: FocusHandle,
-    pub menu: gpui_component::TextMenu,
+    pub menu: guiraffe_components::kit::TextMenu,
 }
 /// Composite control handle. All updates publish immutable data or pure leaf notifications;
 /// hosts must keep this handle outside their render state to retain unrelated ancestors.
@@ -274,7 +274,7 @@ impl CodeHandle {
             text_epoch: Cell::default(),
             overlay_view: RefCell::new(None),
             focus: cx.focus_handle(),
-            menu: gpui_component::TextMenu::new(),
+            menu: guiraffe_components::kit::TextMenu::new(),
         });
         let text = cx.new(|_| TextLayer {
             shared: shared.clone(),
@@ -792,7 +792,7 @@ impl CodeHandle {
         }
     }
     /// The selection context menu (open state, entries), for hosts and tests.
-    pub fn context_menu(&self) -> &gpui_component::TextMenu {
+    pub fn context_menu(&self) -> &guiraffe_components::kit::TextMenu {
         &self.shared.menu
     }
     /// Open the selection context menu at `position` (window coordinates). Copy is disabled
@@ -809,13 +809,13 @@ impl CodeHandle {
             .selection()
             .is_some_and(|r| self.document().range(r).is_some_and(|r| !r.is_empty()));
         let (copy, all, numbered) = (self.clone(), self.clone(), self.clone());
-        let mut spec = gpui_component::TextMenuSpec::new(
+        let mut spec = guiraffe_components::kit::TextMenuSpec::new(
             selected,
             move |_, cx| copy.copy(cx),
             move |_, cx| all.select_all(cx),
         )
         .item(
-            gpui_component::TextMenuItem::new("Copy with line numbers", move |_, cx| {
+            guiraffe_components::kit::TextMenuItem::new("Copy with line numbers", move |_, cx| {
                 numbered.copy_with_line_numbers(cx)
             })
             .enabled(selected),
@@ -823,7 +823,7 @@ impl CodeHandle {
         let handler = self.shared.definition.borrow().clone();
         let symbol = at.and_then(|p| self.symbol_at(p));
         if let (Some(handler), Some(range)) = (handler, symbol) {
-            spec = spec.item(gpui_component::TextMenuItem::new(
+            spec = spec.item(guiraffe_components::kit::TextMenuItem::new(
                 "Go to definition",
                 move |window, cx| handler(range, window, cx),
             ));
@@ -1842,7 +1842,7 @@ impl RenderOnce for CodeViewer {
                 }
             })
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if gpui_component::text_menu::is_menu_key(event) {
+                if guiraffe_components::kit::text_menu::is_menu_key(event) {
                     let at = key.selection().map(|r| r.start);
                     key.open_context_menu(key.menu_anchor(), at, window, cx);
                     cx.stop_propagation();

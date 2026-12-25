@@ -2,8 +2,8 @@ use crate::{
     CommandAvailability, Commands,
     service::{InvocationSource, InvokeBinding, MenuRow, ShowCommands},
 };
-use gpui_component::Icon;
-use gpui_component::{
+use guiraffe_components::kit::Icon;
+use guiraffe_components::kit::{
     Sizable,
     button::{Button, ButtonCustomVariant, ButtonVariants},
 };

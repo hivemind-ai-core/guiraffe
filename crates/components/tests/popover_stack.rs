@@ -3,7 +3,7 @@
 //! closes it all; Escape closes one level at a time, and focus returns per issue 276.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_component::{
+use guiraffe_components::kit::{
     button::Button,
     menu::{DropdownMenu, PopupMenuItem},
     popover::Popover,
@@ -104,7 +104,7 @@ impl Render for LinkEditor {
 
 fn mount(cx: &mut TestAppContext) -> (&mut VisualTestContext, Log, FocusHandle) {
     cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         guiraffe_components::init(cx);
     });
     let log = Log::default();
@@ -215,7 +215,7 @@ fn picking_from_a_select_and_using_a_nested_popover_keeps_the_popover_open(
     // The Select list is the overlay opened from the popover (depth 1).
     let list = vcx.update(|window, cx| {
         window.render_frame(cx);
-        gpui_base::OverlayNode::surfaces(window, cx)
+        guiraffe_components::kit::base::OverlayNode::surfaces(window, cx)
             .into_iter()
             .find(|(depth, _)| *depth == 1)
             .map(|(_, bounds)| bounds)
@@ -237,7 +237,7 @@ fn picking_from_a_select_and_using_a_nested_popover_keeps_the_popover_open(
     assert!(
         vcx.update(|window, cx| {
             window.render_frame(cx);
-            gpui_base::OverlayNode::surfaces(window, cx)
+            guiraffe_components::kit::base::OverlayNode::surfaces(window, cx)
                 .iter()
                 .all(|(depth, _)| *depth == 0)
         }),

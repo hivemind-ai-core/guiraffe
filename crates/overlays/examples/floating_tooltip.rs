@@ -56,9 +56,11 @@ impl Render for Demo {
 fn main() {
     guiraffe_gpui::application().run(|cx| {
         guiraffe_overlays::init(cx);
-        if let Err(error) = gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|_| Demo { hovered: false })
-        }) {
+        if let Err(error) =
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+                cx.new(|_| Demo { hovered: false })
+            })
+        {
             eprintln!("{error}");
         }
     });

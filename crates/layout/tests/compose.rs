@@ -148,7 +148,7 @@ impl Render for RegionHost {
 }
 
 fn region_case(cx: &mut TestAppContext, place: Place) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let host_renders = RenderCounter::new();
     let made: Vec<(Entity<Leaf>, RenderCounter)> = (0..3).map(|_| cx.update(leaf)).collect();
     let regions: Vec<Entity<Leaf>> = made.iter().map(|(e, _)| e.clone()).collect();
@@ -229,7 +229,7 @@ impl Render for PaintHost {
 
 #[guiraffe_gpui::test]
 fn a_paint_view_repaints_without_its_host_its_siblings_or_new_layout(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let paints = Rc::new(Cell::new(0));
     let playhead = cx.update(|cx| {
         PaintView::new(
@@ -325,7 +325,7 @@ impl Render for Rows {
 
 #[guiraffe_gpui::test]
 fn a_fused_view_paints_every_item_at_its_cell_without_rendering_the_rows(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let fused = Fused::new(3);
     let bank_renders = RenderCounter::new();
     let rows_renders = RenderCounter::new();
@@ -442,7 +442,7 @@ impl Render for Decorated {
 
 #[guiraffe_gpui::test]
 fn an_overlay_fills_its_element_passes_input_through_and_redraws_alone(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (overlay, overlay_renders) = cx.update(leaf);
     let clicks = Rc::new(Cell::new(0));
     let overlay_clicks = Rc::new(Cell::new(0));

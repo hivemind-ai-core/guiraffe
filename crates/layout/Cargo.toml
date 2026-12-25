@@ -27,8 +27,7 @@ web-time = "1"
 serde_json.workspace = true
 
 [dev-dependencies]
-gpui-base.workspace = true
-gpui-component = { workspace = true, features = ["test-support"] }
+guiraffe-components = { path = "../components" }
 guiraffe-test = { path = "../test", features = ["snapshot", "render"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }

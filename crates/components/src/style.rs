@@ -107,7 +107,7 @@ macro_rules! styled {
 
 /// Apply caller style overrides to a root element.
 pub fn refine<E: guiraffe_gpui::Styled>(el: E, style: &guiraffe_gpui::StyleRefinement) -> E {
-    gpui_base::StyledExt::refine_style(el, style)
+    crate::kit::base::StyledExt::refine_style(el, style)
 }
 
 #[cfg(test)]

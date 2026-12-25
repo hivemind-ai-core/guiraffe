@@ -1,0 +1,63 @@
+mod clear_button;
+mod content_type;
+mod input;
+mod token;
+pub use crate::kit::base::input::{
+    ActivateToken, InlineToken, InlineTokenClickEvent, InlineTokenContext, InlineTokenError,
+    InlineTokenHoverEvent, InlineTokenSpan, InputContent,
+};
+pub use token::InputToken;
+pub mod language_config;
+mod overlay;
+pub(crate) mod popovers;
+mod search;
+mod syntax_context;
+
+pub use crate::kit::base::input::CursorBlink;
+/// The shared editing engine. Internal to the framework: components reach it
+/// through the concrete state of their control, never across the public API.
+pub(crate) use crate::kit::base::input::InputBaseState;
+pub use crate::kit::base::input::{
+    Backspace, BufferPoint, CodeActionItem, CodeActionProvider, CompletionHighlighter,
+    CompletionMenuOptions, CompletionProvider, Copy, Cut, DefinitionProvider, Delete,
+    DeleteToBeginningOfLine, DeleteToEndOfLine, DeleteToNextWordEnd, DeleteToPreviousWordStart,
+    DisplayMap, DisplayPoint, DocumentColorProvider, DocumentRangeSemanticTokensProvider,
+    EditorState, Enter, Escape, FoldRange, GoToDefinition, GutterDecoration,
+    GutterDecorationCollection, HighlightStyleResolver, HoverPopoverState, HoverProvider, Indent,
+    IndentInline, InputEdit, InputEditsEvent, InputEvent, InputHighlighter,
+    InputHighlighterFactory, InputState, Lsp, MaskPattern, MoveDown, MoveEnd, MoveHome, MoveLeft,
+    MovePageDown, MovePageUp, MoveRight, MoveToEnd, MoveToEndOfLine, MoveToNextWord,
+    MoveToPreviousWord, MoveToStart, MoveToStartOfLine, MoveUp, Outdent, OutdentInline,
+    OverviewRulerDecoration, OverviewRulerDecorationCollection, OverviewRulerLane, Paste, Point,
+    PrepaintCaretGeometry, RangeDecoration, RangeDecorationCollection, RangeDecorationStyle, Redo,
+    Replace, Rope, RopeExt, RopeLines, Search, SelectAll, SelectToEnd, SelectToEndOfLine,
+    SelectToNextWordEnd, SelectToPreviousWordStart, SelectToStart, SelectToStartOfLine, Selection,
+    ShowCharacterPalette, ShowCompletions, ShowDocumentHandler, TabSize, TextDecoration,
+    TextDecorationCollection, TextareaState, ToggleCodeActions, Undo, WrappingIndent,
+    highlight_characters, highlight_contains, highlight_prefix,
+};
+pub use crate::kit::base::input::{EditorMode, InputMode, InputModeKind, TextareaMode};
+#[cfg(not(guiraffe_tree_sitter))]
+pub use crate::kit::highlighter::Tree;
+#[doc(hidden)]
+pub use clear_button::clear_button;
+pub use content_type::*;
+#[doc(hidden)]
+mod editor;
+mod group;
+mod state;
+mod textarea;
+pub use crate::kit::base::input::{
+    AutoClosingPair, BracketPair, IndentationRules, LanguageProvider, SyntaxContext,
+    SyntaxContextProvider, set_language_config, set_language_provider,
+};
+pub use editor::Editor;
+pub use group::*;
+pub use input::*;
+pub use lsp_types::Position;
+pub use state::AnyInputState;
+pub use textarea::Textarea;
+
+pub(crate) fn init(cx: &mut gpui::App) {
+    language_config::init(cx);
+}

@@ -1219,8 +1219,8 @@ impl SyntaxHighlighter {
     /// # Example
     ///
     /// ```no_run
-    /// # mod guiraffe_gpui { pub extern crate gpui_component as component; }
-    /// use gpui_component::highlighter::{HighlightTheme, SyntaxHighlighter};
+    /// # mod guiraffe_gpui { pub extern crate guiraffe_components::kit as component; }
+    /// use guiraffe_components::kit::highlighter::{HighlightTheme, SyntaxHighlighter};
     /// use ropey::Rope;
     ///
     /// let code = "fn main() {\n    println!(\"Hello\");\n}";

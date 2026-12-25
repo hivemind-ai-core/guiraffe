@@ -394,13 +394,13 @@ async fn wait_for_has_a_bounded_failure(cx: &mut TestAppContext) {
 }
 
 struct ChoiceStates {
-    checkbox: gpui_base::CheckboxState,
+    checkbox: guiraffe_components::kit::base::CheckboxState,
 }
 impl Render for ChoiceStates {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let checkbox = cx.entity();
         div().flex().gap_4().child(
-            gpui_base::Checkbox::new("mixed")
+            guiraffe_components::kit::base::Checkbox::new("mixed")
                 .state(self.checkbox)
                 .size(px(40.))
                 .on_change(move |state, _, _, cx| {
@@ -414,10 +414,10 @@ impl Render for ChoiceStates {
 }
 #[guiraffe_gpui::test]
 fn mixed_checkbox_reports_its_states(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| {
         cx.new(|_| ChoiceStates {
-            checkbox: gpui_base::CheckboxState::Indeterminate,
+            checkbox: guiraffe_components::kit::base::CheckboxState::Indeterminate,
         })
     });
     cx.update_window(handle.into(), |_, window, cx| {
@@ -432,7 +432,7 @@ fn mixed_checkbox_reports_its_states(cx: &mut TestAppContext) {
 }
 
 struct VirtualRows {
-    scroll: gpui_base::VirtualListScrollHandle,
+    scroll: guiraffe_components::kit::base::VirtualListScrollHandle,
 }
 impl Render for VirtualRows {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -442,7 +442,7 @@ impl Render for VirtualRows {
             .w(px(100.))
             .h(px(60.))
             .child(
-                gpui_base::v_virtual_list(
+                guiraffe_components::kit::base::v_virtual_list(
                     cx.entity(),
                     "rows",
                     Rc::new(vec![size(px(100.), px(20.)); 1000]),
@@ -466,7 +466,7 @@ impl Render for VirtualRows {
 fn scrolling_a_real_virtual_list_registers_new_rows_and_releases_old_ones(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, Some(size(px(200.), px(200.))), |_, cx| {
         cx.new(|_| VirtualRows {
-            scroll: gpui_base::VirtualListScrollHandle::new(),
+            scroll: guiraffe_components::kit::base::VirtualListScrollHandle::new(),
         })
     });
     cx.update_window(handle.into(), |_, window, cx| {
@@ -700,7 +700,7 @@ impl Render for KeyboardEvents {
                     }),
             )
             .child(
-                gpui_base::Button::new("activate")
+                guiraffe_components::kit::base::Button::new("activate")
                     .size(px(40.))
                     .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
             )

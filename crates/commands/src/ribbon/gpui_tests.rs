@@ -3,7 +3,7 @@ use crate::{
     Choice, Command, CommandId, CommandScope, Commands, InvocationSource, Keybinding, Param,
     Payload, When, init,
 };
-use gpui_base::Root;
+use guiraffe_components::kit::base::Root;
 use guiraffe_core::protocol::{
     self, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Interceptor, Observe,
 };

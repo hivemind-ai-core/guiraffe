@@ -1,6 +1,6 @@
 //! A tab group's behavior, with no appearance of its own.
 
-use gpui_base::TestSupportExt as _;
+use guiraffe_components::kit::base::TestSupportExt as _;
 use std::{rc::Rc, sync::Arc};
 
 use guiraffe_gpui::{
@@ -9,7 +9,7 @@ use guiraffe_gpui::{
     Render, Stateful, Styled as _, WeakEntity, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use gpui_base::Placement;
+use guiraffe_components::kit::base::Placement;
 
 use super::{
     active::ActiveTracker,

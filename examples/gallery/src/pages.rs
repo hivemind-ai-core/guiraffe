@@ -42,13 +42,13 @@ fn page(title: &'static str, blurb: &'static str) -> guiraffe_gpui::Div {
         .child(Text::new(blurb).dimmed(true))
 }
 
-use gpui_component::Disableable as _;
+use guiraffe_components::kit::Disableable as _;
 
 fn button(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
-) -> gpui_component::button::Button {
-    use gpui_component::button::Button;
+) -> guiraffe_components::kit::button::Button {
+    use guiraffe_components::kit::button::Button;
     Button::new(guiraffe_gpui::ElementId::Name(id.into())).label(label)
 }
 

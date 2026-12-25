@@ -18,8 +18,8 @@ fn fixture() -> Graph {
 #[guiraffe_gpui::test]
 fn canvas_mounts_and_controls_change_viewport(cx: &mut TestAppContext) {
     let (window, view) = cx.update(|cx| {
-        gpui_component::init(cx);
-        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::kit::init(cx);
+        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -46,8 +46,8 @@ fn canvas_mounts_and_controls_change_viewport(cx: &mut TestAppContext) {
 }
 pub(super) fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Flow>) {
     let result = cx.update(|cx| {
-        gpui_component::init(cx);
-        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::kit::init(cx);
+        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -152,8 +152,8 @@ fn culling_unmounts_distant_nodes_and_custom_renderer_is_called(cx: &mut TestApp
     let count = Rc::new(Cell::new(0));
     let observed = count.clone();
     let (w, v) = cx.update(|cx| {
-        gpui_component::init(cx);
-        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::kit::init(cx);
+        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -227,8 +227,8 @@ fn pan_updates_observed_node_bounds(cx: &mut TestAppContext) {
     let count = Rc::new(Cell::new(0));
     let observed = count.clone();
     let (w, v) = cx.update(|cx| {
-        gpui_component::init(cx);
-        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::kit::init(cx);
+        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -455,8 +455,8 @@ fn review_12_unrelated_node_edit_does_not_render_retained_node(cx: &mut TestAppC
     let count = Rc::new(Cell::new(0));
     let observed = count.clone();
     let (w, v) = cx.update(|cx| {
-        gpui_component::init(cx);
-        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::kit::init(cx);
+        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -495,8 +495,8 @@ fn review_12_unrelated_node_edit_does_not_render_retained_node(cx: &mut TestAppC
 #[guiraffe_gpui::test]
 fn review_16_real_self_loop_with_allow_self(cx: &mut TestAppContext) {
     let (w, v) = cx.update(|cx| {
-        gpui_component::init(cx);
-        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::kit::init(cx);
+        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(fixture(), cx)
                     .expect("flow")
@@ -586,8 +586,8 @@ fn review2_first_layout_fits_all_nodes(cx: &mut TestAppContext) {
     )
     .expect("graph");
     let (w, v) = cx.update(|cx| {
-        gpui_component::init(cx);
-        gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::kit::init(cx);
+        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| Flow::new(graph, cx).expect("flow"))
         })
         .expect("window")
@@ -634,17 +634,18 @@ fn review2_portable_host_isolation(cx: &mut TestAppContext) {
     let a = Rc::new(Cell::new(0));
     let b = Rc::new(Cell::new(0));
     let (w, flow) = cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         let flow = cx.new(|cx| crate::Flow::new(fixture(), cx).expect("flow"));
-        let (w, _) = gpui_base::open_window(WindowOptions::default(), cx, |_, cx| {
-            let sibling = cx.new(|_| Sibling(b.clone()));
-            cx.new(|_| Host {
-                flow: flow.clone(),
-                sibling,
-                renders: a.clone(),
+        let (w, _) =
+            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+                let sibling = cx.new(|_| Sibling(b.clone()));
+                cx.new(|_| Host {
+                    flow: flow.clone(),
+                    sibling,
+                    renders: a.clone(),
+                })
             })
-        })
-        .expect("window");
+            .expect("window");
         (w, flow)
     });
     w.update(cx, |_, w, cx| {
@@ -795,7 +796,7 @@ fn background_layout_previews_then_commits_one_undoable_edit(cx: &mut TestAppCon
     use std::time::Duration;
 
     let state = cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         cx.set_reduce_motion(false);
         cx.new(|cx| crate::FlowState::new(fixture(), cx).expect("state"))
     });
@@ -837,7 +838,7 @@ fn cancelling_background_layout_keeps_the_document(cx: &mut TestAppContext) {
 
     let original = fixture();
     let state = cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         cx.new(|cx| crate::FlowState::new(original.clone(), cx).expect("state"))
     });
     cx.update(|cx| {
@@ -1547,7 +1548,7 @@ fn live_tooltips_follow_their_value_without_rendering_the_canvas(cx: &mut TestAp
     use guiraffe_core::live::{LiveCell, LivePublisher};
     use guiraffe_gpui::{Modifiers, VisualTestContext};
     use std::time::Duration;
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let mut graph = fixture();
     graph.edges.insert(1, crate::core::Edge::new(1, 1, 2));
     let (view, vcx) = cx.add_window_view(|_, cx| {
@@ -1791,7 +1792,7 @@ fn ghost_node_is_inert_and_leaves_document_untouched(cx: &mut TestAppContext) {
     use guiraffe_core::live::LiveCell;
     use guiraffe_gpui::Modifiers;
     use std::time::Duration;
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let (view, vcx) = cx.add_window_view(|_, cx| {
         Flow::new(fixture(), cx)
             .expect("flow")

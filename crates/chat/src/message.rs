@@ -1,6 +1,6 @@
 use crate::{Message, Role, ToolCall, ToolStatus};
-use gpui_base::{Avatar, AvatarFallback, TestSupportExt};
 use guiraffe_components::Text;
+use guiraffe_components::kit::base::{Avatar, AvatarFallback, TestSupportExt};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StyleContext, Variant};
 use guiraffe_gpui::{prelude::*, *};
 use guiraffe_motion::{
@@ -17,7 +17,7 @@ use std::rc::Rc;
 pub struct MessageView {
     pub(crate) data: Message,
     pub(crate) markdown: Option<Entity<TextViewState>>,
-    pub(crate) menu: Option<gpui_component::TextMenu>,
+    pub(crate) menu: Option<guiraffe_components::kit::TextMenu>,
     tools: Vec<Entity<ToolCard>>,
     reasoning: Option<Entity<Reasoning>>,
     reasoning_subscription: Option<Subscription>,
@@ -130,7 +130,7 @@ impl MessageView {
             || self
                 .menu
                 .as_ref()
-                .is_some_and(gpui_component::TextMenu::is_open)
+                .is_some_and(guiraffe_components::kit::TextMenu::is_open)
             || self
                 .markdown
                 .as_ref()
@@ -251,7 +251,9 @@ impl Render for MessageView {
             self.markdown_subscription = Some(self.layout.observe(&state, cx));
             state
         });
-        let menu = self.menu.get_or_insert_with(gpui_component::TextMenu::new);
+        let menu = self
+            .menu
+            .get_or_insert_with(guiraffe_components::kit::TextMenu::new);
         let alpha = if let Some(presence) = self.presence.as_mut() {
             match presence.frame(cx.background_executor().now(), &MotionPrefs::global(cx)) {
                 PresenceFrame::Mounted {
@@ -354,7 +356,7 @@ impl Render for MessageView {
                                     .children(self.reasoning.iter().cloned())
                                     .child({
                                         let row = cx.weak_entity();
-                                        gpui_component::text_menu::text_view_menu(
+                                        guiraffe_components::kit::text_menu::text_view_menu(
                                             div().child(markdown(markdown_state)),
                                             format!("chat-message/{}", cx.entity_id()),
                                             menu,
@@ -364,7 +366,7 @@ impl Render for MessageView {
                                                     return Vec::new();
                                                 };
                                                 let raw = row.read(cx).data.text.clone();
-                                                vec![gpui_component::TextMenuItem::new(
+                                                vec![guiraffe_components::kit::TextMenuItem::new(
                                                     "Copy message",
                                                     move |_, cx| {
                                                         cx.write_to_clipboard(

@@ -5,8 +5,8 @@
 
 use std::time::Duration;
 
-use gpui_component::button::Button;
 use guiraffe_components::Text;
+use guiraffe_components::kit::button::Button;
 use guiraffe_core::Size;
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,

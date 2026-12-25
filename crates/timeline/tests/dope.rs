@@ -161,7 +161,7 @@ impl Mounted<'_> {
 
 fn mount(cx: &mut TestAppContext, registered: bool) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
@@ -581,7 +581,7 @@ fn an_expanded_channel_is_a_curve_lane_over_the_same_keys(cx: &mut TestAppContex
 fn value_at_matches_the_drawn_segments() {
     let mut s = Snapshotter::new()
         .unwrap_or_else(|e| panic!("{e}"))
-        .with_setup(gpui_component::init);
+        .with_setup(guiraffe_components::kit::init);
     let width = 600.0;
     let length = 3.0;
     let mut bez = DopeKey::new(2, 1.0, 10.0, Interp::Bezier);
@@ -640,7 +640,7 @@ fn constant_linear_and_bezier_segments_light_and_dark() {
     for scheme in [Scheme::Light, Scheme::Dark] {
         let mut s = Snapshotter::new()
             .unwrap_or_else(|e| panic!("{e}"))
-            .with_setup(gpui_component::init);
+            .with_setup(guiraffe_components::kit::init);
         let img = s
             .render(size(px(640.), px(150.)), move |_, cx| {
                 apply(

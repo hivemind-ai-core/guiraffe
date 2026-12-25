@@ -5,7 +5,7 @@ use guiraffe_gpui::{
 };
 
 use crate::dock::kit::Panel;
-use gpui_component::ActiveTheme as _;
+use guiraffe_components::kit::ActiveTheme as _;
 
 /// Stands in for a panel this build cannot construct — one whose
 /// `panel_name` no [`PanelRegistry`](crate::dock::kit::base::PanelRegistry) builder

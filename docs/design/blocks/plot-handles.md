@@ -11,7 +11,7 @@ block instead of positioning a `div` and a `FocusHandle` per handle.
 |---|---|
 | `PlotHandlesState` (Control and view), `PlotHandle`, `PlotHandleEvent` | `guiraffe_timeline::plot_handles` |
 | Pure parts: `HandleDrag`, `handle_click`, `handle_key`, `reading_order`, `plot_transform` | same module |
-| `Popover::anchor_point(Point)`: a popover with no trigger, anchored to a point | `gpui_component::popover` |
+| `Popover::anchor_point(Point)`: a popover with no trigger, anchored to a point | `guiraffe_components::kit::popover` |
 | `CanvasState::set_focus_indicator(FocusIndicator)`, `focus_ring_visible` | `guiraffe_components::canvas` |
 | `Ink::resolve_hsla` / `Tint::resolve_hsla` (an ink on a `SurfaceKind`) | `guiraffe_timeline::plot` |
 | `Size::handle()` / `Size::handle_hover()` (diameters at rest / hovered) | `guiraffe_core::Size` |

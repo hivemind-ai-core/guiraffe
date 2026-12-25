@@ -15,8 +15,7 @@ forks of third-party code, modified by the GUIraffe authors (the changes are lis
 | guiraffe-gpui-apple | `crates/gpui-apple` | gpui-fast-apple 0.1.15 | Zed Industries, Inc.; Longbridge | Apache-2.0 |
 | guiraffe-gpui-windows | `crates/gpui-windows` | gpui-fast-windows 0.1.15 | Zed Industries, Inc.; Longbridge | Apache-2.0 |
 | guiraffe-gpui | `crates/gpui` | gpui-kit 0.9.1 | Longbridge | Apache-2.0 |
-| guiraffe-gpui-base | `crates/gpui-base` | gpui-base 0.9.1 | Longbridge | Apache-2.0 |
-| guiraffe-gpui-component | `crates/gpui-component` | gpui-component 0.9.1 | Longbridge | Apache-2.0 |
+| guiraffe-components (part) | `crates/components/src/kit` | gpui-base and gpui-component 0.9.1 | Longbridge | Apache-2.0 |
 | guiraffe-icons | `crates/icons` | gpui-kit-assets 0.9.1 | Longbridge; Lucide Icons and Contributors | Apache-2.0; icons ISC |
 | guiraffe-taffy | `crates/taffy` | taffy 0.15.1 | Visly Inc.; the Taffy authors | MIT |
 | guiraffe-mermaid-renderer | `crates/mermaid-renderer` | mermaid-rs-renderer 0.3.1 | the mermaid-rs-renderer contributors | MIT |

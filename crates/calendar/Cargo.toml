@@ -14,8 +14,6 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-gpui-base.workspace = true
-gpui-component.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-components.workspace = true
@@ -25,7 +23,6 @@ serde.workspace = true
 schemars = "1"
 
 [dev-dependencies]
-gpui-component = { workspace = true, features = ["test-support"] }
 anyhow.workspace = true
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test", features = ["snapshot", "render", "layout", "inspect"] }

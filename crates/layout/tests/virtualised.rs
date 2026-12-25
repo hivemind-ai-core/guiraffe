@@ -91,7 +91,7 @@ fn frame(cx: &mut VisualTestContext) {
 }
 
 fn lists(cx: &mut TestAppContext) -> (guiraffe_gpui::Entity<Lists>, &mut VisualTestContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let sync = cx.update(ScrollSync::new);
     // Variable sizes: every tenth row is taller.
     let rows = Rc::new(Extents::new(
@@ -244,7 +244,7 @@ impl Render for GridHost {
 
 #[guiraffe_gpui::test]
 fn a_grid_scrolls_both_axes_without_rendering_its_host(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let sync = cx.update(ScrollSync::new);
     let (view, cx) = cx.add_window_view(|_, _| GridHost {
         renders: RenderCounter::new(),
@@ -302,7 +302,7 @@ impl Render for OverviewHost {
 
 #[guiraffe_gpui::test]
 fn an_overview_jumps_and_pans(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_components::kit::init);
     let sync = cx.update(ScrollSync::new);
     let (_, cx) = cx.add_window_view(|_, _| OverviewHost {
         sync: sync.clone(),

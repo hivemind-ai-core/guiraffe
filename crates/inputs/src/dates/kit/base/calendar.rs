@@ -1,8 +1,8 @@
-use gpui_base::TestSupportExt as _;
+use guiraffe_components::kit::base::TestSupportExt as _;
 use std::rc::Rc;
 
 use chrono::{Datelike, Local, NaiveDate, Weekday};
-use gpui_base::{StyledExt as _, h_flex, v_flex};
+use guiraffe_components::kit::base::{StyledExt as _, h_flex, v_flex};
 use guiraffe_gpui::{
     AnyElement, App, Context, ElementId, Empty, Entity, EventEmitter, FocusHandle,
     InteractiveElement, IntoElement, ParentElement, Render, RenderOnce, SharedString,
@@ -491,7 +491,9 @@ impl CalendarItemState {
 /// An unstyled, pre-wired calendar item passed to the item slot.
 #[derive(IntoElement)]
 pub struct CalendarItem {
-    base: gpui_base::ObservedElement<guiraffe_gpui::Stateful<guiraffe_gpui::Div>>,
+    base: guiraffe_components::kit::base::ObservedElement<
+        guiraffe_gpui::Stateful<guiraffe_gpui::Div>,
+    >,
     state: CalendarItemState,
     style: StyleRefinement,
     children: Vec<AnyElement>,

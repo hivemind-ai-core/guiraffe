@@ -117,7 +117,7 @@ fn message_text_context_menu_copies_selection_and_message(cx: &mut TestAppContex
     let menu = cx.update(|cx| view.read(cx).menu.clone().expect("rendered message menu"));
     assert!(menu.is_open(), "right-click on message text opens the menu");
     assert_eq!(menu.position(), Some(p));
-    let copy = |m: &gpui_component::TextMenu| {
+    let copy = |m: &guiraffe_components::kit::TextMenu| {
         m.entries()
             .into_iter()
             .find(|(l, _)| l.as_ref() == "Copy")

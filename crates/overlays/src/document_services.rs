@@ -2,7 +2,7 @@
 
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Duration};
 
-use gpui_component::{
+use guiraffe_components::kit::{
     button::Button,
     dialog::{DialogAction, DialogClose, DialogFooter},
 };

@@ -9,7 +9,7 @@ fn main() {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod rendering {
-    use gpui_component::{
+    use guiraffe_components::kit::{
         ActiveTheme, IconName, IndexPath, Theme, ThemeMode,
         button::{Button, ButtonVariants as _},
         checkbox::Checkbox,
@@ -53,7 +53,7 @@ mod rendering {
             assets,
             guiraffe_gpui::platform::current_headless_renderer,
         );
-        cx.update(gpui_component::init);
+        cx.update(guiraffe_components::kit::init);
         cx
     }
 
@@ -73,7 +73,7 @@ mod rendering {
         let mut cx = context(assets);
         let (handle, _) = cx
             .update(|cx| {
-                gpui_base::open_window(
+                guiraffe_components::kit::base::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -246,7 +246,7 @@ mod rendering {
         let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         let (handle, _) = cx
             .update(|cx| {
-                gpui_base::open_window(
+                guiraffe_components::kit::base::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -329,7 +329,7 @@ mod rendering {
         let window_width = width + WRAP_PAD * 2. + 60.;
         let (handle, _) = cx
             .update(|cx| {
-                gpui_base::open_window(
+                guiraffe_components::kit::base::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -472,7 +472,7 @@ mod rendering {
         });
         let (handle, _) = cx
             .update(|cx| {
-                gpui_base::open_window(
+                guiraffe_components::kit::base::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -687,7 +687,7 @@ mod rendering {
     ) -> guiraffe_gpui::AnyWindowHandle {
         let (handle, _) = cx
             .update(|cx| {
-                gpui_base::open_window(
+                guiraffe_components::kit::base::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {

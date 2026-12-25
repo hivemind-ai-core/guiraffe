@@ -2,7 +2,7 @@
 //! Run with `cargo test -p gpui-kit --no-default-features --test native_shutdown`.
 //! A desktop session is required; no TestAppContext or test scheduler is used.
 
-use gpui_base::text::{TextView, TextViewState};
+use guiraffe_components::kit::base::text::{TextView, TextViewState};
 use guiraffe_gpui::{
     AppContext as _, Context, Entity, IntoElement, QuitMode, Render, Window, WindowOptions,
 };
@@ -32,10 +32,10 @@ fn run_application(case: &str) {
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
             if initialize {
-                gpui_component::init(cx);
+                guiraffe_components::kit::init(cx);
             }
             let window = open_document.then(|| {
-                gpui_base::open_window(
+                guiraffe_components::kit::base::open_window(
                     WindowOptions {
                         show: false,
                         focus: false,

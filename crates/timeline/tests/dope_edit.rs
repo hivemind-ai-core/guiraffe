@@ -100,7 +100,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        gpui_component::init(cx);
+        guiraffe_components::kit::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });
