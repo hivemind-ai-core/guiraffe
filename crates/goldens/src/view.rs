@@ -20,6 +20,7 @@ use guiraffe_commands::{
 };
 use guiraffe_components::button::Button;
 use guiraffe_components::controls::{SelectControl, TextInputControl, ValueControl, ValueStyle};
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::mapping::{Unit, ValueMap};
 use guiraffe_core::{
     GuiraffeTheme,
@@ -259,16 +260,19 @@ impl Render for ListPanel {
                         div {
                             flex  gap: px(6.)
                             Button(paths::ACCEPT) {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 .label("Accept")
                                 .path(paths::ACCEPT)
                                 on_click => Decide { decision: Decision::Accept, reason: None }
                             }
                             Button(paths::REJECT) {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 .label("Reject")
                                 .path(paths::REJECT)
                                 on_click => Decide { decision: Decision::Reject, reason: None }
                             }
                             Button(paths::EXPORT) {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 .label("Export")
                                 .path(paths::EXPORT)
                                 on_click => Export
@@ -509,10 +513,12 @@ impl Render for ComparePanel {
                         }
                         {<= derived(zoom, |z| format!("{:.0}%", z * 100.))}
                         Button("compare-pop-out") {
+                            .with_size(guiraffe_components::kit::Size::Medium)
                             label: "Pop out"
                             .on_click(dock(names::OPEN))
                         }
                         Button("compare-dock-back") {
+                            .with_size(guiraffe_components::kit::Size::Medium)
                             label: "Dock back"
                             .on_click(dock(names::CLOSE))
                         }

@@ -12,7 +12,7 @@ use guiraffe_gpui::{
 };
 
 use crate::kit::{WindowExt as _, dialog::overlay_color};
-use guiraffe_components::button::{Button, ButtonVariants as _};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::theme::SheetSettings;
 use guiraffe_components::kit::{
     ActiveTheme, IconName, Placement, Sizable, StyledExt as _, h_flex,
@@ -189,7 +189,7 @@ impl RenderOnce for Sheet {
                     .child(
                         Button::new("close")
                             .small()
-                            .ghost()
+                            .variant(guiraffe_components::button::Variant::Subtle)
                             .icon(IconName::Close)
                             .accessibility_label("Close")
                             .on_click(|_, window, cx| {

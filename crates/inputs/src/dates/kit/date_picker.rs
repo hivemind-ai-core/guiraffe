@@ -9,7 +9,7 @@ use guiraffe_gpui::{
     StyleRefinement, Styled, Subscription, Window, deferred, div, prelude::FluentBuilder as _, px,
 };
 
-use guiraffe_components::button::{Button, ButtonVariants as _};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::ThemeStyled as _;
 use guiraffe_components::kit::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyleSized as _, StyledExt as _,
@@ -831,7 +831,7 @@ impl RenderOnce for DatePicker {
                                                         |(i, preset)| {
                                                             Button::new(("preset", i))
                                                                 .small()
-                                                                .ghost()
+                                                                .variant(guiraffe_components::button::Variant::Subtle)
                                                                 .tab_stop(false)
                                                                 .label(preset.label.clone())
                                                                 .on_click(window.listener_for(

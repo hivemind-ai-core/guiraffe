@@ -6,7 +6,7 @@
 //! does no other work; its rows are projected once per open, navigation or registry change.
 use super::model::{KeyOutcome, NavError, Navigator, RibbonKey, RibbonModel, Step};
 use crate::{Choices, Commands, ContextStack, InvocationSource, Param, ParamKind, params::Draft};
-use guiraffe_components::button::{Button, ButtonCustomVariant, ButtonVariants};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::{
     Disableable, Icon, Sizable,
     input::{Input, InputEvent, InputState},
@@ -857,7 +857,7 @@ impl CommandRibbon {
                     header = header
                         .child(
                             Button::new("ribbon-parent")
-                                .ghost()
+                                .variant(guiraffe_components::button::Variant::Subtle)
                                 .xsmall()
                                 .icon(guiraffe_icons::IconName::ArrowLeft)
                                 .tooltip("Parent menu · Backspace")
@@ -870,7 +870,7 @@ impl CommandRibbon {
                         )
                         .child(
                             Button::new("ribbon-root")
-                                .ghost()
+                                .variant(guiraffe_components::button::Variant::Subtle)
                                 .xsmall()
                                 .icon(guiraffe_icons::IconName::ArrowUp)
                                 .tooltip("Root menu · Escape")
@@ -965,23 +965,22 @@ fn row_view(
     let entry = row.entry;
     let target = state.clone();
     let mut button = Button::new(row.element_id.clone())
+        .with_size(guiraffe_components::kit::Size::Medium)
         .w_full()
         .h(px(height))
-        .custom(
-            ButtonCustomVariant::new(cx)
-                .color(if active.is_some() {
-                    selected.background.to_hsla()
-                } else {
-                    surfaces.surface.to_hsla()
-                })
-                .hover(hover)
-                .active(pressed)
-                .foreground(if enabled {
-                    surfaces.text.to_hsla()
-                } else {
-                    disabled_fg
-                }),
-        )
+        .variant(guiraffe_core::Variant::Subtle)
+        .bg(if active.is_some() {
+            selected.background.to_hsla()
+        } else {
+            surfaces.surface.to_hsla()
+        })
+        .hover_bg(hover)
+        .active_bg(pressed)
+        .text_color(if enabled {
+            surfaces.text.to_hsla()
+        } else {
+            disabled_fg
+        })
         .role(if row.checked.is_some() {
             guiraffe_gpui::Role::MenuItemCheckBox
         } else {
@@ -1098,12 +1097,10 @@ fn prompt_view(
                 let target = state.clone();
                 Button::new(row.element_id.clone())
                     .with_size(px(height))
-                    .custom(
-                        ButtonCustomVariant::new(cx)
-                            .color(surfaces.surface.to_hsla())
-                            .hover(hover)
-                            .foreground(surfaces.text.to_hsla()),
-                    )
+                    .variant(guiraffe_core::Variant::Subtle)
+                    .bg(surfaces.surface.to_hsla())
+                    .hover_bg(hover)
+                    .text_color(surfaces.text.to_hsla())
                     .role(guiraffe_gpui::Role::MenuItem)
                     .accessibility_label(row.label.clone())
                     .tab_stop(false)
@@ -1163,7 +1160,7 @@ impl RenderOnce for RibbonButton {
         let open = self.state.read(cx).open;
         let state = self.state;
         Button::new("ribbon-toggle")
-            .ghost()
+            .variant(guiraffe_components::button::Variant::Subtle)
             .xsmall()
             .label(self.label)
             .tooltip("Command ribbon · Ctrl+Space")

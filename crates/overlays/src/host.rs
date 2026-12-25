@@ -10,6 +10,7 @@ use crate::{
     stack::{Dismiss, OverlayId, OverlayKind, OverlayStack, Policy},
     toast::{Toast, ToastId, ToastPosition, ToastQueue},
 };
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::base::{Root, RootPlugin, TestSupportExt};
 use guiraffe_components::kit::progress::Progress;
 use guiraffe_core::{GuiraffeTheme, Severity, Size};
@@ -381,50 +382,53 @@ impl OverlayHost {
         let callback_id = identity.clone();
         let title = title.into();
         let message = message.into();
-        let id =
-            Self::open_inner(
-                window,
-                cx,
-                Policy {
-                    outside: false,
-                    ..Default::default()
-                },
-                OverlayKind::Modal,
-                Some(sender),
-                move |dialog, _, _| {
-                    dialog
-                        .title(title.clone())
-                        .content({
-                            let message = message.clone();
-                            move |content, _, _| content.child(message.clone())
-                        })
-                        .footer(
-                            crate::kit::dialog::DialogFooter::new()
-                                .child(
-                                    crate::kit::dialog::DialogClose::new()
-                                        .trigger(|button| button.label("Cancel")),
-                                )
-                                .child(crate::kit::dialog::DialogAction::new().child(
-                                    guiraffe_components::button::Button::new("ok").label("OK"),
-                                )),
-                        )
-                        .on_ok({
-                            let callback_id = callback_id.clone();
-                            move |_, window, cx| {
-                                if let Ok(host) = Self::entity(window, cx) {
-                                    host.update(cx, |host, _| {
-                                        if let Some(id) = callback_id.get()
-                                            && let Some(sender) = host.confirms.get(&id)
-                                        {
-                                            sender.resolve(true);
-                                        }
-                                    });
-                                }
-                                true
+        let id = Self::open_inner(
+            window,
+            cx,
+            Policy {
+                outside: false,
+                ..Default::default()
+            },
+            OverlayKind::Modal,
+            Some(sender),
+            move |dialog, _, _| {
+                dialog
+                    .title(title.clone())
+                    .content({
+                        let message = message.clone();
+                        move |content, _, _| content.child(message.clone())
+                    })
+                    .footer(
+                        crate::kit::dialog::DialogFooter::new()
+                            .child(
+                                crate::kit::dialog::DialogClose::new()
+                                    .trigger(|button| button.label("Cancel")),
+                            )
+                            .child(
+                                crate::kit::dialog::DialogAction::new().child(
+                                    guiraffe_components::button::Button::new("ok")
+                                        .with_size(guiraffe_components::kit::Size::Medium)
+                                        .label("OK"),
+                                ),
+                            ),
+                    )
+                    .on_ok({
+                        let callback_id = callback_id.clone();
+                        move |_, window, cx| {
+                            if let Ok(host) = Self::entity(window, cx) {
+                                host.update(cx, |host, _| {
+                                    if let Some(id) = callback_id.get()
+                                        && let Some(sender) = host.confirms.get(&id)
+                                    {
+                                        sender.resolve(true);
+                                    }
+                                });
                             }
-                        })
-                },
-            )?;
+                            true
+                        }
+                    })
+            },
+        )?;
         identity.set(Some(id));
         Ok((id, result))
     }
@@ -738,6 +742,7 @@ fn notification(
                                     "guiraffe-toast-action",
                                     id.0,
                                 ))
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 .label(toast_action.label.clone())
                                 .on_click(move |_, window, cx| {
                                     run_toast_action(

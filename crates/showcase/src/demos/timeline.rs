@@ -1,5 +1,6 @@
 //! guiraffe-timeline: Gantt, DAW tracks, dope sheet, curve editor on one shared time axis.
 
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_core::live::LiveRing;
 use guiraffe_geometry::axis::{Axis, LogAxis, TimeFormat, ValueAxis};
 use guiraffe_gpui::{
@@ -907,6 +908,7 @@ impl Render for CurveDemo {
                             .gap(px(Size::Xs.spacing()))
                             .child(
                                 Button::new("curve-add")
+                                    .with_size(guiraffe_components::kit::Size::Medium)
                                     .label("Add key")
                                     .tab_stop(false)
                                     .on_click(move |_, _, cx| {
@@ -918,6 +920,7 @@ impl Render for CurveDemo {
                             )
                             .child(
                                 Button::new("curve-delete")
+                                    .with_size(guiraffe_components::kit::Size::Medium)
                                     .label("Delete key")
                                     .tab_stop(false)
                                     .on_click(move |_, _, cx| {
@@ -928,6 +931,7 @@ impl Render for CurveDemo {
                             )
                             .child(
                                 Button::new("curve-fit")
+                                    .with_size(guiraffe_components::kit::Size::Medium)
                                     .label("Fit + normalize")
                                     .tab_stop(false)
                                     .on_click(move |_, _, cx| {

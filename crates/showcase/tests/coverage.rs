@@ -88,11 +88,13 @@ fn every_public_component_has_a_showcase_entry() {
 
     let mut covered = BTreeSet::new();
     for e in guiraffe_showcase::catalog::entries() {
-        if EXTERNAL_SECTIONS.contains(&e.krate) {
-            continue;
-        }
         for c in e.covers {
-            covered.insert((e.krate.to_string(), (*c).to_string()));
+            // A demo can retain its original section while a control moves crates.
+            if let Some((krate, name)) = c.split_once("::") {
+                covered.insert((krate.to_string(), name.to_string()));
+            } else if !EXTERNAL_SECTIONS.contains(&e.krate) {
+                covered.insert((e.krate.to_string(), (*c).to_string()));
+            }
         }
     }
     for (k, n, why) in guiraffe_showcase::catalog::INTERNAL {

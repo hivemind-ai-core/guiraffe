@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use guiraffe_components::button::{Button, ButtonVariants};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable;
 use guiraffe_components::kit::{
     Disableable, Selectable,
     input::{Input, InputState},
@@ -128,24 +129,28 @@ impl Render for TeamTasks {
                     flex_none flex flex_col gap_3
                     Title("Team tasks") { order: 2 }
                     Button("tasks") {
+                        .with_size(guiraffe_components::kit::Size::Medium)
                         label: "All tasks"
                         selected: page == Page::Tasks;
-                        .when(page == Page::Tasks, Button::primary)
+                        .when(page == Page::Tasks, |button|button.variant(guiraffe_core::Variant::Filled))
                         on_click: cx.listener(|this, _, _, cx| { this.page = Page::Tasks; cx.notify(); })
                     }
                     Button("detail") {
+                        .with_size(guiraffe_components::kit::Size::Medium)
                         label: "Task details"
                         selected: page == Page::Detail;
-                        .when(page == Page::Detail, Button::primary)
+                        .when(page == Page::Detail, |button|button.variant(guiraffe_core::Variant::Filled))
                         on_click: cx.listener(|this, _, _, cx| { this.page = Page::Detail; cx.notify(); })
                     }
                     Button("stats") {
+                        .with_size(guiraffe_components::kit::Size::Medium)
                         label: "Team stats"
                         selected: page == Page::Stats;
-                        .when(page == Page::Stats, Button::primary)
+                        .when(page == Page::Stats, |button|button.variant(guiraffe_core::Variant::Filled))
                         on_click: cx.listener(|this, _, _, cx| { this.page = Page::Stats; cx.notify(); })
                     }
                     Button("theme") {
+                        .with_size(guiraffe_components::kit::Size::Medium)
                         label: if dark { "Light theme" } else { "Dark theme" }
                         on_click: cx.listener(|this, _, _, cx| {
                             this.scheme = if this.scheme == Scheme::Dark { Scheme::Light } else { Scheme::Dark };
@@ -161,6 +166,7 @@ impl Render for TeamTasks {
                             flex flex_col gap_3
                             Title("Work queue") { order: 1 }
                             Button("filter") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: if open_only { "Show all tasks" } else { "Show open tasks" }
                                 selected: open_only
                                 on_click: cx.listener(|this, _, _, cx| { this.open_only = !this.open_only; cx.notify(); })
@@ -171,6 +177,7 @@ impl Render for TeamTasks {
                                         flex justify_between items_center gap_4
                                         TaskLabel(title.clone(), owner.clone()) { done: task.done }
                                         Button("open") {
+                                            .with_size(guiraffe_components::kit::Size::Medium)
                                             label: "Open"
                                             on_click: cx.listener(move |this, _, window, cx| {
                                                 this.selected = task;
@@ -195,6 +202,7 @@ impl Render for TeamTasks {
                             Text("Assignee")
                             Input(&assignee_input)
                             Button("save") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "Save"
                                 self_start
                                 disabled: empty

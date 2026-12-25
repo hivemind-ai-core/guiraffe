@@ -1,5 +1,6 @@
 use crate::common;
 use guiraffe_components::button::{Button, DropdownButton};
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::{
     Disableable,
     input::{Input, InputState, Textarea, TextareaState},
@@ -24,6 +25,7 @@ impl Render for Controls {
             .gap_4()
             .child(
                 Button::new("disabled")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Disabled")
                     .disabled(true)
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -34,7 +36,11 @@ impl Render for Controls {
             .child(Input::new(&self.input).id("search").w(px(240.)))
             .child(
                 Popover::new("popover-host")
-                    .trigger(Button::new("open").label("Open"))
+                    .trigger(
+                        Button::new("open")
+                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .label("Open"),
+                    )
                     .content(|_, _, _| {
                         div()
                             .id("popover-content")
@@ -89,7 +95,11 @@ impl Render for PopoverKeyboard {
         let draft = self.draft.clone();
         div().size_full().p_4().child(
             Popover::new("keyboard-popover")
-                .trigger(Button::new("keyboard-trigger").label("Compose"))
+                .trigger(
+                    Button::new("keyboard-trigger")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .label("Compose"),
+                )
                 .content(move |_, _, _| {
                     let owner = owner.clone();
                     div()
@@ -99,14 +109,17 @@ impl Render for PopoverKeyboard {
                         .flex()
                         .flex_col()
                         .gap_2()
-                        .child(Button::new("keyboard-apply").label("Apply").on_click(
-                            move |_, _, cx| {
-                                let _ = owner.update(cx, |view, cx| {
-                                    view.applied += 1;
-                                    cx.notify();
-                                });
-                            },
-                        ))
+                        .child(
+                            Button::new("keyboard-apply")
+                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .label("Apply")
+                                .on_click(move |_, _, cx| {
+                                    let _ = owner.update(cx, |view, cx| {
+                                        view.applied += 1;
+                                        cx.notify();
+                                    });
+                                }),
+                        )
                         .child(Textarea::new(&draft).aria_label("Draft").h(px(100.)))
                 }),
         )
@@ -166,6 +179,7 @@ struct NamedButton;
 impl Render for NamedButton {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         Button::new("save")
+            .with_size(guiraffe_components::kit::Size::Medium)
             .label("Save")
             .accessibility_label("Save this document")
     }
@@ -188,13 +202,21 @@ impl Render for NamedDropdownButtons {
         div()
             .child(
                 DropdownButton::new("save")
-                    .button(Button::new("save-action").label("Save"))
+                    .button(
+                        Button::new("save-action")
+                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .label("Save"),
+                    )
                     .menu_accessibility_label("More save options")
                     .dropdown_menu(|menu, _, _| menu),
             )
             .child(
                 DropdownButton::new("plain")
-                    .button(Button::new("plain-action").label("Run"))
+                    .button(
+                        Button::new("plain-action")
+                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .label("Run"),
+                    )
                     .dropdown_menu(|menu, _, _| menu),
             )
     }

@@ -1,7 +1,7 @@
 //! The themed notification card. Usable on its own (in-app) and inside notification windows.
 use std::rc::Rc;
 
-use guiraffe_components::button::{Button, ButtonVariants};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::{Icon, IconName, Sizable, progress::Progress};
 use guiraffe_core::{GuiraffeTheme, Rgb, Size, Variant};
 use guiraffe_gpui::{
@@ -219,7 +219,7 @@ impl RenderOnce for NotificationCard {
                 el.child(
                     div().debug_selector(|| selector).child(
                         Button::new((id.clone(), "close"))
-                            .ghost()
+                            .variant(guiraffe_components::button::Variant::Subtle)
                             .xsmall()
                             .icon(IconName::Close)
                             .tab_stop(false)
@@ -270,7 +270,7 @@ impl RenderOnce for NotificationCard {
                             });
                     let selector = format!("{test_id}-action-{}", action.key);
                     div().debug_selector(|| selector).child(if action.primary {
-                        button.primary()
+                        button.variant(guiraffe_components::button::Variant::Filled)
                     } else {
                         button.outline()
                     })

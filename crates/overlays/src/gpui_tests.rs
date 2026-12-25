@@ -3,6 +3,7 @@ use crate::{
     toast::{Toast, ToastId},
     *,
 };
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::base::{Root, TestSupportExt};
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
@@ -1165,7 +1166,11 @@ fn escape_closes_popover_before_its_modal_and_restores_focus(cx: &mut TestAppCon
         let modal = OverlayHost::open(window, cx, Policy::default(), move |d, _, _| {
             d.child(
                 Popover::new("nested-popover")
-                    .trigger(Button::new("popover-trigger").label("Options"))
+                    .trigger(
+                        Button::new("popover-trigger")
+                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .label("Options"),
+                    )
                     .content(|_, _, _| div().child("Choices")),
             )
         })
@@ -1201,11 +1206,17 @@ fn validation_failure_keeps_modal_and_focus_inside(cx: &mut TestAppContext) {
         let recorded = attempts.clone();
         let id = OverlayHost::open(window, cx, Policy::default(), move |d, _, _| {
             let recorded = recorded.clone();
-            d.footer(DialogAction::new().child(Button::new("validate").label("Save")))
-                .on_ok(move |_, _, _| {
-                    recorded.set(recorded.get() + 1);
-                    false
-                })
+            d.footer(
+                DialogAction::new().child(
+                    Button::new("validate")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .label("Save"),
+                ),
+            )
+            .on_ok(move |_, _, _| {
+                recorded.set(recorded.get() + 1);
+                false
+            })
         })
         .expect("open");
         window.render_frame(cx);

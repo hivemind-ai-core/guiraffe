@@ -2,8 +2,9 @@
 //!
 //! `cargo run -p getting-started-examples --example 02_counter`
 
-use guiraffe_components::button::{Button, ButtonVariants};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::Disableable;
+use guiraffe_components::kit::Sizable;
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_gpui::{
     App, AppContext, Context, IntoElement, Render, SharedString, Window, WindowOptions, div,
@@ -58,18 +59,21 @@ impl Render for Counter {
                         div {
                             flex gap_2
                             Button("decrement") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "−1"
                                 disabled: count == 0
                                 on_click: cx.listener(|this, _, _, cx| this.change(-1, cx))
                             }
                             Button("increment") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "+1";
-                                .primary()
+                                .variant(guiraffe_components::button::Variant::Filled)
                                 on_click: cx.listener(|this, _, _, cx| this.change(1, cx))
                             }
                             Button("reset") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "Reset";
-                                .ghost()
+                                .variant(guiraffe_components::button::Variant::Subtle)
                                 on_click: cx.listener(|this, _, _, cx| {
                                     this.count = 0;
                                     cx.notify();

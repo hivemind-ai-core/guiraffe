@@ -1,5 +1,6 @@
 //! Document adapters for the Controls overlay components re-exported by this crate.
 
+use guiraffe_components::kit::Sizable as _;
 use std::time::Duration;
 
 use guiraffe_components::button::Button;
@@ -24,7 +25,11 @@ pub(crate) fn register(cx: &mut App) {
                 schema: guiraffe_core::widget_schema!(&widget_specs::POPOVER),
                 render: |node, children, _, _| {
                     let mut popover = Popover::new(node.state_id())
-                        .trigger(Button::new("trigger").label(text(node, 0, "Details")))
+                        .trigger(
+                            Button::new("trigger")
+                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .label(text(node, 0, "Details")),
+                        )
                         .anchor(anchor(node.prop(1), Anchor::TopLeft))
                         .arrow(flag(node, 3, false))
                         .mouse_button(match node.prop(4).as_str() {
@@ -124,6 +129,7 @@ pub(crate) fn register(cx: &mut App) {
                     let menu = MenuContent::new(node);
                     let anchor = anchor(node.prop(8), Anchor::TopLeft);
                     let mut dropdown = Button::new(node.state_id())
+                        .with_size(guiraffe_components::kit::Size::Medium)
                         .label(text(node, 7, "Menu"))
                         .dropdown_menu_with_anchor(anchor, move |popup, window, cx| {
                             menu.build(popup, window, cx)

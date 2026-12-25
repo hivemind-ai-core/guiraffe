@@ -1,7 +1,7 @@
 //! GPUI Controls (gpui-kit's `component` layer), themed by GUIraffe's bridge
 //! (`guiraffe_core::apply`). These are Kit types, so the coverage scanner skips `kit` entries.
 
-use guiraffe_components::button::{Button, ButtonGroup, ButtonVariants};
+use guiraffe_components::button::{Button, ButtonGroup, DropdownButton};
 use guiraffe_components::kit::{
     Disableable, Icon, IndexPath, Selectable, Sizable,
     avatar::{Avatar, AvatarGroup},
@@ -42,11 +42,19 @@ fn entry(
 
 pub fn entries() -> Vec<Entry> {
     vec![
-        entry(
-            "Kit Button",
-            "Controls' Button: variants, sizes, icons, loading, disabled, groups and dropdowns. The primary color and radius come from the GUIraffe theme.",
-            buttons,
-        ),
+        Entry {
+            covers: &[
+                "components::Button",
+                "components::ButtonGroup",
+                "components::ButtonIcon",
+                "components::DropdownButton",
+            ],
+            ..entry(
+                "Kit Button",
+                "Controls' Button: variants, sizes, icons, loading, disabled, groups and dropdowns. The primary color and radius come from the GUIraffe theme.",
+                buttons,
+            )
+        },
         entry(
             "Kit Text input",
             "Input, password with reveal toggle and textarea.",
@@ -97,13 +105,23 @@ const BUTTON_VARIANTS: &[&str] = &[
 
 fn styled_button(b: Button, variant: usize) -> Button {
     match variant {
-        0 => b.primary(),
-        2 => b.danger(),
-        3 => b.success(),
-        4 => b.warning(),
-        5 => b.info(),
-        6 => b.ghost(),
-        7 => b.link(),
+        0 => b.variant(guiraffe_components::button::Variant::Filled),
+        2 => b
+            .variant(guiraffe_components::button::Variant::Filled)
+            .color(guiraffe_components::button::ColorName::Red),
+        3 => b
+            .variant(guiraffe_components::button::Variant::Filled)
+            .color(guiraffe_components::button::ColorName::Green),
+        4 => b
+            .variant(guiraffe_components::button::Variant::Filled)
+            .color(guiraffe_components::button::ColorName::Orange),
+        5 => b
+            .variant(guiraffe_components::button::Variant::Filled)
+            .color(guiraffe_components::button::ColorName::Blue),
+        6 => b.variant(guiraffe_components::button::Variant::Subtle),
+        7 => b
+            .variant(guiraffe_components::button::Variant::Transparent)
+            .role(guiraffe_gpui::Role::Link),
         8 => b.outline(),
         _ => b,
     }
@@ -138,7 +156,14 @@ fn buttons(window: &mut Window, cx: &mut App) -> AnyView {
             column([
                 row()
                     .child(make("b-save", "Save changes"))
-                    .child(make("b-new", "New project"))
+                    .child(if v.on(2) {
+                        DropdownButton::new("split")
+                            .button(make("b-new", "New project"))
+                            .dropdown_menu(|m, _, _| m.item(PopupMenuItem::new("From template")))
+                            .into_any_element()
+                    } else {
+                        make("b-new", "New project").into_any_element()
+                    })
                     .into_any_element(),
                 example(
                     "All variants at this size",
@@ -160,7 +185,7 @@ fn buttons(window: &mut Window, cx: &mut App) -> AnyView {
                         .child(
                             Button::new("ico")
                                 .icon(Icon::new(IconName::Settings))
-                                .ghost()
+                                .variant(guiraffe_components::button::Variant::Subtle)
                                 .with_size(size)
                                 .tooltip("Settings"),
                         )
@@ -452,6 +477,7 @@ fn menu(_: &mut Window, cx: &mut App) -> AnyView {
                 row()
                     .child(
                         Button::new("file")
+                            .with_size(guiraffe_components::kit::Size::Medium)
                             .label("File")
                             .dropdown_caret(true)
                             .dropdown_menu(|m, _, _| {
@@ -464,8 +490,9 @@ fn menu(_: &mut Window, cx: &mut App) -> AnyView {
                     )
                     .child(
                         Button::new("acct")
+                            .with_size(guiraffe_components::kit::Size::Medium)
                             .icon(Icon::new(IconName::Settings))
-                            .ghost()
+                            .variant(guiraffe_components::button::Variant::Subtle)
                             .dropdown_menu(|m, _, _| {
                                 m.item(PopupMenuItem::new("Profile"))
                                     .item(PopupMenuItem::new("Sign out"))
@@ -485,20 +512,26 @@ fn badges(_: &mut Window, cx: &mut App) -> AnyView {
                 row()
                     .gap(px(24.))
                     .child(
-                        Badge::new()
-                            .count(3)
-                            .child(Button::new("inbox").label("Inbox")),
+                        Badge::new().count(3).child(
+                            Button::new("inbox")
+                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .label("Inbox"),
+                        ),
                     )
                     .child(
-                        Badge::new()
-                            .count(120)
-                            .max(99)
-                            .child(Button::new("n").label("Notifications")),
+                        Badge::new().count(120).max(99).child(
+                            Button::new("n")
+                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .label("Notifications"),
+                        ),
                     )
                     .child(
-                        Badge::new()
-                            .dot()
-                            .child(Button::new("d").icon(Icon::new(IconName::Bell)).ghost()),
+                        Badge::new().dot().child(
+                            Button::new("d")
+                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .icon(Icon::new(IconName::Bell))
+                                .variant(guiraffe_components::button::Variant::Subtle),
+                        ),
                     ),
             )])
         },

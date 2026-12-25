@@ -701,7 +701,9 @@ impl Render for KeyboardEvents {
             )
             .child(
                 guiraffe_components::Button::new("activate")
-                    .size(px(40.))
+                    .focus_policy(guiraffe_components::button::FocusPolicy::default().pointer(true))
+                    .w(px(40.))
+                    .h(px(40.))
                     .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
             )
     }
@@ -709,6 +711,8 @@ impl Render for KeyboardEvents {
 
 #[guiraffe_gpui::test]
 fn press_sends_key_down_and_up_without_synthetic_enter_or_tab_text(cx: &mut TestAppContext) {
+    // Install only the theme. The application Tab binding would intercept the raw events.
+    cx.update(guiraffe_components::kit::theme::init);
     let events = Rc::new(RefCell::new(Vec::new()));
     let clicks = Rc::new(std::cell::Cell::new(0));
     let (handle, _) = common::open_window(cx, None, |_, cx| {

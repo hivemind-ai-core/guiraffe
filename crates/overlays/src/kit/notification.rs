@@ -19,7 +19,7 @@ use guiraffe_gpui::{
     relative,
 };
 
-use guiraffe_components::button::{Button, ButtonVariants as _};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::theme::{NotificationDelivery, NotificationSettings};
 use guiraffe_components::kit::{
     ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt, animation::cubic_bezier,
@@ -465,7 +465,7 @@ impl Render for Notification {
                         Button::new("close")
                             .icon(IconName::Close)
                             .accessibility_label("Close")
-                            .ghost()
+                            .variant(guiraffe_components::button::Variant::Subtle)
                             .xsmall()
                             .on_click(cx.listener(|this, _, window, cx| {
                                 cx.stop_propagation();

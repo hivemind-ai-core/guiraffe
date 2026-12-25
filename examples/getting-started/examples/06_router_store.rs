@@ -3,9 +3,10 @@
 //! `cargo run -p getting-started-examples --example 06_router_store`
 //! `cargo test -p getting-started-examples --example 06_router_store` runs the handler tests.
 
+use guiraffe_components::kit::Sizable as _;
 use std::{sync::Arc, time::Duration};
 
-use guiraffe_components::button::{Button, ButtonVariants};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::{
     Disableable, Selectable,
     checkbox::Checkbox,
@@ -209,8 +210,9 @@ impl Shell {
             _ => &target == current,
         };
         Button::new(label)
+            .with_size(guiraffe_components::kit::Size::Medium)
             .label(label)
-            .ghost()
+            .variant(guiraffe_components::button::Variant::Subtle)
             .selected(selected)
             .on_click(move |_, _, cx| {
                 router.navigate(target.clone(), cx);
@@ -236,15 +238,21 @@ impl Shell {
                     div()
                         .flex()
                         .gap(px(4.))
-                        .child(Button::new(("open", id)).label("Open").ghost().on_click(
-                            move |_, _, cx| {
-                                router.navigate(Page::Todo { id }, cx);
-                            },
-                        ))
+                        .child(
+                            Button::new(("open", id))
+                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .label("Open")
+                                .variant(guiraffe_components::button::Variant::Subtle)
+                                .on_click(move |_, _, cx| {
+                                    router.navigate(Page::Todo { id }, cx);
+                                }),
+                        )
                         .child(
                             Button::new(("remove", id))
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 .label("Remove")
-                                .danger()
+                                .variant(guiraffe_components::button::Variant::Filled)
+                                .color(guiraffe_components::button::ColorName::Red)
                                 .on_click(move |_, _, cx| store.dispatch(RemoveTodo(id), cx)),
                         ),
                 )
@@ -261,6 +269,7 @@ impl Shell {
             .child(
                 div().flex().child(
                     Button::new("undo")
+                        .with_size(guiraffe_components::kit::Size::Medium)
                         .label("Undo")
                         .disabled(!self.store.can_undo(cx))
                         .on_click(move |_, _, cx| undo.dispatch(UndoEvent, cx)),
@@ -293,11 +302,14 @@ impl Shell {
             .child(body)
             .child(Text::new(format!("Route path: {}", Page::Todo { id }.to_path())).dimmed(true))
             .child(
-                div()
-                    .flex()
-                    .child(Button::new("back").label("Back").on_click(move |_, _, cx| {
-                        back.back(cx);
-                    })),
+                div().flex().child(
+                    Button::new("back")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .label("Back")
+                        .on_click(move |_, _, cx| {
+                            back.back(cx);
+                        }),
+                ),
             )
             .into_any_element()
     }

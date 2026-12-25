@@ -1,5 +1,6 @@
 use crate::common;
 use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::{
     Root,
     input::{Input, InputState},
@@ -33,6 +34,7 @@ impl Render for Workspace {
             .child(Input::new(&self.saved).id("name"))
             .child(
                 Button::new("edit")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Edit…")
                     .on_click(move |_, window, cx| {
                         let draft = draft.clone();
@@ -43,9 +45,15 @@ impl Render for Workspace {
                             dialog
                                 .title("Edit profile")
                                 .child(Input::new(&draft).id("name"))
-                                .footer(DialogFooter::new().child(
-                                    DialogAction::new().child(Button::new("ok").label("Save")),
-                                ))
+                                .footer(
+                                    DialogFooter::new().child(
+                                        DialogAction::new().child(
+                                            Button::new("ok")
+                                                .with_size(guiraffe_components::kit::Size::Medium)
+                                                .label("Save"),
+                                        ),
+                                    ),
+                                )
                                 .on_ok(move |_, window, cx| {
                                     if draft.read(cx).value().is_empty() {
                                         return false;
@@ -66,6 +74,7 @@ impl Render for Workspace {
             )
             .child(
                 Button::new("inspect")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Inspect…")
                     .on_click(|_, window, cx| {
                         window.open_sheet(cx, |sheet, _, _| {
@@ -75,6 +84,7 @@ impl Render for Workspace {
             )
             .child(
                 Button::new("notify")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Notify")
                     .on_click(|_, window, cx| {
                         window.push_notification(
@@ -330,6 +340,7 @@ impl Render for Stealer {
             .child(Input::new(&self.outside).id("outside"))
             .child(
                 Button::new("open")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Open…")
                     .on_click(|_, window, cx| {
                         window.open_dialog(cx, |dialog, _, _| {
@@ -339,7 +350,11 @@ impl Render for Stealer {
                                         DialogClose::new().trigger(|button| button.label("Cancel")),
                                     ))
                                     .child(
-                                        DialogAction::new().child(Button::new("ok").label("OK")),
+                                        DialogAction::new().child(
+                                            Button::new("ok")
+                                                .with_size(guiraffe_components::kit::Size::Medium)
+                                                .label("OK"),
+                                        ),
                                     ),
                             )
                         });
@@ -347,6 +362,7 @@ impl Render for Stealer {
             )
             .child(
                 Button::new("open-alert")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Alert…")
                     .on_click(|_, window, cx| {
                         window.open_alert_dialog(cx, |dialog, _, _| {

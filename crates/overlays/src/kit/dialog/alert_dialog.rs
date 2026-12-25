@@ -10,7 +10,7 @@ use crate::kit::{
         DialogTitle,
     },
 };
-use guiraffe_components::button::ButtonVariant;
+use guiraffe_components::button::Variant;
 use guiraffe_components::kit::{StyledExt as _, h_flex, v_flex};
 
 /// AlertDialog is a modal dialog that interrupts the user with important content
@@ -199,7 +199,7 @@ impl AlertDialog {
     /// alert.confirm().button_props(
     ///     DialogButtonProps::default()
     ///         .ok_text("Delete")
-    ///         .ok_variant(ButtonVariant::Danger)
+    ///         .ok_variant(Variant::Filled).ok_color(guiraffe_core::ColorName::Red)
     ///         .cancel_text("Keep")
     /// )
     /// ```
@@ -216,9 +216,13 @@ impl AlertDialog {
         self
     }
 
-    /// Sets the variant of the OK button. Default is `ButtonVariant::Primary`.
-    pub fn ok_variant(mut self, ok_variant: ButtonVariant) -> Self {
+    /// Sets the variant of the OK button. Default is `Variant::Filled`.
+    pub fn ok_variant(mut self, ok_variant: Variant) -> Self {
         self.base.button_props.ok_variant = Some(ok_variant);
+        self
+    }
+    pub fn ok_color(mut self, color: guiraffe_core::ColorName) -> Self {
+        self.base.button_props.ok_color = Some(color);
         self
     }
 
@@ -228,9 +232,13 @@ impl AlertDialog {
         self
     }
 
-    /// Sets the variant of the Cancel button. Default is `ButtonVariant::default()`.
-    pub fn cancel_variant(mut self, cancel_variant: ButtonVariant) -> Self {
+    /// Sets the variant of the Cancel button. Default is `Variant::Default`.
+    pub fn cancel_variant(mut self, cancel_variant: Variant) -> Self {
         self.base.button_props.cancel_variant = Some(cancel_variant);
+        self
+    }
+    pub fn cancel_color(mut self, color: guiraffe_core::ColorName) -> Self {
+        self.base.button_props.cancel_color = Some(color);
         self
     }
 
@@ -492,24 +500,26 @@ mod tests {
             let direct = AlertDialog::new(cx)
                 .confirm()
                 .ok_text("Delete")
-                .ok_variant(ButtonVariant::Danger)
+                .ok_variant(Variant::Filled)
+                .ok_color(guiraffe_core::ColorName::Red)
                 .cancel_text("Keep")
-                .cancel_variant(ButtonVariant::Ghost);
+                .cancel_variant(Variant::Subtle);
             let bundled = AlertDialog::new(cx).button_props(
                 DialogButtonProps::default()
                     .show_cancel(true)
                     .ok_text("Delete")
-                    .ok_variant(ButtonVariant::Danger)
+                    .ok_variant(Variant::Filled)
+                    .ok_color(guiraffe_core::ColorName::Red)
                     .cancel_text("Keep")
-                    .cancel_variant(ButtonVariant::Ghost),
+                    .cancel_variant(Variant::Subtle),
             );
 
             for props in [&direct.base.button_props, &bundled.base.button_props] {
                 assert!(props.is_cancel_shown());
                 assert_eq!(props.ok_text.as_deref(), Some("Delete"));
-                assert_eq!(props.ok_variant, Some(ButtonVariant::Danger));
+                assert_eq!(props.ok_variant, Some(Variant::Filled));
                 assert_eq!(props.cancel_text.as_deref(), Some("Keep"));
-                assert_eq!(props.cancel_variant, Some(ButtonVariant::Ghost));
+                assert_eq!(props.cancel_variant, Some(Variant::Subtle));
             }
         });
     }

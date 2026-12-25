@@ -27,7 +27,7 @@ use guiraffe_gpui::{
 use crate::dock::kit::{
     ClosePanel, PanelControl, PanelHandle, PanelStyle, SkinShared, ToggleZoom, toggle_dock_by_user,
 };
-use guiraffe_components::button::{Button, ButtonCustomVariant, ButtonVariants as _};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::{
     ActiveTheme as _, IconName, Selectable as _, Sizable as _, h_flex,
     menu::DropdownMenu as _,
@@ -261,7 +261,7 @@ impl TabGroupSkin {
             Button::new(SharedString::from(format!("toggle-dock:{:?}", placement)))
                 .icon(icon)
                 .xsmall()
-                .ghost()
+                .variant(guiraffe_components::button::Variant::Subtle)
                 .tab_stop(false)
                 .tooltip(match is_open {
                     true => "Collapse",
@@ -301,11 +301,12 @@ impl TabGroupSkin {
             .gap_1()
             .occlude()
             .when_some(buttons, |this, buttons| {
-                this.children(
-                    buttons
-                        .into_iter()
-                        .map(|button| button.xsmall().ghost().tab_stop(false)),
-                )
+                this.children(buttons.into_iter().map(|button| {
+                    button
+                        .xsmall()
+                        .variant(guiraffe_components::button::Variant::Subtle)
+                        .tab_stop(false)
+                }))
             })
             .when_some(
                 match (zoomed, toolbar_zoom) {
@@ -318,7 +319,7 @@ impl TabGroupSkin {
                         Button::new(id)
                             .icon(icon)
                             .xsmall()
-                            .ghost()
+                            .variant(guiraffe_components::button::Variant::Subtle)
                             .tab_stop(false)
                             .tooltip_with_action(tooltip, &ToggleZoom, None)
                             .selected(zoomed)
@@ -338,7 +339,7 @@ impl TabGroupSkin {
                 Button::new("menu")
                     .icon(IconName::Ellipsis)
                     .xsmall()
-                    .ghost()
+                    .variant(guiraffe_components::button::Variant::Subtle)
                     .tab_stop(false)
                     .dropdown_menu(move |menu, window, cx| {
                         menu.when_some(panel.clone(), |menu, panel| {
@@ -528,12 +529,10 @@ impl TabGroupSkin {
                                             // default theme. Use a stronger theme
                                             // surface while keeping a transparent
                                             // idle background and no border.
-                                            .custom(
-                                                ButtonCustomVariant::new(cx)
-                                                    .foreground(cx.theme().secondary_foreground)
-                                                    .hover(*cx.theme().tokens.secondary_hover)
-                                                    .active(*cx.theme().tokens.secondary_active),
-                                            )
+                                            .variant(guiraffe_core::Variant::Subtle)
+                                            .text_color(cx.theme().secondary_foreground)
+                                            .hover_bg(*cx.theme().tokens.secondary_hover)
+                                            .active_bg(*cx.theme().tokens.secondary_active)
                                             // The 20px XS button has a 12px icon:
                                             // 4px inside plus 8px outside matches
                                             // the label's 12px leading padding.

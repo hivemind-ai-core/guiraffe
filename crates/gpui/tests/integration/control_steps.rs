@@ -1,4 +1,5 @@
 use crate::common;
+use guiraffe_components::kit::Sizable as _;
 
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::{Disableable, checkbox::Checkbox, switch::Switch};
@@ -26,6 +27,7 @@ impl Render for Controls {
             .gap_4()
             .child(
                 Button::new("save")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Save")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.button_clicks += 1;

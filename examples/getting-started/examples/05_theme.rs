@@ -2,7 +2,7 @@
 //!
 //! `cargo run -p getting-started-examples --example 05_theme`
 
-use guiraffe_components::button::{Button, ButtonVariants};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::{Sizable, switch::Switch};
 use guiraffe_components::{Card, SegmentedControl, SegmentedEvent, Text, Title};
 use guiraffe_core::{
@@ -36,7 +36,7 @@ impl RenderOnce for SaveButton {
         let ctx = StyleContext::current();
         Button::new("save")
             .label(format!("Save ({:?})", ctx.control_size))
-            .primary()
+            .variant(guiraffe_components::button::Variant::Filled)
             .with_size(guiraffe_components::kit::Size::from(ctx.control_size))
     }
 }

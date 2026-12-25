@@ -1,4 +1,5 @@
 use crate::common;
+use guiraffe_components::kit::Sizable as _;
 
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::Root;
@@ -34,18 +35,24 @@ impl Render for InputFocus {
                     .suffix(div().child("Suffix"))
                     .when(self.buttons && id == "second", |input| {
                         input
-                            .prefix(Button::new("prefix-button").label("Prefix").on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.prefix_clicks += 1;
-                                    cx.notify();
-                                }),
-                            ))
-                            .suffix(Button::new("suffix-button").label("Suffix").on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.suffix_clicks += 1;
-                                    cx.notify();
-                                }),
-                            ))
+                            .prefix(
+                                Button::new("prefix-button")
+                                    .with_size(guiraffe_components::kit::Size::Medium)
+                                    .label("Prefix")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.prefix_clicks += 1;
+                                        cx.notify();
+                                    })),
+                            )
+                            .suffix(
+                                Button::new("suffix-button")
+                                    .with_size(guiraffe_components::kit::Size::Medium)
+                                    .label("Suffix")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.suffix_clicks += 1;
+                                        cx.notify();
+                                    })),
+                            )
                     })
             }),
         )

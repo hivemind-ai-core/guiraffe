@@ -6,7 +6,7 @@ use std::{sync::Arc, time::Duration};
 use guiraffe_chat::{
     Chat, ChatEvent, ChatProps, ChatState, Message, MessageId, Role, stream::PushError,
 };
-use guiraffe_components::button::{Button, ButtonVariants};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::{
     ActiveTheme, Sizable,
     chart::{BarChart, LineChart},
@@ -603,7 +603,7 @@ impl Render for FormPage {
             .child(
                 div().child(
                     Button::new("submit")
-                        .primary()
+                        .variant(guiraffe_components::button::Variant::Filled)
                         .label("Save profile")
                         .small()
                         .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),

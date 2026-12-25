@@ -19,7 +19,7 @@ use super::kit::base::time_field::{
     TimeSegment,
 };
 use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
-use guiraffe_components::button::{Button, ButtonVariants};
+use guiraffe_components::button::Button;
 use guiraffe_components::close_button;
 use guiraffe_components::kit::{Disableable, Selectable, Sizable};
 use guiraffe_core::{
@@ -1371,7 +1371,7 @@ impl<V: PickerValue> Picker<V> {
                     let active = self.preset_active(p);
                     let e = entity.clone();
                     Button::new(("gr-preset", i))
-                        .ghost()
+                        .variant(guiraffe_components::button::Variant::Subtle)
                         .with_size(guiraffe_components::kit::Size::from(Size::Sm.min(size)))
                         .label(self.preset_labels.get(i).cloned().unwrap_or_default())
                         .w_full()
@@ -1437,7 +1437,7 @@ impl<V: PickerValue> Picker<V> {
                 .child(
                     div().flex().justify_end().child(
                         Button::new("gr-done")
-                            .primary()
+                            .variant(guiraffe_components::button::Variant::Filled)
                             .with_size(guiraffe_components::kit::Size::from(Size::Sm.min(size)))
                             .label(l.done)
                             .tab_stop(tab)

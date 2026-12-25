@@ -1,3 +1,4 @@
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement, ParentElement, RenderOnce,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
@@ -78,9 +79,13 @@ impl DialogClose {
 
     /// Styles a close button whose accessibility and activation are owned by Base.
     pub fn trigger<E: IntoElement>(mut self, build: impl FnOnce(Button) -> E) -> Self {
-        self.base = self
-            .base
-            .trigger(|button| build(Button::new("close").with_base(button)));
+        self.base = self.base.trigger(|button| {
+            build(
+                Button::new("close")
+                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_base(button),
+            )
+        });
         self
     }
 }

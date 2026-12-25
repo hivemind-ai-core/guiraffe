@@ -397,6 +397,7 @@ impl DevtoolsPanel {
         let target = cx.entity_id();
         div().debug_selector(move || id.to_owned()).child(
             guiraffe_components::button::Button::new(id)
+                .with_size(guiraffe_components::kit::Size::Medium)
                 .label(text.into())
                 .on_click(move |_, _, cx| {
                     action(&shared, cx);

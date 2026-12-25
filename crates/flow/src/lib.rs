@@ -21,6 +21,7 @@ pub type Flow = FlowState;
 mod tests;
 use core::{ConnectionValidator, FlowError, Graph, Node, Point as WorldPoint, Viewport, Visible};
 use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, protocol::Source};
 pub use guiraffe_flow_core as core;
 use guiraffe_gpui::{prelude::*, *};
@@ -1824,6 +1825,7 @@ impl Render for FlowViewport {
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
                         guiraffe_components::button::Button::new("flow-delete")
+                            .with_size(guiraffe_components::kit::Size::Medium)
                             .label("Delete selected")
                             .tab_stop(guiraffe_core::tab_stop(None))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -1866,6 +1868,7 @@ impl FlowViewport {
             .gap_1()
             .child(
                 Button::new("flow-zoom-in")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .tab_stop(guiraffe_core::tab_stop(None))
                     .accessibility_label("Zoom in")
                     .label("+")
@@ -1873,6 +1876,7 @@ impl FlowViewport {
             )
             .child(
                 Button::new("flow-zoom-out")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .tab_stop(guiraffe_core::tab_stop(None))
                     .accessibility_label("Zoom out")
                     .label("−")
@@ -1882,6 +1886,7 @@ impl FlowViewport {
             )
             .child(
                 Button::new("flow-fit")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .tab_stop(guiraffe_core::tab_stop(None))
                     .accessibility_label("Fit to view")
                     .label("Fit")
@@ -1889,12 +1894,14 @@ impl FlowViewport {
             )
             .child(
                 Button::new("flow-undo")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .tab_stop(guiraffe_core::tab_stop(None))
                     .label("Undo")
                     .on_click(cx.listener(|this, _, _, cx| this.undo(cx))),
             )
             .child(
                 Button::new("flow-redo")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .tab_stop(guiraffe_core::tab_stop(None))
                     .label("Redo")
                     .on_click(cx.listener(|this, _, _, cx| this.redo(cx))),

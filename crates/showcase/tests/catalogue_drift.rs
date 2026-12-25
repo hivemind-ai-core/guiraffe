@@ -19,7 +19,7 @@ fn kind(surface: &str) -> Option<&'static str> {
         "code::DecorationLayerOptions" => "code-viewer",
         "flow-core::Edge" | "flow-core::LayoutOptions" => "flow",
         "components::CardSection" => "card-section",
-        "components::ScopedButton" => "button",
+        "components::Button" | "components::ButtonProps" => "button",
         "components::SpeedDial" => "speed-dial",
         "components::Spoiler" => "spoiler",
         "layout::AppShell" | "layout::AppShellState" => "app-shell",
@@ -111,6 +111,188 @@ fn kind(surface: &str) -> Option<&'static str> {
 
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
+    (
+        "components::Button::active_bg",
+        "Native pressed-state paint",
+    ),
+    (
+        "components::Button::focus_policy",
+        "Native keyboard and pointer focus policy",
+    ),
+    ("components::Button::hover_bg", "Native hover paint"),
+    (
+        "components::Button::path",
+        "ActionBus registration path supplied by the host",
+    ),
+    (
+        "components::Button::props",
+        "Bulk setter for the individual ButtonProps fields",
+    ),
+    (
+        "components::Button::tooltip_with_action",
+        "Native action used to resolve the current shortcut",
+    ),
+    ("components::Button::track_focus", "Native focus handle"),
+    (
+        "components::Button::with_base",
+        "Internal dialog interaction layer",
+    ),
+    (
+        "components::ButtonFrame",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::accessibility_label",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::disabled",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::focusable",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::new",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::on_click",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::role",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::selected",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::styles",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::tab_index",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::tab_stop",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonFrame::track_focus",
+        "Internal interaction layer used by Button and dialogs",
+    ),
+    (
+        "components::ButtonGroup",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::child",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::children",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::color",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::compact",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::layout",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::multiple",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::new",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::on_click",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::outline",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::size",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonGroup::variant",
+        "Native group composition with shared selection and child styling",
+    ),
+    (
+        "components::ButtonIcon",
+        "Native icon element converted by Button::icon",
+    ),
+    (
+        "components::ButtonIcon::new",
+        "Native icon element converted by Button::icon",
+    ),
+    (
+        "components::ButtonIconVariant",
+        "Native icon conversion type",
+    ),
+    (
+        "components::ButtonProps::field focus_policy",
+        "Native keyboard and pointer focus policy",
+    ),
+    (
+        "components::ButtonProps::field path",
+        "ActionBus registration path supplied by the host",
+    ),
+    (
+        "components::DropdownButton",
+        "Split button with a native popup menu builder",
+    ),
+    (
+        "components::DropdownButton::button",
+        "Split button with a native popup menu builder",
+    ),
+    (
+        "components::DropdownButton::color",
+        "Split button with a native popup menu builder",
+    ),
+    (
+        "components::DropdownButton::dropdown_menu",
+        "Split button with a native popup menu builder",
+    ),
+    (
+        "components::DropdownButton::dropdown_menu_with_anchor",
+        "Split button with a native popup menu builder",
+    ),
+    (
+        "components::DropdownButton::menu_accessibility_label",
+        "Split button with a native popup menu builder",
+    ),
+    (
+        "components::DropdownButton::new",
+        "Split button with a native popup menu builder",
+    ),
+    (
+        "components::DropdownButton::outline",
+        "Split button with a native popup menu builder",
+    ),
+    (
+        "components::DropdownButton::size",
+        "Split button with a native popup menu builder",
+    ),
+    (
+        "components::DropdownButton::variant",
+        "Split button with a native popup menu builder",
+    ),
     (
         "core::Root",
         "The window root is created by the host with the window, not by a document.",
@@ -4122,6 +4304,9 @@ fn covered(surface: &str) -> bool {
         "more" if owner == "components::AvatarGroup" => spec.accepts_children,
         _ => {
             let property = match (owner, method) {
+                ("components::Button", "toggle_state") => "toggled".into(),
+                ("components::Button", "tooltip_show_delay") => "tooltip-show-delay-ms".into(),
+                ("components::Button", "on_activate") => "click".into(),
                 ("dnd::SortableBoard", "with_grid") => "cards-per-row".into(),
                 ("flamegraph::FlameGraph", "from_source") => "frames".into(),
                 ("timeline::TracksView", "seek") => "playhead".into(),
@@ -4153,7 +4338,6 @@ fn covered(surface: &str) -> bool {
                 ("flow::FlowState", "from_editor") => "graph".into(),
                 ("components::Card" | "components::Paper", "p") => "padding".into(),
                 ("components::Card", "section") => "section-borders".into(),
-                ("components::ScopedButton", "focusable") => "tab-stop".into(),
                 ("components::SpeedDial", "is_open") => "open".into(),
                 ("components::Spoiler", "is_expanded") => "expanded".into(),
                 ("components::Spoiler", "set_content") => "text".into(),

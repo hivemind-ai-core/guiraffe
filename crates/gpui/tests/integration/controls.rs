@@ -1,4 +1,5 @@
 use crate::common;
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::{
     Disableable, IndexPath,
     checkbox::Checkbox,
@@ -265,7 +266,11 @@ impl Render for HoverHelp {
             HoverCard::new("help")
                 .open_delay(Duration::from_millis(30))
                 .close_delay(Duration::from_millis(20))
-                .trigger(Button::new("help-trigger").label("Help"))
+                .trigger(
+                    Button::new("help-trigger")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .label("Help"),
+                )
                 .content(|_, _, _| {
                     div()
                         .id("help-content")
@@ -277,6 +282,7 @@ impl Render for HoverHelp {
                 })
                 .into_any_element(),
             Button::new("away")
+                .with_size(guiraffe_components::kit::Size::Medium)
                 .label("Away")
                 .absolute()
                 .bottom_0()

@@ -17,7 +17,7 @@ use crate::kit::{
     WindowExt as _,
     dialog::{DialogContent, DialogDispatchAnchor, DialogTitle},
 };
-use guiraffe_components::button::{Button, ButtonVariant, ButtonVariants as _};
+use guiraffe_components::button::{Button, Variant};
 use guiraffe_components::kit::{
     ActiveTheme as _, IconName, Sizable as _, StyledExt, TITLE_BAR_HEIGHT, animation::cubic_bezier,
     scroll::ScrollableElement as _, v_flex,
@@ -48,9 +48,11 @@ fn merge_field<T>(slot: &mut Option<T>, value: Option<T>) {
 #[derive(Clone, Default)]
 pub struct DialogButtonProps {
     pub(crate) ok_text: Option<SharedString>,
-    pub(crate) ok_variant: Option<ButtonVariant>,
+    pub(crate) ok_variant: Option<Variant>,
+    pub(crate) ok_color: Option<guiraffe_core::ColorName>,
     pub(crate) cancel_text: Option<SharedString>,
-    pub(crate) cancel_variant: Option<ButtonVariant>,
+    pub(crate) cancel_variant: Option<Variant>,
+    pub(crate) cancel_color: Option<guiraffe_core::ColorName>,
     pub(crate) show_cancel: Option<bool>,
     pub(crate) on_ok: Option<OkHandler>,
     pub(crate) on_cancel: Option<CancelHandler>,
@@ -64,9 +66,13 @@ impl DialogButtonProps {
         self
     }
 
-    /// Sets the variant of the OK button. Default is `ButtonVariant::Primary`.
-    pub fn ok_variant(mut self, ok_variant: ButtonVariant) -> Self {
+    /// Sets the variant of the OK button. Default is `Variant::Filled`.
+    pub fn ok_variant(mut self, ok_variant: Variant) -> Self {
         self.ok_variant = Some(ok_variant);
+        self
+    }
+    pub fn ok_color(mut self, color: guiraffe_core::ColorName) -> Self {
+        self.ok_color = Some(color);
         self
     }
 
@@ -76,9 +82,13 @@ impl DialogButtonProps {
         self
     }
 
-    /// Sets the variant of the Cancel button. Default is `ButtonVariant::default()`.
-    pub fn cancel_variant(mut self, cancel_variant: ButtonVariant) -> Self {
+    /// Sets the variant of the Cancel button. Default is `Variant::Default`.
+    pub fn cancel_variant(mut self, cancel_variant: Variant) -> Self {
         self.cancel_variant = Some(cancel_variant);
+        self
+    }
+    pub fn cancel_color(mut self, color: guiraffe_core::ColorName) -> Self {
+        self.cancel_color = Some(color);
         self
     }
 
@@ -113,8 +123,10 @@ impl DialogButtonProps {
     /// Takes over every field `other` sets and keeps the rest.
     pub(crate) fn merge(&mut self, other: Self) {
         merge_field(&mut self.ok_text, other.ok_text);
+        merge_field(&mut self.ok_color, other.ok_color);
         merge_field(&mut self.ok_variant, other.ok_variant);
         merge_field(&mut self.cancel_text, other.cancel_text);
+        merge_field(&mut self.cancel_color, other.cancel_color);
         merge_field(&mut self.cancel_variant, other.cancel_variant);
         merge_field(&mut self.show_cancel, other.show_cancel);
         merge_field(&mut self.on_ok, other.on_ok);
@@ -154,8 +166,10 @@ impl DialogButtonProps {
         DialogButton {
             anchor_key: "dialog-ok-anchor",
             button: Button::new("ok")
+                .with_size(guiraffe_components::kit::Size::Medium)
                 .label(ok_text)
-                .with_variant(self.ok_variant.unwrap_or(ButtonVariant::Primary)),
+                .variant(self.ok_variant.unwrap_or(Variant::Filled))
+                .when_some(self.ok_color, Button::color),
             action: Rc::new(Confirm { secondary: false }),
         }
         .into_any_element()
@@ -167,8 +181,10 @@ impl DialogButtonProps {
         DialogButton {
             anchor_key: "dialog-cancel-anchor",
             button: Button::new("cancel")
+                .with_size(guiraffe_components::kit::Size::Medium)
                 .label(cancel_text)
-                .with_variant(self.cancel_variant.unwrap_or_default()),
+                .variant(self.cancel_variant.unwrap_or(Variant::Default))
+                .when_some(self.cancel_color, Button::color),
             action: Rc::new(Cancel),
         }
         .into_any_element()
@@ -851,7 +867,7 @@ impl RenderOnce for Dialog {
                                                     Button::new("close")
                                                         .with_base(button)
                                                         .small()
-                                                        .ghost()
+                                                        .variant(guiraffe_components::button::Variant::Subtle)
                                                         .icon(IconName::Close)
                                                         .accessibility_label("Close")
                                                 })
@@ -1061,11 +1077,15 @@ pub(crate) mod tests {
             let dialog = Dialog::new(cx)
                 .button_props(DialogButtonProps::default().cancel_text("Keep"))
                 .button_props(DialogButtonProps::default().ok_text("Delete"))
-                .button_props(DialogButtonProps::default().ok_variant(ButtonVariant::Danger));
+                .button_props(
+                    DialogButtonProps::default()
+                        .ok_variant(Variant::Filled)
+                        .ok_color(guiraffe_core::ColorName::Red),
+                );
 
             assert_eq!(dialog.button_props.ok_text.as_deref(), Some("Delete"));
             assert_eq!(dialog.button_props.cancel_text.as_deref(), Some("Keep"));
-            assert_eq!(dialog.button_props.ok_variant, Some(ButtonVariant::Danger));
+            assert_eq!(dialog.button_props.ok_variant, Some(Variant::Filled));
         });
     }
 
@@ -1464,6 +1484,7 @@ pub(crate) mod tests {
                     .footer(
                         div().debug_selector(|| "exit-button".into()).child(
                             Button::new("custom")
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 .label("Custom action")
                                 .w_full()
                                 .on_click(move |_, _, _| counter.set(counter.get() + 1)),

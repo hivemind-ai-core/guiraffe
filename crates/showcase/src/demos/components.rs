@@ -669,14 +669,15 @@ impl guiraffe_gpui::Render for PanelDemo {
 
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
     use guiraffe_components::controls::{
-        ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl, ToggleStyle,
-        ValueControl, ValueStyle,
+        ControlSize, CycleControl, CycleOption, ToggleControl, ToggleStyle, ValueControl,
+        ValueStyle, Variant,
     };
     let latched = |b: guiraffe_components::controls::ToggleBuilder,
                    window: &mut Window,
                    cx: &mut App| { AnyView::from(b.build(window, cx)) };
     let record = ToggleStyle {
-        on_variant: ButtonVariant::Danger,
+        on_variant: Variant::Filled,
+        on_color: Some(guiraffe_core::ColorName::Red),
         size: Some(ControlSize::Small),
         ..ToggleStyle::LATCHED
     };
@@ -688,7 +689,7 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
             )
             .value("8")
             .small()
-            .variant(ButtonVariant::Ghost)
+            .variant(Variant::Subtle)
             .tooltip("Click for next, right-click for previous")
             .build(window, cx)
             .into(),
@@ -704,14 +705,15 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
         ),
     ];
     let chips = [
-        ("M", "Mute", true, ButtonVariant::Warning),
-        ("S", "Solo", false, ButtonVariant::Primary),
-        ("R", "Record arm", true, ButtonVariant::Danger),
+        ("M", "Mute", true, Some(guiraffe_core::ColorName::Orange)),
+        ("S", "Solo", false, None),
+        ("R", "Record arm", true, Some(guiraffe_core::ColorName::Red)),
     ]
     .into_iter()
     .map(|(label, tooltip, on, variant)| {
         ToggleControl::new(ToggleStyle {
-            on_variant: variant,
+            on_variant: Variant::Filled,
+            on_color: variant,
             ..ToggleStyle::CHIP
         })
         .label(label)
