@@ -628,10 +628,25 @@ struct PanelDemo {
 
 impl guiraffe_gpui::Render for PanelDemo {
     fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
+        use guiraffe_components::kit::{IconName, Sizable, button::Button};
+        let button = |id: &'static str, icon: IconName| {
+            Button::new(id)
+                .icon(icon)
+                .tooltip(id)
+                .accessibility_label(id)
+        };
         column([
             example(
                 "Transport: icon buttons with tooltips, latched Rec (on) and Arm (off)",
-                div().flex().gap(px(4.)).children(self.transport.clone()),
+                div()
+                    .flex()
+                    .gap(px(4.))
+                    .child(self.transport[0].clone())
+                    .child(button("Play", IconName::Play).small())
+                    .child(button("Pause", IconName::Pause).small())
+                    .children(self.transport.iter().skip(1).cloned())
+                    .child(button("Undo", IconName::Undo).small())
+                    .child(button("Redo", IconName::Redo).small()),
             ),
             example(
                 "Track header: M / S / R toggle chips",
@@ -653,13 +668,9 @@ impl guiraffe_gpui::Render for PanelDemo {
 
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
     use guiraffe_components::controls::{
-        ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
-        ToggleStyle, ValueControl, ValueStyle,
+        ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl, ToggleStyle,
+        ValueControl, ValueStyle,
     };
-    use guiraffe_components::kit::IconName;
-    let button = |b: guiraffe_components::controls::ButtonBuilder,
-                  window: &mut Window,
-                  cx: &mut App| { AnyView::from(b.small().build(window, cx)) };
     let latched = |b: guiraffe_components::controls::ToggleBuilder,
                    window: &mut Window,
                    cx: &mut App| { AnyView::from(b.build(window, cx)) };
@@ -680,16 +691,6 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
             .tooltip("Click for next, right-click for previous")
             .build(window, cx)
             .into(),
-        button(
-            ButtonControl::new().icon(IconName::Play).tooltip("Play"),
-            window,
-            cx,
-        ),
-        button(
-            ButtonControl::new().icon(IconName::Pause).tooltip("Pause"),
-            window,
-            cx,
-        ),
         latched(
             ToggleControl::new(record).label("Rec").checked(true),
             window,
@@ -697,16 +698,6 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
         ),
         latched(
             ToggleControl::new(record).label("Arm").checked(false),
-            window,
-            cx,
-        ),
-        button(
-            ButtonControl::new().icon(IconName::Undo).tooltip("Undo"),
-            window,
-            cx,
-        ),
-        button(
-            ButtonControl::new().icon(IconName::Redo).tooltip("Redo"),
             window,
             cx,
         ),

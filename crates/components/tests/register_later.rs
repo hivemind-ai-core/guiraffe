@@ -197,10 +197,6 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
     let views: Vec<(&str, AnyView)> = cx.update(|cx| {
         vec![
             (
-                "c/button",
-                ButtonControl::new().path("c/button").build_later(cx).into(),
-            ),
-            (
                 "c/checkbox",
                 ToggleControl::new(ToggleStyle::CHECKBOX)
                     .path("c/checkbox")
@@ -277,7 +273,6 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
         cx.add_window_view(move |_, _| Panel(views.iter().map(|(_, v)| v.clone()).collect()));
     vcx.run_until_parked();
     for path in [
-        "c/button",
         "c/checkbox",
         "c/switch",
         "c/chip",
@@ -302,4 +297,53 @@ impl Render for Panel {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().children(self.0.iter().cloned())
     }
+}
+
+use guiraffe_gpui::test::TestWindowExt;
+struct ButtonHost;
+impl Render for ButtonHost {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        guiraffe_components::kit::button::Button::new("go")
+            .label("Go")
+            .path(PATH)
+    }
+}
+
+#[guiraffe_gpui::test]
+fn button_path_tracks_draws_in_each_window(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let button = cx.update(|cx| cx.new(|_| ButtonHost));
+    let (first, vcx) = host(cx, button.clone(), false);
+    vcx.update(|_, cx| assert!(ControlId::lookup(PATH, cx).is_none()));
+    show(&first, true, vcx);
+    vcx.update(|w, cx| {
+        assert_eq!(
+            ActionBus::query(id(cx), w, cx).unwrap().label.as_deref(),
+            Some("Go")
+        )
+    });
+    show(&first, false, vcx);
+    vcx.update(|w, cx| {
+        use guiraffe_core::protocol::{Action, Source};
+        let id = id(cx);
+        assert!(w.try_find("go").is_none());
+        assert!(ActionBus::describe(id, w, cx).is_none());
+        assert!(!ActionBus::controls(w, cx).any(|entry| entry.0 == id));
+        assert_eq!(ActionBus::query(id, w, cx), Err(ActionError::UnknownTarget));
+        let action = Action {
+            name: names::ACTIVATE.into(),
+            payload: guiraffe_core::widget_value::Value::Null,
+        };
+        assert_eq!(
+            ActionBus::dispatch(id, &action, Source::Script, w, cx),
+            Err(ActionError::UnknownTarget)
+        );
+    });
+    let (_, second) = host(cx, button, true);
+    second.update(|w, cx| {
+        assert_eq!(
+            ActionBus::query(id(cx), w, cx).unwrap().label.as_deref(),
+            Some("Go")
+        )
+    });
 }

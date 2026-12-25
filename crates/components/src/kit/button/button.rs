@@ -1,3 +1,5 @@
+#[path = "activation.rs"]
+mod activation;
 use std::{rc::Rc, time::Duration};
 
 use crate::kit::{
@@ -192,6 +194,7 @@ pub struct Button {
     base: crate::kit::base::Button,
     icon: Option<ButtonIcon>,
     label: Option<SharedString>,
+    path: Option<SharedString>,
     /// The announced name, when the visible content is not it.
     accessibility_label: Option<SharedString>,
     children: Vec<AnyElement>,
@@ -248,6 +251,7 @@ impl Button {
             base: crate::kit::base::Button::new(id),
             icon: None,
             label: None,
+            path: None,
             accessibility_label: None,
             children: Vec::new(),
             disabled: false,
@@ -620,7 +624,8 @@ impl InteractiveElement for Button {
 }
 
 impl RenderOnce for Button {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        self.mount_path(window, cx);
         let style: ButtonVariant = self.variant;
         let interactive = self.interactive();
         let hoverable = self.hoverable();

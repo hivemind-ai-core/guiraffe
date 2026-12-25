@@ -84,11 +84,6 @@ pub const INTERNAL: &[(&str, &str, &str)] = &[
     ),
     (
         "components",
-        "ButtonControl",
-        "drivable protocol wrapper of the kit control shown in the Kit entry",
-    ),
-    (
-        "components",
         "MenuControl",
         "drivable protocol wrapper of the kit control shown in the Kit entry",
     ),

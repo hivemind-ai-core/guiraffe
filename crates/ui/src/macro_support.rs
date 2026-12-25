@@ -315,9 +315,9 @@ pub fn field<'a>(value: &'a Value, name: &'static str) -> Option<&'a Value> {
 // ---- Bound control entities (`guiraffe_components::controls`) ---------------------------
 
 use guiraffe_components::controls::{
-    ButtonBuilder, ButtonControl, ButtonEvent, SelectBuilder, SelectControl, SelectValue,
-    SelectedValue, TextInputBuilder, TextInputControl, TextInputEvent, ToggleBuilder,
-    ToggleControl, ToggleEvent, ToggleStyle, ValueBuilder, ValueControl, ValueEvent,
+    SelectBuilder, SelectControl, SelectValue, SelectedValue, TextInputBuilder, TextInputControl,
+    TextInputEvent, ToggleBuilder, ToggleControl, ToggleEvent, ToggleStyle, ValueBuilder,
+    ValueControl, ValueEvent,
 };
 use guiraffe_core::protocol::Source;
 
@@ -349,31 +349,6 @@ pub trait ControlBinding: ControlEntity + guiraffe_gpui::EventEmitter<Self::Even
     fn edited(event: &Self::Event) -> Option<(Self::Value, Source)>;
     fn host_set(&mut self, value: &Self::Value, cx: &mut Context<Self>);
 }
-
-/// A control entity `on_click => Event` listens to: its activation and the source.
-pub trait ControlActivation: ControlEntity + guiraffe_gpui::EventEmitter<Self::Activation> {
-    type Activation: 'static;
-    fn activated(event: &Self::Activation) -> Option<Source>;
-}
-
-macro_rules! control_entity {
-    ($control:ty, $builder:ty) => {
-        impl ControlEntity for $control {
-            type Builder = $builder;
-            fn builder() -> $builder {
-                <$control>::new()
-            }
-            fn build(
-                builder: $builder,
-                window: &mut Window,
-                cx: &mut App,
-            ) -> guiraffe_gpui::Entity<Self> {
-                builder.build(window, cx)
-            }
-        }
-    };
-}
-control_entity!(ButtonControl, ButtonBuilder);
 
 /// `ui!` starts a toggle as a checkbox; `.style(ToggleStyle::SWITCH)` picks another look.
 impl ControlEntity for ToggleControl {
@@ -460,14 +435,6 @@ macro_rules! param_entity {
     };
 }
 param_entity!(ValueControl, ValueBuilder);
-
-impl ControlActivation for ButtonControl {
-    type Activation = ButtonEvent;
-    fn activated(event: &ButtonEvent) -> Option<Source> {
-        let ButtonEvent::Activated(source) = event;
-        Some(*source)
-    }
-}
 
 macro_rules! toggle_binding {
     ($control:ty) => {
@@ -646,27 +613,6 @@ impl<C: ControlEntity, S: Clone + PartialEq + 'static> ControlSite<C, S> {
             SetupParts {
                 _watch: Some(watch),
                 _subscription: subscription,
-                _control: std::marker::PhantomData,
-            }
-        }));
-        self
-    }
-
-    /// Run `f` with the store and the source each time the control is activated.
-    pub fn on_activate(mut self, f: impl Fn(&Store<S>, Source, &mut App) + 'static) -> Self
-    where
-        C: ControlActivation,
-    {
-        self.setup.push(Box::new(move |control, store, cx| {
-            let store = store.downgrade();
-            let subscription = cx.subscribe(control, move |_, event: &C::Activation, cx| {
-                if let (Some(source), Some(store)) = (C::activated(event), store.upgrade()) {
-                    f(&store, source, cx);
-                }
-            });
-            SetupParts {
-                _watch: None,
-                _subscription: Some(subscription),
                 _control: std::marker::PhantomData,
             }
         }));

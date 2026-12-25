@@ -6,10 +6,9 @@
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
 use guiraffe_components::controls::{
-    ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
-    ToggleStyle, ValueControl, ValueStyle,
+    ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl, ToggleStyle,
+    ValueControl, ValueStyle,
 };
-use guiraffe_components::kit::IconName;
 use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions, ScaleSide};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
@@ -27,6 +26,13 @@ struct Panel {
 
 impl Render for Panel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use guiraffe_components::kit::{IconName, Sizable, button::Button};
+        let button = |id: &'static str, icon: IconName| {
+            Button::new(id)
+                .icon(icon)
+                .tooltip(id)
+                .accessibility_label(id)
+        };
         let s = GuiraffeTheme::global(cx).surfaces();
         div()
             .size_full()
@@ -39,7 +45,15 @@ impl Render for Panel {
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(div().flex().gap(px(4.)).children(self.transport.clone()))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(4.))
+                            .child(button("Play", IconName::Play).small())
+                            .child(button("Pause", IconName::Pause).small())
+                            .children(self.transport.clone())
+                            .child(button("Undo", IconName::Undo).xsmall()),
+                    )
                     .child(div().flex().gap(px(2.)).children(self.chips.clone())),
             )
             .child(self.fader.clone())
@@ -62,18 +76,6 @@ fn render(scheme: Scheme) -> image::RgbaImage {
     });
     snap.render(size(px(360.), px(176.)), |window, cx| {
         let transport: Vec<AnyView> = vec![
-            ButtonControl::new()
-                .icon(IconName::Play)
-                .tooltip("Play")
-                .small()
-                .build(window, cx)
-                .into(),
-            ButtonControl::new()
-                .icon(IconName::Pause)
-                .tooltip("Pause")
-                .small()
-                .build(window, cx)
-                .into(),
             ToggleControl::new(ToggleStyle {
                 on_variant: ButtonVariant::Danger,
                 size: Some(ControlSize::Small),
@@ -92,12 +94,6 @@ fn render(scheme: Scheme) -> image::RgbaImage {
             .checked(false)
             .build(window, cx)
             .into(),
-            ButtonControl::new()
-                .icon(IconName::Undo)
-                .tooltip("Undo")
-                .xsmall()
-                .build(window, cx)
-                .into(),
         ];
         let mut chips: Vec<AnyView> = [
             ("M", true, ButtonVariant::Warning),

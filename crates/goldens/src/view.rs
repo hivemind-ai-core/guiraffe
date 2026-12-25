@@ -18,9 +18,7 @@ use guiraffe_commands::{
         RibbonModel, RibbonState, ribbon_scope,
     },
 };
-use guiraffe_components::controls::{
-    ButtonControl, SelectControl, TextInputControl, ValueControl, ValueStyle,
-};
+use guiraffe_components::controls::{SelectControl, TextInputControl, ValueControl, ValueStyle};
 use guiraffe_components::kit::button::Button;
 use guiraffe_components::mapping::{Unit, ValueMap};
 use guiraffe_core::{
@@ -260,17 +258,17 @@ impl Render for ListPanel {
                         }
                         div {
                             flex  gap: px(6.)
-                            ButtonControl {
+                            Button(paths::ACCEPT) {
                                 .label("Accept")
                                 .path(paths::ACCEPT)
                                 on_click => Decide { decision: Decision::Accept, reason: None }
                             }
-                            ButtonControl {
+                            Button(paths::REJECT) {
                                 .label("Reject")
                                 .path(paths::REJECT)
                                 on_click => Decide { decision: Decision::Reject, reason: None }
                             }
-                            ButtonControl {
+                            Button(paths::EXPORT) {
                                 .label("Export")
                                 .path(paths::EXPORT)
                                 on_click => Export

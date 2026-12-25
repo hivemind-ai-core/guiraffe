@@ -1,7 +1,7 @@
 //! One on/off control: a checkbox, a switch, a compact chip or a latched button, by style.
 //!
 //! [`ToggleControl`] replaces the old `CheckboxControl`, `SwitchControl`,
-//! `ToggleChipControl` and latched `ButtonControl` (#228). What it looks like comes from a
+//! `ToggleChipControl` and latched buttons (#228). What it looks like comes from a
 //! [`ToggleStyle`]: plain data with `const` presets a host starts from and overrides.
 //!
 //! ```ignore

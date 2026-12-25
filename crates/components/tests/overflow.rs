@@ -6,7 +6,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::{
     Strip, StripItem,
-    controls::{ButtonControl, ButtonEvent},
+    kit::button::Button,
     overflow::more_button_id,
     segmented::{
         SegmentId as TabId, SegmentedAction, SegmentedControl as Tabs, SegmentedDoc as TabsDoc,
@@ -317,21 +317,43 @@ const TOOLS: [&str; 6] = ["Pencil", "Erase", "Select", "Split", "Glue", "Mute"];
 
 /// The first five tools are bus controls; the last uses a callback.
 struct Bar {
-    buttons: Vec<(Entity<ButtonControl>, ControlId)>,
+    activated: Rc<RefCell<Vec<(&'static str, Source)>>>,
     log: Rc<RefCell<Vec<&'static str>>>,
 }
 
 impl Render for Bar {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let items: Vec<StripItem> = self
-            .buttons
-            .iter()
-            .zip(TOOLS)
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let items: Vec<StripItem> = TOOLS
+            .into_iter()
             .enumerate()
-            .map(|(i, ((b, id), label))| {
-                let item = StripItem::new(label, b.clone());
+            .map(|(i, label)| {
+                let path = format!("piano/{}", label.to_lowercase());
+                let activated = self.activated.clone();
+                let button = Button::new(path.clone())
+                    .label(label)
+                    .path(path.clone())
+                    .on_activate(move |source, _, _| activated.borrow_mut().push((label, source)));
+                let item = StripItem::new(label, button);
                 if i < 5 {
-                    item.control(*id)
+                    // The first layout interns the path. Subsequent layouts have the id.
+                    if let Some(id) = ControlId::lookup(&path, cx) {
+                        item.control(id)
+                    } else {
+                        item.on_activate(move |source, w, cx| {
+                            let id = ControlId::lookup(&path, cx).expect("laid out");
+                            ActionBus::dispatch(
+                                id,
+                                &guiraffe_core::protocol::Action {
+                                    name: "activate".into(),
+                                    payload: guiraffe_core::widget_value::Value::Null,
+                                },
+                                source,
+                                w,
+                                cx,
+                            )
+                            .expect("mounted");
+                        })
+                    }
                 } else {
                     let log = self.log.clone();
                     item.on_activate(move |_, _, _| log.borrow_mut().push(label))
@@ -352,31 +374,9 @@ fn a_toolbar_row_hides_buttons_that_stay_on_the_bus(cx: &mut TestAppContext) {
     let activated = Rc::new(RefCell::new(Vec::new()));
     let l = log.clone();
     let a = activated.clone();
-    let mut ids = Vec::new();
-    let (_, vcx) = cx.add_window_view(|window, cx| {
-        let buttons: Vec<_> = TOOLS
-            .iter()
-            .map(|label| {
-                let path = format!("piano/{}", label.to_lowercase());
-                let b = ButtonControl::new()
-                    .label(*label)
-                    .path(path)
-                    .build(window, cx);
-                let a = a.clone();
-                let label = *label;
-                cx.subscribe(&b, move |_, _, e: &ButtonEvent, _| {
-                    a.borrow_mut().push((label, *e))
-                })
-                .detach();
-                let id = b
-                    .read(cx)
-                    .control_id()
-                    .unwrap_or_else(|| panic!("registered"));
-                ids.push(Some(id));
-                (b, id)
-            })
-            .collect();
-        Bar { buttons, log: l }
+    let (_, vcx) = cx.add_window_view(|_, _| Bar {
+        activated: a,
+        log: l,
     });
     vcx.simulate_resize(size(px(220.), px(120.)));
     vcx.run_until_parked();
@@ -387,7 +387,7 @@ fn a_toolbar_row_hides_buttons_that_stay_on_the_bus(cx: &mut TestAppContext) {
         "six buttons overflow 220 px"
     );
     // The last button is hidden but still registered: a script activates it.
-    let mute = ids[5].unwrap_or_else(|| panic!("registered"));
+    let mute = vcx.update(|_, cx| ControlId::lookup("piano/mute", cx).expect("registered"));
     vcx.update(|w, cx| {
         assert!(ActionBus::describe(mute, w, cx).is_some());
         ActionBus::dispatch(
@@ -402,10 +402,7 @@ fn a_toolbar_row_hides_buttons_that_stay_on_the_bus(cx: &mut TestAppContext) {
         )
         .ok();
     });
-    assert_eq!(
-        *activated.borrow(),
-        [("Mute", ButtonEvent::Activated(Source::Script))]
-    );
+    assert_eq!(*activated.borrow(), [("Mute", Source::Script)]);
     activated.borrow_mut().clear();
     // The menu activates a hidden control over the bus, tagged as a pointer input.
     let first_hidden = (0..6)
@@ -426,7 +423,7 @@ fn a_toolbar_row_hides_buttons_that_stay_on_the_bus(cx: &mut TestAppContext) {
     if first_hidden < 5 {
         assert_eq!(
             *activated.borrow(),
-            [(TOOLS[first_hidden], ButtonEvent::Activated(Source::Pointer))]
+            [(TOOLS[first_hidden], Source::Pointer)]
         );
     } else {
         assert_eq!(*log.borrow(), ["Mute"]);
