@@ -15,7 +15,7 @@ dependency graph for a second GPUI before mixing entities, windows or actions ac
 
 The facade exposes GPUI, extensions and test helpers. Split out imports that used to come
 through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone. Input,
-PopupMenu, Tooltip, ColorPicker and the other remaining styled controls are in
+Tooltip, ColorPicker and the other remaining styled controls are in
 `guiraffe_components::kit`, and their headless halves in `guiraffe_components::kit::base`.
 Those paths are transitional: Phase 2 replaces each control in place.
 
@@ -24,9 +24,9 @@ GUIraffe is now Apache-2.0. Update the dependency and attribution inventory usin
 These include the separate Lucide ISC and Feather notices.
 
 For example, change `gpui_kit::component::menu::PopupMenu` to
-`guiraffe_components::kit::menu::PopupMenu` at this revision. The key context is still
-`PopupMenu` and input subscriptions still match `guiraffe_components::kit::input::InputEvent::Change`.
-Keep the proposed `GrMenu` and `Changed(source)` changes out of this migration.
+`guiraffe_components::menu::PopupMenu`. Input subscriptions still match
+`guiraffe_components::kit::input::InputEvent::Change` at this revision; keep the proposed
+`Changed(source)` change out of this migration.
 Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 `guiraffe_core::GuiraffeTheme`.
 
@@ -237,6 +237,41 @@ reports nothing, where `Confirm` fired again. Options are held by the state, so 
 fetches its choices calls `set_options` when they arrive; the per-item `matches` and async
 `perform_search` hooks have no replacement, and search matches labels.
 
+## WP9 Menus
+
+Menus are in `guiraffe_components::menu`: `PopupMenu`, `PopupMenuItem`, `ContextMenuExt`,
+`DropdownMenu` and `AppMenuBar`. `TextMenu` and its items are in
+`guiraffe_components::text_menu`, and `MenuSectionStyle` and `MenuHighlight` in
+`guiraffe_core`. `controls::MenuControl` is gone: a `PopupMenu` with a path is drivable.
+
+```rust
+use guiraffe_components::menu::{MenuEvent, PopupMenu, PopupMenuItem};
+
+let menu = PopupMenu::build(window, cx, |menu, window, cx| {
+    menu.path("track/menu")
+        .menu("Rename", Box::new(Rename))
+        .item(PopupMenuItem::new("Mute").action(Box::new(Mute)).checked(muted))
+        .submenu("Colour", window, cx, colours)
+});
+cx.subscribe(&menu, |this, _, MenuEvent::Activated(row, source), cx| { .. }).detach();
+```
+
+| Before | Now |
+|---|---|
+| `menu_with_icon`, `menu_with_check`, `menu_with_disabled`, `menu_with_enable` and their combinations | `.item(PopupMenuItem::new(label).action(..))` with `.icon(..)`, `.checked(..)`, `.disabled(..)` |
+| `menu_element`, `menu_element_with_*` | `.item(PopupMenuItem::element(..).action(..))` |
+| `link_with_icon`, `link_with_disabled` | `.item(PopupMenuItem::link(label, url))` with `.icon(..)`, `.disabled(..)` |
+| `submenu_with_icon` | `.item(PopupMenuItem::submenu(label, menu).icon(..))` |
+| Matching on `PopupMenuItem` variants | `PopupMenuItem` is a struct; build it with its constructors |
+| `MenuControl::new().item("a").path(p)` | `PopupMenu::build(..)` with `.path(p)` |
+| `MenuControl`'s activation event | `MenuEvent::Activated(row, source)` |
+| Key contexts `PopupMenu`, `AppMenuBar` | `GrMenu`, `GrMenuBar` |
+
+A row's number counts every row of its own menu, headings and separators included. A menu
+with a path sends each pick through the action bus, so an interceptor can refuse it; the
+menu then stays open. The path lasts as long as the menu does, which for a dropdown or
+context menu is while it is open.
+
 ## Planned per-control API changes (WP7–WP11)
 
 These packages are pending. Keep the current imports and event handling until the
@@ -246,7 +281,6 @@ preserves the existing public paths.
 | Package | Passage work to revisit |
 |---|---|
 | WP7 Input | Change events, programmatic writes and typed entry |
-| WP9 Menus | Popup menus, context menus, key context and focus return |
 | WP10 Floating | Tooltip, popover and hover-card open state |
 | WP11 Display | Icon element, switches, checkboxes, progress, badges and color picker |
 
