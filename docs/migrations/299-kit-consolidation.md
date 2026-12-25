@@ -14,7 +14,7 @@ GUIraffe carries its own [fork and platform backends](../gpui-fork.md). Check th
 dependency graph for a second GPUI before mixing entities, windows or actions across crates.
 
 The facade exposes GPUI, extensions and test helpers. Split out imports that used to come
-through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone. Input,
+through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone.
 Select, PopupMenu, Tooltip, ColorPicker and the other remaining styled controls are in
 `guiraffe_components::kit`, and their headless halves in `guiraffe_components::kit::base`.
 Those paths are transitional: Phase 2 replaces each control in place.
@@ -25,8 +25,7 @@ These include the separate Lucide ISC and Feather notices.
 
 For example, change `gpui_kit::component::menu::PopupMenu` to
 `guiraffe_components::kit::menu::PopupMenu` at this revision. The key context is still
-`PopupMenu` and input subscriptions still match `guiraffe_components::kit::input::InputEvent::Change`.
-Keep the proposed `GrMenu` and `Changed(source)` changes out of this migration.
+`PopupMenu` until the menu migration.
 Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 `guiraffe_core::GuiraffeTheme`.
 
@@ -79,7 +78,7 @@ Both `Lg` and `Xl` currently map to `Large`.
 | `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogContent`, `DialogFooter`, `DialogAction`, `DialogClose` | The `Modal…` part of the same name in `guiraffe_overlays` |
 | Headless `Dialog`, `AlertDialog`, `Sheet`, `Toast*` parts | No replacement; build on `Modal`, `Drawer` and `Toast` |
 | `NotificationDelivery`, `NotificationSettings::{placement, delivery}` | `Toast::position`, and `desktop::DesktopNotification` for system notifications |
-| `window.focused_input(cx)`, `window.has_focused_input(cx)` | `guiraffe_components::kit::input::InputWindowExt` |
+| `window.focused_input(cx)`, `window.has_focused_input(cx)` | `guiraffe_components::input::InputWindowExt` |
 
 The document widget `drawer` no longer has `resizable`, which never did anything.
 
@@ -193,7 +192,27 @@ clicks, keyboard activation and the bus action `activate`. Use `on_activate` to 
 `Button("remove") { .path("edit/remove") on_click => Remove }`. Disabled and loading
 buttons reject activation.
 
-## Planned per-control API changes (WP7–WP11)
+## Input (WP7)
+
+Import `Input`, `InputProps`, `InputState` and `InputEvent` from
+`guiraffe_components::input`. Replace `TextInputControl` with the editor entity itself.
+Use `InputState::builder().path("review/reason").build(window, cx)` for a registered
+field, or `.build_later(cx)` before the window exists. Draw it with
+`Input::new(&state).props(props)`. Unregistered fields can still use
+`cx.new(|cx| InputState::new(window, cx))`. In `ui!`, change the bound control
+name to `InputState` and keep the existing value binding and path.
+
+Match `InputEvent::Changed(source)` on edits and
+`InputEvent::Submitted { source, secondary, shift }` on Return.
+`Focus` and `Blur` are unchanged. Host writes through `set_value` are silent.
+Use `set_bound_value` for store updates without a window. Value and XY pad typed
+entry use the same event names.
+
+Rename the key context `Input` to `GrInput`. Replace `InputStyles` with
+`Styled` methods on the field. Size comes from the current style context unless
+set explicitly. Use `.size(guiraffe_core::Size::Md)` for the former Medium default.
+
+## Planned per-control API changes (WP8–WP11)
 
 These packages are pending. Keep the current imports and event handling until the
 corresponding package lands. The source split under `guiraffe_components::controls`
@@ -201,7 +220,6 @@ preserves the existing public paths.
 
 | Package | Passage work to revisit |
 |---|---|
-| WP7 Input | Change events, programmatic writes and typed entry |
 | WP8 Select | Typed selection and protocol bindings |
 | WP9 Menus | Popup menus, context menus, key context and focus return |
 | WP10 Floating | Tooltip, popover and hover-card open state |

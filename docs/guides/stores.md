@@ -166,7 +166,7 @@ builder calls and costs the same (gated in `guiraffe-bench`).
 ### Protocol control entities
 
 The controls in `guiraffe_components::controls` (`ToggleControl`,
-`TextInputControl`, `SelectControl`, and `ValueControl`, the knob, slider, fader and number
+`InputState`, `SelectControl`, and `ValueControl`, the knob, slider, fader and number
 field from [Parameters](parameters.md)) own their state and register on the bus.
 Bind one with a single binding. The rest of its body configures its builder:
 
@@ -176,7 +176,7 @@ ui! {
         ToggleControl { checked <=> dark  .style(ToggleStyle::SWITCH)  .path("prefs/dark")  .label("Dark") }
         ValueControl { value <=> volume  .style(ValueStyle::SLIDER)  .path("prefs/volume")  .range(0., 1.) }
         SelectControl { value <=> theme  .values([(Theme::Light, "Light"), (Theme::Dark, "Dark")]) }
-        TextInputControl { value <=> reason  .path("review/reason")  handle: reason }
+        InputState { value <=> reason  .path("review/reason")  handle: reason }
         Button("accept") { .label("Accept")  .path("review/accept")  on_click => Decide(Accept) }
     }
 }

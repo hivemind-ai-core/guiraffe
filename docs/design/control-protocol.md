@@ -255,7 +255,7 @@ eight allocates nothing and has a 8,000 instruction ceiling (6,407 measured).
 ## Adopted controls (item 10)
 
 `guiraffe_components::controls` holds opt-in control entities including
-`ToggleControl` (checkbox, switch, chip or latched button by `ToggleStyle`), `ValueControl` (knob, slider, fader or number field by `ValueStyle`, #231), `TextInputControl`,
+`ToggleControl` (checkbox, switch, chip or latched button by `ToggleStyle`), `ValueControl` (knob, slider, fader or number field by `ValueStyle`, #231), `InputState`,
 `SelectControl`, `TabsControl` and `MenuControl`. The kit builders stay
 untouched and remain the default for a control with no id or binding, so an
 unbound kit control costs what it did in 0.2.
