@@ -197,10 +197,10 @@ impl Render for TeamTasks {
                             Title("Task details") { order: 1 }
                             Text(format!("Task {}", selected.id)) { dimmed: true }
                             Text("Title")
-                            Input(&title_input)
+                            Input(&title_input) { .size(guiraffe_core::Size::Md) }
                             if empty { Text("Enter a task title.") { color: ColorName::Red } }
                             Text("Assignee")
-                            Input(&assignee_input)
+                            Input(&assignee_input) { .size(guiraffe_core::Size::Md) }
                             Button("save") {
                                 .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "Save"
