@@ -1,10 +1,13 @@
-mod avatar;
 mod avatar_group;
+mod portrait;
 
-pub use avatar::*;
 pub use avatar_group::*;
+pub use portrait::*;
 
-use crate::kit::{Icon, Size, StyledExt as _};
+use crate::{
+    icon::Icon,
+    kit::{Size, StyledExt as _},
+};
 use gpui::{Div, Img, IntoElement, Pixels, Styled, px, rems};
 
 /// Returns the size of the avatar based on the given [`Size`].
@@ -33,3 +36,6 @@ pub(super) trait AvatarSized: IntoElement + Styled {
 impl AvatarSized for Div {}
 impl AvatarSized for Icon {}
 impl AvatarSized for Img {}
+
+#[doc(hidden)]
+pub mod base;

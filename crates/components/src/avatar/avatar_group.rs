@@ -3,7 +3,10 @@ use gpui::{
     StyleRefinement, Styled, div, prelude::FluentBuilder as _,
 };
 
-use crate::kit::{ActiveTheme, Sizable, Size, StyledExt as _, avatar::Avatar};
+use crate::{
+    avatar::Avatar,
+    kit::{ActiveTheme, Sizable, Size, StyledExt as _},
+};
 
 /// A grouped avatars to display in a compact layout.
 #[derive(IntoElement)]

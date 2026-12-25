@@ -69,7 +69,7 @@ fn chunk_rows(kids: Vec<AnyElement>, cols: usize) -> Vec<Vec<AnyElement>> {
 fn button(n: &NodeView<'_>) -> Button {
     use guiraffe_components::{
         button::ButtonProps,
-        kit::{Icon, Placement},
+        {icon::Icon, kit::Placement},
     };
     use guiraffe_core::{ColorName, Size, Variant};
     use guiraffe_gpui::Styled as _;
@@ -626,7 +626,7 @@ pub fn register(r: &mut Registry) {
                 }
                 if let Some(icon) = entry.field(&icon).as_str() {
                     step = step
-                        .bullet(guiraffe_components::kit::Icon::default().path(icon.to_owned()));
+                        .bullet(guiraffe_components::icon::Icon::default().path(icon.to_owned()));
                 }
                 Some(step)
             });

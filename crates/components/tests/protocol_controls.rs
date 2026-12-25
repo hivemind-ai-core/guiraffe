@@ -6,7 +6,7 @@ use guiraffe_components::button::Button;
 use guiraffe_components::controls::*;
 use guiraffe_components::input::{InputEvent, InputState};
 use guiraffe_components::kit::select::SelectEvent;
-use guiraffe_components::kit::{Disableable, IconName};
+use guiraffe_components::{icon::IconName, kit::Disableable};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, ControlId, ControlSnapshot, Interceptor, Outcome, Source, names,
 };

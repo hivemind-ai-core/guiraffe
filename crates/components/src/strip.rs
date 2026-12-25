@@ -25,7 +25,7 @@
 
 use std::rc::Rc;
 
-use crate::kit::{IconName, menu::PopupMenuItem};
+use crate::{icon::IconName, kit::menu::PopupMenuItem};
 use guiraffe_core::{
     Orientation, Size,
     protocol::{Action, ActionBus, ControlId, Source, names},

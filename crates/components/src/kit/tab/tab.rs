@@ -1,7 +1,11 @@
 use std::{rc::Rc, time::Duration};
 
 use crate::kit::animation::{Lerp, ease_in_out_cubic};
-use crate::kit::{ActiveTheme, Icon, IconName, Selectable, Sizable, Size, StyledExt, h_flex};
+use crate::{
+    icon::Icon,
+    icon::IconName,
+    kit::{ActiveTheme, Selectable, Sizable, Size, StyledExt, h_flex},
+};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, Background, ClickEvent, Edges, ElementId,

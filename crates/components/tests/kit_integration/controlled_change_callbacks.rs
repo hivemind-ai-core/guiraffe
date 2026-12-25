@@ -4,7 +4,7 @@ use gpui::{
     App, Context, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Render, Styled,
     TestAppContext, Window, div, prelude::*, px,
 };
-use guiraffe_components::kit::{Disableable, checkbox::Checkbox, switch::Switch};
+use guiraffe_components::{checkbox::Checkbox, kit::Disableable, switch::Switch};
 
 #[derive(Clone, Copy, Debug)]
 enum Control {

@@ -16,11 +16,13 @@ use gpui::{
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 
-use crate::kit::{
-    ActiveTheme, Placement, StyledExt,
-    animation::{EffectTransition, ease_in_out_cubic, ease_out_cubic},
+use crate::{
     kbd::Kbd,
-    text::Text,
+    kit::{
+        ActiveTheme, Placement, StyledExt,
+        animation::{EffectTransition, ease_in_out_cubic, ease_out_cubic},
+        text::Text,
+    },
 };
 
 pub(crate) fn init(_cx: &mut App) {

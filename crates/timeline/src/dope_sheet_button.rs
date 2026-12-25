@@ -1,6 +1,6 @@
 //! A channel button has a fixed size and one centered icon. Keep the native
 //! button's hitbox, tooltip, styles and accessibility on its single layout node.
-use guiraffe_components::kit::resolve_icon_path;
+use guiraffe_components::icon::resolve_icon_path;
 use guiraffe_core::control::A11yDisabled;
 use guiraffe_gpui::{
     App, Bounds, Div, Element, ElementId, GlobalElementId, Hitbox, InspectorElementId,

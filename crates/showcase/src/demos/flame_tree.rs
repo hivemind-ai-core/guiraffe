@@ -3,7 +3,7 @@ use crate::{
     events::EventLog,
     knobs::{Knob, playground_with_update},
 };
-use guiraffe_components::kit::Icon;
+use guiraffe_components::icon::Icon;
 use guiraffe_flamegraph::{ColourScheme, FlameGraph, Frame, FrameSource, Orientation};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled,

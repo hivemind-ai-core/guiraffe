@@ -306,7 +306,7 @@ impl RenderOnce for ActionIcon {
             .text_size(px(size.icon_size()))
             .when(loading, |el| {
                 el.child(crate::kit::Sizable::with_size(
-                    crate::kit::spinner::Spinner::new(),
+                    crate::spinner::Spinner::new(),
                     crate::kit::Size::Small,
                 ))
             })

@@ -172,3 +172,6 @@ mod tests {
         assert!(key_height(Size::Xs) > 12.0);
     }
 }
+
+mod key;
+pub use key::Kbd;

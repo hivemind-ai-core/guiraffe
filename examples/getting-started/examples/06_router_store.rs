@@ -10,7 +10,10 @@ use guiraffe_components::button::Button;
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_components::{
     input::{Input, InputEvent, InputState},
-    kit::{Disableable, Selectable, checkbox::Checkbox},
+    {
+        checkbox::Checkbox,
+        kit::{Disableable, Selectable},
+    },
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_gpui::{

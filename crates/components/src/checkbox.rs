@@ -1,11 +1,14 @@
 use std::{rc::Rc, time::Duration};
 
-use crate::kit::base::{CheckboxIndicator, spring};
-use crate::kit::{
-    ActiveTheme, Disableable, IconName, RoleOverride, Selectable, Sizable, Size, text::Text,
-    tooltip::ComponentTooltip, v_flex,
-};
 use crate::kit::{StyleSized as _, StyledExt as _, ThemeStyled as _};
+use crate::{checkbox::base::CheckboxIndicator, kit::base::spring};
+use crate::{
+    icon::IconName,
+    kit::{
+        ActiveTheme, Disableable, RoleOverride, Selectable, Sizable, Size, text::Text,
+        tooltip::ComponentTooltip, v_flex,
+    },
+};
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, MouseButton, ParentElement,
     RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
@@ -16,7 +19,7 @@ use gpui::{
 #[derive(IntoElement)]
 pub struct Checkbox {
     id: ElementId,
-    base: crate::kit::base::Checkbox,
+    base: crate::checkbox::base::Checkbox,
     style: StyleRefinement,
     // `Text` is legacy presentation state. During render it is composed into
     // the Base Checkbox child seam together with application children.
@@ -40,7 +43,7 @@ impl Checkbox {
         let id = id.into();
         Self {
             id: id.clone(),
-            base: crate::kit::base::Checkbox::new(id),
+            base: crate::checkbox::base::Checkbox::new(id),
             style: StyleRefinement::default(),
             label: None,
             accessibility_label: None,
@@ -218,7 +221,7 @@ pub(crate) fn checkbox_check_icon(
         })
         .text_color(color)
         .when(opacity > 0., |this| {
-            this.path(crate::kit::resolve_icon_path(IconName::Check.path(), cx))
+            this.path(crate::icon::resolve_icon_path(IconName::Check.path(), cx))
                 .opacity(opacity)
         })
 }
@@ -524,7 +527,7 @@ mod tests {
             crate::kit::init(cx);
             cx.set_reduce_motion(true);
             let asked = asked.clone();
-            crate::kit::set_icon_resolver(cx, move |path, _| {
+            crate::icon::set_icon_resolver(cx, move |path, _| {
                 asked.borrow_mut().push(path.to_string());
                 None
             });
@@ -538,3 +541,6 @@ mod tests {
         );
     }
 }
+
+#[doc(hidden)]
+pub mod base;

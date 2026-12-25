@@ -28,10 +28,13 @@ use crate::dock::skin::{
     ClosePanel, PanelControl, PanelHandle, PanelStyle, SkinShared, ToggleZoom, toggle_dock_by_user,
 };
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::{
-    ActiveTheme as _, IconName, Selectable as _, Sizable as _, h_flex,
-    menu::DropdownMenu as _,
-    tab::{Tab, TabBar},
+use guiraffe_components::{
+    icon::IconName,
+    kit::{
+        ActiveTheme as _, Selectable as _, Sizable as _, h_flex,
+        menu::DropdownMenu as _,
+        tab::{Tab, TabBar},
+    },
 };
 
 /// Names the tab bar's zoom button in the debug-bounds map, so a test can ask

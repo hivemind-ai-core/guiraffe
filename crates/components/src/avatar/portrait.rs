@@ -1,13 +1,17 @@
-use crate::kit::base::{Avatar as BaseAvatar, AvatarFallback, AvatarImage, TestTextExt as _};
+use crate::{
+    avatar::base::Avatar as BaseAvatar, avatar::base::AvatarFallback, avatar::base::AvatarImage,
+    kit::base::TestTextExt as _,
+};
 use gpui::{
     App, Hsla, ImageSource, InteractiveElement, Interactivity, IntoElement, ParentElement as _,
     RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder,
 };
 
-use crate::kit::{
-    ActiveTheme, Icon, IconName, Sizable, Size, StyledExt, ThemeStyled as _,
+use crate::{
     avatar::{AvatarSized as _, avatar_size},
-    oklch,
+    icon::Icon,
+    icon::IconName,
+    kit::{ActiveTheme, Sizable, Size, StyledExt, ThemeStyled as _, oklch},
 };
 
 /// User avatar element.

@@ -2,7 +2,7 @@
 //! that slides with a spring (or jumps). Draws [`SegmentedStyle::SEGMENTED`].
 
 use crate::button::Button;
-use crate::kit::{Icon, IconName, Sizable};
+use crate::{icon::Icon, icon::IconName, kit::Sizable};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Size, StateKind, Variant, protocol::Source,
 };

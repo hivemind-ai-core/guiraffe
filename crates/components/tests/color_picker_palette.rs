@@ -1,6 +1,6 @@
 //! A palette-only colour picker (issue 202) offers its featured colours alone: no extra
 //! palettes, no HSLA tab and no hex input, so a fixed-palette host gets only its swatches.
-use guiraffe_components::kit::color_picker::{ColorPicker, ColorPickerState};
+use guiraffe_components::color_picker::{ColorPicker, ColorPickerState};
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window, div,
     hsla,

@@ -9,7 +9,10 @@ use crate::{Choices, Commands, ContextStack, InvocationSource, Param, ParamKind,
 use guiraffe_components::button::Button;
 use guiraffe_components::{
     input::{Input, InputEvent, InputState},
-    kit::{Disableable, Icon, Sizable},
+    {
+        icon::Icon,
+        kit::{Disableable, Sizable},
+    },
 };
 use guiraffe_core::{
     GuiraffeTheme, Size, StateKind, StyleContext, Variant,

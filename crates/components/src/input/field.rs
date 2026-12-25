@@ -12,11 +12,11 @@ use crate::input::clear_button;
 use crate::input::input_menu::InputMenu;
 use crate::input::touch_selection::{EditMenuItem, TouchSelectionOverlay};
 use crate::kit::base::InputBase as BaseInput;
-use crate::kit::spinner::Spinner;
 use crate::kit::{ActiveTheme, Colorize, v_flex};
-use crate::kit::{IconName, Size};
 use crate::kit::{RoleOverride, Selectable, StyledExt, h_flex};
 use crate::kit::{Sizable, StyleSized};
+use crate::spinner::Spinner;
+use crate::{icon::IconName, kit::Size};
 
 use super::state::{TextInputState, sync_focused_input_registry};
 use super::{InputContentType, InputState, sync_native_content_type};

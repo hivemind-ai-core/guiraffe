@@ -14,11 +14,7 @@ use guiraffe_components::button::{Button, Variant};
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_components::{
     input::{Input, InputEvent, InputState, Textarea, TextareaState},
-    kit::{
-        ActiveTheme, Sizable,
-        checkbox::Checkbox,
-        select::{Select, SelectEvent, SelectState},
-    },
+    {checkbox::Checkbox,kit::{ActiveTheme,Sizable,select::{Select, SelectEvent, SelectState}}},
 };
 use guiraffe_core::{ColorName, Size};
 use guiraffe_datagrid::{

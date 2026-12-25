@@ -1,5 +1,8 @@
 use crate::kit::base::TestSupportExt as _;
-use crate::kit::{ActiveTheme, Disableable, Icon, Selectable, Sizable as _, StyledExt, h_flex};
+use crate::{
+    icon::Icon,
+    kit::{ActiveTheme, Disableable, Selectable, Sizable as _, StyledExt, h_flex},
+};
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, InteractiveElement, Interactivity, IntoElement,
     MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, RenderOnce, SharedString, Stateful,

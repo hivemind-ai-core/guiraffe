@@ -629,7 +629,7 @@ struct PanelDemo {
 impl guiraffe_gpui::Render for PanelDemo {
     fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
         use guiraffe_components::button::Button;
-        use guiraffe_components::kit::{IconName, Sizable};
+        use guiraffe_components::{icon::IconName, kit::Sizable};
         let button = |id: &'static str, icon: IconName| {
             Button::new(id)
                 .icon(icon)

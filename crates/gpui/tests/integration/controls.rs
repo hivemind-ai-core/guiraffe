@@ -1,11 +1,13 @@
 use crate::common;
 use guiraffe_components::kit::Sizable as _;
-use guiraffe_components::kit::{
-    Disableable, IndexPath,
+use guiraffe_components::{
     checkbox::Checkbox,
-    select::{SearchableVec, Select, SelectEvent, SelectState},
+    kit::{
+        Disableable, IndexPath,
+        select::{SearchableVec, Select, SelectEvent, SelectState},
+        tab::{Tab, TabBar},
+    },
     switch::Switch,
-    tab::{Tab, TabBar},
 };
 use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};
 use guiraffe_gpui::{

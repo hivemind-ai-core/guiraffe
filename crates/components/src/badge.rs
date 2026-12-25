@@ -3,7 +3,10 @@ use gpui::{
     div, prelude::FluentBuilder, px, relative,
 };
 
-use crate::kit::{ActiveTheme, Icon, Sizable, Size, StyledExt, ThemeStyled as _, h_flex, white};
+use crate::{
+    icon::Icon,
+    kit::{ActiveTheme, Sizable, Size, StyledExt, ThemeStyled as _, h_flex, white},
+};
 
 #[derive(Default, Clone)]
 enum BadgeVariant {

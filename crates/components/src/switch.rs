@@ -1,7 +1,10 @@
-use crate::kit::base::{Switch as BaseSwitch, SwitchThumb, SwitchTrack, spring};
 use crate::kit::{
     ActiveTheme, Disableable, FocusableExt, Side, Sizable, Size, StyleSized as _, StyledExt,
     ThemeStyled as _, text::Text, tooltip::ComponentTooltip,
+};
+use crate::{
+    kit::base::spring, switch::base::Switch as BaseSwitch, switch::base::SwitchThumb,
+    switch::base::SwitchTrack,
 };
 use gpui::{
     App, Background, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement as _,
@@ -596,3 +599,6 @@ mod tests {
         assert_eq!(bar.origin.y, label.origin.y);
     }
 }
+
+#[doc(hidden)]
+pub mod base;

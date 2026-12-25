@@ -1458,7 +1458,11 @@ fn document_toggles_accept_native_focus_accessibility_and_tooltip_options(cx: &m
 
 #[test]
 fn ui_macro_accepts_native_checkbox_and_switch_options() {
-    use guiraffe_components::kit::{FocusableExt, Sizable, checkbox::Checkbox, switch::Switch};
+    use guiraffe_components::{
+        checkbox::Checkbox,
+        kit::{FocusableExt, Sizable},
+        switch::Switch,
+    };
     use guiraffe_gpui::{Role, px};
     use std::time::Duration;
 

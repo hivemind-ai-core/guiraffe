@@ -1,4 +1,8 @@
-use crate::kit::{Icon, IconName, Sizable, Size};
+use crate::{
+    icon::Icon,
+    icon::IconName,
+    kit::{Sizable, Size},
+};
 use gpui::{
     Animation, AnimationExt as _, App, Hsla, IntoElement, ParentElement, RenderOnce, Styled as _,
     Transformation, Window, div, ease_in_out, percentage, prelude::FluentBuilder as _,

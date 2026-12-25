@@ -1,7 +1,10 @@
-use crate::kit::base::{
-    Progress as BaseProgress, ProgressIndicator, ProgressTrack, Transition, transition,
-};
 use crate::kit::{ActiveTheme, Sizable, Size, StyledExt};
+use crate::{
+    kit::base::{Transition, transition},
+    progress::base::Progress as BaseProgress,
+    progress::base::ProgressIndicator,
+    progress::base::ProgressTrack,
+};
 use gpui::{
     Animation, AnimationExt as _, App, Background, ElementId, Hsla, IntoElement, IsZero as _,
     ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window, ease_in_out,
@@ -187,3 +190,6 @@ mod tests {
         );
     }
 }
+
+#[doc(hidden)]
+pub mod base;

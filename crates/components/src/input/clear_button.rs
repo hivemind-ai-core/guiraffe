@@ -1,7 +1,7 @@
 use gpui::App;
 
 use crate::button::Button;
-use crate::kit::{Icon, IconName, Sizable as _};
+use crate::{icon::Icon, icon::IconName, kit::Sizable as _};
 
 #[inline]
 #[doc(hidden)]

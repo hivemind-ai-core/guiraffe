@@ -21,9 +21,12 @@ use gpui::{
 use crate::button::{Button, Variant};
 use crate::{
     input::{Input, Textarea},
-    kit::{
-        ActiveTheme as _, Disableable, FocusableExt as _, Icon, Selectable, Sizable, Size,
-        StyleSized as _, StyledExt as _, h_flex, v_flex,
+    {
+        icon::Icon,
+        kit::{
+            ActiveTheme as _, Disableable, FocusableExt as _, Selectable, Sizable, Size,
+            StyleSized as _, StyledExt as _, h_flex, v_flex,
+        },
     },
 };
 

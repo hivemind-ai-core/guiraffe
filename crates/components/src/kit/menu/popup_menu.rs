@@ -4,8 +4,15 @@ use crate::kit::actions::{SelectLeft, SelectRight};
 use crate::kit::base::TestSupportExt as _;
 use crate::kit::menu::menu_item::MenuItemElement;
 use crate::kit::scroll::ScrollableElement;
-use crate::kit::{ActiveTheme, ElementExt, Icon, IconName, Sizable as _, h_flex, v_flex};
-use crate::kit::{Side, Size, kbd::Kbd};
+use crate::{
+    icon::Icon,
+    icon::IconName,
+    kit::{ActiveTheme, ElementExt, Sizable as _, h_flex, v_flex},
+};
+use crate::{
+    kbd::Kbd,
+    kit::{Side, Size},
+};
 use gpui::{
     Action, Anchor, AnyElement, App, AppContext, Bounds, Context, DismissEvent, Edges, Entity,
     EventEmitter, FocusHandle, Focusable, InteractiveElement, IntoElement, KeyBinding,

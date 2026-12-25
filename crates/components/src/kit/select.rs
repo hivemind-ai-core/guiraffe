@@ -10,16 +10,21 @@ use crate::kit::ThemeStyled as _;
 use crate::kit::base::{GlobalState, Select as BaseSelect};
 use crate::{
     input::{clear_button, input_style},
-    kit::{
-        ActiveTheme, Disableable, ElementExt as _, Icon, IconName, IndexPath, Sizable, Size,
-        StyleSized, StyledExt,
-        actions::Cancel,
-        h_flex,
-        list::List,
-        searchable_list::{
-            SearchableListChange, SearchableListDelegate, SearchableListItem, SearchableListState,
+    {
+        icon::Icon,
+        icon::IconName,
+        kit::{
+            ActiveTheme, Disableable, ElementExt as _, IndexPath, Sizable, Size, StyleSized,
+            StyledExt,
+            actions::Cancel,
+            h_flex,
+            list::List,
+            searchable_list::{
+                SearchableListChange, SearchableListDelegate, SearchableListItem,
+                SearchableListState,
+            },
+            v_flex,
         },
-        v_flex,
     },
 };
 use guiraffe_core::props::DROPDOWN_LIST_PADDING;

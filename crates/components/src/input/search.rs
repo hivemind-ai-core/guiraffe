@@ -13,9 +13,11 @@ use crate::{
         Enter, Escape, IndentInline, Input, InputBaseState, InputEvent, InputState, OutdentInline,
         Replace,
     },
-    kit::{
-        ActiveTheme, Disableable, ElementExt, IconName, Selectable, Sizable, h_flex, label::Label,
-        v_flex,
+    {
+        icon::IconName,
+        kit::{
+            ActiveTheme, Disableable, ElementExt, Selectable, Sizable, h_flex, label::Label, v_flex,
+        },
     },
 };
 

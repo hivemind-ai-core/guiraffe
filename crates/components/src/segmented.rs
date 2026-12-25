@@ -1033,7 +1033,7 @@ impl SegmentedControl {
                         activate(&view, id, Source::Pointer, window, cx)
                     });
                 if let Some(path) = icon {
-                    item = item.icon(crate::kit::Icon::empty().path(path));
+                    item = item.icon(crate::icon::Icon::empty().path(path));
                 }
                 menu = menu.item(item);
             }

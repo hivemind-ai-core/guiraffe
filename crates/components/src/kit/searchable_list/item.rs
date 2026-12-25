@@ -3,9 +3,10 @@ use gpui::{
     StyleRefinement, Styled, Window, prelude::FluentBuilder,
 };
 
-use crate::kit::{
-    ActiveTheme, Disableable, Icon, IconName, Selectable, Sizable, Size, StyleSized, StyledExt,
-    h_flex,
+use crate::{
+    icon::Icon,
+    icon::IconName,
+    kit::{ActiveTheme, Disableable, Selectable, Sizable, Size, StyleSized, StyledExt, h_flex},
 };
 
 /// A single row element used inside searchable-list dropdowns (Select, ComboBox, MultiComboBox).

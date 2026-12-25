@@ -1,8 +1,12 @@
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement as _, Styled as _, Window, div};
 
-use crate::kit::{
-    ActiveTheme, Disableable as _, Icon, IconName, IndexPath, Sizable as _, Size, StyleSized as _,
-    list::{ListDelegate, ListState},
+use crate::{
+    icon::Icon,
+    icon::IconName,
+    kit::{
+        ActiveTheme, Disableable as _, IndexPath, Sizable as _, Size, StyleSized as _,
+        list::{ListDelegate, ListState},
+    },
 };
 
 use super::{

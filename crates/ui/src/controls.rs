@@ -7,10 +7,12 @@ use crate::{
 use guiraffe_components::controls::{ToggleLook, ToggleStyle};
 use guiraffe_components::{
     input::{Input, InputEvent, InputState},
-    kit::{
-        Disableable, FocusableExt, Sizable,
+    {
         checkbox::Checkbox,
-        select::{Select, SelectEvent, SelectState},
+        kit::{
+            Disableable, FocusableExt, Sizable,
+            select::{Select, SelectEvent, SelectState},
+        },
         switch::Switch,
     },
 };

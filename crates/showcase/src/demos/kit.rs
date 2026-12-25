@@ -7,15 +7,18 @@ use guiraffe_components::{
         Editor, EditorState, Input, InputGroup, InputGroupAddon, InputGroupButton, InputGroupText,
         InputState, Textarea, TextareaState,
     },
-    kit::{
-        Disableable, Icon, IndexPath, Selectable, Sizable,
+    {
         avatar::{Avatar, AvatarGroup},
         badge::Badge,
         checkbox::Checkbox,
+        icon::Icon,
         kbd::Kbd,
-        menu::{DropdownMenu, PopupMenuItem},
+        kit::{
+            Disableable, IndexPath, Selectable, Sizable,
+            menu::{DropdownMenu, PopupMenuItem},
+            select::{Select, SelectState},
+        },
         progress::Progress,
-        select::{Select, SelectState},
         switch::Switch,
     },
 };

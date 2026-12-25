@@ -3,7 +3,10 @@ use guiraffe_components::button::{Button, DropdownButton};
 use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::{
     input::{Input, InputState, Textarea, TextareaState},
-    kit::{Disableable, popover::Popover, progress::Progress},
+    {
+        kit::{Disableable, popover::Popover},
+        progress::Progress,
+    },
 };
 use guiraffe_gpui::test::{TestQueryExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{

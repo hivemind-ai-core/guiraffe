@@ -11,9 +11,6 @@ pub use guiraffe_motion::kit::animation;
 pub use guiraffe_text::actions;
 #[doc(hidden)]
 pub use guiraffe_text::async_util;
-mod avatar;
-mod checkbox;
-mod color_picker;
 /// The control state traits, now in `guiraffe_core::props`.
 pub mod component_traits {
     pub use guiraffe_core::props::{Collapsible, Disableable, FocusableExt, Selectable};
@@ -23,10 +20,8 @@ pub use guiraffe_text::input;
 mod list_settings;
 pub use guiraffe_motion::kit::motion;
 mod popover;
-mod progress;
 use guiraffe_motion::kit::reduce_motion;
 mod select;
-mod switch;
 pub use guiraffe_text::text;
 // Hidden: Kit's dock tab bar draws with it (the public Tabs are deleted, #299 D4).
 #[doc(hidden)]
@@ -39,11 +34,6 @@ pub use guiraffe_text::theme_tokens;
 mod tooltip;
 
 pub use accordion::{Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger};
-pub use avatar::{Avatar, AvatarFallback, AvatarImage};
-pub use checkbox::{
-    Checkbox, CheckboxIndicator, CheckboxIndicatorStyles, CheckboxState, CheckboxStyles,
-};
-pub use color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState, ColorSwatch, HslaSliders};
 pub use component_traits::FocusableExt;
 pub use component_traits::{Disableable, Selectable};
 pub use guiraffe_core::IndexPath;
@@ -114,14 +104,10 @@ pub use motion::{
     animate_keyframes, spring, transition, transition_with_status,
 };
 pub use popover::{Popover, PopoverState};
-pub use progress::{Progress, ProgressIndicator, ProgressTrack};
 pub use reduce_motion::apply_system_reduce_motion;
 pub use select::Select;
 #[doc(hidden)]
 pub use slider::{Slider, SliderIndicator, SliderThumb, SliderTrack};
-pub use switch::{
-    Switch, SwitchStyles, SwitchThumb, SwitchThumbStyles, SwitchTrack, SwitchTrackStyles,
-};
 #[doc(hidden)]
 pub use tabs::{Tab, TabStyles, Tabs};
 pub use tooltip::{

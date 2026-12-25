@@ -1,4 +1,8 @@
-use crate::kit::{Icon, Sizable, Size, spinner::Spinner};
+use crate::{
+    icon::Icon,
+    kit::{Sizable, Size},
+    spinner::Spinner,
+};
 use gpui::{App, IntoElement, RenderOnce, Window, prelude::FluentBuilder};
 
 /// Button icon which can be an Icon or Spinner, used for `icon` method of Button.
@@ -118,7 +122,7 @@ impl RenderOnce for ButtonIcon {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::IconName;
+    use crate::icon::IconName;
 
     #[gpui::test]
     fn test_button_icon_builder(_cx: &mut gpui::TestAppContext) {
@@ -146,7 +150,7 @@ mod tests {
 
     #[test]
     fn test_custom_data_icon_converts_through_component_slots() {
-        use crate::kit::{IconSource, menu::PopupMenuItem};
+        use crate::{icon::IconSource, kit::menu::PopupMenuItem};
 
         struct Search;
         impl From<Search> for Icon {

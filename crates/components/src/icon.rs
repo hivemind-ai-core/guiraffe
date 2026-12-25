@@ -77,7 +77,7 @@ impl Icon {
     /// Parsing and rendering follow GPUI's SVG behavior.
     ///
     /// ```
-    /// use guiraffe_components::kit::Icon;
+    /// use guiraffe_components::icon::Icon;
     ///
     /// let bytes = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     ///     <path d="M4 12h16" stroke="currentColor"/>
@@ -200,7 +200,7 @@ mod tests {
     use gpui::{px, size};
     use std::rc::Rc;
 
-    const SVG: &[u8] = include_bytes!("../../../icons/assets/kit/arrow-up.svg");
+    const SVG: &[u8] = include_bytes!("../../icons/assets/kit/arrow-up.svg");
 
     #[test]
     fn test_icon_builder_preserves_owned_data_and_transform_on_clone() {

@@ -13,13 +13,16 @@ mod rendering {
     use guiraffe_components::kit::Sizable as _;
     use guiraffe_components::{
         input::{Input, InputState},
-        kit::{
-            ActiveTheme, IconName, IndexPath, Theme, ThemeMode,
+        {
             checkbox::Checkbox,
-            list::{List, ListDelegate, ListItem, ListState},
-            menu::{PopupMenu, PopupMenuItem},
-            table::{Column, DataTable, TableDelegate, TableState},
-            text::{TextView, TextViewState},
+            icon::IconName,
+            kit::{
+                ActiveTheme, IndexPath, Theme, ThemeMode,
+                list::{List, ListDelegate, ListItem, ListState},
+                menu::{PopupMenu, PopupMenuItem},
+                table::{Column, DataTable, TableDelegate, TableState},
+                text::{TextView, TextViewState},
+            },
         },
     };
     use guiraffe_gpui::{

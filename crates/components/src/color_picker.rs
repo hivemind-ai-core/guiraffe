@@ -5,21 +5,24 @@ use gpui::{
     linear_color_stop, linear_gradient, prelude::FluentBuilder as _,
 };
 
-use crate::kit::base::{ColorPicker as BaseColorPicker, ColorSwatch};
-pub use crate::kit::base::{ColorPickerEvent, ColorPickerState};
+use crate::{color_picker::base::ColorPicker as BaseColorPicker, color_picker::base::ColorSwatch};
+pub use crate::{color_picker::base::ColorPickerEvent, color_picker::base::ColorPickerState};
 
 use crate::{
     input::{Input, input_style},
-    kit::{
-        ActiveTheme as _, Colorize as _, Icon, Selectable, Sizable, Size, StyleSized,
-        StyledExt as _, ThemeStyled as _, h_flex,
-        popover::Popover,
-        select::Caret,
-        separator::Separator,
-        slider::Slider,
-        tab::{Tab, TabBar},
-        tooltip::{ManagedTooltipExt as _, Tooltip},
-        v_flex,
+    {
+        icon::Icon,
+        kit::{
+            ActiveTheme as _, Colorize as _, Selectable, Sizable, Size, StyleSized, StyledExt as _,
+            ThemeStyled as _, h_flex,
+            popover::Popover,
+            select::Caret,
+            separator::Separator,
+            slider::Slider,
+            tab::{Tab, TabBar},
+            tooltip::{ManagedTooltipExt as _, Tooltip},
+            v_flex,
+        },
     },
 };
 
@@ -895,3 +898,6 @@ impl RenderOnce for ColorPickerButton {
             .into_any_element()
     }
 }
+
+#[doc(hidden)]
+pub mod base;
