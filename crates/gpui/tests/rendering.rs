@@ -9,9 +9,9 @@ fn main() {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod rendering {
-    use guiraffe_components::list::{List, ListDelegate, ListItem, ListState};
     use guiraffe_components::button::Button;
     use guiraffe_components::kit::Sizable as _;
+    use guiraffe_components::list::{List, ListDelegate, ListItem, ListState};
     use guiraffe_components::menu::{PopupMenu, PopupMenuItem};
     use guiraffe_components::{
         input::{Input, InputState},

@@ -1,9 +1,7 @@
 use crate::common;
 
+use guiraffe_components::kit::IndexPath;
 use guiraffe_components::list::{List, ListDelegate, ListItem, ListState};
-use guiraffe_components::kit::{
-    IndexPath,
-};
 use guiraffe_gpui::test::{TestEventExt, TestQueryExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, Focusable, Modifiers, MouseButton, TestAppContext, Window,

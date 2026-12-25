@@ -4,12 +4,12 @@ use super::{
     row::SelectRow,
     state::pick,
 };
-use crate::list::{ListDelegate, ListState};
 use crate::icon::Icon;
 use crate::icon::IconName;
 use crate::kit::{
     ActiveTheme as _, Disableable as _, IndexPath, Sizable as _, Size, StyleSized as _, h_flex,
 };
+use crate::list::{ListDelegate, ListState};
 use guiraffe_core::protocol::Source;
 use guiraffe_gpui::{
     AnyElement, App, Context, IntoElement, ParentElement as _, Styled as _, Task, WeakEntity,
