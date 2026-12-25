@@ -1,12 +1,11 @@
 //! Issue 279, review follow-ups: lists opened from the keyboard, a context menu and
 //! a dropdown opened while focus is elsewhere all count as inside the popover they lie in; a
 //! sibling's list does not.
-use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::select::{Select, SelectState};
+use guiraffe_core::props::Sizable as _;
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::base::OverlayNode;
 use guiraffe_components::menu::{ContextMenuExt, DropdownMenu, PopupMenuItem};
 use guiraffe_components::popover::Popover;
 use guiraffe_gpui::{
@@ -14,6 +13,7 @@ use guiraffe_gpui::{
     Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window, div, point, px,
     test::TestWindowExt,
 };
+use guiraffe_text::OverlayNode;
 
 type Log = Rc<RefCell<Vec<&'static str>>>;
 
@@ -43,7 +43,7 @@ impl Render for Host {
                 Popover::new("editor")
                     .trigger(
                         Button::new("editor-trigger")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("Edit"),
                     )
                     .content(move |_, _, _| {
@@ -75,7 +75,7 @@ impl Render for Host {
                                 Popover::new("inner")
                                     .trigger(
                                         Button::new("inner-trigger")
-                                            .with_size(guiraffe_components::kit::Size::Medium)
+                                            .with_size(guiraffe_core::props::Size::Medium)
                                             .label("Inner"),
                                     )
                                     .content(|_, _, _| {
@@ -88,7 +88,7 @@ impl Render for Host {
                             )
                             .child(
                                 Button::new("via")
-                                    .with_size(guiraffe_components::kit::Size::Medium)
+                                    .with_size(guiraffe_core::props::Size::Medium)
                                     .label("Via")
                                     .dropdown_menu(move |menu, _, _| {
                                         menu.item(item(&menu_log, "Env"))
@@ -129,7 +129,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_components::init(cx);
     });
     let log = Log::default();

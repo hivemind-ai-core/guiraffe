@@ -145,19 +145,19 @@ impl Render for Counter {
                         div {
                             flex gap_2
                             Button("decrement") {
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 label: "−1"
                                 disabled: count == 0
                                 on_click: cx.listener(|this, _, _, cx| this.change(-1, cx))
                             }
                             Button("increment") {
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 label: "+1";
                                 .variant(guiraffe_components::button::Variant::Filled)
                                 on_click: cx.listener(|this, _, _, cx| this.change(1, cx))
                             }
                             Button("reset") {
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 label: "Reset";
                                 .variant(guiraffe_components::button::Variant::Subtle)
                                 on_click: cx.listener(|this, _, _, cx| {

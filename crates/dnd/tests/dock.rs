@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::let_and_return)]
 mod common {
     //! Fixtures use the production window entry point with deterministic test bounds.
-    use guiraffe_components::kit::base::Root;
+    use guiraffe_core::root::Root;
     use guiraffe_gpui::{
         App, Bounds, Entity, Pixels, Point, Render, Size, TestAppContext, Window, WindowBounds,
         WindowHandle, WindowOptions,
@@ -19,7 +19,7 @@ mod common {
                     size,
                 })
                 .unwrap_or_else(|| Bounds::maximized(None, cx));
-            let (window, content) = guiraffe_components::kit::base::open_window(
+            let (window, content) = guiraffe_core::root::open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     ..Default::default()

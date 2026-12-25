@@ -27,10 +27,7 @@ fn editor(
     cx: &mut TestAppContext,
     language: &'static str,
     value: &'static str,
-) -> (
-    WindowHandle<guiraffe_components::kit::base::Root>,
-    Entity<EditorState>,
-) {
+) -> (WindowHandle<guiraffe_core::root::Root>, Entity<EditorState>) {
     editor_with_readonly(cx, language, value, false)
 }
 
@@ -39,11 +36,8 @@ fn editor_with_readonly(
     language: &'static str,
     value: &'static str,
     readonly: bool,
-) -> (
-    WindowHandle<guiraffe_components::kit::base::Root>,
-    Entity<EditorState>,
-) {
-    cx.update(guiraffe_components::kit::init);
+) -> (WindowHandle<guiraffe_core::root::Root>, Entity<EditorState>) {
+    cx.update(guiraffe_components::init);
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
         cx.new(|cx| EditorFixture {
             readonly,
@@ -502,7 +496,7 @@ fn replace_overlay_tabs_to_replacement_and_replace_all_is_one_undo(cx: &mut Test
 fn custom_search_editor(
     cx: &mut TestAppContext,
 ) -> (
-    WindowHandle<guiraffe_components::kit::base::Root>,
+    WindowHandle<guiraffe_core::root::Root>,
     Entity<EditorState>,
     String,
 ) {
@@ -514,7 +508,7 @@ fn custom_search_editor(
         })
         .collect::<Vec<_>>()
         .join("\n");
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
         cx.new(|cx| EditorFixture {
             readonly: false,
@@ -1203,7 +1197,7 @@ fn unwrapped_editor_scrolls_horizontally_and_navigates_logical_lines(cx: &mut Te
 
 #[guiraffe_gpui::test]
 fn open_replace_panel_tracks_live_readonly_changes(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
         cx.new(|cx| EditorFixture {
             readonly: false,

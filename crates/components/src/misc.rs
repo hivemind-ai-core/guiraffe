@@ -1,7 +1,7 @@
 //! Blockquote, Indicator and Pill.
 
 use crate::badge::Badge;
-use crate::kit::Sizable;
+use guiraffe_core::props::Sizable;
 use guiraffe_core::{ColorName, Size, Variant};
 use guiraffe_gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
@@ -139,7 +139,7 @@ impl RenderOnce for Indicator {
             None => Badge::new().dot(),
         }
         .color(hsla(v.background))
-        .with_size(crate::kit::Size::from(size));
+        .with_size(guiraffe_core::props::Size::from(size));
         // Kit's badge carries its mark at its own top-right corner, so the
         // badge is placed with that corner on the corner of the child. A dot
         // hangs to the left of that corner, so it is moved along, to lie

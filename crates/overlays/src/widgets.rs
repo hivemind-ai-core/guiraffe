@@ -1,7 +1,8 @@
 //! Small token-styled overlay elements.
-use guiraffe_components::kit::base::TestSupportExt;
-use guiraffe_components::{Loader, kit::StyledExt};
+use guiraffe_components::Loader;
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
+use guiraffe_gpui::StyledExt;
+use guiraffe_gpui::TestSupportExt;
 use guiraffe_gpui::{
     AnyElement, App, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled, Window,
     div, px,

@@ -74,9 +74,9 @@ fn mount_with_options(
     options: ChartOptions,
 ) -> (TestChart, &mut VisualTestContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::base::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_charts::init(cx);
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let host_renders = Rc::new(Cell::new(0));
@@ -106,7 +106,7 @@ fn mount_with_options(
             }),
             unrelated: cx.new(|_| Unrelated(unrelated_renders.clone())),
         });
-        guiraffe_components::kit::base::Root::new(content, window, cx)
+        guiraffe_core::root::Root::new(content, window, cx)
     });
     window.run_until_parked();
     (

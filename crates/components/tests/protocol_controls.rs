@@ -4,10 +4,11 @@ use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
 use guiraffe_components::controls::*;
+use guiraffe_components::icon::IconName;
 use guiraffe_components::input::{InputEvent, InputState};
 use guiraffe_components::menu::{MenuEvent, PopupMenu, PopupMenuItem};
 use guiraffe_components::select::{SelectEvent, SelectState, SelectValue};
-use guiraffe_components::{icon::IconName, kit::Disableable};
+use guiraffe_core::props::Disableable;
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, ControlId, ControlSnapshot, Interceptor, Outcome, Source, names,
 };
@@ -1154,7 +1155,7 @@ fn cycle_routes_pointer_keyboard_and_bus_through_the_same_transition(cx: &mut Te
 
 #[guiraffe_gpui::test]
 fn cycle_toolbar_labels_meet_contrast_in_both_schemes(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::ActiveTheme;
+    use guiraffe_core::ActiveTheme;
     use guiraffe_core::{GuiraffeTheme, Rgb, Scheme};
     fn rgb(color: guiraffe_gpui::Hsla) -> Rgb {
         let c = color.to_rgb();

@@ -1,11 +1,10 @@
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement as _, Styled as _, Task, Window};
 
+use crate::icon::{Icon, IconName};
 use crate::list::{ListState, loading::Loading};
-use crate::{
-    icon::Icon,
-    icon::IconName,
-    kit::{ActiveTheme as _, IndexPath, Selectable, h_flex},
-};
+use guiraffe_core::props::Selectable;
+use guiraffe_core::{ActiveTheme as _, IndexPath};
+use guiraffe_gpui::h_flex;
 
 /// A delegate for the List.
 pub trait ListDelegate: Sized + 'static {

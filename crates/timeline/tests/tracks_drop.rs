@@ -45,7 +45,7 @@ type Dropped = Rc<RefCell<Vec<(TrackId, f64, f64)>>>;
 
 fn mount(cx: &mut TestAppContext) -> (Entity<TracksView>, Dropped, &mut VisualTestContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_core::apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
         guiraffe_dnd::init(cx);

@@ -1,6 +1,6 @@
 //! DataUi requests delegated to the window's existing overlay host.
 
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Duration};
 
 use crate::modal::{ModalAction, ModalClose, ModalFooter};
@@ -204,7 +204,7 @@ fn modal_contents(mut modal: Modal, content: &ModalContent, latest: SharedModalC
             footer = footer.child(
                 ModalAction::new().child(
                     Button::new("document-modal-ok")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .label(label),
                 ),
             );

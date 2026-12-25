@@ -1,7 +1,7 @@
 # guiraffe-flow
 
 A GPUI flow editor on `guiraffe-gpui`, with a GPUI-independent document and
-editing model in `guiraffe-flow-core`. Initialize `guiraffe_components::kit::init(cx)` before
+editing model in `guiraffe-flow-core`. Initialize `guiraffe_components::init(cx)` before
 opening a window so Controls and the canvas share GUIraffe theme tokens.
 
 ```rust,ignore

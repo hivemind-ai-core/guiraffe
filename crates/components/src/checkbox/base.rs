@@ -8,9 +8,8 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use crate::kit::base::{
-    RoleOverride, StyledExt as _, TestSupportExt as _, a11y_disabled::A11yDisabledExt as _,
-};
+use guiraffe_core::A11yDisabledExt as _;
+use guiraffe_gpui::{RoleOverride, StyledExt as _, TestSupportExt as _};
 
 type ChangeHandler = Rc<dyn Fn(CheckboxState, &ClickEvent, &mut Window, &mut App)>;
 

@@ -5,11 +5,11 @@ use std::{
 };
 
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_components::badge::Badge;
 use guiraffe_components::button::Button;
-use guiraffe_components::{
-    input::{Input, InputState},
-    {badge::Badge, checkbox::Checkbox, kit::Sizable},
-};
+use guiraffe_components::checkbox::Checkbox;
+use guiraffe_components::input::{Input, InputState};
+use guiraffe_core::props::Sizable;
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, Focusable, HeadlessAppContext, InteractiveElement,
     IntoElement, Keystroke, Modifiers, MouseMoveEvent, ParentElement, PlatformInput, Render,

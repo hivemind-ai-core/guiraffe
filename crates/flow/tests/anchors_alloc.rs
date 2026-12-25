@@ -14,8 +14,8 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 #[guiraffe_gpui::test]
 fn anchor_queries_and_an_unchanged_frame_allocate_nothing(cx: &mut TestAppContext) {
     let (window, flow) = cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
-        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::init(cx);
+        guiraffe_core::root::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(
                     Graph::from_parts(

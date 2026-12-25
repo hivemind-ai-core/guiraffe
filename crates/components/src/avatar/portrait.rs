@@ -1,18 +1,16 @@
-use crate::{
-    avatar::base::Avatar as BaseAvatar, avatar::base::AvatarFallback, avatar::base::AvatarImage,
-    kit::base::TestTextExt as _,
-};
+use crate::avatar::base::{Avatar as BaseAvatar, AvatarFallback, AvatarImage};
 use gpui::{
     App, Hsla, ImageSource, InteractiveElement, Interactivity, IntoElement, ParentElement as _,
     RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder,
 };
+use guiraffe_gpui::TestTextExt as _;
 
-use crate::{
-    avatar::{AvatarSized as _, avatar_size},
-    icon::Icon,
-    icon::IconName,
-    kit::{ActiveTheme, Sizable, Size, StyledExt, ThemeStyled as _, oklch},
-};
+use crate::avatar::{AvatarSized as _, avatar_size};
+use crate::icon::{Icon, IconName};
+use crate::styled::ThemeStyled as _;
+use guiraffe_core::props::{Sizable, Size};
+use guiraffe_core::{ActiveTheme, oklch};
+use guiraffe_gpui::StyledExt;
 
 /// User avatar element.
 ///

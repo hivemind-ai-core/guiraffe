@@ -8,7 +8,7 @@
 
 use std::ops::Range;
 
-use guiraffe_components::kit::base::text::visit_markdown_sections;
+use guiraffe_text::text::visit_markdown_sections;
 use markdown::{ParseOptions, mdast};
 
 /// A stable 64-bit content hash (FNV-1a), used for element ids that must not

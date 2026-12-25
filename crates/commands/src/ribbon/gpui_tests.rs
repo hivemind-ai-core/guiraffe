@@ -3,10 +3,10 @@ use crate::{
     Choice, Command, CommandId, CommandScope, Commands, InvocationSource, Keybinding, Param,
     Payload, When, init,
 };
-use guiraffe_components::kit::base::Root;
 use guiraffe_core::protocol::{
     self, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Interceptor, Observe,
 };
+use guiraffe_core::root::Root;
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, Keystroke, ParentElement, PlatformInput, Render, Styled, TestAppContext, Window,

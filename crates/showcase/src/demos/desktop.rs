@@ -3,7 +3,7 @@
 //!
 //! Nothing touches the OS until a button is pressed, so headless renders stay side-effect free.
 
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use std::time::Duration;
 
 use guiraffe_components::Text;
@@ -155,7 +155,7 @@ impl Render for WindowsDemo {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let buttons = [
             Button::new("nw-info")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Info")
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.show(
@@ -165,7 +165,7 @@ impl Render for WindowsDemo {
                     )
                 })),
             Button::new("nw-actions")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("With actions")
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.show(
@@ -179,7 +179,7 @@ impl Render for WindowsDemo {
                     )
                 })),
             Button::new("nw-error")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Error")
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.show(
@@ -192,15 +192,15 @@ impl Render for WindowsDemo {
                     )
                 })),
             Button::new("nw-progress")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Progress (updates in place)")
                 .on_click(cx.listener(|this, _, _, cx| this.progress(cx))),
             Button::new("nw-corner")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label(format!("Corner: {}", CORNERS[self.corner].1))
                 .on_click(cx.listener(|this, _, _, cx| this.cycle_corner(cx))),
             Button::new("nw-clear")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Clear")
                 .on_click(cx.listener(|this, _, _, cx| {
                     let service = this.service(cx);
@@ -283,7 +283,7 @@ impl Render for SystemDemo {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let buttons = [
             Button::new("sn-simple")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Simple")
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.show(
@@ -295,7 +295,7 @@ impl Render for SystemDemo {
                     )
                 })),
             Button::new("sn-actions")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("With actions")
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.show(
@@ -307,7 +307,7 @@ impl Render for SystemDemo {
                     )
                 })),
             Button::new("sn-critical")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Critical")
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.show(
@@ -318,7 +318,7 @@ impl Render for SystemDemo {
                     )
                 })),
             Button::new("sn-update")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Update last in place")
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let (Some(id), Some(service)) = (this.last, this.service(cx)) {
@@ -331,7 +331,7 @@ impl Render for SystemDemo {
                     }
                 })),
             Button::new("sn-close")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Close last")
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let (Some(id), Some(service)) = (this.last, this.service(cx))
@@ -425,7 +425,7 @@ impl Render for TrayDemo {
         let on = self.tray.is_some();
         let buttons = [
             Button::new("tray-toggle")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label(if on {
                     "Remove tray icon"
                 } else {
@@ -433,7 +433,7 @@ impl Render for TrayDemo {
                 })
                 .on_click(cx.listener(|this, _, _, cx| this.toggle(cx))),
             Button::new("tray-badge")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Badge +1")
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.badge += 1;
@@ -442,7 +442,7 @@ impl Render for TrayDemo {
                     }
                 })),
             Button::new("tray-clear")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Clear badge")
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.badge = 0;

@@ -1,12 +1,11 @@
-pub use crate::kit::base::{FocusableExt, RoleOverride, StyledExt, box_shadow, h_flex, v_flex};
-pub use crate::kit::component_traits::{Collapsible, Disableable, Selectable};
+//! The looks controls share: the focus ring and line, and the popover and toast surfaces.
 use gpui::{
     App, BoxShadow, Corners, Edges, Hsla, InteractiveElement as _, ParentElement, Pixels,
     StyleRefinement, Styled, Window, div, hsla, prelude::FluentBuilder as _, px,
 };
-pub use guiraffe_core::props::{Sizable, Size, StyleSized};
+use guiraffe_gpui::StyledExt as _;
 
-use crate::kit::ActiveTheme as _;
+use guiraffe_core::ActiveTheme as _;
 
 pub(crate) const FOCUS_RING_WIDTH: Pixels = px(3.);
 pub(crate) const FOCUS_RING_OPACITY: f32 = 0.5;
@@ -104,7 +103,7 @@ pub trait ThemeStyled: Styled + Sized {
     /// Give this element the focus appearance the framework's own controls
     /// use: its border tinted with the focus colour, and the ring outside it.
     ///
-    /// The ring is dropped when [`crate::kit::Theme::focus_ring`] is off, leaving
+    /// The ring is dropped when [`guiraffe_core::Theme::focus_ring`] is off, leaving
     /// the tinted border — an application whose layout clips its containers can
     /// turn it off rather than finding room for the ring in each of them. An
     /// element without a border draws a 1px line on its edge instead, so
@@ -132,9 +131,9 @@ pub trait ThemeStyled: Styled + Sized {
     /// a pill if it is not — unless the theme squares its corners.
     ///
     /// Use this instead of [`gpui::Styled::rounded_full`] on anything the theme
-    /// owns. A hardcoded `rounded_full` survives [`crate::kit::Theme::radius`] being
+    /// owns. A hardcoded `rounded_full` survives [`guiraffe_core::Theme::radius`] being
     /// set to zero, which leaves avatars, badge dots and slider thumbs round in
-    /// a UI that is square everywhere else. See [`crate::kit::Theme::radius_full`].
+    /// a UI that is square everywhere else. See [`guiraffe_core::Theme::radius_full`].
     fn rounded_full_style(self, cx: &App) -> Self {
         self.rounded(cx.theme().radius_full())
     }
@@ -145,7 +144,7 @@ impl<T: Styled + Sized> ThemeStyled for T {
     ///
     /// Calling this turns the ring on; gate it with `when` for the conditions
     /// that decide whether the control shows one at all — its focus state,
-    /// [`crate::kit::FocusableExt::focus_ring`], appearance, and so on.
+    /// [`guiraffe_core::props::FocusableExt::focus_ring`], appearance, and so on.
     ///
     /// The ring sits outside the element's border, so an ancestor that clips
     /// its content will cut it off — leave it a few pixels of room, or don't
@@ -204,7 +203,7 @@ fn corner_radii_refinement(radius: Corners<Pixels>) -> StyleRefinement {
 }
 
 /// Where a borderless element draws its 1px focus line when
-/// [`crate::kit::Theme::focus_ring`] is off.
+/// [`guiraffe_core::Theme::focus_ring`] is off.
 #[derive(Clone, Copy)]
 pub(crate) enum FocusLine {
     /// On the element's edge, in the `ring` colour. For elements whose

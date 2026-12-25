@@ -23,6 +23,7 @@ guiraffe-gpui.workspace = true
 guiraffe-components.workspace = true
 guiraffe-motion.workspace = true
 guiraffe-core.workspace = true
+guiraffe-text.workspace = true
 guiraffe-geometry.workspace = true
 guiraffe-layout.workspace = true
 guiraffe-windows.workspace = true

@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui::{App, Pixels, Size};
 
-use crate::kit::IndexPath;
+use guiraffe_core::IndexPath;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RowEntry {
@@ -208,8 +208,8 @@ impl RowsCache {
 mod tests {
     use std::rc::Rc;
 
-    use crate::kit::IndexPath;
     use crate::list::cache::{RowEntry, RowsCache};
+    use guiraffe_core::IndexPath;
 
     fn build_entities(sections: &[usize]) -> Vec<RowEntry> {
         sections

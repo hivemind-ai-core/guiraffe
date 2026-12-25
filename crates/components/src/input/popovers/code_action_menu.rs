@@ -1,7 +1,5 @@
 use std::rc::Rc;
 
-use crate::kit::base::TestSupportExt as _;
-pub(crate) use crate::kit::base::input::CodeActionItem;
 use crate::list::{List, ListDelegate, ListEvent, ListState};
 use gpui::{
     Action, AnyElement, App, AppContext, Context, DismissEvent, Empty, Entity, EventEmitter,
@@ -9,17 +7,18 @@ use gpui::{
     Styled, StyledText, Subscription, WeakEntity, Window, deferred, div, prelude::FluentBuilder,
     px, relative,
 };
+use guiraffe_gpui::TestSupportExt as _;
+pub(crate) use guiraffe_text::input::CodeActionItem;
 
 const MAX_MENU_WIDTH: Pixels = px(320.);
 const MAX_MENU_HEIGHT: Pixels = px(480.);
 
-use crate::{
-    input::{
-        self, EditorState,
-        popovers::{CaretAnchoredPopup, editor_popover},
-    },
-    kit::{ActiveTheme, IndexPath, Selectable, actions, h_flex},
-};
+use crate::input::popovers::{CaretAnchoredPopup, editor_popover};
+use crate::input::{self, EditorState};
+use guiraffe_core::props::Selectable;
+use guiraffe_core::{ActiveTheme, IndexPath};
+use guiraffe_gpui::h_flex;
+use guiraffe_text::actions;
 
 struct MenuDelegate {
     menu: Entity<CodeActionMenu>,
@@ -108,7 +107,7 @@ impl ListDelegate for MenuDelegate {
 
     fn render_item(
         &mut self,
-        ix: crate::kit::IndexPath,
+        ix: guiraffe_core::IndexPath,
         _: &mut Window,
         _: &mut Context<ListState<Self>>,
     ) -> Option<Self::Item> {
@@ -118,7 +117,7 @@ impl ListDelegate for MenuDelegate {
 
     fn set_selected_index(
         &mut self,
-        ix: Option<crate::kit::IndexPath>,
+        ix: Option<guiraffe_core::IndexPath>,
         _: &mut Window,
         cx: &mut Context<ListState<Self>>,
     ) {
@@ -324,7 +323,7 @@ impl Render for CodeActionMenu {
                     .into_any_element()
             },
         ))
-        .with_priority(crate::kit::base::POPUP_PRIORITY)
+        .with_priority(guiraffe_core::root::POPUP_PRIORITY)
         .into_any_element()
     }
 }

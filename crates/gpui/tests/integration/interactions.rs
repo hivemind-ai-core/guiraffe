@@ -414,7 +414,7 @@ impl Render for ChoiceStates {
 }
 #[guiraffe_gpui::test]
 fn mixed_checkbox_reports_its_states(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| {
         cx.new(|_| ChoiceStates {
             checkbox: guiraffe_components::checkbox::base::CheckboxState::Indeterminate,
@@ -432,7 +432,7 @@ fn mixed_checkbox_reports_its_states(cx: &mut TestAppContext) {
 }
 
 struct VirtualRows {
-    scroll: guiraffe_components::kit::base::VirtualListScrollHandle,
+    scroll: guiraffe_layout::virtual_list::VirtualListScrollHandle,
 }
 impl Render for VirtualRows {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -442,7 +442,7 @@ impl Render for VirtualRows {
             .w(px(100.))
             .h(px(60.))
             .child(
-                guiraffe_components::kit::base::v_virtual_list(
+                guiraffe_layout::virtual_list::v_virtual_list(
                     cx.entity(),
                     "rows",
                     Rc::new(vec![size(px(100.), px(20.)); 1000]),
@@ -466,7 +466,7 @@ impl Render for VirtualRows {
 fn scrolling_a_real_virtual_list_registers_new_rows_and_releases_old_ones(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, Some(size(px(200.), px(200.))), |_, cx| {
         cx.new(|_| VirtualRows {
-            scroll: guiraffe_components::kit::base::VirtualListScrollHandle::new(),
+            scroll: guiraffe_layout::virtual_list::VirtualListScrollHandle::new(),
         })
     });
     cx.update_window(handle.into(), |_, window, cx| {
@@ -712,7 +712,7 @@ impl Render for KeyboardEvents {
 #[guiraffe_gpui::test]
 fn press_sends_key_down_and_up_without_synthetic_enter_or_tab_text(cx: &mut TestAppContext) {
     // Install button globals without the application Tab binding intercepting raw events.
-    cx.update(guiraffe_components::kit::GlobalState::init);
+    cx.update(guiraffe_text::GlobalState::init);
     cx.update(|cx| guiraffe_core::apply(guiraffe_core::GuiraffeTheme::default(), cx));
     let events = Rc::new(RefCell::new(Vec::new()));
     let clicks = Rc::new(std::cell::Cell::new(0));

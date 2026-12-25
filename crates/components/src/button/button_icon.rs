@@ -1,9 +1,7 @@
-use crate::{
-    Loader,
-    icon::Icon,
-    kit::{Sizable, Size},
-};
+use crate::Loader;
+use crate::icon::Icon;
 use gpui::{App, IntoElement, RenderOnce, Window};
+use guiraffe_core::props::{Sizable, Size};
 
 /// Button icon which can be an Icon or Spinner, used for `icon` method of Button.
 #[doc(hidden)]
@@ -47,7 +45,7 @@ impl ButtonIcon {
 }
 
 impl Sizable for ButtonIcon {
-    fn with_size(mut self, size: impl Into<crate::kit::Size>) -> Self {
+    fn with_size(mut self, size: impl Into<guiraffe_core::props::Size>) -> Self {
         self.size = size.into();
         self
     }

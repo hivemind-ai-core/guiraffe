@@ -12,13 +12,11 @@
 
 use core::prelude::v1::test;
 use gpui::{prelude::*, *};
-use guiraffe_components::kit::base::{
-    TextSelection, TextSelectionLayer,
-    text::{
-        MarkdownExtensions, MarkdownNode, RangeHighlight, SelectionFormat, TextView, TextViewState,
-        markdown_ast::Node,
-    },
+use guiraffe_text::text::markdown_ast::Node;
+use guiraffe_text::text::{
+    MarkdownExtensions, MarkdownNode, RangeHighlight, SelectionFormat, TextView, TextViewState,
 };
+use guiraffe_text::{TextSelection, TextSelectionLayer};
 use std::ops::Range;
 
 const HEADER: f32 = 30.;
@@ -121,7 +119,7 @@ fn open<'a>(
     extensions: MarkdownExtensions,
     cx: &'a mut TestAppContext,
 ) -> Doc<'a> {
-    cx.update(guiraffe_components::kit::base::init);
+    cx.update(guiraffe_components::init);
     let (root, cx) = cx.add_window_view(|_, cx| Root {
         view: cx.new(|cx| TextViewState::markdown(source, cx).selectable(true)),
         width: WIDTH,

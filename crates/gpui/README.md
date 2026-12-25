@@ -40,8 +40,8 @@ observation code read `DEP_GUIRAFFE_GPUI_TEST_SUPPORT` in their `build.rs` and s
 whatever feature set Cargo unifies for them.
 
 `guiraffe_gpui::application()` opens the platform. The controls live in `guiraffe-components`
-(imported as `guiraffe_components::kit`) and the icons in `guiraffe-icons`, which
-depend on this crate and on `guiraffe-core`; `guiraffe_components::kit::init` initializes
+and the icons in `guiraffe-icons`, which
+depend on this crate and on `guiraffe-core`; `guiraffe_components::init` initializes
 the GUIraffe theme and the controls:
 
 ```rust
@@ -58,8 +58,8 @@ impl Render for Hello {
 
 fn main() {
     guiraffe_gpui::application().run(|cx| {
-        guiraffe_components::kit::init(cx);
-        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
+        guiraffe_components::init(cx);
+        guiraffe_core::root::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
             .expect("failed to open window");
     });
 }

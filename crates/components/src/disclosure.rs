@@ -6,10 +6,10 @@ use crate::disclosure_motion;
 use std::rc::Rc;
 
 mod parts;
-use crate::kit::base::MotionReveal;
 use crate::{icon::Icon, icon::IconName};
 use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Press, PressableExt, Size, keyed_focus};
 use guiraffe_gpui::{prelude::*, *};
+use guiraffe_motion::kit::motion::MotionReveal;
 use parts::{Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger};
 
 use guiraffe_motion::{Animated, Spring, Timing};

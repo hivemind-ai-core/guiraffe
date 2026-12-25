@@ -67,11 +67,10 @@ fn chunk_rows(kids: Vec<AnyElement>, cols: usize) -> Vec<Vec<AnyElement>> {
 }
 
 fn button(n: &NodeView<'_>) -> Button {
-    use guiraffe_components::{
-        button::ButtonProps,
-        {icon::Icon, kit::Placement},
-    };
+    use guiraffe_components::button::ButtonProps;
+    use guiraffe_components::icon::Icon;
     use guiraffe_core::{ColorName, Size, Variant};
+    use guiraffe_gpui::Placement;
     use guiraffe_gpui::Styled as _;
     let prop = |name| n.prop(n.prop_index(name));
     let flag = |name| prop(name).as_bool().unwrap_or(false);
@@ -122,8 +121,8 @@ fn button(n: &NodeView<'_>) -> Button {
     let use_default_size = props.size.is_none();
     let mut button = Button::new(n.element_id()).props(props);
     if use_default_size {
-        use guiraffe_components::kit::Sizable;
-        button = button.with_size(guiraffe_components::kit::Size::Medium);
+        use guiraffe_core::props::Sizable;
+        button = button.with_size(guiraffe_core::props::Size::Medium);
     }
     if kind.as_str() == Some("link") {
         button = button.role(guiraffe_gpui::Role::Link);

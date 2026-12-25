@@ -1,7 +1,9 @@
 use super::{dropdown::DROPDOWN_ENTER_DURATION, *};
 use crate::button::Button;
-use crate::kit::{Sizable as _, base::GlobalState, h_flex};
 use gpui::{AppContext as _, Bounds, Render, point, size};
+use guiraffe_core::props::Sizable as _;
+use guiraffe_gpui::h_flex;
+use guiraffe_text::GlobalState;
 use std::cell::RefCell;
 
 /// Popover state lives in element state, which is collected as soon as it
@@ -80,7 +82,7 @@ impl Render for PopoverHarness {
 
 #[gpui::test]
 fn unstyled_popover_owns_pointer_open_and_outside_dismiss(cx: &mut gpui::TestAppContext) {
-    cx.update(crate::kit::init);
+    cx.update(crate::init);
     let changes = Rc::new(RefCell::new(Vec::new()));
     let (_, cx) = cx.add_window_view({
         let changes = changes.clone();
@@ -114,7 +116,7 @@ fn unstyled_popover_owns_pointer_open_and_outside_dismiss(cx: &mut gpui::TestApp
 
 #[gpui::test]
 fn default_open_renders_content_without_activation(cx: &mut gpui::TestAppContext) {
-    cx.update(crate::kit::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, _| PopoverHarness {
         changes: Rc::new(RefCell::new(Vec::new())),
         default_open: true,
@@ -180,7 +182,7 @@ impl Render for RecordingTriggerHarness {
 
 #[gpui::test]
 fn an_open_popover_tells_its_trigger_it_is_open_not_selected(cx: &mut gpui::TestAppContext) {
-    cx.update(crate::kit::init);
+    cx.update(crate::init);
     let calls = Rc::new(RefCell::new(Vec::new()));
     let (_, cx) = cx.add_window_view({
         let calls = calls.clone();
@@ -205,7 +207,7 @@ fn an_open_popover_tells_its_trigger_it_is_open_not_selected(cx: &mut gpui::Test
 
 #[gpui::test]
 fn keyboard_activation_opens_the_popover(cx: &mut gpui::TestAppContext) {
-    cx.update(crate::kit::init);
+    cx.update(crate::init);
     let (view, cx) = cx.add_window_view(|_, cx| KeyboardPopoverHarness {
         trigger_focus: cx.focus_handle(),
     });
@@ -244,7 +246,7 @@ impl Render for AnchorHarness {
                         .when_some(self.offset, |this, gap| this.offset(gap))
                         .trigger(
                             Button::new("positioned-trigger")
-                                .with_size(crate::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .w(px(40.))
                                 .h(px(40.)),
                         )
@@ -260,15 +262,15 @@ impl Render for AnchorHarness {
 
 #[gpui::test]
 fn anchor_and_offset_position_the_surface_on_each_trigger_edge(cx: &mut gpui::TestAppContext) {
-    cx.update(crate::kit::init);
+    cx.update(crate::init);
     let (view, window) = cx.add_window_view(|_, _| AnchorHarness {
         anchor: Anchor::TopLeft,
         offset: None,
         origin: point(px(200.), px(200.)),
         arrow: false,
     });
-    window.update(crate::kit::test_redraw);
-    window.update(crate::kit::test_redraw);
+    window.update(crate::test_redraw);
+    window.update(crate::test_redraw);
     // Legacy TopLeft means below the trigger, including the default 0.25rem gap.
     let legacy = window.debug_bounds("positioned-content").unwrap();
     assert_eq!(legacy.left(), px(200.));
@@ -290,7 +292,7 @@ fn anchor_and_offset_position_the_surface_on_each_trigger_edge(cx: &mut gpui::Te
                 view.offset = Some(px(12.));
                 cx.notify();
             });
-            crate::kit::test_redraw(window, cx);
+            crate::test_redraw(window, cx);
         });
         assert_eq!(
             window.debug_bounds("positioned-content").unwrap().origin,
@@ -304,7 +306,7 @@ fn anchor_and_offset_position_the_surface_on_each_trigger_edge(cx: &mut gpui::Te
             view.origin = point(px(260.), px(240.));
             cx.notify();
         });
-        crate::kit::test_redraw(window, cx);
+        crate::test_redraw(window, cx);
     });
     assert_eq!(
         window.debug_bounds("positioned-content").unwrap().origin,
@@ -337,7 +339,7 @@ impl Render for TriggerStyleHarness {
                         })
                         .trigger(
                             Button::new("styled-trigger")
-                                .with_size(crate::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .w(px(40.))
                                 .h(px(40.)),
                         )
@@ -356,10 +358,10 @@ impl Render for TriggerStyleHarness {
 /// resolve against a container that only wraps its content.
 #[gpui::test]
 fn trigger_style_is_applied_to_the_trigger_container(cx: &mut gpui::TestAppContext) {
-    cx.update(crate::kit::init);
+    cx.update(crate::init);
     let (view, window) = cx.add_window_view(|_, _| TriggerStyleHarness { styled: false });
-    window.update(crate::kit::test_redraw);
-    window.update(crate::kit::test_redraw);
+    window.update(crate::test_redraw);
+    window.update(crate::test_redraw);
     // Unstyled: the container wraps the 40px trigger, so the content's right
     // edge meets the trigger's right edge at 140px.
     assert_eq!(
@@ -372,9 +374,9 @@ fn trigger_style_is_applied_to_the_trigger_container(cx: &mut gpui::TestAppConte
             view.styled = true;
             cx.notify();
         });
-        crate::kit::test_redraw(window, cx);
+        crate::test_redraw(window, cx);
     });
-    window.update(crate::kit::test_redraw);
+    window.update(crate::test_redraw);
     // `w_full` stretches the container across the 200px row, and the popup
     // follows the container's right edge at 300px.
     assert_eq!(
@@ -385,15 +387,15 @@ fn trigger_style_is_applied_to_the_trigger_container(cx: &mut gpui::TestAppConte
 
 #[gpui::test]
 fn arrow_reserves_space_without_changing_anchor_alignment(cx: &mut gpui::TestAppContext) {
-    cx.update(crate::kit::init);
+    cx.update(crate::init);
     let (view, window) = cx.add_window_view(|_, _| AnchorHarness {
         anchor: Anchor::TopLeft,
         offset: Some(px(12.)),
         origin: point(px(200.), px(8.)),
         arrow: true,
     });
-    window.update(crate::kit::test_redraw);
-    window.update(crate::kit::test_redraw);
+    window.update(crate::test_redraw);
+    window.update(crate::test_redraw);
     // Bottom edge 48 + tip gap 12 + arrow depth 6.
     assert_eq!(
         window.debug_bounds("positioned-content").unwrap().origin,
@@ -405,7 +407,7 @@ fn arrow_reserves_space_without_changing_anchor_alignment(cx: &mut gpui::TestApp
             view.arrow = false;
             cx.notify();
         });
-        crate::kit::test_redraw(window, cx);
+        crate::test_redraw(window, cx);
     });
     assert_eq!(
         window.debug_bounds("positioned-content").unwrap().origin,
@@ -415,15 +417,15 @@ fn arrow_reserves_space_without_changing_anchor_alignment(cx: &mut gpui::TestApp
 
 #[gpui::test]
 fn anchor_does_not_flip_when_offset_or_arrow_is_enabled(cx: &mut gpui::TestAppContext) {
-    cx.update(crate::kit::init);
+    cx.update(crate::init);
     let (_, window) = cx.add_window_view(|_, _| AnchorHarness {
         anchor: Anchor::BottomCenter,
         offset: Some(px(12.)),
         origin: point(px(200.), px(8.)),
         arrow: true,
     });
-    window.update(crate::kit::test_redraw);
-    window.update(crate::kit::test_redraw);
+    window.update(crate::test_redraw);
+    window.update(crate::test_redraw);
     // Clamp to the window margin instead of flipping below the trigger.
     assert_eq!(
         window.debug_bounds("positioned-content").unwrap().top(),
@@ -454,16 +456,16 @@ impl Render for Harness {
 /// reintroduce by giving the animation a constant id, so it is pinned here.
 #[gpui::test]
 fn the_enter_motion_starts_over_every_time_the_dropdown_opens(cx: &mut gpui::TestAppContext) {
-    cx.update(crate::kit::init);
+    cx.update(crate::init);
     let executor = cx.executor();
     let (view, window) = cx.add_window_view(|_, _| Harness { open: true });
 
-    window.update(crate::kit::test_redraw);
+    window.update(crate::test_redraw);
     let opening = window.debug_bounds("surface").unwrap().origin;
 
     // The animation runs on the test clock, so settling is stepped.
     executor.advance_clock(DROPDOWN_ENTER_DURATION * 4);
-    window.update(crate::kit::test_redraw);
+    window.update(crate::test_redraw);
     let settled = window.debug_bounds("surface").unwrap().origin;
 
     assert!(
@@ -477,7 +479,7 @@ fn the_enter_motion_starts_over_every_time_the_dropdown_opens(cx: &mut gpui::Tes
                 this.open = open;
                 cx.notify();
             });
-            crate::kit::test_redraw(window, cx);
+            crate::test_redraw(window, cx);
         });
     }
 

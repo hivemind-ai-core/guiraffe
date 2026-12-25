@@ -1,11 +1,4 @@
 use crate::button::Button;
-use crate::kit::{
-    InteractiveElementExt as _, Selectable, Sizable,
-    actions::{Cancel, SelectLeft, SelectRight},
-    global_state::GlobalState,
-    h_flex,
-    scroll::ScrollableMask,
-};
 use crate::menu::PopupMenu;
 use gpui::{
     App, AppContext as _, ClickEvent, Context, DismissEvent, Entity, FocusHandle, Focusable,
@@ -13,6 +6,11 @@ use gpui::{
     Render, Role, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Subscription,
     Window, anchored, deferred, div, prelude::FluentBuilder, px,
 };
+use guiraffe_core::props::{Selectable, Sizable};
+use guiraffe_gpui::{InteractiveElementExt as _, h_flex};
+use guiraffe_layout::scroll::ScrollableMask;
+use guiraffe_text::GlobalState;
+use guiraffe_text::actions::{Cancel, SelectLeft, SelectRight};
 
 const CONTEXT: &str = "GrMenuBar";
 pub fn init(cx: &mut App) {

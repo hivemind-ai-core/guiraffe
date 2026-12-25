@@ -1,6 +1,6 @@
 //! Run with `cargo run -p guiraffe-overlays --example overlays`.
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions, div, px,
@@ -22,7 +22,7 @@ impl Render for Demo {
             .child("GUIraffe overlays — independent state in every managed window")
             .child(
                 Button::new("modal")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Confirm")
                     .on_click(|_, window, cx| {
                         match OverlayHost::confirm(
@@ -44,7 +44,7 @@ impl Render for Demo {
             )
             .child(
                 Button::new("drawer")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Drawer")
                     .on_click(|_, window, cx| {
                         if let Err(error) = Drawer::default().open(window, cx, |sheet, _, _| {
@@ -58,7 +58,7 @@ impl Render for Demo {
             )
             .child(
                 Button::new("toast")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Toast (updates existing ID)")
                     .on_click(|_, window, cx| {
                         if let Err(error) = OverlayHost::notify(
@@ -72,7 +72,7 @@ impl Render for Demo {
             )
             .child(
                 Button::new("spotlight")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Commands")
                     .on_click(|_, window, cx| {
                         let palette = cx.new(|cx| {

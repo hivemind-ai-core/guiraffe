@@ -1,12 +1,12 @@
 //! A tooltip its host shows and places.
 use super::Tooltip;
-use crate::kit::base::TestSupportExt as _;
 use crate::position::{FloatingOptions, Rect, position};
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled,
     Window, div, px,
 };
 use guiraffe_core::{GuiraffeTheme, Size};
+use guiraffe_gpui::TestSupportExt as _;
 
 /// A [`Tooltip`] beside `anchor`, a rectangle in window coordinates, for as long as its host
 /// draws it. It flips and shifts to stay in the window.

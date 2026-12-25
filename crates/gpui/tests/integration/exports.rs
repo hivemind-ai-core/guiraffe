@@ -37,7 +37,7 @@ mod glob_is_gpui {
     }
 
     fn startup(cx: &mut App) {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         let _ = guiraffe_gpui::application;
     }
 }
@@ -69,7 +69,7 @@ mod always {
     const _APPLICATION: fn() -> guiraffe_gpui::Application = guiraffe_gpui::application;
     const _PLATFORM_APPLICATION: fn() -> guiraffe_gpui::Application =
         guiraffe_gpui::platform::application;
-    const _INIT: fn(&mut guiraffe_gpui::App) = guiraffe_components::kit::base::init;
+    const _INIT: fn(&mut guiraffe_gpui::App) = guiraffe_components::init;
 }
 
 /// The opt-in facade feature enables GPUI's feature-gated profiler API.

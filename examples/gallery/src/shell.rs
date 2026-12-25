@@ -153,7 +153,7 @@ impl Render for Gallery {
                             controls.child(
                                 div().debug_selector(|| "gallery-devtools".into()).child(
                                     guiraffe_components::button::Button::new("devtools")
-                                        .with_size(guiraffe_components::kit::Size::Medium)
+                                        .with_size(guiraffe_core::props::Size::Medium)
                                         .label("Devtools")
                                         .on_click(move |_, _, cx| tools.toggle(cx)),
                                 ),

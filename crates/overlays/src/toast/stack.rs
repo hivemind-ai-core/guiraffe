@@ -1,5 +1,5 @@
 //! The toast stack: measurement, overlap and expansion motion.
-use guiraffe_components::kit::base::TestSupportExt as _;
+use guiraffe_gpui::TestSupportExt as _;
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use guiraffe_gpui::{
@@ -8,10 +8,8 @@ use guiraffe_gpui::{
     canvas, div, prelude::FluentBuilder as _, px,
 };
 
-use guiraffe_components::kit::base::{
-    ElementExt as _, StyledExt as _,
-    motion::{Spring, spring},
-};
+use guiraffe_gpui::{ElementExt as _, StyledExt as _};
+use guiraffe_motion::kit::motion::{Spring, spring};
 
 /// The time scale of the stack's springs: how fast the reflow feels, not when it stops.
 const REFLOW: Duration = Duration::from_millis(400);
@@ -47,7 +45,7 @@ impl ToastStackState {
 #[derive(IntoElement)]
 pub(super) struct ToastStack {
     id: ElementId,
-    base: guiraffe_components::kit::base::ObservedElement<Stateful<Div>>,
+    base: guiraffe_gpui::ObservedElement<Stateful<Div>>,
     style: StyleRefinement,
     state: ToastStackState,
     placement: Anchor,

@@ -1,6 +1,6 @@
 //! Gallery pages. Each page is a small view entity.
 
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use std::time::Duration;
 
 use guiraffe_components::*;
@@ -43,7 +43,7 @@ fn page(title: &'static str, blurb: &'static str) -> guiraffe_gpui::Div {
         .child(Text::new(blurb).dimmed(true))
 }
 
-use guiraffe_components::kit::Disableable as _;
+use guiraffe_core::props::Disableable as _;
 
 fn button(
     id: impl Into<SharedString>,
@@ -51,7 +51,7 @@ fn button(
 ) -> guiraffe_components::button::Button {
     use guiraffe_components::button::Button;
     Button::new(guiraffe_gpui::ElementId::Name(id.into()))
-        .with_size(guiraffe_components::kit::Size::Medium)
+        .with_size(guiraffe_core::props::Size::Medium)
         .label(label)
 }
 

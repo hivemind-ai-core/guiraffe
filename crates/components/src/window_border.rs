@@ -1,3 +1,4 @@
+//! The window frame of client-decorated windows: border, rounded corners, shadow and resize edges.
 // From:
 // https://github.com/zed-industries/zed/blob/56daba28d40301ee4c05546fadb691d070b7b2b6/crates/gpui/examples/window_shadow.rs
 use gpui::{
@@ -6,7 +7,7 @@ use gpui::{
     Styled as _, Tiling, Window, div, point, prelude::FluentBuilder as _, px,
 };
 
-use crate::kit::ActiveTheme;
+use guiraffe_core::ActiveTheme;
 
 #[cfg(not(target_os = "linux"))]
 pub(crate) const SHADOW_SIZE: Pixels = px(0.0);
@@ -17,12 +18,12 @@ const BORDER_SIZE: Pixels = px(1.0);
 const RESIZE_HIT_SIZE: Pixels = px(4.0);
 
 /// The window's current corner radii: the theme's `window.radius`
-/// ([`crate::kit::Theme::window_radius`]) for every corner of a client-decorated
+/// ([`guiraffe_core::Theme::window_radius`]) for every corner of a client-decorated
 /// window that isn't next to a tiled edge, zero otherwise.
 ///
 /// GPUI clips overflowing children to a rectangular content mask, so a non-zero
 /// radius only rounds the frame itself. Elements with a background that touch a
-/// window corner (the root surface, [`crate::kit::TitleBar`], an application's bottom
+/// window corner (the root surface, a title bar, an application's bottom
 /// bar) must round that corner too, for example
 /// `div().rounded_bl(radii.bottom_left)`. The default stays square.
 pub fn window_corner_radii(window: &Window, cx: &App) -> Corners<Pixels> {
@@ -166,7 +167,7 @@ impl RenderOnce for WindowBorder {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let decorations = window.window_decorations();
         let children = self.children;
-        if !uses_client_border(decorations) {
+        let Decorations::Client { tiling } = decorations else {
             // Keep the same `window-backdrop` id as the client-decorated frame below. The
             // decorations can change at runtime (an app switching to server-side decorations,
             // or a compositor granting a different mode), and without the shared id every
@@ -176,9 +177,6 @@ impl RenderOnce for WindowBorder {
                 .size_full()
                 .children(children)
                 .into_any_element();
-        }
-        let Decorations::Client { tiling } = decorations else {
-            unreachable!("client border requires client decorations");
         };
 
         // Keep the platform client inset stable. When the window is tiled on all sides we stop drawing
@@ -228,10 +226,9 @@ impl RenderOnce for WindowBorder {
                 let pos = window.mouse_position();
                 let insets = client_frame_insets(platform_inset, &tiling);
 
-                match resize_edge(pos, size, insets, &tiling, resize_hit_size) {
-                    Some(edge) => window.start_window_resize(edge),
-                    None => {}
-                };
+                if let Some(edge) = resize_edge(pos, size, insets, &tiling, resize_hit_size) {
+                    window.start_window_resize(edge);
+                }
             })
             .size_full()
             .child(
@@ -304,10 +301,6 @@ impl RenderOnce for WindowBorder {
     }
 }
 
-fn uses_client_border(decorations: Decorations) -> bool {
-    matches!(decorations, Decorations::Client { .. })
-}
-
 fn cursor_style_for_resize_edge(edge: ResizeEdge) -> CursorStyle {
     match edge {
         ResizeEdge::Top | ResizeEdge::Bottom => CursorStyle::ResizeUpDown,
@@ -351,16 +344,6 @@ mod tests {
             corner_radii(radius, Decorations::Server),
             Corners::default()
         );
-    }
-
-    use super::*;
-
-    #[test]
-    fn only_client_decorated_windows_use_the_client_border() {
-        assert!(!uses_client_border(Decorations::Server));
-        assert!(uses_client_border(Decorations::Client {
-            tiling: Tiling::default(),
-        }));
     }
 }
 

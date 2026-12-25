@@ -2,11 +2,10 @@ mod portrait;
 
 pub use portrait::*;
 
-use crate::{
-    icon::Icon,
-    kit::{Size, StyledExt as _},
-};
+use crate::icon::Icon;
 use gpui::{Div, Img, IntoElement, Pixels, Styled, px, rems};
+use guiraffe_core::props::Size;
+use guiraffe_gpui::StyledExt as _;
 
 /// Returns the size of the avatar based on the given [`Size`].
 pub(super) fn avatar_size(size: Size) -> Pixels {

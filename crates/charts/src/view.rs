@@ -3,9 +3,10 @@ use crate::{
     scene::{Hit, Position, Rect},
 };
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable;
-use guiraffe_components::kit::base::{Disableable, TestSupportExt};
 use guiraffe_core::GuiraffeTheme;
+use guiraffe_core::props::Disableable;
+use guiraffe_core::props::Sizable;
+use guiraffe_gpui::TestSupportExt;
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, DispatchPhase, Entity, EventEmitter,
     HitboxBehavior, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseExitEvent,
@@ -200,8 +201,8 @@ impl PlotState {
 ///
 /// gpui-fast retains the chart-local overlay, so hover repaints on its own.
 pub fn init(cx: &mut App) {
-    if !cx.has_global::<guiraffe_components::kit::Theme>() {
-        guiraffe_components::kit::init(cx);
+    if !cx.has_global::<guiraffe_core::Theme>() {
+        guiraffe_components::init(cx);
     }
     document::register(cx);
 }

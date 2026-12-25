@@ -18,7 +18,7 @@ use guiraffe_gpui::{
     Bounds, Context, Empty, IntoElement, Pixels, Point, Render, Size, Window, point, px, size,
 };
 
-use guiraffe_components::kit::base::Placement;
+use guiraffe_gpui::Placement;
 
 use super::layout::{NodeId, PanelId};
 

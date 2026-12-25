@@ -1,6 +1,7 @@
 use super::ListItem;
-use crate::kit::{ActiveTheme, v_flex};
 use gpui::{IntoElement, ParentElement as _, RenderOnce, Styled};
+use guiraffe_core::ActiveTheme;
+use guiraffe_gpui::v_flex;
 
 #[derive(IntoElement)]
 pub(super) struct Loading;

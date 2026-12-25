@@ -5,12 +5,12 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use crate::kit::base::{StyledExt as _, TestSupportExt as _};
+use guiraffe_gpui::{StyledExt as _, TestSupportExt as _};
 
 /// An unstyled linear progress root with controlled value accessibility.
 #[derive(IntoElement)]
 pub struct Progress {
-    base: crate::kit::base::ObservedElement<gpui::Stateful<Div>>,
+    base: guiraffe_gpui::ObservedElement<gpui::Stateful<Div>>,
     style: StyleRefinement,
     value: f32,
     indeterminate: bool,

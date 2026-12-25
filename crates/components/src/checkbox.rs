@@ -1,17 +1,21 @@
 use std::{rc::Rc, time::Duration};
 
-use crate::kit::{StyleSized as _, StyledExt as _, ThemeStyled as _};
+use crate::checkbox::base::CheckboxIndicator;
+use crate::icon::IconName;
+use crate::styled::ThemeStyled as _;
 use crate::tooltip::ComponentTooltip;
-use crate::{checkbox::base::CheckboxIndicator, kit::base::spring};
-use crate::{
-    icon::IconName,
-    kit::{ActiveTheme, Disableable, RoleOverride, Selectable, Sizable, Size, text::Text, v_flex},
-};
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, MouseButton, ParentElement,
     RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
     prelude::FluentBuilder as _, px, relative, rems, svg,
 };
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::props::StyleSized as _;
+use guiraffe_core::props::{Disableable, Selectable, Sizable, Size};
+use guiraffe_gpui::StyledExt as _;
+use guiraffe_gpui::{RoleOverride, v_flex};
+use guiraffe_motion::kit::motion::spring;
+use guiraffe_text::styled::Text;
 
 /// A Checkbox element.
 #[derive(IntoElement)]
@@ -187,7 +191,7 @@ impl Disableable for Checkbox {
     }
 }
 
-impl crate::kit::FocusableExt for Checkbox {
+impl guiraffe_core::props::FocusableExt for Checkbox {
     fn focus_ring(mut self, enabled: bool) -> Self {
         self.focus_ring_enabled = enabled;
         self
@@ -456,7 +460,7 @@ mod tests {
         cx: &mut TestAppContext,
         disabled: bool,
     ) -> (&mut VisualTestContext, Rc<Cell<usize>>, Rc<Cell<usize>>) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
@@ -531,7 +535,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (_, cx) = cx.add_window_view(|_, _| ContentHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -554,7 +558,7 @@ mod tests {
 
         let asked = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
         cx.update(|cx| {
-            crate::kit::init(cx);
+            crate::init(cx);
             cx.set_reduce_motion(true);
             let asked = asked.clone();
             crate::icon::set_icon_resolver(cx, move |path, _| {

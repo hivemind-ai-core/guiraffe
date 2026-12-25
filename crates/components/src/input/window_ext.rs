@@ -1,6 +1,7 @@
 use gpui::{App, Window};
 
-use crate::{input::AnyInputState, kit::root::WindowState};
+use crate::input::AnyInputState;
+use crate::window_state::WindowState;
 
 /// What a window knows about its text inputs.
 pub trait InputWindowExt: Sized {
@@ -22,7 +23,7 @@ impl InputWindowExt for Window {
     }
 
     fn focused_input(&mut self, cx: &mut App) -> Option<AnyInputState> {
-        let state = WindowState::read(self, cx).focused_input.clone()?;
+        let state = WindowState::try_read(self, cx)?.focused_input.clone()?;
         if state.focus_handle(cx).is_focused(self) {
             return Some(state);
         }

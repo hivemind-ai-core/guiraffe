@@ -1,10 +1,10 @@
 use super::PopupMenu;
 use crate::icon::Icon;
-use crate::kit::Side;
 use gpui::{
     Action, AnyElement, App, ClickEvent, Entity, IntoElement, SharedString, Window,
     prelude::FluentBuilder,
 };
+use guiraffe_gpui::Side;
 use std::rc::Rc;
 
 pub(super) type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;

@@ -1,5 +1,5 @@
 use crate::common;
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 
 use guiraffe_components::button::Button;
 use guiraffe_components::input::{Input, InputState};
@@ -24,7 +24,7 @@ impl Render for Editor {
             .child(Input::new(&self.input).id("editor").w_full())
             .child(
                 Button::new("save")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Save")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.saves += 1;
@@ -36,7 +36,7 @@ impl Render for Editor {
 
 #[guiraffe_gpui::test]
 fn resize_and_display_scale_keep_input_state_and_pointer_targets(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, editor) = common::open_window(cx, Some(size(px(640.), px(360.))), |window, cx| {
         cx.new(|cx| Editor {
             input: cx.new(|cx| InputState::new(window, cx)),
@@ -73,7 +73,7 @@ fn resize_and_display_scale_keep_input_state_and_pointer_targets(cx: &mut TestAp
 
 #[guiraffe_gpui::test]
 fn clipboard_transfers_between_windows_without_sharing_editor_state(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (source, source_editor) =
         common::open_window(cx, Some(size(px(400.), px(200.))), |window, cx| {
             cx.new(|cx| Editor {

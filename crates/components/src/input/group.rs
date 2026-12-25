@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use crate::kit::base::TestSupportExt as _;
+use guiraffe_gpui::TestSupportExt as _;
 
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, Interactivity, IntoElement, MouseButton,
@@ -19,16 +19,13 @@ use gpui::{
 };
 
 use crate::button::{Button, Variant};
-use crate::{
-    input::{Input, Textarea},
-    {
-        icon::Icon,
-        kit::{
-            ActiveTheme as _, Disableable, FocusableExt as _, Selectable, Sizable, Size,
-            StyleSized as _, StyledExt as _, h_flex, v_flex,
-        },
-    },
+use crate::icon::Icon;
+use crate::input::{Input, Textarea};
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_core::props::{
+    Disableable, FocusableExt as _, Selectable, Sizable, Size, StyleSized as _,
 };
+use guiraffe_gpui::{StyledExt as _, h_flex, v_flex};
 
 /// A shared frame around one text control and any number of explicitly aligned addons.
 ///
@@ -109,7 +106,7 @@ impl Sizable for InputGroup {
     }
 }
 
-impl crate::kit::FocusableExt for InputGroup {
+impl guiraffe_core::props::FocusableExt for InputGroup {
     fn focus_ring(mut self, enabled: bool) -> Self {
         self.focus_ring = enabled;
         self
@@ -193,18 +190,18 @@ impl RenderOnce for InputGroup {
         let (border, background) = window.with_id(self.id.clone(), |window| {
             let transition = || {
                 let easing = easing.clone();
-                crate::kit::base::Transition::new(duration)
+                guiraffe_motion::kit::motion::Transition::new(duration)
                     .ease(move |progress| easing.sample(progress).clamp(0., 1.))
             };
             (
-                crate::kit::base::transition(
+                guiraffe_motion::kit::motion::transition(
                     "border-color",
                     appearance.border,
                     transition(),
                     window,
                     cx,
                 ),
-                crate::kit::base::transition(
+                guiraffe_motion::kit::motion::transition(
                     "background-color",
                     appearance.background,
                     transition(),
@@ -245,7 +242,7 @@ impl RenderOnce for InputGroup {
             .when(disabled, |this| this.bg(background).opacity(0.5))
             .when(appearance.ring.is_some(), |this| this.border_color(border))
             .when_some(appearance.ring.filter(|_| show_ring), |this, ring| {
-                crate::kit::focus_ring(this, window, ring)
+                crate::styled::focus_ring(this, window, ring)
             })
             .when_some(state.filter(|_| !disabled), |this, state| {
                 this.on_mouse_down(MouseButton::Left, move |_, window, cx| {
@@ -308,7 +305,7 @@ struct GroupAppearance {
 }
 
 impl GroupAppearance {
-    fn new(theme: &crate::kit::Theme, focused: bool, disabled: bool, invalid: bool) -> Self {
+    fn new(theme: &guiraffe_core::Theme, focused: bool, disabled: bool, invalid: bool) -> Self {
         let background = if disabled {
             theme.input.opacity(if theme.is_dark() { 0.8 } else { 0.5 })
         } else if theme.is_dark() {

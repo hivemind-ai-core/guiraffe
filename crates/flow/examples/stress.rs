@@ -28,8 +28,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let no_minimap = std::env::args().any(|arg| arg == "--no-minimap");
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_stress"));
     let (window, view) = cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
-        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::init(cx);
+        guiraffe_core::root::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(graph, cx)
                     .expect("validated stress graph")

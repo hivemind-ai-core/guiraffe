@@ -100,7 +100,7 @@ impl MarkdownState {
         let share_initial_parse =
             source.len() > 32 * 1024 && pushed == source.len() && !source.contains('$');
         let (text, initial_analysis) = if share_initial_parse {
-            let (sender, receiver) = guiraffe_components::kit::base::async_util::unbounded();
+            let (sender, receiver) = guiraffe_text::async_util::unbounded();
             let mut analysis = DocumentAnalysis::default();
             let text = cx.new(|cx| {
                 TextViewState::markdown_with_initial_sections(
@@ -587,11 +587,10 @@ impl RenderOnce for MarkdownView {
 
 /// The copy affordance shown under a code block: a ghost icon button that copies the
 /// code and shows a check mark for two seconds.
-fn copy_button(
-    code: &guiraffe_components::kit::base::text::CodeBlock,
-) -> guiraffe_gpui::AnyElement {
+fn copy_button(code: &guiraffe_text::text::CodeBlock) -> guiraffe_gpui::AnyElement {
     use guiraffe_components::button::Button;
-    use guiraffe_components::{icon::IconName, kit::Sizable as _};
+    use guiraffe_components::icon::IconName;
+    use guiraffe_core::props::Sizable as _;
     use guiraffe_gpui::prelude::FluentBuilder as _;
     use guiraffe_gpui::{ClipboardItem, ElementId, IntoElement, RenderOnce, Window};
     use std::time::Duration;

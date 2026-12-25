@@ -8,10 +8,10 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use crate::kit::base::{
-    RoleOverride, Selectable, StateStyle, StyledExt as _, TestSupportExt as _,
-    a11y_disabled::A11yDisabledExt as _,
-};
+use guiraffe_core::A11yDisabledExt as _;
+use guiraffe_core::props::Selectable;
+use guiraffe_gpui::{RoleOverride, StyledExt as _, TestSupportExt as _};
+use guiraffe_text::StateStyle;
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -22,7 +22,7 @@ type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 #[derive(IntoElement)]
 pub struct ButtonFrame {
     id: ElementId,
-    base: crate::kit::base::ObservedElement<Stateful<Div>>,
+    base: guiraffe_gpui::ObservedElement<Stateful<Div>>,
     style: StyleRefinement,
     semantic_styles: StateLayers,
     selected: bool,
@@ -146,7 +146,7 @@ impl ButtonFrame {
     }
 
     fn resolved_style(&self) -> StyleRefinement {
-        crate::kit::base::state_style::resolve_style(
+        guiraffe_text::state_style::resolve_style(
             &self.style,
             [
                 self.selected.then_some(&self.semantic_styles.selected),
@@ -273,7 +273,7 @@ impl RenderOnce for ButtonFrame {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::base::ElementExt as _;
+    use guiraffe_gpui::ElementExt as _;
     use std::{
         cell::Cell,
         rc::Rc,
@@ -445,7 +445,7 @@ mod tests {
 
     #[gpui::test]
     fn disabling_focused_button_preserves_bidirectional_traversal(cx: &mut TestAppContext) {
-        cx.update(crate::kit::base::init);
+        cx.update(crate::init);
         for (key, expected, back, opposite) in
             [("tab", 2, "shift-tab", 0), ("shift-tab", 0, "tab", 2)]
         {
@@ -456,7 +456,7 @@ mod tests {
                 activations: 0,
             });
             let (_, cx) = cx.add_window_view(|window, cx| {
-                crate::kit::base::Root::new(controls.clone(), window, cx)
+                guiraffe_core::root::Root::new(controls.clone(), window, cx)
             });
             cx.update(|window, cx| {
                 window.activate_window();

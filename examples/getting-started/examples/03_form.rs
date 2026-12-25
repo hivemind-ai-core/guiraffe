@@ -4,12 +4,12 @@
 //! `cargo test -p getting-started-examples --example 03_form` runs the validation tests.
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable;
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_components::{
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
 };
+use guiraffe_core::props::Sizable;
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant, focus_scope};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, Hsla, IntoElement, Render, SharedString, Subscription,
@@ -183,7 +183,7 @@ impl Render for SignupForm {
                 FieldError(errors.terms)
 
                 Button("submit") {
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .inherit_focus_scope()
                     .label("Sign up")
                     .variant(guiraffe_components::button::Variant::Filled)
@@ -211,7 +211,7 @@ fn main() {
             guiraffe_inputs::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let form = cx.new(|cx| SignupForm::new(window, cx));
-                cx.new(|cx| guiraffe_components::kit::Root::new(form, window, cx))
+                cx.new(|cx| guiraffe_core::root::Root::new(form, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the form window: {error}");

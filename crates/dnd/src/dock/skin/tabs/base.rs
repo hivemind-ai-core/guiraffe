@@ -8,9 +8,9 @@ use guiraffe_gpui::{
 };
 use smallvec::SmallVec;
 
-use guiraffe_components::kit::base::{
-    StateStyle, StyledExt as _, TestSupportExt as _, a11y_disabled::A11yDisabledExt as _,
-};
+use guiraffe_core::A11yDisabledExt as _;
+use guiraffe_gpui::{StyledExt as _, TestSupportExt as _};
+use guiraffe_text::StateStyle;
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -241,7 +241,7 @@ impl RenderOnce for Tabs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use guiraffe_components::kit::base::ElementExt as _;
+    use guiraffe_gpui::ElementExt as _;
     use std::{
         cell::Cell,
         rc::Rc,

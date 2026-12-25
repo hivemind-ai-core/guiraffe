@@ -1,8 +1,8 @@
 use crate::strips::{Projection, RowStrips};
 use crate::{FlameLayout, Frame, FrameClicked, FrameId, FrameSource, LayoutError, Search};
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable as _;
-use guiraffe_components::kit::base::{Root, RootPlugin};
+use guiraffe_core::props::Sizable as _;
+use guiraffe_core::root::{Root, RootPlugin};
 use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
 use guiraffe_gpui::{
     App, AppContext, Bounds, ContentMask, Context, DispatchPhase, Entity, EventEmitter,
@@ -497,7 +497,7 @@ impl Render for FlameGraph {
                     .gap(px(6.))
                     .child(
                         Button::new("flame-reset")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .accessibility_id("flame-reset")
                             .tab_stop(false)
                             .label("Reset")
@@ -511,7 +511,7 @@ impl Render for FlameGraph {
                                 let label = SharedString::from(self.layout.frame(id)?.label);
                                 Some(
                                     Button::new(("frame", id as usize))
-                                        .with_size(guiraffe_components::kit::Size::Medium)
+                                        .with_size(guiraffe_core::props::Size::Medium)
                                         .tab_stop(false)
                                         .label(label)
                                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -916,9 +916,9 @@ mod tests {
     #[guiraffe_gpui::test]
     fn plot_pointer_zoom_pan_focus_and_reset(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            guiraffe_components::kit::base::init(cx);
+            guiraffe_components::init(cx);
             init(cx);
-            guiraffe_components::kit::init(cx);
+            guiraffe_components::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let renders = Rc::new(Cell::new(0));
@@ -937,7 +937,7 @@ mod tests {
             .detach();
             let host = cx.new(|_| Host(graph.clone(), renders.clone()));
             let container = cx.new(|_| Container(host));
-            guiraffe_components::kit::base::Root::new(container, window, cx)
+            guiraffe_core::root::Root::new(container, window, cx)
         });
         window.run_until_parked();
         window.update(|window, cx| window.draw(cx).clear(cx));

@@ -1,12 +1,12 @@
-use crate::kit::base::TextSelection;
 use gpui::{
     App, ClipboardItem, Context, IntoElement, ParentElement as _, Render, Subscription, Window, div,
 };
+use guiraffe_text::TextSelection;
 
 use super::{EditMenuItem, TouchSelectionOverlay};
 
 /// Draws the handles and the edit menu of the window text selection — the one
-/// a [`crate::kit::text::TextView`] takes part in. [`crate::kit::Root`] mounts one per
+/// a [`guiraffe_text::styled::TextView`] takes part in. [`guiraffe_core::root::Root`] mounts one per
 /// window, after the content, so the surfaces float above whatever was
 /// selected.
 ///

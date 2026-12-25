@@ -1,11 +1,13 @@
 //! Hints: [`Tooltip`], shown on hover, and [`FloatingTooltip`], placed by its host.
 use crate::kbd::Kbd;
-use crate::kit::{ActiveTheme, StyledExt, text::Text};
 use gpui::{
     Action, AnyElement, AnyView, App, AppContext, Context, Div, InteractiveElement, IntoElement,
     ParentElement, Render, Role, SharedString, Stateful, StatefulInteractiveElement,
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder,
 };
+use guiraffe_core::ActiveTheme;
+use guiraffe_gpui::StyledExt;
+use guiraffe_text::styled::Text;
 
 mod floating;
 mod managed;

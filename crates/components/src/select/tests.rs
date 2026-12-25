@@ -1,5 +1,4 @@
 use super::*;
-use crate::kit::actions::Confirm;
 use guiraffe_core::protocol::{Action, ActionError, Drive as _, Outcome, Source, names};
 use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::{
@@ -7,6 +6,7 @@ use guiraffe_gpui::{
     Render, SharedString, Styled as _, TestAppContext, VisualTestContext, Window, div, px,
     test::TestWindowExt as _,
 };
+use guiraffe_text::actions::Confirm;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -422,7 +422,8 @@ fn the_menu_is_made_when_it_first_opens(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn a_row_on_the_accent_fill_uses_its_foreground(cx: &mut TestAppContext) {
     use super::row::SelectRow;
-    use crate::kit::{ActiveTheme as _, Selectable as _, Theme};
+    use guiraffe_core::props::Selectable as _;
+    use guiraffe_core::{ActiveTheme as _, Theme};
     use guiraffe_gpui::{Hsla, Modifiers, RenderOnce};
 
     #[derive(IntoElement)]

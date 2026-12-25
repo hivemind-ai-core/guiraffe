@@ -3,21 +3,19 @@ mod activation;
 use std::{rc::Rc, time::Duration};
 
 use crate::button::ButtonIcon;
+use crate::icon::Icon;
 use crate::select::Caret;
+use crate::styled::{FocusLine, focus_style};
 use crate::tooltip::{ManagedTooltipExt as _, Tooltip};
-use crate::{
-    icon::Icon,
-    kit::{
-        ActiveTheme, Colorize as _, Disableable, FocusLine, Placement, RoleOverride, Selectable,
-        Sizable, Size, StyleSized, StyledExt, focus_style, h_flex,
-    },
-};
 use gpui::{
     AnyElement, App, Background, ClickEvent, Corners, Edges, ElementId, FocusHandle, Hsla,
     InteractiveElement, Interactivity, IntoElement, MouseButton, ParentElement, Pixels, RenderOnce,
     Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window, div,
     prelude::FluentBuilder as _, relative, transparent_white,
 };
+use guiraffe_core::props::{Disableable, Selectable, Sizable, Size, StyleSized};
+use guiraffe_core::{ActiveTheme, Colorize as _};
+use guiraffe_gpui::{Placement, RoleOverride, StyledExt, h_flex};
 
 /// Ink of the focus line a filled button draws inside its fill: its own
 /// foreground, which the theme already keeps legible against that fill.
@@ -627,7 +625,7 @@ impl Disableable for Button {
     }
 }
 
-impl crate::kit::FocusableExt for Button {
+impl guiraffe_core::props::FocusableExt for Button {
     fn focus_ring(mut self, enabled: bool) -> Self {
         self.focus_ring_enabled = enabled;
         self
@@ -972,7 +970,7 @@ impl RenderOnce for Button {
                 window.prevent_default();
 
                 // Pressing a button must not start the window-level text selection.
-                crate::kit::global_state::GlobalState::suppress_text_selection(cx);
+                guiraffe_text::GlobalState::suppress_text_selection(cx);
             })
         })
         .when_some(self.on_click, |this, on_click| {
@@ -1493,8 +1491,8 @@ type HoverHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 mod tests {
     use super::*;
     use crate::icon::IconName;
-    use crate::kit::Theme;
     use gpui::px;
+    use guiraffe_core::Theme;
 
     /// A button's announced name is its label, unless it was given one — which
     /// is the case an icon-only button and a row-shaped button both need.
@@ -1545,7 +1543,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let button_clicks = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
@@ -1590,7 +1588,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
         let keyboard_clicks = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
@@ -1647,7 +1645,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
         let (view, cx) = cx.add_window_view({
             let clicks = clicks.clone();
@@ -1663,7 +1661,7 @@ mod tests {
         });
 
         let button = cx.update(|window, _| {
-            crate::kit::base::test_support::find(window, &[], &ElementId::from("details"))
+            guiraffe_gpui::test_support::find(window, &[], &ElementId::from("details"))
                 .unwrap_or_else(|| panic!("button is painted"))
         });
         assert_eq!(button.focused(), Some(true));
@@ -1704,7 +1702,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let button_clicks = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
@@ -1748,7 +1746,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let parent_clicks = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
             let parent_clicks = parent_clicks.clone();
@@ -1788,7 +1786,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
         let (view, cx) = cx.add_window_view({
             let clicks = clicks.clone();
@@ -1935,7 +1933,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (_, cx) = cx.add_window_view(|_, _| LinkButtonHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -1977,7 +1975,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (_, cx) = cx.add_window_view(|_, _| CompleteButtonHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -1990,7 +1988,7 @@ mod tests {
 
     #[gpui::test]
     fn test_outline_selected_uses_outline_active_style(cx: &mut gpui::TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let window = cx.add_empty_window();
         window.update(|_, cx| {
             let variant = Paint::Danger;
@@ -2029,7 +2027,7 @@ mod tests {
     #[gpui::test]
     fn test_filled_buttons_use_button_colors(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            crate::kit::init(cx);
+            crate::init(cx);
             distinct_button_colors(cx);
             let theme = cx.theme().clone();
             for (actual, expected) in [
@@ -2052,7 +2050,7 @@ mod tests {
     #[gpui::test]
     fn test_outline_buttons_tint_semantic_colors(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            crate::kit::init(cx);
+            crate::init(cx);
             distinct_button_colors(cx);
             let theme = cx.theme().clone();
             for (actual, color, opacity) in [
@@ -2079,7 +2077,7 @@ mod tests {
     #[gpui::test]
     fn test_disabled_outline_buttons_keep_semantic_backgrounds(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            crate::kit::init(cx);
+            crate::init(cx);
             distinct_button_colors(cx);
             let theme = cx.theme().clone();
             for (actual, color) in [

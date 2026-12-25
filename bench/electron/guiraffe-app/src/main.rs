@@ -77,7 +77,7 @@ fn main() {
                 // open_window initializes the renderer.
                 let text_system = cx.text_system().clone();
                 let family = cx
-                    .global::<guiraffe_components::kit::Theme>()
+                    .global::<guiraffe_core::Theme>()
                     .font_family
                     .clone();
                 cx.background_executor()

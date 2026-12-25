@@ -4,7 +4,8 @@ use std::rc::Rc;
 
 use guiraffe_components::Text;
 use guiraffe_components::button::Button;
-use guiraffe_components::{checkbox::Checkbox, kit::Sizable};
+use guiraffe_components::checkbox::Checkbox;
+use guiraffe_core::props::Sizable;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,

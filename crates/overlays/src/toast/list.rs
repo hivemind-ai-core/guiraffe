@@ -6,7 +6,7 @@ use super::{
     stack::{ToastStack, ToastStackState},
 };
 use crate::settings::ToastSettings;
-use guiraffe_components::kit::StyledExt as _;
+use guiraffe_gpui::StyledExt as _;
 use guiraffe_gpui::{
     AppContext as _, Context, ElementId, Entity, FocusHandle, IntoElement, ParentElement as _,
     Render, Styled as _, WeakEntity, Window, div, prelude::FluentBuilder as _, relative,

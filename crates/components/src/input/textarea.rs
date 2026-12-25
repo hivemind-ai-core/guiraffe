@@ -7,14 +7,15 @@ use gpui::{
 
 use super::{Input, TextareaState};
 use crate::input::input_menu::InputMenu;
-use crate::kit::{RoleOverride, Sizable, Size, StyledExt as _};
+use guiraffe_core::props::{Sizable, Size};
+use guiraffe_gpui::{RoleOverride, StyledExt as _};
 
 /// A styled ordinary multi-line text field.
 #[derive(IntoElement)]
 pub struct Textarea {
-    token_renderer: Option<crate::kit::base::input::InlineTokenRenderer>,
-    token_click_listener: Option<crate::kit::base::input::InlineTokenClickListener>,
-    token_hover_listener: Option<crate::kit::base::input::InlineTokenHoverListener>,
+    token_renderer: Option<guiraffe_text::input::InlineTokenRenderer>,
+    token_click_listener: Option<guiraffe_text::input::InlineTokenClickListener>,
+    token_hover_listener: Option<guiraffe_text::input::InlineTokenHoverListener>,
     state: Entity<TextareaState>,
     style: StyleRefinement,
     size: Size,
@@ -241,7 +242,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let _ = cx.add_window_view(|window, cx| {
             let state = cx.new(|cx| TextareaState::new(window, cx));
             assert!(Textarea::new(&state).paste_handler.is_none());
@@ -266,7 +267,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let _ = cx.add_window_view(|window, cx| {
             let state = cx.new(|cx| TextareaState::new(window, cx));
             assert!(Textarea::new(&state).token_hover_listener.is_none());

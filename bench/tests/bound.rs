@@ -9,7 +9,9 @@
 use std::cell::{Cell, RefCell};
 
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
-use guiraffe_components::{badge::Badge, checkbox::Checkbox, kit::Sizable};
+use guiraffe_components::badge::Badge;
+use guiraffe_components::checkbox::Checkbox;
+use guiraffe_core::props::Sizable;
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,
     SharedString, Styled, Window, WindowHandle, div, px, size,

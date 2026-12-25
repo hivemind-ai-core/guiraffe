@@ -1,15 +1,14 @@
 //! Text selection stays inside the topmost modal or drawer.
 use crate::{Drawer, OverlayHost, stack::Policy};
-use guiraffe_components::kit::{
-    Root,
-    base::TextSelection,
-    text::{TextView, TextViewState},
-};
+use guiraffe_core::root::Root;
 use guiraffe_gpui::{
     AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, Modifiers,
     MouseButton, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext,
     Window, div, point, px,
 };
+use guiraffe_text::TextSelection;
+use guiraffe_text::styled::TextView;
+use guiraffe_text::text::TextViewState;
 use std::time::Duration;
 
 fn drag(

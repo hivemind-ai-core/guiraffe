@@ -13,6 +13,7 @@ workspace = true
 guiraffe-geometry.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
+guiraffe-text.workspace = true
 guiraffe-code.workspace = true
 guiraffe-commands.workspace = true
 guiraffe-charts.workspace = true

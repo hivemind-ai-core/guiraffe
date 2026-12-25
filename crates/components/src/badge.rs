@@ -3,10 +3,11 @@ use gpui::{
     div, prelude::FluentBuilder, px, relative,
 };
 
-use crate::{
-    icon::Icon,
-    kit::{ActiveTheme, Sizable, Size, StyledExt, ThemeStyled as _, h_flex},
-};
+use crate::icon::Icon;
+use crate::styled::ThemeStyled as _;
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::props::{Sizable, Size};
+use guiraffe_gpui::{StyledExt, h_flex};
 
 #[derive(Default, Clone)]
 enum BadgeVariant {

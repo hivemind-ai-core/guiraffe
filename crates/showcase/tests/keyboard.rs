@@ -15,17 +15,13 @@ fn open(cx: &mut TestAppContext, start: &str) -> (AnyWindowHandle, Entity<Showca
     let s2 = slot.clone();
     let start = start.to_owned();
     let handle = cx.update(move |cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_showcase::init(cx);
-        guiraffe_components::kit::base::open_window(
-            WindowOptions::default(),
-            cx,
-            move |window, cx| {
-                let view = cx.new(|cx| Showcase::new(Some(&start), window, cx));
-                *s2.borrow_mut() = Some(view.clone());
-                guiraffe_overlays::root(view, window, cx)
-            },
-        )
+        guiraffe_core::root::open_window(WindowOptions::default(), cx, move |window, cx| {
+            let view = cx.new(|cx| Showcase::new(Some(&start), window, cx));
+            *s2.borrow_mut() = Some(view.clone());
+            guiraffe_overlays::root(view, window, cx)
+        })
         .expect("window")
     });
     cx.run_until_parked();

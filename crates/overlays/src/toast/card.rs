@@ -5,15 +5,11 @@ use super::{
 };
 use crate::OverlayHost;
 use guiraffe_components::button::{Button, Variant};
-use guiraffe_components::{
-    icon::Icon,
-    icon::IconName,
-    kit::{
-        ActiveTheme as _, Sizable as _, StyledExt as _, animation::cubic_bezier,
-        base::TestSupportExt as _, toast_shadow, v_flex,
-    },
-    progress::Progress,
-};
+use guiraffe_components::icon::{Icon, IconName};
+use guiraffe_components::progress::Progress;
+use guiraffe_components::styled::toast_shadow;
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::{
     GuiraffeTheme, Severity,
     protocol::{ActionBus, ControlId, Source},
@@ -23,6 +19,8 @@ use guiraffe_gpui::{
     IntoElement, ParentElement as _, Pixels, Render, SharedString, StatefulInteractiveElement as _,
     Styled as _, WeakEntity, Window, div, prelude::FluentBuilder as _, px,
 };
+use guiraffe_gpui::{StyledExt as _, TestSupportExt as _, v_flex};
+use guiraffe_motion::kit::animation::cubic_bezier;
 
 /// How far a card slides in from its edge, and out again.
 const SLIDE: Pixels = px(96.);
@@ -93,7 +91,7 @@ impl ToastCard {
         div().flex().child(
             own_press(div()).child(
                 Button::new(("guiraffe-toast-action", id.0))
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label(label)
                     .on_click(cx.listener(move |card, _, window, cx| {
                         if let Some(control) = ControlId::lookup(&control, cx) {

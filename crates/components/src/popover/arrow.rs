@@ -1,9 +1,9 @@
 //! The arrow a popover draws toward its trigger.
-use crate::kit::base::Placement;
 use gpui::{
     Anchor, Background, Bounds, Hsla, IntoElement, PathBuilder, Pixels, Point, Styled as _, canvas,
     fill, point, px, size,
 };
+use guiraffe_gpui::Placement;
 use std::{cell::Cell, rc::Rc};
 
 /// Drawn over the surface it is a child of, `depth` past its edge. `trigger` is where the

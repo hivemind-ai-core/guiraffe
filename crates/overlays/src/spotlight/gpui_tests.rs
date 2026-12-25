@@ -255,7 +255,7 @@ fn open_inline(
     cx: &mut TestAppContext,
     build: impl FnOnce(SpotlightState) -> SpotlightState + 'static,
 ) -> (
-    WindowHandle<guiraffe_components::kit::base::Root>,
+    WindowHandle<guiraffe_core::root::Root>,
     Entity<SpotlightState>,
 ) {
     cx.update(crate::init);

@@ -1,7 +1,8 @@
 use gpui::App;
 
 use crate::button::Button;
-use crate::{icon::Icon, icon::IconName, kit::Sizable as _};
+use crate::icon::{Icon, IconName};
+use guiraffe_core::props::Sizable as _;
 
 #[inline]
 #[doc(hidden)]

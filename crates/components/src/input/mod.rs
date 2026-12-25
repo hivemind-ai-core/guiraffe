@@ -4,7 +4,7 @@ mod field;
 pub(crate) mod input_menu;
 mod token;
 pub(crate) mod touch_selection;
-pub use crate::kit::base::input::{
+pub use guiraffe_text::input::{
     ActivateToken, InlineToken, InlineTokenClickEvent, InlineTokenContext, InlineTokenError,
     InlineTokenHoverEvent, InlineTokenSpan, InputContent,
 };
@@ -15,11 +15,16 @@ pub(crate) mod popovers;
 mod search;
 mod syntax_context;
 
-pub use crate::kit::base::input::CursorBlink;
+#[doc(hidden)]
+pub use clear_button::clear_button;
+pub use content_type::*;
+#[cfg(not(guiraffe_tree_sitter))]
+pub use guiraffe_text::highlighter::Tree;
+pub use guiraffe_text::input::CursorBlink;
 /// The shared editing engine. Internal to the framework: components reach it
 /// through the concrete state of their control, never across the public API.
-pub(crate) use crate::kit::base::input::InputBaseState;
-pub use crate::kit::base::input::{
+pub(crate) use guiraffe_text::input::InputBaseState;
+pub use guiraffe_text::input::{
     Backspace, BufferPoint, CodeActionItem, CodeActionProvider, CompletionHighlighter,
     CompletionMenuOptions, CompletionProvider, Copy, Cut, DefinitionProvider, Delete,
     DeleteToBeginningOfLine, DeleteToEndOfLine, DeleteToNextWordEnd, DeleteToPreviousWordStart,
@@ -38,25 +43,20 @@ pub use crate::kit::base::input::{
     TabSize, TextDecoration, TextDecorationCollection, TextareaState, ToggleCodeActions, Undo,
     WrappingIndent, highlight_characters, highlight_contains, highlight_prefix,
 };
-pub use crate::kit::base::input::{EditorMode, InputMode, InputModeKind, TextareaMode};
-#[cfg(not(guiraffe_tree_sitter))]
-pub use crate::kit::highlighter::Tree;
-#[doc(hidden)]
-pub use clear_button::clear_button;
-pub use content_type::*;
+pub use guiraffe_text::input::{EditorMode, InputMode, InputModeKind, TextareaMode};
 #[doc(hidden)]
 mod editor;
 mod group;
 mod state;
 mod textarea;
 mod window_ext;
-pub use crate::kit::base::input::{
-    AutoClosingPair, BracketPair, IndentationRules, LanguageProvider, SyntaxContext,
-    SyntaxContextProvider, set_language_config, set_language_provider,
-};
 pub use editor::Editor;
 pub use field::*;
 pub use group::*;
+pub use guiraffe_text::input::{
+    AutoClosingPair, BracketPair, IndentationRules, LanguageProvider, SyntaxContext,
+    SyntaxContextProvider, set_language_config, set_language_provider,
+};
 pub use lsp_types::Position;
 pub use state::AnyInputState;
 pub use textarea::Textarea;
@@ -80,8 +80,9 @@ fn plain_caption(
     text: impl Into<gpui::SharedString>,
     cx: &gpui::App,
 ) -> impl gpui::IntoElement + gpui::Styled {
-    use crate::kit::{ActiveTheme as _, base::TestTextExt as _};
     use gpui::{ParentElement as _, Styled as _};
+    use guiraffe_core::ActiveTheme as _;
+    use guiraffe_gpui::TestTextExt as _;
     let text = text.into();
     gpui::div()
         .line_height(gpui::rems(1.25))

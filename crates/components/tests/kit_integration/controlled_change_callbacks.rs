@@ -4,7 +4,9 @@ use gpui::{
     App, Context, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Render, Styled,
     TestAppContext, Window, div, prelude::*, px,
 };
-use guiraffe_components::{checkbox::Checkbox, kit::Disableable, switch::Switch};
+use guiraffe_components::checkbox::Checkbox;
+use guiraffe_components::switch::Switch;
+use guiraffe_core::props::Disableable;
 
 #[derive(Clone, Copy, Debug)]
 enum Control {
@@ -74,7 +76,7 @@ impl Render for Harness {
 
 #[gpui::test]
 fn controlled_change_callbacks_preserve_activation_and_replace_aliases(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     for control in [Control::Checkbox, Control::Switch] {
         for callback in [
             Callback::Click,
@@ -150,7 +152,7 @@ fn owner_applies_requested_value_before_the_next_activation(cx: &mut TestAppCont
         }
     }
 
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (owner, visual) = cx.add_window_view(|_, _| Owner {
         checked: false,
         requests: vec![],

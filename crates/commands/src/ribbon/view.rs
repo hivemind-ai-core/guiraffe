@@ -7,13 +7,9 @@
 use super::model::{KeyOutcome, NavError, Navigator, RibbonKey, RibbonModel, Step};
 use crate::{Choices, Commands, ContextStack, InvocationSource, Param, ParamKind, params::Draft};
 use guiraffe_components::button::Button;
-use guiraffe_components::{
-    input::{Input, InputEvent, InputState},
-    {
-        icon::Icon,
-        kit::{Disableable, Sizable},
-    },
-};
+use guiraffe_components::icon::Icon;
+use guiraffe_components::input::{Input, InputEvent, InputState};
+use guiraffe_core::props::{Disableable, Sizable};
 use guiraffe_core::{
     GuiraffeTheme, Size, StateKind, StyleContext, Variant,
     protocol::{Action, ActionBus, ControlId, Source},
@@ -968,7 +964,7 @@ fn row_view(
     let entry = row.entry;
     let target = state.clone();
     let mut button = Button::new(row.element_id.clone())
-        .with_size(guiraffe_components::kit::Size::Medium)
+        .with_size(guiraffe_core::props::Size::Medium)
         .w_full()
         .h(px(height))
         .variant(guiraffe_core::Variant::Subtle)

@@ -1,10 +1,12 @@
-use crate::kit::base::TestSupportExt as _;
-use crate::kit::{ActiveTheme, Disableable, StyledExt, h_flex};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement, IntoElement, MouseButton,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
     StyleRefinement, Styled, Window, accesskit::Toggled, prelude::FluentBuilder as _,
 };
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::props::Disableable;
+use guiraffe_gpui::TestSupportExt as _;
+use guiraffe_gpui::{StyledExt, h_flex};
 use smallvec::SmallVec;
 
 type Handler<E> = Box<dyn Fn(&E, &mut Window, &mut App)>;

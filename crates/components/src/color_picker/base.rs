@@ -1,8 +1,8 @@
-use crate::kit::base::input::InputState;
 use crate::{
     SegmentedControl, SegmentedEvent,
     controls::{ValueControl, ValueEvent, ValueStyle},
 };
+use guiraffe_text::input::InputState;
 use std::rc::Rc;
 
 use gpui::{
@@ -13,11 +13,9 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use crate::kit::base::{
-    RoleOverride, StyledExt as _,
-    actions::{Cancel, Confirm},
-    input::InputEvent,
-};
+use guiraffe_gpui::{RoleOverride, StyledExt as _};
+use guiraffe_text::actions::{Cancel, Confirm};
+use guiraffe_text::input::InputEvent;
 
 const CONTEXT: &str = "GrColorPicker";
 
@@ -880,7 +878,7 @@ mod tests {
 
     #[gpui::test]
     fn confirm_toggles_and_cancel_dismisses(cx: &mut TestAppContext) {
-        cx.update(crate::kit::base::init);
+        cx.update(crate::init);
         let changes = Rc::new(RefCell::new(Vec::new()));
         let (state, cx) = cx.add_window_view({
             let changes = changes.clone();

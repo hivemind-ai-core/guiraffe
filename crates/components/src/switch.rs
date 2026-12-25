@@ -1,17 +1,16 @@
-use crate::kit::{
-    ActiveTheme, Disableable, FocusableExt, Side, Sizable, Size, StyleSized as _, StyledExt,
-    ThemeStyled as _, text::Text,
-};
+use crate::styled::ThemeStyled as _;
+use crate::switch::base::{Switch as BaseSwitch, SwitchThumb, SwitchTrack};
 use crate::tooltip::ComponentTooltip;
-use crate::{
-    kit::base::spring, switch::base::Switch as BaseSwitch, switch::base::SwitchThumb,
-    switch::base::SwitchTrack,
-};
 use gpui::{
     App, Background, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement as _,
     RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
     px,
 };
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::props::{Disableable, FocusableExt, Sizable, Size, StyleSized as _};
+use guiraffe_gpui::{Side, StyledExt};
+use guiraffe_motion::kit::motion::spring;
+use guiraffe_text::styled::Text;
 use std::{rc::Rc, time::Duration};
 
 /// A Switch element that can be toggled on or off.
@@ -416,7 +415,7 @@ mod tests {
         cx: &mut TestAppContext,
         disabled: bool,
     ) -> (&mut VisualTestContext, Rc<Cell<usize>>, Rc<Cell<usize>>) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let toggles = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
@@ -496,7 +495,7 @@ mod tests {
         disabled: bool,
         focus_ring: bool,
     ) -> &mut VisualTestContext {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (_, cx) = cx.add_window_view(move |_, _| FocusRingHarness {
             disabled,
             focus_ring,
@@ -585,7 +584,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         for (size, width, height) in [
             (Size::Small, 28., 16.),
             (Size::Medium, 36., 20.),
@@ -631,7 +630,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (_, cx) = cx.add_window_view(|_, _| LabelHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 

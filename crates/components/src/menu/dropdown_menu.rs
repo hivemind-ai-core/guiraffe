@@ -7,9 +7,9 @@ use gpui::{
 };
 
 use crate::button::Button;
-use crate::kit::Selectable;
 use crate::menu::PopupMenu;
 use crate::popover::Popover;
+use guiraffe_core::props::Selectable;
 
 /// A dropdown menu trait for buttons and other interactive elements
 pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement + 'static {
@@ -300,11 +300,11 @@ impl Element for TriggerFocus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::Sizable as _;
     use gpui::{
         KeyBinding, MouseButton, ParentElement as _, Render, TestAppContext, WeakEntity, actions,
         div, point, px,
     };
+    use guiraffe_core::props::Sizable as _;
     use std::cell::{Cell, RefCell};
 
     actions!(dropdown_menu_test, [CopyText]);
@@ -329,7 +329,7 @@ mod tests {
                         .on_action(|_: &CopyText, _, _| {})
                         .child(
                             Button::new("trigger")
-                                .with_size(crate::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .label("Edit")
                                 .w(px(100.))
                                 .h(px(30.))
@@ -351,7 +351,7 @@ mod tests {
             let slot = self.menu.clone();
             div().size_full().child(
                 Button::new("trigger")
-                    .with_size(crate::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Edit")
                     .w(px(100.))
                     .h(px(30.))
@@ -375,7 +375,7 @@ mod tests {
     /// stepping aside as if a popup were still showing.
     #[gpui::test]
     fn open_without_dismiss_releases_the_menu(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let menu = Rc::new(RefCell::new(None::<WeakEntity<PopupMenu>>));
 
         {
@@ -411,7 +411,7 @@ mod tests {
         );
         cx.update(|cx| {
             assert!(
-                !crate::kit::base::GlobalState::is_in_deferred_context(cx),
+                !guiraffe_text::GlobalState::is_in_deferred_context(cx),
                 "the popover's deferred registration must be released with the window"
             )
         });
@@ -420,7 +420,7 @@ mod tests {
     #[gpui::test]
     fn shortcut_hint_is_painted_on_the_frame_the_menu_opens(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            crate::kit::init(cx);
+            crate::init(cx);
             cx.bind_keys([KeyBinding::new("ctrl-c", CopyText, Some(CONTEXT))]);
         });
         let frames = Rc::new(Cell::new(0));

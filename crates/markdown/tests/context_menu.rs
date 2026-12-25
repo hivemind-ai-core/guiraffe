@@ -15,7 +15,7 @@ impl Render for Host {
 }
 
 fn mount(cx: &mut TestAppContext) -> (Entity<MarkdownState>, &mut VisualTestContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let mut state = None;
     let (_, vcx) = cx.add_window_view(|_, cx| {
         let s = cx.new(|cx| MarkdownState::new("Hello **world**.\n\nSecond paragraph.", cx));

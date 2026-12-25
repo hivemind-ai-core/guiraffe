@@ -5,7 +5,7 @@
 //! the enclosing one, and changing one faceplate's palette rebuilds only that faceplate.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::controls::{ToggleControl, ToggleStyle, ValueControl, ValueStyle};
@@ -58,7 +58,7 @@ fn seen(phase: &'static str, cx: &guiraffe_gpui::App) -> Seen {
         primary: t.primary_color(),
         body: t.surface_shades().body,
         text: t.surface_shades().text,
-        kit_primary: guiraffe_components::kit::Theme::global(cx).primary,
+        kit_primary: guiraffe_core::Theme::global(cx).primary,
         chrome_foreground: guiraffe_layout::ChromeTheme::global(cx)
             .tokens
             .colors
@@ -592,7 +592,7 @@ fn a_popover_inside_a_scope_paints_with_the_scope_palette(cx: &mut TestAppContex
                         .open(true)
                         .trigger(
                             Button::new("open")
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .label("Open"),
                         )
                         .content(|_, _, _| div().size(px(30.))),

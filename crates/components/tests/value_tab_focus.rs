@@ -1,10 +1,10 @@
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable as _;
-use guiraffe_components::kit::base::Root;
 use guiraffe_components::{
     controls::{ValueControl, ValueStyle},
     mapping::ValueMap,
 };
+use guiraffe_core::props::Sizable as _;
+use guiraffe_core::root::Root;
 use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement, Render,
     Styled, TestAppContext, VisualTestContext, Window, div,
@@ -22,14 +22,14 @@ impl Render for Row {
             .flex()
             .child(
                 Button::new("before")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Destination")
                     .track_focus(&self.before),
             )
             .child(self.value.clone())
             .child(
                 Button::new("after")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Remove")
                     .track_focus(&self.after),
             )
@@ -47,7 +47,7 @@ fn mount(
     FocusHandle,
 ) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_components::init(cx);
     });
     let mut parts = None;

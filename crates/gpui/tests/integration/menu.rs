@@ -1,12 +1,9 @@
 use crate::common;
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable as _;
-use guiraffe_components::kit::base::Root;
+use guiraffe_components::input::{Copy, Input, InputState, SelectAll, Textarea, TextareaState};
 use guiraffe_components::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
-use guiraffe_components::{
-    input::{Copy, Input, InputState, SelectAll, Textarea, TextareaState},
-    kit::text::{TextView, TextViewState},
-};
+use guiraffe_core::props::Sizable as _;
+use guiraffe_core::root::Root;
 use guiraffe_gpui::test::{ClickOptions, TestAppContextExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable as _,
@@ -14,6 +11,8 @@ use guiraffe_gpui::{
     MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta, TestAppContext, TouchPhase, Window,
     WindowHandle, actions, div, point, prelude::*, px, size,
 };
+use guiraffe_text::styled::TextView;
+use guiraffe_text::text::TextViewState;
 use std::{cell::Cell, rc::Rc, time::Duration};
 
 actions!(menu_test, [Save, Unavailable]);
@@ -36,7 +35,7 @@ impl Render for Commands {
             .on_action(|_: &Unavailable, _, _| panic!("disabled command dispatched"))
             .child(
                 Button::new("commands")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Commands")
                     .dropdown_menu(|menu, window, cx| {
                         menu.item(
@@ -81,7 +80,7 @@ impl Render for Commands {
 }
 #[guiraffe_gpui::test]
 async fn menu_skips_disabled_commands_confirms_and_restores_focus(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         let view = cx.new(|cx| Commands {
             saved: false,
@@ -125,7 +124,7 @@ impl Render for Placement {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().size_full().child(
             Button::new("placement")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Placement")
                 .dropdown_menu(|menu, _, _| {
                     menu.item(
@@ -150,7 +149,7 @@ impl Render for Placement {
 /// option left unchecked says so, and a plain command has no check state.
 #[guiraffe_gpui::test]
 fn a_checked_menu_item_reports_its_check(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |_, cx| {
         cx.new(|_| Placement)
     });
@@ -167,7 +166,7 @@ fn a_checked_menu_item_reports_its_check(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn activating_a_submenu_enters_it_without_dismissing_its_parent(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     for keyboard in [false, true] {
         let (handle, commands) =
             common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
@@ -228,7 +227,7 @@ fn activating_a_submenu_enters_it_without_dismissing_its_parent(cx: &mut TestApp
 
 #[guiraffe_gpui::test]
 fn submenu_activation_skips_disabled_items(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, commands) = common::open_window(cx, Some(size(px(640.), px(480.))), |_, cx| {
         cx.new(|cx| Commands {
             saved: false,
@@ -255,7 +254,7 @@ fn submenu_activation_skips_disabled_items(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 async fn hovering_submenu_opens_and_clicking_item_dismisses_the_chain(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         let view = cx.new(|cx| Commands {
             saved: false,
@@ -311,7 +310,7 @@ impl Render for ScrollableCommands {
             .p_4()
             .child(
                 Button::new("commands")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Commands")
                     .dropdown_menu(|menu, window, cx| {
                         (0..30)
@@ -331,7 +330,7 @@ impl Render for ScrollableCommands {
 /// must still be hit-testable.
 #[guiraffe_gpui::test]
 async fn submenu_opens_unclipped_from_a_scrollable_menu(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         let view = cx.new(|cx| ScrollableCommands {
             focus: cx.focus_handle(),
@@ -386,7 +385,7 @@ impl Render for ScrollableOptions {
         let checked = self.checked;
         div().size_full().p_4().child(
             Button::new("options")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Options")
                 .dropdown_menu(move |menu, _, _| {
                     (0..48).fold(menu.scrollable(true).max_h(px(160.)), |menu, ix| {
@@ -424,7 +423,7 @@ fn menu_item_top(window: &mut Window, ix: usize) -> Pixels {
 /// to the user after that. A menu with nothing checked opens on its first item.
 #[guiraffe_gpui::test]
 fn a_scrollable_menu_opens_on_its_checked_item(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
 
     let handle = open_scrollable_options(None, cx);
     let first_item_top = cx
@@ -550,7 +549,7 @@ fn press_context_menu_key(handle: AnyWindowHandle, key: &str, cx: &mut TestAppCo
 #[guiraffe_gpui::test]
 #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
 fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| ContextMenuInputs {
             source: cx.new(|cx| TextareaState::new(window, cx).context_menu(false)),
@@ -726,7 +725,7 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
 
 #[guiraffe_gpui::test]
 fn right_click_on_unfocused_input_keeps_selection(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| ContextMenuInputs {
             source: cx.new(|cx| TextareaState::new(window, cx).context_menu(false)),
@@ -762,7 +761,7 @@ fn right_click_on_unfocused_input_keeps_selection(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn submenu_select_all_uses_the_parent_input_action_target(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| ContextMenuInputs {
             source: cx.new(|cx| TextareaState::new(window, cx).context_menu(false)),
@@ -859,7 +858,7 @@ fn submenu_select_all_uses_the_parent_input_action_target(cx: &mut TestAppContex
 /// parent menu must take focus back for its keys to keep working.
 #[guiraffe_gpui::test]
 fn hovering_away_from_a_keyboard_entered_submenu_refocuses_its_parent(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| ContextMenuInputs {
             source: cx.new(|cx| TextareaState::new(window, cx).context_menu(false)),
@@ -983,7 +982,7 @@ fn long_press(window: &mut Window, cx: &mut App, position: Point<Pixels>) {
 }
 
 fn long_press_menus(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<LongPressMenus>) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| LongPressMenus {
             input: cx.new(|cx| InputState::new(window, cx).default_value("quick select")),
@@ -1052,12 +1051,10 @@ fn long_press_on_text_in_a_context_menu_trigger_selects(cx: &mut TestAppContext)
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(
-            guiraffe_components::kit::base::TextSelection::selected_text(window, cx).trim(),
+            guiraffe_text::TextSelection::selected_text(window, cx).trim(),
             "quick"
         );
-        assert!(
-            guiraffe_components::kit::base::TextSelection::touch_selection(window, cx).is_some()
-        );
+        assert!(guiraffe_text::TextSelection::touch_selection(window, cx).is_some());
         assert!(window.try_find("popup-menu").is_none());
     })
     .unwrap();
@@ -1080,9 +1077,7 @@ fn long_press_on_blank_space_in_a_text_trigger_opens_the_menu(cx: &mut TestAppCo
     cx.run_until_parked();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        assert!(
-            guiraffe_components::kit::base::TextSelection::selected_text(window, cx).is_empty()
-        );
+        assert!(guiraffe_text::TextSelection::selected_text(window, cx).is_empty());
         assert!(window.try_find("popup-menu").is_some());
     })
     .unwrap();
@@ -1113,7 +1108,7 @@ impl Render for NestedContextMenus {
                 )
                 .child(
                     Button::new("share")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .label("Share")
                         .context_menu(move |menu, _, _| {
                             let chosen = inner_chosen.clone();
@@ -1134,7 +1129,7 @@ impl Render for NestedContextMenus {
 
 #[guiraffe_gpui::test]
 fn nested_context_menu_uses_the_innermost_right_click_target(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let inner_chosen = Rc::new(Cell::new(0));
     let outer_chosen = Rc::new(Cell::new(0));
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |_, cx| {
@@ -1234,7 +1229,7 @@ async fn open_submenu_at(
     submenu_width: f32,
     cx: &mut TestAppContext,
 ) -> (guiraffe_gpui::Bounds<Pixels>, guiraffe_gpui::Bounds<Pixels>) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(480.))), |_, cx| {
         cx.new(|_| WindowMenu {
             parent_width,

@@ -1,7 +1,7 @@
 //! The dock area: the trees, the entity cache that mirrors them, and the
 //! reconciliation that keeps the two in step.
 
-use guiraffe_components::kit::base::TestSupportExt as _;
+use guiraffe_gpui::TestSupportExt as _;
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
@@ -16,9 +16,10 @@ use guiraffe_gpui::{
     div, prelude::FluentBuilder as _, px,
 };
 
-use guiraffe_components::kit::base::{
-    ElementExt as _, PANEL_MIN_SIZE, Placement, ResizablePanelEvent, ResizableState,
-    ResizeHandleContext, h_resizable, resizable_panel, v_resizable,
+use guiraffe_gpui::{ElementExt as _, Placement};
+use guiraffe_layout::splitter_engine::{
+    PANEL_MIN_SIZE, ResizablePanelEvent, ResizableState, ResizeHandleContext, h_resizable,
+    resizable_panel, v_resizable,
 };
 
 use super::{

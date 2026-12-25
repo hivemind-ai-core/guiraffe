@@ -16,24 +16,24 @@ use crate::dock::engine::{
     AnyDrag, DockPlacement, DragPanel, DropIndicator, NodeId, PaneNode, PaneRef, PanelId,
     TabGroupContext, TabGroupRenderer,
 };
-use guiraffe_components::kit::base::spring;
 use guiraffe_gpui::{
     Anchor, AnyElement, AnyView, App, AppContext as _, Context, Div, Empty,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, ScrollHandle, SharedString,
     Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
+use guiraffe_motion::kit::motion::spring;
 
 use super::tabs::{Tab, TabBar};
 use crate::dock::skin::{
     ClosePanel, PanelControl, PanelHandle, PanelStyle, SkinShared, ToggleZoom, toggle_dock_by_user,
 };
 use guiraffe_components::button::Button;
+use guiraffe_components::icon::IconName;
 use guiraffe_components::menu::{DropdownMenu as _, PopupMenuItem};
-use guiraffe_components::{
-    icon::IconName,
-    kit::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex},
-};
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_core::props::{Selectable as _, Sizable as _};
+use guiraffe_gpui::h_flex;
 
 /// Names the tab bar's zoom button in the debug-bounds map, so a test can ask
 /// a really-drawn frame whether the control was offered.
@@ -861,7 +861,7 @@ mod tests {
         DockSkin, Panel, panel_handle,
         test_support::{HideableProbe, MeasuredProbe},
     };
-    use guiraffe_components::kit::ElementExt as _;
+    use guiraffe_gpui::ElementExt as _;
 
     struct Probe {
         focus_handle: FocusHandle,

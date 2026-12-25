@@ -27,8 +27,8 @@ pub use surface::*;
 /// Idempotently initialize theme and the Controls bridge.
 pub fn init(cx: &mut guiraffe_gpui::App) {
     data_ui::register(cx);
-    if !cx.has_global::<guiraffe_components::kit::Theme>() {
-        guiraffe_components::kit::init(cx);
+    if !cx.has_global::<guiraffe_core::Theme>() {
+        guiraffe_components::init(cx);
     }
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_core::apply(Default::default(), cx);

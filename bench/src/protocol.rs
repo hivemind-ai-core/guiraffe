@@ -171,7 +171,7 @@ struct Transport {
 impl Render for Transport {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         use guiraffe_components::button::Button;
-        use guiraffe_components::kit::Disableable;
+        use guiraffe_core::props::Disableable;
         let button = Button::new(self.id.clone())
             .label(self.label)
             .disabled(self.disabled)
@@ -186,10 +186,8 @@ impl Render for Transport {
 impl Render for ControlHost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().children(self.0.iter().cloned().map(|view| {
-            use guiraffe_components::{
-                input::{Input, InputState},
-                kit::{Sizable, Size},
-            };
+            use guiraffe_components::input::{Input, InputState};
+            use guiraffe_core::props::{Sizable, Size};
             match view.downcast::<InputState>() {
                 Ok(input) => Input::new(&input)
                     .with_size(Size::Medium)

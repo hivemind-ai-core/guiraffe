@@ -91,7 +91,7 @@ struct Scene<'a> {
 }
 
 fn open(cx: &mut TestAppContext, reads: Reads) -> Scene<'_> {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let root_renders = RenderCounter::new();
     let leaf = cx.new(|_| Leaf {
         renders: RenderCounter::new(),

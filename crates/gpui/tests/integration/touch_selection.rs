@@ -3,14 +3,8 @@
 
 use crate::common;
 use guiraffe_components::input::InputWindowExt as _;
-use guiraffe_components::kit::base::TextSelection;
-use guiraffe_components::{
-    input::{Input, InputState},
-    kit::{
-        Root,
-        text::{TextView, TextViewState},
-    },
-};
+use guiraffe_components::input::{Input, InputState};
+use guiraffe_core::root::Root;
 use guiraffe_gpui::test::{TestSupportExt as _, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Context, DispatchPhase, Entity, InputEvent as _, LongPressEvent, Modifiers,
@@ -18,6 +12,9 @@ use guiraffe_gpui::{
     StyleRefinement, TestAppContext, TouchDragEvent, TouchPhase, Window, WindowHandle, canvas, div,
     prelude::*, px,
 };
+use guiraffe_text::TextSelection;
+use guiraffe_text::styled::TextView;
+use guiraffe_text::text::TextViewState;
 
 struct Screen {
     input: Entity<InputState>,
@@ -44,7 +41,7 @@ impl Render for Screen {
 }
 
 fn screen(cx: &mut TestAppContext) -> WindowHandle<Root> {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     common::open_window(cx, None, |window, cx| {
         let view = cx.new(|cx| Screen {
             input: cx.new(|cx| InputState::new(window, cx).default_value("quick select value")),
@@ -110,7 +107,7 @@ impl Render for TallScreen {
 }
 
 fn tall_screen(cx: &mut TestAppContext) -> WindowHandle<Root> {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     common::open_window(cx, None, |_window, cx| {
         let view = cx.new(|cx| TallScreen {
             text: cx.new(|cx| {
@@ -194,7 +191,7 @@ impl Render for SwallowingScreen {
 }
 
 fn swallowing_screen(cx: &mut TestAppContext) -> WindowHandle<Root> {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     common::open_window(cx, None, |_window, cx| {
         let view = cx.new(|cx| SwallowingScreen {
             text: cx.new(|cx| TextViewState::markdown("quick select value", cx)),
@@ -205,7 +202,7 @@ fn swallowing_screen(cx: &mut TestAppContext) -> WindowHandle<Root> {
 }
 
 fn cached_screen(cx: &mut TestAppContext) -> WindowHandle<Root> {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     common::open_window(cx, None, |_window, cx| {
         let view = cx.new(|cx| CachedScreen {
             text: cx.new(|cx| Text {
@@ -328,7 +325,7 @@ fn point(x: Pixels, y: Pixels) -> Point<Pixels> {
 }
 
 /// The knob the finger takes hangs below the line for the end handle.
-fn end_knob(snapshot: &guiraffe_components::kit::base::TouchSelectionSnapshot) -> Point<Pixels> {
+fn end_knob(snapshot: &guiraffe_text::TouchSelectionSnapshot) -> Point<Pixels> {
     let end = snapshot.end();
     point(end.left(), end.bottom() + px(6.))
 }

@@ -1,7 +1,7 @@
 use crate::common;
 
-use guiraffe_components::kit::IndexPath;
 use guiraffe_components::list::{List, ListDelegate, ListItem, ListState};
+use guiraffe_core::IndexPath;
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, Modifiers, TestAppContext, Window, div, prelude::*, px, size,
@@ -48,7 +48,7 @@ impl Render for Picker {
 }
 #[guiraffe_gpui::test]
 fn list_click_confirms_as_secondary_with_the_secondary_modifier(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, picker) = common::open_window(cx, Some(size(px(320.), px(240.))), |window, cx| {
         cx.new(|cx| Picker {
             list: cx.new(|cx| ListState::new(Choices { confirmed: vec![] }, window, cx)),

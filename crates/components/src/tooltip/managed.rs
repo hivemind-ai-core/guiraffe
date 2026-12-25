@@ -1,10 +1,11 @@
 //! The tooltips the controls show: `.tooltip()` on a Button, Switch or Checkbox.
 use super::{Tooltip, TooltipOverlay, overlay::TooltipRequest};
-use crate::kit::{Placement, root::WindowState};
+use crate::window_state::WindowState;
 use gpui::{
     Action, AnyView, App, Bounds, GlobalElementId, MouseButton, Pixels, SharedString,
     StatefulInteractiveElement, Window, prelude::FluentBuilder,
 };
+use guiraffe_gpui::Placement;
 use std::{
     cell::RefCell,
     rc::{Rc, Weak},
@@ -58,7 +59,7 @@ struct TooltipTrigger {
 }
 
 pub(crate) trait ManagedTooltipExt:
-    StatefulInteractiveElement + crate::kit::ElementExt + Sized
+    StatefulInteractiveElement + guiraffe_gpui::ElementExt + Sized
 {
     fn managed_tooltip(
         self,
@@ -147,12 +148,12 @@ pub(crate) trait ManagedTooltipExt:
     }
 }
 
-impl<E: StatefulInteractiveElement + crate::kit::ElementExt> ManagedTooltipExt for E {}
+impl<E: StatefulInteractiveElement + guiraffe_gpui::ElementExt> ManagedTooltipExt for E {}
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
-    use crate::kit::Sizable as _;
+    use guiraffe_core::props::Sizable as _;
     use std::{cell::Cell, rc::Rc, time::Duration};
 
     use gpui::{
@@ -163,7 +164,7 @@ mod tests {
     };
 
     use super::ManagedTooltipExt as _;
-    use crate::kit::Root;
+    use guiraffe_core::root::Root;
 
     // Distinct scene markers let assertions observe retained tooltip output
     // without requiring its renderer to run on every frame.
@@ -228,7 +229,7 @@ mod tests {
         builds: Rc<Cell<usize>>,
     ) -> (VisualTestContext, Entity<Probe>) {
         cx.update(|cx| {
-            crate::kit::init(cx);
+            crate::init(cx);
             // These tests cover tooltip lifetime, not intermediate fade frames.
             cx.set_reduce_motion(true);
         });
@@ -295,7 +296,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) -> (VisualTestContext, Entity<AdjacentTriggers>) {
         cx.update(|cx| {
-            crate::kit::init(cx);
+            crate::init(cx);
             // These tests cover tooltip lifetime, not intermediate fade frames.
             cx.set_reduce_motion(true);
         });
@@ -485,7 +486,7 @@ mod tests {
                 .size_full()
                 .children((0..2).filter(|&index| self.shown[index]).map(|index| {
                     crate::button::Button::new(("button", index))
-                        .with_size(crate::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .absolute()
                         .left(px(10. + index as f32 * 100.))
                         .top(px(10.))
@@ -516,7 +517,7 @@ mod tests {
         delay: Duration,
     ) -> (VisualTestContext, Entity<Buttons>, Rc<Cell<usize>>) {
         cx.update(|cx| {
-            crate::kit::init(cx);
+            crate::init(cx);
             // These tests cover tooltip lifetime, not intermediate fade frames.
             cx.set_reduce_motion(true);
         });

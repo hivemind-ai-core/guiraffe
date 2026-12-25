@@ -63,7 +63,7 @@ fn notification_cards_in_both_schemes() {
             guiraffe_gpui::platform::current_headless_renderer,
         );
         cx.update(|cx| {
-            guiraffe_components::kit::init(cx);
+            guiraffe_components::init(cx);
             apply(
                 GuiraffeTheme {
                     scheme,

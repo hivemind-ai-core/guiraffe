@@ -50,7 +50,7 @@ pub fn open(
     source: Arc<dyn Source>,
     goldens: Vec<Golden>,
     cx: &mut App,
-) -> anyhow::Result<WindowHandle<guiraffe_components::kit::Root>> {
+) -> anyhow::Result<WindowHandle<guiraffe_core::root::Root>> {
     guiraffe_commands::init(cx);
     let store = store(source, cx);
     store.dispatch(review::LoadGoldens(goldens), cx);

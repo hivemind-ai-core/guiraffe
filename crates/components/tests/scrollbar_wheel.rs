@@ -2,12 +2,12 @@
 //! plain `overflow_y_scroll`, and the wrapped element keeps its id (issue 206).
 use std::{cell::Cell, rc::Rc};
 
-use guiraffe_components::kit::scroll::ScrollableElement;
 use guiraffe_gpui::{
     Context, InteractiveElement, IntoElement, ParentElement, Render, ScrollDelta, ScrollEvent,
     StatefulInteractiveElement, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window,
     div, point, px, test::TestWindowExt,
 };
+use guiraffe_layout::scroll::ScrollableElement;
 
 struct Body {
     scrollbar: bool,

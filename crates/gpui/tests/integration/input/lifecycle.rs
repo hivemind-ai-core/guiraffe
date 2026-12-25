@@ -2,7 +2,7 @@
 use guiraffe_components::input::{
     Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState,
 };
-use guiraffe_components::kit::base::Root;
+use guiraffe_core::root::Root;
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, ElementId, ElementInputHandler, Entity, InputHandler,
     Render, Subscription, TestAppContext, Window, WindowHandle, div, prelude::*, px, size,
@@ -98,7 +98,7 @@ impl Render for Fields {
 pub(super) fn mount(
     cx: &mut TestAppContext,
 ) -> (WindowHandle<Root>, Entity<Fields>, [ElementId; 3]) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     // Fixed window bounds are the test's viewport, not production control styling.
     let (window, fields) =
         crate::common::open_window(cx, Some(size(px(480.), px(480.))), |window, cx| {

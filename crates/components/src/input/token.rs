@@ -1,12 +1,11 @@
 use super::InlineTokenContext;
-use crate::{
-    icon::Icon,
-    kit::{ActiveTheme as _, StyledExt as _},
-};
+use crate::icon::Icon;
 use gpui::{
     App, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, StyleRefinement,
     Styled, Window, div, prelude::FluentBuilder as _,
 };
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_gpui::StyledExt as _;
 
 /// The element an [`InlineToken`](super::InlineToken) renders as by default. Editing
 /// and activation belong to the input.

@@ -267,23 +267,57 @@ pub trait PressableExt: StatefulInteractiveElement + Styled + ParentElement {
 
 impl<E: StatefulInteractiveElement + Styled + ParentElement> PressableExt for E {}
 
-/// Marks the wrapped element's accessibility node disabled. GPUI 0.3 has no
-/// `aria_disabled` setter (Kit's own wrapper is crate-private), so GUIraffe carries this one.
-/// Call it right after `.id(..)` and before `.test_support()` so test snapshots see the flag.
+/// An element whose accessibility node may be marked disabled. GPUI has no `aria_disabled`
+/// setter, so a disabled control would reach assistive technology as one that accepts input.
 pub struct A11yDisabled<E> {
     inner: E,
     disabled: bool,
 }
 
+/// Marks a control's accessibility node disabled while `disabled` is true.
+///
+/// Call it at the end of the control's builder chain. With `test-support`, the
+/// wrapper goes inside the observation, so its snapshot reports the flag too.
 pub trait A11yDisabledExt: Sized {
-    fn a11y_disabled(self, disabled: bool) -> A11yDisabled<Self> {
+    type Output: IntoElement;
+
+    fn a11y_disabled(self, disabled: bool) -> Self::Output;
+}
+
+#[cfg(not(guiraffe_test_support))]
+impl<E: Element + InteractiveElement> A11yDisabledExt for E {
+    type Output = A11yDisabled<E>;
+
+    fn a11y_disabled(self, disabled: bool) -> Self::Output {
         A11yDisabled {
             inner: self,
             disabled,
         }
     }
 }
-impl<E: Element + InteractiveElement> A11yDisabledExt for E {}
+
+#[cfg(guiraffe_test_support)]
+impl<E: Element + InteractiveElement> A11yDisabledExt for guiraffe_gpui::Stateful<E> {
+    type Output = A11yDisabled<Self>;
+
+    fn a11y_disabled(self, disabled: bool) -> Self::Output {
+        A11yDisabled {
+            inner: self,
+            disabled,
+        }
+    }
+}
+
+#[cfg(guiraffe_test_support)]
+impl<E: Element<PrepaintState = Option<guiraffe_gpui::Hitbox>> + InteractiveElement> A11yDisabledExt
+    for guiraffe_gpui::test_support::Observed<E>
+{
+    type Output = guiraffe_gpui::test_support::Observed<A11yDisabled<E>>;
+
+    fn a11y_disabled(self, disabled: bool) -> Self::Output {
+        self.map_inner(|inner| A11yDisabled { inner, disabled })
+    }
+}
 
 impl<E: Element> IntoElement for A11yDisabled<E> {
     type Element = Self;

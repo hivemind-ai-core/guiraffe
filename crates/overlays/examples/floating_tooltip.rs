@@ -57,7 +57,7 @@ fn main() {
     guiraffe_gpui::application().run(|cx| {
         guiraffe_overlays::init(cx);
         if let Err(error) =
-            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_core::root::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| Demo { hovered: false })
             })
         {

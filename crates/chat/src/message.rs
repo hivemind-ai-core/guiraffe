@@ -1,9 +1,8 @@
 use crate::{Message, Role, ToolCall, ToolStatus};
 use guiraffe_components::Text;
-use guiraffe_components::{
-    avatar::base::Avatar, avatar::base::AvatarFallback, kit::base::TestSupportExt,
-};
+use guiraffe_components::avatar::base::{Avatar, AvatarFallback};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StyleContext, Variant};
+use guiraffe_gpui::TestSupportExt;
 use guiraffe_gpui::{prelude::*, *};
 use guiraffe_motion::{
     MotionPrefs, Presence, PresenceFrame, Transition, TransitionKind, set_presence,

@@ -3,12 +3,10 @@ use crate::{
     commands::{self, TriggerKind},
 };
 use guiraffe_components::Text;
-use guiraffe_components::kit::base::TestSupportExt;
-use guiraffe_components::{
-    input::{InputEvent, Textarea, TextareaState},
-    kit::Disableable,
-};
+use guiraffe_components::input::{InputEvent, Textarea, TextareaState};
+use guiraffe_core::props::Disableable;
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StyleContext, Variant};
+use guiraffe_gpui::TestSupportExt;
 use guiraffe_gpui::{prelude::*, *};
 use guiraffe_overlays::search::{Command, SearchIndex};
 
@@ -157,7 +155,7 @@ impl Composer {
                 .count() as u32;
             input.set_value(text, window, cx);
             input.set_cursor_position(
-                guiraffe_components::kit::base::input::Position::new(line, column),
+                guiraffe_text::input::Position::new(line, column),
                 window,
                 cx,
             );

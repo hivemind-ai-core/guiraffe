@@ -1,10 +1,10 @@
 use crate::common;
-use guiraffe_components::kit::base::text::{TextView, TextViewState};
-use guiraffe_components::kit::base::{SelectableText, TextSelection};
 use guiraffe_gpui::{
     AppContext as _, Bounds, Context, Entity, Modifiers, MouseButton, Pixels, Render,
     TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
 };
+use guiraffe_text::text::{TextView, TextViewState};
+use guiraffe_text::{SelectableText, TextSelection};
 
 const COMPATIBLE_SELECTION_CODE: &str =
     "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu";
@@ -15,9 +15,9 @@ struct CompatibleSelectionView {
     text_view: Entity<TextViewState>,
     width: Pixels,
     top_padding: Pixels,
-    style: guiraffe_components::kit::base::TextViewStyle,
+    style: guiraffe_text::text::TextViewStyle,
     heading_font_size: Pixels,
-    extensions: guiraffe_components::kit::text::MarkdownExtensions,
+    extensions: guiraffe_text::text::MarkdownExtensions,
     show_plain_text: bool,
     highlighter_color: Option<u32>,
     font_size: Option<Pixels>,
@@ -26,7 +26,7 @@ struct CompatibleSelectionView {
 impl CompatibleSelectionView {
     fn new(cx: &mut Context<Self>) -> Self {
         let source = format!("# `{COMPATIBLE_SELECTION_CODE}`");
-        let style = guiraffe_components::kit::base::TextViewStyle::default().with_inline_code(
+        let style = guiraffe_text::text::TextViewStyle::default().with_inline_code(
             guiraffe_gpui::HighlightStyle {
                 background_color: Some(guiraffe_gpui::rgb(COMPATIBLE_SELECTION_COLOR).into()),
                 ..Default::default()
@@ -87,7 +87,7 @@ impl Render for CompatibleSelectionView {
 fn setup_compatible_selection(
     cx: &mut TestAppContext,
 ) -> (Entity<CompatibleSelectionView>, VisualTestContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (window, view) =
         common::open_window(cx, None, |_, cx| cx.new(CompatibleSelectionView::new));
     let mut cx = VisualTestContext::from_window(window.into(), cx);
@@ -406,9 +406,7 @@ fn inherited_font_and_zoom_changes_keep_completed_selection(cx: &mut TestAppCont
     assert!(after.len() > 1);
     assert!(after[0].size.height > before[0].size.height);
     cx.update(|window, cx| {
-        cx.global_mut::<guiraffe_components::kit::Theme>()
-            .fonts
-            .ui_size = px(24.);
+        cx.global_mut::<guiraffe_core::Theme>().fonts.ui_size = px(24.);
         window.set_rem_size(px(24.));
         cx.notify(view.entity_id());
     });
@@ -523,8 +521,7 @@ fn highlighter_change_preserves_selection_but_parser_change_clears_it(cx: &mut T
     }
     assert!(!painted_background_bounds(HIGHLIGHT, cx).is_empty());
     view.update(cx, |view, cx| {
-        view.extensions =
-            guiraffe_components::kit::text::MarkdownExtensions::default().parser_revision(1);
+        view.extensions = guiraffe_text::text::MarkdownExtensions::default().parser_revision(1);
         cx.notify();
     });
     cx.run_until_parked();

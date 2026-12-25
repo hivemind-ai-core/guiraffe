@@ -9,7 +9,7 @@
 //!
 //! Closing the window hides it to the tray when a tray host is available (click the tray icon
 //! to bring it back; use the tray menu's Quit to exit).
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use std::time::Duration;
 
 use guiraffe_commands::{Command, CommandId, Commands, Payload};
@@ -122,19 +122,19 @@ impl Render for Main {
                     .gap_2()
                     .child(
                         Button::new("system")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("System notification")
                             .on_click(|_, _, cx| system_notification(cx)),
                     )
                     .child(
                         Button::new("windows")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("Notification windows")
                             .on_click(|_, _, cx| window_notifications(cx)),
                     )
                     .child(
                         Button::new("clear")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("Clear notification windows")
                             .on_click(|_, _, cx| NotificationWindows::global(cx).clear(cx)),
                     ),
@@ -201,8 +201,8 @@ fn main() {
     guiraffe_gpui::application()
         .with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT)
         .run(move |cx| {
-            guiraffe_components::kit::init(cx);
-            guiraffe_components::kit::init(cx);
+            guiraffe_components::init(cx);
+            guiraffe_components::init(cx);
             guiraffe_commands::init(cx);
             desktop::init(cx);
             WindowManager::init(

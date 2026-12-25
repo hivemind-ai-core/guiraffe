@@ -37,7 +37,7 @@ fn main() {
             guiraffe_components::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let hello = cx.new(|_| Hello);
-                cx.new(|cx| guiraffe_components::kit::Root::new(hello, window, cx))
+                cx.new(|cx| guiraffe_core::root::Root::new(hello, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the window: {error}");

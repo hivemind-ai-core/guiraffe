@@ -1,26 +1,22 @@
 //! GPUI Controls (gpui-kit's `component` layer), themed by GUIraffe's bridge
 //! (`guiraffe_core::apply`). These are Kit types, so the coverage scanner skips `kit` entries.
 
+use guiraffe_components::AvatarGroup;
+use guiraffe_components::avatar::Avatar;
+use guiraffe_components::badge::Badge;
 use guiraffe_components::button::{Button, ButtonGroup, DropdownButton};
-use guiraffe_components::menu::{DropdownMenu, PopupMenuItem};
-use guiraffe_components::select::{Select, SelectState};
-use guiraffe_components::{
-    input::{
-        Editor, EditorState, Input, InputGroup, InputGroupAddon, InputGroupButton, InputGroupText,
-        InputState, Textarea, TextareaState,
-    },
-    {
-        AvatarGroup,
-        avatar::Avatar,
-        badge::Badge,
-        checkbox::Checkbox,
-        icon::Icon,
-        kbd::Kbd,
-        kit::{Disableable, Selectable, Sizable},
-        progress::Progress,
-        switch::Switch,
-    },
+use guiraffe_components::checkbox::Checkbox;
+use guiraffe_components::icon::Icon;
+use guiraffe_components::input::{
+    Editor, EditorState, Input, InputGroup, InputGroupAddon, InputGroupButton, InputGroupText,
+    InputState, Textarea, TextareaState,
 };
+use guiraffe_components::kbd::Kbd;
+use guiraffe_components::menu::{DropdownMenu, PopupMenuItem};
+use guiraffe_components::progress::Progress;
+use guiraffe_components::select::{Select, SelectState};
+use guiraffe_components::switch::Switch;
+use guiraffe_core::props::{Disableable, Selectable, Sizable};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,
     Styled, Window, div, px,
@@ -186,7 +182,7 @@ fn buttons(window: &mut Window, cx: &mut App) -> AnyView {
         ],
         |_, _| (),
         |_: &(), v: &KnobValues, _, _| {
-            let size = guiraffe_components::kit::Size::from(v.size(1));
+            let size = guiraffe_core::props::Size::from(v.size(1));
             let make = |id: &'static str, label: &'static str| {
                 let b = Button::new(id)
                     .label(label)
@@ -306,7 +302,7 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
             }),
         },
         |s: &InputDemo, v: &KnobValues, _, _| {
-            let size = guiraffe_components::kit::Size::from(v.size(0));
+            let size = guiraffe_core::props::Size::from(v.size(0));
             let off = v.on(1);
             let field = |label: &'static str, el: AnyElement| {
                 div()
@@ -418,7 +414,7 @@ fn select(window: &mut Window, cx: &mut App) -> AnyView {
                 .build(window, cx),
         },
         |s: &SelectDemo, v: &KnobValues, _, _| {
-            let size = guiraffe_components::kit::Size::from(v.size(0));
+            let size = guiraffe_core::props::Size::from(v.size(0));
             row()
                 .child(
                     div().w(px(220.)).child(
@@ -468,7 +464,7 @@ fn toggles(window: &mut Window, cx: &mut App) -> AnyView {
             bluetooth: false,
         },
         |st: &ToggleState, v: &KnobValues, _, cx: &mut Context<Preview<ToggleState>>| {
-            let size = guiraffe_components::kit::Size::from(v.size(0));
+            let size = guiraffe_core::props::Size::from(v.size(0));
             let off = v.on(1);
             let st = *st;
             let s = &cx.entity();
@@ -549,7 +545,7 @@ fn menu(_: &mut Window, cx: &mut App) -> AnyView {
                 row()
                     .child(
                         Button::new("file")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("File")
                             .dropdown_caret(true)
                             .dropdown_menu(|m, _, _| {
@@ -562,7 +558,7 @@ fn menu(_: &mut Window, cx: &mut App) -> AnyView {
                     )
                     .child(
                         Button::new("acct")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .icon(Icon::new(IconName::Settings))
                             .variant(guiraffe_components::button::Variant::Subtle)
                             .dropdown_menu(|m, _, _| {
@@ -586,21 +582,21 @@ fn badges(_: &mut Window, cx: &mut App) -> AnyView {
                     .child(
                         Badge::new().count(3).child(
                             Button::new("inbox")
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .label("Inbox"),
                         ),
                     )
                     .child(
                         Badge::new().count(120).max(99).child(
                             Button::new("n")
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .label("Notifications"),
                         ),
                     )
                     .child(
                         Badge::new().dot().child(
                             Button::new("d")
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .icon(Icon::new(IconName::Bell))
                                 .variant(guiraffe_components::button::Variant::Subtle),
                         ),

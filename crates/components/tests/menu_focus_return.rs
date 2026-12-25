@@ -2,7 +2,7 @@
 //! closes (WAI-ARIA menu button): on Escape and on choosing an item. A click outside leaves focus
 //! with what was clicked, an item action that moves focus keeps it where it put it, and a
 //! trigger that is gone by the time the menu closes leaves focus with the window.
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
@@ -28,7 +28,7 @@ impl Render for Toolbar {
         let other = self.other.clone();
         let toolbar = cx.weak_entity();
         let trigger = Button::new("tool")
-            .with_size(guiraffe_components::kit::Size::Medium)
+            .with_size(guiraffe_core::props::Size::Medium)
             .label("Tool")
             .w(px(100.))
             .h(px(30.))
@@ -104,7 +104,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_components::init(cx);
     });
     let log = Log::default();
@@ -310,7 +310,7 @@ impl Render for Removable {
         div().size_full().when_trigger(
             self.show,
             Button::new("tool")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Tool")
                 .dropdown_menu(move |menu, _, _| {
                     let this = this.clone();
@@ -331,7 +331,7 @@ impl Render for Removable {
 fn a_removed_trigger_with_its_own_handle_leaves_the_window_without_focus(cx: &mut TestAppContext) {
     use guiraffe_gpui::test::TestWindowExt;
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_components::init(cx);
     });
     let (view, vcx) = cx.add_window_view(|_, _| Removable { show: true });
@@ -375,7 +375,7 @@ impl Render for OwnHandle {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().size_full().child(
             Button::new("tool")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Tool")
                 .dropdown_menu(|menu, _, _| {
                     menu.item(PopupMenuItem::new("Pencil"))
@@ -389,7 +389,7 @@ impl Render for OwnHandle {
 fn a_button_with_its_own_focus_handle_gets_focus_back(cx: &mut TestAppContext) {
     use guiraffe_gpui::test::TestWindowExt;
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_components::init(cx);
     });
     let (_, vcx) = cx.add_window_view(|_, _| OwnHandle);
@@ -444,7 +444,7 @@ impl Render for SelectHost {
 fn select_returns_focus_to_its_trigger(cx: &mut TestAppContext) {
     use guiraffe_gpui::Focusable as _;
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_components::init(cx);
     });
     let mut built = None;

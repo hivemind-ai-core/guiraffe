@@ -94,6 +94,8 @@ path = "../gpui-macros"
 guiraffe-core = { path = "../core" }
 guiraffe-components = { path = "../components" }
 guiraffe-icons = { path = "../icons" }
+guiraffe-layout = { path = "../layout" }
+guiraffe-text = { path = "../text" }
 guiraffe-overlays = { path = "../overlays" }
 gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["windows-manifest-provided-by-host", "test-support"] }
 

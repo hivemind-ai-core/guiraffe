@@ -42,7 +42,7 @@ fn sheet_submission_and_mount_probe(cx: &mut TestAppContext) {
     let (counts, submit) = submit_formula_chain(FORMULAS, true).expect("submit formula chain");
     println!("submit {FORMULAS} formulas: {submit:?}, {counts:?}");
 
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let started = Instant::now();
     let (_, window) = cx.add_window_view(|_, cx| {
         let cells =

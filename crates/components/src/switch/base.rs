@@ -8,7 +8,8 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use crate::kit::base::{StyledExt as _, TestSupportExt as _, a11y_disabled::A11yDisabledExt as _};
+use guiraffe_core::A11yDisabledExt as _;
+use guiraffe_gpui::{StyledExt as _, TestSupportExt as _};
 
 type ChangeHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 

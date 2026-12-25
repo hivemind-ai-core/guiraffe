@@ -2,7 +2,7 @@
 //! still gets its dialogs, including when its content is cached.
 
 use crate::common;
-use guiraffe_components::kit::Root;
+use guiraffe_core::root::Root;
 use guiraffe_gpui::test::TestWindowExt as _;
 use guiraffe_gpui::{
     App, AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _,
@@ -76,7 +76,7 @@ fn open_window_wraps_the_view_in_a_root_and_returns_the_view(cx: &mut TestAppCon
     });
     let (handle, view) = cx
         .update(|cx| {
-            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_core::root::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| PlainView)
             })
         })
@@ -202,16 +202,16 @@ fn cached_content_does_not_duplicate_automatic_layers(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn base_startup_keeps_the_same_root_even_when_component_is_compiled(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::base::init);
+    cx.update(guiraffe_components::init);
     let (window, content) = cx
         .update(|cx| {
-            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_core::root::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| PlainView)
             })
         })
         .unwrap();
     window
-        .downcast::<guiraffe_components::kit::base::Root>()
+        .downcast::<guiraffe_core::root::Root>()
         .unwrap()
         .read_with(cx, |root, _| {
             assert_eq!(root.view().entity_id(), content.entity_id());

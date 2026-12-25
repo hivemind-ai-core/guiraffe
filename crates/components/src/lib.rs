@@ -13,7 +13,12 @@
 //! ```
 
 use guiraffe_core::widget_spec;
+#[cfg(test)]
+mod a11y_tests;
+#[cfg(test)]
+mod text_selection_tests;
 mod widget_specs;
+pub(crate) mod window_state;
 
 pub mod avatar_group;
 pub mod burger;
@@ -39,7 +44,6 @@ pub mod icon;
 pub mod icons;
 pub mod input;
 pub mod kbd;
-pub mod kit;
 pub mod level_bar;
 pub mod list;
 pub mod live_layer;
@@ -64,12 +68,14 @@ pub mod speed_dial;
 pub mod spoiler;
 pub mod strip;
 mod style;
+pub mod styled;
 pub mod switch;
 pub mod text_menu;
 pub mod tooltip;
 mod turned_text;
 pub mod typography;
 pub mod viewport;
+pub mod window_border;
 
 pub use avatar::{Avatar, AvatarProps};
 pub use avatar_group::{AvatarGroup, AvatarGroupProps, Person};
@@ -141,7 +147,27 @@ pub use typography::{Text, Title};
 
 /// Initialize dependencies (theme, motion). Idempotent.
 pub fn init(cx: &mut guiraffe_gpui::App) {
-    crate::kit::init(cx);
+    if cx.has_global::<Initialized>() {
+        return;
+    }
+    cx.set_global(Initialized);
+    // Keep a theme the app applied before initializing the controls.
+    let applied = cx.try_global::<guiraffe_core::GuiraffeTheme>().cloned();
+    guiraffe_core::init(cx);
+    if let Some(theme) = applied {
+        guiraffe_core::apply(theme, cx);
+    }
+    guiraffe_layout::init_chrome(cx);
+    window_state::init(cx);
+    guiraffe_text::init(cx);
+    guiraffe_motion::kit::reduce_motion::init(cx);
+    color_picker::base::init(cx);
+    guiraffe_core::root::init(cx);
+    input::init(cx);
+    list::init(cx);
+    select::init(cx);
+    popover::init(cx);
+    menu::init(cx);
     guiraffe_motion::init(cx);
     segmented::init(cx);
     canvas::init(cx);
@@ -151,4 +177,19 @@ pub fn init(cx: &mut guiraffe_gpui::App) {
     copy_button::document::register(cx);
     spoiler::document::register(cx);
     speed_dial::document::register(cx);
+}
+
+/// Marks [`init`] done: initializing again keeps the theme, key bindings and defaults the app
+/// has set since.
+struct Initialized;
+
+impl guiraffe_gpui::Global for Initialized {}
+
+/// Draws a frame that re-renders every view. GPUI Fast replays retained subtrees when nothing
+/// was invalidated, so a bare `window.draw` in a test would skip `render`/`paint` and any
+/// side-channel recording they do.
+#[cfg(test)]
+pub(crate) fn test_redraw(window: &mut gpui::Window, cx: &mut gpui::App) {
+    window.refresh();
+    window.draw(cx).clear(cx);
 }

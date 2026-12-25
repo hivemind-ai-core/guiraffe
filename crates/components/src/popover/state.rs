@@ -5,10 +5,8 @@ use gpui::{
     Render, Subscription, Window, div,
 };
 
-use crate::kit::base::{
-    DeferredPopover, GlobalState, OverlayNode,
-    actions::{Cancel, Confirm},
-};
+use guiraffe_text::actions::{Cancel, Confirm};
+use guiraffe_text::{DeferredPopover, GlobalState, OverlayNode};
 
 pub(super) const CONTEXT: &str = "GrPopover";
 pub(super) const CONTENT_CONTEXT: &str = "GrPopoverContent";

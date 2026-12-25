@@ -1,12 +1,11 @@
-use crate::kit::{
-    animation::ease_out_cubic,
-    base::{Align, Placement, Positioner},
-    popover_ring, popover_shadow,
-};
+use crate::styled::{popover_ring, popover_shadow};
 use gpui::{
     Animation, AnimationExt as _, App, Bounds, ElementId, IntoElement, ParentElement as _, Pixels,
     Styled, px,
 };
+use guiraffe_core::root::{Align, Positioner};
+use guiraffe_gpui::Placement;
+use guiraffe_motion::kit::animation::ease_out_cubic;
 use std::time::Duration;
 
 /// How long a dropdown takes to settle into place after it opens.
@@ -63,7 +62,7 @@ fn dropdown_positioner(bounds: Bounds<Pixels>) -> Positioner {
 ///   same frame its state flips, so playing one would mean keeping the surface
 ///   mounted past the close, which is a change to how each of these components
 ///   tracks `open`.
-/// - The slide always comes from above. [`crate::kit::base::Positioner`] resolves the
+/// - The slide always comes from above. [`guiraffe_core::root::Positioner`] resolves the
 ///   side the surface actually lands on during layout and does not report it
 ///   back, so a dropdown that flips above its trigger for want of room below
 ///   slides the opposite way — 8px over 150ms, in the rare case where it

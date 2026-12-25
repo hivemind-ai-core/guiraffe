@@ -47,11 +47,11 @@ fn open_soak_window<V: guiraffe_gpui::Render>(
     }
 
     if !warm_repaint::enabled() {
-        return guiraffe_components::kit::base::open_window(options, cx, build);
+        return guiraffe_core::root::open_window(options, cx, build);
     }
 
     let mut view = None;
-    let (window, _) = guiraffe_components::kit::base::open_window(options, cx, |window, cx| {
+    let (window, _) = guiraffe_core::root::open_window(options, cx, |window, cx| {
         let child = build(window, cx);
         view = Some(child.clone());
         cx.new(|_| ReplayHost(child.into()))
@@ -81,7 +81,7 @@ fn finish_replay_frame(window: &mut VisualTestContext) {
     window.run_until_parked();
     // Text snapshots are test-only. A retained Fast root might not render
     // to clear them, so discard them at the replay boundary ourselves.
-    window.update(|window, _| guiraffe_components::kit::base::test_support::begin_frame(window));
+    window.update(|window, _| guiraffe_gpui::test_support::begin_frame(window));
 }
 
 /// `SOAK_SCALE=n` divides every dataset size by `n` (profiling under callgrind).
@@ -133,7 +133,7 @@ fn flow(
     let graph = flow_graph(nodes)?;
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_stress"));
     let (window, view) = cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         open_soak_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
                 Flow::new(graph, cx)
@@ -214,7 +214,7 @@ fn release(cx: TestAppContext) -> bool {
 fn timeline(run: impl FnOnce(&mut dyn FnMut(usize) -> Result<()>)) -> Result<()> {
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("timeline_soak"));
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
     });
     let (_, window) = cx.add_window_view(|window, cx| {
@@ -227,7 +227,7 @@ fn timeline(run: impl FnOnce(&mut dyn FnMut(usize) -> Result<()>)) -> Result<()>
             })
             .collect();
         let sheet = DopeSheet::new(channels, TimeFormat::Frames(24.), 1_000., cx);
-        guiraffe_components::kit::base::Root::new(sheet, window, cx)
+        guiraffe_core::root::Root::new(sheet, window, cx)
     });
     window.update(|window, cx| window.render_frame(cx));
     window.run_until_parked();
@@ -288,9 +288,9 @@ fn charts(
     let mount_started = Instant::now();
     let cx = TestAppContext::build(TestDispatcher::new(0), Some("charts_soak"));
     cx.update(|cx| {
-        guiraffe_components::kit::base::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_charts::init(cx);
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let (handle, view) = cx.update(|cx| {
@@ -1090,7 +1090,7 @@ mod mounted {
     ) -> Result<(VisualTestContext, Entity<V>)> {
         let cx = TestAppContext::build(TestDispatcher::new(0), Some(name));
         cx.update(|cx| {
-            guiraffe_components::kit::init(cx);
+            guiraffe_components::init(cx);
             init(cx);
         });
         let (handle, view) = cx.update(|cx| {
@@ -1870,7 +1870,7 @@ mod mounted {
         application()
             .with_windowing(WindowingRequest::Headless)
             .run(move |cx| {
-                guiraffe_components::kit::init(cx);
+                guiraffe_components::init(cx);
                 let window = open_soak_window(
                     WindowOptions {
                         window_bounds: Some(WindowBounds::Windowed(Bounds::new(
@@ -2330,11 +2330,11 @@ mod mounted {
 
             window.update(|window, cx| {
                 window.render_frame(cx);
-                assert!(!guiraffe_components::kit::base::test_support::texts(window).is_empty());
+                assert!(!guiraffe_gpui::test_support::texts(window).is_empty());
             });
             finish_replay_frame(&mut window);
             window.update(|window, _| {
-                assert!(guiraffe_components::kit::base::test_support::texts(window).is_empty());
+                assert!(guiraffe_gpui::test_support::texts(window).is_empty());
             });
         }
 

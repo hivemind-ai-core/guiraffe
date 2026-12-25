@@ -2,7 +2,8 @@ use gpui::{AnyElement, ParentElement, RenderOnce, StyleRefinement};
 use smallvec::SmallVec;
 
 use super::ListItem;
-use crate::kit::{Selectable, StyledExt};
+use guiraffe_core::props::Selectable;
+use guiraffe_gpui::StyledExt;
 
 #[derive(Default)]
 pub struct ListSeparatorItem {

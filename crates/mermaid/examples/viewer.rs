@@ -3,7 +3,7 @@
 //! Run with `cargo run -p guiraffe-mermaid --example viewer`.
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, Size};
 use guiraffe_gpui::{
     App, AppContext as _, Bounds, ClipboardItem, Context, Entity, IntoElement, ParentElement as _,
@@ -203,9 +203,9 @@ impl Render for Gallery {
 
 fn main() {
     guiraffe_gpui::application().run(|cx: &mut App| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         let bounds = Bounds::new(Point::default(), size(px(1000.0), px(720.0)));
-        guiraffe_components::kit::base::open_window(
+        guiraffe_core::root::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()

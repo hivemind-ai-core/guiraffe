@@ -9,7 +9,7 @@ use super::{
     popovers::{CodeActionMenu, CompletionMenu, DiagnosticPopover, HoverPopover},
     search::SearchPanel,
 };
-use crate::kit::base::input::CompletionHighlighter;
+use guiraffe_text::input::CompletionHighlighter;
 
 struct InputOverlayRegistry<M: OverlayMode> {
     hosts: HashMap<EntityId, (WeakEntity<InputBaseState<M>>, InputOverlayHost<M>)>,
@@ -72,7 +72,7 @@ pub(crate) struct LspOverlays {
     completion_signature: OverlaySignature,
     code_action_signature: OverlaySignature,
     hover_signature: Option<std::ops::Range<usize>>,
-    diagnostic_signature: Option<std::rc::Rc<crate::kit::base::input::DiagnosticEntry>>,
+    diagnostic_signature: Option<std::rc::Rc<guiraffe_text::input::DiagnosticEntry>>,
     /// Highlighter last copied onto the completion menu.
     ///
     /// Compared by `Rc` identity, so swapping the host's closure repaints an
@@ -90,7 +90,7 @@ pub(crate) struct LspSnapshot {
     completion_start: Option<usize>,
     code_action: OverlaySignature,
     hover: Option<std::ops::Range<usize>>,
-    diagnostic: Option<std::rc::Rc<crate::kit::base::input::DiagnosticEntry>>,
+    diagnostic: Option<std::rc::Rc<guiraffe_text::input::DiagnosticEntry>>,
     cursor: usize,
 }
 
@@ -155,10 +155,10 @@ impl OverlayMode for crate::input::EditorMode {
                     return false;
                 };
                 match kind {
-                    crate::kit::base::input::InputOverlayKind::Completion => {
+                    guiraffe_text::input::InputOverlayKind::Completion => {
                         completion.update(cx, |menu, cx| menu.handle_action(action, window, cx))
                     }
-                    crate::kit::base::input::InputOverlayKind::CodeAction => {
+                    guiraffe_text::input::InputOverlayKind::CodeAction => {
                         code_actions.update(cx, |menu, cx| menu.handle_action(action, window, cx))
                     }
                 }
@@ -454,9 +454,9 @@ pub(super) fn render_overlays<M: OverlayMode>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::base::input::CodeActionItem;
-    use crate::kit::base::input::DiagnosticEntry;
     use gpui::{AppContext as _, ParentElement, Render, SharedString, Styled, div};
+    use guiraffe_text::input::CodeActionItem;
+    use guiraffe_text::input::DiagnosticEntry;
     use lsp_types::{CodeAction, CompletionItem, Hover, HoverContents, MarkedString};
 
     struct OverlayProbe {
@@ -482,7 +482,7 @@ mod tests {
     /// request through, and the echo guard below it is what must survive that.
     #[gpui::test]
     fn reopening_search_reselects_the_query(cx: &mut gpui::TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
             state: cx.new(|cx| crate::input::EditorState::new(window, cx).searchable(true)),
         });
@@ -535,7 +535,7 @@ mod tests {
     /// retained query may reset the current match to zero.
     #[gpui::test]
     fn reopening_search_panel_preserves_the_previous_match(cx: &mut gpui::TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
             state: cx.new(|cx| crate::input::EditorState::new(window, cx).searchable(true)),
         });
@@ -575,7 +575,7 @@ mod tests {
     /// here.
     #[gpui::test]
     fn unchanged_content_keeps_the_overlay_signature(cx: &mut gpui::TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
             state: cx.new(|cx| crate::input::EditorState::new(window, cx).language("sql")),
         });
@@ -642,7 +642,7 @@ mod tests {
 
     #[gpui::test]
     fn facade_materializes_all_base_overlay_sessions(cx: &mut gpui::TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
             state: cx.new(|cx| {
                 crate::input::EditorState::new(window, cx)
@@ -771,7 +771,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let mut editor = None;
         let window = cx
             .update(|cx| {
@@ -790,7 +790,7 @@ mod tests {
                         });
                         editor = Some(state.clone());
                         let probe = cx.new(|_| SearchProbe { state });
-                        cx.new(|cx| crate::kit::Root::new(probe, window, cx))
+                        cx.new(|cx| guiraffe_core::root::Root::new(probe, window, cx))
                     },
                 )
             })

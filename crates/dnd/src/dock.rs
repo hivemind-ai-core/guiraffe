@@ -74,7 +74,7 @@ pub fn new_native_dock(
 fn init(cx: &mut App) {
     skin::init(cx);
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
     }
     if !cx.has_global::<LayoutStore>() {
         cx.set_global(LayoutStore::in_memory());

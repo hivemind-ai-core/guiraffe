@@ -19,7 +19,7 @@ mod widget_specs;
 /// Register the flame and icicle plot for document authoring.
 pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
     }
     view::init(cx);
     view::document::register(cx);

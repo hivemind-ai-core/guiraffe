@@ -11,11 +11,9 @@ pub use parts::{
 pub(crate) use surface::init;
 
 use crate::{OverlayHost, stack::OverlayId};
-use guiraffe_components::kit::StyledExt;
-use guiraffe_components::kit::base::{
-    TestSupportExt, TextSelectionScopeExt as _, TextSelectionScopeId,
-};
 use guiraffe_core::{GuiraffeTheme, Size};
+use guiraffe_gpui::StyledExt;
+use guiraffe_gpui::TestSupportExt;
 use guiraffe_gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Render, Role, StyleRefinement, Styled, Window, div, prelude::FluentBuilder, px,
@@ -23,6 +21,7 @@ use guiraffe_gpui::{
 use guiraffe_motion::{
     MotionPrefs, Presence, Transition, TransitionKind, framed, sample_presence, set_presence,
 };
+use guiraffe_text::{TextSelectionScopeExt as _, TextSelectionScopeId};
 use std::rc::Rc;
 use surface::ModalSurface;
 type Decision = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> bool>;

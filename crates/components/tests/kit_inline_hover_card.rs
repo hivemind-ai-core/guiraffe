@@ -14,9 +14,10 @@ use gpui::{
     ParentElement as _, Render, Styled as _, TestAppContext, Window, div, point, px,
 };
 use guiraffe_components::HoverCard;
-use guiraffe_components::kit::base::{
+use guiraffe_text::TextSelectionLayer;
+use guiraffe_text::text::{
     InlineElement, InlineRenderContext, MarkdownExtensions, MarkdownNode, MarkdownParseContext,
-    MarkdownPlugin, SelectionFormat, TextSelectionLayer, TextView, TextViewState,
+    MarkdownPlugin, SelectionFormat, TextView, TextViewState,
 };
 use markdown::mdast;
 
@@ -97,7 +98,7 @@ impl Render for Host {
 
 #[gpui::test]
 fn inline_hover_card_is_lazy_and_retains_atomic_copy(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::base::init);
+    cx.update(guiraffe_components::init);
     let builds = Arc::new(AtomicUsize::new(0));
     let source = "[@member](mention:member)";
     let extensions = MarkdownExtensions::default().plugin(Mention {

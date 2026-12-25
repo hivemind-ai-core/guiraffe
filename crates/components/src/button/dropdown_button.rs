@@ -4,8 +4,9 @@ use gpui::{
     RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder,
 };
 
-use crate::kit::{Disableable, Selectable, Sizable, Size, StyledExt as _};
 use crate::menu::{DropdownMenu, PopupMenu};
+use guiraffe_core::props::{Disableable, Selectable, Sizable, Size};
+use guiraffe_gpui::StyledExt as _;
 
 use super::{Button, Variant};
 

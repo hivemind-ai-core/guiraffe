@@ -1,10 +1,12 @@
 //! [`HoverCard`]: a surface shown while the pointer rests on its trigger.
-use crate::kit::{StyledExt as _, ThemeStyled as _, base::Popup, v_flex};
+use crate::styled::ThemeStyled as _;
 use gpui::{
     Anchor, AnyElement, App, Context, ElementId, InteractiveElement as _, IntoElement,
     ParentElement, RenderOnce, StatefulInteractiveElement as _, StyleRefinement, Styled, Task,
     Window, div, prelude::FluentBuilder as _,
 };
+use guiraffe_core::root::Popup;
+use guiraffe_gpui::{StyledExt as _, v_flex};
 use instant::Duration;
 use std::rc::Rc;
 
@@ -317,9 +319,9 @@ impl RenderOnce for HoverCard {
 mod tests {
     use super::*;
     use crate::button::Button;
-    use crate::kit::Sizable as _;
-    use crate::kit::h_flex;
     use gpui::{Context, Render, TestAppContext, point, px};
+    use guiraffe_core::props::Sizable as _;
+    use guiraffe_gpui::h_flex;
     use std::cell::RefCell;
 
     #[derive(Default)]
@@ -353,7 +355,7 @@ mod tests {
 
     #[gpui::test]
     fn public_hover_card_owns_delayed_open_and_close(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let delay = Duration::from_millis(100);
         let (_, cx) = cx.add_window_view(|_, _| Harness::default());
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -376,7 +378,7 @@ mod tests {
 
     #[gpui::test]
     fn public_hover_card_reports_each_open_change(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let delay = Duration::from_millis(100);
         let open_changes = Rc::new(RefCell::new(Vec::new()));
         let (_, cx) = cx.add_window_view({
@@ -409,7 +411,7 @@ mod tests {
     /// A controlled card stays as its host sets it, and reports what the pointer asks for.
     #[gpui::test]
     fn a_controlled_card_follows_its_host(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let delay = Duration::from_millis(100);
         let changes = Rc::new(RefCell::new(Vec::new()));
         let (view, cx) = cx.add_window_view({
@@ -420,8 +422,8 @@ mod tests {
             }
         });
         let shown = |cx: &mut gpui::VisualTestContext| {
-            cx.update(crate::kit::test_redraw);
-            cx.update(crate::kit::test_redraw);
+            cx.update(crate::test_redraw);
+            cx.update(crate::test_redraw);
             cx.debug_bounds("hover-card-content").is_some()
         };
         assert!(!shown(cx));
@@ -461,7 +463,7 @@ mod tests {
                             })
                             .trigger(
                                 Button::new("styled-trigger")
-                                    .with_size(crate::kit::Size::Medium)
+                                    .with_size(guiraffe_core::props::Size::Medium)
                                     .w(px(40.))
                                     .h(px(40.)),
                             )
@@ -480,7 +482,7 @@ mod tests {
     /// resolve against a container that only wraps its content.
     #[gpui::test]
     fn trigger_style_is_applied_to_the_trigger_container(cx: &mut gpui::TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (view, cx) = cx.add_window_view(|_, _| TriggerStyleHarness { styled: false });
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.simulate_mouse_move(point(px(110.), px(110.)), None, Default::default());

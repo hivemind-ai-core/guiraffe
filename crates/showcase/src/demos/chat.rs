@@ -7,7 +7,7 @@ use guiraffe_chat::{
     ToolStatus, stream::PushError,
 };
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable;
+use guiraffe_core::props::Sizable;
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, div, px,

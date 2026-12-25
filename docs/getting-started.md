@@ -200,7 +200,7 @@ fn main() {
             guiraffe_components::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let hello = cx.new(|_| Hello);
-                cx.new(|cx| guiraffe_components::kit::Root::new(hello, window, cx))
+                cx.new(|cx| guiraffe_core::root::Root::new(hello, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the window: {error}");
@@ -293,19 +293,19 @@ impl Render for Counter {
                         div {
                             flex gap_2
                             Button("decrement") {
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 label: "−1"
                                 disabled: count == 0
                                 on_click: cx.listener(|this, _, _, cx| this.change(-1, cx))
                             }
                             Button("increment") {
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 label: "+1";
                                 .variant(guiraffe_components::button::Variant::Filled)
                                 on_click: cx.listener(|this, _, _, cx| this.change(1, cx))
                             }
                             Button("reset") {
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 label: "Reset";
                                 .variant(guiraffe_components::button::Variant::Subtle)
                                 on_click: cx.listener(|this, _, _, cx| {
@@ -472,7 +472,7 @@ impl Render for SignupForm {
                 FieldError(errors.terms)
 
                 Button("submit") {
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .inherit_focus_scope()
                     .label("Sign up")
                     .variant(guiraffe_components::button::Variant::Filled)
@@ -760,7 +760,7 @@ impl RenderOnce for SaveButton {
         Button::new("save")
             .label(format!("Save ({:?})", ctx.control_size))
             .variant(guiraffe_components::button::Variant::Filled)
-            .with_size(guiraffe_components::kit::Size::from(ctx.control_size))
+            .with_size(guiraffe_core::props::Size::from(ctx.control_size))
     }
 }
 
@@ -989,7 +989,7 @@ Dispatch events and navigate from handlers:
                         .gap(px(4.))
                         .child(
                             Button::new(("open", id))
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .label("Open")
                                 .variant(guiraffe_components::button::Variant::Subtle)
                                 .on_click(move |_, _, cx| {
@@ -998,7 +998,7 @@ Dispatch events and navigate from handlers:
                         )
                         .child(
                             Button::new(("remove", id))
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .label("Remove")
                                 .variant(guiraffe_components::button::Variant::Filled)
                                 .color(guiraffe_components::button::ColorName::Red)
@@ -1018,7 +1018,7 @@ Dispatch events and navigate from handlers:
             .child(
                 div().flex().child(
                     Button::new("undo")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .label("Undo")
                         .disabled(!self.store.can_undo(cx))
                         .on_click(move |_, _, cx| undo.dispatch(UndoEvent, cx)),

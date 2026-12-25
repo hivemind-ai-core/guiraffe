@@ -9,19 +9,18 @@ use crate::{
     stack::{Dismiss, OverlayId, OverlayKind, OverlayStack, Policy},
     toast::{Toast, ToastCard, ToastId, ToastList, ToastQueue},
 };
-use guiraffe_components::kit::base::{
-    ElementExt as _, Root, RootPlugin, TextSelection, TextSelectionScopeId,
-};
-use guiraffe_components::{
-    input::forget_focused_input,
-    kit::{Sizable as _, window_safe_insets},
-};
+use guiraffe_components::input::forget_focused_input;
+use guiraffe_components::window_border::window_safe_insets;
 use guiraffe_core::GuiraffeTheme;
+use guiraffe_core::props::Sizable as _;
+use guiraffe_core::root::{Root, RootPlugin};
+use guiraffe_gpui::ElementExt as _;
 use guiraffe_gpui::prelude::FluentBuilder;
 use guiraffe_gpui::{
     App, AppContext, Context, DefiniteLength, Entity, EntityId, InteractiveElement, IntoElement,
     ParentElement, Render, RenderOnce, Styled, Task, Window, div,
 };
+use guiraffe_text::{TextSelection, TextSelectionScopeId};
 use std::{collections::HashMap, rc::Rc, time::Duration};
 
 guiraffe_gpui::actions!(guiraffe_overlays, [IgnoreEscape]);
@@ -399,7 +398,7 @@ impl OverlayHost {
                             .child(
                                 ModalAction::new().child(
                                     guiraffe_components::button::Button::new("ok")
-                                        .with_size(guiraffe_components::kit::Size::Medium)
+                                        .with_size(guiraffe_core::props::Size::Medium)
                                         .label("OK"),
                                 ),
                             ),
@@ -669,11 +668,11 @@ pub fn init(cx: &mut App) {
         return;
     }
     let theme = cx.try_global::<GuiraffeTheme>().cloned();
-    guiraffe_components::kit::init(cx);
+    guiraffe_components::init(cx);
     if let Some(theme) = theme {
         guiraffe_core::apply(theme, cx);
     } else {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
     }
     crate::modal::init(cx);
     crate::drawer::init(cx);

@@ -1,8 +1,8 @@
 //! Touch selection: the grab handles and the edit menu a long press leaves
 //! behind, drawn over an [`crate::input::Input`] or over the window text
-//! selection that [`crate::kit::text::TextView`] takes part in.
+//! selection that [`guiraffe_text::styled::TextView`] takes part in.
 //!
-//! Base owns the gesture and the drag; see [`crate::kit::base::TouchSelectionSnapshot`].
+//! Base owns the gesture and the drag; see [`guiraffe_text::TouchSelectionSnapshot`].
 //! This module draws what Base laid out: a handle at each end of the
 //! selection, and a row of commands above it.
 
@@ -12,8 +12,8 @@ mod window_overlay;
 
 use std::rc::Rc;
 
-use crate::kit::base::{SelectionEdge, TouchHandle, TouchSelectionSnapshot};
 use gpui::{AnyElement, App, Bounds, ElementId, IntoElement, Pixels, Point, TouchPhase, Window};
+use guiraffe_text::{SelectionEdge, TouchHandle, TouchSelectionSnapshot};
 
 pub(crate) use edit_menu::{EditMenu, EditMenuItem};
 pub(crate) use handle::{DragHandler, SelectionHandles, SnapshotSource, SurfaceHandler};

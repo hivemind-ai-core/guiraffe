@@ -4,7 +4,7 @@
 
 use crate::common;
 use guiraffe_components::input::{Input, InputContentType, InputEvent, InputState};
-use guiraffe_components::kit::base::Root;
+use guiraffe_core::root::Root;
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable, Subscription,
     TestAppContext, Window, WindowHandle, div, point, prelude::*, test::TestWindowExt,
@@ -58,7 +58,7 @@ fn fixture(
     cx: &mut TestAppContext,
     configure: impl FnOnce(InputState) -> InputState,
 ) -> (WindowHandle<Root>, Entity<Constraints>) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| {
             let input = cx.new(|cx| configure(InputState::new(window, cx)));

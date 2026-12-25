@@ -1458,11 +1458,9 @@ fn document_toggles_accept_native_focus_accessibility_and_tooltip_options(cx: &m
 
 #[test]
 fn ui_macro_accepts_native_checkbox_and_switch_options() {
-    use guiraffe_components::{
-        checkbox::Checkbox,
-        kit::{FocusableExt, Sizable},
-        switch::Switch,
-    };
+    use guiraffe_components::checkbox::Checkbox;
+    use guiraffe_components::switch::Switch;
+    use guiraffe_core::props::{FocusableExt, Sizable};
     use guiraffe_gpui::{Role, px};
     use std::time::Duration;
 
@@ -2599,14 +2597,14 @@ fn calendar_document_validates_and_mounts_records(cx: &mut TestAppContext) {
 #[test]
 fn ui_macro_calls_reexported_overlay_builders() {
     use guiraffe_components::button::Button;
-    use guiraffe_components::kit::Sizable;
+    use guiraffe_core::props::Sizable;
     use guiraffe_gpui::Anchor;
     use guiraffe_overlays::{ContextMenuExt, DropdownMenu, HoverCard, Popover, Tooltip};
     use std::time::Duration;
     fn example() -> impl IntoElement {
         let popover = ui! {
             Popover("editing") {
-                trigger: Button::new("open").with_size(guiraffe_components::kit::Size::Medium).label("Open");
+                trigger: Button::new("open").with_size(guiraffe_core::props::Size::Medium).label("Open");
                 anchor: Anchor::TopRight;
                 arrow: true;
                 "Popover"

@@ -36,13 +36,6 @@ pub struct ResizablePanelGroup {
     themed_handles: bool,
 }
 
-/// The divider appearance a styled layer installs for groups that ask for the themed
-/// handles ([`ResizablePanelGroup::themed_handles`]). Kit installs its pill at init.
-#[derive(Clone)]
-pub struct ThemedHandleAppearance(pub ResizeHandleRenderer);
-
-impl guiraffe_gpui::Global for ThemedHandleAppearance {}
-
 impl ResizablePanelGroup {
     /// Create a new resizable panel group.
     pub fn new(id: impl Into<ElementId>) -> Self {
@@ -58,8 +51,8 @@ impl ResizablePanelGroup {
         }
     }
 
-    /// Without an appearance of its own, draw every divider with the
-    /// [`ThemedHandleAppearance`] a styled layer installed, if any.
+    /// Without an appearance of its own, draw every divider as the theme does
+    /// ([`super::resize_handle_appearance`]).
     pub fn themed_handles(mut self) -> Self {
         self.themed_handles = true;
         self
@@ -149,14 +142,10 @@ impl EventEmitter<ResizablePanelEvent> for ResizablePanelGroup {}
 
 impl RenderOnce for ResizablePanelGroup {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let appearance = self.handle_appearance.clone().or_else(|| {
-            self.themed_handles
-                .then(|| {
-                    cx.try_global::<ThemedHandleAppearance>()
-                        .map(|a| a.0.clone())
-                })
-                .flatten()
-        });
+        let appearance = self
+            .handle_appearance
+            .clone()
+            .or_else(|| self.themed_handles.then(super::resize_handle_appearance));
         let state = self.state.unwrap_or(
             window.use_keyed_state(self.id.clone(), cx, |_, _| ResizableState::default()),
         );

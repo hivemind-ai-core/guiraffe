@@ -11,8 +11,9 @@ use gpui::{
     TouchPhase, Window, anchored, deferred, div, px,
 };
 
+use crate::input::AnyInputState;
 use crate::menu::PopupMenu;
-use crate::{input::AnyInputState, kit::root::WindowState};
+use crate::window_state::WindowState;
 
 /// A extension trait for adding a context menu to an element.
 pub trait ContextMenuExt: InteractiveElement + ParentElement + Styled {
@@ -193,7 +194,7 @@ impl DeferredMenu {
                     ),
             ),
         )
-        .with_priority(crate::kit::base::POPUP_PRIORITY)
+        .with_priority(guiraffe_core::root::POPUP_PRIORITY)
         .into_any()
     }
 }
@@ -386,7 +387,7 @@ impl<E: ParentElement + Styled + IntoElement + 'static> Element for ContextMenu<
                     && event.phase == TouchPhase::Started
                     && !window.default_prevented()
                     && hitbox.is_hovered(window)
-                    && !crate::kit::base::TextSelection::is_selectable_at(
+                    && !guiraffe_text::TextSelection::is_selectable_at(
                         event.start_position,
                         window,
                         cx,
@@ -540,12 +541,12 @@ fn open_menu(
 #[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
-    use crate::kit::Theme;
     use crate::menu::PopupMenuItem;
     use gpui::{
         Context, FocusHandle, IntoElement, KeyBinding, Render, TestAppContext, VisualTestContext,
         actions, point, px,
     };
+    use guiraffe_core::Theme;
     use std::cell::Cell;
 
     actions!(context_menu_test, [RemoveTab, CopyText]);
@@ -697,7 +698,7 @@ mod tests {
 
     #[gpui::test]
     fn item_click_fires_once_from_rows_without_an_id(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let clicked = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
             let clicked = clicked.clone();
@@ -737,7 +738,7 @@ mod tests {
     /// survived the window. The subscription now holds a `Weak` instead.
     #[gpui::test]
     fn open_without_dismiss_releases_the_menu_entity(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let before = cx.update(|cx| cx.leak_detector_snapshot());
 
         {
@@ -801,7 +802,7 @@ mod tests {
     /// claim the frame first, which aborts debug builds.
     #[gpui::test]
     fn menu_takes_focus_before_its_first_frame(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let content_focused_at_render = Rc::new(Cell::new(false));
         let (root, cx) = cx.add_window_view({
             let content_focused_at_render = content_focused_at_render.clone();
@@ -839,7 +840,7 @@ mod tests {
     #[gpui::test]
     fn shortcut_hint_is_painted_on_the_frame_the_menu_opens(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            crate::kit::init(cx);
+            crate::init(cx);
             cx.bind_keys([KeyBinding::new("ctrl-c", CopyText, Some(CONTEXT))]);
         });
         let frames = Rc::new(Cell::new(0));

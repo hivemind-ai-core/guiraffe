@@ -1,13 +1,13 @@
-use crate::kit::base::TestSupportExt as _;
-use crate::{
-    icon::Icon,
-    kit::{ActiveTheme, Disableable, Selectable, Sizable as _, StyledExt, h_flex},
-};
+use crate::icon::Icon;
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, InteractiveElement, Interactivity, IntoElement,
     MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, RenderOnce, SharedString, Stateful,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
 };
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::props::{Disableable, Selectable, Sizable as _};
+use guiraffe_gpui::TestSupportExt as _;
+use guiraffe_gpui::{StyledExt, h_flex};
 use smallvec::SmallVec;
 use std::collections::HashMap;
 

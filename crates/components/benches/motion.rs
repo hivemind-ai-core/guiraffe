@@ -6,7 +6,7 @@ use std::{
 };
 
 use gpui::{SpringConfig, SpringState};
-use guiraffe_components::kit::base::{Easing, Keyframe, Keyframes, Stagger, StaggerOrigin, Timing};
+use guiraffe_motion::kit::motion::{Easing, Keyframe, Keyframes, Stagger, StaggerOrigin, Timing};
 
 const BATCHES: usize = 31;
 const WARMUP_BATCHES: usize = 5;

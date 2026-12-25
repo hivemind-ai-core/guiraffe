@@ -3,8 +3,10 @@
 //! Groups accept people or custom avatar elements.
 
 use crate::avatar::Avatar;
-use crate::kit::{ActiveTheme as _, Sizable as _, StyledExt as _};
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::{ColorName, Rgb, Size, Variant};
+use guiraffe_gpui::StyledExt as _;
 use guiraffe_gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Role,
     SharedString, StyleRefinement, Styled, TestSupportExt, Window, div, prelude::*, px,

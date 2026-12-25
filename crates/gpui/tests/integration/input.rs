@@ -53,13 +53,8 @@ impl Render for Inputs {
             )
     }
 }
-fn inputs(
-    cx: &mut TestAppContext,
-) -> (
-    WindowHandle<guiraffe_components::kit::base::Root>,
-    Entity<Inputs>,
-) {
-    cx.update(guiraffe_components::kit::init);
+fn inputs(cx: &mut TestAppContext) -> (WindowHandle<guiraffe_core::root::Root>, Entity<Inputs>) {
+    cx.update(guiraffe_components::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| Inputs {
             first: cx.new(|cx| InputState::new(window, cx)),
@@ -153,7 +148,7 @@ impl Render for Cleanable {
 
 #[guiraffe_gpui::test]
 fn clear_button_is_named(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, None, |window, cx| {
         cx.new(|cx| Cleanable {
             query: cx.new(|cx| InputState::new(window, cx).default_value("query")),
@@ -182,7 +177,7 @@ impl Render for Prompted {
 
 #[guiraffe_gpui::test]
 fn placeholder_is_read_from_the_editor_and_is_not_a_value(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, None, |window, cx| {
         cx.new(|cx| Prompted {
             name: cx.new(|cx| InputState::new(window, cx).placeholder("Untitled")),
@@ -286,10 +281,10 @@ impl Render for ScopedInputs {
 fn scoped_inputs(
     cx: &mut TestAppContext,
 ) -> (
-    WindowHandle<guiraffe_components::kit::base::Root>,
+    WindowHandle<guiraffe_core::root::Root>,
     Entity<ScopedInputs>,
 ) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| ScopedInputs {
             left: cx.new(|cx| InputState::new(window, cx)),

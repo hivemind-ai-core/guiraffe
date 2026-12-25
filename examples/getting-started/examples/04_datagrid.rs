@@ -215,7 +215,7 @@ fn main() {
             guiraffe_datagrid::init(cx);
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let orders = cx.new(|cx| Orders::new(window, cx));
-                cx.new(|cx| guiraffe_components::kit::Root::new(orders, window, cx))
+                cx.new(|cx| guiraffe_core::root::Root::new(orders, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the orders window: {error}");

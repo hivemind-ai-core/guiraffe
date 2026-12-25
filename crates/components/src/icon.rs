@@ -12,12 +12,13 @@ pub struct IconProps {
     pub radius: Option<ControlSize>,
 }
 
-use crate::kit::{ActiveTheme, Sizable, Size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, Hsla, IntoElement, Pixels, Radians, Render,
     RenderOnce, SharedString, StyleRefinement, Styled, Svg, Transformation, Window,
     prelude::FluentBuilder as _, svg,
 };
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::props::{Sizable, Size};
 pub use guiraffe_icons::{IconName, IconNamed, resolve_icon_path, set_icon_resolver};
 
 impl<T: IconNamed> From<T> for Icon {

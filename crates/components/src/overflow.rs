@@ -24,9 +24,9 @@ use std::{cell::RefCell, rc::Rc};
 
 use crate::button::Button;
 use crate::icon::IconName;
-use crate::kit::{Selectable, Sizable, Size as KitSize};
 use crate::menu::{DropdownMenu, PopupMenu};
 use guiraffe_core::Size;
+use guiraffe_core::props::{Selectable, Sizable, Size as KitSize};
 use guiraffe_gpui::{
     AnyElement, App, Axis, Bounds, ContentMask, Context, Element, ElementId, GlobalElementId,
     InspectorElementId, InteractiveElement, IntoElement, LayoutId, ParentElement, Pixels, Point,

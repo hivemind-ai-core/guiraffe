@@ -9,18 +9,14 @@ use crate::select::Caret;
 use crate::{color_picker::base::ColorPicker as BaseColorPicker, color_swatch::ColorSwatch};
 pub use crate::{color_picker::base::ColorPickerEvent, color_picker::base::ColorPickerState};
 
+use crate::icon::Icon;
+use crate::input::{Input, input_style};
 use crate::popover::Popover;
+use crate::styled::ThemeStyled as _;
 use crate::tooltip::{ManagedTooltipExt as _, Tooltip};
-use crate::{
-    input::{Input, input_style},
-    {
-        icon::Icon,
-        kit::{
-            ActiveTheme as _, Colorize as _, Selectable, Sizable, Size, StyleSized, StyledExt as _,
-            ThemeStyled as _, h_flex, v_flex,
-        },
-    },
-};
+use guiraffe_core::props::{Selectable, Sizable, Size, StyleSized};
+use guiraffe_core::{ActiveTheme as _, Colorize as _};
+use guiraffe_gpui::{StyledExt as _, h_flex, v_flex};
 
 /// A color picker element.
 #[derive(IntoElement)]
@@ -603,7 +599,7 @@ mod tests {
 
     #[gpui::test]
     fn repeated_palette_colors_have_independent_focus_stops(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (_, cx) = cx.add_window_view(|window, cx| PaletteHarness {
             state: cx.new(|cx| ColorPickerState::new(window, cx)),
         });
@@ -630,7 +626,7 @@ mod tests {
 
     #[gpui::test]
     fn an_explicit_accessibility_label_replaces_the_visible_one(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let cx = cx.add_empty_window();
         cx.update(|window, cx| {
             let state = cx.new(|cx| ColorPickerState::new(window, cx));
@@ -657,7 +653,7 @@ mod tests {
 
     #[gpui::test]
     fn test_color_select_builder(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let cx = cx.add_empty_window();
         cx.update(|window, cx| {
             let state = cx.new(|cx| ColorPickerState::new(window, cx));
@@ -692,7 +688,7 @@ mod tests {
 
     #[gpui::test]
     fn a_click_anywhere_on_the_color_select_opens_the_picker(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (view, cx) = cx.add_window_view(|window, cx| SelectHarness {
             state: cx.new(|cx| ColorPickerState::new(window, cx)),
         });

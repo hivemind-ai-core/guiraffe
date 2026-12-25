@@ -98,8 +98,8 @@ guiraffe_gpui::actions!(
 /// Register key bindings (idempotent). Bindings are scoped to [`CONTEXT`]; apps may override.
 pub fn init(cx: &mut App) {
     crate::data_ui::register(cx);
-    if !cx.has_global::<guiraffe_components::kit::Theme>() {
-        guiraffe_components::kit::init(cx);
+    if !cx.has_global::<guiraffe_core::Theme>() {
+        guiraffe_components::init(cx);
     }
     if !cx.has_global::<GuiraffeTheme>() {
         guiraffe_core::apply(GuiraffeTheme::default(), cx);

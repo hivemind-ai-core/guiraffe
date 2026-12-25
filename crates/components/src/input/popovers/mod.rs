@@ -15,10 +15,8 @@ use gpui::{
     Styled as _, Window, div, px, rems,
 };
 
-use crate::kit::{
-    ThemeStyled as _,
-    text::{TextView, TextViewStyle},
-};
+use crate::styled::ThemeStyled as _;
+use guiraffe_text::styled::{TextView, TextViewStyle};
 
 pub(super) fn render_markdown(
     id: impl Into<ElementId>,

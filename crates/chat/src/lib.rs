@@ -20,8 +20,8 @@ mod widget_specs;
 pub use composer::Composer;
 
 use guiraffe_components::Text;
-use guiraffe_components::kit::base::TestSupportExt;
 use guiraffe_core::{GuiraffeTheme, Size, StyleContext};
+use guiraffe_gpui::TestSupportExt;
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, Global, IntoElement, ParentElement, Render,
     RenderOnce, StyleRefinement, Styled, Task, Window, div, prelude::*, px,

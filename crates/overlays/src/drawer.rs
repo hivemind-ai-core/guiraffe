@@ -6,25 +6,20 @@ use crate::{
     stack::{OverlayId, Policy},
 };
 use guiraffe_components::button::{Button, Variant};
-use guiraffe_components::{
-    icon::IconName,
-    kit::{
-        ActiveTheme as _, Sizable as _, StyledExt as _,
-        base::{
-            FocusTrapElement as _, TestSupportExt as _, TextSelectionScopeExt as _,
-            TextSelectionScopeId, actions::Cancel,
-        },
-        h_flex,
-        scroll::ScrollableElement as _,
-        v_flex,
-    },
-};
+use guiraffe_components::icon::IconName;
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_core::props::Sizable as _;
+use guiraffe_core::root::FocusTrapElement as _;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     Animation, AnimationExt as _, AnyElement, App, DefiniteLength, Edges, FocusHandle,
     InteractiveElement as _, IntoElement, KeyBinding, MouseButton, ParentElement, RenderOnce,
     StyleRefinement, Styled, Window, anchored, div, point, prelude::FluentBuilder as _, px,
 };
+use guiraffe_gpui::{StyledExt as _, TestSupportExt as _, h_flex, v_flex};
+use guiraffe_layout::scroll::ScrollableElement as _;
+use guiraffe_text::actions::Cancel;
+use guiraffe_text::{TextSelectionScopeExt as _, TextSelectionScopeId};
 use std::{rc::Rc, time::Duration};
 
 const CONTEXT: &str = "Sheet";
@@ -193,8 +188,8 @@ impl Styled for DrawerPanel {
 impl RenderOnce for DrawerPanel {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let side = self.side;
-        let frame_insets = guiraffe_components::kit::window_content_insets(window);
-        let safe_insets = guiraffe_components::kit::window_safe_insets(window);
+        let frame_insets = guiraffe_components::window_border::window_content_insets(window);
+        let safe_insets = guiraffe_components::window_border::window_safe_insets(window);
         let frame_insets = Edges {
             top: frame_insets.top.max(safe_insets.top),
             right: frame_insets.right.max(safe_insets.right),

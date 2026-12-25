@@ -1,13 +1,13 @@
 use std::rc::Rc;
 
-use crate::kit::base::{SelectionEdge, TouchHandle, TouchSelectionSnapshot};
 use gpui::{
     App, Bounds, Hitbox, HitboxBehavior, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Point, RenderOnce, Styled as _, TouchDragEvent, TouchPhase, Window,
     canvas, deferred,
 };
+use guiraffe_text::{SelectionEdge, TouchHandle, TouchSelectionSnapshot};
 
-use crate::kit::ActiveTheme as _;
+use guiraffe_core::ActiveTheme as _;
 
 /// Reads the touch selection as laid out by the time the handles paint.
 pub(crate) type SnapshotSource = Rc<dyn Fn(&Window, &App) -> Option<TouchSelectionSnapshot>>;
@@ -21,7 +21,7 @@ pub(crate) type SurfaceHandler = Rc<dyn Fn(Bounds<Pixels>, &mut Window, &mut App
 /// above the input: its knobs reach past the field's edge, where the input's
 /// own clip would cut them off. (Text that takes part in the window selection
 /// paints its handles itself, in place; see
-/// [`crate::kit::base::TextSelectionHandle::paint_touch_handles`].)
+/// [`guiraffe_text::TextSelectionHandle::paint_touch_handles`].)
 ///
 /// The handles read the selection's geometry as they paint, after the input
 /// has painted this frame, so they sit on the text as it is now rather than
@@ -217,6 +217,6 @@ impl RenderOnce for SelectionHandles {
             .absolute()
             .size_0(),
         )
-        .with_priority(crate::kit::base::POPUP_PRIORITY)
+        .with_priority(guiraffe_core::root::POPUP_PRIORITY)
     }
 }

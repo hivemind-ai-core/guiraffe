@@ -1,15 +1,17 @@
 //! Document adapters for the Controls overlay components re-exported by this crate.
 
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use std::time::Duration;
 
 use guiraffe_components::button::Button;
+use guiraffe_components::icon::Icon;
+use guiraffe_components::kbd::Kbd;
 use guiraffe_components::menu::PopupMenuItem;
-use guiraffe_components::{icon::Icon, kbd::Kbd, kit::Side};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
 };
+use guiraffe_gpui::Side;
 use guiraffe_gpui::{
     Anchor, App, Context, InteractiveElement, IntoElement, Keystroke, MouseButton, ParentElement,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, px,
@@ -28,7 +30,7 @@ pub(crate) fn register(cx: &mut App) {
                     let mut popover = Popover::new(node.state_id())
                         .trigger(
                             Button::new("trigger")
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .label(text(node, 0, "Details")),
                         )
                         .anchor(anchor(node.prop(1), Anchor::TopLeft))
@@ -130,7 +132,7 @@ pub(crate) fn register(cx: &mut App) {
                     let menu = MenuContent::new(node);
                     let anchor = anchor(node.prop(8), Anchor::TopLeft);
                     let mut dropdown = Button::new(node.state_id())
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .label(text(node, 7, "Menu"))
                         .dropdown_menu_with_anchor(anchor, move |popup, window, cx| {
                             menu.build(popup, window, cx)

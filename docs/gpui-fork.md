@@ -79,20 +79,18 @@ table, tag, title bar, toggle (group), toolbar and tree. rust-i18n is gone: Kit'
 English literals. The input context menu is always drawn by GPUI (`input_menu`); the macOS and
 Windows native menus are deleted.
 
-Kept, hidden from docs, until Phase 2 replaces their last users: `spinner` (Button and Input
-loading, icon buttons, overlay veils), `slider` (the colour picker and guiraffe-tree's property
-slider), `tab` and base `tabs` (the dock tab bar and the colour picker), `label` (input
-completion and search), and private `separator` and `skeleton`. The base `Accordion` stays: `Disclosure` is
-built on it.
+The Kit crates are absorbed, and nothing is imported under a `kit` path from
+`guiraffe-components` any more. Each control is the one GUIraffe control of its name in
+`guiraffe-components`; the dock and its tab bar are in `guiraffe-dnd`, the calendar and time field in
+`guiraffe-inputs`, dialogs, drawers and toasts in `guiraffe-overlays`, the resizable panels, scrolling
+and virtual list in `guiraffe-layout`, text in `guiraffe-text` and the icons in `guiraffe-icons`.
 
-The Kit crates are absorbed. The remaining styled controls are `guiraffe_components::kit`, their
-headless halves `guiraffe_components::kit::base`; the dock is in `guiraffe-dnd`, the calendar and
-time field in `guiraffe-inputs` and the icons in `guiraffe-icons`. The dialogs, sheets and
-notifications are gone: `guiraffe-overlays` has one modal, drawer and toast. The remaining code is unchanged apart from paths, with its lint
-debt allowed per module (plan R3); Phase 2 of #299 turns each into the one GUIraffe control.
+There is one theme. `GuiraffeTheme` is installed with `guiraffe_core::apply`, which resolves it into
+`guiraffe_core::Theme`, the colours, fonts and radii every control reads. Kit's theme, its JSON themes
+and its gradient tokens are gone.
 
-Core knows nothing of these controls: they register their colour table as a `ThemeLayer`
-(`register_theme_layer`), which `apply` and scoped themes run. `guiraffe_components::init` runs
+A crate that derives its own global from the theme (text view defaults, scrollbar and resize handle
+looks) registers a `ThemeLayer` (`register_theme_layer`), which `apply` and scoped themes run. `guiraffe_components::init` runs
 `guiraffe_core::init` and keeps a theme applied before it; `guiraffe_overlays::init` runs both and
 adds the window layers. Initializing again is a no-op.
 

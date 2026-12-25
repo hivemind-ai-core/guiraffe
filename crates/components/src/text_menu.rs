@@ -305,7 +305,10 @@ impl gpui::Render for TextMenuLayer {
 }
 
 /// The standard spec for a Controls `TextView`: Copy the rendered selection, Select all.
-pub fn text_view_spec(state: &Entity<crate::kit::text::TextViewState>, cx: &App) -> TextMenuSpec {
+pub fn text_view_spec(
+    state: &Entity<guiraffe_text::text::TextViewState>,
+    cx: &App,
+) -> TextMenuSpec {
     let selected = !state.read(cx).selected_text().is_empty();
     let (copy, all) = (state.clone(), state.clone());
     TextMenuSpec::new(
@@ -328,7 +331,7 @@ pub fn text_view_menu(
     element: gpui::Div,
     key: impl Into<SharedString>,
     menu: &TextMenu,
-    state: &Entity<crate::kit::text::TextViewState>,
+    state: &Entity<guiraffe_text::text::TextViewState>,
     extra: ExtraItems,
     window: &mut Window,
     cx: &mut App,

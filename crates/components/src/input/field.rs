@@ -9,18 +9,21 @@ use gpui::{
 
 use crate::Loader;
 use crate::button::Button;
+use crate::icon::IconName;
 use crate::input::clear_button;
 use crate::input::input_menu::InputMenu;
 use crate::input::touch_selection::{EditMenuItem, TouchSelectionOverlay};
-use crate::kit::base::InputBase as BaseInput;
-use crate::kit::{ActiveTheme, Colorize, v_flex};
-use crate::kit::{RoleOverride, Selectable, StyledExt, h_flex};
-use crate::kit::{Sizable, StyleSized};
-use crate::{icon::IconName, kit::Size};
+use guiraffe_core::props::Selectable;
+use guiraffe_core::props::Size;
+use guiraffe_core::props::{Sizable, StyleSized};
+use guiraffe_core::{ActiveTheme, Colorize};
+use guiraffe_gpui::v_flex;
+use guiraffe_gpui::{RoleOverride, StyledExt, h_flex};
+use guiraffe_text::InputBase as BaseInput;
 
 use super::state::{TextInputState, sync_focused_input_registry};
 use super::{InputContentType, InputState, sync_native_content_type};
-use crate::kit::ThemeStyled as _;
+use crate::styled::ThemeStyled as _;
 
 /// Set when the platform draws the touch selection UI of a focused input.
 #[derive(Default)]
@@ -168,9 +171,9 @@ impl Default for InputProps {
 /// A single-line text field bound to an [`InputState`].
 #[derive(IntoElement)]
 pub struct Input {
-    token_renderer: Option<crate::kit::base::input::InlineTokenRenderer>,
-    token_click_listener: Option<crate::kit::base::input::InlineTokenClickListener>,
-    token_hover_listener: Option<crate::kit::base::input::InlineTokenHoverListener>,
+    token_renderer: Option<guiraffe_text::input::InlineTokenRenderer>,
+    token_click_listener: Option<guiraffe_text::input::InlineTokenClickListener>,
+    token_hover_listener: Option<guiraffe_text::input::InlineTokenHoverListener>,
     id: Option<ElementId>,
     state: TextInputState,
     style: StyleRefinement,
@@ -221,7 +224,7 @@ impl Selectable for Input {
     }
 }
 
-impl crate::kit::FocusableExt for Input {
+impl guiraffe_core::props::FocusableExt for Input {
     fn focus_ring(mut self, enabled: bool) -> Self {
         self.focus_bordered = enabled;
         self
@@ -524,21 +527,21 @@ impl Input {
         if editable && copyable {
             let dispatch = dispatch.clone();
             items.push(EditMenuItem::new("Cut", move |window, cx| {
-                dispatch(&crate::kit::base::input::Cut, window, cx);
+                dispatch(&guiraffe_text::input::Cut, window, cx);
             }));
         }
         if copyable {
             let dispatch = dispatch.clone();
             let state = state.clone();
             items.push(EditMenuItem::new("Copy", move |window, cx| {
-                dispatch(&crate::kit::base::input::Copy, window, cx);
+                dispatch(&guiraffe_text::input::Copy, window, cx);
                 state.close_edit_menu(cx);
             }));
         }
         if pasteable {
             let dispatch = dispatch.clone();
             items.push(EditMenuItem::new("Paste", move |window, cx| {
-                dispatch(&crate::kit::base::input::Paste, window, cx);
+                dispatch(&guiraffe_text::input::Paste, window, cx);
             }));
         }
         if selectable {
@@ -626,16 +629,19 @@ impl RenderOnce for Input {
         // Which kind of input this registers as follows from the state itself.
         sync_focused_input_registry(&state, window, cx);
 
-        state.ensure_highlighter_factory(crate::kit::highlighter::input_highlighter_factory(), cx);
+        state.ensure_highlighter_factory(
+            guiraffe_text::highlighter::input_highlighter_factory(),
+            cx,
+        );
         state.set_editor_style(
-            crate::kit::base::input::InputEditorStyle {
+            guiraffe_text::input::InputEditorStyle {
                 foreground: cx.theme().foreground,
                 muted_foreground: cx.theme().muted_foreground,
                 background: cx.theme().editor_background(),
                 border: cx.theme().border,
                 selection: cx.theme().selection,
                 caret: cx.theme().caret,
-                diagnostics: crate::kit::base::input::DiagnosticColors {
+                diagnostics: guiraffe_text::input::DiagnosticColors {
                     error: cx.theme().highlight.style.status.error(cx),
                     warning: cx.theme().highlight.style.status.warning(cx),
                     info: cx.theme().highlight.style.status.info(cx),
@@ -709,35 +715,31 @@ impl RenderOnce for Input {
                             .menu_with_disabled(
                                 "Go to Definition",
                                 !(enabled && capabilities.has_definition()),
-                                Box::new(crate::kit::base::input::GoToDefinition),
+                                Box::new(guiraffe_text::input::GoToDefinition),
                             )
                             .menu_with_disabled(
                                 "Show Code Actions",
                                 !(editable && capabilities.has_code_actions()),
-                                Box::new(crate::kit::base::input::ToggleCodeActions),
+                                Box::new(guiraffe_text::input::ToggleCodeActions),
                             )
                             .separator();
                     }
                     menu.menu_with_disabled(
                         "Cut",
                         !(editable && capabilities.is_copyable()),
-                        Box::new(crate::kit::base::input::Cut),
+                        Box::new(guiraffe_text::input::Cut),
                     )
                     .menu_with_disabled(
                         "Copy",
                         !capabilities.is_copyable(),
-                        Box::new(crate::kit::base::input::Copy),
+                        Box::new(guiraffe_text::input::Copy),
                     )
                     // Offered whenever the text can change, without peeking
                     // at the clipboard: the synchronous read is always empty
                     // on the web, and an empty clipboard pastes nothing.
-                    .menu_with_disabled(
-                        "Paste",
-                        !editable,
-                        Box::new(crate::kit::base::input::Paste),
-                    )
+                    .menu_with_disabled("Paste", !editable, Box::new(guiraffe_text::input::Paste))
                     .separator()
-                    .menu("Select All", Box::new(crate::kit::base::input::SelectAll))
+                    .menu("Select All", Box::new(guiraffe_text::input::SelectAll))
                 };
                 menu.show(position, window, cx);
             }),
@@ -819,7 +821,7 @@ impl RenderOnce for Input {
             None => placeholder.clone(),
         };
         state.set_accessibility(
-            crate::kit::base::input::InputAccessibility::new(accessibility_role)
+            guiraffe_text::input::InputAccessibility::new(accessibility_role)
                 .with_label(aria_label)
                 .with_placeholder(placeholder)
                 .with_accessibility_id(self.accessibility_id)
@@ -926,7 +928,7 @@ impl RenderOnce for Input {
             .relative()
             .children(overlays.floating)
             .when_some(paste_handler, |this, handler| {
-                this.capture_action(move |_: &crate::kit::base::input::Paste, window, cx| {
+                this.capture_action(move |_: &guiraffe_text::input::Paste, window, cx| {
                     if let Some(clipboard) = cx.read_from_clipboard()
                         && handler(&clipboard, window, cx)
                     {
@@ -942,7 +944,7 @@ impl RenderOnce for Input {
 mod tests {
     use super::*;
     use crate::input::AnyInputState;
-    use crate::kit::ElementExt as _;
+    use guiraffe_gpui::ElementExt as _;
 
     #[test]
     fn content_types_map_to_accessibility_roles() {
@@ -1095,7 +1097,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let _ = cx.add_window_view(|window, cx| {
             let state = cx.new(|cx| InputState::new(window, cx));
 
@@ -1117,7 +1119,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let _ = cx.add_window_view(|window, cx| {
             let state = cx.new(|cx| InputState::new(window, cx));
 
@@ -1170,7 +1172,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let emitted = Rc::new(RefCell::new(None));
         let captured = emitted.clone();
         let (probe, cx) = cx.add_window_view(move |window, cx| InputA11yProbe {
@@ -1249,7 +1251,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let emitted = Rc::new(RefCell::new(Vec::new()));
         let captured = emitted.clone();
         let (_, cx) = cx.add_window_view(move |window, cx| InputA11yProbe {
@@ -1276,8 +1278,9 @@ mod tests {
 
     #[gpui::test]
     fn focused_input_registry_tracks_focus_and_blur(cx: &mut gpui::TestAppContext) {
-        use crate::{input::InputWindowExt as _, kit::Root};
+        use crate::input::InputWindowExt as _;
         use gpui::{AppContext as _, Render};
+        use guiraffe_core::root::Root;
 
         struct Probe {
             input: Entity<InputState>,
@@ -1295,7 +1298,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let mut input = None;
         let mut textarea = None;
         let mut editor = None;
@@ -1358,8 +1361,9 @@ mod tests {
 
     #[gpui::test]
     fn focused_input_registry_ignores_input_removed_while_focused(cx: &mut gpui::TestAppContext) {
-        use crate::{input::InputWindowExt as _, kit::Root};
+        use crate::input::InputWindowExt as _;
         use gpui::{AppContext as _, Render};
+        use guiraffe_core::root::Root;
 
         struct Probe {
             input: Entity<InputState>,
@@ -1377,7 +1381,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let mut input = None;
         let mut other_focus = None;
         let mut probe_entity = None;
@@ -1446,7 +1450,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (probe, cx) = cx.add_window_view(|window, cx| {
             Probe(cx.new(|cx| InputState::new(window, cx).default_value("quick select value")))
         });

@@ -1,15 +1,13 @@
-use crate::kit::{ActiveTheme, Sizable, Size, StyledExt};
-use crate::{
-    kit::base::{Transition, transition},
-    progress::base::Progress as BaseProgress,
-    progress::base::ProgressIndicator,
-    progress::base::ProgressTrack,
-};
+use crate::progress::base::{Progress as BaseProgress, ProgressIndicator, ProgressTrack};
 use gpui::{
     Animation, AnimationExt as _, App, Background, ElementId, Hsla, IntoElement, IsZero as _,
     ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window, ease_in_out,
     prelude::FluentBuilder, px, relative,
 };
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::props::{Sizable, Size};
+use guiraffe_gpui::StyledExt;
+use guiraffe_motion::kit::motion::{Transition, transition};
 use instant::Duration;
 
 /// A linear horizontal progress bar element.

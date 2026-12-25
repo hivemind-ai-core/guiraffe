@@ -181,9 +181,9 @@ pub struct Loader {
 impl Loader {
     /// An inline loading glyph. Its rotation follows the window's motion preference.
     pub fn spinner() -> crate::Icon {
-        use crate::kit::Sizable as _;
+        use guiraffe_core::props::Sizable as _;
         crate::Icon::new(guiraffe_icons::IconName::Loader)
-            .with_size(crate::kit::Size::Medium)
+            .with_size(guiraffe_core::props::Size::Medium)
             .spinning()
     }
 

@@ -1,8 +1,8 @@
 //! Language editing configuration. Grammar resources live in `highlighter`.
 
-pub use crate::kit::base::input::language_config::LanguageConfig;
+pub use guiraffe_text::input::language_config::LanguageConfig;
 
-use crate::kit::base::input::{AutoClosingPair, BracketPair, IndentationRules, SyntaxContext};
+use guiraffe_text::input::{AutoClosingPair, BracketPair, IndentationRules, SyntaxContext};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -11,9 +11,9 @@ struct ComponentLanguages {
     fallback: std::rc::Rc<LanguageConfig>,
 }
 
-impl crate::kit::base::input::LanguageProvider for ComponentLanguages {
+impl guiraffe_text::input::LanguageProvider for ComponentLanguages {
     fn language_name(&self, name: &str) -> gpui::SharedString {
-        crate::kit::highlighter::LanguageRegistry::singleton().editing_language_name(name)
+        guiraffe_text::highlighter::LanguageRegistry::singleton().editing_language_name(name)
     }
 
     fn config(&self, name: &str) -> std::rc::Rc<LanguageConfig> {
@@ -23,13 +23,13 @@ impl crate::kit::base::input::LanguageProvider for ComponentLanguages {
     fn syntax_context_provider(
         &self,
         name: &str,
-    ) -> Option<std::rc::Rc<dyn crate::kit::base::input::SyntaxContextProvider>> {
+    ) -> Option<std::rc::Rc<dyn guiraffe_text::input::SyntaxContextProvider>> {
         super::syntax_context::syntax_context_provider(name)
     }
 }
 
 pub(crate) fn init(cx: &mut gpui::App) {
-    crate::kit::base::input::set_language_provider(
+    guiraffe_text::input::set_language_provider(
         std::rc::Rc::new(ComponentLanguages {
             defaults: ["text", "json", "python"]
                 .into_iter()

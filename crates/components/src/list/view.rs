@@ -2,22 +2,11 @@ use super::ListDelegate;
 use instant::Duration;
 use std::ops::Range;
 
+use crate::icon::Icon;
+use crate::icon::IconName;
 use crate::input::InputState;
-use crate::kit::actions::{Cancel, Confirm, SelectDown, SelectUp};
-use crate::kit::base::TestSupportExt as _;
-use crate::kit::{VirtualListScrollHandle, v_virtual_list};
+use crate::input::{Input, InputEvent};
 use crate::list::cache::{MeasuredEntrySize, RowEntry, RowsCache};
-use crate::{
-    icon::Icon,
-    kit::{IndexPath, Selectable, Sizable, StyledExt},
-};
-use crate::{
-    input::{Input, InputEvent},
-    {
-        icon::IconName,
-        kit::{ActiveTheme, Size, scroll::Scrollbar, v_flex},
-    },
-};
 use gpui::{
     App, AvailableSpace, ClickEvent, Context, DefiniteLength, EdgesRefinement, EventEmitter,
     ListSizingBehavior, RenderOnce, Role, ScrollStrategy, SharedString, StatefulInteractiveElement,
@@ -27,6 +16,16 @@ use gpui::{
     AppContext, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement, KeyBinding,
     Length, MouseButton, ParentElement, Render, Styled, Task, Window, div, prelude::FluentBuilder,
 };
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::IndexPath;
+use guiraffe_core::props::Size;
+use guiraffe_core::props::{Selectable, Sizable};
+use guiraffe_gpui::StyledExt;
+use guiraffe_gpui::TestSupportExt as _;
+use guiraffe_gpui::v_flex;
+use guiraffe_layout::scroll::Scrollbar;
+use guiraffe_layout::virtual_list::{VirtualListScrollHandle, v_virtual_list};
+use guiraffe_text::actions::{Cancel, Confirm, SelectDown, SelectUp};
 
 pub(crate) fn init(cx: &mut App) {
     let context: Option<&str> = Some("GrList");
@@ -631,7 +630,7 @@ where
                         })
                         .track_scroll(&scroll_handle)
                         .map(|list| {
-                            crate::kit::base::ScrollBounce::new(
+                            guiraffe_layout::scroll::ScrollBounce::new(
                                 "list-scroll-bounce",
                                 &scroll_handle,
                                 list,
@@ -893,7 +892,7 @@ mod measurement_tests {
 
     #[gpui::test]
     fn scroll_bounce_list_accepts_a_reverse_wheel_during_return(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let (view, cx) = cx.add_window_view(|window, cx| {
             BounceList(cx.new(|cx| ListState::new(Delegate { counts: vec![40] }, window, cx)))
         });
@@ -929,7 +928,7 @@ mod measurement_tests {
 
     #[gpui::test]
     fn measures_an_existing_row_when_the_requested_item_is_absent(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let window = cx.add_empty_window();
         window.draw(
             gpui::point(px(0.), px(0.)),
@@ -986,7 +985,7 @@ mod measurement_tests {
 
     #[gpui::test]
     fn list_state_has_list_role(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let window = cx.add_empty_window();
         window.draw(
             gpui::point(px(0.), px(0.)),

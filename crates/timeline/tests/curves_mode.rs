@@ -61,7 +61,7 @@ struct Mounted<'a> {
 
 fn mount(cx: &mut TestAppContext, host_binds_tab: bool) -> Mounted<'_> {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
         if host_binds_tab {
@@ -84,7 +84,7 @@ fn mount(cx: &mut TestAppContext, host_binds_tab: bool) -> Mounted<'_> {
             toggles: toggles.clone(),
         });
         parts = Some((sheet, host.read(cx).sibling.clone()));
-        guiraffe_components::kit::base::Root::new(host, window, cx)
+        guiraffe_core::root::Root::new(host, window, cx)
     });
     vcx.simulate_resize(size(px(800.), px(400.)));
     vcx.run_until_parked();

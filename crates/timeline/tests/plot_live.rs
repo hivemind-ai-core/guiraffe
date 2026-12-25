@@ -344,7 +344,7 @@ impl Render for OverlayHost {
 #[guiraffe_gpui::test]
 fn live_view_inside_popover_repaints_without_root(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
     });

@@ -7,8 +7,8 @@ use guiraffe_commands::{
 };
 use guiraffe_components::Text;
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable as _;
 use guiraffe_core::Size;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Render, SharedString, Styled, Window, div,
@@ -207,13 +207,13 @@ impl Render for KeymapDemo {
                         div()
                             .flex()
                             .gap_2()
-                            .child(Button::new("open-palette").with_size(guiraffe_components::kit::Size::Medium).label("Open command palette").on_click(
+                            .child(Button::new("open-palette").with_size(guiraffe_core::props::Size::Medium).label("Open command palette").on_click(
                                 move |_, window, cx| {
                                     let _ = palette.open_spotlight(window, cx);
                                 },
                             ))
                             .child(
-                                Button::new("toggle-conflicts").with_size(guiraffe_components::kit::Size::Medium)
+                                Button::new("toggle-conflicts").with_size(guiraffe_core::props::Size::Medium)
                                     .label(label)
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_conflicts(cx))),
                             ),

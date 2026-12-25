@@ -19,6 +19,7 @@ image = { version = "0.25", default-features = false }
 guiraffe-gpui.workspace = true
 guiraffe-components.workspace = true
 guiraffe-core.workspace = true
+guiraffe-text.workspace = true
 guiraffe-dnd.workspace = true
 guiraffe-geometry.workspace = true
 guiraffe-icons.workspace = true

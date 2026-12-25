@@ -6,11 +6,11 @@ use super::{
 };
 use crate::icon::Icon;
 use crate::icon::IconName;
-use crate::kit::{
-    ActiveTheme as _, Disableable as _, IndexPath, Sizable as _, Size, StyleSized as _, h_flex,
-};
 use crate::list::{ListDelegate, ListState};
+use guiraffe_core::props::{Disableable as _, Sizable as _, Size, StyleSized as _};
 use guiraffe_core::protocol::Source;
+use guiraffe_core::{ActiveTheme as _, IndexPath};
+use guiraffe_gpui::h_flex;
 use guiraffe_gpui::{
     AnyElement, App, Context, IntoElement, ParentElement as _, Styled as _, Task, WeakEntity,
     Window, div, px,

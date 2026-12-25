@@ -1,16 +1,15 @@
 //! The unstyled modal host: focus trap, keyboard actions and dismissal.
 use std::rc::Rc;
 
-use guiraffe_components::kit::base::{
-    FocusTrapElement as _, StyledExt as _, TestSupportExt as _,
-    actions::{Cancel, Confirm},
-};
+use guiraffe_core::root::FocusTrapElement as _;
 use guiraffe_gpui::{
     AnyElement, App, ClickEvent, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
     KeyBinding, MouseButton, ParentElement, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window, anchored, deferred, div,
     point, prelude::FluentBuilder as _, px,
 };
+use guiraffe_gpui::{StyledExt as _, TestSupportExt as _};
+use guiraffe_text::actions::{Cancel, Confirm};
 
 use super::{Closed, Decision};
 
@@ -199,11 +198,11 @@ mod tests {
                 )
             }
         }
-        cx.update(guiraffe_components::kit::base::init);
+        cx.update(guiraffe_components::init);
         let (_, cx) = cx.add_window_view(|_, _| Named);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let dialog = cx.update(|window, _| {
-            guiraffe_components::kit::base::test_support::snapshots(window)
+            guiraffe_gpui::test_support::snapshots(window)
                 .into_iter()
                 .find(|node| node.role() == Some(Role::Dialog))
                 .expect("a dialog node")
@@ -236,7 +235,7 @@ mod tests {
             }
         }
 
-        cx.update(guiraffe_components::kit::base::init);
+        cx.update(guiraffe_components::init);
         let bounds = Rc::new(Cell::new(Bounds::default()));
         let (_, cx) = cx.add_window_view({
             let bounds = bounds.clone();
@@ -273,7 +272,7 @@ mod tests {
             }
         }
 
-        cx.update(guiraffe_components::kit::base::init);
+        cx.update(guiraffe_components::init);
         let handle = Rc::new(Cell::new(true));
         let (_, cx) = cx.add_window_view({
             let handle = handle.clone();
@@ -306,7 +305,7 @@ mod tests {
             }
         }
 
-        cx.update(guiraffe_components::kit::base::init);
+        cx.update(guiraffe_components::init);
         let bounds = Rc::new(Cell::new(Bounds::default()));
         let (_, cx) = cx.add_window_view({
             let bounds = bounds.clone();

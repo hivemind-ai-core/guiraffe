@@ -1,7 +1,7 @@
 mod common;
 use guiraffe_components::button::Button;
 use guiraffe_components::input::{Input, InputState};
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_gpui::test::{TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Context, Entity, Role, SharedString, TestAppContext, Window, div, prelude::*, px,
@@ -35,7 +35,7 @@ impl Render for Profile {
             )
             .child(
                 Button::new("save")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Save")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.submitted = Some(this.name.read(cx).value());
@@ -55,7 +55,7 @@ impl Render for Profile {
 
 #[guiraffe_gpui::test]
 fn saves_a_profile_through_the_ui(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, profile) =
         common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
             let view = cx.new(|cx| Profile {

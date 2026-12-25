@@ -99,7 +99,7 @@ impl guiraffe_core::protocol::Interceptor for Recorder {
 
 fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
     });

@@ -1,16 +1,20 @@
 use std::rc::Rc;
 
-use crate::kit::base::{Placement, Positioner};
 use gpui::{
     App, Bounds, ClickEvent, Corners, ElementId, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, RenderOnce, SharedString, Styled as _, Window, canvas, deferred,
     div, prelude::FluentBuilder as _, px,
 };
+use guiraffe_core::root::Positioner;
+use guiraffe_gpui::Placement;
 
 use super::handle::SurfaceHandler;
 use crate::button::Button;
-use crate::kit::base::TestSupportExt as _;
-use crate::kit::{ActiveTheme as _, Sizable as _, ThemeStyled as _, h_flex};
+use crate::styled::ThemeStyled as _;
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_core::props::Sizable as _;
+use guiraffe_gpui::TestSupportExt as _;
+use guiraffe_gpui::h_flex;
 
 /// The height of a menu row.
 const ROW_HEIGHT: Pixels = px(32.);
@@ -156,7 +160,7 @@ impl RenderOnce for EditMenu {
                         }),
                 ),
         )
-        .with_priority(crate::kit::base::POPUP_PRIORITY)
+        .with_priority(guiraffe_core::root::POPUP_PRIORITY)
     }
 }
 

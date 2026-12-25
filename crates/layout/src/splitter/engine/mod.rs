@@ -6,8 +6,10 @@ use guiraffe_gpui::{
     Along, App, Axis, Bounds, Context, ElementId, EventEmitter, IsZero, Pixels, Window, px,
 };
 
+mod handle_appearance;
 mod panel;
 mod resize_handle;
+pub use handle_appearance::{render_resize_handle, resize_handle_appearance};
 pub use panel::*;
 pub use resize_handle::{
     HandleEdge, ResizeHandle, ResizeHandleContext, ResizeHandleRenderer, ResizeHandleState,

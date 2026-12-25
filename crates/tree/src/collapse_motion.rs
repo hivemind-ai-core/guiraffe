@@ -173,16 +173,15 @@ mod tests {
 
         fn run(cx: &mut TestAppContext, global: bool) -> (Option<f32>, Option<f32>, usize) {
             cx.update(|cx| {
-                guiraffe_components::kit::base::init(cx);
-                guiraffe_components::kit::init(cx);
+                guiraffe_components::init(cx);
+                guiraffe_components::init(cx);
                 guiraffe_core::apply(Default::default(), cx);
                 guiraffe_motion::MotionPrefs::set(prefs(global), cx);
             });
             let view = cx.new(|cx| TreeList::new(Rc::new(Data), cx));
             let v2 = view.clone();
-            let (_, window) = cx.add_window_view(|window, cx| {
-                guiraffe_components::kit::base::Root::new(v2, window, cx)
-            });
+            let (_, window) =
+                cx.add_window_view(|window, cx| guiraffe_core::root::Root::new(v2, window, cx));
             window.run_until_parked();
             view.update(window, |view, cx| view.set_expanded(0, true, cx));
             window.run_until_parked();

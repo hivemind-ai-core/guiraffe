@@ -7,7 +7,9 @@ use gpui::{
 
 use super::{EditorState, Input};
 use crate::input::input_menu::InputMenu;
-use crate::kit::{ActiveTheme as _, RoleOverride, Sizable, Size, StyledExt as _};
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_core::props::{Sizable, Size};
+use guiraffe_gpui::{RoleOverride, StyledExt as _};
 
 /// A code editor takes its rows from the font, so that a smaller or larger
 /// font keeps its leading in proportion.
@@ -201,7 +203,7 @@ mod tests {
 
     /// The row height the editor laid out with, which follows its font size.
     fn line_height(cx: &mut TestAppContext, text_size: Option<Pixels>) -> Pixels {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let mut state = None;
         let (_, cx) = cx.add_window_view(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).default_value("fn main() {}"));
@@ -248,7 +250,7 @@ mod tests {
     /// How far the text starts below the top of the editor's frame, and the
     /// row height it laid out with.
     fn top_inset(cx: &mut TestAppContext, size: Option<Size>) -> (Pixels, Pixels) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let mut state = None;
         let (_, cx) = cx.add_window_view(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).default_value("fn main() {}"));
@@ -291,7 +293,7 @@ mod tests {
     fn language_config_works_without_render_sync(cx: &mut TestAppContext) {
         use crate::input::{AutoClosingPair, language_config::LanguageConfig, set_language_config};
         use gpui::EntityInputHandler as _;
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let mut state = None;
         let (_, cx) = cx.add_window_view(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).language("plaintext"));
@@ -347,7 +349,7 @@ mod tests {
                 cx,
             )
         });
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         cx.add_window_view(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).language("PYTHON"));
             editor.update(cx, |state, cx| {
@@ -372,7 +374,7 @@ mod tests {
     #[gpui::test]
     fn syntax_follows_language_before_first_render_and_after_switch(cx: &mut TestAppContext) {
         use gpui::EntityInputHandler as _;
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         cx.add_window_view(|window, cx| {
             let editor = cx.new(|cx| {
                 EditorState::new(window, cx)
@@ -404,7 +406,7 @@ mod tests {
     #[gpui::test]
     fn python_pairing_uses_pre_edit_context(cx: &mut TestAppContext) {
         use gpui::EntityInputHandler as _;
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         for (before, cursor, typed, expected) in [
             ("x = ", 4, "\"", "x = \"\""),
             ("x = f\"{value}\"", 12, "(", "x = f\"{value()}\""),
@@ -437,7 +439,7 @@ mod tests {
     fn generated_comment_closer_survives_syntax_changes(cx: &mut TestAppContext) {
         use crate::input::{AutoClosingPair, SyntaxContext, language_config::LanguageConfig};
         use gpui::EntityInputHandler as _;
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         cx.update(|cx| {
             crate::input::set_language_config(
                 "rust",
@@ -481,7 +483,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let _ = cx.add_window_view(|window, cx| {
             let state = cx.new(|cx| EditorState::new(window, cx));
             assert!(Editor::new(&state).paste_handler.is_none());

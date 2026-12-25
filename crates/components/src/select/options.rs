@@ -1,4 +1,4 @@
-use crate::kit::IndexPath;
+use guiraffe_core::IndexPath;
 use guiraffe_gpui::{AnyElement, App, IntoElement, SharedString, Window};
 use std::{ops::Range, rc::Rc};
 

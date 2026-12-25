@@ -6,7 +6,7 @@ your app
   ├─ components           layout, inputs, overlays, datagrid, sheet, charts, flow, ...
   ├─ app services         state, router, commands, windows, motion, tray
   ├─ guiraffe-core        theme tokens, style context, focus and press behavior
-  └─ GPUI Kit + GPUI      widgets, text, layout, GPU rendering
+  └─ GPUI fork            elements, text, layout, GPU rendering
 ```
 
 Each crate is usable without the others above it. `guiraffe-state` is optional.

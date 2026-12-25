@@ -1,8 +1,8 @@
 //! The input menu drawn as a [`PopupMenu`].
 //!
-//! It renders the menu through an overlay held by [`crate::kit::Root`], clipped to the window.
+//! It renders the menu through an overlay held by [`guiraffe_core::root::Root`], clipped to the window.
 
-use crate::kit::root::WindowState;
+use crate::window_state::WindowState;
 use gpui::{
     App, Context, DismissEvent, Entity, FocusHandle, Focusable, IntoElement, ParentElement, Pixels,
     Point, Render, Subscription, Window, anchored, deferred, div, px,
@@ -12,7 +12,7 @@ use crate::menu::{PopupMenu, PopupMenuItem};
 
 use super::InputMenuItem;
 
-/// Overlay held by [`crate::kit::Root`] that renders the active fallback popup menu, if any.
+/// Overlay held by [`guiraffe_core::root::Root`] that renders the active fallback popup menu, if any.
 pub(crate) struct InputMenuOverlay {
     active: Option<ActiveMenu>,
 }
@@ -122,14 +122,14 @@ impl Render for InputMenuOverlay {
                         .snap_to_window_with_margin(px(8.))
                         .child(active.menu.clone()),
                 )
-                .with_priority(crate::kit::base::POPUP_PRIORITY),
+                .with_priority(guiraffe_core::root::POPUP_PRIORITY),
             );
         }
         root
     }
 }
 
-/// Show the fallback popup menu through [`crate::kit::Root`]'s overlay.
+/// Show the fallback popup menu through [`guiraffe_core::root::Root`]'s overlay.
 pub(super) fn show(
     items: Vec<InputMenuItem>,
     position: Point<Pixels>,

@@ -26,7 +26,7 @@ PLUMBING = re.compile(
     r"collections::|indexmap::|<indexmap::)"
 )
 # Frames that say whose work it is, other than GPUI's: a component, or the view's own render.
-OWNER = re.compile(r"^<?(guiraffe_components::kit::|rerender_sites::RowView as )")
+OWNER = re.compile(r"^<?(guiraffe_(components|layout|text)::|rerender_sites::RowView as )")
 
 # What a site's allocation is for, by the first pattern the site matches.
 CATEGORIES = [

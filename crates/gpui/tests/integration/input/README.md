@@ -161,7 +161,7 @@ buttons, and clicking the body of Textarea/Editor before editing. Run it alongsi
 ## Writing a regression case
 
 Start with the smallest user sequence that demonstrates the bug. Mount the
-real component through `guiraffe_components::kit::base::open_window` after `guiraffe_components::kit::init`, retain its
+real component through `guiraffe_core::root::open_window` after `guiraffe_components::init`, retain its
 state and give it a stable ID. Click it, send keyboard or
 pointer events, and assert the result after each meaningful step. See
 [`lifecycle.rs`](lifecycle.rs) for a workflow applied to all three controls.

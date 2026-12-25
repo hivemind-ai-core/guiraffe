@@ -40,10 +40,10 @@ impl Render for HistoryInputs {
 fn inputs(
     cx: &mut TestAppContext,
 ) -> (
-    WindowHandle<guiraffe_components::kit::base::Root>,
+    WindowHandle<guiraffe_core::root::Root>,
     Entity<HistoryInputs>,
 ) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     common::open_window(cx, None, |window, cx| {
         cx.new(|cx| HistoryInputs {
             text: cx.new(|cx| InputState::new(window, cx)),

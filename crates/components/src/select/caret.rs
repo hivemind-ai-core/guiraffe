@@ -1,6 +1,6 @@
 use crate::icon::Icon;
 use crate::icon::IconName;
-use crate::kit::{Sizable as _, Size};
+use guiraffe_core::props::{Sizable as _, Size};
 use guiraffe_gpui::{
     App, Hsla, IntoElement, RenderOnce, Styled as _, Window, prelude::FluentBuilder as _,
 };

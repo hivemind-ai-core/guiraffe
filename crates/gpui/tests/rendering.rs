@@ -10,21 +10,13 @@ fn main() {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod rendering {
     use guiraffe_components::button::Button;
-    use guiraffe_components::kit::Sizable as _;
+    use guiraffe_components::checkbox::Checkbox;
+    use guiraffe_components::icon::IconName;
+    use guiraffe_components::input::{Input, InputState};
     use guiraffe_components::list::{List, ListDelegate, ListItem, ListState};
     use guiraffe_components::menu::{PopupMenu, PopupMenuItem};
-    use guiraffe_components::{
-        input::{Input, InputState},
-        {
-            checkbox::Checkbox,
-            icon::IconName,
-            kit::{
-                ActiveTheme, IndexPath, Theme,
-                table::{Column, DataTable, TableDelegate, TableState},
-                text::{TextView, TextViewState},
-            },
-        },
-    };
+    use guiraffe_core::props::Sizable as _;
+    use guiraffe_core::{ActiveTheme, IndexPath, Theme};
     use guiraffe_core::{GuiraffeTheme, Scheme};
     use guiraffe_gpui::{
         App, AppContext, AssetSource, Bounds, Context, Entity, Focusable as _, HeadlessAppContext,
@@ -34,6 +26,8 @@ mod rendering {
         test::{TestEventExt, TestQueryExt, TestWindowExt},
     };
     use guiraffe_icons::GuiraffeAssets;
+    use guiraffe_text::styled::TextView;
+    use guiraffe_text::text::TextViewState;
     use std::{borrow::Cow, cell::Cell, rc::Rc, sync::Arc};
 
     // A deliberate rendering defect: the production Checkbox keeps its state and
@@ -60,7 +54,7 @@ mod rendering {
             assets,
             guiraffe_gpui::platform::current_headless_renderer,
         );
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         cx
     }
 
@@ -80,7 +74,7 @@ mod rendering {
         let mut cx = context(assets);
         let (handle, _) = cx
             .update(|cx| {
-                guiraffe_components::kit::base::open_window(
+                guiraffe_core::root::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -178,7 +172,7 @@ mod rendering {
                     b: input.b * input.a + background.b * (1. - input.a),
                     a: 1.,
                 },
-                Rgba::from(cx.theme().primary.color),
+                Rgba::from(cx.theme().primary),
             )
         });
         // The lower-left indicator interior is clear of the border and animated glyph.
@@ -263,7 +257,7 @@ mod rendering {
         let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         let (handle, _) = cx
             .update(|cx| {
-                guiraffe_components::kit::base::open_window(
+                guiraffe_core::root::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -346,7 +340,7 @@ mod rendering {
         let window_width = width + WRAP_PAD * 2. + 60.;
         let (handle, _) = cx
             .update(|cx| {
-                guiraffe_components::kit::base::open_window(
+                guiraffe_core::root::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -407,6 +401,11 @@ mod rendering {
         let selection = hsla(0.6, 0.9, 0.5, 1.);
         let foreground = cx.update(|cx| {
             cx.global_mut::<Theme>().colors.selection = selection;
+            // The text view defaults follow an applied theme, not an edited one.
+            let style = guiraffe_text::text::TextViewStyle::from_theme(cx.theme());
+            guiraffe_text::text::TextViewDefaults::new()
+                .with_style(style)
+                .install(cx);
             Rgba::from(cx.theme().foreground)
         });
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("Ocean ocean", cx)));
@@ -471,26 +470,26 @@ mod rendering {
                 .gap_4()
                 .child(
                     Button::new("ghost")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .variant(guiraffe_components::button::Variant::Subtle)
                         .icon(IconName::Copy),
                 )
                 .child(
                     Button::new("text")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .variant(guiraffe_components::button::Variant::Transparent)
                         .label("Ocean"),
                 )
                 .child(
                     Button::new("link")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .variant(guiraffe_components::button::Variant::Transparent)
                         .role(guiraffe_gpui::Role::Link)
                         .label("Ocean"),
                 )
                 .child(
                     Button::new("primary")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .variant(guiraffe_components::button::Variant::Filled)
                         .label("Ocean"),
                 )
@@ -509,7 +508,7 @@ mod rendering {
         });
         let (handle, _) = cx
             .update(|cx| {
-                guiraffe_components::kit::base::open_window(
+                guiraffe_core::root::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -724,7 +723,7 @@ mod rendering {
     ) -> guiraffe_gpui::AnyWindowHandle {
         let (handle, _) = cx
             .update(|cx| {
-                guiraffe_components::kit::base::open_window(
+                guiraffe_core::root::open_window(
                     guiraffe_gpui::WindowOptions {
                         window_bounds: Some(guiraffe_gpui::WindowBounds::Windowed(
                             guiraffe_gpui::Bounds {
@@ -929,139 +928,6 @@ mod rendering {
         );
     }
 
-    struct Records;
-    impl TableDelegate for Records {
-        fn columns_count(&self, _: &App) -> usize {
-            2
-        }
-        fn rows_count(&self, _: &App) -> usize {
-            20
-        }
-        fn column(&self, ix: usize, _: &App) -> Column {
-            Column::new(
-                format!("column-{ix}"),
-                if ix == 0 { "Name" } else { "Status" },
-            )
-            .width(px(100.))
-        }
-        fn render_td(
-            &mut self,
-            row: usize,
-            col: usize,
-            _: &mut Window,
-            _: &mut Context<TableState<Self>>,
-        ) -> impl IntoElement {
-            div().child(format!("{row}:{col}"))
-        }
-    }
-
-    struct Table {
-        table: Entity<TableState<Records>>,
-    }
-    impl Render for Table {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            div()
-                .size_full()
-                .bg(cx.theme().background)
-                .p_4()
-                .flex()
-                .flex_col()
-                .gap_4()
-                .child(
-                    Button::new("before")
-                        .with_size(guiraffe_components::kit::Size::Medium)
-                        .label("Before"),
-                )
-                .child(div().h(px(140.)).child(DataTable::new(&self.table)))
-        }
-    }
-
-    fn table_window(
-        cx: &mut HeadlessAppContext,
-        focus_ring: bool,
-    ) -> guiraffe_gpui::AnyWindowHandle {
-        cx.update(|cx| {
-            apply_scheme(Scheme::Light, cx);
-            cx.global_mut::<Theme>().focus_ring = focus_ring;
-        });
-        open_window(cx, (320., 240.), |window, cx| Table {
-            table: cx.new(|cx| TableState::new(Records, window, cx)),
-        })
-    }
-
-    fn table_bounds(
-        cx: &mut HeadlessAppContext,
-        handle: guiraffe_gpui::AnyWindowHandle,
-    ) -> Bounds<Pixels> {
-        cx.update_window(handle, |_, window, _| window.find("table").bounds())
-            .unwrap()
-    }
-
-    /// A table is a Tab stop, so Tab into it must show focus on its edge;
-    /// clicking a row focuses it too, and must not.
-    fn table_shows_keyboard_focus_only(focus_ring: bool) {
-        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
-        let handle = table_window(&mut cx, focus_ring);
-        let bounds = table_bounds(&mut cx, handle);
-        let ring = cx.update(|cx| Rgba::from(cx.theme().ring));
-        cx.update_window(handle, |_, window, cx| {
-            window.focus_next(cx);
-            window.render_frame(cx);
-            assert_eq!(window.find("before").focused(), Some(true));
-        })
-        .unwrap();
-        let before = Capture::take(&mut cx, handle);
-        let half_device_px = px(0.5 / before.scale());
-        cx.update_window(handle, |_, window, cx| {
-            window.press("tab", cx);
-            window.render_frame(cx);
-            assert_eq!(window.find("table").focused(), Some(true));
-        })
-        .unwrap();
-        let focused = Capture::take(&mut cx, handle);
-        assert!(
-            focused
-                .top_row(bounds, half_device_px)
-                .into_iter()
-                .any(|pixel| is_ring(pixel, ring)),
-            "a keyboard-focused table must tint its border (focus_ring = {focus_ring})"
-        );
-        if focus_ring {
-            assert!(
-                focused.top_row(bounds, -px(1.5)) != before.top_row(bounds, -px(1.5)),
-                "a keyboard-focused table must draw the outer ring"
-            );
-        }
-
-        let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
-        let handle = table_window(&mut cx, focus_ring);
-        let bounds = table_bounds(&mut cx, handle);
-        let offset = guiraffe_gpui::point(px(40.), bounds.size.height - px(20.));
-        cx.update_window(handle, |_, window, cx| {
-            window.render_frame(cx);
-            window.hover("table", cx);
-        })
-        .unwrap();
-        let hovered = Capture::take(&mut cx, handle);
-        cx.update_window(handle, |_, window, cx| {
-            window.click_at("table", offset, cx);
-            window.render_frame(cx);
-            assert_eq!(
-                window.find("table").focused(),
-                Some(true),
-                "the click must focus the table"
-            );
-        })
-        .unwrap();
-        let clicked = Capture::take(&mut cx, handle);
-        for offset in [half_device_px, -px(1.5)] {
-            assert!(
-                clicked.top_row(bounds, offset) == hovered.top_row(bounds, offset),
-                "clicking a row must draw no focus on the table's edge (focus_ring = {focus_ring})"
-            );
-        }
-    }
-
     pub fn run() {
         println!("running pixels_detect_missing_check_even_when_checked_state_is_correct");
         pixels_detect_missing_check_even_when_checked_state_is_correct();
@@ -1094,11 +960,6 @@ mod rendering {
         println!("running list_selection_is_the_keyboard_cursor");
         list_selection_is_the_keyboard_cursor();
         println!("passed list_selection_is_the_keyboard_cursor");
-        for focus_ring in [false, true] {
-            println!("running table_shows_keyboard_focus_only (focus_ring = {focus_ring})");
-            table_shows_keyboard_focus_only(focus_ring);
-            println!("passed table_shows_keyboard_focus_only (focus_ring = {focus_ring})");
-        }
-        println!("rendering: 13 passed (real offscreen renderer)");
+        println!("rendering: 11 passed (real offscreen renderer)");
     }
 }

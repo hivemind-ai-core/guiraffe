@@ -1,6 +1,6 @@
 use crate::{FrameLog, FrameSample, InspectStore};
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable;
+use guiraffe_core::props::Sizable;
 use guiraffe_core::{GuiraffeTheme, Size, StyleContext};
 use guiraffe_gpui::profiler::{FrameEvent, FrameTimingCollector};
 use guiraffe_gpui::{
@@ -397,7 +397,7 @@ impl DevtoolsPanel {
         let target = cx.entity_id();
         div().debug_selector(move || id.to_owned()).child(
             guiraffe_components::button::Button::new(id)
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label(text.into())
                 .on_click(move |_, _, cx| {
                     action(&shared, cx);
@@ -805,7 +805,7 @@ mod tests {
             let mut snap = Snapshotter::new()
                 .unwrap_or_else(|e| panic!("{e}"))
                 .with_setup(move |cx| {
-                    guiraffe_components::kit::init(cx);
+                    guiraffe_components::init(cx);
                     guiraffe_core::apply(
                         GuiraffeTheme {
                             scheme,
@@ -892,7 +892,7 @@ mod tests {
         }
         let mut handle = None;
         let (_, vcx) = cx.add_window_view(|_, cx| {
-            guiraffe_components::kit::init(cx);
+            guiraffe_components::init(cx);
             let tools = Devtools::new(cx);
             handle = Some(tools.clone());
             let app = cx.new(|_| App2 {
@@ -949,7 +949,7 @@ mod tests {
         let mut handle = None;
         let (_, vcx) = cx.add_window_view(|window, cx| {
             window.resize(guiraffe_gpui::size(px(1000.), px(900.)));
-            guiraffe_components::kit::init(cx);
+            guiraffe_components::init(cx);
             let tools = Devtools::new(cx);
             let store = guiraffe_state::Store::new(0u32, cx);
             let (adapter, _) = crate::inspect_store("s", &store, 16, |n| serde_json::json!(n), cx);

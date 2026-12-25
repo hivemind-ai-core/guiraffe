@@ -1,12 +1,13 @@
 use super::{Tab, base::Tabs};
-use guiraffe_components::kit::{
-    ActiveTheme, InteractiveElementExt as _, base::spring, h_flex, scroll::ScrollableMask,
-};
+use guiraffe_core::ActiveTheme;
 use guiraffe_gpui::{
     AnyElement, App, ElementId, Entity, EntityId, InteractiveElement, IntoElement, ParentElement,
     Pixels, RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled,
     Window, div, point, prelude::FluentBuilder as _, px,
 };
+use guiraffe_gpui::{InteractiveElementExt as _, h_flex};
+use guiraffe_layout::scroll::ScrollableMask;
+use guiraffe_motion::kit::motion::spring;
 use std::rc::Rc;
 
 #[derive(IntoElement)]
@@ -255,13 +256,13 @@ impl TabReveal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use guiraffe_components::kit::scroll::ScrollableElement as _;
     use guiraffe_gpui::{Context, Modifiers, Render, TestAppContext};
+    use guiraffe_layout::scroll::ScrollableElement as _;
     fn draw(cx: &mut guiraffe_gpui::VisualTestContext) {
         cx.run_until_parked();
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
-    use guiraffe_components::kit::Selectable as _;
+    use guiraffe_core::props::Selectable as _;
     struct ScrollHarness {
         scroll_handle: ScrollHandle,
     }
@@ -377,7 +378,7 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn scrolling_to_a_tab_uses_logical_tab_indices(cx: &mut TestAppContext) {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         let scroll_handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -408,7 +409,7 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn scrolling_to_a_new_tab_preserves_the_explicit_target(cx: &mut TestAppContext) {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -439,7 +440,7 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn closing_an_unselected_trailing_tab_preserves_manual_scrolling(cx: &mut TestAppContext) {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -468,7 +469,7 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn changing_selection_does_not_move_manual_scrolling(cx: &mut TestAppContext) {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -496,7 +497,7 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn changing_tab_labels_does_not_move_manual_scrolling(cx: &mut TestAppContext) {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -524,7 +525,7 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn moving_the_tab_bar_preserves_manual_scrolling(cx: &mut TestAppContext) {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -587,7 +588,7 @@ mod tests {
         reduce_motion: bool,
     ) -> &mut guiraffe_gpui::VisualTestContext {
         cx.update(|cx| {
-            guiraffe_components::kit::init(cx);
+            guiraffe_components::init(cx);
             cx.set_reduce_motion(reduce_motion);
         });
         let (_, cx) = cx.add_window_view(move |_, _| ClickRevealHarness { scroll_handle });
@@ -724,7 +725,7 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn vertical_mouse_wheel_scrolls_with_and_without_a_tracked_handle(cx: &mut TestAppContext) {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         {
             for tracked in [false, true] {
                 let scroll_handle = tracked.then(ScrollHandle::new);
@@ -805,7 +806,7 @@ mod tests {
     impl Render for NestedWheelHarness {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             match &self.parent {
-                WheelParent::Div(parent) => guiraffe_components::kit::v_flex()
+                WheelParent::Div(parent) => guiraffe_gpui::v_flex()
                     .id("wheel-parent")
                     .w(px(160.))
                     .h(px(100.))
@@ -821,7 +822,7 @@ mod tests {
                     )
                     .child(div().h(px(400.)).flex_shrink_0())
                     .into_any_element(),
-                WheelParent::Scrollable => guiraffe_components::kit::v_flex()
+                WheelParent::Scrollable => guiraffe_gpui::v_flex()
                     .w(px(160.))
                     .h(px(100.))
                     .child(
@@ -863,7 +864,7 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn vertical_mouse_wheel_uses_tabs_before_scrolling_ancestors(cx: &mut TestAppContext) {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         for parent_kind in 0..3 {
             for (tabs, at_end) in [(6, false), (6, true), (1, false)] {
                 let scroll_handle = ScrollHandle::new();
@@ -951,7 +952,7 @@ mod tests {
     fn vertical_mouse_wheel_uses_the_scroll_viewports_inherited_line_height(
         cx: &mut TestAppContext,
     ) {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         for (font_size, line_height) in [(px(12.), px(18.)), (px(24.), px(48.))] {
             let scroll_handle = ScrollHandle::new();
             let (_, cx) = cx.add_window_view({
@@ -1042,7 +1043,7 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn vertical_mouse_wheel_respects_the_viewport_and_occluding_surfaces(cx: &mut TestAppContext) {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();

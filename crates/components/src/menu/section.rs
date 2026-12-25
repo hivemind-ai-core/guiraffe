@@ -5,8 +5,8 @@
 //! ([`super::PopupMenu::section_style`]), the style context's scoped style
 //! ([`guiraffe_core::menu_section`]), the per-theme global ([`MenuSectionStyles`]),
 //! and finally theme-derived defaults.
-use crate::kit::{ActiveTheme, Colorize as _};
 use gpui::{App, Hsla, Pixels, SharedString, px};
+use guiraffe_core::{ActiveTheme, Colorize as _};
 use guiraffe_core::{MenuHighlight, MenuSectionAlign, MenuSectionStyle, MenuSectionStyles};
 
 /// A fully resolved section style.

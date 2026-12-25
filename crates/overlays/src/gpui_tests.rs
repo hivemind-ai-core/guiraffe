@@ -3,8 +3,9 @@ use crate::{
     toast::{Toast, ToastId},
     *,
 };
-use guiraffe_components::kit::Sizable as _;
-use guiraffe_components::kit::base::{Root, TestSupportExt};
+use guiraffe_core::props::Sizable as _;
+use guiraffe_core::root::Root;
+use guiraffe_gpui::TestSupportExt;
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
     AppContext, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render,
@@ -137,8 +138,7 @@ fn stacked_modal_escape_policy_and_focus_restore(cx: &mut TestAppContext) {
             .expect("second");
             window.render_frame(cx);
             window.press("tab", cx);
-            let trap =
-                guiraffe_components::kit::base::active_focus_trap(window, cx).expect("modal trap");
+            let trap = guiraffe_core::root::active_focus_trap(window, cx).expect("modal trap");
             assert!(trap.contains_focused(window, cx));
             window.press("escape", cx);
             assert_eq!(
@@ -377,7 +377,7 @@ fn loading_overlay_blocks_pointer_only_when_visible(cx: &mut TestAppContext) {
     let output = clicks.clone();
     let (handle, view) = cx
         .update(|cx| {
-            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_core::root::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| Loading {
                     loading: true,
                     clicks: output,
@@ -463,7 +463,7 @@ fn window_destruction_cancels_pending_confirm(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn repeated_init_preserves_theme_and_window_state(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_core::apply(
             guiraffe_core::GuiraffeTheme {
                 primary: guiraffe_core::ColorName::Violet,
@@ -634,7 +634,7 @@ fn affix_anchors_all_six_positions(cx: &mut TestAppContext) {
     cx.update(init);
     let (handle, view) = cx
         .update(|cx| {
-            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_core::root::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| AffixDemo {
                     position: toast::ToastPosition::TopLeft,
                 })
@@ -697,7 +697,7 @@ fn the_settings_cap_visible_toasts_and_a_dismissal_promotes_the_next(cx: &mut Te
 }
 #[guiraffe_gpui::test]
 fn a_modal_answers_once(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::base::actions::Confirm;
+    use guiraffe_text::actions::Confirm;
     cx.update(init);
     let handle = open(cx);
     let answers = Rc::new(Cell::new(0));
@@ -738,7 +738,7 @@ fn review_4_stacked_confirm_resolves_its_own_id(cx: &mut TestAppContext) {
             window.render_frame(cx);
             window.focus(&first_focus, cx);
             window.dispatch_action(
-                Box::new(guiraffe_components::kit::base::actions::Confirm { secondary: false }),
+                Box::new(guiraffe_text::actions::Confirm { secondary: false }),
                 cx,
             );
             (first, second)
@@ -783,7 +783,7 @@ fn review_8_tooltip_ui_uses_cross_axis_solver(cx: &mut TestAppContext) {
     cx.update(init);
     let (handle, _) = cx
         .update(|cx| {
-            guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+            guiraffe_core::root::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| PositionedTooltip)
             })
         })
@@ -862,23 +862,19 @@ fn review_13_loading_blocks_keyboard_then_restores_input(cx: &mut TestAppContext
     cx.update(init);
     let (handle, view) = cx
         .update(|cx| {
-            guiraffe_components::kit::base::open_window(
-                WindowOptions::default(),
-                cx,
-                |window, cx| {
-                    cx.new(|cx| {
-                        let input = cx.new(|cx| {
-                            let input = InputState::new(window, cx);
-                            input.focus(window, cx);
-                            input
-                        });
-                        KeyboardLoading {
-                            input,
-                            loading: true,
-                        }
-                    })
-                },
-            )
+            guiraffe_core::root::open_window(WindowOptions::default(), cx, |window, cx| {
+                cx.new(|cx| {
+                    let input = cx.new(|cx| {
+                        let input = InputState::new(window, cx);
+                        input.focus(window, cx);
+                        input
+                    });
+                    KeyboardLoading {
+                        input,
+                        loading: true,
+                    }
+                })
+            })
         })
         .expect("window");
     cx.update_window(handle, |_, window, cx| {
@@ -1033,7 +1029,7 @@ fn escape_closes_popover_before_its_modal_and_restores_focus(cx: &mut TestAppCon
                 Popover::new("nested-popover")
                     .trigger(
                         Button::new("popover-trigger")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("Options"),
                     )
                     .content(|_, _, _| div().child("Choices")),
@@ -1083,8 +1079,7 @@ fn validation_failure_keeps_modal_and_focus_inside(cx: &mut TestAppContext) {
         assert_eq!(attempts.get(), 1);
         let host = OverlayHost::entity(window, cx).expect("host");
         assert_eq!(host.read(cx).stack().top().map(|entry| entry.id), Some(id));
-        let trap =
-            guiraffe_components::kit::base::active_focus_trap(window, cx).expect("modal trap");
+        let trap = guiraffe_core::root::active_focus_trap(window, cx).expect("modal trap");
         assert!(trap.contains_focused(window, cx));
     })
     .expect("window");

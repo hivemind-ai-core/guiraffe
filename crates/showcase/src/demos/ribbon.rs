@@ -10,7 +10,7 @@ use guiraffe_commands::{
     },
 };
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
@@ -260,7 +260,7 @@ impl Render for RibbonDemo {
             .child(
                 div().flex().gap_2().child(
                     Button::new("toggle-selection")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .label(label)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.selection = !this.selection;

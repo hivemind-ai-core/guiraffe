@@ -1,14 +1,13 @@
 //! The one tooltip a window shows at a time, and how long it takes to come and go.
 use std::{rc::Rc, time::Duration};
 
-use crate::kit::{
-    animation::{EffectTransition, ease_in_out_cubic, ease_out_cubic},
-    base::{Placement, Positioner},
-};
 use gpui::{
     AnyElement, AnyView, App, Bounds, Context, ElementId, Global, IntoElement, ParentElement as _,
     Pixels, Render, Task, Window, deferred, div, prelude::FluentBuilder as _, px,
 };
+use guiraffe_core::root::Positioner;
+use guiraffe_gpui::Placement;
+use guiraffe_motion::kit::animation::{EffectTransition, ease_in_out_cubic, ease_out_cubic};
 
 const TOOLTIP_PRIORITY: usize = 200;
 const WINDOW_MARGIN: Pixels = px(4.);
@@ -368,6 +367,6 @@ mod tests {
 
     #[test]
     fn tooltip_priority_exceeds_popup_layer() {
-        const { assert!(TOOLTIP_PRIORITY > crate::kit::base::POPUP_PRIORITY) };
+        const { assert!(TOOLTIP_PRIORITY > guiraffe_core::root::POPUP_PRIORITY) };
     }
 }

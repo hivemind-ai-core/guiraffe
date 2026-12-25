@@ -7,8 +7,8 @@ use gpui::{
     AnyElement, App, Context, Hsla, IntoElement, ParentElement as _, Render, RenderOnce,
     Styled as _, TestAppContext, Window, div, px,
 };
-use guiraffe_components::kit::{ActiveTheme as _, Theme};
 use guiraffe_components::list::{ListItem, ListSettings};
+use guiraffe_core::{ActiveTheme as _, Theme};
 
 /// Records the text color its parent hands down to its content.
 #[derive(IntoElement)]
@@ -36,7 +36,7 @@ impl Render for Harness {
 /// with that fill (white) differs from the page foreground (near black).
 fn init_blue_accent_theme(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         let colors = &mut cx.global_mut::<Theme>().colors;
         colors.foreground = gpui::rgb(0x0a0a0a).into();
         colors.accent = gpui::rgb(0x2563eb).into();

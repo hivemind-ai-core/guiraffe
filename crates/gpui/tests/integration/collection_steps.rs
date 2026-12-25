@@ -1,7 +1,7 @@
 use crate::common;
 
-use guiraffe_components::kit::IndexPath;
 use guiraffe_components::list::{List, ListDelegate, ListItem, ListState};
+use guiraffe_core::IndexPath;
 use guiraffe_gpui::test::{TestEventExt, TestQueryExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, Focusable, Modifiers, MouseButton, TestAppContext, Window,
@@ -71,10 +71,10 @@ impl Render for DocumentPicker {
 fn open_picker(
     cx: &mut TestAppContext,
 ) -> (
-    guiraffe_gpui::WindowHandle<guiraffe_components::kit::base::Root>,
+    guiraffe_gpui::WindowHandle<guiraffe_core::root::Root>,
     Entity<DocumentPicker>,
 ) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     common::open_window(cx, Some(size(px(320.), px(240.))), |window, cx| {
         cx.new(|cx| {
             let list = cx.new(|cx| ListState::new(Documents::default(), window, cx));

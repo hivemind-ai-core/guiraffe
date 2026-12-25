@@ -1,8 +1,8 @@
 //! Issue 279: a popover treats presses inside the overlays opened from it (a dropdown menu and
 //! its submenu, a Select list, a nested popover) as inside. A press outside the whole stack
 //! closes it all; Escape closes one level at a time, and focus returns per issue 276.
-use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::select::{Select, SelectState};
+use guiraffe_core::props::Sizable as _;
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
@@ -31,7 +31,7 @@ impl Render for LinkEditor {
                 Popover::new("link")
                     .trigger(
                         Button::new("link-trigger")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("Link")
                             .track_focus(&self.trigger),
                     )
@@ -56,7 +56,7 @@ impl Render for LinkEditor {
                                 Popover::new("inner")
                                     .trigger(
                                         Button::new("inner-trigger")
-                                            .with_size(guiraffe_components::kit::Size::Medium)
+                                            .with_size(guiraffe_core::props::Size::Medium)
                                             .label("Inner"),
                                     )
                                     .content(|_, _, _| {
@@ -70,7 +70,7 @@ impl Render for LinkEditor {
                             )
                             .child(
                                 Button::new("via")
-                                    .with_size(guiraffe_components::kit::Size::Medium)
+                                    .with_size(guiraffe_core::props::Size::Medium)
                                     .label("Via")
                                     .dropdown_menu(move |menu, window, cx| {
                                         let env = log.clone();
@@ -113,7 +113,7 @@ impl Render for LinkEditor {
 
 fn mount(cx: &mut TestAppContext) -> (&mut VisualTestContext, Log, FocusHandle) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_components::init(cx);
     });
     let log = Log::default();
@@ -219,7 +219,7 @@ fn picking_from_a_select_and_using_a_nested_popover_keeps_the_popover_open(
     // The Select list is the overlay opened from the popover (depth 1).
     let list = vcx.update(|window, cx| {
         window.render_frame(cx);
-        guiraffe_components::kit::base::OverlayNode::surfaces(window, cx)
+        guiraffe_text::OverlayNode::surfaces(window, cx)
             .into_iter()
             .find(|(depth, _)| *depth == 1)
             .map(|(_, bounds)| bounds)
@@ -241,7 +241,7 @@ fn picking_from_a_select_and_using_a_nested_popover_keeps_the_popover_open(
     assert!(
         vcx.update(|window, cx| {
             window.render_frame(cx);
-            guiraffe_components::kit::base::OverlayNode::surfaces(window, cx)
+            guiraffe_text::OverlayNode::surfaces(window, cx)
                 .iter()
                 .all(|(depth, _)| *depth == 0)
         }),

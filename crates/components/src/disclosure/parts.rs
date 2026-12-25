@@ -1,4 +1,4 @@
-use crate::kit::base::TestSupportExt as _;
+use guiraffe_gpui::TestSupportExt as _;
 use std::rc::Rc;
 
 use gpui::{
@@ -8,14 +8,14 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use crate::kit::base::StyledExt as _;
+use guiraffe_gpui::StyledExt as _;
 
 type ChangeHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// An unstyled accordion root for application-owned items.
 #[derive(IntoElement)]
 pub(super) struct Accordion {
-    base: crate::kit::base::ObservedElement<gpui::Stateful<Div>>,
+    base: guiraffe_gpui::ObservedElement<gpui::Stateful<Div>>,
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 2]>,
 }
@@ -271,7 +271,7 @@ impl RenderOnce for AccordionPanel {
 /// animation. Activating the trigger requests the opposite of `open`.
 #[derive(IntoElement)]
 pub(super) struct AccordionTrigger {
-    base: crate::kit::base::ObservedElement<gpui::Stateful<Div>>,
+    base: guiraffe_gpui::ObservedElement<gpui::Stateful<Div>>,
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 2]>,
     open: bool,

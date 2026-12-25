@@ -1,17 +1,16 @@
+use crate::input::AnyInputState;
+use crate::input::input_menu::InputMenuOverlay;
+use crate::input::touch_selection::WindowTouchSelectionOverlay;
 use crate::tooltip::TooltipOverlay;
-use crate::{
-    input::AnyInputState,
-    input::input_menu::InputMenuOverlay,
-    input::touch_selection::WindowTouchSelectionOverlay,
-    kit::{ActiveTheme, window_border},
-};
+use crate::window_border::{window_border, window_corner_radii};
 use gpui::{
     App, AppContext, Bounds, Context, DispatchPhase, Entity, GlobalElementId, IntoElement,
     MouseMoveEvent, ParentElement as _, Pixels, Render, Styled, Window, canvas, div,
 };
+use guiraffe_core::ActiveTheme;
 
 pub(crate) fn init(cx: &mut App) {
-    crate::kit::base::Root::register_plugin::<WindowState>(cx, WindowState::new);
+    guiraffe_core::root::Root::register_plugin::<WindowState>(cx, WindowState::new);
 }
 
 /// The window state the controls share: the focused input, tooltips, input menus and touch
@@ -43,7 +42,7 @@ impl WindowState {
 
     fn entity(window: &Window, cx: &App) -> Option<Entity<Self>> {
         window
-            .root::<crate::kit::base::Root>()??
+            .root::<guiraffe_core::root::Root>()??
             .read(cx)
             .plugin::<Self>()
     }
@@ -58,10 +57,6 @@ impl WindowState {
     {
         let root = Self::entity(window, cx)?;
         Some(root.update(cx, |root, cx| f(root, window, cx)))
-    }
-
-    pub fn read<'a>(window: &'a Window, cx: &'a App) -> &'a Self {
-        Self::entity(window, cx).expect(ROOT_MISSING).read(cx)
     }
 
     /// Get the tooltip overlay entity for this window.
@@ -168,7 +163,7 @@ impl WindowState {
     }
 }
 
-impl crate::kit::base::RootPlugin for WindowState {
+impl guiraffe_core::root::RootPlugin for WindowState {
     fn prepare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_removed_tooltip(window, cx);
         window.set_rem_size(cx.theme().fonts.ui_size);
@@ -177,7 +172,7 @@ impl crate::kit::base::RootPlugin for WindowState {
     fn style(&self, surface: &mut gpui::Stateful<gpui::Div>, window: &mut Window, cx: &mut App) {
         use gpui::Refineable as _;
         // The surface's background must follow the window's rounded corners.
-        let radii = window_border::window_corner_radii(window, cx);
+        let radii = window_corner_radii(window, cx);
         surface.style().refine(
             &gpui::StyleRefinement::default()
                 .font_family(cx.theme().fonts.ui.clone())
@@ -193,7 +188,7 @@ impl crate::kit::base::RootPlugin for WindowState {
     fn decorate(
         &self,
         surface: gpui::AnyElement,
-        _root: &crate::kit::base::Root,
+        _root: &guiraffe_core::root::Root,
         _window: &mut Window,
         _cx: &mut App,
     ) -> impl IntoElement {
@@ -212,6 +207,3 @@ impl Render for WindowState {
             .child(self.input_menu_overlay.clone())
     }
 }
-
-const ROOT_MISSING: &str =
-    "component window state is missing; call crate::kit::init before crate::kit::base::open_window";

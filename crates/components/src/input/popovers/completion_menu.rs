@@ -1,7 +1,5 @@
 use std::{ops::Range, rc::Rc};
 
-use crate::kit::base::TestSupportExt as _;
-use crate::kit::base::input::CompletionHighlighter;
 use crate::list::{List, ListDelegate, ListEvent, ListState};
 use gpui::{
     Action, AnyElement, App, AppContext, Context, DismissEvent, Empty, Entity, EventEmitter,
@@ -9,6 +7,8 @@ use gpui::{
     RenderOnce, SharedString, Styled, StyledText, Subscription, WeakEntity, Window, deferred, div,
     prelude::FluentBuilder, px, rems,
 };
+use guiraffe_gpui::TestSupportExt as _;
+use guiraffe_text::input::CompletionHighlighter;
 use lsp_types::CompletionItem;
 
 const MAX_MENU_HEIGHT: Pixels = px(240.);
@@ -49,14 +49,14 @@ fn retained_highlight_ranges(
     merged
 }
 
+use crate::input::popovers::{CaretAnchoredPopup, editor_popover, render_markdown};
+use crate::input::{self, EditorState};
 use crate::menu::MenuRow;
-use crate::{
-    input::{
-        self, EditorState,
-        popovers::{CaretAnchoredPopup, editor_popover, render_markdown},
-    },
-    kit::{ActiveTheme, IndexPath, Selectable, ThemeStyled as _, actions, h_flex},
-};
+use crate::styled::ThemeStyled as _;
+use guiraffe_core::props::Selectable;
+use guiraffe_core::{ActiveTheme, IndexPath};
+use guiraffe_gpui::h_flex;
+use guiraffe_text::actions;
 
 struct ContextMenuDelegate {
     query: SharedString,
@@ -181,7 +181,7 @@ impl ListDelegate for ContextMenuDelegate {
 
     fn render_item(
         &mut self,
-        ix: crate::kit::IndexPath,
+        ix: guiraffe_core::IndexPath,
         _: &mut Window,
         _: &mut Context<ListState<Self>>,
     ) -> Option<Self::Item> {
@@ -196,7 +196,7 @@ impl ListDelegate for ContextMenuDelegate {
 
     fn set_selected_index(
         &mut self,
-        ix: Option<crate::kit::IndexPath>,
+        ix: Option<guiraffe_core::IndexPath>,
         _: &mut Window,
         cx: &mut Context<ListState<Self>>,
     ) {
@@ -244,7 +244,7 @@ impl CompletionMenu {
                 menu: view,
                 items: vec![],
                 selected_ix: 0,
-                highlight: Rc::new(crate::kit::base::input::highlight_prefix),
+                highlight: Rc::new(guiraffe_text::input::highlight_prefix),
             };
 
             let list = cx.new(|cx| ListState::new(menu, window, cx).hover_moves_cursor(true));
@@ -489,7 +489,7 @@ impl Render for CompletionMenu {
                     .into_any_element()
             },
         ))
-        .with_priority(crate::kit::base::POPUP_PRIORITY)
+        .with_priority(guiraffe_core::root::POPUP_PRIORITY)
         .into_any_element()
     }
 }
@@ -516,7 +516,7 @@ mod tests {
     fn hiding_an_old_menu_does_not_dismiss_a_new_completion_response(
         cx: &mut gpui::TestAppContext,
     ) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let window = cx.add_empty_window();
         let (editor, menu) = window.update(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).default_value("co"));

@@ -9,7 +9,8 @@ use gpui::{
 use std::{cell::Cell, rc::Rc};
 
 use crate::button::{Button, Variant};
-use crate::kit::{Disableable, Sizable, Size, StyledExt};
+use guiraffe_core::props::{Disableable, Sizable, Size};
+use guiraffe_gpui::StyledExt;
 
 /// A ButtonGroup element, to wrap multiple buttons in a group.
 #[derive(IntoElement)]
@@ -277,11 +278,11 @@ type GroupHandler = Box<dyn Fn(&Vec<usize>, &mut Window, &mut App) + 'static>;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::Selectable as _;
     use gpui::{
         Axis, Context, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Render, TestAppContext,
         VisualTestContext, point, px,
     };
+    use guiraffe_core::props::Selectable as _;
     use std::{cell::Cell, rc::Rc};
 
     struct GroupHarness {
@@ -322,7 +323,7 @@ mod tests {
         multiple: bool,
         install_group_callback: bool,
     ) -> Fixture<'_> {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let child_clicks = Rc::new(Cell::new(0));
         let changes = Rc::new(std::cell::RefCell::new(Vec::new()));
         let (_, cx) = cx.add_window_view({
@@ -399,7 +400,7 @@ mod tests {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 let first = self.0.clone();
                 let second = self.0.clone();
-                crate::kit::v_flex()
+                guiraffe_gpui::v_flex()
                     .child(
                         ButtonGroup::new("disabled-before-child")
                             .w(px(120.))
@@ -425,7 +426,7 @@ mod tests {
             }
         }
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
             let clicks = clicks.clone();

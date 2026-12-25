@@ -4,7 +4,7 @@ use crate::{
 };
 use guiraffe_components::button::Button;
 use guiraffe_components::icon::Icon;
-use guiraffe_components::kit::Sizable;
+use guiraffe_core::props::Sizable;
 use guiraffe_core::{CheckState, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use guiraffe_gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window, div,

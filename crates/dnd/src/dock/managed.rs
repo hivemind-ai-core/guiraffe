@@ -5,7 +5,6 @@ use crate::dock::{
 };
 use guiraffe_components::ActionIcon;
 use guiraffe_components::gesture::{Drag as GestureDrag, GestureExt, GestureStep, Gestures};
-use guiraffe_components::kit::base::{ElementExt, Placement, TestSupportExt};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, RING_WIDTH, Size, StateKind, Variant, keyed_focus, ring_visible,
 };
@@ -16,6 +15,7 @@ use guiraffe_gpui::{
     Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, WeakEntity, Window,
     canvas, div, point, px, size,
 };
+use guiraffe_gpui::{ElementExt, Placement, TestSupportExt};
 use guiraffe_icons::IconName;
 use std::{
     cell::{Cell, RefCell},

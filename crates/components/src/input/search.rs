@@ -8,23 +8,21 @@ use gpui::{
 };
 
 use crate::button::Button;
-use crate::{
-    input::{
-        Enter, Escape, IndentInline, Input, InputBaseState, InputEvent, InputState, OutdentInline,
-        Replace,
-    },
-    {
-        icon::IconName,
-        kit::{ActiveTheme, Disableable, ElementExt, Selectable, Sizable, h_flex, v_flex},
-    },
+use crate::icon::IconName;
+use crate::input::{
+    Enter, Escape, IndentInline, Input, InputBaseState, InputEvent, InputState, OutdentInline,
+    Replace,
 };
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::props::{Disableable, Selectable, Sizable};
+use guiraffe_gpui::{ElementExt, h_flex, v_flex};
 
 const CONTEXT: &str = "SearchPanel";
 
 actions!(input, [Tab]);
 
 #[cfg(test)]
-use crate::kit::base::input::SearchMatcher;
+use guiraffe_text::input::SearchMatcher;
 
 #[derive(Clone, Copy)]
 #[cfg(test)]
@@ -61,7 +59,7 @@ pub(super) struct SearchPanel<M: crate::input::overlay::OverlayMode> {
     editor: WeakEntity<InputBaseState<M>>,
     search_input: Entity<InputState>,
     replace_input: Entity<InputState>,
-    session: crate::kit::base::input::SearchSession,
+    session: guiraffe_text::input::SearchSession,
     input_width: Pixels,
 
     _subscriptions: Vec<Subscription>,
@@ -72,7 +70,7 @@ impl<M: crate::input::overlay::OverlayMode> SearchPanel<M> {
         self.session.replace_mode
     }
 
-    pub(super) fn sync_session(&mut self, session: &crate::kit::base::input::SearchSession) {
+    pub(super) fn sync_session(&mut self, session: &guiraffe_text::input::SearchSession) {
         self.session = session.clone();
     }
 
@@ -111,7 +109,7 @@ impl<M: crate::input::overlay::OverlayMode> SearchPanel<M> {
                 editor: editor.downgrade(),
                 search_input,
                 replace_input,
-                session: crate::kit::base::input::SearchSession::default(),
+                session: guiraffe_text::input::SearchSession::default(),
                 input_width: Pixels::ZERO,
                 _subscriptions,
             }

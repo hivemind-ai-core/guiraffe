@@ -1,16 +1,17 @@
 //! [`Popover`]: a surface anchored to a trigger, or to a point.
-use crate::kit::{
-    ActiveTheme as _, Selectable, StyledExt as _, ThemeStyled as _,
-    actions::Confirm,
-    base::{Popup, overlay_stack::TriggerNode},
-    popover_ring, v_flex,
-};
+use crate::styled::{ThemeStyled as _, popover_ring};
 use gpui::{
     Anchor, AnyElement, App, Context, ElementId, FocusHandle, Focusable as _,
     InteractiveElement as _, IntoElement, MouseButton, ParentElement, Pixels, Point, RenderOnce,
     Role, StatefulInteractiveElement as _, StyleRefinement, Styled, Window, div,
     prelude::FluentBuilder as _, px,
 };
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_core::props::Selectable;
+use guiraffe_core::root::Popup;
+use guiraffe_gpui::{StyledExt as _, v_flex};
+use guiraffe_text::actions::Confirm;
+use guiraffe_text::overlay_stack::TriggerNode;
 use std::{cell::Cell, rc::Rc};
 
 mod arrow;

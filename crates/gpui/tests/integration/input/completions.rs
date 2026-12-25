@@ -165,7 +165,7 @@ impl Render for CompletionEditor {
 }
 
 struct Fixture {
-    handle: WindowHandle<guiraffe_components::kit::base::Root>,
+    handle: WindowHandle<guiraffe_core::root::Root>,
     state: Entity<EditorState>,
     provider: Rc<Suggestions>,
     view: Entity<CompletionEditor>,
@@ -193,7 +193,7 @@ impl Fixture {
     }
 
     fn with_activation(cx: &mut TestAppContext, provider: Suggestions, activate: bool) -> Self {
-        cx.update(guiraffe_components::kit::init);
+        cx.update(guiraffe_components::init);
         let provider = Rc::new(provider);
         let (handle, view) =
             common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {

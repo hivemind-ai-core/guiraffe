@@ -7,10 +7,10 @@ use gpui::{
     px,
 };
 
-use crate::{
-    input::{EditorState, popovers::render_markdown},
-    kit::{StyledExt, ThemeStyled as _},
-};
+use crate::input::EditorState;
+use crate::input::popovers::render_markdown;
+use crate::styled::ThemeStyled as _;
+use guiraffe_gpui::StyledExt;
 
 pub(crate) struct HoverPopover {
     editor: Entity<EditorState>,
@@ -174,7 +174,7 @@ impl Element for Popover {
                 .refine_style(&self.style)
                 .child((self.content_builder)(window, cx)),
         )
-        .with_priority(crate::kit::base::POPUP_PRIORITY)
+        .with_priority(guiraffe_core::root::POPUP_PRIORITY)
         .into_any_element();
 
         let popover_size = popover.layout_as_root(AvailableSpace::min_size(), window, cx);

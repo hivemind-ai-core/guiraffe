@@ -5,21 +5,16 @@ use super::{
 };
 use crate::icon::Icon;
 use crate::input::{clear_button, input_style};
-use crate::kit::{
-    ActiveTheme as _, Disableable as _, ElementExt as _, Sizable as _, StyleSized as _,
-    StyledExt as _, ThemeStyled as _,
-    actions::{Cancel, Confirm, SelectDown, SelectUp},
-    base::{
-        DeferredPopover, GlobalState, OverlayNode, POPUP_PRIORITY, TestSupportExt as _,
-        a11y_disabled::A11yDisabledExt as _,
-    },
-    h_flex, v_flex,
-};
 use crate::list::{List, ListState};
 use crate::popover::dropdown_popup;
+use crate::styled::ThemeStyled as _;
+use guiraffe_core::A11yDisabledExt as _;
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_core::props::{Disableable as _, Sizable as _, StyleSized as _};
 use guiraffe_core::protocol::control::{
     Identified, Identity, action, build, enabled, index_payload, mount, route,
 };
+use guiraffe_core::root::POPUP_PRIORITY;
 use guiraffe_core::{
     props::DROPDOWN_LIST_PADDING,
     protocol::{
@@ -35,6 +30,9 @@ use guiraffe_gpui::{
     Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
     Subscription, WeakEntity, Window, deferred, div, prelude::FluentBuilder as _,
 };
+use guiraffe_gpui::{ElementExt as _, StyledExt as _, TestSupportExt as _, h_flex, v_flex};
+use guiraffe_text::actions::{Cancel, Confirm, SelectDown, SelectUp};
+use guiraffe_text::{DeferredPopover, GlobalState, OverlayNode};
 use std::rc::Rc;
 
 const CONTEXT: &str = "GrSelect";

@@ -76,7 +76,7 @@ fn undo(window: &mut Window, cx: &mut App) {
 
 #[guiraffe_gpui::test]
 fn multiline_composition_undo_restores_backward_unicode_selection(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     for editor in [false, true] {
         let (handle, field) = common::open_window(cx, None, |window, cx| {
             cx.new(|cx| MultilineField {
@@ -132,7 +132,7 @@ fn multiline_composition_undo_restores_backward_unicode_selection(cx: &mut TestA
 fn readonly_multiline_rejects_composition_without_consuming_committed_history(
     cx: &mut TestAppContext,
 ) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     for editor in [false, true] {
         let (handle, field) = common::open_window(cx, None, |window, cx| {
             cx.new(|cx| MultilineField {
@@ -182,7 +182,7 @@ fn readonly_multiline_rejects_composition_without_consuming_committed_history(
 
 #[guiraffe_gpui::test]
 fn preedit_uses_utf16_and_whole_text_commit_replaces_it(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, field) = common::open_window(cx, None, |window, cx| {
         cx.new(|cx| Field(cx.new(|cx| InputState::new(window, cx))))
     });
@@ -208,7 +208,7 @@ fn preedit_uses_utf16_and_whole_text_commit_replaces_it(cx: &mut TestAppContext)
 
 #[guiraffe_gpui::test]
 fn unmark_retains_text_and_empty_preedit_cancels(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, field) = common::open_window(cx, None, |window, cx| {
         cx.new(|cx| Field(cx.new(|cx| InputState::new(window, cx))))
     });

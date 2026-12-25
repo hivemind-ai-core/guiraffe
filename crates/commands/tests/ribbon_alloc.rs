@@ -9,7 +9,7 @@ use guiraffe_commands::{
         RibbonModel, RibbonState, ribbon_scope,
     },
 };
-use guiraffe_components::kit::base::Root;
+use guiraffe_core::root::Root;
 use guiraffe_gpui::{
     AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render, Styled,
     TestAppContext, Window, WindowBounds, WindowHandle, WindowOptions, div, point, px, size,

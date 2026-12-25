@@ -3,8 +3,9 @@
 //! `cargo run -p getting-started-examples --example 05_theme`
 
 use guiraffe_components::button::Button;
+use guiraffe_components::switch::Switch;
 use guiraffe_components::{Card, SegmentedControl, SegmentedEvent, Text, Title};
-use guiraffe_components::{kit::Sizable, switch::Switch};
+use guiraffe_core::props::Sizable;
 use guiraffe_core::{
     ColorName, Density, GuiraffeTheme, Scheme, Size, StyleContext, StylePatch, apply, provide,
     set_scheme,
@@ -37,7 +38,7 @@ impl RenderOnce for SaveButton {
         Button::new("save")
             .label(format!("Save ({:?})", ctx.control_size))
             .variant(guiraffe_components::button::Variant::Filled)
-            .with_size(guiraffe_components::kit::Size::from(ctx.control_size))
+            .with_size(guiraffe_core::props::Size::from(ctx.control_size))
     }
 }
 
@@ -215,7 +216,7 @@ fn main() {
             );
             let opened = cx.open_window(WindowOptions::default(), |window, cx| {
                 let lab = cx.new(ThemeLab::new);
-                cx.new(|cx| guiraffe_components::kit::Root::new(lab, window, cx))
+                cx.new(|cx| guiraffe_core::root::Root::new(lab, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the theme window: {error}");

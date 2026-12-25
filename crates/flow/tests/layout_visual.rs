@@ -57,7 +57,7 @@ fn layered_port_routes_in_both_schemes() -> anyhow::Result<()> {
         let editor = editor.clone();
         let image = Snapshotter::new()?
             .with_setup(move |cx| {
-                guiraffe_components::kit::init(cx);
+                guiraffe_components::init(cx);
                 apply(
                     GuiraffeTheme {
                         scheme,

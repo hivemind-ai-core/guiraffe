@@ -4,13 +4,9 @@ use gpui::{
     App, AppContext as _, Context, Empty, Entity, IntoElement, Render, Styled, WeakEntity, Window,
 };
 
-use crate::{
-    input::{
-        EditorState,
-        popovers::{Popover, render_markdown},
-    },
-    kit::highlighter::DiagnosticEntry,
-};
+use crate::input::EditorState;
+use crate::input::popovers::{Popover, render_markdown};
+use guiraffe_text::highlighter::DiagnosticEntry;
 
 pub(crate) struct DiagnosticPopover {
     state: WeakEntity<EditorState>,
@@ -40,9 +36,9 @@ impl Render for DiagnosticPopover {
         let message = self.diagnostic.message.clone();
 
         let (border, bg, fg) = (
-            crate::kit::highlighter::diagnostic_border(self.diagnostic.severity, cx),
-            crate::kit::highlighter::diagnostic_background(self.diagnostic.severity, cx),
-            crate::kit::highlighter::diagnostic_foreground(self.diagnostic.severity, cx),
+            guiraffe_text::highlighter::diagnostic_border(self.diagnostic.severity, cx),
+            guiraffe_text::highlighter::diagnostic_background(self.diagnostic.severity, cx),
+            guiraffe_text::highlighter::diagnostic_foreground(self.diagnostic.severity, cx),
         );
 
         Popover::new(

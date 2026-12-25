@@ -1,7 +1,7 @@
 //! guiraffe-timeline: Gantt, DAW tracks, dope sheet, curve editor on one shared time axis.
 
-use guiraffe_components::kit::Sizable as _;
 use guiraffe_core::live::LiveRing;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_geometry::axis::{Axis, LogAxis, TimeFormat, ValueAxis};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
@@ -908,7 +908,7 @@ impl Render for CurveDemo {
                             .gap(px(Size::Xs.spacing()))
                             .child(
                                 Button::new("curve-add")
-                                    .with_size(guiraffe_components::kit::Size::Medium)
+                                    .with_size(guiraffe_core::props::Size::Medium)
                                     .label("Add key")
                                     .tab_stop(false)
                                     .on_click(move |_, _, cx| {
@@ -920,7 +920,7 @@ impl Render for CurveDemo {
                             )
                             .child(
                                 Button::new("curve-delete")
-                                    .with_size(guiraffe_components::kit::Size::Medium)
+                                    .with_size(guiraffe_core::props::Size::Medium)
                                     .label("Delete key")
                                     .tab_stop(false)
                                     .on_click(move |_, _, cx| {
@@ -931,7 +931,7 @@ impl Render for CurveDemo {
                             )
                             .child(
                                 Button::new("curve-fit")
-                                    .with_size(guiraffe_components::kit::Size::Medium)
+                                    .with_size(guiraffe_core::props::Size::Medium)
                                     .label("Fit + normalize")
                                     .tab_stop(false)
                                     .on_click(move |_, _, cx| {

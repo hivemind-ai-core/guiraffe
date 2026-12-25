@@ -1,7 +1,7 @@
 //! The Gantt chart view: ruler, task bars, dependency arrows, critical path, drag to
 //! reschedule, wheel scroll, shift+wheel pan and ctrl+wheel zoom.
 
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use std::{collections::HashMap, rc::Rc};
 
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
@@ -832,7 +832,7 @@ impl Render for GanttHeader {
                         "task-lock",
                         i,
                         guiraffe_components::button::Button::new(("task-lock", i))
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .icon(guiraffe_components::icon::Icon::new(if locked {
                                 guiraffe_icons::IconName::Lock
                             } else {
@@ -1178,7 +1178,7 @@ mod tests {
         }
 
         cx.update(|cx| {
-            guiraffe_components::kit::init(cx);
+            guiraffe_components::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });
         let gantt = cx.update(|cx| GanttView::new(tasks(), TimeFormat::Seconds, cx));

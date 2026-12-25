@@ -1,12 +1,10 @@
 use crate::common;
 use guiraffe_components::button::{Button, DropdownButton};
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_components::input::{Input, InputState, Textarea, TextareaState};
 use guiraffe_components::popover::Popover;
-use guiraffe_components::{
-    input::{Input, InputState, Textarea, TextareaState},
-    kit::Disableable,
-    progress::Progress,
-};
+use guiraffe_components::progress::Progress;
+use guiraffe_core::props::Disableable;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_gpui::test::{TestQueryExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Context, Entity, TestAppContext, Window, div, prelude::*, px, size,
@@ -25,7 +23,7 @@ impl Render for Controls {
             .gap_4()
             .child(
                 Button::new("disabled")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Disabled")
                     .disabled(true)
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -38,7 +36,7 @@ impl Render for Controls {
                 Popover::new("popover-host")
                     .trigger(
                         Button::new("open")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("Open"),
                     )
                     .content(|_, _, _| {
@@ -55,7 +53,7 @@ impl Render for Controls {
 
 #[guiraffe_gpui::test]
 fn kit_controls_use_native_events_and_report_state(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, handle_content) =
         common::open_window(cx, Some(size(px(600.), px(500.))), |window, cx| {
             cx.new(|cx| Controls {
@@ -97,7 +95,7 @@ impl Render for PopoverKeyboard {
             Popover::new("keyboard-popover")
                 .trigger(
                     Button::new("keyboard-trigger")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .label("Compose"),
                 )
                 .content(move |_, _, _| {
@@ -111,7 +109,7 @@ impl Render for PopoverKeyboard {
                         .gap_2()
                         .child(
                             Button::new("keyboard-apply")
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .label("Apply")
                                 .on_click(move |_, _, cx| {
                                     let _ = owner.update(cx, |view, cx| {
@@ -128,7 +126,7 @@ impl Render for PopoverKeyboard {
 
 #[guiraffe_gpui::test]
 fn popover_content_keeps_keyboard_activation_and_text_input(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     for activation in ["enter", "space"] {
         let (handle, view) =
             common::open_window(cx, Some(size(px(600.), px(500.))), |window, cx| {
@@ -179,7 +177,7 @@ struct NamedButton;
 impl Render for NamedButton {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         Button::new("save")
-            .with_size(guiraffe_components::kit::Size::Medium)
+            .with_size(guiraffe_core::props::Size::Medium)
             .label("Save")
             .accessibility_label("Save this document")
     }
@@ -187,7 +185,7 @@ impl Render for NamedButton {
 
 #[guiraffe_gpui::test]
 fn button_reports_accessibility_name_without_claiming_visible_text(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| NamedButton));
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
@@ -204,7 +202,7 @@ impl Render for NamedDropdownButtons {
                 DropdownButton::new("save")
                     .button(
                         Button::new("save-action")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("Save"),
                     )
                     .menu_accessibility_label("More save options")
@@ -214,7 +212,7 @@ impl Render for NamedDropdownButtons {
                 DropdownButton::new("plain")
                     .button(
                         Button::new("plain-action")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("Run"),
                     )
                     .dropdown_menu(|menu, _, _| menu),
@@ -224,7 +222,7 @@ impl Render for NamedDropdownButtons {
 
 #[guiraffe_gpui::test]
 fn dropdown_button_names_its_menu_trigger(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| NamedDropdownButtons));
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
@@ -246,7 +244,7 @@ struct ScrollFocus {
 }
 impl Render for ScrollFocus {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        use guiraffe_components::kit::scroll::ScrollableElement as _;
+        use guiraffe_layout::scroll::ScrollableElement as _;
         div()
             .id("original")
             .test_support()
@@ -259,7 +257,7 @@ impl Render for ScrollFocus {
 #[guiraffe_gpui::test]
 #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
 fn scrollable_elements_forward_observed_focus_binding(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| ScrollFocus {
             focus: cx.focus_handle(),
@@ -301,7 +299,7 @@ impl Render for Progresses {
 
 #[guiraffe_gpui::test]
 fn progress_is_observable(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Progresses));
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);

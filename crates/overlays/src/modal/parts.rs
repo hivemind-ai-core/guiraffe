@@ -1,15 +1,14 @@
 //! The parts of a modal's surface, and the controls that close it.
 use super::anchor::DispatchAnchor;
 use guiraffe_components::button::{Button, ButtonFrame};
-use guiraffe_components::kit::{
-    ActiveTheme as _, Sizable as _, StyledExt as _,
-    base::actions::{Cancel, Confirm},
-    h_flex, v_flex,
-};
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement, RenderOnce,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
 };
+use guiraffe_gpui::{StyledExt as _, h_flex, v_flex};
+use guiraffe_text::actions::{Cancel, Confirm};
 use std::{cell::RefCell, rc::Rc};
 
 macro_rules! modal_part {
@@ -108,7 +107,7 @@ impl ModalClose {
         self.trigger = Some(
             build(
                 Button::new("close")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .with_base(base),
             )
             .into_any_element(),

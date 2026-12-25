@@ -49,7 +49,7 @@ fn setup(
     FocusHandle,
     Rc<RefCell<Vec<Source>>>,
 ) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let events = Rc::default();
     let (form, vcx) = cx.add_window_view(|window, cx| Form {
         events: Rc::clone(&events),

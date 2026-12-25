@@ -8,7 +8,7 @@ use guiraffe_gpui::{App, KeyBinding, Unbind};
 /// [`crate::DopeSheet`], [`crate::DopeCurves`] and [`crate::CurveView`]).
 pub const KEEPS_TAB: &str = "GrKeepsTab";
 
-/// The root's focus-traversal actions (`guiraffe_components::kit::base::Root`), by name.
+/// The root's focus-traversal actions (`guiraffe_core::root::Root`), by name.
 const ROOT_TAB: &str = "root::Tab";
 const ROOT_TAB_PREV: &str = "root::TabPrev";
 

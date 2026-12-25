@@ -263,9 +263,9 @@ impl RenderOnce for ActionIcon {
             .border_1()
             .text_size(px(size.icon_size()))
             .when(loading, |el| {
-                el.child(crate::kit::Sizable::with_size(
+                el.child(guiraffe_core::props::Sizable::with_size(
                     crate::Loader::spinner(),
-                    crate::kit::Size::Small,
+                    guiraffe_core::props::Size::Small,
                 ))
             })
             .when(!loading, |el| el.child(self.icon.into_element()))

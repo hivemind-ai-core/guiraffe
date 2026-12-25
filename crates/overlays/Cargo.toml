@@ -19,6 +19,8 @@ guiraffe-components.workspace = true
 guiraffe-icons.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
+guiraffe-layout.workspace = true
+guiraffe-text.workspace = true
 guiraffe-motion.workspace = true
 futures = { version = "0.3", optional = true, default-features = false, features = ["std", "async-await"] }
 web-time = "1"

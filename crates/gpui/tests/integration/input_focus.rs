@@ -1,11 +1,11 @@
 use crate::common;
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 
 use guiraffe_components::button::Button;
 use guiraffe_components::input::{
     AnyInputState, Editor, EditorState, Input, InputState, Textarea, TextareaState,
 };
-use guiraffe_components::kit::base::Root;
+use guiraffe_core::root::Root;
 use guiraffe_gpui::{
     AppContext, Context, Entity, Focusable, TestAppContext, Window, WindowHandle, div, point,
     prelude::*,
@@ -28,7 +28,7 @@ impl Render for InputFocus {
         div().size_full().flex().flex_col().p_4().gap_4().children(
             INPUT_IDS.into_iter().enumerate().map(|(ix, id)| {
                 Input::new(&self.inputs[ix])
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .id(id)
                     .w_96()
                     .aria_label(INPUT_LABELS[ix])
@@ -38,7 +38,7 @@ impl Render for InputFocus {
                         input
                             .prefix(
                                 Button::new("prefix-button")
-                                    .with_size(guiraffe_components::kit::Size::Medium)
+                                    .with_size(guiraffe_core::props::Size::Medium)
                                     .label("Prefix")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.prefix_clicks += 1;
@@ -47,7 +47,7 @@ impl Render for InputFocus {
                             )
                             .suffix(
                                 Button::new("suffix-button")
-                                    .with_size(guiraffe_components::kit::Size::Medium)
+                                    .with_size(guiraffe_core::props::Size::Medium)
                                     .label("Suffix")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.suffix_clicks += 1;
@@ -61,7 +61,7 @@ impl Render for InputFocus {
 }
 
 fn open_inputs(cx: &mut TestAppContext, buttons: bool) -> (WindowHandle<Root>, Entity<InputFocus>) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| InputFocus {
             inputs: std::array::from_fn(|_| cx.new(|cx| InputState::new(window, cx))),
@@ -284,7 +284,7 @@ impl Render for MultilineFocus {
 }
 
 fn exercise_multiline_body_focus(cx: &mut TestAppContext, code_editor: bool) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, view) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| MultilineFocus {
             previous: cx.new(|cx| InputState::new(window, cx)),

@@ -1,8 +1,10 @@
 use crate::common;
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 
 use guiraffe_components::button::Button;
-use guiraffe_components::{checkbox::Checkbox, kit::Disableable, switch::Switch};
+use guiraffe_components::checkbox::Checkbox;
+use guiraffe_components::switch::Switch;
+use guiraffe_core::props::Disableable;
 use guiraffe_gpui::test::{TestEventExt, TestQueryExt, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Context, MouseButton, Role, TestAppContext, Window, div, prelude::*, px, size,
@@ -27,7 +29,7 @@ impl Render for Controls {
             .gap_4()
             .child(
                 Button::new("save")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Save")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.button_clicks += 1;
@@ -62,7 +64,7 @@ impl Render for Controls {
 fn button_pointer_release_outside_cancels_activation_and_next_click_recovers(
     cx: &mut TestAppContext,
 ) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, content) = common::open_window(cx, Some(size(px(400.), px(300.))), |_, cx| {
         cx.new(|_| Controls::default())
     });
@@ -89,7 +91,7 @@ fn button_pointer_release_outside_cancels_activation_and_next_click_recovers(
 
 #[guiraffe_gpui::test]
 fn checkbox_space_repeat_changes_controlled_value_once_on_release(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, content) = common::open_window(cx, None, |_, cx| cx.new(|_| Controls::default()));
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
@@ -137,7 +139,7 @@ fn checkbox_space_repeat_changes_controlled_value_once_on_release(cx: &mut TestA
 
 #[guiraffe_gpui::test]
 fn switch_disabled_before_keyboard_release_cannot_request_a_value(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, content) = common::open_window(cx, None, |_, cx| cx.new(|_| Controls::default()));
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);

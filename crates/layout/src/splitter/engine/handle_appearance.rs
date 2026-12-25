@@ -1,53 +1,26 @@
-//! What this design system paints inside a resize handle.
+//! What the theme paints inside a resize handle.
 //!
-//! Base owns the band, the cursor and the drag; everything here is appearance.
+//! The engine owns the band, the cursor and the drag; everything here is appearance.
 //! A divider rests as the same hairline it has always been, and answers the
 //! pointer with a pill that grows and solidifies as the pointer engages it:
 //! available, held, being dragged.
 
 use std::rc::Rc;
 
-use crate::kit::base::{
-    ResizeHandleContext, ResizeHandleRenderer, ResizeHandleState, Transition, transition,
-};
-use gpui::{
-    AnyElement, App, Axis, ElementId, IntoElement, ParentElement as _, Pixels, Render, Styled as _,
-    Window, deferred, div, prelude::FluentBuilder as _, px,
-};
-
-pub use crate::kit::base::{
-    HandleEdge, ResizablePanel, ResizablePanelEvent, ResizablePanelGroup, ResizableState,
-    ResizeHandle, resizable_panel,
+use super::{ResizeHandleContext, ResizeHandleRenderer, ResizeHandleState};
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_gpui::{
+    AnyElement, App, Axis, IntoElement, ParentElement as _, Pixels, Styled as _, Window, deferred,
+    div, prelude::FluentBuilder as _, px,
 };
 
-use crate::kit::ActiveTheme as _;
+use guiraffe_motion::kit::motion::{Transition, transition};
 
 /// How thick the indicator is across the divider it sits on.
 const INDICATOR_THICKNESS: Pixels = px(3.);
 
-/// Create a [`ResizablePanelGroup`] with horizontal resizing.
-pub fn h_resizable(id: impl Into<ElementId>) -> ResizablePanelGroup {
-    crate::kit::base::h_resizable(id).with_handle_appearance(resize_handle_appearance())
-}
-
-/// Create a [`ResizablePanelGroup`] with vertical resizing.
-pub fn v_resizable(id: impl Into<ElementId>) -> ResizablePanelGroup {
-    crate::kit::base::v_resizable(id).with_handle_appearance(resize_handle_appearance())
-}
-
-/// Create a standalone [`ResizeHandle`] wearing this design system's divider,
-/// for an edge no [`ResizablePanelGroup`] owns -- an application's sidebar,
-/// say. What the drag resizes is the caller's; see
-/// [`crate::kit::base::resize_handle`].
-pub fn resize_handle<T: 'static, E: 'static + Render>(
-    id: impl Into<ElementId>,
-    axis: Axis,
-) -> ResizeHandle<T, E> {
-    crate::kit::base::resize_handle(id, axis).with_appearance(resize_handle_appearance())
-}
-
-/// This design system's divider appearance, for a handle that base does not
-/// already hand it — a dock edge, or a hand-rolled handle in an application.
+/// The themed divider, for a [`super::ResizeHandle`] no panel group owns: a dock edge, or an
+/// application's sidebar.
 pub fn resize_handle_appearance() -> ResizeHandleRenderer {
     Rc::new(|handle, window, cx| Some(render_resize_handle(handle, window, cx)))
 }

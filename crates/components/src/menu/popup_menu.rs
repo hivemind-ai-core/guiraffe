@@ -4,12 +4,7 @@ use super::{
 };
 use crate::icon::{Icon, IconName};
 use crate::kbd::Kbd;
-use crate::kit::ThemeStyled as _;
-use crate::kit::actions::{Cancel, Confirm, SelectDown, SelectUp};
-use crate::kit::actions::{SelectLeft, SelectRight};
-use crate::kit::base::TestSupportExt as _;
-use crate::kit::scroll::ScrollableElement;
-use crate::kit::{ActiveTheme, ElementExt, Side, Sizable as _, h_flex, v_flex};
+use crate::styled::ThemeStyled as _;
 use gpui::{
     Action, Anchor, App, AppContext, Bounds, Context, DismissEvent, Edges, Entity, EventEmitter,
     FocusHandle, Focusable, InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels,
@@ -17,9 +12,16 @@ use gpui::{
     Window, anchored, deferred, div, prelude::FluentBuilder, px, rems,
 };
 use gpui::{ClickEvent, MouseDownEvent, OwnedMenuItem, Point, Subscription};
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::protocol::control::{
     Identified, Identity, action, enabled, index_payload, route,
 };
+use guiraffe_gpui::TestSupportExt as _;
+use guiraffe_gpui::{ElementExt, Side, h_flex, v_flex};
+use guiraffe_layout::scroll::ScrollableElement;
+use guiraffe_text::actions::{Cancel, Confirm, SelectDown, SelectUp};
+use guiraffe_text::actions::{SelectLeft, SelectRight};
 
 use super::section::resolve_menu_section;
 use guiraffe_core::{
@@ -92,7 +94,7 @@ pub struct PopupMenu {
     parent_menu: Option<WeakEntity<Self>>,
     /// Its place in the window's overlay stack, from its first render: a press on it (or on
     /// overlays opened from it) is inside the popovers it was opened from.
-    overlay: Option<crate::kit::base::OverlayNode>,
+    overlay: Option<guiraffe_text::OverlayNode>,
     /// The submenu item Escape closed: it stays highlighted with its submenu hidden until it is
     /// opened again (Right, Enter, a click or the pointer).
     closed_submenu: Option<usize>,
@@ -154,7 +156,7 @@ impl PopupMenu {
             scroll_handle: ScrollHandle::default(),
             external_link_icon: true,
             submenu_anchor: (Anchor::TopLeft, Pixels::ZERO),
-            priority: crate::kit::base::POPUP_PRIORITY,
+            priority: guiraffe_core::root::POPUP_PRIORITY,
             section_style: None,
             _subscriptions: vec![],
         }
@@ -840,7 +842,7 @@ impl PopupMenu {
     /// any other menu under the overlay its trigger lies in (the trigger's focus node, drawn
     /// where the trigger is, so focus elsewhere doesn't matter), else the overlay its previous
     /// focus is in.
-    fn overlay_node(&mut self, window: &Window, cx: &App) -> crate::kit::base::OverlayNode {
+    fn overlay_node(&mut self, window: &Window, cx: &App) -> guiraffe_text::OverlayNode {
         if let Some(node) = &self.overlay {
             return node.clone();
         }
@@ -850,10 +852,8 @@ impl PopupMenu {
             .and_then(|parent| parent.upgrade())
             .and_then(|parent| parent.read(cx).overlay.clone());
         let node = match parent {
-            Some(parent) => {
-                crate::kit::base::OverlayNode::open_child(&parent, &self.focus_handle, cx)
-            }
-            None => crate::kit::base::OverlayNode::open(
+            Some(parent) => guiraffe_text::OverlayNode::open_child(&parent, &self.focus_handle, cx),
+            None => guiraffe_text::OverlayNode::open(
                 &self.focus_handle,
                 self.trigger_focus_handle
                     .as_ref()
@@ -1337,7 +1337,7 @@ mod tests {
         use gpui::{Modifiers, MouseButton, MouseUpEvent};
         use std::cell::RefCell;
 
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let events = Rc::new(RefCell::new(Vec::new()));
         let (_, cx) = cx.add_window_view({
             let events = events.clone();

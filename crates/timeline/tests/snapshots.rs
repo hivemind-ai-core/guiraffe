@@ -65,7 +65,7 @@ fn musical_editors_and_loop_rulers() {
     for scheme in [Scheme::Light, Scheme::Dark] {
         let mut snapshotter = Snapshotter::new()
             .expect("snapshotter")
-            .with_setup(guiraffe_components::kit::init);
+            .with_setup(guiraffe_components::init);
         let image = snapshotter
             .render(size(px(640.), px(300.)), move |_, cx| {
                 apply(
@@ -141,7 +141,7 @@ fn timeline_views_light_and_dark() {
     for scheme in [Scheme::Light, Scheme::Dark] {
         let mut s = Snapshotter::new()
             .unwrap_or_else(|e| panic!("{e}"))
-            .with_setup(guiraffe_components::kit::init);
+            .with_setup(guiraffe_components::init);
         let img = s
             .render(size(px(900.), px(920.)), move |_, cx| {
                 apply(

@@ -264,8 +264,8 @@ fn flow_default_short_label_uses_only_the_element_allocation() -> anyhow::Result
 
     let mut cx = TestAppContext::build(TestDispatcher::new(0), Some("flow_default_label"));
     let (window, _) = cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
-        guiraffe_components::kit::base::open_window(WindowOptions::default(), cx, |_, cx| {
+        guiraffe_components::init(cx);
+        guiraffe_core::root::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|_| EmptyView)
         })
     })?;
@@ -580,8 +580,8 @@ fn warmed_chart_replays_cached_ink(cx: &mut guiraffe_gpui::TestAppContext) {
     }
 
     cx.update(|cx| {
-        guiraffe_components::kit::base::init(cx);
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_core::apply(Default::default(), cx);
     });
     let (root, window) = cx.add_window_view(|_, cx| {
@@ -652,7 +652,7 @@ fn mermaid_warm_repaint_allocation_traffic_is_independent_of_node_count() -> any
             Arc::new(guiraffe_icons::GuiraffeAssets::COMPONENT),
             || Ok(None),
         );
-        app.update(guiraffe_components::kit::init);
+        app.update(guiraffe_components::init);
         let window = app.open_window(size(px(1200.), px(800.)), |_, cx| {
             let diagram = MermaidView::create_state("allocation-diagram", cx);
             if nodes != 0 {
@@ -1855,7 +1855,7 @@ fn flow_repaint_counts(
     let window = app.open_window(
         guiraffe_gpui::size(guiraffe_gpui::px(1200.), guiraffe_gpui::px(700.)),
         move |_, cx| {
-            guiraffe_components::kit::init(cx);
+            guiraffe_components::init(cx);
             let state = cx.new(|cx| {
                 guiraffe_flow::FlowState::new(graph, cx)
                     .unwrap_or_else(|e| panic!("{e:?}"))

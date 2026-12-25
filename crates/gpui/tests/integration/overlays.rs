@@ -1,10 +1,8 @@
 use crate::common;
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Sizable as _;
-use guiraffe_components::{
-    input::{Input, InputState},
-    kit::Root,
-};
+use guiraffe_components::input::{Input, InputState};
+use guiraffe_core::props::Sizable as _;
+use guiraffe_core::root::Root;
 use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Bounds, Context, Entity, Focusable, TestAppContext, Window, div, point, prelude::*,
@@ -38,7 +36,7 @@ impl Render for Workspace {
             .child(Input::new(&self.saved).id("name"))
             .child(
                 Button::new("edit")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Edit…")
                     .on_click(move |_, window, cx| {
                         let draft = draft.clone();
@@ -70,7 +68,7 @@ impl Render for Workspace {
             )
             .child(
                 Button::new("inspect")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Inspect…")
                     .on_click(|_, window, cx| {
                         Drawer::new()
@@ -82,7 +80,7 @@ impl Render for Workspace {
             )
             .child(
                 Button::new("notify")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Notify")
                     .on_click(|_, window, cx| {
                         let host = OverlayHost::entity(window, cx).expect("host");
@@ -334,7 +332,7 @@ impl Render for Stealer {
             .child(Input::new(&self.outside).id("outside"))
             .child(
                 Button::new("open")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Open…")
                     .on_click(|_, window, cx| {
                         OverlayHost::open(window, cx, Policy::default(), |dialog, _, _| {
@@ -351,7 +349,7 @@ impl Render for Stealer {
             )
             .child(
                 Button::new("open-alert")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Alert…")
                     .on_click(|_, window, cx| {
                         OverlayHost::confirm(window, cx, "Stolen focus", "Continue?")

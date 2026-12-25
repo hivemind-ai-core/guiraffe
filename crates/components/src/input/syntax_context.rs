@@ -1,17 +1,17 @@
 use std::rc::Rc;
 
 #[cfg(guiraffe_tree_sitter)]
-use crate::kit::highlighter::tree_sitter;
+use guiraffe_text::highlighter::tree_sitter;
 
 #[cfg(guiraffe_tree_sitter)]
-use crate::kit::base::input::Rope;
-use crate::kit::base::input::SyntaxContextProvider;
+use guiraffe_text::input::Rope;
+use guiraffe_text::input::SyntaxContextProvider;
 
 /// A syntax-context provider for `language`, or `None` when no grammar is
 /// compiled in (unknown language, plain text, or feature disabled).
 #[cfg(guiraffe_tree_sitter)]
 pub(crate) fn syntax_context_provider(language: &str) -> Option<Rc<dyn SyntaxContextProvider>> {
-    use crate::kit::highlighter::LanguageRegistry;
+    use guiraffe_text::highlighter::LanguageRegistry;
 
     let grammar = LanguageRegistry::singleton().grammar(language).ok()?;
     TreeSitterSyntaxContext::new(grammar)
@@ -62,14 +62,14 @@ impl TreeSitterSyntaxContext {
         }
     }
 
-    fn classify(kind: &str) -> Option<crate::kit::base::input::SyntaxContext> {
+    fn classify(kind: &str) -> Option<guiraffe_text::input::SyntaxContext> {
         let lower = kind.to_lowercase();
         if lower == "interpolation" || lower == "template_substitution" {
-            Some(crate::kit::base::input::SyntaxContext::Code)
+            Some(guiraffe_text::input::SyntaxContext::Code)
         } else if lower.contains("comment") {
-            Some(crate::kit::base::input::SyntaxContext::Comment)
+            Some(guiraffe_text::input::SyntaxContext::Comment)
         } else if lower.contains("string") {
-            Some(crate::kit::base::input::SyntaxContext::String)
+            Some(guiraffe_text::input::SyntaxContext::String)
         } else {
             None
         }
@@ -78,7 +78,7 @@ impl TreeSitterSyntaxContext {
 
 #[cfg(guiraffe_tree_sitter)]
 impl SyntaxContextProvider for TreeSitterSyntaxContext {
-    fn context_at(&self, text: &Rope, offset: usize) -> crate::kit::base::input::SyntaxContext {
+    fn context_at(&self, text: &Rope, offset: usize) -> guiraffe_text::input::SyntaxContext {
         use std::ops::ControlFlow;
 
         let offset = offset.min(text.len());
@@ -100,7 +100,9 @@ impl SyntaxContextProvider for TreeSitterSyntaxContext {
             // No InputEdit is available here, so an old tree cannot be reused
             // after the source changes.
             let tree = parser.parse_with_options(
-                &mut |byte_offset, _| crate::kit::highlighter::parse_input_bytes(text, byte_offset),
+                &mut |byte_offset, _| {
+                    guiraffe_text::highlighter::parse_input_bytes(text, byte_offset)
+                },
                 None,
                 Some(options),
             );
@@ -113,7 +115,7 @@ impl SyntaxContextProvider for TreeSitterSyntaxContext {
             *cached = Some((text.clone(), tree));
         }
         let Some((_, Some(tree))) = cached.as_ref() else {
-            return crate::kit::base::input::SyntaxContext::Code;
+            return guiraffe_text::input::SyntaxContext::Code;
         };
         let mut node = tree.root_node().descendant_for_byte_range(offset, offset);
         // At the very end the range may match nothing; try the last byte.
@@ -129,7 +131,7 @@ impl SyntaxContextProvider for TreeSitterSyntaxContext {
             {
                 // String delimiters delimit the scope: inserting at its start
                 // is outside, while inserting before its end is inside.
-                if context == crate::kit::base::input::SyntaxContext::String
+                if context == guiraffe_text::input::SyntaxContext::String
                     && offset == n.start_byte()
                     && matches!(
                         n.kind(),
@@ -140,7 +142,7 @@ impl SyntaxContextProvider for TreeSitterSyntaxContext {
                             | "string_start"
                     )
                 {
-                    return crate::kit::base::input::SyntaxContext::Code;
+                    return guiraffe_text::input::SyntaxContext::Code;
                 }
                 return context;
             }
@@ -156,17 +158,17 @@ impl SyntaxContextProvider for TreeSitterSyntaxContext {
             while let Some(node) = previous {
                 if node.end_byte() == offset
                     && Self::classify(node.kind())
-                        == Some(crate::kit::base::input::SyntaxContext::Comment)
+                        == Some(guiraffe_text::input::SyntaxContext::Comment)
                     && (node.kind() == "line_comment"
                         || (node.kind() == "comment"
                             && Self::starts_line_comment(text, node.start_byte())))
                 {
-                    return crate::kit::base::input::SyntaxContext::Comment;
+                    return guiraffe_text::input::SyntaxContext::Comment;
                 }
                 previous = node.parent();
             }
         }
-        crate::kit::base::input::SyntaxContext::Code
+        guiraffe_text::input::SyntaxContext::Code
     }
 }
 
@@ -181,7 +183,7 @@ mod tests {
     #[cfg(all(feature = "tree-sitter-python", feature = "tree-sitter-rust"))]
     #[test]
     fn comment_end_tracks_insertion_context() {
-        use crate::kit::base::input::{Rope, SyntaxContext};
+        use guiraffe_text::input::{Rope, SyntaxContext};
         for (language, source, offset, expected) in [
             ("python", "# note", 6, SyntaxContext::Comment),
             ("python", "# note\n", 6, SyntaxContext::Comment),
@@ -204,7 +206,7 @@ mod tests {
     #[cfg(feature = "tree-sitter-cmake")]
     #[test]
     fn closed_bracket_comment_is_not_a_line_comment() {
-        use crate::kit::base::input::{Rope, SyntaxContext};
+        use guiraffe_text::input::{Rope, SyntaxContext};
         let provider = syntax_context_provider("cmake").expect("syntax provider for test language");
         let text = Rope::from_str("#[[ note ]]");
         assert_eq!(provider.context_at(&text, text.len()), SyntaxContext::Code);
@@ -212,7 +214,7 @@ mod tests {
 
     #[test]
     fn json_string_content_is_string_context() {
-        use crate::kit::base::input::{Rope, SyntaxContext};
+        use guiraffe_text::input::{Rope, SyntaxContext};
 
         let provider = json_provider();
         // {"key": "value"} — offset inside "value".
@@ -226,7 +228,7 @@ mod tests {
 
     #[test]
     fn json_punctuation_is_code_context() {
-        use crate::kit::base::input::{Rope, SyntaxContext};
+        use guiraffe_text::input::{Rope, SyntaxContext};
 
         let provider = json_provider();
         let text = Rope::from_str(r#"{"key": "value"}"#);
@@ -244,7 +246,7 @@ mod tests {
 
     #[test]
     fn test_changed_source_matches_fresh_provider() {
-        use crate::kit::base::input::{Rope, SyntaxContext};
+        use guiraffe_text::input::{Rope, SyntaxContext};
         let provider = json_provider();
         let old = Rope::from_str(r#"{"key": "value"}"#);
         assert_eq!(provider.context_at(&old, 10), SyntaxContext::String);

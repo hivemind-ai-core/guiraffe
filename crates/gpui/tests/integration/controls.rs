@@ -1,7 +1,9 @@
 use crate::common;
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_components::checkbox::Checkbox;
 use guiraffe_components::select::{Select, SelectEvent, SelectState};
-use guiraffe_components::{checkbox::Checkbox, kit::Disableable, switch::Switch};
+use guiraffe_components::switch::Switch;
+use guiraffe_core::props::Disableable;
+use guiraffe_core::props::Sizable as _;
 use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};
 use guiraffe_gpui::{
     AnyWindowHandle, AppContext, Context, Entity, TestAppContext, Window, div, prelude::*, px, size,
@@ -54,7 +56,7 @@ impl Render for Form {
 
 #[guiraffe_gpui::test]
 fn checkbox_and_switch_report_controlled_state(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| Form {
             agreed: false,
@@ -89,7 +91,7 @@ fn checkbox_and_switch_report_controlled_state(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| Form {
             agreed: false,
@@ -123,7 +125,7 @@ async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn select_reports_each_open_and_close_once(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     for searchable in [false, true] {
         let (handle, handle_content) =
             common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
@@ -226,7 +228,7 @@ impl Render for HoverHelp {
                 .close_delay(Duration::from_millis(20))
                 .trigger(
                     Button::new("help-trigger")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .label("Help"),
                 )
                 .content(|_, _, _| {
@@ -240,7 +242,7 @@ impl Render for HoverHelp {
                 })
                 .into_any_element(),
             Button::new("away")
-                .with_size(guiraffe_components::kit::Size::Medium)
+                .with_size(guiraffe_core::props::Size::Medium)
                 .label("Away")
                 .absolute()
                 .bottom_0()
@@ -252,7 +254,7 @@ impl Render for HoverHelp {
 
 #[guiraffe_gpui::test]
 async fn real_hover_card_opens_and_closes_after_pointer_delays(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |_window, cx| {
         let view = cx.new(|_| HoverHelp);
         view
@@ -290,7 +292,7 @@ impl Render for DisconnectedCheckbox {
 
 #[guiraffe_gpui::test]
 fn checkbox_click_cannot_fabricate_a_successful_state_change(cx: &mut TestAppContext) {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| DisconnectedCheckbox));
     cx.update_window(handle.into(), |_, window, cx| {
         window.click("agree", cx);
@@ -313,7 +315,7 @@ impl Render for SearchableLanguageForm {
 }
 
 fn open_searchable_language(cx: &mut TestAppContext) -> AnyWindowHandle {
-    cx.update(guiraffe_components::kit::init);
+    cx.update(guiraffe_components::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
         cx.new(|cx| {
             let items = ["Dutch", "English", "French", "Hungarian"];

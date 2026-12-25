@@ -7,18 +7,21 @@ use crate::dock::engine::{
     DockAreaRenderer, DockContext, DockEvent, DockPlacement, NodeId, PanelState, PanelView,
     TabGroupRenderer,
 };
-use guiraffe_components::kit::base::{HandleEdge, ResizeHandleContext};
 use guiraffe_gpui::{
     AnyElement, App, AppContext as _, Axis, Context, Div, Element, Empty, InteractiveElement as _,
     IntoElement, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Render, Stateful, Style,
     Styled as _, Window, div,
 };
+use guiraffe_layout::splitter_engine::{HandleEdge, ResizeHandleContext};
 
 use crate::dock::skin::{
     DockSkin, SkinShared, invalid_panel::InvalidPanel, panel_handle, report_user_toggle,
     tab_panel::TabGroupSkin,
 };
-use guiraffe_components::kit::{ActiveTheme as _, resizable::render_resize_handle, resize_handle};
+use guiraffe_core::ActiveTheme as _;
+use guiraffe_layout::splitter_engine::{
+    render_resize_handle, resize_handle, resize_handle_appearance,
+};
 
 /// The payload a dock's resize handle drags. It draws nothing: the handle
 /// itself is the affordance.
@@ -133,15 +136,15 @@ impl DockSkin {
             _ => HandleEdge::Leading,
         };
 
-        resize_handle(id, placement.axis()).inside(edge).on_drag(
-            ResizePanel,
-            move |info, _, _, cx| {
+        resize_handle(id, placement.axis())
+            .with_appearance(resize_handle_appearance())
+            .inside(edge)
+            .on_drag(ResizePanel, move |info, _, _, cx| {
                 cx.stop_propagation();
                 shared.resizing_dock().set(Some(placement));
                 shared.resize_started_open().set(open);
                 cx.new(|_| info.clone())
-            },
-        )
+            })
     }
 }
 
@@ -258,7 +261,7 @@ mod tests {
 
     use crate::dock::engine::DockAreaRenderer;
 
-    use guiraffe_components::kit::base::PANEL_MIN_SIZE;
+    use guiraffe_layout::splitter_engine::PANEL_MIN_SIZE;
 
     use crate::dock::{
         DockArea, DockLayout, DockPlacement, DockSkin,

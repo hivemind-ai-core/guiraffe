@@ -51,10 +51,11 @@ use crate::{
     stack::{OverlayId, OverlayKind, Policy},
 };
 use guiraffe_components::input::{Input, InputEvent, InputState};
-use guiraffe_components::kit::base::TestSupportExt;
-use guiraffe_components::kit::{Sizable, StyledExt};
 use guiraffe_components::tooltip::Tooltip;
+use guiraffe_core::props::Sizable;
 use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, StateKind, Variant};
+use guiraffe_gpui::StyledExt;
+use guiraffe_gpui::TestSupportExt;
 use guiraffe_gpui::prelude::FluentBuilder;
 use guiraffe_gpui::{
     AnyElement, App, AppContext, BoxShadow, ClickEvent, Context, Entity, EventEmitter, FontWeight,
@@ -1276,7 +1277,7 @@ impl Render for SpotlightState {
                         div().flex_1().text_size(px(Size::Lg.font_size())).child(
                             Input::new(&self.input)
                                 .appearance(false)
-                                .with_size(guiraffe_components::kit::Size::from(Size::Lg))
+                                .with_size(guiraffe_core::props::Size::from(Size::Lg))
                                 .aria_label(self.labels.placeholder.clone()),
                         ),
                     )

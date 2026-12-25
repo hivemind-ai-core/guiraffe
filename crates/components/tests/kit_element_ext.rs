@@ -4,7 +4,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{Context, IntoElement, Render, Styled as _, TestAppContext, Window, div, px};
-use guiraffe_components::kit::base::ElementExt as _;
+use guiraffe_gpui::ElementExt as _;
 
 struct PrepaintHarness {
     captured: Rc<RefCell<Option<gpui::Bounds<gpui::Pixels>>>>,

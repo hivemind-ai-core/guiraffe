@@ -61,7 +61,7 @@ fn task(id: u32, nb: f64, d: f64) -> Task {
 
 fn mount(cx: &mut TestAppContext) -> (Entity<Host>, &mut VisualTestContext) {
     cx.update(|cx| {
-        guiraffe_components::kit::init(cx);
+        guiraffe_components::init(cx);
         guiraffe_timeline::init(cx);
     });
     let (host, vcx) = cx.add_window_view(|window, cx| {

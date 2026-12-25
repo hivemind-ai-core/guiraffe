@@ -4,9 +4,10 @@ use gpui::{
     prelude::FluentBuilder as _, relative,
 };
 
-use crate::kit::base::TestTextExt as _;
+use guiraffe_gpui::TestTextExt as _;
 
-use crate::kit::{ActiveTheme, StyledExt};
+use guiraffe_core::ActiveTheme;
+use guiraffe_gpui::StyledExt;
 
 /// A tag for displaying keyboard keybindings.
 #[derive(IntoElement, Clone, Debug)]

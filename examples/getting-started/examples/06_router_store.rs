@@ -3,18 +3,14 @@
 //! `cargo run -p getting-started-examples --example 06_router_store`
 //! `cargo test -p getting-started-examples --example 06_router_store` runs the handler tests.
 
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use std::{sync::Arc, time::Duration};
 
 use guiraffe_components::button::Button;
+use guiraffe_components::checkbox::Checkbox;
+use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::{Card, Text, Title};
-use guiraffe_components::{
-    input::{Input, InputEvent, InputState},
-    {
-        checkbox::Checkbox,
-        kit::{Disableable, Selectable},
-    },
-};
+use guiraffe_core::props::{Disableable, Selectable};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
@@ -212,7 +208,7 @@ impl Shell {
             _ => &target == current,
         };
         Button::new(label)
-            .with_size(guiraffe_components::kit::Size::Medium)
+            .with_size(guiraffe_core::props::Size::Medium)
             .label(label)
             .variant(guiraffe_components::button::Variant::Subtle)
             .selected(selected)
@@ -242,7 +238,7 @@ impl Shell {
                         .gap(px(4.))
                         .child(
                             Button::new(("open", id))
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .label("Open")
                                 .variant(guiraffe_components::button::Variant::Subtle)
                                 .on_click(move |_, _, cx| {
@@ -251,7 +247,7 @@ impl Shell {
                         )
                         .child(
                             Button::new(("remove", id))
-                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .with_size(guiraffe_core::props::Size::Medium)
                                 .label("Remove")
                                 .variant(guiraffe_components::button::Variant::Filled)
                                 .color(guiraffe_components::button::ColorName::Red)
@@ -271,7 +267,7 @@ impl Shell {
             .child(
                 div().flex().child(
                     Button::new("undo")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .label("Undo")
                         .disabled(!self.store.can_undo(cx))
                         .on_click(move |_, _, cx| undo.dispatch(UndoEvent, cx)),
@@ -306,7 +302,7 @@ impl Shell {
             .child(
                 div().flex().child(
                     Button::new("back")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .label("Back")
                         .on_click(move |_, _, cx| {
                             back.back(cx);
@@ -417,7 +413,7 @@ fn main() {
                 let shell = cx.new(|cx| Shell::new(store, window, cx));
                 #[cfg(feature = "devtools")]
                 shell.read(cx).devtools.clone().focus(window, cx);
-                cx.new(|cx| guiraffe_components::kit::Root::new(shell, window, cx))
+                cx.new(|cx| guiraffe_core::root::Root::new(shell, window, cx))
             });
             if let Err(error) = opened {
                 eprintln!("could not open the todos window: {error}");

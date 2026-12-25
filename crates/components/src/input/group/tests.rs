@@ -5,7 +5,7 @@ use gpui::{AppContext as _, TestAppContext};
 #[test]
 fn validation_takes_precedence_over_focus_and_remains_visible_when_disabled() {
     for scheme in [guiraffe_core::Scheme::Light, guiraffe_core::Scheme::Dark] {
-        let theme = crate::kit::Theme::resolve(&guiraffe_core::GuiraffeTheme {
+        let theme = guiraffe_core::Theme::resolve(&guiraffe_core::GuiraffeTheme {
             scheme,
             ..Default::default()
         });
@@ -36,7 +36,7 @@ fn validation_takes_precedence_over_focus_and_remains_visible_when_disabled() {
 
 #[gpui::test]
 fn test_input_group_builder(cx: &mut TestAppContext) {
-    cx.update(crate::kit::init);
+    cx.update(crate::init);
     cx.add_window(|window, cx| {
         let input = cx.new(|cx| InputState::new(window, cx));
         let textarea = cx.new(|cx| TextareaState::new(window, cx));
@@ -90,13 +90,14 @@ fn test_input_group_builder(cx: &mut TestAppContext) {
 #[cfg(guiraffe_test_support)]
 mod interaction {
     use super::*;
-    use crate::kit::base::test_support::{ElementSnapshot, find};
-    use crate::{input::InputWindowExt as _, kit::Root};
+    use crate::input::InputWindowExt as _;
     use gpui::{
         ClipboardEntry, ClipboardItem, Context, Entity, EntityInputHandler as _, FocusHandle,
         InputEvent as _, LongPressEvent, Modifiers, Render, TouchPhase, VisualTestContext, point,
         px,
     };
+    use guiraffe_core::root::Root;
+    use guiraffe_gpui::test_support::{ElementSnapshot, find};
     use std::rc::Rc;
 
     struct Probe {
@@ -180,7 +181,7 @@ mod interaction {
     }
 
     fn mount(cx: &mut TestAppContext, multiline: bool) -> (Entity<Probe>, VisualTestContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let captured = Rc::new(std::cell::RefCell::new(None));
         let capture = captured.clone();
         let window = cx.add_window(move |window, cx| {
@@ -639,7 +640,7 @@ mod interaction {
 
     #[gpui::test]
     fn ordered_children_and_native_button_popup_composition(cx: &mut TestAppContext) {
-        cx.update(crate::kit::init);
+        cx.update(crate::init);
         let changes = Rc::new(std::cell::RefCell::new(Vec::new()));
         let clicks = Rc::new(std::cell::Cell::new(0));
         let window = cx.add_window({

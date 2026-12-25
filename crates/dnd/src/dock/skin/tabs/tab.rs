@@ -1,5 +1,7 @@
 use super::base;
-use guiraffe_components::kit::{ActiveTheme, Selectable, h_flex};
+use guiraffe_core::ActiveTheme;
+use guiraffe_core::props::Selectable;
+use guiraffe_gpui::h_flex;
 use guiraffe_gpui::{
     AnyElement, App, ClickEvent, InteractiveElement, IntoElement, ParentElement, RenderOnce,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px, relative,

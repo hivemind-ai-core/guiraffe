@@ -4,14 +4,12 @@ use crate::{
     Payload, Value,
     widget::{NodeView, Registry, Schema, Widget},
 };
+use guiraffe_components::checkbox::Checkbox;
 use guiraffe_components::controls::{ToggleLook, ToggleStyle};
+use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::select::{Select, SelectEvent, SelectState};
-use guiraffe_components::{
-    checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
-    kit::{Disableable, Sizable},
-    switch::Switch,
-};
+use guiraffe_components::switch::Switch;
+use guiraffe_core::props::{Disableable, Sizable};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Role,

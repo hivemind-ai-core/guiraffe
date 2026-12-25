@@ -1,13 +1,13 @@
 //! guiraffe-overlays: window-local toasts, confirmations, command palette, floating
 //! tooltips, loading overlays and affixed elements.
 
-use guiraffe_components::kit::Sizable as _;
+use guiraffe_core::props::Sizable as _;
 use std::{cell::Cell, rc::Rc, time::Duration};
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::base::TestSupportExt;
 use guiraffe_components::{Text, Title};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, Variant};
+use guiraffe_gpui::TestSupportExt;
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Bounds, Context, Entity, InteractiveElement, IntoElement,
     ParentElement, Pixels, Render, StatefulInteractiveElement, Styled, Window, canvas, div, px,
@@ -154,7 +154,7 @@ fn host_preview(
     let size = v.size(6);
 
     let toast = Button::new("toast")
-        .with_size(guiraffe_components::kit::Size::Medium)
+        .with_size(guiraffe_core::props::Size::Medium)
         .label("Save draft")
         .on_click(cx.listener(move |p, _, window, cx| {
             let n = p.state.toasts.get() + 1;
@@ -174,14 +174,14 @@ fn host_preview(
             );
         }));
     let clear = Button::new("clear-toasts")
-        .with_size(guiraffe_components::kit::Size::Medium)
+        .with_size(guiraffe_core::props::Size::Medium)
         .label("Clear toasts")
         .on_click(cx.listener(|p, _, window, cx| {
             let _ = OverlayHost::clear_toasts(window, cx);
             EventLog::log(&p.state.log, "clear_toasts", cx);
         }));
     let confirm = Button::new("confirm")
-        .with_size(guiraffe_components::kit::Size::Medium)
+        .with_size(guiraffe_core::props::Size::Medium)
         .label("Delete project…")
         .on_click(cx.listener(|_, _, window, cx| {
             let Ok((id, result)) = OverlayHost::confirm(
@@ -203,7 +203,7 @@ fn host_preview(
         }));
     let log = s.log.clone();
     let modal = Button::new("modal")
-        .with_size(guiraffe_components::kit::Size::Medium)
+        .with_size(guiraffe_core::props::Size::Medium)
         .label("Invite teammates…")
         .on_click(move |_, window, cx| {
             let on_close = log.clone();
@@ -230,7 +230,7 @@ fn host_preview(
         });
     let log = s.log.clone();
     let drawer = Button::new("drawer")
-        .with_size(guiraffe_components::kit::Size::Medium)
+        .with_size(guiraffe_core::props::Size::Medium)
         .label("Open drawer")
         .on_click(move |_, window, cx| {
             let opened = Drawer::new()
@@ -530,7 +530,7 @@ fn spotlight_preview(
             .gap(px(Size::Sm.spacing()))
             .child(
                 Button::new("open-spotlight")
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     .label("Open as overlay")
                     .on_click(move |_, window, cx| {
                         let palette = build_spotlight(&values, &log, window, cx);
@@ -829,7 +829,7 @@ impl Render for LoadingDemo {
                 .child(card)
                 .child(
                     Button::new("toggle-loading")
-                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .label(if self.loading {
                             "Finish loading"
                         } else {
@@ -981,7 +981,7 @@ impl Render for SpotlightPopoverDemo {
                     .items_start()
                     .child(
                         Button::new("add-module")
-                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .label("Add module…")
                             .on_click(move |_, window, cx| {
                                 let at = window.mouse_position();

@@ -1,4 +1,4 @@
-use crate::kit::root::WindowState;
+use crate::window_state::WindowState;
 use gpui::{App, Bounds, Entity, FocusHandle, Focusable as _, Pixels, SharedString, Window};
 use ropey::Rope;
 
@@ -52,8 +52,8 @@ impl TextInputState {
 
     pub(crate) fn install_token_presentation(
         &self,
-        renderer: Option<crate::kit::base::input::InlineTokenRenderer>,
-        listener: Option<crate::kit::base::input::InlineTokenClickListener>,
+        renderer: Option<guiraffe_text::input::InlineTokenRenderer>,
+        listener: Option<guiraffe_text::input::InlineTokenClickListener>,
         secret: bool,
         cx: &mut App,
     ) {
@@ -63,7 +63,7 @@ impl TextInputState {
 
     pub(crate) fn install_token_hover_presentation(
         &self,
-        hover_listener: Option<crate::kit::base::input::InlineTokenHoverListener>,
+        hover_listener: Option<guiraffe_text::input::InlineTokenHoverListener>,
         cx: &mut App,
     ) {
         dispatch!(self, |state| state.update(cx, |state, _| state
@@ -74,7 +74,7 @@ impl TextInputState {
         dispatch!(self, |state| state.entity_id())
     }
 
-    pub(crate) fn presentation(&self, cx: &App) -> crate::kit::base::input::InputPresentation {
+    pub(crate) fn presentation(&self, cx: &App) -> guiraffe_text::input::InputPresentation {
         dispatch!(self, |state| state.read(cx).presentation())
     }
 
@@ -126,7 +126,7 @@ impl TextInputState {
 
     pub(crate) fn set_editor_style(
         &self,
-        style: crate::kit::base::input::InputEditorStyle,
+        style: guiraffe_text::input::InputEditorStyle,
         cx: &mut App,
     ) {
         dispatch!(self, |state| state
@@ -135,7 +135,7 @@ impl TextInputState {
 
     pub(crate) fn set_accessibility(
         &self,
-        accessibility: crate::kit::base::input::InputAccessibility,
+        accessibility: guiraffe_text::input::InputAccessibility,
         cx: &mut App,
     ) {
         dispatch!(self, |state| state
@@ -148,7 +148,7 @@ impl TextInputState {
 
     pub(crate) fn ensure_highlighter_factory(
         &self,
-        factory: crate::kit::base::input::InputHighlighterFactory,
+        factory: guiraffe_text::input::InputHighlighterFactory,
         cx: &mut App,
     ) {
         dispatch!(self, |state| state
@@ -164,14 +164,14 @@ impl TextInputState {
     pub(crate) fn touch_selection(
         &self,
         cx: &App,
-    ) -> Option<crate::kit::base::TouchSelectionSnapshot> {
+    ) -> Option<guiraffe_text::TouchSelectionSnapshot> {
         dispatch!(self, |state| state.read(cx).touch_selection())
     }
 
     pub(crate) fn context_menu_capabilities(
         &self,
         cx: &App,
-    ) -> crate::kit::base::input::InputContextMenuCapabilities {
+    ) -> guiraffe_text::input::InputContextMenuCapabilities {
         dispatch!(self, |state| state.read(cx).context_menu_capabilities())
     }
 
@@ -186,7 +186,7 @@ impl TextInputState {
 
     pub(crate) fn begin_edge_drag(
         &self,
-        edge: crate::kit::base::SelectionEdge,
+        edge: guiraffe_text::SelectionEdge,
         finger: gpui::Point<gpui::Pixels>,
         cx: &mut App,
     ) {
@@ -375,8 +375,8 @@ pub(super) fn sync_focused_input_registry(
 
 type ContextMenuHandler = std::rc::Rc<
     dyn Fn(
-        crate::kit::base::input::NativeMenu,
-        crate::kit::base::input::InputContextMenuCapabilities,
+        guiraffe_text::input::NativeMenu,
+        guiraffe_text::input::InputContextMenuCapabilities,
         gpui::Point<gpui::Pixels>,
         &mut Window,
         &mut App,

@@ -1,6 +1,6 @@
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::Root;
-use guiraffe_components::kit::Sizable;
+use guiraffe_core::props::Sizable;
+use guiraffe_core::root::Root;
 use guiraffe_gpui::{AppContext, WindowOptions, div, prelude::*};
 use guiraffe_ui::ui;
 
@@ -20,7 +20,7 @@ impl Render for Counter {
                 size_full flex flex_col items_center justify_center gap_4;
                 {format!("Count: {}", self.count)}
                 Button("increment") {
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     label: "Add one"
                     on_click: cx.listener(|this, _, _, cx| {
                         this.count = this.count.saturating_add(1);
@@ -28,7 +28,7 @@ impl Render for Counter {
                     })
                 }
                 Button("reset") {
-                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_size(guiraffe_core::props::Size::Medium)
                     label: "Reset"
                     on_click: cx.listener(|this, _, _, cx| {
                         this.count = 0;
