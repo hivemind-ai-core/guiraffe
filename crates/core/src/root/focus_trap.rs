@@ -206,7 +206,9 @@ impl<E: InteractiveElement + ParentElement + Styled + Element + 'static> Element
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         // Register this focus trap with the manager
-        FocusTrapManager::register_trap(global_id.unwrap(), self.focus_handle.downgrade(), cx);
+        if let Some(id) = global_id {
+            FocusTrapManager::register_trap(id, self.focus_handle.downgrade(), cx);
+        }
 
         self.base.request_layout(global_id, None, window, cx)
     }

@@ -10,8 +10,6 @@
 //! Unlike the `uniform_list`, the each item can have different size.
 //!
 //! This is useful for more complex layout, for example, a table with different row height.
-// Kit code as it moved (plan #299 R3): its lint debt is allowed here and paid off in Phase 2.
-#![allow(clippy::style, clippy::complexity, clippy::perf, clippy::unwrap_used)]
 use std::{
     cell::RefCell,
     ops::{Deref, Range},
@@ -83,6 +81,12 @@ impl Deref for VirtualListScrollHandle {
 
     fn deref(&self) -> &Self::Target {
         &self.base_handle
+    }
+}
+
+impl Default for VirtualListScrollHandle {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -213,6 +217,9 @@ where
     }
 }
 
+type RenderItems =
+    Box<dyn for<'a> Fn(Range<usize>, &'a mut Window, &'a mut App) -> SmallVec<[AnyElement; 64]>>;
+
 /// VirtualList component for rendering a large number of differently sized items.
 pub struct VirtualList {
     id: ElementId,
@@ -221,9 +228,7 @@ pub struct VirtualList {
     scroll_handle: VirtualListScrollHandle,
     items_count: usize,
     item_sizes: Rc<Vec<Size<Pixels>>>,
-    render_items: Box<
-        dyn for<'a> Fn(Range<usize>, &'a mut Window, &'a mut App) -> SmallVec<[AnyElement; 64]>,
-    >,
+    render_items: RenderItems,
     sizing_behavior: ListSizingBehavior,
     item_to_measure_index: usize,
 }
@@ -236,7 +241,7 @@ impl Styled for VirtualList {
 
 impl VirtualList {
     pub fn track_scroll(mut self, scroll_handle: &VirtualListScrollHandle) -> Self {
-        self.base = self.base.track_scroll(&scroll_handle);
+        self.base = self.base.track_scroll(scroll_handle);
         self.scroll_handle = scroll_handle.clone();
         self
     }
@@ -460,74 +465,76 @@ impl Element for VirtualList {
         };
         let longest_item_size = self.measure_item(list_width, window, cx);
 
-        let layout_id = self.base.interactivity().request_layout(
-            global_id,
-            inspector_id,
-            window,
-            cx,
-            |style, window, cx| {
-                size_layout = window.with_element_state(
-                    global_id.unwrap(),
-                    |state: Option<ItemSizeLayout>, _window| {
-                        let mut state = state.unwrap_or(ItemSizeLayout::default());
+        let layout_id =
+            self.base.interactivity().request_layout(
+                global_id,
+                inspector_id,
+                window,
+                cx,
+                |style, window, cx| {
+                    size_layout = window.with_optional_element_state(
+                        global_id,
+                        |state: Option<Option<ItemSizeLayout>>, _window| {
+                            let keyed = state.is_some();
+                            let mut state = state.flatten().unwrap_or_default();
 
-                        // Including the gap between items for calculate the item size
-                        let gap = style
-                            .gap
-                            .along(self.axis)
-                            .to_pixels(font_size.into(), rem_size);
+                            // Including the gap between items for calculate the item size
+                            let gap = style
+                                .gap
+                                .along(self.axis)
+                                .to_pixels(font_size.into(), rem_size);
 
-                        if state.items_sizes != self.item_sizes
-                            || state.axis_and_gap != Some((self.axis, gap))
-                        {
-                            state.items_sizes = self.item_sizes.clone();
-                            state.axis_and_gap = Some((self.axis, gap));
-                            // Prepare each item's size by axis
-                            state.sizes = self
-                                .item_sizes
-                                .iter()
-                                .enumerate()
-                                .map(|(i, size)| {
-                                    let size = size.along(self.axis);
-                                    if i + 1 == self.items_count {
-                                        size
-                                    } else {
-                                        size + gap
-                                    }
-                                })
-                                .collect();
+                            if state.items_sizes != self.item_sizes
+                                || state.axis_and_gap != Some((self.axis, gap))
+                            {
+                                state.items_sizes = self.item_sizes.clone();
+                                state.axis_and_gap = Some((self.axis, gap));
+                                // Prepare each item's size by axis
+                                state.sizes = self
+                                    .item_sizes
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(i, size)| {
+                                        let size = size.along(self.axis);
+                                        if i + 1 == self.items_count {
+                                            size
+                                        } else {
+                                            size + gap
+                                        }
+                                    })
+                                    .collect();
 
-                            // Prepare each item's origin by axis
-                            let mut cumulative = px(0.);
-                            state.origins = state
-                                .sizes
-                                .iter()
-                                .map(|size| {
-                                    let origin = cumulative;
-                                    cumulative += *size;
-                                    origin
-                                })
-                                .collect();
+                                // Prepare each item's origin by axis
+                                let mut cumulative = px(0.);
+                                state.origins = state
+                                    .sizes
+                                    .iter()
+                                    .map(|size| {
+                                        let origin = cumulative;
+                                        cumulative += *size;
+                                        origin
+                                    })
+                                    .collect();
+
+                                if self.axis.is_horizontal() {
+                                    state.content_size.width = cumulative;
+                                } else {
+                                    state.content_size.height = cumulative;
+                                }
+                            }
 
                             if self.axis.is_horizontal() {
-                                state.content_size.width = cumulative;
+                                state.content_size.height = longest_item_size.height;
                             } else {
-                                state.content_size.height = cumulative;
+                                state.content_size.width = longest_item_size.width;
                             }
-                        }
 
-                        if self.axis.is_horizontal() {
-                            state.content_size.height = longest_item_size.height;
-                        } else {
-                            state.content_size.width = longest_item_size.width;
-                        }
+                            (state.clone(), keyed.then_some(state))
+                        },
+                    );
 
-                        (state.clone(), state)
-                    },
-                );
+                    let axis = self.axis;
 
-                let axis = self.axis;
-                let layout_id =
                     match self.sizing_behavior {
                         ListSizingBehavior::Infer => {
                             window.with_text_style(style.text_style().cloned(), |window| {
@@ -585,11 +592,9 @@ impl Element for VirtualList {
                             .with_text_style(style.text_style().cloned(), |window| {
                                 window.request_layout(style, None, cx)
                             }),
-                    };
-
-                layout_id
-            },
-        );
+                    }
+                },
+            );
 
         (
             layout_id,
@@ -771,6 +776,7 @@ impl Element for VirtualList {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
 

@@ -59,7 +59,9 @@ impl<T: Interpolate> Keyframes<T> {
         {
             return Err(KeyframeError::OffsetsNotMonotonic);
         }
-        if frames.first().unwrap().offset != 0.0 || frames.last().unwrap().offset != 1.0 {
+        if frames.first().map(|frame| frame.offset) != Some(0.0)
+            || frames.last().map(|frame| frame.offset) != Some(1.0)
+        {
             return Err(KeyframeError::MissingEndpoint);
         }
         Ok(Self {

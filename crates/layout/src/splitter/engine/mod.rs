@@ -1,5 +1,3 @@
-// Kit code as it moved (plan #299 R3): its lint debt is allowed here and paid off in Phase 2.
-#![allow(clippy::style, clippy::complexity, clippy::perf, clippy::unwrap_used)]
 use std::ops::Range;
 
 use guiraffe_gpui::{
@@ -151,22 +149,22 @@ impl ResizableState {
             // two are equally unconstrained" has quietly become "that one is
             // pinned, this one is the only flexible slot" — and the flexible
             // one then swallows whatever the pinned ones leave over.
-            if let Some(panel) = self.panels.get_mut(ix) {
-                if panel.size != *size {
-                    panel.size = *size;
-                    changed = true;
-                }
+            if let Some(panel) = self.panels.get_mut(ix)
+                && panel.size != *size
+            {
+                panel.size = *size;
+                changed = true;
             }
 
             // The measurement only moves when the tree names a size; an
             // unconstrained slot keeps whatever it was last laid out at until
             // the next pass recomputes it.
             let Some(size) = size else { continue };
-            if let Some(slot) = self.sizes.get_mut(ix) {
-                if *slot != *size {
-                    *slot = *size;
-                    changed = true;
-                }
+            if let Some(slot) = self.sizes.get_mut(ix)
+                && *slot != *size
+            {
+                *slot = *size;
+                changed = true;
             }
         }
 
@@ -246,10 +244,10 @@ impl ResizableState {
     pub fn remove_panel(&mut self, panel_ix: usize, cx: &mut Context<Self>) {
         self.panels.remove(panel_ix);
         self.sizes.remove(panel_ix);
-        if let Some(resizing_panel_ix) = self.resizing_panel_ix {
-            if resizing_panel_ix > panel_ix {
-                self.resizing_panel_ix = Some(resizing_panel_ix - 1);
-            }
+        if let Some(resizing_panel_ix) = self.resizing_panel_ix
+            && resizing_panel_ix > panel_ix
+        {
+            self.resizing_panel_ix = Some(resizing_panel_ix - 1);
         }
         self.adjust_to_container_size(cx);
     }
@@ -448,6 +446,7 @@ pub(crate) struct ResizablePanelState {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use std::{
         cell::{Cell, RefCell},

@@ -1,7 +1,5 @@
 //! Scrolling blocks: the scrollbar, overscroll bounce, the scrollable edge mask, auto-scroll
 //! and the `overflow_scrollbar` element extension. Moved from Kit (#299 WP2).
-// Kit code as it moved (plan #299 R3): its lint debt is allowed here and paid off in Phase 2.
-#![allow(clippy::style, clippy::complexity, clippy::perf, clippy::unwrap_used)]
 mod auto_scroll;
 #[doc(hidden)]
 pub mod overscroll;

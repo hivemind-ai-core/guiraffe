@@ -789,6 +789,7 @@ where
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod css_timing_tests {
     use super::{
         Easing, IterationCount, LinearStop, MotionPhase, PlaybackDirection, SignedDuration,
@@ -924,6 +925,7 @@ mod css_timing_tests {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod motion_track_tests {
     use super::{
         Discrete, Easing, Interpolate as _, Keyframe, KeyframeError, Keyframes, MotionTransform,
@@ -1020,6 +1022,7 @@ mod motion_track_tests {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use std::{
         cell::{Cell, RefCell},
@@ -1287,11 +1290,13 @@ mod tests {
         assert_eq!(fixture.render(cx, 0.0).value, 0.0);
     }
 
+    type SamplesPair = Rc<RefCell<Vec<(MotionValue<f32>, MotionValue<f32>)>>>;
+
     struct PairView {
         target: f32,
         policy: Transition,
         state: TransitionState<f32>,
-        samples: Rc<RefCell<Vec<(MotionValue<f32>, MotionValue<f32>)>>>,
+        samples: SamplesPair,
     }
 
     impl Render for PairView {
@@ -1880,9 +1885,11 @@ mod tests {
         assert_sample(fixture.advance(cx, 100), 20.0, 1, MotionStatus::Running);
     }
 
+    type SamplesSequence = Rc<RefCell<Vec<(SequenceSample<f32>, MotionValue<f32>)>>>;
+
     struct SingleStepView {
         armed: Rc<Cell<bool>>,
-        samples: Rc<RefCell<Vec<(SequenceSample<f32>, MotionValue<f32>)>>>,
+        samples: SamplesSequence,
     }
 
     impl Render for SingleStepView {

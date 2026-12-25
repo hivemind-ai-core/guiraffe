@@ -7,8 +7,7 @@
 //! own color, read back from the quads of the frame. So a position is where the text
 //! was really painted, on any platform's fonts.
 
-// Kit tests as they moved (plan #299 R3).
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "test assertions")]
 
 use core::prelude::v1::test;
 use gpui::{prelude::*, *};

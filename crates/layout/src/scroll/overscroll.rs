@@ -263,6 +263,7 @@ impl Overscroll {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use std::time::Duration;

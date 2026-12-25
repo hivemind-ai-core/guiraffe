@@ -1,6 +1,5 @@
 //! Shared control props: Kit's sizing scale and the state traits controls implement
 //! (`Selectable`, `Disableable`, `FocusableExt`), merged from Kit (#299).
-// Kit code as it moved (plan #299 R3); Phase 2 reworks the size scale.
 #[allow(clippy::should_implement_trait)]
 mod sizing;
 mod traits;

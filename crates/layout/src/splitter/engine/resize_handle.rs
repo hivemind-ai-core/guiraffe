@@ -286,111 +286,115 @@ impl<T: 'static, E: 'static + Render> Element for ResizeHandle<T, E> {
         let base = std::mem::replace(&mut self.base, div());
         let drag = self.drag.take();
 
-        window.with_element_state(id.unwrap(), |state, window| {
-            let state: SharedHandleState = state.unwrap_or_default();
+        window.with_optional_element_state(
+            id,
+            |state: Option<Option<SharedHandleState>>, window| {
+                let keyed = state.is_some();
+                let state = state.flatten().unwrap_or_default();
 
-            let bg_color = handle_color(&cx.theme(), state.get().is_active());
+                let bg_color = handle_color(cx.theme(), state.get().is_active());
 
-            let mut el = base
-                .id(self.id.clone())
-                .test_support()
-                .occlude()
-                .absolute()
-                .flex_shrink_0()
-                .group("handle")
-                .when_some(drag, |this, (value, on_drag)| {
-                    this.on_drag(value, move |value, position, window, cx| {
-                        on_drag(value, &position, window, cx)
-                    })
-                })
-                .map(|this| match (edge, axis) {
-                    // Hugging an edge: the whole band is inside the container,
-                    // padded on the inner side only, so the hairline is the
-                    // container's outermost pixel -- the seam itself.
-                    // FIXME: Improve this to let the scroll bar have px(HANDLE_PADDING)
-                    (Some(HandleEdge::Trailing), Axis::Horizontal) => this
-                        .cursor_col_resize()
-                        .top_0()
-                        .right_0()
-                        .h_full()
-                        .w(hug_extent)
-                        .pl(HANDLE_PADDING),
-                    (Some(HandleEdge::Leading), Axis::Horizontal) => this
-                        .cursor_col_resize()
-                        .top_0()
-                        .left_0()
-                        .h_full()
-                        .w(hug_extent)
-                        .pr(HANDLE_PADDING),
-                    (Some(HandleEdge::Trailing), Axis::Vertical) => this
-                        .cursor_row_resize()
-                        .bottom_0()
-                        .left_0()
-                        .w_full()
-                        .h(hug_extent)
-                        .pt(HANDLE_PADDING),
-                    (Some(HandleEdge::Leading), Axis::Vertical) => this
-                        .cursor_row_resize()
-                        .top_0()
-                        .left_0()
-                        .w_full()
-                        .h(hug_extent)
-                        .pb(HANDLE_PADDING),
-                    // Straddling the boundary: half the band on either side.
-                    (None, Axis::Horizontal) => this
-                        .cursor_col_resize()
-                        .top_0()
-                        .left(neg_offset)
-                        .h_full()
-                        .w(straddle_extent)
-                        .px(HANDLE_PADDING),
-                    (None, Axis::Vertical) => this
-                        .cursor_row_resize()
-                        .top(neg_offset)
-                        .left_0()
-                        .w_full()
-                        .h(straddle_extent)
-                        .py(HANDLE_PADDING),
-                })
-                .child(
-                    // A renderer that declines — or is absent — leaves the
-                    // built-in line, so overriding one handle never obliges a
-                    // caller to redraw them all. What it paints stays in tree
-                    // order, under the container's own mask: a divider is
-                    // part of the panel it edges, and anything the
-                    // application floats over that panel has to cover it.
-                    self.appearance
-                        .as_ref()
-                        .and_then(|appearance| {
-                            appearance(
-                                &ResizeHandleContext {
-                                    axis,
-                                    edge,
-                                    state: state.get(),
-                                },
-                                window,
-                                cx,
-                            )
+                let mut el = base
+                    .id(self.id.clone())
+                    .test_support()
+                    .occlude()
+                    .absolute()
+                    .flex_shrink_0()
+                    .group("handle")
+                    .when_some(drag, |this, (value, on_drag)| {
+                        this.on_drag(value, move |value, position, window, cx| {
+                            on_drag(value, &position, window, cx)
                         })
-                        .unwrap_or_else(|| {
-                            div()
-                                // The line fills the handle's content box
-                                // exactly, so it has nothing to give: a
-                                // shrinkable child collapses with it.
-                                .flex_none()
-                                .bg(bg_color)
-                                .group_hover("handle", |this| this.bg(bg_color))
-                                .when(axis.is_horizontal(), |this| this.h_full().w(HANDLE_SIZE))
-                                .when(axis.is_vertical(), |this| this.w_full().h(HANDLE_SIZE))
-                                .into_any_element()
-                        }),
-                )
-                .into_any_element();
+                    })
+                    .map(|this| match (edge, axis) {
+                        // Hugging an edge: the whole band is inside the container,
+                        // padded on the inner side only, so the hairline is the
+                        // container's outermost pixel -- the seam itself.
+                        // FIXME: Improve this to let the scroll bar have px(HANDLE_PADDING)
+                        (Some(HandleEdge::Trailing), Axis::Horizontal) => this
+                            .cursor_col_resize()
+                            .top_0()
+                            .right_0()
+                            .h_full()
+                            .w(hug_extent)
+                            .pl(HANDLE_PADDING),
+                        (Some(HandleEdge::Leading), Axis::Horizontal) => this
+                            .cursor_col_resize()
+                            .top_0()
+                            .left_0()
+                            .h_full()
+                            .w(hug_extent)
+                            .pr(HANDLE_PADDING),
+                        (Some(HandleEdge::Trailing), Axis::Vertical) => this
+                            .cursor_row_resize()
+                            .bottom_0()
+                            .left_0()
+                            .w_full()
+                            .h(hug_extent)
+                            .pt(HANDLE_PADDING),
+                        (Some(HandleEdge::Leading), Axis::Vertical) => this
+                            .cursor_row_resize()
+                            .top_0()
+                            .left_0()
+                            .w_full()
+                            .h(hug_extent)
+                            .pb(HANDLE_PADDING),
+                        // Straddling the boundary: half the band on either side.
+                        (None, Axis::Horizontal) => this
+                            .cursor_col_resize()
+                            .top_0()
+                            .left(neg_offset)
+                            .h_full()
+                            .w(straddle_extent)
+                            .px(HANDLE_PADDING),
+                        (None, Axis::Vertical) => this
+                            .cursor_row_resize()
+                            .top(neg_offset)
+                            .left_0()
+                            .w_full()
+                            .h(straddle_extent)
+                            .py(HANDLE_PADDING),
+                    })
+                    .child(
+                        // A renderer that declines — or is absent — leaves the
+                        // built-in line, so overriding one handle never obliges a
+                        // caller to redraw them all. What it paints stays in tree
+                        // order, under the container's own mask: a divider is
+                        // part of the panel it edges, and anything the
+                        // application floats over that panel has to cover it.
+                        self.appearance
+                            .as_ref()
+                            .and_then(|appearance| {
+                                appearance(
+                                    &ResizeHandleContext {
+                                        axis,
+                                        edge,
+                                        state: state.get(),
+                                    },
+                                    window,
+                                    cx,
+                                )
+                            })
+                            .unwrap_or_else(|| {
+                                div()
+                                    // The line fills the handle's content box
+                                    // exactly, so it has nothing to give: a
+                                    // shrinkable child collapses with it.
+                                    .flex_none()
+                                    .bg(bg_color)
+                                    .group_hover("handle", |this| this.bg(bg_color))
+                                    .when(axis.is_horizontal(), |this| this.h_full().w(HANDLE_SIZE))
+                                    .when(axis.is_vertical(), |this| this.w_full().h(HANDLE_SIZE))
+                                    .into_any_element()
+                            }),
+                    )
+                    .into_any_element();
 
-            let layout_id = el.request_layout(window, cx);
+                let layout_id = el.request_layout(window, cx);
 
-            ((layout_id, el), state)
-        })
+                ((layout_id, el), keyed.then_some(state))
+            },
+        )
     }
 
     fn prepaint(
@@ -430,71 +434,75 @@ impl<T: 'static, E: 'static + Render> Element for ResizeHandle<T, E> {
         // where it lay; the hitbox is occluded by that sheet and says no.
         let hitbox = hitbox.clone();
 
-        window.with_element_state(id.unwrap(), |state: Option<SharedHandleState>, window| {
-            let state = state.unwrap_or_default();
+        window.with_optional_element_state(
+            id,
+            |state: Option<Option<SharedHandleState>>, window| {
+                let keyed = state.is_some();
+                let state = state.flatten().unwrap_or_default();
 
-            window.on_mouse_event({
-                let state = state.clone();
-                let hitbox = hitbox.clone();
-                move |ev: &MouseDownEvent, phase, window, _| {
-                    if phase.bubble()
-                        && hitbox.is_hovered_at(ev.position, window)
-                        && state.set(ResizeHandleState::Pressed)
-                    {
-                        window.refresh();
-                    }
-                }
-            });
-
-            window.on_mouse_event({
-                let state = state.clone();
-                let hitbox = hitbox.clone();
-                move |ev: &MouseMoveEvent, phase, window, _| {
-                    if !phase.bubble() {
-                        return;
-                    }
-
-                    // A press that moves is a drag, and stays one until the
-                    // button comes back up: by the second frame the pointer is
-                    // outside this nine-pixel band, so where it is says nothing
-                    // about whether the handle is still being dragged.
-                    let next = match state.get() {
-                        engaged if engaged.is_active() => ResizeHandleState::Dragging,
-                        _ if hitbox.is_hovered_at(ev.position, window) => {
-                            ResizeHandleState::Hovered
+                window.on_mouse_event({
+                    let state = state.clone();
+                    let hitbox = hitbox.clone();
+                    move |ev: &MouseDownEvent, phase, window, _| {
+                        if phase.bubble()
+                            && hitbox.is_hovered_at(ev.position, window)
+                            && state.set(ResizeHandleState::Pressed)
+                        {
+                            window.refresh();
                         }
-                        _ => ResizeHandleState::Idle,
-                    };
-                    if state.set(next) {
-                        window.refresh();
                     }
-                }
-            });
+                });
 
-            window.on_mouse_event({
-                let state = state.clone();
-                let hitbox = hitbox.clone();
-                move |ev: &MouseUpEvent, _, window, _| {
-                    if !state.get().is_active() {
-                        return;
+                window.on_mouse_event({
+                    let state = state.clone();
+                    let hitbox = hitbox.clone();
+                    move |ev: &MouseMoveEvent, phase, window, _| {
+                        if !phase.bubble() {
+                            return;
+                        }
+
+                        // A press that moves is a drag, and stays one until the
+                        // button comes back up: by the second frame the pointer is
+                        // outside this nine-pixel band, so where it is says nothing
+                        // about whether the handle is still being dragged.
+                        let next = match state.get() {
+                            engaged if engaged.is_active() => ResizeHandleState::Dragging,
+                            _ if hitbox.is_hovered_at(ev.position, window) => {
+                                ResizeHandleState::Hovered
+                            }
+                            _ => ResizeHandleState::Idle,
+                        };
+                        if state.set(next) {
+                            window.refresh();
+                        }
                     }
+                });
 
-                    // Releasing over the handle leaves it hovered. Going
-                    // straight to idle there would drop the indicator for one
-                    // frame and bring it back under a pointer that never left.
-                    let next = if hitbox.is_hovered_at(ev.position, window) {
-                        ResizeHandleState::Hovered
-                    } else {
-                        ResizeHandleState::Idle
-                    };
-                    if state.set(next) {
-                        window.refresh();
+                window.on_mouse_event({
+                    let state = state.clone();
+                    let hitbox = hitbox.clone();
+                    move |ev: &MouseUpEvent, _, window, _| {
+                        if !state.get().is_active() {
+                            return;
+                        }
+
+                        // Releasing over the handle leaves it hovered. Going
+                        // straight to idle there would drop the indicator for one
+                        // frame and bring it back under a pointer that never left.
+                        let next = if hitbox.is_hovered_at(ev.position, window) {
+                            ResizeHandleState::Hovered
+                        } else {
+                            ResizeHandleState::Idle
+                        };
+                        if state.set(next) {
+                            window.refresh();
+                        }
                     }
-                }
-            });
+                });
 
-            ((), state)
-        });
+                ((), keyed.then_some(state))
+            },
+        );
     }
 }
 
@@ -799,11 +807,11 @@ mod tests {
             theme.resizable = ResizableTheme::default();
 
             let theme = Theme::global(cx);
-            assert_eq!(handle_color(&theme, false), border);
-            assert_eq!(handle_color(&theme, true), ring);
+            assert_eq!(handle_color(theme, false), border);
+            assert_eq!(handle_color(theme, true), ring);
             // The point of the change: the default used to be transparent, so
             // a divider with nothing projected onto it was not drawn at all.
-            assert_ne!(handle_color(&theme, false), guiraffe_gpui::Hsla::default());
+            assert_ne!(handle_color(theme, false), guiraffe_gpui::Hsla::default());
         });
     }
 
@@ -820,8 +828,8 @@ mod tests {
             };
 
             let theme = Theme::global(cx);
-            assert_eq!(handle_color(&theme, false), projected);
-            assert_eq!(handle_color(&theme, true), active);
+            assert_eq!(handle_color(theme, false), projected);
+            assert_eq!(handle_color(theme, true), active);
         });
     }
 

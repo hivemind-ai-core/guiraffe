@@ -1,8 +1,6 @@
 //! Text for GUIraffe: the text view (Markdown, HTML, plain), cross-element text
-//! selection, the text input engine, and the Base theme and global state they draw and
-//! register with. Moved from GPUI Kit Base (#299 WP3); `gpui_base` re-exports it.
-// Kit code as it moved (plan #299 R3): its lint debt is allowed here and paid off in Phase 2.
-#![allow(clippy::style, clippy::complexity, clippy::perf, clippy::unwrap_used)]
+//! selection, the text input engine, and the global state they
+//! register with. Moved from GPUI Kit Base (#299 WP3).
 
 pub use guiraffe_core::actions;
 #[doc(hidden)]

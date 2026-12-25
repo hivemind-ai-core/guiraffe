@@ -2,8 +2,6 @@
 //! code block highlighting with the syntax highlighter, and the front matter
 //! plugin. Moved from Kit (#299).
 
-#![allow(clippy::style, clippy::complexity, clippy::perf, clippy::unwrap_used)]
-
 mod compat;
 mod frontmatter;
 mod style;

@@ -126,7 +126,10 @@ fn initialization_leaves_quit_and_close_shortcuts_to_the_application(cx: &mut Te
         for shortcut in ["cmd-q", "cmd-w", "alt-f4"] {
             let keystroke = guiraffe_gpui::Keystroke::parse(shortcut).unwrap();
             assert!(
-                cx.all_bindings_for_input(&[keystroke]).is_empty(),
+                cx.all_bindings_for_input(&[keystroke])
+                    .iter()
+                    // A focused control may bind one in its own key context.
+                    .all(|binding| binding.predicate().is_some()),
                 "{shortcut} must remain an application-owned binding"
             );
         }

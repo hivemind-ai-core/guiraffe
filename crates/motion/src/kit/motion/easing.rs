@@ -152,11 +152,10 @@ impl Easing {
 
         let mut anchor = 0;
         while anchor < last {
-            let Some(next) = ((anchor + 1)..=last).find(|&ix| stops[ix].input.is_some()) else {
+            let next = ((anchor + 1)..=last).find_map(|ix| Some((ix, stops[ix].input?)));
+            let (Some(from), Some((next, to))) = (stops[anchor].input, next) else {
                 return Err(EasingError::InvalidLinearStops);
             };
-            let from = stops[anchor].input.unwrap();
-            let to = stops[next].input.unwrap();
             if !(0.0..=1.0).contains(&from) || !(0.0..=1.0).contains(&to) || to < from {
                 return Err(EasingError::InvalidLinearStops);
             }
@@ -170,7 +169,7 @@ impl Easing {
         Ok(Self::LinearStops(
             stops
                 .into_iter()
-                .map(|stop| (stop.input.unwrap(), stop.output))
+                .filter_map(|stop| Some((stop.input?, stop.output)))
                 .collect(),
         ))
     }
@@ -236,6 +235,7 @@ impl Easing {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod error_tests {
     use super::*;
 

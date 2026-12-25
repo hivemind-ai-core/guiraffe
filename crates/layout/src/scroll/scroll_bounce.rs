@@ -127,6 +127,8 @@ impl ScrollBounceMotion {
     }
 }
 
+type ScrollListener = Rc<dyn Fn(&mut Window, &mut App)>;
+
 /// Adds vertical touch overscroll to an existing scroll viewport.
 ///
 /// The child owns layout, content, and ordinary scrolling; `handle` must be the
@@ -151,7 +153,7 @@ pub struct ScrollBounce {
     enabled: bool,
     scroll_wheel: bool,
     motion: ScrollBounceMotion,
-    on_scroll: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
+    on_scroll: Option<ScrollListener>,
 }
 
 impl ScrollBounce {

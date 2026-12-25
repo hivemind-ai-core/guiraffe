@@ -1,4 +1,5 @@
-use std::sync::{Arc, Mutex};
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use guiraffe_gpui::{AsyncApp, Bounds, Context, Pixels, Point, Task, WeakEntity, px};
@@ -7,29 +8,20 @@ use guiraffe_gpui::{AsyncApp, Bounds, Context, Pixels, Point, Task, WeakEntity, 
 ///
 /// Delta convention: positive moves toward the bottom and negative moves
 /// toward the top.
+#[derive(Default)]
 pub struct AutoScroll {
-    /// Shared between the main thread and the background task.
+    /// Shared with the timer task, which runs on the same thread.
     /// Writing `None` is the stop signal; the task exits on its next tick.
-    shared: Arc<Mutex<Option<Pixels>>>,
+    shared: Rc<Cell<Option<Pixels>>>,
     task: Option<Task<()>>,
     /// Last drag position, available to the interaction that owns selection.
     pub last_drag_position: Option<Point<Pixels>>,
 }
 
-impl Default for AutoScroll {
-    fn default() -> Self {
-        Self {
-            shared: Arc::new(Mutex::new(None)),
-            task: None,
-            last_drag_position: None,
-        }
-    }
-}
-
 impl AutoScroll {
     /// Returns the current scroll delta.
     pub fn delta(&self) -> Option<Pixels> {
-        *self.shared.lock().unwrap()
+        self.shared.get()
     }
 
     /// Computes the scroll delta for a pointer Y position within the viewport.
@@ -68,7 +60,7 @@ impl AutoScroll {
         F: Fn(Pixels, &mut T, &mut Context<T>) + Send + 'static,
     {
         let was_idle = self.task.is_none();
-        *self.shared.lock().unwrap() = delta;
+        self.shared.set(delta);
 
         if delta.is_none() {
             self.task = None;
@@ -76,13 +68,13 @@ impl AutoScroll {
         }
 
         if was_idle {
-            let shared = Arc::clone(&self.shared);
+            let shared = Rc::clone(&self.shared);
             self.task = Some(cx.spawn(Self::task_loop(shared, tick)));
         }
     }
 
     fn task_loop<T, F>(
-        shared: Arc<Mutex<Option<Pixels>>>,
+        shared: Rc<Cell<Option<Pixels>>>,
         tick: F,
     ) -> impl AsyncFnOnce(WeakEntity<T>, &mut AsyncApp) + 'static
     where
@@ -94,7 +86,7 @@ impl AutoScroll {
                 cx.background_executor()
                     .timer(Duration::from_millis(16))
                     .await;
-                let Some(delta) = *shared.lock().unwrap() else {
+                let Some(delta) = shared.get() else {
                     break;
                 };
                 let alive = this
@@ -117,13 +109,14 @@ impl AutoScroll {
 
     /// Stops automatic scrolling and clears the last drag position.
     pub fn stop(&mut self) {
-        *self.shared.lock().unwrap() = None;
+        self.shared.set(None);
         self.task = None;
         self.last_drag_position = None;
     }
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use guiraffe_gpui::{Bounds, point, size};
 
@@ -144,7 +137,7 @@ mod tests {
     #[test]
     fn stop_clears_delta_and_drag_position() {
         let mut scroll = AutoScroll::default();
-        *scroll.shared.lock().unwrap() = Some(px(20.));
+        scroll.shared.set(Some(px(20.)));
         scroll.last_drag_position = Some(point(px(1.), px(2.)));
 
         scroll.stop();

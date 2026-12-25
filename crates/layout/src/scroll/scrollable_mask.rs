@@ -198,8 +198,10 @@ impl Element for RoundedFrameCover {
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         // Same layout trick as `ScrollableMask`: absolute and parent-sized.
-        let mut style = Style::default();
-        style.position = Position::Absolute;
+        let mut style = Style {
+            position: Position::Absolute,
+            ..Style::default()
+        };
         style.flex_grow = 1.0;
         style.flex_shrink = 1.0;
         style.size.width = relative(1.).into();
@@ -439,11 +441,13 @@ impl<H: ScrollbarHandle + Clone> Element for ScrollableMask<H> {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
-        let mut style = Style::default();
         // Cover the parent whatever its layout: pinned to its top-left corner
         // rather than left at a static position that depends on whether the
         // parent stacks its children in a column or a row.
-        style.position = Position::Absolute;
+        let mut style = Style {
+            position: Position::Absolute,
+            ..Style::default()
+        };
         style.inset.top = px(0.).into();
         style.inset.left = px(0.).into();
         style.flex_grow = 1.0;

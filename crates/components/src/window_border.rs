@@ -310,43 +310,6 @@ fn cursor_style_for_resize_edge(edge: ResizeEdge) -> CursorStyle {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn corners_round_only_next_to_untiled_edges() {
-        use super::corner_radii;
-        use gpui::{Corners, Decorations, Tiling, px};
-
-        let radius = px(10.0);
-        assert_eq!(
-            corner_radii(
-                radius,
-                Decorations::Client {
-                    tiling: Tiling::default()
-                }
-            ),
-            Corners::all(radius)
-        );
-        let top_tiled = Tiling {
-            top: true,
-            ..Tiling::default()
-        };
-        assert_eq!(
-            corner_radii(radius, Decorations::Client { tiling: top_tiled }),
-            Corners {
-                top_left: px(0.0),
-                top_right: px(0.0),
-                bottom_left: radius,
-                bottom_right: radius,
-            }
-        );
-        assert_eq!(
-            corner_radii(radius, Decorations::Server),
-            Corners::default()
-        );
-    }
-}
-
 /// Cursor-only overlay for each resize edge/corner. Resize starts from the backdrop
 /// `on_mouse_down` via [`resize_edge`]. `.cursor()` updates immediately on hitbox changes
 /// without `window.refresh()` (PR #617).
@@ -505,4 +468,41 @@ fn resize_edge(
         return Some(ResizeEdge::Right);
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn corners_round_only_next_to_untiled_edges() {
+        use super::corner_radii;
+        use gpui::{Corners, Decorations, Tiling, px};
+
+        let radius = px(10.0);
+        assert_eq!(
+            corner_radii(
+                radius,
+                Decorations::Client {
+                    tiling: Tiling::default()
+                }
+            ),
+            Corners::all(radius)
+        );
+        let top_tiled = Tiling {
+            top: true,
+            ..Tiling::default()
+        };
+        assert_eq!(
+            corner_radii(radius, Decorations::Client { tiling: top_tiled }),
+            Corners {
+                top_left: px(0.0),
+                top_right: px(0.0),
+                bottom_left: radius,
+                bottom_right: radius,
+            }
+        );
+        assert_eq!(
+            corner_radii(radius, Decorations::Server),
+            Corners::default()
+        );
+    }
 }

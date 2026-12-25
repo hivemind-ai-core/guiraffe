@@ -345,6 +345,7 @@ impl<E> ScrollableElement for guiraffe_gpui::test_support::Observed<E> where
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use guiraffe_gpui::{

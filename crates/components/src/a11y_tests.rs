@@ -1,4 +1,5 @@
 //! A disabled control marks its accessibility node disabled.
+#![allow(clippy::unwrap_used, reason = "test assertions")]
 use std::sync::{Arc, Mutex};
 
 use gpui::{Context, IntoElement, Render, RenderOnce, TestAppContext, canvas};

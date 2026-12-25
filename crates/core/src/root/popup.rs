@@ -21,6 +21,8 @@ struct PopupAnchorState {
     captured: bool,
 }
 
+type PositionHandler = Box<dyn Fn(ResolvedPosition, Bounds<Pixels>)>;
+
 /// An unstyled trigger and anchored popup host.
 ///
 /// `Popup` owns trigger measurement, anchor-point calculation, first-frame
@@ -33,7 +35,7 @@ pub struct Popup {
     style: StyleRefinement,
     anchor: Anchor,
     offset: Pixels,
-    on_position: Option<Box<dyn Fn(ResolvedPosition, Bounds<Pixels>)>>,
+    on_position: Option<PositionHandler>,
     trigger: AnyElement,
     content: Option<AnyElement>,
 }
@@ -205,6 +207,7 @@ impl RenderOnce for Popup {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use guiraffe_gpui::{Context, Render, px};

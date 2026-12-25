@@ -1,4 +1,5 @@
 //! Text selection across the text views and controls of one window.
+#![allow(clippy::unwrap_used, reason = "test assertions")]
 use gpui::{
     App, AppContext as _, Bounds, Context, Element, ElementId, Entity, FocusHandle,
     GlobalElementId, Hitbox, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
@@ -464,7 +465,7 @@ fn base_plain_selection_and_text_view_share_one_cross_renderer_selection(cx: &mu
         let _ = window.draw(cx);
     });
 
-    let selected = cx.update(|window, cx| TextSelection::selected_text(window, cx));
+    let selected = cx.update(TextSelection::selected_text);
     assert_eq!(selected.trim(), "Plain adapter\nTextView adapter");
 }
 
@@ -1421,7 +1422,7 @@ fn drag_through(cx: &mut VisualTestContext, points: &[gpui::Point<gpui::Pixels>]
 }
 
 fn window_selected_text(cx: &mut VisualTestContext) -> String {
-    cx.update(|window, cx| TextSelection::selected_text(window, cx))
+    cx.update(TextSelection::selected_text)
 }
 
 fn click(cx: &mut VisualTestContext, position: gpui::Point<gpui::Pixels>, modifiers: Modifiers) {

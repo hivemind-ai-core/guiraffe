@@ -23,6 +23,8 @@ impl Render for DragPanel {
     }
 }
 
+type ResizeListener = Rc<dyn Fn(&Entity<ResizableState>, &mut Window, &mut App)>;
+
 /// A group of resizable panels.
 #[derive(IntoElement)]
 pub struct ResizablePanelGroup {
@@ -31,7 +33,7 @@ pub struct ResizablePanelGroup {
     axis: Axis,
     size: Option<Pixels>,
     children: Vec<ResizablePanel>,
-    on_resize: Rc<dyn Fn(&Entity<ResizableState>, &mut Window, &mut App)>,
+    on_resize: ResizeListener,
     handle_appearance: Option<ResizeHandleRenderer>,
     themed_handles: bool,
 }
@@ -428,7 +430,7 @@ impl RenderOnce for ResizablePanel {
 
 struct ResizePanelGroupElement {
     state: Entity<ResizableState>,
-    on_resize: Rc<dyn Fn(&Entity<ResizableState>, &mut Window, &mut App)>,
+    on_resize: ResizeListener,
     axis: Axis,
 }
 
@@ -471,7 +473,6 @@ impl Element for ResizePanelGroupElement {
         _window: &mut Window,
         _cx: &mut App,
     ) -> Self::PrepaintState {
-        ()
     }
 
     fn paint(

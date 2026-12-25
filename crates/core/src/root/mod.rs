@@ -1,7 +1,5 @@
 //! The window root and what every window-level surface shares: presentation-layer plugins, the
 //! overlay stack, popup positioning and focus traps.
-// Kit code as it moved (plan #299 R3): its lint debt is allowed here and paid off in Phase 2.
-#![allow(clippy::style, clippy::complexity, clippy::perf, clippy::unwrap_used)]
 
 pub mod focus_trap;
 pub mod global_state;
@@ -355,6 +353,7 @@ impl Render for Root {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use guiraffe_gpui::{FocusHandle, Subscription, TestAppContext, VisualTestContext, px};

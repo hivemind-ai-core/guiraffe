@@ -1,8 +1,7 @@
 //! A `HoverCard` inside a text view's inline element: built only on hover, centred under
 //! its mention, and the mention still copies atomically. (Moved out of guiraffe-text in #299,
 //! which no longer depends on Base.)
-// Kit tests as they moved (plan #299 R3).
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "test assertions")]
 
 use std::sync::{
     Arc,
