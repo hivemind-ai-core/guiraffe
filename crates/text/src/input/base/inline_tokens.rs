@@ -67,16 +67,8 @@ impl InlineTokenSpan {
     }
     fn shifted(&self, delta: isize) -> Self {
         Self {
-            range: self
-                .range
-                .start
-                .checked_add_signed(delta)
-                .expect("valid token start")
-                ..self
-                    .range
-                    .end
-                    .checked_add_signed(delta)
-                    .expect("valid token end"),
+            range: self.range.start.saturating_add_signed(delta)
+                ..self.range.end.saturating_add_signed(delta),
             token: self.token.clone(),
         }
     }

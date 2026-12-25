@@ -39,6 +39,13 @@ use super::{
     utils::{data_url_image, list_item_prefix, ordered_list_ordinal},
 };
 
+type ParagraphContent = (
+    SharedString,
+    Vec<(Range<usize>, InlineHighlight)>,
+    Vec<(Range<usize>, LinkMark)>,
+);
+type Foregrounds = Arc<HashMap<u64, Vec<(Range<usize>, Hsla)>>>;
+
 const CHECK_SVG_LIGHT: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none"><path d="m3.25 8.25 3 3 6.5-7" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>"#;
 const CHECK_SVG_DARK: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none"><path d="m3.25 8.25 3 3 6.5-7" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>"#;
 
@@ -638,8 +645,10 @@ impl Element for CustomBlockElement {
             }
         }
         self.content.paint(window, cx);
-        if selection == Some(BlockSelection::Full) {
-            let color = view.as_ref().unwrap().read(cx).text_view_style.selection();
+        if selection == Some(BlockSelection::Full)
+            && let Some(view) = &view
+        {
+            let color = view.read(cx).text_view_style.selection();
             window.paint_quad(gpui::fill(bounds, color));
         }
     }
@@ -758,7 +767,7 @@ impl BlockNode {
             BlockNode::Break { span, .. } => *span,
             BlockNode::HorizontalRule { span, .. } => *span,
             BlockNode::Definition { span, .. } => *span,
-            BlockNode::Unknown { .. } => None,
+            BlockNode::Unknown => None,
         }
     }
 
@@ -1017,7 +1026,7 @@ impl BlockNode {
             BlockNode::Definition { .. }
             | BlockNode::Break { .. }
             | BlockNode::HorizontalRule { .. }
-            | BlockNode::Unknown { .. } => {}
+            | BlockNode::Unknown => {}
         }
 
         text
@@ -1067,7 +1076,7 @@ impl BlockNode {
             BlockNode::Definition { .. }
             | BlockNode::Break { .. }
             | BlockNode::HorizontalRule { .. }
-            | BlockNode::Unknown { .. } => false,
+            | BlockNode::Unknown => false,
         }
     }
 
@@ -1141,7 +1150,7 @@ impl BlockNode {
             BlockNode::Definition { .. }
             | BlockNode::Break { .. }
             | BlockNode::HorizontalRule { .. }
-            | BlockNode::Unknown { .. } => {}
+            | BlockNode::Unknown => {}
         }
     }
 }
@@ -1561,7 +1570,9 @@ impl MarkdownSource {
         for (_, layer) in &node.marks {
             mark.merge(layer.clone());
         }
-        self.push_marked(&node.custom.as_ref().unwrap().to_markdown(), &mark);
+        if let Some(custom) = &node.custom {
+            self.push_marked(&custom.to_markdown(), &mark);
+        }
     }
 
     fn is_empty(&self) -> bool {
@@ -2021,15 +2032,7 @@ impl Paragraph {
 
     /// The text, highlights and (unresolved) links of a text-only paragraph,
     /// from the cache when the style has not changed since they were built.
-    fn plain_render(
-        &self,
-        node_cx: &NodeContext,
-        cx: &App,
-    ) -> (
-        SharedString,
-        Vec<(Range<usize>, InlineHighlight)>,
-        Vec<(Range<usize>, LinkMark)>,
-    ) {
+    fn plain_render(&self, node_cx: &NodeContext, cx: &App) -> ParagraphContent {
         let mono_font = cx.theme().fonts.mono.clone();
         let background = cx.theme().background;
         if let Ok(cache) = self.render_cache.0.lock()
@@ -3014,7 +3017,7 @@ impl CodeBlock {
             .text_size(cx.theme().fonts.mono_size)
             .line_height(relative(1.6))
             .relative()
-            .refine_style(&style.code_block())
+            .refine_style(style.code_block())
             .child(
                 Inline::new(
                     self.state.clone(),
@@ -3043,7 +3046,7 @@ impl CodeBlock {
                 .right_2()
                 .bg(style.code_background())
                 .rounded(cx.theme().radius)
-                .child(actions(&self, window, cx))
+                .child(actions(self, window, cx))
         });
         // The id scopes the caller's action ids per code block, so plain ids
         // like `"copy"` don't collide across blocks.
@@ -3118,7 +3121,7 @@ pub(crate) struct NodeContext {
     /// The application's range highlights, when there are any.
     pub(crate) range_highlights: Option<Arc<RangeHighlightFrame>>,
     /// Render-local glyph colors supplied by an external editor, keyed by leaf.
-    pub(crate) foregrounds: Option<Arc<HashMap<u64, Vec<(Range<usize>, Hsla)>>>>,
+    pub(crate) foregrounds: Option<Foregrounds>,
     /// The line being scrolled into view, when there is one.
     pub(crate) reveal: Option<RevealRequest>,
     /// The font size the text view inherits this frame, or zero when not
@@ -3375,7 +3378,7 @@ impl Paragraph {
             text.push_str(&inline_node.text);
 
             if let (Some(image), Some(object_state)) = (&inline_node.image, &inline_node.state) {
-                if text.len() > 0 {
+                if !text.is_empty() {
                     if let Ok(mut state) = object_state.lock() {
                         state.set_text(text.clone().into());
                     }
@@ -3452,10 +3455,10 @@ impl Paragraph {
                         highlight.style.underline = Some(link_underline(&node_cx.style));
 
                         // convert link references, replace link
-                        if let Some(identifier) = link_mark.identifier.as_ref() {
-                            if let Some(mark) = node_cx.link_refs.get(identifier) {
-                                link_mark = mark.clone();
-                            }
+                        if let Some(identifier) = link_mark.identifier.as_ref()
+                            && let Some(mark) = node_cx.link_refs.get(identifier)
+                        {
+                            link_mark = mark.clone();
                         }
 
                         links.push((inner_range.clone(), link_mark));
@@ -3470,7 +3473,7 @@ impl Paragraph {
         }
 
         // Add the last text node
-        if text.len() > 0 {
+        if !text.is_empty() {
             let text_end = consumed + text.len();
             let highlights = fade_highlights(highlights, &slice_fades(fades, consumed, text_end));
             if let Ok(mut state) = self.state.lock() {
@@ -4185,7 +4188,7 @@ impl BlockNode {
                     format!("[{}]: {}", identifier, url)
                 }
             }
-            BlockNode::Unknown { .. } => "".to_string(),
+            BlockNode::Unknown => "".to_string(),
         }
         .trim()
         .to_string()
@@ -4366,19 +4369,11 @@ impl BlockNode {
                                     // Continuation paragraph — stack vertically below
                                     // the previous row, indented to align with the text
                                     // column (past bullet/number prefix).
-                                    if last_not_list {
-                                        if let Some(preceding_row) = items.pop() {
-                                            items.push(
-                                                div().child(preceding_row).child(
-                                                    div()
-                                                        .w_full()
-                                                        .pl(indent)
-                                                        .overflow_hidden()
-                                                        .child(text),
-                                                ),
-                                            );
-                                            continue;
-                                        }
+                                    if last_not_list && let Some(preceding_row) = items.pop() {
+                                        items.push(div().child(preceding_row).child(
+                                            div().w_full().pl(indent).overflow_hidden().child(text),
+                                        ));
+                                        continue;
                                     }
 
                                     items.push(Self::render_list_item_row(
@@ -4687,9 +4682,11 @@ impl BlockNode {
         let total_w = columns.iter().map(|column| column.max).sum::<f32>().max(1.);
         // The slack is part of the column, so it carries the cell's fill and
         // the column divider in the cell's border color.
-        let mut slack_style = StyleRefinement::default();
-        slack_style.background = style.table_cell().background.clone();
-        slack_style.border_color = style.table_cell().border_color;
+        let slack_style = StyleRefinement {
+            background: style.table_cell().background.clone(),
+            border_color: style.table_cell().border_color,
+            ..Default::default()
+        };
         let slack = |grow: f32| {
             div()
                 .flex_basis(px(0.))
@@ -4747,7 +4744,7 @@ impl BlockNode {
                             })
                             .px_3()
                             .py(px(7.))
-                            .refine_style(&style.table_cell())
+                            .refine_style(style.table_cell())
                             .children(content)
                             .into_any_element(),
                     )
@@ -4779,7 +4776,7 @@ impl BlockNode {
                             .text_color(style.foreground())
                             .when_some(top_left, |this, radius| this.rounded_tl(radius))
                             .when_some(top_right, |this, radius| this.rounded_tr(radius))
-                            .refine_style(&style.table_head())
+                            .refine_style(style.table_head())
                     })
                     .when(row_ix + 1 == row_count, |this| {
                         this.when_some(bottom_left, |this, radius| this.rounded_bl(radius))
@@ -4808,7 +4805,7 @@ impl BlockNode {
 
         match self {
             BlockNode::Root { children, .. } => div()
-                .children(children.into_iter().enumerate().map(move |(ix, node)| {
+                .children(children.iter().enumerate().map(move |(ix, node)| {
                     // A nested root (an HTML block container) continues the
                     // flow around it: until it shows a block of its own, it
                     // stands where the container stands.
@@ -4913,7 +4910,7 @@ impl BlockNode {
                     // Nested tables measure while rendering, before this div applies its text style.
                     .children({
                         let children_len = children.len();
-                        children.into_iter().enumerate().map(move |(index, c)| {
+                        children.iter().enumerate().map(move |(index, c)| {
                             let is_last = index == children_len - 1;
                             let (is_first, prev) = flow_position(index, |i| &children[i]);
                             window.with_text_style(
@@ -4992,7 +4989,7 @@ impl BlockNode {
                 .children({
                     let mut items = Vec::with_capacity(children.len());
                     let mut item_index = 0;
-                    for (ix, item) in children.into_iter().enumerate() {
+                    for (ix, item) in children.iter().enumerate() {
                         let is_item = item.is_list_item();
 
                         items.push(Self::render_list_item(
@@ -5079,7 +5076,7 @@ impl BlockNode {
                     .into_any_element()
             }
             BlockNode::Break { .. } => div().into_any_element(),
-            BlockNode::Unknown { .. } | BlockNode::Definition { .. } => div().into_any_element(),
+            BlockNode::Unknown | BlockNode::Definition { .. } => div().into_any_element(),
             _ => {
                 if cfg!(debug_assertions) {
                     tracing::warn!("unknown implementation: {:?}", self);
@@ -5092,6 +5089,7 @@ impl BlockNode {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
 
@@ -5715,26 +5713,28 @@ mod tests {
         let mut app = TestApp::new();
         let width = Arc::new(std::sync::atomic::AtomicUsize::new(400));
         let render_width = width.clone();
-        let mut node_cx = NodeContext::default();
-        node_cx.markdown_extensions = Arc::new(MarkdownExtensions::default().plugin(
-            crate::text::markdown_ext::TestInlinePlugin::new("test").render_with(
-                move |_, _, _, _| {
-                    Some(
-                        InlineElement::new(
-                            gpui::img(Arc::new(Image::from_bytes(
-                                ImageFormat::Svg,
-                                b"<svg/>".to_vec(),
-                            )))
-                            .w(px(
-                                render_width.load(std::sync::atomic::Ordering::Relaxed) as f32
-                            ))
-                            .h(px(20.)),
+        let node_cx = NodeContext {
+            markdown_extensions: Arc::new(MarkdownExtensions::default().plugin(
+                crate::text::markdown_ext::TestInlinePlugin::new("test").render_with(
+                    move |_, _, _, _| {
+                        Some(
+                            InlineElement::new(
+                                gpui::img(Arc::new(Image::from_bytes(
+                                    ImageFormat::Svg,
+                                    b"<svg/>".to_vec(),
+                                )))
+                                .w(px(
+                                    render_width.load(std::sync::atomic::Ordering::Relaxed) as f32
+                                ))
+                                .h(px(20.)),
+                            )
+                            .with_baseline(px(15.)),
                         )
-                        .with_baseline(px(15.)),
-                    )
-                },
-            ),
-        ));
+                    },
+                ),
+            )),
+            ..Default::default()
+        };
         let table = table_of(
             vec![
                 vec![plain_cell("ordinary text")],

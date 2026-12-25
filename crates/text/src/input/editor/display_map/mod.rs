@@ -1,3 +1,4 @@
+mod inline_line;
 /// Display mapping system for Editor/Input.
 ///
 /// This module implements a layered display mapping architecture:
@@ -7,8 +8,8 @@
 ///
 /// The goal is to provide a clean, unified API where Editor only needs to know
 /// about `BufferPoint ↔ DisplayPoint` mapping, without worrying about internal wrap/fold complexity.
-mod display_map;
-mod inline_line;
+#[path = "display_map.rs"]
+mod mapping;
 pub(crate) use inline_line::{InlineFragment, InputLine};
 mod fold_map;
 mod folding;
@@ -16,7 +17,7 @@ mod text_wrapper;
 mod wrap_map;
 
 // Re-export public API
-pub use self::display_map::{DisplayMap, WrappingIndent};
+pub use self::mapping::{DisplayMap, WrappingIndent};
 pub(crate) use self::text_wrapper::LineLayout;
 
 // Re-export FoldRange and extract_fold_ranges

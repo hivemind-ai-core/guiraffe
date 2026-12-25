@@ -295,8 +295,10 @@ impl<M: InputModeKind> Element for EditorScrollbar<M> {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
-        let mut style = Style::default();
-        style.position = Position::Absolute;
+        let mut style = Style {
+            position: Position::Absolute,
+            ..Default::default()
+        };
         style.size.width = relative(1.).into();
         style.size.height = relative(1.).into();
 
@@ -625,6 +627,8 @@ fn layout_overview_ruler<M: InputModeKind>(
 
 use super::MASK_CHAR;
 
+type PaintPaths = Vec<(Path<Pixels>, Hsla)>;
+
 /// Convert a byte offset in the original text to a byte offset in the masked display string.
 ///
 /// The masked string consists of `MASK_CHAR` repeated once per character in the original text.
@@ -943,11 +947,9 @@ impl<M: InputModeKind> TextElement<M> {
 
             let mut selected_range = *selection;
             let mut cursor = selection.cursor_offset();
-            if is_active {
-                if let Some(ime_marked_range) = &state.ime_marked_range {
-                    selected_range = (ime_marked_range.end..ime_marked_range.end).into();
-                    cursor = ime_marked_range.end;
-                }
+            if is_active && let Some(ime_marked_range) = &state.ime_marked_range {
+                selected_range = (ime_marked_range.end..ime_marked_range.end).into();
+                cursor = ime_marked_range.end;
             }
             let is_selected_all = selected_range.len() == state.text.len();
 
@@ -1073,7 +1075,7 @@ impl<M: InputModeKind> TextElement<M> {
         scroll_offset.y =
             clamp_vertical_scroll_offset(scroll_offset.y, scroll_size.height, bounds.size.height);
 
-        bounds.origin = bounds.origin + scroll_offset;
+        bounds.origin += scroll_offset;
 
         (
             cursor_infos,
@@ -1162,7 +1164,7 @@ impl<M: InputModeKind> TextElement<M> {
         window: &Window,
         content_mask: Bounds<Pixels>,
         cx: &App,
-    ) -> (Vec<(Path<Pixels>, Hsla)>, Vec<(Path<Pixels>, Hsla)>) {
+    ) -> (PaintPaths, PaintPaths) {
         let state = self.state.read(cx);
         let mut fills = Vec::new();
         let mut frames = Vec::new();
@@ -1265,9 +1267,7 @@ impl<M: InputModeKind> TextElement<M> {
         cx: &mut App,
     ) -> Option<Path<Pixels>> {
         let state = self.state.read(cx);
-        let Some(symbol_range) = state.extras.hover_symbol_range() else {
-            return None;
-        };
+        let symbol_range = state.extras.hover_symbol_range()?;
 
         Self::layout_match_range(symbol_range, last_layout, bounds)
     }
@@ -1278,7 +1278,7 @@ impl<M: InputModeKind> TextElement<M> {
         last_layout: &LastLayout,
         bounds: &Bounds<Pixels>,
         _cx: &mut App,
-    ) -> Vec<(Path<Pixels>, Hsla)> {
+    ) -> PaintPaths {
         let mut paths = vec![];
         for (range, color) in document_colors.iter() {
             if let Some(path) = Self::layout_match_range(range.clone(), last_layout, bounds) {
@@ -1310,12 +1310,11 @@ impl<M: InputModeKind> TextElement<M> {
 
             // IME composition replaces the active selection with a collapsed
             // caret, so it never paints a selection highlight.
-            if is_active {
-                if let Some(ime_marked_range) = &state.ime_marked_range {
-                    if !ime_marked_range.is_empty() {
-                        selected_range = (ime_marked_range.end..ime_marked_range.end).into();
-                    }
-                }
+            if is_active
+                && let Some(ime_marked_range) = &state.ime_marked_range
+                && !ime_marked_range.is_empty()
+            {
+                selected_range = (ime_marked_range.end..ime_marked_range.end).into();
             }
             if selected_range.is_empty() {
                 continue;
@@ -2366,6 +2365,7 @@ impl<M: InputModeKind> TextElement<M> {
     }
 
     fn layout_token_lines(
+        cache: &super::token_presentation::TokenLayoutCache,
         state: &InputBaseState<M>,
         last_layout: &LastLayout,
         font_size: Pixels,
@@ -2374,10 +2374,7 @@ impl<M: InputModeKind> TextElement<M> {
     ) -> Vec<LineLayout> {
         use crate::input::display_map::{InlineFragment, InputLine};
         let spans = state.token_spans();
-        let cache = state
-            .token_layout_cache
-            .as_ref()
-            .expect("tokens measured before shaping");
+
         let mut run_offset = 0;
         last_layout
             .visible_buffer_lines
@@ -2388,12 +2385,10 @@ impl<M: InputModeKind> TextElement<M> {
                 let ranges = if state.is_single_line() {
                     smallvec::smallvec![0..text.len()]
                 } else {
-                    state
-                        .display_map
-                        .line(row)
-                        .expect("prepared line")
-                        .wrapped_lines
-                        .clone()
+                    state.display_map.line(row).map_or_else(
+                        || smallvec::smallvec![0..text.len()],
+                        |line| line.wrapped_lines.clone(),
+                    )
                 };
                 let mut lines: SmallVec<[InputLine; 1]> = SmallVec::new();
                 for range in ranges {
@@ -2618,8 +2613,10 @@ impl<M: InputModeKind> TextElement<M> {
         window: &mut Window,
     ) -> Vec<LineLayout> {
         let is_single_line = state.is_single_line();
-        if state.tokens_visible() {
-            return Self::layout_token_lines(state, last_layout, font_size, runs, window);
+        if state.tokens_visible()
+            && let Some(cache) = &state.token_layout_cache
+        {
+            return Self::layout_token_lines(cache, state, last_layout, font_size, runs, window);
         }
 
         let tab_stop = tab_stop_width(
@@ -2678,18 +2675,20 @@ impl<M: InputModeKind> TextElement<M> {
 
         for (vi, &buffer_line) in last_layout.visible_buffer_lines.iter().enumerate() {
             let line_text: String = display_text.slice_line(buffer_line).into();
-            let line_item = state
-                .display_map
-                .line(buffer_line)
-                .expect("line should exists in wrapper");
-
-            debug_assert_eq!(line_item.len(), line_text.len());
+            let line_item = state.display_map.line(buffer_line);
+            let full_line = 0..line_text.len();
+            let (ranges, indent) = if let Some(line) = line_item {
+                debug_assert_eq!(line.len(), line_text.len());
+                (line.wrapped_lines.as_slice(), line.indent)
+            } else {
+                (std::slice::from_ref(&full_line), 0)
+            };
 
             let mut wrapped_lines: SmallVec<[ShapedLine; 1]> = SmallVec::with_capacity(1);
             let mut line_has_background = false;
 
-            for range in &line_item.wrapped_lines {
-                let line_runs = runs_for_range(runs, run_offset, &range);
+            for range in ranges {
+                let line_runs = runs_for_range(runs, run_offset, range);
                 let line_runs = if bg_segments.is_empty() {
                     line_runs
                 } else {
@@ -2713,10 +2712,10 @@ impl<M: InputModeKind> TextElement<M> {
             }
 
             // Use the first visual line's indentation width for continuation lines.
-            let wrap_indent = if line_item.indent > 0 && wrapped_lines.len() > 1 {
+            let wrap_indent = if indent > 0 && wrapped_lines.len() > 1 {
                 let indent_byte_len = line_text
                     .char_indices()
-                    .nth(line_item.indent as usize)
+                    .nth(indent as usize)
                     .map(|(ix, _)| ix)
                     .unwrap_or(line_text.len());
                 wrapped_lines[0].x_for_index(indent_byte_len)
@@ -2761,7 +2760,7 @@ impl<M: InputModeKind> TextElement<M> {
                     .then(|| {
                         compose_decoration_collections(
                             Vec::new(),
-                            state.extras.decoration_layers().into_iter(),
+                            state.extras.decoration_layers(),
                             visible_byte_range,
                         )
                     })
@@ -2773,7 +2772,7 @@ impl<M: InputModeKind> TextElement<M> {
                 .then(|| {
                     compose_decoration_collections(
                         Vec::new(),
-                        state.extras.decoration_layers().into_iter(),
+                        state.extras.decoration_layers(),
                         visible_byte_range,
                     )
                 })
@@ -2839,7 +2838,7 @@ impl<M: InputModeKind> TextElement<M> {
             }
 
             // Flush the contiguous range
-            let start_line = range_start.take().unwrap();
+            let start_line = range_start.take().unwrap_or(line);
             flush_range(start_line, line, false, &mut styles);
         }
 
@@ -2873,7 +2872,7 @@ impl<M: InputModeKind> TextElement<M> {
         if !state.masked {
             styles = compose_decoration_collections(
                 styles,
-                state.extras.decoration_layers().into_iter(),
+                state.extras.decoration_layers(),
                 visible_byte_range.clone(),
             )
             .unwrap_or_default();
@@ -2916,9 +2915,9 @@ pub(super) struct PrepaintState {
     selection_paths: Vec<Path<Pixels>>,
     hover_highlight_path: Option<Path<Pixels>>,
     search_match_paths: Vec<(Path<Pixels>, bool)>,
-    document_color_paths: Vec<(Path<Pixels>, Hsla)>,
-    range_decoration_fills: Vec<(Path<Pixels>, Hsla)>,
-    range_decoration_frames: Vec<(Path<Pixels>, Hsla)>,
+    document_color_paths: PaintPaths,
+    range_decoration_fills: PaintPaths,
+    range_decoration_frames: PaintPaths,
     gutter_decorations: Vec<PaintQuad>,
     /// How far the gutter decoration strip pushes the line numbers right.
     line_number_offset: Pixels,
@@ -2976,10 +2975,7 @@ impl<M: InputModeKind> IntoElement for TextElement<M> {
 
 /// A debug function to print points as SVG path.
 #[allow(unused)]
-fn print_points_as_svg_path(
-    line_corners: &Vec<gpui::Corners<Pixels>>,
-    points: &Vec<Point<Pixels>>,
-) {
+fn print_points_as_svg_path(line_corners: &[gpui::Corners<Pixels>], points: &[Point<Pixels>]) {
     for corners in line_corners {
         println!(
             "tl: ({}, {}), tr: ({}, {}), bl: ({}, {}), br: ({}, {})",
@@ -2994,7 +2990,7 @@ fn print_points_as_svg_path(
         );
     }
 
-    if points.len() > 0 {
+    if !points.is_empty() {
         println!(
             "M{},{}",
             points[0].x.as_f32() as i32,
@@ -3203,7 +3199,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
 
         // Calculate the width of the line numbers
         let (line_number_width, line_number_len) =
-            Self::layout_line_numbers(&state, &text, text_size, &text_style, window);
+            Self::layout_line_numbers(state, &text, text_size, &text_style, window);
 
         let mut bounds = bounds;
         let wrap_width = if multi_line && state.soft_wrap {
@@ -3243,7 +3239,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
         let state = self.state.read(cx);
 
         let (visible_range, visible_buffer_lines, visible_top) =
-            self.calculate_visible_range(&state, line_height, bounds.size.height);
+            self.calculate_visible_range(state, line_height, bounds.size.height);
         let visible_start_offset = state.text.line_start_offset(visible_range.start);
         let visible_end_offset = state
             .text
@@ -3357,11 +3353,11 @@ impl<M: InputModeKind> Element for TextElement<M> {
 
         // Create shaped lines for whitespace indicators before layout
         let whitespace_indicators =
-            Self::layout_whitespace_indicators(&state, text_size, &text_style, window, cx);
+            Self::layout_whitespace_indicators(state, text_size, &text_style, window, cx);
 
         let lines = Self::layout_lines(
-            &state,
-            &display_text,
+            state,
+            display_text,
             &last_layout,
             text_size,
             &runs,
@@ -3566,9 +3562,9 @@ impl<M: InputModeKind> Element for TextElement<M> {
             state.prepaint_caret_geometry = caret_geometry;
         });
 
-        let search_match_paths = self.layout_search_matches(&last_layout, &mut bounds, cx);
+        let search_match_paths = self.layout_search_matches(&last_layout, &bounds, cx);
         let selection_paths = self.layout_selections(&last_layout, &mut bounds, window, cx);
-        let hover_highlight_path = self.layout_hover_highlight(&last_layout, &mut bounds, cx);
+        let hover_highlight_path = self.layout_hover_highlight(&last_layout, &bounds, cx);
         let document_color_paths =
             self.layout_document_colors(&document_colors, &last_layout, &bounds, cx);
         let (range_decoration_fills, range_decoration_frames) = self.layout_range_decorations(
@@ -3622,7 +3618,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
                 sub_lines.push(
                     window
                         .text_system()
-                        .shape_line(line_no, text_size, &runs, None),
+                        .shape_line(line_no, text_size, runs, None),
                 );
                 for _ in 0..line.wrapped_lines.len().saturating_sub(1) {
                     sub_lines.push(ShapedLine::default());
@@ -3857,13 +3853,11 @@ impl<M: InputModeKind> Element for TextElement<M> {
                 let p = point(input_bounds.origin.x, origin.y + offset_y);
                 let height = line_height * lines.len() as f32;
                 // Paint the current line background
-                if is_active {
-                    if let Some(bg_color) = active_line_color {
-                        window.paint_quad(fill(
-                            Bounds::new(p, size(bounds.size.width, height)),
-                            bg_color,
-                        ));
-                    }
+                if is_active && let Some(bg_color) = active_line_color {
+                    window.paint_quad(fill(
+                        Bounds::new(p, size(bounds.size.width, height)),
+                        bg_color,
+                    ));
                 }
                 offset_y += height;
             }
@@ -3979,7 +3973,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
             );
 
             // Paint the actual line
-            _ = line.paint(
+            line.paint(
                 p,
                 line_height,
                 text_align,
@@ -4071,16 +4065,14 @@ impl<M: InputModeKind> Element for TextElement<M> {
 
                 let height = line_height * lines.len() as f32;
                 // paint active line number background
-                if is_active {
-                    if let Some(bg_color) = active_line_color {
-                        window.paint_quad(fill(
-                            Bounds::new(
-                                point(gutter_bounds.origin.x, p.y),
-                                size(gutter_bounds.size.width, height),
-                            ),
-                            bg_color,
-                        ));
-                    }
+                if is_active && let Some(bg_color) = active_line_color {
+                    window.paint_quad(fill(
+                        Bounds::new(
+                            point(gutter_bounds.origin.x, p.y),
+                            size(gutter_bounds.size.width, height),
+                        ),
+                        bg_color,
+                    ));
                 }
 
                 let p = point(p.x + prepaint.line_number_offset, p.y);
@@ -4111,28 +4103,26 @@ impl<M: InputModeKind> Element for TextElement<M> {
         if let Some(hitbox) = prepaint.hover_definition_hitbox.as_ref()
             && !window.modifiers().alt
         {
-            window.set_cursor_style(gpui::CursorStyle::PointingHand, &hitbox);
+            window.set_cursor_style(gpui::CursorStyle::PointingHand, hitbox);
         }
 
         // Paint inline completion first line suffix (after cursor on same line)
-        if focused {
-            if let Some(first_line) = &prepaint.ghost_first_line {
-                let active_cursor = prepaint
-                    .cursor_infos_with_scroll()
-                    .into_iter()
-                    .find(|info| info.is_active);
-                if let (Some(cursor_info), Some(cursor_row_y)) = (active_cursor, cursor_row_y) {
-                    let cursor_bounds = cursor_info.bounds;
-                    let first_line_x = cursor_bounds.origin.x + cursor_bounds.size.width;
-                    let p = point(first_line_x, cursor_row_y);
+        if focused && let Some(first_line) = &prepaint.ghost_first_line {
+            let active_cursor = prepaint
+                .cursor_infos_with_scroll()
+                .into_iter()
+                .find(|info| info.is_active);
+            if let (Some(cursor_info), Some(cursor_row_y)) = (active_cursor, cursor_row_y) {
+                let cursor_bounds = cursor_info.bounds;
+                let first_line_x = cursor_bounds.origin.x + cursor_bounds.size.width;
+                let p = point(first_line_x, cursor_row_y);
 
-                    // Paint background to cover any existing text
-                    let bg_bounds = Bounds::new(p, size(first_line.width + px(4.), line_height));
-                    window.paint_quad(fill(bg_bounds, editor_background));
+                // Paint background to cover any existing text
+                let bg_bounds = Bounds::new(p, size(first_line.width + px(4.), line_height));
+                window.paint_quad(fill(bg_bounds, editor_background));
 
-                    // Paint first line completion text
-                    _ = first_line.paint(p, line_height, text_align, None, window, cx);
-                }
+                // Paint first line completion text
+                _ = first_line.paint(p, line_height, text_align, None, window, cx);
             }
         }
 
@@ -4375,6 +4365,7 @@ fn split_runs_by_bg_segments(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use crate::input::{
@@ -6523,7 +6514,7 @@ mod tests {
         );
 
         // Styles fully inside the ranges are unchanged.
-        let clipped = clip_styles_to_ranges(styles.clone(), &[0..20]);
+        let clipped = clip_styles_to_ranges(styles.clone(), std::slice::from_ref(&(0..20)));
         assert_eq!(
             clipped
                 .iter()

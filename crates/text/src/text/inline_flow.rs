@@ -431,7 +431,9 @@ impl Element for InlineFlow {
                     return size;
                 }
                 let state = &mut *state;
-                let key = state.key.as_ref().expect("set by request_layout");
+                let Some(key) = state.key.as_ref() else {
+                    return Default::default();
+                };
                 let layout = window.with_rem_size(Some(typography.rem_size), |window| {
                     window.with_text_style(
                         Some(typography.text_style.subtract(&Default::default())),
@@ -804,12 +806,14 @@ impl Element for InlineFlow {
         } in prepaint
         {
             if let Some(code) = background {
-                let mut style = gpui::Style::default();
-                style.corner_radii = gpui::Corners {
-                    top_left: radius.into(),
-                    top_right: radius.into(),
-                    bottom_left: radius.into(),
-                    bottom_right: radius.into(),
+                let mut style = gpui::Style {
+                    corner_radii: gpui::Corners {
+                        top_left: radius.into(),
+                        top_right: radius.into(),
+                        bottom_left: radius.into(),
+                        bottom_right: radius.into(),
+                    },
+                    ..Default::default()
                 };
                 style.refine(&code.style);
                 style.paint(code.bounds, window, cx, |_, _| {});
@@ -1154,19 +1158,22 @@ fn layout_measured_flow(
                             },
                             size: glyph_size,
                             source_range: start..end,
-                            baseline: baseline,
+                            baseline,
                         });
                     }
                 }
                 MeasureItem::Object { .. } => {
-                    let object = objects[item_ix].as_ref().unwrap().clone();
+                    let Some(object) = objects[item_ix].as_ref() else {
+                        item_start = item_end;
+                        continue;
+                    };
                     let metrics = object.metrics;
                     line_ascent = line_ascent.max(metrics.baseline);
                     line_descent = line_descent.max(metrics.size.height - metrics.baseline);
                     line_width += metrics.size.width;
                     line_fragments.push(LineFragmentLayout {
                         item_ix,
-                        kind: LineFragmentKind::Object(Box::new(object)),
+                        kind: LineFragmentKind::Object(Box::new(object.clone())),
                         size: metrics.size,
                         source_range: 0..IMAGE_LEN,
                         baseline: metrics.baseline,
@@ -1174,8 +1181,7 @@ fn layout_measured_flow(
                 }
                 MeasureItem::Image { .. } => {
                     if line_range.start <= item_start && item_end <= line_range.end {
-                        let size = image_sizes[item_ix]
-                            .expect("image size should be measured before layout");
+                        let size = image_sizes[item_ix].unwrap_or_default();
                         line_width += size.width;
                         let baseline = (size.height / 2. + body_baseline - line_height / 2.)
                             .max(Pixels::ZERO)
@@ -1187,7 +1193,7 @@ fn layout_measured_flow(
                             kind: LineFragmentKind::Image,
                             size,
                             source_range: 0..IMAGE_LEN,
-                            baseline: baseline,
+                            baseline,
                         });
                     }
                 }
@@ -1403,16 +1409,16 @@ fn line_ranges(
                     }
                     MeasureItem::Object { .. } => {
                         wrap_fragments.push(WrapLineFragment::element(
-                            objects[ix].as_ref().unwrap().metrics.size.width,
+                            objects[ix]
+                                .as_ref()
+                                .map_or(Pixels::ZERO, |object| object.metrics.size.width),
                             IMAGE_LEN,
                         ));
                     }
                     MeasureItem::Image { .. } => {
                         if hard_line.start <= item_start && item_end <= hard_line.end {
                             wrap_fragments.push(WrapLineFragment::element(
-                                image_sizes[ix]
-                                    .expect("image size should be measured before wrapping")
-                                    .width,
+                                image_sizes[ix].unwrap_or_default().width,
                                 IMAGE_LEN,
                             ));
                         }
@@ -1448,7 +1454,7 @@ fn line_ranges(
                     overflow = spans_width(&spans, start..end) - wrap_width;
                     step = overflow;
                 } else {
-                    step = step * 2.;
+                    step *= 2.;
                 }
             }
             // The wrapper can also break a rest that fits: kerning makes a
@@ -1577,7 +1583,9 @@ fn shaped_spans(
                 }
                 MeasureItem::Object { .. } => spans.push(ShapedSpan::Fixed {
                     range: item_start..item_end,
-                    width: objects[ix].as_ref().unwrap().metrics.size.width,
+                    width: objects[ix]
+                        .as_ref()
+                        .map_or(Pixels::ZERO, |object| object.metrics.size.width),
                 }),
                 MeasureItem::Image { .. } => {
                     if let Some(size) = image_sizes[ix] {
@@ -1831,6 +1839,7 @@ pub(super) fn slice_ranges<T, U>(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use gpui::SharedUri;

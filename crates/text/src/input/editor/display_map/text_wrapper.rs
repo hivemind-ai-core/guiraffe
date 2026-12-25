@@ -192,7 +192,7 @@ fn measured_wrap(
         } else {
             // An oversized word retains the original complete-grapheme fallback. At least one
             // grapheme is consumed even when it is wider than the available viewport.
-            let count = fitting(&ends[first..], None).unwrap();
+            let count = fitting(&ends[first..], None).unwrap_or_default();
             let fitting_end = ends[first + count.max(1) - 1];
             if fitting_end == text.len() {
                 break;
@@ -460,11 +460,8 @@ impl TextWrapper {
         let width_only = self.wrap_width.is_some() && wrap_width.is_some();
         self.wrap_width = wrap_width;
         if width_only
-            && self
-                .lines
-                .summary()
-                .valid_widths
-                .contains(wrap_width.unwrap())
+            && let Some(width) = wrap_width
+            && self.lines.summary().valid_widths.contains(width)
         {
             return;
         }
@@ -741,13 +738,12 @@ impl TextWrapper {
 
         // line not contains `\n`.
         for row in new_start_row..=new_end_row {
-            if reuse_widths {
-                if let Some(previous) = previous.next()
-                    && wrap_width.is_some_and(|width| previous.valid_widths.contains(width))
-                {
-                    new_lines.push(previous.clone());
-                    continue;
-                }
+            if reuse_widths
+                && let Some(previous) = previous.next()
+                && wrap_width.is_some_and(|width| previous.valid_widths.contains(width))
+            {
+                new_lines.push(previous.clone());
+                continue;
             }
             let line = changed_text.slice_line(row);
             let mut wrapped_lines = SmallVec::<[Range<usize>; 1]>::new();
@@ -833,7 +829,7 @@ impl TextWrapper {
     ///
     /// If the `text` is the same as the current text, do nothing.
     fn update_all(&mut self, text: &Rope, cx: &mut App) {
-        self.update(text, &(0..text.len()), &text, cx);
+        self.update(text, &(0..text.len()), text, cx);
     }
 
     /// Return display point (with soft wrap) from the given byte offset in the text.
@@ -883,7 +879,7 @@ impl TextWrapper {
         // Otherwise return the eof of the line.
         let last_range = line.wrapped_lines.last().unwrap_or(&(0..0));
         let ix = line.lines_len().saturating_sub(1);
-        return WrapDisplayPoint::new(wrapped_row + ix, ix, last_range.len());
+        WrapDisplayPoint::new(wrapped_row + ix, ix, last_range.len())
     }
 
     /// Return byte offset in the text from the given display point (with soft wrap).
@@ -1250,7 +1246,7 @@ impl LineLayout {
         }
 
         for (ix, line) in self.wrapped_lines.iter().enumerate() {
-            _ = line.paint_background(
+            line.paint_background(
                 pos + point(self.line_indent(ix), ix * line_height),
                 line_height,
                 text_align,
@@ -1271,7 +1267,7 @@ impl LineLayout {
         cx: &mut App,
     ) {
         for (ix, line) in self.wrapped_lines.iter().enumerate() {
-            _ = line.paint(
+            line.paint(
                 pos + point(self.line_indent(ix), ix * line_height),
                 line_height,
                 text_align,
@@ -1302,6 +1298,7 @@ impl LineLayout {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use std::rc::Rc;
@@ -1363,7 +1360,7 @@ mod tests {
                 let expected = if value.ends_with('s') {
                     vec![0..prefix.len(), prefix.len()..value.len()]
                 } else {
-                    vec![0..prefix.len()]
+                    std::iter::once(0..prefix.len()).collect::<Vec<_>>()
                 };
                 assert_eq!(wrapper.line(0).unwrap().wrapped_lines.as_slice(), expected);
                 for range in &wrapper.line(0).unwrap().wrapped_lines {
@@ -1434,7 +1431,7 @@ mod tests {
             let expected = if value.ends_with('s') {
                 vec![0..7, 7..value.len()]
             } else {
-                vec![0..7]
+                std::iter::once(0..7).collect::<Vec<_>>()
             };
             assert_eq!(wrapper.line(0).unwrap().wrapped_lines.as_slice(), expected);
             let cursor = wrapper.offset_to_display_point(value.len());
@@ -1646,7 +1643,10 @@ mod tests {
         wrapper._update(&text, &range, &Rope::from(new_text), &mut fake_wrap_line);
         assert_eq!(text.to_string(), "");
         assert_eq!(wrapper.lines_count(), 1);
-        assert_eq!(wrapper.line(0).unwrap().wrapped_lines.as_slice(), [0..0]);
+        assert_eq!(
+            wrapper.line(0).unwrap().wrapped_lines.as_slice(),
+            std::slice::from_ref(&(0..0))
+        );
 
         // Test update_all
         let range = 0..text.len();
@@ -1712,7 +1712,10 @@ mod tests {
         wrapper._update(&text, &range, &Rope::from(""), &mut |_, _, _| vec![]);
         assert_eq!(wrapper.lines_count(), 1);
         assert_eq!(wrapper.len(), 1);
-        assert_eq!(wrapper.line(0).unwrap().wrapped_lines.as_slice(), [0..0]);
+        assert_eq!(
+            wrapper.line(0).unwrap().wrapped_lines.as_slice(),
+            std::slice::from_ref(&(0..0))
+        );
     }
 
     #[test]

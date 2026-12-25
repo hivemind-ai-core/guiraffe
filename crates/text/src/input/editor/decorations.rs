@@ -1010,6 +1010,7 @@ impl InputBaseState<EditorMode> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
 
@@ -1021,7 +1022,7 @@ mod tests {
             &text,
             vec![
                 RangeDecoration::new(2..4),
-                RangeDecoration::new(2..1),
+                RangeDecoration::new(std::ops::Range { start: 2, end: 1 }),
                 RangeDecoration::new(100..200),
             ],
         ));
@@ -1053,7 +1054,7 @@ mod tests {
             vec![
                 GutterDecoration::new(4..4),
                 GutterDecoration::new(8..13),
-                GutterDecoration::new(9..8),
+                GutterDecoration::new(std::ops::Range { start: 9, end: 8 }),
                 GutterDecoration::new(100..100),
                 GutterDecoration::new(100..200),
                 GutterDecoration::new(13..13),
@@ -1113,7 +1114,7 @@ mod tests {
         ]);
         collections.adjust_for_edit(&(4..4), 1);
         let ranges: Vec<_> = collections
-            .intersecting(&[4..5])
+            .intersecting(std::slice::from_ref(&(4..5)))
             .into_iter()
             .map(|decoration| decoration.range().clone())
             .collect();

@@ -223,24 +223,23 @@ impl TextViewSelectionAdapter {
                 // before its existing Plain/Source serializer reads them.
                 if !state.has_view_selection()
                     && (!state.preserve_inline_selection || range_changed)
+                    && let Some((start, end)) = state.selection_points(cx)
                 {
-                    if let Some((start, end)) = state.selection_points(cx) {
-                        // Only represented source states are refreshed.
-                        // Offscreen AST selections retain their logical ends.
-                        let frame = frame_for_copy.borrow();
-                        for (projection, _) in &frame.copy_projections {
-                            projection.reset();
-                        }
-                        for (projection, cell) in &frame.copy_projections {
-                            match crate::draw_state::confine_to_cell(
-                                anchor_cell.map(|bounds| (start, bounds)),
-                                *cell,
-                                start,
-                                end,
-                            ) {
-                                Some((start, end)) => projection.project(start, end),
-                                None => projection.deselect(),
-                            }
+                    // Only represented source states are refreshed.
+                    // Offscreen AST selections retain their logical ends.
+                    let frame = frame_for_copy.borrow();
+                    for (projection, _) in &frame.copy_projections {
+                        projection.reset();
+                    }
+                    for (projection, cell) in &frame.copy_projections {
+                        match crate::draw_state::confine_to_cell(
+                            anchor_cell.map(|bounds| (start, bounds)),
+                            *cell,
+                            start,
+                            end,
+                        ) {
+                            Some((start, end)) => projection.project(start, end),
+                            None => projection.deselect(),
                         }
                     }
                 }
@@ -446,6 +445,7 @@ impl TextViewSelectionAdapter {
     /// Just inside the character at `index` of the text run painted this
     /// frame with `text`, in the middle of its row.
     #[cfg(test)]
+    #[allow(clippy::unwrap_used, reason = "test assertions")]
     pub(super) fn text_position(&self, text: &str, index: usize) -> Point<Pixels> {
         let frame = self.frame.borrow();
         let layout = frame
@@ -459,6 +459,7 @@ impl TextViewSelectionAdapter {
     }
 
     #[cfg(test)]
+    #[allow(clippy::unwrap_used, reason = "test assertions")]
     pub(super) fn first_text_position(&self, index: usize) -> Point<Pixels> {
         let frame = self.frame.borrow();
         let layout = frame.text_runs.first().unwrap().layout();

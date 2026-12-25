@@ -75,7 +75,7 @@ impl<T> History<T> {
         if self.entries.len() <= 1 {
             return None;
         }
-        self.forward_entries.push(self.entries.pop().unwrap());
+        self.forward_entries.push(self.entries.pop()?);
         self.current().cloned()
     }
 

@@ -155,14 +155,14 @@ impl Element for SelectableText {
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         let handle = self.handle.clone().unwrap_or_else(|| {
-            window.with_element_state(
-                global_id.expect("SelectableText must have a stable element id"),
-                |retained: Option<TextSelectionHandle>, _| {
-                    let handle =
-                        retained.unwrap_or_else(|| TextSelectionHandle::new(self.text.clone(), cx));
-                    (handle.clone(), handle)
-                },
-            )
+            let Some(id) = global_id else {
+                return TextSelectionHandle::new(self.text.clone(), cx);
+            };
+            window.with_element_state(id, |retained: Option<TextSelectionHandle>, _| {
+                let handle =
+                    retained.unwrap_or_else(|| TextSelectionHandle::new(self.text.clone(), cx));
+                (handle.clone(), handle)
+            })
         });
         let (layout_id, ()) = if let Some(style) = self.text_style.clone() {
             window.with_text_style(Some(style), |window| {

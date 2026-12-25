@@ -68,7 +68,10 @@ pub(super) fn visit(
                 rows,
             }));
         }
-        let rows = &cache.as_ref().unwrap().rows;
+        let Some(cache) = cache.as_ref() else {
+            return;
+        };
+        let rows = &cache.rows;
         for (row, data) in rows.iter().enumerate().take(limit).skip(first) {
             let glyphs = &data.glyphs;
             let (Some(head), Some(tail)) = (glyphs.first(), glyphs.last()) else {

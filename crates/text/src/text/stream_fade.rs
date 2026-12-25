@@ -283,10 +283,7 @@ impl StreamFadeTracker {
                 .map_or(0, |(_, old_leaf)| leaf.common_prefix_len(old_leaf));
             let segments = match self.segments.iter().position(|(k, _)| *k == key) {
                 Some(ix) => &mut self.segments[ix].1,
-                None => {
-                    self.segments.push((key, Vec::new()));
-                    &mut self.segments.last_mut().expect("just pushed").1
-                }
+                None => &mut self.segments.push_mut((key, Vec::new())).1,
             };
             // Text past the divergence is repainted, so its earlier fade no
             // longer describes what is on screen.

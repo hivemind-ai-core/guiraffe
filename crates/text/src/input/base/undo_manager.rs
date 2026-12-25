@@ -195,11 +195,7 @@ impl UndoManager {
                     && is_adjacent_batch(intent, previous.trailing_batch(), &changes)
             });
 
-        if can_coalesce {
-            let previous = self
-                .undo_transactions
-                .last_mut()
-                .expect("coalescing requires a previous transaction");
+        if can_coalesce && let Some(previous) = self.undo_transactions.last_mut() {
             previous.last_batch_len = changes.len();
             previous.recorded_changes += changes.len();
             // Adjacent single-cursor keystrokes form one contiguous insertion.
@@ -463,6 +459,7 @@ fn is_adjacent(intent: EditIntent, previous: &Change, current: &Change) -> bool 
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
 

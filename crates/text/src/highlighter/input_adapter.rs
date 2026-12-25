@@ -17,7 +17,7 @@ use gpui::{HighlightStyle, SharedString, Task};
 use ropey::Rope;
 use tree_sitter::{InputEdit, ParseOptions, Point};
 
-use super::{LanguageRegistry, SyntaxHighlighter, highlighter::parse_input_bytes};
+use super::{LanguageRegistry, SyntaxHighlighter, parser::parse_input_bytes};
 
 #[doc(hidden)]
 pub fn input_highlighter_factory() -> InputHighlighterFactory {
