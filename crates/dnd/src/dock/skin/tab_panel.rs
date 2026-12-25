@@ -78,7 +78,7 @@ impl Render for DragPanelPreview {
             .border_color(cx.theme().border)
             .rounded(cx.theme().radius)
             .text_color(cx.theme().tab_foreground)
-            .bg(cx.theme().tokens.tab_active)
+            .bg(cx.theme().tab_active)
             .opacity(0.75)
             .child(panel_title(&self.panel, window, cx))
     }
@@ -491,7 +491,7 @@ impl TabGroupSkin {
                         .border_b_1()
                         .h_full()
                         .border_color(cx.theme().border)
-                        .bg(cx.theme().tokens.tab_bar)
+                        .bg(cx.theme().tab_bar)
                         .px_2()
                         .children(left_button)
                         .children(bottom_button),
@@ -534,8 +534,8 @@ impl TabGroupSkin {
                                             // idle background and no border.
                                             .variant(guiraffe_core::Variant::Subtle)
                                             .text_color(cx.theme().secondary_foreground)
-                                            .hover_bg(*cx.theme().tokens.secondary_hover)
-                                            .active_bg(*cx.theme().tokens.secondary_active)
+                                            .hover_bg(cx.theme().secondary_hover)
+                                            .active_bg(cx.theme().secondary_active)
                                             // The 20px XS button has a 12px icon:
                                             // 4px inside plus 8px outside matches
                                             // the label's 12px leading padding.
@@ -648,7 +648,7 @@ impl TabGroupSkin {
                     .min_w_16()
                     .when(droppable, |this| {
                         this.drag_over::<DragPanel>(|this, _, _, cx| {
-                            this.bg(cx.theme().tokens.drop_target)
+                            this.bg(cx.theme().drop_target)
                         })
                         .on_drop({
                             let group = group.clone();
@@ -661,9 +661,7 @@ impl TabGroupSkin {
                                 group.drop_panel(drag.clone(), ix, false, window, cx);
                             }
                         })
-                        .drag_over::<AnyDrag>(|this, _, _, cx| {
-                            this.bg(cx.theme().tokens.drop_target)
-                        })
+                        .drag_over::<AnyDrag>(|this, _, _, cx| this.bg(cx.theme().drop_target))
                         .on_drop({
                             let group = group.clone();
                             move |item: &AnyDrag, window, cx| {
@@ -682,7 +680,7 @@ impl TabGroupSkin {
                         .border_b_1()
                         .h_full()
                         .border_color(cx.theme().border)
-                        .bg(cx.theme().tokens.tab_bar)
+                        .bg(cx.theme().tab_bar)
                         .px_2()
                         .gap_1()
                         .children(
@@ -707,7 +705,7 @@ impl TabGroupRenderer for TabGroupSkin {
         // this. What is left is the background and the two actions.
         div()
             .id("tab-panel")
-            .bg(cx.theme().tokens.background)
+            .bg(cx.theme().background)
             // A collapsed group is a strip of tabs with no content, and the
             // actions act on content. The old dock gated them the same way.
             .when(!group.is_collapsed(), |this| {
@@ -816,7 +814,9 @@ impl TabGroupRenderer for TabGroupSkin {
         // springs carry it through instead, and the element no longer needs an
         // outer frame to hold the destination while an inner one walks to it.
         let id = "drop-placeholder";
-        let placeholder_spring = cx.theme().motion_tokens().spring_move.with_epsilon(0.5);
+        let placeholder_spring = guiraffe_motion::ControlMotion::global(cx)
+            .travel
+            .with_epsilon(0.5);
         let left = spring((id, "left"), to.origin().x, placeholder_spring, window, cx);
         let top = spring((id, "top"), to.origin().y, placeholder_spring, window, cx);
         let width = spring(
@@ -837,7 +837,7 @@ impl TabGroupRenderer for TabGroupSkin {
         Some(
             div()
                 .absolute()
-                .bg(cx.theme().tokens.drop_target)
+                .bg(cx.theme().drop_target)
                 .left(left)
                 .top(top)
                 .w(width)

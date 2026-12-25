@@ -1,128 +1,120 @@
-//! The colour side of the design system as plain data: the colour table
-//! ([`ThemeColors`]), the syntax highlight theme ([`HighlightTheme`]) and the
-//! light or dark mode they belong to.
+//! The resolved theme: what [`crate::GuiraffeTheme`] works out to in plain values.
 //!
-//! Blocks read the [`ColorTheme`] global (or a scope's copy of it) and never
-//! the design system itself; the design system (Kit) fills it in whenever its
-//! theme changes, the way it fills in the scroll and splitter chrome.
+//! A control reads [`ActiveTheme::theme`]. [`crate::apply`] writes the global and a
+//! [`crate::theme_scope`] puts its own copy in effect for a subtree.
 
-use std::{
-    ops::Deref,
-    sync::{Arc, LazyLock},
-};
+use std::{ops::Deref, sync::Arc};
 
-use guiraffe_gpui::{App, Global, WindowAppearance};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use guiraffe_gpui::{App, Global, Hsla, Pixels, px, transparent_black};
 
+use crate::{GuiraffeTheme, Scheme};
+
+mod colorize;
 mod colors;
+mod fonts;
 mod highlight;
+pub(crate) mod roles;
 
+pub use colorize::*;
 pub use colors::*;
+pub use fonts::*;
 pub use highlight::*;
 
-/// Whether a theme is light or dark.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    Default,
-    PartialEq,
-    PartialOrd,
-    Eq,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-    JsonSchema,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum ThemeMode {
-    #[default]
-    Light,
-    Dark,
-}
+/// Past half of any side, so a corner this round is a circle or a pill.
+const RADIUS_FULL: Pixels = px(9999.);
 
-impl ThemeMode {
-    #[inline(always)]
-    pub fn is_dark(&self) -> bool {
-        matches!(self, Self::Dark)
-    }
-
-    /// Return lower_case theme name: `light`, `dark`.
-    pub fn name(&self) -> &'static str {
-        match self {
-            ThemeMode::Light => "light",
-            ThemeMode::Dark => "dark",
-        }
-    }
-}
-
-impl From<WindowAppearance> for ThemeMode {
-    fn from(appearance: WindowAppearance) -> Self {
-        match appearance {
-            WindowAppearance::Dark | WindowAppearance::VibrantDark => Self::Dark,
-            WindowAppearance::Light | WindowAppearance::VibrantLight => Self::Light,
-        }
-    }
-}
-
-/// The colour table, highlight theme and mode in effect, as the design system
-/// projected them. Read it with [`ActiveColorTheme::color_theme`].
+/// Everything the controls draw with, resolved from a [`GuiraffeTheme`]. The colours are
+/// reached directly: `cx.theme().border`.
+///
+/// Change it through [`crate::apply`]; the next one replaces a value written here.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
-pub struct ColorTheme {
-    /// Light or dark.
-    pub mode: ThemeMode,
-    /// One solid colour per role.
+pub struct Theme {
+    pub scheme: Scheme,
+    /// One colour per role.
     pub colors: ThemeColors,
-    /// The renderable token per role, which may carry a gradient.
-    pub tokens: ThemeTokens,
-    /// The syntax highlight theme.
+    /// How code and diagnostics are coloured.
     pub highlight: Arc<HighlightTheme>,
+    pub fonts: Fonts,
+    /// Corners of controls.
+    pub radius: Pixels,
+    /// Corners of large surfaces: dialogs, toasts.
+    pub radius_lg: Pixels,
+    /// [`GuiraffeTheme::window_radius`].
+    pub window_radius: Pixels,
+    /// [`GuiraffeTheme::outer_focus_ring`].
+    pub focus_ring: bool,
 }
 
-impl ColorTheme {
-    /// A colour theme from its parts.
-    pub fn new(
-        mode: ThemeMode,
-        colors: ThemeColors,
-        tokens: ThemeTokens,
-        highlight: Arc<HighlightTheme>,
-    ) -> Self {
+impl Theme {
+    /// What `theme` works out to, with its fonts as named.
+    pub fn resolve(theme: &GuiraffeTheme) -> Self {
         Self {
-            mode,
-            colors,
-            tokens,
-            highlight,
+            scheme: theme.scheme,
+            colors: ThemeColors::resolve(theme),
+            highlight: HighlightTheme::default_for(theme.scheme),
+            fonts: theme.fonts.clone(),
+            radius: px(theme.default_radius.radius()),
+            radius_lg: px(8.),
+            window_radius: px(theme.window_radius),
+            focus_ring: theme.outer_focus_ring,
         }
     }
 
-    /// The colour theme in effect, or the empty default when no design system
-    /// has installed one.
-    pub fn global(cx: &App) -> &ColorTheme {
-        cx.try_global::<ColorTheme>()
-            .unwrap_or(&DEFAULT_COLOR_THEME)
+    /// The theme in effect: the global, or the one a scope put in effect for the subtree
+    /// being drawn.
+    #[inline]
+    pub fn global(cx: &App) -> &Self {
+        cx.try_global::<Self>().unwrap_or_else(|| default_theme())
     }
 
-    /// Whether the theme is dark.
     pub fn is_dark(&self) -> bool {
-        self.mode.is_dark()
+        self.scheme == Scheme::Dark
     }
-}
 
-impl Default for ColorTheme {
-    fn default() -> Self {
-        Self {
-            mode: ThemeMode::Light,
-            colors: ThemeColors::default(),
-            tokens: ThemeTokens::default(),
-            highlight: HighlightTheme::default_light(),
+    /// The radius of a circle or a pill. A theme whose [`Self::radius`] is zero squares these
+    /// too, so one setting governs every corner.
+    pub fn radius_full(&self) -> Pixels {
+        if self.radius == px(0.) {
+            px(0.)
+        } else {
+            RADIUS_FULL
         }
     }
+
+    /// The fill of a text field: the background, or a wash of the outline in the dark scheme.
+    pub fn input_background(&self) -> Hsla {
+        if self.is_dark() {
+            self.input.mix_oklab(transparent_black(), 0.3)
+        } else {
+            self.background
+        }
+    }
+
+    /// The fill of a code editor.
+    pub fn editor_background(&self) -> Hsla {
+        self.highlight
+            .style
+            .editor_background
+            .unwrap_or_else(|| self.input_background())
+    }
 }
 
-impl Deref for ColorTheme {
+impl Default for Theme {
+    fn default() -> Self {
+        Self::resolve(&GuiraffeTheme::default())
+    }
+}
+
+/// The theme read before any is applied, made once per thread.
+fn default_theme() -> &'static Theme {
+    thread_local! {
+        static DEFAULT: &'static Theme = Box::leak(Box::default());
+    }
+    DEFAULT.with(|theme| *theme)
+}
+
+impl Deref for Theme {
     type Target = ThemeColors;
 
     fn deref(&self) -> &ThemeColors {
@@ -130,19 +122,52 @@ impl Deref for ColorTheme {
     }
 }
 
-impl Global for ColorTheme {}
+impl Global for Theme {}
 
-static DEFAULT_COLOR_THEME: LazyLock<ColorTheme> = LazyLock::new(ColorTheme::default);
-
-/// Reads the [`ColorTheme`] in effect.
-pub trait ActiveColorTheme {
-    /// The colour theme in effect.
-    fn color_theme(&self) -> &ColorTheme;
+/// Reads the [`Theme`] in effect.
+pub trait ActiveTheme {
+    fn theme(&self) -> &Theme;
 }
 
-impl ActiveColorTheme for App {
+impl ActiveTheme for App {
     #[inline]
-    fn color_theme(&self) -> &ColorTheme {
-        ColorTheme::global(self)
+    fn theme(&self) -> &Theme {
+        Theme::global(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_square_theme_squares_circles_and_pills() {
+        let mut theme = Theme::default();
+        assert_eq!(theme.radius_full(), RADIUS_FULL);
+        theme.radius = px(0.);
+        assert_eq!(theme.radius_full(), px(0.));
+    }
+
+    #[test]
+    fn colors_follow_the_primary_and_the_surface_ladder() {
+        for scheme in [Scheme::Light, Scheme::Dark] {
+            let source = GuiraffeTheme {
+                scheme,
+                primary: crate::ColorName::Grape,
+                ..Default::default()
+            };
+            let theme = Theme::resolve(&source);
+            let primary = source
+                .variant(None, crate::Variant::Filled)
+                .background
+                .to_hsla();
+            for color in [theme.primary, theme.button_primary, theme.slider_bar] {
+                assert_eq!(color, primary, "{scheme:?}");
+            }
+            assert_ne!(theme.button_primary_active, theme.button_primary_hover);
+            assert_eq!(theme.background, source.surfaces().body.to_hsla());
+            assert_eq!(theme.is_dark(), scheme == Scheme::Dark);
+            assert_eq!(theme.highlight.appearance, scheme);
+        }
     }
 }

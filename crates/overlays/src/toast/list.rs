@@ -5,7 +5,8 @@ use super::{
     lifecycle::Mounts,
     stack::{ToastStack, ToastStackState},
 };
-use guiraffe_components::kit::{StyledExt as _, theme::NotificationSettings};
+use crate::settings::ToastSettings;
+use guiraffe_components::kit::StyledExt as _;
 use guiraffe_gpui::{
     AppContext as _, Context, ElementId, Entity, FocusHandle, IntoElement, ParentElement as _,
     Render, Styled as _, WeakEntity, Window, div, prelude::FluentBuilder as _, relative,
@@ -133,8 +134,8 @@ impl ToastList {
 impl Render for ToastList {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let height = window.fully_visible_bounds().size.height;
-        let settings = NotificationSettings::global(cx);
-        let (margins, width) = (settings.margins.clone(), settings.width);
+        let settings = ToastSettings::global(cx);
+        let (margins, width) = (settings.margins, settings.width);
         let groups = self.grouped(cx);
         self.stacks
             .retain(|(position, _)| groups.iter().any(|(p, _)| p == position));

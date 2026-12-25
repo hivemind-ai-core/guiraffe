@@ -5,7 +5,6 @@ use crate::{
     sortable::{SortDrag, SortEvent, Sortable},
 };
 use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
-use guiraffe_components::kit::ActiveTheme;
 use guiraffe_components::kit::base::{ElementExt, TestSupportExt, spring};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, RING_OFFSET, RING_WIDTH, Size, StateColors, StateKind, Variant,
@@ -707,7 +706,9 @@ impl Render for BoardDragOverlay {
 impl Render for SortableBoard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = GuiraffeTheme::global(cx).clone();
-        let motion = cx.theme().motion_tokens().spring_move.with_epsilon(0.5);
+        let motion = guiraffe_motion::ControlMotion::global(cx)
+            .travel
+            .with_epsilon(0.5);
         let scope = cx.entity_id();
         let targets = self.targets.clone();
         *targets.borrow_mut() = Measured::default();

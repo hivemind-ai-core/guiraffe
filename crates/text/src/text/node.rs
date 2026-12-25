@@ -31,8 +31,8 @@ use crate::{
         stream_fade::{StreamFadeFrame, TextLeafKey},
         text_view::handle_link_click,
     },
-    theme::ActiveTheme as _,
 };
+use guiraffe_core::ActiveTheme as _;
 
 use super::{
     SelectionFormat, TextViewStyle,
@@ -2030,8 +2030,8 @@ impl Paragraph {
         Vec<(Range<usize>, InlineHighlight)>,
         Vec<(Range<usize>, LinkMark)>,
     ) {
-        let mono_font = cx.theme().tokens.typography.mono.clone();
-        let background = cx.theme().tokens.colors.background;
+        let mono_font = cx.theme().fonts.mono.clone();
+        let background = cx.theme().background;
         if let Ok(cache) = self.render_cache.0.lock()
             && let Some(cached) = cache.as_ref()
             && (Arc::ptr_eq(&cached.style, &node_cx.style) || *cached.style == *node_cx.style)
@@ -2990,8 +2990,8 @@ impl CodeBlock {
                     .absolute()
                     .top(px(7.))
                     .right_3()
-                    .font_family(cx.theme().tokens.typography.sans.clone())
-                    .text_size(cx.theme().tokens.typography.xs.size)
+                    .font_family(cx.theme().fonts.ui.clone())
+                    .text_size(px(12.))
                     .line_height(px(16.))
                     .text_color(style.muted_foreground())
                     .child(lang)
@@ -3010,8 +3010,8 @@ impl CodeBlock {
             .bg(style.code_background())
             .border_1()
             .border_color(style.border())
-            .font_family(cx.theme().tokens.typography.mono.clone())
-            .text_size(cx.theme().tokens.typography.mono_md.size)
+            .font_family(cx.theme().fonts.mono.clone())
+            .text_size(cx.theme().fonts.mono_size)
             .line_height(relative(1.6))
             .relative()
             .refine_style(&style.code_block())
@@ -3042,7 +3042,7 @@ impl CodeBlock {
                 .top_2()
                 .right_2()
                 .bg(style.code_background())
-                .rounded(cx.theme().tokens.radius.md)
+                .rounded(cx.theme().radius)
                 .child(actions(&self, window, cx))
         });
         // The id scopes the caller's action ids per code block, so plain ids
@@ -3235,7 +3235,7 @@ fn mark_highlight(mark: &TextMark, node_cx: &NodeContext, cx: &App) -> InlineHig
                 .text
                 .font_family
                 .clone()
-                .unwrap_or_else(|| cx.theme().tokens.typography.mono.clone()),
+                .unwrap_or_else(|| cx.theme().fonts.mono.clone()),
         );
     }
     if let Some(color) = mark.highlight {
@@ -3246,7 +3246,7 @@ fn mark_highlight(mark: &TextMark, node_cx: &NodeContext, cx: &App) -> InlineHig
         // A transparent mark leaves the underlying surface unchanged. Keep
         // its inherited foreground, including on custom-colored surfaces.
         if color.a > 0.0 {
-            highlight.color = Some(mark_text_color(color, cx.theme().tokens.colors.background));
+            highlight.color = Some(mark_text_color(color, cx.theme().background));
         }
     }
     InlineHighlight {
@@ -3876,7 +3876,7 @@ fn measure_table_columns(
 ) -> Vec<f32> {
     let text_styles = TableTextStyles::new(&node_cx.style, window);
     let rem_size = window.rem_size();
-    let mono_family = cx.theme().tokens.typography.mono.clone();
+    let mono_family = cx.theme().fonts.mono.clone();
     let inline_code = node_cx.style.inline_code_highlight();
     let cached = table.column_widths_cache.0.lock().ok().and_then(|cache| {
         cache
@@ -4559,9 +4559,7 @@ impl BlockNode {
         let rows = Self::render_table_rows(table, &columns, node_cx, window, cx);
         let frame = StyleRefinement::default()
             .text_size(text_size)
-            .bg(style
-                .table_background()
-                .unwrap_or(cx.theme().tokens.colors.surface))
+            .bg(style.table_background().unwrap_or(cx.theme().popover))
             .border_1()
             .border_color(style.border())
             .refine_style(style.table());
@@ -5660,10 +5658,10 @@ mod tests {
                 ..Default::default()
             };
             let context = NodeContext::default();
-            crate::Theme::global_mut(cx).tokens.colors.background = gpui::white();
+            crate::theme::theme_mut(cx).colors.background = gpui::white();
             let (_, light, _) = paragraph.plain_render(&context, cx);
             assert_eq!(light[0].1.style.color, Some(gpui::black()));
-            crate::Theme::global_mut(cx).tokens.colors.background = gpui::black();
+            crate::theme::theme_mut(cx).colors.background = gpui::black();
             let (_, dark, _) = paragraph.plain_render(&context, cx);
             assert_eq!(dark[0].1.style.color, Some(gpui::white()));
         });
@@ -6013,7 +6011,7 @@ mod tests {
                 (base, 20., MONO, bold_code, [125., 250.75]),
             ] {
                 let mut theme = crate::Theme::default();
-                theme.tokens.typography.mono = family.into();
+                theme.fonts.mono = family.into();
                 cx.set_global(theme);
                 window.set_rem_size(px(rem_size));
                 let node_cx = NodeContext {
@@ -6107,7 +6105,7 @@ mod tests {
         let mut window = app.open_window(|_, _| Empty);
         let (col_w, font_size) = window.update(|_, window, cx| {
             let mut theme = crate::Theme::default();
-            theme.tokens.typography.mono = MONO.into();
+            theme.fonts.mono = MONO.into();
             cx.set_global(theme);
             let font_size = window.text_style().font_size.to_pixels(window.rem_size());
             (

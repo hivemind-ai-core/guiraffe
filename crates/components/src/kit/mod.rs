@@ -18,7 +18,6 @@ use gpui::App;
 mod component_traits;
 mod element_ext;
 pub mod global_state;
-mod guiraffe;
 mod index_path;
 pub(crate) mod root;
 mod styled;
@@ -52,7 +51,6 @@ pub mod label;
 #[doc(hidden)]
 pub mod slider;
 pub mod text;
-pub mod theme;
 
 pub use crate::input::{Rope, RopeExt, RopeLines};
 pub use crate::kit::Disableable;
@@ -65,6 +63,7 @@ pub use crate::kit::base::{
 };
 pub use element_ext::*;
 pub use global_state::GlobalState;
+pub use guiraffe_core::{ActiveTheme, Colorize, Theme, oklch};
 pub use index_path::IndexPath;
 pub use resizable::{
     ResizablePanel, ResizablePanelEvent, ResizablePanelGroup, ResizableState, h_resizable,
@@ -72,14 +71,15 @@ pub use resizable::{
 };
 pub use styled::*;
 pub(crate) use styled::{popover_ring, popover_shadow};
-pub use theme::*;
 pub use virtual_list::{VirtualList, VirtualListScrollHandle, h_virtual_list, v_virtual_list};
 pub use window_border::{WindowBorder, window_border, window_corner_radii, window_paddings};
 #[doc(hidden)]
 pub use window_border::{window_content_insets, window_safe_insets};
 
-/// The height of the window title bar overlays keep clear of.
-pub const TITLE_BAR_HEIGHT: gpui::Pixels = gpui::px(34.);
+/// Marks [`init`] done.
+struct Initialized;
+
+impl gpui::Global for Initialized {}
 
 /// Initialize the components.
 ///
@@ -87,16 +87,17 @@ pub const TITLE_BAR_HEIGHT: gpui::Pixels = gpui::px(34.);
 /// Initializing again is a no-op: it keeps the theme, key bindings and
 /// defaults the app has set since.
 pub fn init(cx: &mut App) {
-    if guiraffe::initialized(cx) {
+    if cx.has_global::<Initialized>() {
         return;
     }
+    cx.set_global(Initialized);
     // Keep a theme the app applied before initializing the controls.
     let applied = cx.try_global::<guiraffe_core::GuiraffeTheme>().cloned();
     guiraffe_core::init(cx);
     if let Some(theme) = applied {
         guiraffe_core::apply(theme, cx);
     }
-    theme::init(cx);
+    guiraffe_layout::init_chrome(cx);
     global_state::init(cx);
     root::init(cx);
     crate::kit::base::init(cx);
@@ -108,8 +109,6 @@ pub fn init(cx: &mut App) {
     cx.set_global(guiraffe_layout::splitter_engine::ThemedHandleAppearance(
         resizable::resize_handle_appearance(),
     ));
-    // Last: the layer writes the GUIraffe theme into the Kit theme `theme::init` installed.
-    guiraffe::init(cx);
 }
 
 /// Draws a frame that re-renders every view. GPUI Fast replays retained

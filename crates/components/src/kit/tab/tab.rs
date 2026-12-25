@@ -174,46 +174,46 @@ impl TabVariant {
         match self {
             TabVariant::Tab => TabStyle {
                 fg: cx.theme().tab_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 borders: Edges {
                     left: px(1.),
                     right: px(1.),
                     ..Default::default()
                 },
-                border_color: cx.theme().transparent,
+                border_color: gpui::transparent_black(),
                 ..Default::default()
             },
             TabVariant::Outline => TabStyle {
                 fg: cx.theme().tab_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 borders: Edges::all(px(1.)),
                 border_color: cx.theme().border,
                 ..Default::default()
             },
             TabVariant::Pill => TabStyle {
                 fg: cx.theme().foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 ..Default::default()
             },
             TabVariant::Segmented => TabStyle {
                 fg: cx.theme().tab_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 ..Default::default()
             },
             TabVariant::Underline => TabStyle {
                 fg: cx.theme().tab_foreground,
-                bg: cx.theme().transparent.into(),
-                inner_bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
+                inner_bg: gpui::transparent_black().into(),
                 borders: Edges {
                     bottom: px(2.),
                     ..Default::default()
                 },
-                border_color: cx.theme().transparent,
+                border_color: gpui::transparent_black(),
                 ..Default::default()
             },
             TabVariant::Folder => TabStyle {
                 fg: cx.theme().tab_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 ..Default::default()
             },
         }
@@ -223,52 +223,52 @@ impl TabVariant {
         match self {
             TabVariant::Tab => TabStyle {
                 fg: cx.theme().tab_active_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 borders: Edges {
                     left: px(1.),
                     right: px(1.),
                     ..Default::default()
                 },
-                border_color: cx.theme().transparent,
+                border_color: gpui::transparent_black(),
                 ..Default::default()
             },
             TabVariant::Outline => TabStyle {
                 fg: cx.theme().secondary_foreground,
-                bg: cx.theme().tokens.secondary_hover.into(),
+                bg: cx.theme().secondary_hover.into(),
                 borders: Edges::all(px(1.)),
                 border_color: cx.theme().border,
                 ..Default::default()
             },
             TabVariant::Pill => TabStyle {
                 fg: cx.theme().secondary_foreground,
-                bg: cx.theme().tokens.secondary.into(),
+                bg: cx.theme().secondary.into(),
                 ..Default::default()
             },
             TabVariant::Segmented => TabStyle {
                 fg: cx.theme().tab_active_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 inner_bg: if selected {
-                    cx.theme().tokens.background.into()
+                    cx.theme().background.into()
                 } else {
-                    cx.theme().transparent.into()
+                    gpui::transparent_black().into()
                 },
                 ..Default::default()
             },
             TabVariant::Underline => TabStyle {
                 fg: cx.theme().tab_active_foreground,
-                bg: cx.theme().transparent.into(),
-                inner_bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
+                inner_bg: gpui::transparent_black().into(),
                 borders: Edges {
                     bottom: px(2.),
                     ..Default::default()
                 },
-                border_color: cx.theme().transparent,
+                border_color: gpui::transparent_black(),
                 ..Default::default()
             },
             // The hover fill is an inset rounded layer, see `Tab::render`.
             TabVariant::Folder => TabStyle {
                 fg: cx.theme().tab_active_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 ..Default::default()
             },
         }
@@ -278,7 +278,7 @@ impl TabVariant {
         match self {
             TabVariant::Tab => TabStyle {
                 fg: cx.theme().tab_active_foreground,
-                bg: cx.theme().tokens.tab_active.into(),
+                bg: cx.theme().tab_active.into(),
                 borders: Edges {
                     left: px(1.),
                     right: px(1.),
@@ -289,26 +289,26 @@ impl TabVariant {
             },
             TabVariant::Outline => TabStyle {
                 fg: cx.theme().primary,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 borders: Edges::all(px(1.)),
                 border_color: cx.theme().primary,
                 ..Default::default()
             },
             TabVariant::Pill => TabStyle {
                 fg: cx.theme().primary_foreground,
-                bg: cx.theme().tokens.primary.into(),
+                bg: cx.theme().primary.into(),
                 ..Default::default()
             },
             TabVariant::Segmented => TabStyle {
                 fg: cx.theme().tab_active_foreground,
-                bg: cx.theme().transparent.into(),
-                inner_bg: cx.theme().tokens.background.into(),
+                bg: gpui::transparent_black().into(),
+                inner_bg: cx.theme().background.into(),
                 shadow: true,
                 ..Default::default()
             },
             TabVariant::Underline => TabStyle {
                 fg: cx.theme().tab_active_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 borders: Edges {
                     bottom: px(2.),
                     ..Default::default()
@@ -319,7 +319,7 @@ impl TabVariant {
             // The shape is painted by `folder_tab_shape`.
             TabVariant::Folder => TabStyle {
                 fg: cx.theme().tab_active_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 ..Default::default()
             },
         }
@@ -329,11 +329,11 @@ impl TabVariant {
         match self {
             TabVariant::Tab => TabStyle {
                 fg: cx.theme().muted_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 border_color: if selected {
                     cx.theme().border
                 } else {
-                    cx.theme().transparent
+                    gpui::transparent_black()
                 },
                 borders: Edges {
                     left: px(1.),
@@ -344,7 +344,7 @@ impl TabVariant {
             },
             TabVariant::Outline => TabStyle {
                 fg: cx.theme().muted_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 borders: Edges::all(px(1.)),
                 border_color: if selected {
                     cx.theme().primary
@@ -362,27 +362,27 @@ impl TabVariant {
                 bg: if selected {
                     cx.theme().primary.opacity(0.5).into()
                 } else {
-                    cx.theme().transparent.into()
+                    gpui::transparent_black().into()
                 },
                 ..Default::default()
             },
             TabVariant::Segmented => TabStyle {
                 fg: cx.theme().muted_foreground,
-                bg: cx.theme().tokens.tab_bar.into(),
+                bg: cx.theme().tab_bar.into(),
                 inner_bg: if selected {
-                    cx.theme().tokens.background.into()
+                    cx.theme().background.into()
                 } else {
-                    cx.theme().transparent.into()
+                    gpui::transparent_black().into()
                 },
                 ..Default::default()
             },
             TabVariant::Underline => TabStyle {
                 fg: cx.theme().muted_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 border_color: if selected {
                     cx.theme().border
                 } else {
-                    cx.theme().transparent
+                    gpui::transparent_black()
                 },
                 borders: Edges {
                     bottom: px(2.),
@@ -392,7 +392,7 @@ impl TabVariant {
             },
             TabVariant::Folder => TabStyle {
                 fg: cx.theme().muted_foreground,
-                bg: cx.theme().transparent.into(),
+                bg: gpui::transparent_black().into(),
                 ..Default::default()
             },
         }
@@ -816,7 +816,10 @@ impl RenderOnce for Tab {
             self.selected && segmented_indicator_active && !self.indicator_ready;
         let inline_inner_bg = tab_style.inner_bg;
         let (inner_bg, hover_inner_bg) = if segmented_indicator_active && self.indicator_ready {
-            (cx.theme().transparent.into(), cx.theme().transparent.into())
+            (
+                gpui::transparent_black().into(),
+                gpui::transparent_black().into(),
+            )
         } else if has_inline_inner_bg {
             (inline_inner_bg, inline_inner_bg)
         } else {
@@ -834,14 +837,14 @@ impl RenderOnce for Tab {
             self.selected && !self.disabled && self.indicator_active && self.indicator_ready;
         // Pill paints its active state via the outer `bg`.
         let selected_outer_bg = if suppress_active_visual && self.variant == TabVariant::Pill {
-            cx.theme().transparent.into()
+            gpui::transparent_black().into()
         } else {
             selected_style.bg
         };
         // Underline paints its active state via the bottom `border_color`.
         let selected_outer_border_color =
             if suppress_active_visual && self.variant == TabVariant::Underline {
-                cx.theme().transparent
+                gpui::transparent_black()
             } else {
                 selected_style.border_color
             };
@@ -1002,10 +1005,7 @@ impl RenderOnce for Tab {
                     .rounded(radius)
             })
             .when(folder && self.selected, |this| {
-                this.child(folder_tab_shape(
-                    metrics,
-                    cx.theme().tokens.tab_active.into(),
-                ))
+                this.child(folder_tab_shape(metrics, cx.theme().tab_active.into()))
             })
             .when(
                 folder && self.hovered && !self.selected && !self.disabled,
@@ -1018,7 +1018,7 @@ impl RenderOnce for Tab {
                             .right_0()
                             .bottom(metrics.top_padding)
                             .rounded(metrics.radius)
-                            .bg(cx.theme().tokens.secondary),
+                            .bg(cx.theme().secondary),
                     )
                 },
             )

@@ -444,7 +444,7 @@ fn a_row_on_the_accent_fill_uses_its_foreground(cx: &mut TestAppContext) {
 
     cx.update(crate::init);
     let (page, accent) = cx.update(|cx| {
-        Theme::global_mut(cx).accent_foreground = guiraffe_gpui::red();
+        cx.global_mut::<Theme>().colors.accent_foreground = guiraffe_gpui::red();
         (cx.theme().foreground, cx.theme().accent_foreground)
     });
     assert_ne!(page, accent);

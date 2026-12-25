@@ -134,9 +134,9 @@ impl Tooltip {
 impl Render for Tooltip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let surface = div()
-            .font_family(cx.theme().font_family.clone())
+            .font_family(cx.theme().fonts.ui.clone())
             .m_3()
-            .bg(cx.theme().tokens.popover)
+            .bg(cx.theme().popover)
             .text_color(cx.theme().popover_foreground)
             .border_1()
             .border_color(cx.theme().border)

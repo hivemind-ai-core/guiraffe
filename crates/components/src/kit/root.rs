@@ -171,7 +171,7 @@ impl WindowState {
 impl crate::kit::base::RootPlugin for WindowState {
     fn prepare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_removed_tooltip(window, cx);
-        window.set_rem_size(cx.theme().font_size);
+        window.set_rem_size(cx.theme().fonts.ui_size);
     }
 
     fn style(&self, surface: &mut gpui::Stateful<gpui::Div>, window: &mut Window, cx: &mut App) {
@@ -180,8 +180,8 @@ impl crate::kit::base::RootPlugin for WindowState {
         let radii = window_border::window_corner_radii(window, cx);
         surface.style().refine(
             &gpui::StyleRefinement::default()
-                .font_family(cx.theme().font_family.clone())
-                .bg(cx.theme().tokens.background)
+                .font_family(cx.theme().fonts.ui.clone())
+                .bg(cx.theme().background)
                 .text_color(cx.theme().foreground)
                 .rounded_tl(radii.top_left)
                 .rounded_tr(radii.top_right)

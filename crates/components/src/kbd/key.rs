@@ -258,11 +258,11 @@ impl RenderOnce for Kbd {
             // frame; a no-op outside test-support builds.
             .debug_selector(|| format!("kbd:{}", self.stroke.unparse(cx.platform_info().os)))
             .text_color(cx.theme().muted_foreground)
-            .bg(cx.theme().tokens.muted)
+            .bg(cx.theme().muted)
             .when(self.outline, |this| {
                 this.border_1()
                     .border_color(cx.theme().border)
-                    .bg(cx.theme().tokens.background)
+                    .bg(cx.theme().background)
             })
             .py_0p5()
             .px_1()

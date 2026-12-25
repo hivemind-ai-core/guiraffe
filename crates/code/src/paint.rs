@@ -307,7 +307,8 @@ pub(crate) fn prepare(
     let font_size = token_size.font_size() * scale;
     let family = cx
         .global::<guiraffe_components::kit::Theme>()
-        .mono_font_family
+        .fonts
+        .mono
         .clone();
     let font = font(family.clone());
     let font_key = content_hash(family.as_bytes());

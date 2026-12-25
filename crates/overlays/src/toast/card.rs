@@ -158,7 +158,7 @@ impl Render for ToastCard {
             .w_full()
             .border_1()
             .border_color(cx.theme().border)
-            .bg(cx.theme().tokens.popover)
+            .bg(cx.theme().popover)
             .rounded(cx.theme().radius_lg)
             .shadow(toast_shadow(1.))
             .py_3p5()

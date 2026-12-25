@@ -16,6 +16,7 @@ mod drawer;
 mod host;
 mod kit_surfaces;
 pub use guiraffe_components::position;
+pub use settings::{DrawerSettings, TITLE_BAR_HEIGHT, ToastSettings};
 pub mod search;
 pub mod stack;
 pub mod toast;
@@ -43,6 +44,7 @@ pub mod notifications;
 pub use host::OverlayError as Error;
 
 mod modal;
+mod settings;
 pub use modal::{
     Modal, ModalAction, ModalClose, ModalContent, ModalDescription, ModalFooter, ModalHeader,
     ModalTitle,

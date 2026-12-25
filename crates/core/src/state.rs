@@ -521,18 +521,18 @@ pub fn contrast_checks(t: &GuiraffeTheme) -> Vec<ContrastCheck> {
             NON_TEXT_MIN,
         );
     }
-    // The semantic surfaces of Kit follow the same rules as the primary: the
+    // The semantic colours follow the same rules as the primary: the
     // text reads on the surface it is painted on, in every state.
-    let kit = crate::kit_bridge::KitColors::from_theme(t);
+    let roles = crate::color_theme::roles::Roles::from_theme(t);
     for (name, family) in [
-        ("danger", kit.danger),
-        ("success", kit.success),
-        ("warning", kit.warning),
-        ("info", kit.info),
+        ("danger", roles.danger),
+        ("success", roles.success),
+        ("warning", roles.warning),
+        ("info", roles.info),
     ] {
         // An alert paints the colour of the family as its text, over a tint of
-        // the same colour on the surface of the app: Kit mixes four percent
-        // of the colour into the background.
+        // the same colour on the surface of the app: four percent of the
+        // colour mixed into the background.
         let tint = family.base.alpha(0.04).over(s.body);
         push(format!("{name} alert text"), family.base, tint, TEXT_MIN);
         // A tag paints the colour of the family as its fill, with the

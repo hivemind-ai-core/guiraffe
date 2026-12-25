@@ -19,12 +19,12 @@ pub(super) struct ResolvedMenuSection {
     pub(super) padding_y: Pixels,
 }
 
-/// The active-item highlight in effect: the [`MenuHighlight`] global, else Kit's accent.
+/// The active-item highlight in effect: the [`MenuHighlight`] global, else the theme's accent.
 pub(crate) fn menu_highlight(cx: &App) -> MenuHighlight {
     cx.try_global::<MenuHighlight>()
         .copied()
-        .unwrap_or_else(|| MenuHighlight {
-            background: cx.theme().tokens.accent.into(),
+        .unwrap_or(MenuHighlight {
+            background: cx.theme().accent,
             foreground: cx.theme().accent_foreground,
         })
 }
@@ -60,7 +60,7 @@ pub(super) fn resolve_menu_section(
         color: style.color.unwrap_or(theme.muted_foreground),
         font_family: style
             .font_family
-            .unwrap_or_else(|| theme.mono_font_family.clone()),
+            .unwrap_or_else(|| theme.fonts.mono.clone()),
         align: style.align.unwrap_or_default(),
         padding_y: style.padding_y.unwrap_or(px(2.)),
     }

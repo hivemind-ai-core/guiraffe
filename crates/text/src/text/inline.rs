@@ -1326,7 +1326,7 @@ impl Element for Inline {
             let color = crate::draw_state::TextDrawState::global(cx)
                 .text_view_state()
                 .map(|state| state.read(cx).text_view_style.selection())
-                .unwrap_or_else(|| crate::Theme::global(cx).tokens.colors.selection);
+                .unwrap_or_else(|| crate::Theme::global(cx).selection);
             selection_paint::visit(
                 &text_layout,
                 window.text_style().text_align,

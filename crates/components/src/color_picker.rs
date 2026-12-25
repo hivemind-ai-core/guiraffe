@@ -26,34 +26,6 @@ use crate::{
     },
 };
 
-fn color_palettes() -> Vec<Vec<Hsla>> {
-    use crate::kit::theme::DEFAULT_COLORS;
-    use itertools::Itertools as _;
-
-    macro_rules! c {
-        ($color:tt) => {
-            DEFAULT_COLORS
-                .$color
-                .iter()
-                .sorted_by_key(|(key, _)| *key)
-                .map(|(_, color)| color.hsla)
-                .collect::<Vec<_>>()
-        };
-    }
-
-    vec![
-        c!(stone),
-        c!(red),
-        c!(orange),
-        c!(yellow),
-        c!(green),
-        c!(cyan),
-        c!(blue),
-        c!(purple),
-        c!(pink),
-    ]
-}
-
 /// A color picker element.
 #[derive(IntoElement)]
 pub struct ColorPicker {
@@ -321,18 +293,23 @@ impl ColorPicker {
             .child(
                 v_flex()
                     .gap_1()
-                    .children(color_palettes().iter().enumerate().map(|(ix, sub_colors)| {
-                        h_flex().id(("palette-row", ix)).gap_1().children(
-                            sub_colors.iter().rev().map(|color| {
-                                self.render_item(
-                                    SharedString::from(format!("color-{}", color.to_hex())),
-                                    *color,
-                                    window,
-                                    cx,
+                    .children(
+                        palette::palette()
+                            .iter()
+                            .enumerate()
+                            .map(|(ix, sub_colors)| {
+                                h_flex().id(("palette-row", ix)).gap_1().children(
+                                    sub_colors.iter().rev().map(|color| {
+                                        self.render_item(
+                                            SharedString::from(format!("color-{}", color.to_hex())),
+                                            *color,
+                                            window,
+                                            cx,
+                                        )
+                                    }),
                                 )
                             }),
-                        )
-                    })),
+                    ),
             )
     }
 
@@ -382,7 +359,7 @@ impl ColorPicker {
                             .child(
                                 Slider::new(sliders.hue())
                                     .flex_1()
-                                    .bg(cx.theme().transparent),
+                                    .bg(gpui::transparent_black()),
                             ),
                     )
                     .child(
@@ -420,7 +397,7 @@ impl ColorPicker {
                             .child(
                                 Slider::new(sliders.saturation())
                                     .flex_1()
-                                    .bg(cx.theme().transparent),
+                                    .bg(gpui::transparent_black()),
                             ),
                     )
                     .child(
@@ -454,7 +431,7 @@ impl ColorPicker {
                             .child(
                                 Slider::new(sliders.lightness())
                                     .flex_1()
-                                    .bg(cx.theme().transparent),
+                                    .bg(gpui::transparent_black()),
                             ),
                     )
                     .child(
@@ -488,7 +465,7 @@ impl ColorPicker {
                             .child(
                                 Slider::new(sliders.alpha())
                                     .flex_1()
-                                    .bg(cx.theme().transparent),
+                                    .bg(gpui::transparent_black()),
                             ),
                     )
                     .child(
@@ -642,7 +619,7 @@ mod tests {
 
     impl Render for PaletteHarness {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            let color = color_palettes()[0][0];
+            let color = palette::palette()[0][0];
             ColorPicker::new(&self.state)
                 .featured_colors(vec![color, color])
                 .render_palette_panel(window, cx)
@@ -658,7 +635,10 @@ mod tests {
         });
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
-            let swatch_count = 2 + color_palettes().iter().map(Vec::len).sum::<usize>();
+            let swatch_count = 2 + palette::palette()
+                .iter()
+                .map(|row| row.len())
+                .sum::<usize>();
             let mut focused = Vec::new();
             for _ in 0..swatch_count {
                 window.focus_next(cx);
@@ -717,7 +697,10 @@ mod tests {
             assert_eq!(select.size, Size::Large);
             assert_eq!(select.placeholder.as_deref(), Some("Pick a color"));
             assert_eq!(select.accessibility_label.as_deref(), Some("Theme color"));
-            assert_eq!(select.featured_colors.as_ref().map(Vec::len), Some(1));
+            assert_eq!(
+                select.featured_colors.as_ref().map(|row| row.len()),
+                Some(1)
+            );
         });
     }
 
@@ -858,7 +841,7 @@ impl RenderOnce for ColorPickerButton {
                 this.child(
                     div()
                         .id("square")
-                        .bg(cx.theme().tokens.background)
+                        .bg(cx.theme().background)
                         .border_1()
                         .border_color(cx.theme().input)
                         .rounded(cx.theme().radius)
@@ -883,3 +866,4 @@ impl RenderOnce for ColorPickerButton {
 
 #[doc(hidden)]
 pub mod base;
+mod palette;

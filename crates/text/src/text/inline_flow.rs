@@ -796,7 +796,7 @@ impl Element for InlineFlow {
                 state.selection = None;
             }
         }
-        let radius = crate::Theme::global(cx).tokens.radius.sm;
+        let radius = crate::Theme::global(cx).radius / 2.;
         for FlowPaintItem {
             element,
             background,

@@ -235,7 +235,7 @@ pub(crate) fn checkbox_check_icon(
     let opacity = spring(
         (id, "mark"),
         if checked { 1. } else { 0. },
-        cx.theme().motion_tokens().spring_control,
+        guiraffe_motion::ControlMotion::global(cx).mark,
         window,
         cx,
     );
@@ -345,9 +345,7 @@ impl RenderOnce for Checkbox {
                             .when(!self.disabled, |this| this.border_color(unchecked_border))
                     })
                     .when(checked, |style| {
-                        style
-                            .border_color(checked_color)
-                            .bg(cx.theme().tokens.primary)
+                        style.border_color(checked_color).bg(cx.theme().primary)
                     })
                     .when(self.disabled, |style| {
                         style

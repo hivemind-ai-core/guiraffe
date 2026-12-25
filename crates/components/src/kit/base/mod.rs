@@ -27,7 +27,6 @@ pub mod tabs;
 // `Slider` is deleted, #299 D4).
 #[doc(hidden)]
 pub mod slider;
-pub use guiraffe_text::theme_tokens;
 
 pub use accordion::{Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger};
 pub use component_traits::FocusableExt;
@@ -66,10 +65,6 @@ pub use guiraffe_text::StateStyle;
 pub use guiraffe_text::TextSelectionScopeExt;
 pub use guiraffe_text::UndoHistory;
 pub use guiraffe_text::{
-    ColorTokens, RadiusTokens, SemanticThemeTokens, ShadowTokens, SpacingTokens, TextStyleToken,
-    TypographyTokens,
-};
-pub use guiraffe_text::{
     Decrement, Increment, NumberInputEvent, NumberStep, StepAction, step_value,
 };
 pub use guiraffe_text::{DeferredPopover, GlobalState};
@@ -81,7 +76,6 @@ pub use guiraffe_text::{
     TextViewState, TextViewStyle, html, markdown, markdown_ast,
 };
 pub use guiraffe_text::{OverlayNode, OverlaySurface};
-pub use guiraffe_text::{ResizableTheme, ScrollbarTheme, Theme, ThemeAppearance};
 pub use guiraffe_text::{SelectionEdge, TouchHandle, TouchSelectionSnapshot};
 pub use guiraffe_text::{
     TextSelection, TextSelectionContentKey, TextSelectionCoverage, TextSelectionEndpoint,
@@ -109,7 +103,7 @@ use gpui::App;
 #[allow(unused_imports)]
 pub(crate) use guiraffe_text::{
     global_state, history, number_input, overlay_stack, selectable_text, state_style,
-    text_boundary, text_selection, theme, touch_selection, undo_history,
+    text_boundary, text_selection, touch_selection, undo_history,
 };
 
 /// Initializes global infrastructure owned by the base layer.

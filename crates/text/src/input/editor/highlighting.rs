@@ -4,7 +4,7 @@ use gpui::{AnyElement, Context, HighlightStyle, Hsla, SharedString, Window};
 use ropey::Rope;
 
 use super::{EditorState, FoldRange, InputEdit};
-use crate::SemanticThemeTokens;
+use crate::Theme;
 
 /// Resolves semantic highlight names into renderable GPUI styles.
 ///
@@ -141,24 +141,23 @@ impl InputEditorStyle {
     /// never reaches this; a consumer that projects once at construction gets
     /// the palette that is current now rather than the one that happened to be
     /// installed when the state was built.
-    pub fn resolved(&self, tokens: &SemanticThemeTokens) -> Self {
-        let colors = &tokens.colors;
+    pub fn resolved(&self, theme: &Theme) -> Self {
         let unset = |value: Hsla| value.a == 0.;
         let or = |value: Hsla, fallback: Hsla| if unset(value) { fallback } else { value };
 
-        let foreground = or(self.foreground, colors.foreground);
+        let foreground = or(self.foreground, theme.foreground);
         let mut selection = self.selection;
         if unset(selection) {
-            selection = colors.accent;
+            selection = theme.accent;
             // A selection must not hide the glyphs it selects.
             selection.a = 0.4;
         }
 
         Self {
             foreground,
-            muted_foreground: or(self.muted_foreground, colors.muted_foreground),
-            background: or(self.background, colors.surface),
-            border: or(self.border, colors.border),
+            muted_foreground: or(self.muted_foreground, theme.muted_foreground),
+            background: or(self.background, theme.popover),
+            border: or(self.border, theme.border),
             selection,
             caret: or(self.caret, foreground),
             ..self.clone()
@@ -190,28 +189,28 @@ mod tests {
     use gpui::hsla;
 
     use super::InputEditorStyle;
-    use crate::SemanticThemeTokens;
+    use crate::Theme;
 
-    fn dark() -> SemanticThemeTokens {
-        let mut tokens = SemanticThemeTokens::default();
-        tokens.colors.foreground = hsla(0., 0., 0.98, 1.0);
-        tokens.colors.muted_foreground = hsla(0., 0., 0.64, 1.0);
-        tokens.colors.surface = hsla(0., 0., 0.04, 1.0);
-        tokens.colors.border = hsla(0., 0., 0.15, 1.0);
-        tokens.colors.accent = hsla(0.6, 0.5, 0.5, 1.0);
-        tokens
+    fn dark() -> Theme {
+        let mut theme = Theme::default();
+        theme.colors.foreground = hsla(0., 0., 0.98, 1.0);
+        theme.colors.muted_foreground = hsla(0., 0., 0.64, 1.0);
+        theme.colors.popover = hsla(0., 0., 0.04, 1.0);
+        theme.colors.border = hsla(0., 0., 0.15, 1.0);
+        theme.colors.accent = hsla(0.6, 0.5, 0.5, 1.0);
+        theme
     }
 
     #[test]
     fn an_unprojected_style_takes_its_ink_from_the_palette() {
-        let tokens = dark();
-        let resolved = InputEditorStyle::default().resolved(&tokens);
+        let theme = dark();
+        let resolved = InputEditorStyle::default().resolved(&theme);
 
-        assert_eq!(resolved.foreground, tokens.colors.foreground);
-        assert_eq!(resolved.caret, tokens.colors.foreground);
-        assert_eq!(resolved.muted_foreground, tokens.colors.muted_foreground);
-        assert_eq!(resolved.background, tokens.colors.surface);
-        assert_eq!(resolved.border, tokens.colors.border);
+        assert_eq!(resolved.foreground, theme.foreground);
+        assert_eq!(resolved.caret, theme.foreground);
+        assert_eq!(resolved.muted_foreground, theme.muted_foreground);
+        assert_eq!(resolved.background, theme.popover);
+        assert_eq!(resolved.border, theme.border);
         // The point of the change: every one of these was transparent, so an
         // input nothing projected onto painted its text in nothing at all.
         for colour in [
@@ -243,7 +242,7 @@ mod tests {
         assert_eq!(resolved.foreground, chosen);
         assert_eq!(resolved.caret, chosen);
         // And what was not projected still comes from the palette.
-        assert_eq!(resolved.border, dark().colors.border);
+        assert_eq!(resolved.border, dark().border);
     }
 
     #[test]
@@ -254,11 +253,11 @@ mod tests {
         let projected = InputEditorStyle::default();
         let first = projected.resolved(&dark());
 
-        let mut light = SemanticThemeTokens::default();
+        let mut light = Theme::default();
         light.colors.foreground = hsla(0., 0., 0.04, 1.0);
         let second = projected.resolved(&light);
 
         assert_ne!(first.foreground, second.foreground);
-        assert_eq!(second.foreground, light.colors.foreground);
+        assert_eq!(second.foreground, light.foreground);
     }
 }

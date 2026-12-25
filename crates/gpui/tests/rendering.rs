@@ -18,13 +18,14 @@ mod rendering {
             checkbox::Checkbox,
             icon::IconName,
             kit::{
-                ActiveTheme, IndexPath, Theme, ThemeMode,
+                ActiveTheme, IndexPath, Theme,
                 list::{List, ListDelegate, ListItem, ListState},
                 table::{Column, DataTable, TableDelegate, TableState},
                 text::{TextView, TextViewState},
             },
         },
     };
+    use guiraffe_core::{GuiraffeTheme, Scheme};
     use guiraffe_gpui::{
         App, AppContext, AssetSource, Bounds, Context, Entity, Focusable as _, HeadlessAppContext,
         MouseButton, Pixels, Render, Result, Rgba, SharedString, Window, div, hsla,
@@ -139,9 +140,19 @@ mod rendering {
         }
     }
 
-    fn checkbox_release_repaints_the_controlled_value(mode: ThemeMode) {
+    fn apply_scheme(scheme: Scheme, cx: &mut App) {
+        guiraffe_core::apply(
+            GuiraffeTheme {
+                scheme,
+                ..GuiraffeTheme::default()
+            },
+            cx,
+        );
+    }
+
+    fn checkbox_release_repaints_the_controlled_value(scheme: Scheme) {
         let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
-        cx.update(|cx| Theme::change(mode, None, cx));
+        cx.update(|cx| apply_scheme(scheme, cx));
         let checked = Rc::new(Cell::new(false));
         let changes = Rc::new(Cell::new(0));
         let handle = open_window(&mut cx, (80., 60.), {
@@ -167,7 +178,7 @@ mod rendering {
                     b: input.b * input.a + background.b * (1. - input.a),
                     a: 1.,
                 },
-                Rgba::from(cx.theme().tokens.primary.color),
+                Rgba::from(cx.theme().primary.color),
             )
         });
         // The lower-left indicator interior is clear of the border and animated glyph.
@@ -228,7 +239,7 @@ mod rendering {
                         unchecked_fill
                     }
                 ),
-                "the rendered fill must follow the owner's checked value ({mode:?}, checked = {expected}, bounds = {bounds:?}, actual = {:?}, checked fill = {checked_fill:?}, unchecked fill = {unchecked_fill:?})",
+                "the rendered fill must follow the owner's checked value ({scheme:?}, checked = {expected}, bounds = {bounds:?}, actual = {:?}, checked fill = {checked_fill:?}, unchecked fill = {unchecked_fill:?})",
                 fill(&released)
             );
         }
@@ -288,8 +299,8 @@ mod rendering {
         assert!(empty != populated, "typing must change the rendered input");
         cx.update_window(handle, |_, window, cx| {
             // Inject a production styling defect without changing the editor value.
-            let transparent = cx.theme().transparent;
-            Theme::update(cx, |theme| theme.foreground = transparent);
+            let transparent = guiraffe_gpui::transparent_black();
+            cx.global_mut::<Theme>().colors.foreground = transparent;
             window.render_frame(cx);
             assert_eq!(window.find("name").value(), Some("Ada"));
         })
@@ -395,8 +406,7 @@ mod rendering {
         let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
         let selection = hsla(0.6, 0.9, 0.5, 1.);
         let foreground = cx.update(|cx| {
-            Theme::global_mut(cx).selection = selection;
-            Theme::sync_base(cx);
+            cx.global_mut::<Theme>().colors.selection = selection;
             Rgba::from(cx.theme().foreground)
         });
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("Ocean ocean", cx)));
@@ -491,11 +501,11 @@ mod rendering {
 
     fn buttons_window(
         cx: &mut HeadlessAppContext,
-        mode: ThemeMode,
+        scheme: Scheme,
     ) -> guiraffe_gpui::AnyWindowHandle {
         cx.update(|cx| {
-            Theme::change(mode, None, cx);
-            Theme::update(cx, |theme| theme.focus_ring = false);
+            apply_scheme(scheme, cx);
+            cx.global_mut::<Theme>().focus_ring = false;
         });
         let (handle, _) = cx
             .update(|cx| {
@@ -602,9 +612,9 @@ mod rendering {
         distance(pixel, ring) <= 8
     }
 
-    fn focus_lines_stay_off_content_and_contrast_with_fills(mode: ThemeMode) {
+    fn focus_lines_stay_off_content_and_contrast_with_fills(scheme: Scheme) {
         let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
-        let handle = buttons_window(&mut cx, mode);
+        let handle = buttons_window(&mut cx, scheme);
         let (ring, corner) = cx.update(|cx| {
             (
                 Rgba::from(cx.theme().ring),
@@ -684,7 +694,7 @@ mod rendering {
 
     fn clicking_a_button_draws_no_focus_line() {
         let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
-        let handle = buttons_window(&mut cx, ThemeMode::Light);
+        let handle = buttons_window(&mut cx, Scheme::Light);
         for (id, _) in BUTTONS {
             cx.update_window(handle, |_, window, cx| {
                 window.hover(id, cx);
@@ -772,7 +782,7 @@ mod rendering {
     /// the cursor nor put the highlight out.
     fn menu_highlight_is_the_keyboard_cursor() {
         let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
-        cx.update(|cx| Theme::change(ThemeMode::Light, None, cx));
+        cx.update(|cx| apply_scheme(Scheme::Light, cx));
         let handle = open_window(&mut cx, (320., 240.), |window, cx| {
             let menu = PopupMenu::build(window, cx, |menu, _, _| {
                 MENU_ITEMS.iter().fold(menu, |menu, label| {
@@ -876,7 +886,7 @@ mod rendering {
     /// two cursors; hovering alone must not select.
     fn list_selection_is_the_keyboard_cursor() {
         let mut cx = context(Arc::new(GuiraffeAssets::COMPONENT));
-        cx.update(|cx| Theme::change(ThemeMode::Light, None, cx));
+        cx.update(|cx| apply_scheme(Scheme::Light, cx));
         let handle = open_window(&mut cx, (320., 240.), |window, cx| {
             let list = cx.new(|cx| ListState::new(Rows, window, cx));
             list.read(cx).focus_handle(cx).focus(window, cx);
@@ -971,8 +981,8 @@ mod rendering {
         focus_ring: bool,
     ) -> guiraffe_gpui::AnyWindowHandle {
         cx.update(|cx| {
-            Theme::change(ThemeMode::Light, None, cx);
-            Theme::update(cx, |theme| theme.focus_ring = focus_ring);
+            apply_scheme(Scheme::Light, cx);
+            cx.global_mut::<Theme>().focus_ring = focus_ring;
         });
         open_window(cx, (320., 240.), |window, cx| Table {
             table: cx.new(|cx| TableState::new(Records, window, cx)),
@@ -1056,10 +1066,10 @@ mod rendering {
         println!("running pixels_detect_missing_check_even_when_checked_state_is_correct");
         pixels_detect_missing_check_even_when_checked_state_is_correct();
         println!("passed pixels_detect_missing_check_even_when_checked_state_is_correct");
-        for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            println!("running checkbox_release_repaints_the_controlled_value ({mode:?})");
-            checkbox_release_repaints_the_controlled_value(mode);
-            println!("passed checkbox_release_repaints_the_controlled_value ({mode:?})");
+        for scheme in [Scheme::Light, Scheme::Dark] {
+            println!("running checkbox_release_repaints_the_controlled_value ({scheme:?})");
+            checkbox_release_repaints_the_controlled_value(scheme);
+            println!("passed checkbox_release_repaints_the_controlled_value ({scheme:?})");
         }
         println!("running pixels_detect_missing_input_text_even_when_value_is_correct");
         pixels_detect_missing_input_text_even_when_value_is_correct();
@@ -1070,10 +1080,10 @@ mod rendering {
         println!("running selected_text_stays_over_an_opaque_selection");
         selected_text_stays_over_an_opaque_selection();
         println!("passed selected_text_stays_over_an_opaque_selection");
-        for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            println!("running focus_lines_stay_off_content_and_contrast_with_fills ({mode:?})");
-            focus_lines_stay_off_content_and_contrast_with_fills(mode);
-            println!("passed focus_lines_stay_off_content_and_contrast_with_fills ({mode:?})");
+        for scheme in [Scheme::Light, Scheme::Dark] {
+            println!("running focus_lines_stay_off_content_and_contrast_with_fills ({scheme:?})");
+            focus_lines_stay_off_content_and_contrast_with_fills(scheme);
+            println!("passed focus_lines_stay_off_content_and_contrast_with_fills ({scheme:?})");
         }
         println!("running clicking_a_button_draws_no_focus_line");
         clicking_a_button_draws_no_focus_line();

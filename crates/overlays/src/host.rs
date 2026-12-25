@@ -1,5 +1,6 @@
 //! Window-local overlay state: open modals, the drawer and the toasts.
 use crate::modal::{ManagedModal, Modal, ModalAction, ModalClose, ModalFooter};
+use crate::settings::ToastSettings;
 use crate::{
     ConfirmResult,
     confirm::{self, ConfirmSender},
@@ -13,7 +14,7 @@ use guiraffe_components::kit::base::{
 };
 use guiraffe_components::{
     input::forget_focused_input,
-    kit::{Sizable as _, theme::NotificationSettings, window_safe_insets},
+    kit::{Sizable as _, window_safe_insets},
 };
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::prelude::FluentBuilder;
@@ -574,7 +575,7 @@ impl OverlayHost {
         let Some(list) = self.toast_list.clone() else {
             return;
         };
-        self.toast_cap = NotificationSettings::global(cx).max_items;
+        self.toast_cap = ToastSettings::global(cx).max_items;
         self.toasts
             .set_limit(self.requested_toast_limit.unwrap_or(5).min(self.toast_cap));
         let visible = self.toasts.visible();
@@ -598,7 +599,7 @@ impl OverlayHost {
 }
 impl Render for OverlayHost {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.toast_cap != NotificationSettings::global(cx).max_items {
+        if self.toast_cap != ToastSettings::global(cx).max_items {
             cx.defer_in(window, Self::sync_cards);
         }
         div()

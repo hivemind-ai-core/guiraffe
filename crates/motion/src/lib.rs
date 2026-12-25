@@ -27,6 +27,7 @@ pub mod transition;
 
 pub use animated::{Animated, framed, sample_presence, set_presence};
 pub use easing::Easing;
+pub use kit::ControlMotion;
 pub use layout::{FlipList, FlipTrack, KeyedPresence, SizeTrack, keys_hash};
 pub use layout_elements::{AnimatedList, AnimatedSize, Reveal, SizeAxis, animate_size, reveal};
 pub use lerp::Lerp;

@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use gpui::{HighlightStyle, Hsla, Rems, StyleRefinement, rems};
 
-use crate::ColorTokens;
+use crate::Theme;
+use gpui::Styled as _;
 
 /// TextViewStyle used to customize the style for [`super::TextView`].
 ///
@@ -68,48 +69,45 @@ impl PartialEq for TextViewStyle {
 
 impl Default for TextViewStyle {
     fn default() -> Self {
-        Self::from_colors(&ColorTokens::light(), false)
+        Self::from_theme(&Theme::default())
     }
 }
 
 impl TextViewStyle {
-    /// Derives rich-text colors from Base semantic theme tokens.
-    pub fn from_theme(theme: &crate::Theme) -> Self {
-        Self::from_colors(
-            &theme.tokens.colors,
-            theme.appearance == crate::ThemeAppearance::Dark,
-        )
-    }
-
-    /// Derives rich-text colors from one palette.
-    ///
-    /// Rich text needs a handful of roles the palette does not name directly —
-    /// a code background, a link color — so they are mapped here once instead
-    /// of at every call site.
-    fn from_colors(colors: &ColorTokens, is_dark: bool) -> Self {
+    /// The style of a text view under `theme`.
+    pub fn from_theme(theme: &Theme) -> Self {
+        let mut table = StyleRefinement::default();
+        table.corner_radii.top_left = Some(theme.radius.into());
+        table.corner_radii.top_right = Some(theme.radius.into());
+        table.corner_radii.bottom_left = Some(theme.radius.into());
+        table.corner_radii.bottom_right = Some(theme.radius.into());
+        let mut code_block = StyleRefinement::default();
+        code_block.corner_radii = table.corner_radii.clone();
         Self {
-            foreground: colors.foreground,
-            muted_foreground: colors.muted_foreground,
-            link: colors.primary,
-            selection: colors.selection,
-            code_background: colors.accent,
-            border: colors.border,
+            foreground: theme.foreground,
+            muted_foreground: theme.muted_foreground,
+            link: theme.link,
+            selection: theme.selection,
+            code_background: theme.muted,
+            border: theme.border,
             paragraph_gap: rems(0.75),
             heading: Arc::new(|_| StyleRefinement::default()),
-            code_block: StyleRefinement::default(),
-            table: StyleRefinement::default(),
-            table_head: StyleRefinement::default(),
+            code_block,
+            table,
+            table_head: StyleRefinement::default()
+                .bg(theme.table_head)
+                .text_color(theme.table_head_foreground),
             table_cell: StyleRefinement::default(),
             inline_code: HighlightStyle {
-                background_color: Some(colors.accent),
+                background_color: Some(theme.accent),
                 ..Default::default()
             },
             inline_code_style: StyleRefinement::default(),
             list_style: StyleRefinement::default(),
             blockquote_style: StyleRefinement::default(),
             table_background: None,
-            table_row_hover: None,
-            is_dark,
+            table_row_hover: Some(theme.table_hover),
+            is_dark: theme.is_dark(),
         }
     }
 
@@ -457,9 +455,10 @@ pub(super) fn normalize_inline_code_style(mut style: StyleRefinement) -> StyleRe
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Styled as _, px};
+    use gpui::px;
 
     use super::*;
+    use guiraffe_core::{GuiraffeTheme, Scheme};
 
     #[test]
     fn selection_layout_fingerprint_covers_callback_table_and_theme_fields() {
@@ -544,11 +543,6 @@ mod tests {
         assert!(style.inline_code().background_color.is_some());
         assert!(style.code_background().a > 0.0);
         assert!(style.border().a > 0.0);
-        assert_eq!(style.table_row_hover(), None);
-        assert_eq!(style.code_block().corner_radii.top_left, None);
-        assert_eq!(style.code_block().corner_radii.top_right, None);
-        assert_eq!(style.code_block().corner_radii.bottom_left, None);
-        assert_eq!(style.code_block().corner_radii.bottom_right, None);
     }
 
     #[test]
@@ -583,8 +577,8 @@ mod tests {
 
     #[test]
     fn inline_code_refinements_remain_explicit_on_an_inverted_surface() {
-        let colors = ColorTokens::light();
-        let plain = TextViewStyle::from_colors(&colors, false);
+        let theme = Theme::default();
+        let plain = TextViewStyle::from_theme(&theme);
         assert_eq!(plain.inline_code_style(), &StyleRefinement::default());
         for size in [f32::NAN, f32::INFINITY, 0., -1.] {
             assert!(
@@ -606,7 +600,7 @@ mod tests {
         assert_eq!(style.inline_code_style(), &refinement);
         assert_eq!(
             style
-                .on_text_color(colors.primary_foreground)
+                .on_text_color(theme.primary_foreground)
                 .inline_code_style(),
             &refinement
         );
@@ -614,8 +608,8 @@ mod tests {
 
     #[test]
     fn list_and_blockquote_refinements_remain_explicit_on_an_inverted_surface() {
-        let colors = ColorTokens::light();
-        let plain = TextViewStyle::from_colors(&colors, false);
+        let theme = Theme::default();
+        let plain = TextViewStyle::from_theme(&theme);
         assert_eq!(plain.list_style(), &StyleRefinement::default());
         assert_eq!(plain.blockquote_style(), &StyleRefinement::default());
 
@@ -632,19 +626,17 @@ mod tests {
         assert_eq!(style.list_style(), &marker);
         assert_eq!(style.blockquote_style(), &quote);
 
-        let inverted = style.on_text_color(colors.primary_foreground);
+        let inverted = style.on_text_color(theme.primary_foreground);
         assert_eq!(inverted.list_style(), &marker);
         assert_eq!(inverted.blockquote_style(), &quote);
     }
 
     #[test]
     fn text_color_of_a_matching_surface_only_replaces_the_body_text() {
-        let style = TextViewStyle::from_colors(&ColorTokens::light(), false)
-            .with_table_row_hover(ColorTokens::light().muted);
-        let destructive = ColorTokens::light().destructive;
-
-        let adapted = style.on_text_color(destructive);
-        assert_eq!(adapted.foreground(), destructive);
+        let theme = Theme::default();
+        let style = TextViewStyle::from_theme(&theme);
+        let adapted = style.on_text_color(theme.danger);
+        assert_eq!(adapted.foreground(), theme.danger);
         assert_eq!(adapted.link(), style.link());
         assert_eq!(adapted.muted_foreground(), style.muted_foreground());
         assert_eq!(adapted.code_background(), style.code_background());
@@ -655,13 +647,18 @@ mod tests {
 
     #[test]
     fn text_color_of_an_inverted_surface_derives_every_color_from_it() {
-        for (colors, is_dark) in [(ColorTokens::light(), false), (ColorTokens::dark(), true)] {
-            let style = TextViewStyle::from_colors(&colors, is_dark);
-            let text = colors.primary_foreground;
-            // Rows without a hover highlight stay without one.
-            assert_eq!(style.on_text_color(text).table_row_hover(), None);
-
-            let style = style.with_table_row_hover(colors.muted);
+        for scheme in [Scheme::Light, Scheme::Dark] {
+            let theme = Theme::resolve(&GuiraffeTheme {
+                scheme,
+                ..Default::default()
+            });
+            let style = TextViewStyle::from_theme(&theme);
+            // A colour far from the theme's text, as on an accent fill.
+            let text = if theme.is_dark() {
+                gpui::black()
+            } else {
+                gpui::white()
+            };
             let adapted = style.on_text_color(text);
             assert_eq!(adapted.foreground(), text);
             assert_eq!(adapted.link(), text);
@@ -676,25 +673,7 @@ mod tests {
             assert_eq!(adapted.table_background(), Some(gpui::transparent_black()));
             assert_eq!(adapted.table_row_hover(), Some(text.opacity(0.08)));
             assert_eq!(adapted.table_head().text.color, Some(text));
-            assert_eq!(adapted.is_dark(), !is_dark);
+            assert_eq!(adapted.is_dark(), !theme.is_dark());
         }
-    }
-
-    #[test]
-    fn from_theme_maps_base_semantic_tokens() {
-        let mut theme = crate::Theme::default();
-        theme.tokens.colors.foreground = gpui::rgb(0x112233).into();
-        theme.tokens.colors.muted_foreground = gpui::rgb(0x445566).into();
-        theme.tokens.colors.primary = gpui::rgb(0x3366ff).into();
-        theme.tokens.colors.accent = gpui::rgb(0xddeeff).into();
-        theme.tokens.colors.border = gpui::rgb(0x778899).into();
-        theme.tokens.colors.selection = gpui::rgb(0x55a0fc).into();
-
-        let style = TextViewStyle::from_theme(&theme);
-        assert_eq!(style.foreground(), theme.tokens.colors.foreground);
-        assert_eq!(style.link(), theme.tokens.colors.primary);
-        assert_eq!(style.selection(), theme.tokens.colors.selection);
-        assert_eq!(style.code_background(), theme.tokens.colors.accent);
-        assert_eq!(style.border(), theme.tokens.colors.border);
     }
 }

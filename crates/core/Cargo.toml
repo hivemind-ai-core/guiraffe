@@ -27,6 +27,7 @@ serde_repr = "0.1"
 serde_json.workspace = true
 imbl = "7.0"
 smallvec.workspace = true
+tracing = "0.1.41"
 
 [dev-dependencies]
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }

@@ -248,14 +248,14 @@ impl TabBar {
         let left = spring(
             (indicator_key.clone(), "left"),
             to_left,
-            cx.theme().motion_tokens().spring_move,
+            guiraffe_motion::ControlMotion::global(cx).travel,
             window,
             cx,
         );
         let width = spring(
             (indicator_key, "width"),
             to_width,
-            cx.theme().motion_tokens().spring_move,
+            guiraffe_motion::ControlMotion::global(cx).travel,
             window,
             cx,
         );
@@ -276,14 +276,14 @@ impl TabBar {
                     div()
                         .w_full()
                         .h(inner_height)
-                        .bg(cx.theme().tokens.background)
+                        .bg(cx.theme().background)
                         .rounded(inner_radius)
                         .shadow(raised_shadow()),
                 ),
                 TabVariant::Pill => el.flex().items_center().child(
                     div()
                         .size_full()
-                        .bg(cx.theme().tokens.primary)
+                        .bg(cx.theme().primary)
                         .rounded(cx.theme().radius_full()),
                 ),
                 TabVariant::Underline => el.child(
@@ -293,7 +293,7 @@ impl TabBar {
                         .right_0()
                         .bottom_0()
                         .h(px(2.))
-                        .bg(cx.theme().tokens.primary),
+                        .bg(cx.theme().primary),
                 ),
                 _ => el,
             });
@@ -387,15 +387,15 @@ impl RenderOnce for TabBar {
         let (bg, paddings, gap): (Background, _, _) = match self.variant {
             TabVariant::Tab => {
                 let padding = Edges::all(px(0.));
-                (cx.theme().tokens.tab_bar.into(), padding, px(0.))
+                (cx.theme().tab_bar.into(), padding, px(0.))
             }
             TabVariant::Outline => {
                 let padding = Edges::all(px(0.));
-                (cx.theme().transparent.into(), padding, default_gap)
+                (gpui::transparent_black().into(), padding, default_gap)
             }
             TabVariant::Pill => {
                 let padding = Edges::all(px(0.));
-                (cx.theme().transparent.into(), padding, px(4.))
+                (gpui::transparent_black().into(), padding, px(4.))
             }
             TabVariant::Segmented => {
                 let padding_x = match self.size {
@@ -409,7 +409,7 @@ impl RenderOnce for TabBar {
                     ..Default::default()
                 };
 
-                (cx.theme().tokens.tab_bar_segmented.into(), padding, px(2.))
+                (cx.theme().tab_bar_segmented.into(), padding, px(2.))
             }
             TabVariant::Underline => {
                 // This gap is same as the tab inner_paddings
@@ -420,10 +420,10 @@ impl RenderOnce for TabBar {
                     _ => px(16.),
                 };
 
-                (cx.theme().transparent.into(), Edges::all(px(0.)), gap)
+                (gpui::transparent_black().into(), Edges::all(px(0.)), gap)
             }
             TabVariant::Folder => (
-                cx.theme().tokens.tab_bar.into(),
+                cx.theme().tab_bar.into(),
                 Edges::all(px(0.)),
                 FOLDER_TAB_GAP,
             ),
@@ -836,7 +836,7 @@ impl TabReveal {
             return;
         }
 
-        let policy = cx.theme().motion_tokens().spring_move;
+        let policy = guiraffe_motion::ControlMotion::global(cx).travel;
         if target.last.is_none() {
             // Start from where the strip is, not where a previous reveal ended.
             spring(
@@ -905,7 +905,7 @@ mod tests {
         Rc<Cell<usize>>,
         Rc<Cell<usize>>,
     ) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let child_clicks = Rc::new(Cell::new(0));
         let group_clicks = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
@@ -1086,7 +1086,7 @@ mod tests {
 
     #[gpui::test]
     fn prefix_content_and_suffix_keep_their_order(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let (_, cx) = cx.add_window_view(|_, _| ContentHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -1214,7 +1214,7 @@ mod tests {
 
     #[gpui::test]
     fn scrolling_to_a_tab_uses_logical_tab_indices(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let scroll_handle = ScrollHandle::new();
         let (_, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -1245,7 +1245,7 @@ mod tests {
 
     #[gpui::test]
     fn scrolling_to_a_new_tab_preserves_the_explicit_target(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -1278,7 +1278,7 @@ mod tests {
 
     #[gpui::test]
     fn scrolling_to_a_new_tab_preserves_bar_padding(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         for (size, padding) in [
             (Size::XSmall, px(2.)),
             (Size::Small, px(3.)),
@@ -1327,7 +1327,7 @@ mod tests {
 
     #[gpui::test]
     fn closing_an_unselected_trailing_tab_preserves_manual_scrolling(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -1356,7 +1356,7 @@ mod tests {
 
     #[gpui::test]
     fn changing_selection_does_not_move_manual_scrolling(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -1384,7 +1384,7 @@ mod tests {
 
     #[gpui::test]
     fn changing_tab_labels_does_not_move_manual_scrolling(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -1412,7 +1412,7 @@ mod tests {
 
     #[gpui::test]
     fn moving_the_tab_bar_preserves_manual_scrolling(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -1473,7 +1473,7 @@ mod tests {
 
     #[gpui::test]
     fn flex_tabs_share_the_available_width(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         for variant in [
             TabVariant::Tab,
             TabVariant::Outline,
@@ -1540,7 +1540,7 @@ mod tests {
         reduce_motion: bool,
     ) -> &mut gpui::VisualTestContext {
         cx.update(|cx| {
-            crate::kit::theme::init(cx);
+            crate::kit::init(cx);
             cx.set_reduce_motion(reduce_motion);
         });
         let (_, cx) = cx.add_window_view(move |_, _| ClickRevealHarness {
@@ -1681,7 +1681,7 @@ mod tests {
     fn vertical_mouse_wheel_scrolls_each_variant_with_and_without_a_tracked_handle(
         cx: &mut TestAppContext,
     ) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         for variant in [
             TabVariant::Tab,
             TabVariant::Outline,
@@ -1826,7 +1826,7 @@ mod tests {
 
     #[gpui::test]
     fn vertical_mouse_wheel_uses_tabs_before_scrolling_ancestors(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         for parent_kind in 0..3 {
             for (tabs, at_end) in [(6, false), (6, true), (1, false)] {
                 let scroll_handle = ScrollHandle::new();
@@ -1909,7 +1909,7 @@ mod tests {
     fn vertical_mouse_wheel_uses_the_scroll_viewports_inherited_line_height(
         cx: &mut TestAppContext,
     ) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         for (font_size, line_height) in [(px(12.), px(18.)), (px(24.), px(48.))] {
             let scroll_handle = ScrollHandle::new();
             let (_, cx) = cx.add_window_view({
@@ -1997,7 +1997,7 @@ mod tests {
 
     #[gpui::test]
     fn vertical_mouse_wheel_respects_the_viewport_and_occluding_surfaces(cx: &mut TestAppContext) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let scroll_handle = ScrollHandle::new();
         let (view, cx) = cx.add_window_view({
             let scroll_handle = scroll_handle.clone();
@@ -2087,7 +2087,7 @@ mod tests {
     /// Shows a bar in a window drawn before, as a view shows one once its
     /// data came, and draws the bar's first frame.
     fn show_late_bar(cx: &mut TestAppContext, width: Pixels) -> &mut gpui::VisualTestContext {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let (view, cx) = cx.add_window_view(move |_, _| LateBar {
             shown: false,
             width,
@@ -2104,7 +2104,7 @@ mod tests {
     /// The underline indicators the frame drawn last painted.
     fn painted_indicators(cx: &mut gpui::VisualTestContext) -> Vec<Bounds<Pixels>> {
         cx.update(|window, cx| {
-            let primary: Background = cx.theme().tokens.primary.into();
+            let primary: Background = cx.theme().primary.into();
             let scale_factor = window.scale_factor();
             window
                 .painted_quads()

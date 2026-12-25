@@ -1,4 +1,5 @@
 //! The window's drawer: a modal panel on one edge. A window shows one at a time.
+use crate::settings::DrawerSettings;
 use crate::{
     OverlayError, OverlayHost,
     position::Side,
@@ -15,7 +16,6 @@ use guiraffe_components::{
         },
         h_flex,
         scroll::ScrollableElement as _,
-        theme::SheetSettings,
         v_flex,
     },
 };
@@ -206,7 +206,7 @@ impl RenderOnce for DrawerPanel {
                 frame_insets.left + frame_insets.right,
                 frame_insets.top + frame_insets.bottom,
             );
-        let top = SheetSettings::global(cx).margin_top;
+        let top = DrawerSettings::global(cx).margin_top;
         let base_size = window.text_style().font_size;
         let rem_size = window.rem_size();
         let mut paddings = Edges::all(px(16.));
@@ -234,7 +234,7 @@ impl RenderOnce for DrawerPanel {
             .test_support()
             .absolute()
             .occlude()
-            .bg(cx.theme().tokens.background)
+            .bg(cx.theme().background)
             .border_color(cx.theme().border)
             .shadow_xl()
             .refine_style(&self.style)

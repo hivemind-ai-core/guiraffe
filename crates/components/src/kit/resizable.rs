@@ -20,7 +20,7 @@ pub use crate::kit::base::{
     ResizeHandle, resizable_panel,
 };
 
-use crate::kit::theme::ActiveTheme as _;
+use crate::kit::ActiveTheme as _;
 
 /// How thick the indicator is across the divider it sits on.
 const INDICATOR_THICKNESS: Pixels = px(3.);
@@ -75,8 +75,8 @@ pub fn render_resize_handle(
 ) -> AnyElement {
     let axis = handle.axis();
     let (target_length, target_opacity) = indicator(handle.state());
-    let motion = cx.theme().motion_tokens();
-    let policy = Transition::new(motion.duration_fast).easing(motion.easing_move.clone());
+    let motion = guiraffe_motion::ControlMotion::global(cx);
+    let policy = Transition::new(motion.fast).easing(motion.easing.clone());
 
     // Both values are sampled on every frame the handle is rendered, whatever
     // it is showing. A transition asks for a frame only while it is moving, so

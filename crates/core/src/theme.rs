@@ -1,6 +1,7 @@
-//! The GUIraffe theme global and its bridge into GPUI Controls' theme.
+//! The GUIraffe theme: the one place an app sets how everything looks. Controls read what it
+//! resolves to, [`crate::Theme`].
 
-use guiraffe_gpui::{App, Global, Hsla};
+use guiraffe_gpui::{App, Global, Hsla, WindowAppearance};
 
 use crate::{
     color::Rgb,
@@ -9,11 +10,32 @@ use crate::{
     variant::{self, ResolveCtx, Variant, VariantColors},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum Scheme {
     #[default]
     Light,
     Dark,
+}
+
+impl From<WindowAppearance> for Scheme {
+    fn from(appearance: WindowAppearance) -> Self {
+        match appearance {
+            WindowAppearance::Dark | WindowAppearance::VibrantDark => Self::Dark,
+            WindowAppearance::Light | WindowAppearance::VibrantLight => Self::Light,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -68,6 +90,14 @@ pub struct GuiraffeTheme {
     /// colour family still follow [`primary`](Self::primary). `None` (the default) leaves the
     /// primary as it is.
     pub primary_exact: Option<Rgb>,
+    /// The families and base sizes text is drawn with.
+    pub fonts: crate::Fonts,
+    /// Whether a focused text field, select or button draws its ring outside its border. The
+    /// ring is painted over the space around the control, so an ancestor that clips cuts it
+    /// off; `false` keeps a tinted border, or a line inside the edge, which cannot be clipped.
+    pub outer_focus_ring: bool,
+    /// Corner radius (px) of client-decorated windows. 0 (the default) is square.
+    pub window_radius: f32,
     /// Internal cache of the resolved ring; leave it at its default.
     #[doc(hidden)]
     pub ring_cache: crate::state::RingCache,
@@ -219,6 +249,9 @@ impl Default for GuiraffeTheme {
             ring_surfaces_dark: Vec::new(),
             focus_ring_exact: None,
             primary_exact: None,
+            fonts: crate::Fonts::default(),
+            outer_focus_ring: true,
+            window_radius: 0.,
             ring_cache: crate::state::RingCache::new(),
         }
     }
@@ -514,29 +547,11 @@ impl GuiraffeTheme {
     }
 }
 
-static DEFAULT: GuiraffeTheme = GuiraffeTheme {
-    scheme: Scheme::Light,
-    primary: ColorName::Blue,
-    primary_shade_light: 6,
-    primary_shade_dark: 8,
-    default_radius: Size::Sm,
-    scale: 1.0,
-    recipes: Recipes::DEFAULT,
-    contrast: crate::state::Contrast::Standard,
-    surfaces_light: SurfaceShades::LIGHT,
-    surfaces_dark: SurfaceShades::DARK,
-    selected: None,
-    selected_exact: None,
-    drag_slop: 4.,
-    ring_surfaces_light: Vec::new(),
-    ring_surfaces_dark: Vec::new(),
-    focus_ring_exact: None,
-    primary_exact: None,
-    ring_cache: crate::state::RingCache::new(),
-};
+static DEFAULT: std::sync::LazyLock<GuiraffeTheme> =
+    std::sync::LazyLock::new(GuiraffeTheme::default);
 
-/// Install `theme`: set the menu highlight and the theme global, and write every registered
-/// [`crate::theme_layer::ThemeLayer`] (the Kit colour table) for it.
+/// Install `theme`: set it, what it resolves to ([`crate::Theme`]), the menu highlight and
+/// every registered [`crate::theme_layer::ThemeLayer`], and redraw.
 pub fn apply(theme: GuiraffeTheme, cx: &mut App) {
     // One highlight for the active item of every menu, dropdown and select list.
     let (fill, text) = theme.menu_highlight();
@@ -544,9 +559,12 @@ pub fn apply(theme: GuiraffeTheme, cx: &mut App) {
         background: fill.to_hsla(),
         foreground: text.to_hsla(),
     });
+    let mut resolved = crate::Theme::resolve(&theme);
+    resolved.fonts = resolved.fonts.installed(cx);
     for layer in crate::theme_layer::layers(cx) {
-        (layer.apply)(&theme, cx);
+        (layer.apply)(&resolved, cx);
     }
+    cx.set_global(resolved);
     cx.set_global(theme);
     cx.refresh_windows();
 }
@@ -656,10 +674,10 @@ mod surface_tests {
         );
         assert_ne!(button.hover, button.background, "hover is visible");
         assert_eq!(theme.resolve_ctx().surface, ramp.body);
-        // Kit's colours come from the same ramp.
-        let kit = crate::kit_bridge::KitColors::from_theme(&theme);
+        // The resolved colours come from the same ramp.
+        let roles = crate::color_theme::roles::Roles::from_theme(&theme);
         assert_eq!(
-            (kit.background, kit.border, kit.popover),
+            (roles.background, roles.border, roles.popover),
             (ramp.body, ramp.border, ramp.raised)
         );
         for (pair, a, b) in ramp.adjacent() {

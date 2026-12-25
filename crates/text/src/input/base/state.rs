@@ -5196,7 +5196,7 @@ impl<M: InputModeKind> Render for InputBaseState<M> {
         // layout and paint, and both happen after this call in the same frame.
         self.editor_style = self
             .projected_editor_style
-            .resolved(&crate::Theme::global(cx).tokens);
+            .resolved(crate::Theme::global(cx));
         let entity = cx.entity();
         if self._pending_update {
             self.mode.update_highlighter::<M>(
@@ -6438,7 +6438,7 @@ mod tests {
             .unwrap();
     }
 
-    use crate::theme::Theme;
+    use crate::Theme;
     use gpui::{TestAppContext, VisualTestContext, size};
 
     use crate::input::{EditorMode, EditorState, InputMode, LanguageConfig, TabSize, TextareaMode};

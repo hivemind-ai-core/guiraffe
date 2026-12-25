@@ -713,7 +713,7 @@ impl Render for KeyboardEvents {
 fn press_sends_key_down_and_up_without_synthetic_enter_or_tab_text(cx: &mut TestAppContext) {
     // Install button globals without the application Tab binding intercepting raw events.
     cx.update(guiraffe_components::kit::GlobalState::init);
-    cx.update(guiraffe_components::kit::theme::init);
+    cx.update(|cx| guiraffe_core::apply(guiraffe_core::GuiraffeTheme::default(), cx));
     let events = Rc::new(RefCell::new(Vec::new()));
     let clicks = Rc::new(std::cell::Cell::new(0));
     let (handle, _) = common::open_window(cx, None, |_, cx| {

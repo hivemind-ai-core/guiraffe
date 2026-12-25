@@ -1,5 +1,5 @@
-//! Pure mapping from [`GuiraffeTheme`] to the GPUI Controls (Kit) theme fields that
-//! [`crate::apply`] writes. Kept GPUI-free so it is unit-tested without a window.
+//! The colours of each role, picked from a [`GuiraffeTheme`] so that text and controls keep
+//! their contrast. Pure, so it is tested without a window.
 
 use crate::{
     color::Rgb,
@@ -8,11 +8,9 @@ use crate::{
     variant::Variant,
 };
 
-/// Every Kit theme color GUIraffe owns. Kit copies several of these from `primary` only
-/// when a theme config loads, so they must be written explicitly or Kit buttons, sliders
-/// and progress bars keep Kit's stock primary.
+/// The colours of the accent, the surfaces and the semantic families.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct KitColors {
+pub(crate) struct Roles {
     pub primary: Rgb,
     pub primary_hover: Rgb,
     pub primary_active: Rgb,
@@ -25,28 +23,26 @@ pub struct KitColors {
     pub muted_foreground: Rgb,
     pub popover: Rgb,
     pub accent: Rgb,
-    /// The semantic families Kit paints its alerts and badges with. They follow
+    /// The semantic families alerts and badges are painted with. They follow
     /// the same rules as the primary: a contrast-corrected filled background
     /// and a foreground that reads on it.
     pub danger: SemanticColors,
     pub success: SemanticColors,
     pub warning: SemanticColors,
     pub info: SemanticColors,
-    pub charts: [Rgb; 5],
-    pub radius: f32,
 }
 
-/// One semantic colour family of Kit: the colour of the surface, a shade of it
+/// One semantic colour family: the colour of the surface, a shade of it
 /// that carries white text, its hover and pressed shades, and the text that
 /// reads on it.
 ///
-/// Kit paints with one colour per family in several places: the text of an
+/// One colour per family is painted in several places: the text of an
 /// alert on its tint, the fill of a tag, the text of an outlined tag, the
 /// fill of a badge and the fill of a button. The colour therefore has to read
 /// as text on a light tint *and* carry text on it, so it is a shade of the hue
 /// that reaches the text floor against the surface of the app.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SemanticColors {
+pub(crate) struct SemanticColors {
     /// The colour of the family: the text of an alert on its tint, the fill of
     /// a tag, the text of an outlined tag, the fill of a button.
     pub base: Rgb,
@@ -97,7 +93,7 @@ impl SemanticColors {
         } else {
             base
         };
-        // The badge of Kit carries white text, so it takes a shade that is
+        // The badge carries white text, so it takes a shade that is
         // dark in both schemes.
         let fill = crate::variant::readable_hue(color, start, Rgb::WHITE, 4.5, false);
         Self {
@@ -110,31 +106,13 @@ impl SemanticColors {
     }
 }
 
-impl KitColors {
+impl Roles {
     pub fn from_theme(t: &GuiraffeTheme) -> Self {
         let s = t.surfaces();
         // The contrast-corrected filled background (may be deeper than the raw primary shade).
         let primary = t
             .primary_exact
             .unwrap_or_else(|| t.variant(None, Variant::Filled).background);
-        let chart_shade = match t.scheme {
-            Scheme::Light => 6,
-            Scheme::Dark => 5,
-        };
-        // Kit draws single-series charts (line, bar, pie) in `chart_2`, so the primary goes
-        // there; the rest are distinct hues that skip the primary.
-        let mut others = [
-            ColorName::Teal,
-            ColorName::Orange,
-            ColorName::Grape,
-            ColorName::Yellow,
-            ColorName::Pink,
-        ]
-        .into_iter()
-        .filter(|c| *c != t.primary)
-        .map(|c| c.shade(chart_shade));
-        let mut next = || others.next().unwrap_or(primary);
-        let charts = [next(), primary, next(), next(), next()];
         let (primary_hover, primary_active, primary_foreground) = match t.primary_exact {
             // An exact primary: hover and press step away from the surface, and the text
             // on it is whichever of black and white reads better.
@@ -181,8 +159,6 @@ impl KitColors {
             success: SemanticColors::of(t, ColorName::Green),
             warning: SemanticColors::of(t, ColorName::Yellow),
             info: SemanticColors::of(t, ColorName::Blue),
-            charts,
-            radius: t.default_radius.radius(),
         }
     }
 }
@@ -190,7 +166,7 @@ impl KitColors {
 /// The switch thumb to draw on an "on" fill: `thumb` while it clears 3:1 on `fill` (WCAG
 /// 1.4.11), else `foreground` (the text that reads on the fill). A white thumb on a white
 /// accent would vanish. Pure.
-pub fn readable_thumb(thumb: Rgb, fill: Rgb, foreground: Rgb) -> Rgb {
+pub(crate) fn readable_thumb(thumb: Rgb, fill: Rgb, foreground: Rgb) -> Rgb {
     if thumb.contrast(fill) >= 3.0 {
         thumb
     } else {
@@ -199,8 +175,7 @@ pub fn readable_thumb(thumb: Rgb, fill: Rgb, foreground: Rgb) -> Rgb {
 }
 
 /// An opaque [`Rgb`] for a GPUI colour (alpha dropped).
-#[doc(hidden)]
-pub fn opaque_rgb(color: guiraffe_gpui::Hsla) -> Rgb {
+pub(crate) fn opaque_rgb(color: guiraffe_gpui::Hsla) -> Rgb {
     let c = color.to_rgb();
     let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     Rgb {
@@ -221,10 +196,9 @@ mod tests {
             primary: ColorName::Grape,
             ..Default::default()
         };
-        let k = KitColors::from_theme(&t);
-        // Kit's primary is GUIraffe's contrast-corrected filled background, not the raw shade.
+        let k = Roles::from_theme(&t);
+        // The primary is the contrast-corrected filled background, not the raw shade.
         assert_eq!(k.primary, t.variant(None, Variant::Filled).background);
-        assert_eq!(k.charts[1], k.primary);
         assert!(k.primary_foreground.contrast(k.primary) >= 4.5);
         // Pressed is distinct from hover and rest, and keeps the text readable.
         assert_ne!(k.primary_active, k.primary_hover);
@@ -234,13 +208,13 @@ mod tests {
     }
 
     #[test]
-    fn semantic_families_read_on_every_surface_kit_paints_them_on() {
+    fn semantic_families_read_on_every_surface_they_are_painted_on() {
         for scheme in [Scheme::Light, Scheme::Dark] {
             let t = GuiraffeTheme {
                 scheme,
                 ..Default::default()
             };
-            let k = KitColors::from_theme(&t);
+            let k = Roles::from_theme(&t);
             for (name, family) in [
                 ("danger", k.danger),
                 ("success", k.success),
@@ -249,7 +223,7 @@ mod tests {
             ] {
                 let body = t.surfaces().body;
                 // An alert paints the colour of the family as its text, over a
-                // tint of the same colour: Kit mixes four percent of it into
+                // tint of the same colour: four percent of it mixed into
                 // the background of the app.
                 let tint = family.base.alpha(0.04).over(body);
                 assert!(
@@ -268,7 +242,7 @@ mod tests {
                     family.base.contrast(body) >= 4.5,
                     "{scheme:?} {name} outlined tag text"
                 );
-                // A badge of Kit carries white text on the fill of the family.
+                // A badge carries white text on the fill of the family.
                 assert!(
                     Rgb::WHITE.contrast(family.fill) >= 4.5,
                     "{scheme:?} {name} badge text"
@@ -296,25 +270,10 @@ mod tests {
                 scheme,
                 ..Default::default()
             };
-            let k = KitColors::from_theme(&t);
+            let k = Roles::from_theme(&t);
             assert_eq!(k.background, t.surfaces().body);
             assert!(k.foreground.contrast(k.background) >= 7.0);
             assert!(k.selection.contrast(k.foreground) >= 3.0, "{scheme:?}");
-        }
-    }
-
-    #[test]
-    fn chart_colors_are_distinct() {
-        for primary in [ColorName::Blue, ColorName::Teal, ColorName::Orange] {
-            let k = KitColors::from_theme(&GuiraffeTheme {
-                primary,
-                ..Default::default()
-            });
-            for (i, a) in k.charts.iter().enumerate() {
-                for b in &k.charts[i + 1..] {
-                    assert_ne!(a, b, "{primary:?}");
-                }
-            }
         }
     }
 }

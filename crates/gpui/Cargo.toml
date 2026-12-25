@@ -91,6 +91,7 @@ package = "guiraffe-gpui-macros"
 path = "../gpui-macros"
 
 [dev-dependencies]
+guiraffe-core = { path = "../core" }
 guiraffe-components = { path = "../components" }
 guiraffe-icons = { path = "../icons" }
 guiraffe-overlays = { path = "../overlays" }

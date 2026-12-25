@@ -2907,12 +2907,9 @@ impl ChannelHeader {
         } else {
             theme.secondary_foreground
         };
-        let hover = theme
-            .tokens
-            .accent
-            .opacity(if theme.mode.is_dark() { 0.5 } else { 1. });
+        let hover = theme.accent.opacity(if theme.is_dark() { 0.5 } else { 1. });
         let hover_foreground = theme.accent_foreground;
-        let active = theme.tokens.button_active;
+        let active = theme.button_active;
         let radius = theme.radius;
         let inner = div()
             .debug_selector(move || format!("{id}-{channel}"))
@@ -2922,9 +2919,7 @@ impl ChannelHeader {
             .aria_selected(selected)
             .size_5()
             .flex_shrink_0()
-            .when(selected, |el| {
-                el.bg(theme.tokens.secondary_active).rounded(radius)
-            })
+            .when(selected, |el| el.bg(theme.secondary_active).rounded(radius))
             .when(!disabled && !selected, |el| {
                 el.hover(move |style| style.bg(hover).rounded(radius))
                     .active(move |style| style.bg(active).rounded(radius))

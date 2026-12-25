@@ -4,7 +4,7 @@ use gpui::{
 };
 
 use guiraffe_core::{
-    ActiveColorTheme as _,
+    ActiveTheme as _,
     props::{Sizable, Size},
 };
 use guiraffe_gpui::{AxisExt, h_flex, v_flex};
@@ -289,15 +289,15 @@ impl RenderOnce for DescriptionList {
             .gap(gap)
             .overflow_hidden()
             .when(self.bordered, |this| {
-                this.rounded(crate::Theme::global(cx).tokens.radius.md)
+                this.rounded(crate::Theme::global(cx).radius)
                     .border_1()
-                    .border_color(cx.color_theme().border)
+                    .border_color(cx.theme().border)
             })
             .children(rows.into_iter().enumerate().map(|(ix, items)| {
                 let is_last = ix == rows_len - 1;
                 h_flex()
                     .when(self.bordered && !is_last, |this| {
-                        this.border_b_1().border_color(cx.color_theme().border)
+                        this.border_b_1().border_color(cx.theme().border)
                     })
                     .children({
                         items.into_iter().enumerate().map(|(item_ix, item)| {
@@ -320,8 +320,7 @@ impl RenderOnce for DescriptionList {
                                                     this.h_full()
                                                 })
                                                 .text_color(
-                                                    cx.color_theme()
-                                                        .description_list_label_foreground,
+                                                    cx.theme().description_list_label_foreground,
                                                 )
                                                 .text_sm()
                                                 .px(padding_x)
@@ -336,11 +335,8 @@ impl RenderOnce for DescriptionList {
                                                     .when(self.layout.is_vertical(), |this| {
                                                         this.border_b_1()
                                                     })
-                                                    .border_color(cx.color_theme().border)
-                                                    .bg(cx
-                                                        .color_theme()
-                                                        .tokens
-                                                        .description_list_label)
+                                                    .border_color(cx.theme().border)
+                                                    .bg(cx.theme().description_list_label)
                                                 })
                                                 .map(|this| match label_width {
                                                     Some(label_width) => {
@@ -360,7 +356,7 @@ impl RenderOnce for DescriptionList {
                                         )
                                 }
                                 _ => div().h_2().w_full().when(self.bordered, |this| {
-                                    this.bg(cx.color_theme().tokens.description_list_label)
+                                    this.bg(cx.theme().description_list_label)
                                 }),
                             }
                         })

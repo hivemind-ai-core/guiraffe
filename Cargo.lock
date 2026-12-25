@@ -2789,6 +2789,7 @@ dependencies = [
  "serde_json",
  "serde_repr",
  "smallvec",
+ "tracing",
 ]
 
 [[package]]
@@ -2829,6 +2830,7 @@ dependencies = [
  "guiraffe-gpui",
  "guiraffe-icons",
  "guiraffe-layout",
+ "guiraffe-motion",
  "guiraffe-windows",
  "serde",
  "serde_json",
@@ -2928,6 +2930,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "guiraffe-components",
+ "guiraffe-core",
  "guiraffe-gpui-core",
  "guiraffe-gpui-macros",
  "guiraffe-gpui-platform",

@@ -670,13 +670,14 @@ fn affix_anchors_all_six_positions(cx: &mut TestAppContext) {
 }
 
 #[guiraffe_gpui::test]
-fn the_theme_caps_visible_toasts_and_a_dismissal_promotes_the_next(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::theme::Theme;
+fn the_settings_cap_visible_toasts_and_a_dismissal_promotes_the_next(cx: &mut TestAppContext) {
     cx.update(init);
     let handle = open(cx);
     cx.update(|cx| {
-        Theme::global_mut(cx).notification.max_items = 1;
-        Theme::sync_base(cx);
+        cx.set_global(crate::ToastSettings {
+            max_items: 1,
+            ..Default::default()
+        });
     });
     cx.update_window(handle.into(), |_, window, cx| {
         for id in [1, 2] {

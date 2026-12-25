@@ -1,71 +1,17 @@
-//! The design system's plain colour table: one solid colour per role, and the
-//! renderable token (which may carry a gradient) for each role that has one.
+//! The plain colour table: one colour per role, resolved from a [`GuiraffeTheme`].
 
-use std::ops::Deref;
+use super::roles::{Roles, opaque_rgb, readable_thumb};
+use crate::{GuiraffeTheme, Rgb, Scheme};
+use guiraffe_gpui::{Hsla, hsla};
 
-use guiraffe_gpui::{Background, Fill, Hsla};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-
-/// A theme token that keeps a solid representative color and its renderable background.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[non_exhaustive]
-pub struct ThemeToken {
-    pub color: Hsla,
-    pub background: Background,
-}
-
-impl ThemeToken {
-    pub fn new(color: Hsla, background: Background) -> Self {
-        Self { color, background }
-    }
-}
-
-impl Deref for ThemeToken {
-    type Target = Hsla;
-
-    fn deref(&self) -> &Self::Target {
-        &self.color
-    }
-}
-
-impl From<Hsla> for ThemeToken {
-    fn from(color: Hsla) -> Self {
-        Self {
-            color,
-            background: color.into(),
-        }
-    }
-}
-
-impl From<ThemeToken> for Hsla {
-    fn from(token: ThemeToken) -> Self {
-        token.color
-    }
-}
-
-impl From<ThemeToken> for Background {
-    fn from(token: ThemeToken) -> Self {
-        token.background
-    }
-}
-
-impl From<ThemeToken> for Fill {
-    fn from(token: ThemeToken) -> Self {
-        Fill::Color(token.background)
-    }
-}
-
-/// Theme colors used throughout the UI components.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+/// One colour per role, derived from a [`GuiraffeTheme`] by [`ThemeColors::resolve`].
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct ThemeColors {
     /// Used for accents such as hover background on MenuItem, ListItem, etc.
     pub accent: Hsla,
     /// Used for accent text color.
     pub accent_foreground: Hsla,
-    /// Accordion background color.
-    pub accordion: Hsla,
     /// Default background color.
     pub background: Hsla,
     /// Default border color
@@ -102,14 +48,6 @@ pub struct ThemeColors {
     pub button_primary_foreground: Hsla,
     /// Button primary hover background color, fallback to `primary_hover`.
     pub button_primary_hover: Hsla,
-    /// Button secondary background color, fallback to `secondary`.
-    pub button_secondary: Hsla,
-    /// Button secondary active background color, fallback to `secondary_active`.
-    pub button_secondary_active: Hsla,
-    /// Button secondary text color, fallback to `secondary_foreground`.
-    pub button_secondary_foreground: Hsla,
-    /// Button secondary hover background color, fallback to `secondary_hover`.
-    pub button_secondary_hover: Hsla,
     /// Button success background color, fallback to `success`.
     pub button_success: Hsla,
     /// Button success active background color, fallback to `success_active`.
@@ -126,34 +64,12 @@ pub struct ThemeColors {
     pub button_warning_foreground: Hsla,
     /// Button warning hover background color, fallback to `warning_hover`.
     pub button_warning_hover: Hsla,
-    /// Background color for GroupBox.
-    pub group_box: Hsla,
-    /// Text color for GroupBox.
-    pub group_box_foreground: Hsla,
     /// Input caret color (Blinking cursor).
     pub caret: Hsla,
-    /// Chart 1 color (`chart.1` in the theme file).
-    pub chart_1: Hsla,
-    /// Chart 2 color (`chart.2` in the theme file).
-    pub chart_2: Hsla,
-    /// Chart 3 color (`chart.3` in the theme file).
-    pub chart_3: Hsla,
-    /// Chart 4 color (`chart.4` in the theme file).
-    pub chart_4: Hsla,
-    /// Chart 5 color (`chart.5` in the theme file).
-    pub chart_5: Hsla,
-    /// Bullish color for candlestick charts (upward price movement).
-    pub chart_bullish: Hsla,
-    /// Bearish color for candlestick charts (downward price movement).
-    pub chart_bearish: Hsla,
-    /// Chart grid line color.
-    pub chart_grid: Hsla,
     /// Danger background color.
     pub danger: Hsla,
     /// Danger active background color.
     pub danger_active: Hsla,
-    /// Danger text color.
-    pub danger_foreground: Hsla,
     /// Danger hover background color.
     pub danger_hover: Hsla,
     /// Description List label background color.
@@ -170,8 +86,6 @@ pub struct ThemeColors {
     pub info: Hsla,
     /// Info active background color.
     pub info_active: Hsla,
-    /// Info text color.
-    pub info_foreground: Hsla,
     /// Info hover background color.
     pub info_hover: Hsla,
     /// Border color for inputs such as Input, Select, etc.
@@ -186,12 +100,6 @@ pub struct ThemeColors {
     pub list: Hsla,
     /// Background color for active ListItem.
     pub list_active: Hsla,
-    /// Border color for active ListItem.
-    pub list_active_border: Hsla,
-    /// Stripe background color for even ListItem.
-    pub list_even: Hsla,
-    /// Background color for List header.
-    pub list_head: Hsla,
     /// Hover background color for ListItem.
     pub list_hover: Hsla,
     /// Muted backgrounds such as Skeleton and Switch.
@@ -230,20 +138,6 @@ pub struct ThemeColors {
     pub secondary_hover: Hsla,
     /// Input selection background color.
     pub selection: Hsla,
-    /// Sidebar background color.
-    pub sidebar: Hsla,
-    /// Sidebar accent background color.
-    pub sidebar_accent: Hsla,
-    /// Sidebar accent text color.
-    pub sidebar_accent_foreground: Hsla,
-    /// Sidebar border color.
-    pub sidebar_border: Hsla,
-    /// Sidebar text color.
-    pub sidebar_foreground: Hsla,
-    /// Sidebar primary background color.
-    pub sidebar_primary: Hsla,
-    /// Sidebar primary text color.
-    pub sidebar_primary_foreground: Hsla,
     /// Skeleton background color.
     pub skeleton: Hsla,
     /// Slider bar background color.
@@ -252,8 +146,6 @@ pub struct ThemeColors {
     pub slider_thumb: Hsla,
     /// Success background color.
     pub success: Hsla,
-    /// Success text color.
-    pub success_foreground: Hsla,
     /// Success hover background color.
     pub success_hover: Hsla,
     /// Success active background color.
@@ -262,8 +154,6 @@ pub struct ThemeColors {
     pub switch: Hsla,
     /// Switch thumb background color.
     pub switch_thumb: Hsla,
-    /// Tab background color.
-    pub tab: Hsla,
     /// Tab active background color.
     pub tab_active: Hsla,
     /// Tab active text color.
@@ -274,42 +164,18 @@ pub struct ThemeColors {
     pub tab_bar_segmented: Hsla,
     /// Tab text color.
     pub tab_foreground: Hsla,
-    /// Table background color.
-    pub table: Hsla,
-    /// Table active item background color.
-    pub table_active: Hsla,
-    /// Table active item border color.
-    pub table_active_border: Hsla,
-    /// Stripe background color for even TableRow.
-    pub table_even: Hsla,
     /// Table head background color.
     pub table_head: Hsla,
     /// Table head text color.
     pub table_head_foreground: Hsla,
-    /// Table footer background color.
-    pub table_foot: Hsla,
-    /// Table footer text color.
-    pub table_foot_foreground: Hsla,
     /// Table item hover background color.
     pub table_hover: Hsla,
-    /// Table row border color.
-    pub table_row_border: Hsla,
-    /// TitleBar background color, use for Window title bar.
-    pub title_bar: Hsla,
-    /// TitleBar border color.
-    pub title_bar_border: Hsla,
-    /// StatusBar background color, use for the bottom status bar.
-    pub status_bar: Hsla,
-    /// StatusBar border color.
-    pub status_bar_border: Hsla,
     /// Warning background color.
     pub warning: Hsla,
     /// Warning active background color.
     pub warning_active: Hsla,
     /// Warning hover background color.
     pub warning_hover: Hsla,
-    /// Warning foreground color.
-    pub warning_foreground: Hsla,
     /// Overlay background color.
     pub overlay: Hsla,
     /// Window border color.
@@ -345,204 +211,174 @@ pub struct ThemeColors {
     pub cyan_light: Hsla,
 }
 
-macro_rules! define_theme_tokens {
-    ($($field:ident),+ $(,)?) => {
-        /// Legacy resolved tokens retained for compatibility with existing
-        /// `gpui-component` themes and components.
-        ///
-        /// This type intentionally includes component-specific fields such as
-        /// `button_primary`, `tab_active`, and `table_hover`. New application-owned
-        /// components should use the semantic theme tokens instead. The
-        /// legacy fields remain public so existing theme files and direct field
-        /// access continue to work unchanged.
-        #[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
-        pub struct ThemeTokens {
-            $(pub $field: ThemeToken,)+
+impl ThemeColors {
+    /// The colours `theme` paints with. Every neutral surface comes from the theme's own
+    /// ladder, so an app's `surfaces_light` and `surfaces_dark` repaint inputs, lists, tables,
+    /// tabs, popovers and scrollbars.
+    pub fn resolve(theme: &GuiraffeTheme) -> Self {
+        let mut c = match theme.scheme {
+            Scheme::Light => light(),
+            Scheme::Dark => dark(),
+        };
+        let k = Roles::from_theme(theme);
+        // Inputs and selects draw the same ring as GUIraffe controls and app rings.
+        let ring = theme.focus_ring().to_hsla();
+        // A thumb that would vanish on the "on" fill (a white accent) takes the fill's text.
+        let thumb = opaque_rgb(c.switch_thumb);
+        let readable = readable_thumb(thumb, k.primary, k.primary_foreground);
+        if readable != thumb {
+            c.switch_thumb = readable.to_hsla();
         }
-
-        impl ThemeTokens {
-            /// Brings the tokens and `colors` back to one value per field after
-            /// an edit, given the two as they were before it.
-            ///
-            /// A field edited on `colors` wins: when its token no longer names
-            /// that color, the token becomes that solid color, dropping any
-            /// gradient it carried — the caller asked for the solid color. A
-            /// field edited only on the tokens writes its solid color back to
-            /// `colors`. A field the edit set on both sides to one color, as
-            /// applying a theme config does, keeps its token, so a gradient
-            /// from a theme file survives; so does an untouched field.
-            pub fn reconcile(
-                &mut self,
-                colors: &mut ThemeColors,
-                colors_before: &ThemeColors,
-                tokens_before: &ThemeTokens,
-            ) {
-                $(
-                    if colors.$field != colors_before.$field {
-                        if self.$field.color != colors.$field {
-                            self.$field = colors.$field.into();
-                        }
-                    } else if self.$field != tokens_before.$field {
-                        colors.$field = self.$field.color;
-                    }
-                )+
-            }
-        }
-
-        impl From<ThemeColors> for ThemeTokens {
-            fn from(colors: ThemeColors) -> Self {
-                Self {
-                    $($field: colors.$field.into(),)+
-                }
-            }
-        }
-
-        impl From<&ThemeColors> for ThemeTokens {
-            fn from(colors: &ThemeColors) -> Self {
-                Self::from(*colors)
-            }
-        }
-    };
+        let (p, ph, pa, pf) = (
+            k.primary.to_hsla(),
+            k.primary_hover.to_hsla(),
+            k.primary_active.to_hsla(),
+            k.primary_foreground.to_hsla(),
+        );
+        c.primary = p;
+        c.primary_hover = ph;
+        c.primary_active = pa;
+        c.primary_foreground = pf;
+        c.button_primary = p;
+        c.button_primary_hover = ph;
+        c.button_primary_active = pa;
+        c.button_primary_foreground = pf;
+        c.progress_bar = p;
+        c.slider_bar = p;
+        c.slider_thumb = p;
+        c.ring = ring;
+        c.caret = p;
+        c.link = p;
+        c.link_hover = ph;
+        c.link_active = ph;
+        c.list_active = k.selection.to_hsla();
+        c.selection = k.selection.to_hsla();
+        c.background = k.background.to_hsla();
+        c.foreground = k.foreground.to_hsla();
+        c.border = k.border.to_hsla();
+        c.muted = k.muted.to_hsla();
+        c.muted_foreground = k.muted_foreground.to_hsla();
+        c.popover = k.popover.to_hsla();
+        c.popover_foreground = k.foreground.to_hsla();
+        c.accent = k.accent.to_hsla();
+        c.accent_foreground = k.foreground.to_hsla();
+        let s = theme.surfaces();
+        let h = |c: Rgb| c.to_hsla();
+        c.input = h(s.outline);
+        c.list = h(s.body);
+        c.list_hover = h(s.hover);
+        c.table_head = h(s.chrome);
+        c.table_head_foreground = h(s.dimmed);
+        c.table_hover = h(s.hover);
+        c.tab_bar = h(s.chrome);
+        c.tab_bar_segmented = h(s.track);
+        c.tab_active = h(s.body);
+        c.tab_foreground = h(s.dimmed);
+        c.tab_active_foreground = h(s.text);
+        c.secondary = h(s.surface);
+        c.secondary_hover = h(s.hover);
+        c.secondary_active = h(s.track);
+        c.secondary_foreground = h(s.text);
+        c.description_list_label = h(s.surface);
+        c.description_list_label_foreground = h(s.dimmed);
+        c.scrollbar_thumb = h(s.outline);
+        c.scrollbar_thumb_hover = h(s.dimmed);
+        c.window_border = h(s.border);
+        // The semantic families follow the same rules as the primary. One
+        // family paints the text of an alert on its tint, the fill of a
+        // tag, the text of an outlined tag, the fill of a button and the
+        // fill of a badge.
+        let (danger, success, warning, info) = (k.danger, k.success, k.warning, k.info);
+        c.danger = danger.base.to_hsla();
+        c.danger_hover = danger.hover.to_hsla();
+        c.danger_active = danger.active.to_hsla();
+        c.success = success.base.to_hsla();
+        c.success_hover = success.hover.to_hsla();
+        c.success_active = success.active.to_hsla();
+        c.warning = warning.base.to_hsla();
+        c.warning_hover = warning.hover.to_hsla();
+        c.warning_active = warning.active.to_hsla();
+        c.info = info.base.to_hsla();
+        c.info_hover = info.hover.to_hsla();
+        c.info_active = info.active.to_hsla();
+        // The buttons of the semantic variants take the same family.
+        c.button_danger = danger.base.to_hsla();
+        c.button_danger_hover = danger.hover.to_hsla();
+        c.button_danger_active = danger.active.to_hsla();
+        c.button_danger_foreground = danger.foreground.to_hsla();
+        c.button_success = success.base.to_hsla();
+        c.button_success_hover = success.hover.to_hsla();
+        c.button_success_active = success.active.to_hsla();
+        c.button_success_foreground = success.foreground.to_hsla();
+        c.button_warning = warning.base.to_hsla();
+        c.button_warning_hover = warning.hover.to_hsla();
+        c.button_warning_active = warning.active.to_hsla();
+        c.button_warning_foreground = warning.foreground.to_hsla();
+        c.button_info = info.base.to_hsla();
+        c.button_info_hover = info.hover.to_hsla();
+        c.button_info_active = info.active.to_hsla();
+        c.button_info_foreground = info.foreground.to_hsla();
+        // A badge carries white text, so it takes the shade of the family that is
+        // dark in both schemes.
+        c.red = danger.fill.to_hsla();
+        c
+    }
 }
 
-define_theme_tokens! {
-    accent,
-    accent_foreground,
-    accordion,
-    background,
-    border,
-    button,
-    button_active,
-    button_foreground,
-    button_hover,
-    button_danger,
-    button_danger_active,
-    button_danger_foreground,
-    button_danger_hover,
-    button_info,
-    button_info_active,
-    button_info_foreground,
-    button_info_hover,
-    button_primary,
-    button_primary_active,
-    button_primary_foreground,
-    button_primary_hover,
-    button_secondary,
-    button_secondary_active,
-    button_secondary_foreground,
-    button_secondary_hover,
-    button_success,
-    button_success_active,
-    button_success_foreground,
-    button_success_hover,
-    button_warning,
-    button_warning_active,
-    button_warning_foreground,
-    button_warning_hover,
-    group_box,
-    group_box_foreground,
-    caret,
-    chart_1,
-    chart_2,
-    chart_3,
-    chart_4,
-    chart_5,
-    chart_bullish,
-    chart_bearish,
-    chart_grid,
-    danger,
-    danger_active,
-    danger_foreground,
-    danger_hover,
-    description_list_label,
-    description_list_label_foreground,
-    drag_border,
-    drop_target,
-    foreground,
-    info,
-    info_active,
-    info_foreground,
-    info_hover,
-    input,
-    link,
-    link_active,
-    link_hover,
-    list,
-    list_active,
-    list_active_border,
-    list_even,
-    list_head,
-    list_hover,
-    muted,
-    muted_foreground,
-    popover,
-    popover_foreground,
-    primary,
-    primary_active,
-    primary_foreground,
-    primary_hover,
-    progress_bar,
-    ring,
-    scrollbar,
-    scrollbar_thumb,
-    scrollbar_thumb_hover,
-    secondary,
-    secondary_active,
-    secondary_foreground,
-    secondary_hover,
-    selection,
-    sidebar,
-    sidebar_accent,
-    sidebar_accent_foreground,
-    sidebar_border,
-    sidebar_foreground,
-    sidebar_primary,
-    sidebar_primary_foreground,
-    skeleton,
-    slider_bar,
-    slider_thumb,
-    success,
-    success_foreground,
-    success_hover,
-    success_active,
-    switch,
-    switch_thumb,
-    tab,
-    tab_active,
-    tab_active_foreground,
-    tab_bar,
-    tab_bar_segmented,
-    tab_foreground,
-    table,
-    table_active,
-    table_active_border,
-    table_even,
-    table_head,
-    table_head_foreground,
-    table_foot,
-    table_foot_foreground,
-    table_hover,
-    table_row_border,
-    title_bar,
-    title_bar_border,
-    status_bar,
-    status_bar_border,
-    warning,
-    warning_active,
-    warning_hover,
-    warning_foreground,
-    overlay,
-    window_border,
-    red,
-    red_light,
-    green,
-    green_light,
-    blue,
-    blue_light,
-    yellow,
-    yellow_light,
-    magenta,
-    magenta_light,
-    cyan,
-    cyan_light,
+/// The light scheme's colours that follow no [`GuiraffeTheme`] token.
+fn light() -> ThemeColors {
+    ThemeColors {
+        button: hsla(0.0, 0.0, 1.0, 1.0),
+        button_active: hsla(0.16666667, 2.9217964e-7, 0.898, 0.7),
+        button_foreground: hsla(0.0, 0.0, 0.039, 1.0),
+        button_hover: hsla(0.9166667, 5.8435927e-7, 0.898, 0.5),
+        drag_border: hsla(0.0, 0.0, 0.09, 0.65),
+        drop_target: hsla(0.6033868, 0.91219515, 0.5980392, 0.2509804),
+        scrollbar: hsla(0.0, 0.0, 0.98039216, 0.0),
+        skeleton: hsla(0.0, 0.0, 0.9607843, 1.0),
+        switch: hsla(0.0, 0.0, 0.83137256, 1.0),
+        overlay: hsla(0.0, 0.0, 0.0, 0.050980393),
+        red_light: hsla(0.0, 0.90599996, 0.708, 1.0),
+        green: hsla(0.39472225, 0.76199996, 0.363, 1.0),
+        green_light: hsla(0.39416665, 0.692, 0.58, 1.0),
+        blue: hsla(0.61444443, 0.83199996, 0.533, 1.0),
+        blue_light: hsla(0.59194446, 0.939, 0.67800003, 1.0),
+        yellow: hsla(0.11277778, 0.96099997, 0.404, 1.0),
+        yellow_light: hsla(0.13305555, 0.958, 0.53099996, 1.0),
+        magenta: hsla(0.75416666, 0.813, 0.559, 1.0),
+        magenta_light: hsla(0.75, 0.95199996, 0.753, 1.0),
+        cyan: hsla(0.5322222, 0.91400003, 0.365, 1.0),
+        cyan_light: hsla(0.5219444, 0.857, 0.533, 1.0),
+        switch_thumb: hsla(0.0, 0.0, 1.0, 1.0),
+        ..ThemeColors::default()
+    }
+}
+
+/// The dark scheme's colours that follow no [`GuiraffeTheme`] token.
+fn dark() -> ThemeColors {
+    ThemeColors {
+        button: hsla(0.22222221, 2.425402e-7, 0.1843137, 0.3),
+        button_active: hsla(0.22222221, 2.425402e-7, 0.1843137, 0.7),
+        button_foreground: hsla(0.0, 0.0, 0.98, 1.0),
+        button_hover: hsla(0.22222221, 2.425402e-7, 0.1843137, 0.5),
+        drag_border: hsla(0.0, 0.0, 0.98, 0.65),
+        drop_target: hsla(0.6033868, 0.91219515, 0.5980392, 0.09803922),
+        scrollbar: hsla(0.0, 0.0, 0.09019608, 0.0),
+        skeleton: hsla(0.0, 0.0, 0.09019608, 1.0),
+        switch: hsla(0.0, 0.0, 0.2509804, 1.0),
+        overlay: hsla(0.0, 0.0, 0.0, 0.2),
+        red_light: hsla(0.0, 0.935, 0.818, 1.0),
+        green: hsla(0.39416665, 0.692, 0.58, 1.0),
+        green_light: hsla(0.3936111, 0.766, 0.731, 1.0),
+        blue: hsla(0.59194446, 0.939, 0.67800003, 1.0),
+        blue_light: hsla(0.58805555, 0.964, 0.78400004, 1.0),
+        yellow: hsla(0.13305555, 0.958, 0.53099996, 1.0),
+        yellow_light: hsla(0.14, 0.97800004, 0.635, 1.0),
+        magenta: hsla(0.75, 0.95199996, 0.753, 1.0),
+        magenta_light: hsla(0.7477778, 0.97400004, 0.851, 1.0),
+        cyan: hsla(0.5219444, 0.857, 0.533, 1.0),
+        cyan_light: hsla(0.51944447, 0.924, 0.69, 1.0),
+        switch_thumb: hsla(0.0, 0.0, 0.039, 1.0),
+        ..ThemeColors::default()
+    }
 }

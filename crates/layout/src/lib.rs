@@ -69,6 +69,7 @@ pub mod virtual_list {
 }
 pub use chrome::{
     ChromeColors, ChromeRadius, ChromeTheme, ChromeTokens, ResizableTheme, ScrollbarTheme,
+    init as init_chrome,
 };
 
 // Paths the moved Kit code was written against.
@@ -116,6 +117,7 @@ pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_core::init(cx);
     }
+    init_chrome(cx);
     data_ui::register(cx);
     if cx.try_global::<LayoutStore>().is_none() {
         cx.set_global(LayoutStore::in_memory());

@@ -227,14 +227,14 @@ impl RenderOnce for Switch {
         let checked_bg = self
             .color
             .map(Background::from)
-            .unwrap_or(cx.theme().tokens.primary.into());
-        let unchecked_bg: Background = cx.theme().tokens.switch.into();
+            .unwrap_or(cx.theme().primary.into());
+        let unchecked_bg: Background = cx.theme().switch.into();
         // GPUI's element opacity multiplies each primitive's alpha instead of
         // compositing the subtree as one group, so fading the whole control
         // would let the track show through the thumb. Fading the track alone
         // lands on the pixels a grouped fade would: the thumb is `background`.
         let disabled_bg = if checked { checked_bg } else { unchecked_bg }.opacity(0.5);
-        let toggle_bg: Background = cx.theme().tokens.switch_thumb.into();
+        let toggle_bg: Background = cx.theme().switch_thumb.into();
         let disabled_label_color = cx.theme().muted_foreground;
 
         let (bg_width, bg_height) = match self.size {
@@ -266,7 +266,7 @@ impl RenderOnce for Switch {
             } else {
                 px(0.)
             },
-            cx.theme().motion_tokens().spring_move,
+            guiraffe_motion::ControlMotion::global(cx).travel,
             window,
             cx,
         );
@@ -312,7 +312,7 @@ impl RenderOnce for Switch {
                         // lands within a few values of `switch.background`
                         // in both default modes.
                         .border_1()
-                        .border_color(cx.theme().transparent)
+                        .border_color(gpui::transparent_black())
                         .p(inset - px(1.))
                         .when(!checked, |this| this.bg(unchecked_bg))
                         .when(checked, |style| style.bg(checked_bg))

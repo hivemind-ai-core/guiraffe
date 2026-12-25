@@ -152,8 +152,8 @@ impl RenderOnce for Editor {
             // follow that size. These come first so that a text style set on
             // this editor refines over them: `.text_sm()` and `.font_family()`
             // keep working.
-            .font_family(cx.theme().mono_font_family.clone())
-            .text_size(cx.theme().mono_font_size)
+            .font_family(cx.theme().fonts.mono.clone())
+            .text_size(cx.theme().fonts.mono_size)
             .line_height(relative(EDITOR_LINE_HEIGHT))
             .with_size(self.size)
             .appearance(self.appearance)

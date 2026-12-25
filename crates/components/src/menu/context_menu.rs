@@ -540,7 +540,7 @@ fn open_menu(
 #[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
-    use crate::kit::theme::Theme;
+    use crate::kit::Theme;
     use crate::menu::PopupMenuItem;
     use gpui::{
         Context, FocusHandle, IntoElement, KeyBinding, Render, TestAppContext, VisualTestContext,

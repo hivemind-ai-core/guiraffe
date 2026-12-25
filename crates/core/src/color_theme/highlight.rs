@@ -12,7 +12,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
-use super::{ColorTheme, ThemeMode};
+use super::Theme;
+use crate::Scheme;
 
 /// The highlight names a syntax highlighter resolves, in index order.
 #[doc(hidden)]
@@ -309,12 +310,12 @@ pub struct StatusColors {
 impl StatusColors {
     #[inline]
     pub fn error(&self, cx: &App) -> Hsla {
-        self.error.unwrap_or(ColorTheme::global(cx).red)
+        self.error.unwrap_or(Theme::global(cx).red)
     }
 
     #[inline]
     pub fn error_background(&self, cx: &App) -> Hsla {
-        let bg = ColorTheme::global(cx).background;
+        let bg = Theme::global(cx).background;
         self.error_background
             .unwrap_or(bg.blend(self.error(cx).alpha(0.2)))
     }
@@ -326,12 +327,12 @@ impl StatusColors {
 
     #[inline]
     pub fn warning(&self, cx: &App) -> Hsla {
-        self.warning.unwrap_or(ColorTheme::global(cx).yellow)
+        self.warning.unwrap_or(Theme::global(cx).yellow)
     }
 
     #[inline]
     pub fn warning_background(&self, cx: &App) -> Hsla {
-        let bg = ColorTheme::global(cx).background;
+        let bg = Theme::global(cx).background;
         self.warning_background
             .unwrap_or(bg.blend(self.warning(cx).alpha(0.2)))
     }
@@ -343,12 +344,12 @@ impl StatusColors {
 
     #[inline]
     pub fn info(&self, cx: &App) -> Hsla {
-        self.info.unwrap_or(ColorTheme::global(cx).blue)
+        self.info.unwrap_or(Theme::global(cx).blue)
     }
 
     #[inline]
     pub fn info_background(&self, cx: &App) -> Hsla {
-        let bg = ColorTheme::global(cx).background;
+        let bg = Theme::global(cx).background;
         self.info_background
             .unwrap_or(bg.blend(self.info(cx).alpha(0.2)))
     }
@@ -360,12 +361,12 @@ impl StatusColors {
 
     #[inline]
     pub fn success(&self, cx: &App) -> Hsla {
-        self.success.unwrap_or(ColorTheme::global(cx).green)
+        self.success.unwrap_or(Theme::global(cx).green)
     }
 
     #[inline]
     pub fn success_background(&self, cx: &App) -> Hsla {
-        let bg = ColorTheme::global(cx).background;
+        let bg = Theme::global(cx).background;
         self.success_background
             .unwrap_or(bg.blend(self.success(cx).alpha(0.2)))
     }
@@ -377,12 +378,12 @@ impl StatusColors {
 
     #[inline]
     pub fn hint(&self, cx: &App) -> Hsla {
-        self.hint.unwrap_or(ColorTheme::global(cx).cyan)
+        self.hint.unwrap_or(Theme::global(cx).cyan)
     }
 
     #[inline]
     pub fn hint_background(&self, cx: &App) -> Hsla {
-        let bg = ColorTheme::global(cx).background;
+        let bg = Theme::global(cx).background;
         self.hint_background
             .unwrap_or(bg.blend(self.hint(cx).alpha(0.2)))
     }
@@ -449,7 +450,7 @@ pub struct HighlightThemeStyle {
 pub struct HighlightTheme {
     pub name: String,
     #[serde(default)]
-    pub appearance: ThemeMode,
+    pub appearance: Scheme,
     pub style: HighlightThemeStyle,
 }
 
@@ -461,9 +462,7 @@ impl Deref for HighlightTheme {
     }
 }
 
-/// The default theme file, shared with the design system that loads the rest of it.
-#[doc(hidden)]
-pub const DEFAULT_THEME_JSON: &str = include_str!("default-theme.json");
+const DEFAULT_THEME_JSON: &str = include_str!("default-theme.json");
 
 #[derive(Deserialize)]
 struct DefaultThemeSet {
@@ -474,15 +473,15 @@ struct DefaultThemeSet {
 struct DefaultThemeEntry {
     name: String,
     #[serde(default)]
-    mode: ThemeMode,
+    mode: Scheme,
     #[serde(default)]
     highlight: Option<HighlightThemeStyle>,
 }
 
 static DEFAULT_HIGHLIGHT_THEMES: LazyLock<(Arc<HighlightTheme>, Arc<HighlightTheme>)> =
     LazyLock::new(|| {
-        let mut light = HighlightTheme::empty(ThemeMode::Light);
-        let mut dark = HighlightTheme::empty(ThemeMode::Dark);
+        let mut light = HighlightTheme::empty(Scheme::Light);
+        let mut dark = HighlightTheme::empty(Scheme::Dark);
         // The file is compiled in and covered by a test, so a parse failure
         // leaves the empty themes rather than panicking.
         if let Ok(set) = serde_json::from_str::<DefaultThemeSet>(DEFAULT_THEME_JSON) {
@@ -493,8 +492,8 @@ static DEFAULT_HIGHLIGHT_THEMES: LazyLock<(Arc<HighlightTheme>, Arc<HighlightThe
                     style: entry.highlight.unwrap_or_default(),
                 };
                 match entry.mode {
-                    ThemeMode::Light => light = theme,
-                    ThemeMode::Dark => dark = theme,
+                    Scheme::Light => light = theme,
+                    Scheme::Dark => dark = theme,
                 }
             }
         }
@@ -503,7 +502,7 @@ static DEFAULT_HIGHLIGHT_THEMES: LazyLock<(Arc<HighlightTheme>, Arc<HighlightThe
 
 impl HighlightTheme {
     /// A highlight theme from its parts.
-    pub fn new(name: impl Into<String>, appearance: ThemeMode, style: HighlightThemeStyle) -> Self {
+    pub fn new(name: impl Into<String>, appearance: Scheme, style: HighlightThemeStyle) -> Self {
         Self {
             name: name.into(),
             appearance,
@@ -511,7 +510,7 @@ impl HighlightTheme {
         }
     }
 
-    fn empty(appearance: ThemeMode) -> Self {
+    fn empty(appearance: Scheme) -> Self {
         Self::new(String::new(), appearance, HighlightThemeStyle::default())
     }
 
@@ -526,10 +525,10 @@ impl HighlightTheme {
     }
 
     /// The highlight theme for `mode` from the default theme.
-    pub fn default_for(mode: ThemeMode) -> Arc<Self> {
+    pub fn default_for(mode: Scheme) -> Arc<Self> {
         match mode {
-            ThemeMode::Light => Self::default_light(),
-            ThemeMode::Dark => Self::default_dark(),
+            Scheme::Light => Self::default_light(),
+            Scheme::Dark => Self::default_dark(),
         }
     }
 }
@@ -543,7 +542,7 @@ mod tests {
         let set = serde_json::from_str::<DefaultThemeSet>(DEFAULT_THEME_JSON);
         assert!(set.is_ok(), "{:?}", set.err());
         assert!(!HighlightTheme::default_light().name.is_empty());
-        assert!(HighlightTheme::default_dark().appearance.is_dark());
+        assert!(HighlightTheme::default_dark().appearance == Scheme::Dark);
         assert!(
             HighlightTheme::default_dark()
                 .style

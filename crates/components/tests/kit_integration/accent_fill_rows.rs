@@ -7,7 +7,7 @@ use gpui::{
     AnyElement, App, Context, Hsla, IntoElement, ParentElement as _, Render, RenderOnce,
     Styled as _, TestAppContext, Window, div, px,
 };
-use guiraffe_components::kit::{ActiveTheme as _, Theme, ThemeConfig, list::ListItem};
+use guiraffe_components::kit::{ActiveTheme as _, Theme, base::ListSettings, list::ListItem};
 
 /// Records the text color its parent hands down to its content.
 #[derive(IntoElement)]
@@ -36,19 +36,10 @@ impl Render for Harness {
 fn init_blue_accent_theme(cx: &mut TestAppContext) {
     cx.update(|cx| {
         guiraffe_components::kit::init(cx);
-        let config = serde_json::from_value::<ThemeConfig>(serde_json::json!({
-            "name": "Blue Accent",
-            "mode": "light",
-            "colors": {
-                "foreground": "#0a0a0a",
-                "accent.background": "#2563eb",
-                "accent.foreground": "#ffffff"
-            }
-        }))
-        .unwrap();
-        Theme::global_mut(cx).apply_config(&Rc::new(config));
-        // `init` projected the GUIraffe theme into Base; carry the edit there too.
-        Theme::sync_base(cx);
+        let colors = &mut cx.global_mut::<Theme>().colors;
+        colors.foreground = gpui::rgb(0x0a0a0a).into();
+        colors.accent = gpui::rgb(0x2563eb).into();
+        colors.accent_foreground = gpui::rgb(0xffffff).into();
     });
 }
 
@@ -86,6 +77,10 @@ fn list_item_accent_selection_uses_accent_foreground(cx: &mut TestAppContext) {
     // The default active highlight is a faint tint, which keeps `foreground`.
     assert_eq!(content_color(cx, row), foreground);
 
-    cx.update(|cx| Theme::update(cx, |theme| theme.list.active_highlight = false));
+    cx.update(|cx| {
+        let mut settings = ListSettings::default();
+        settings.active_highlight = false;
+        cx.set_global(settings);
+    });
     assert_eq!(content_color(cx, row), accent_foreground);
 }

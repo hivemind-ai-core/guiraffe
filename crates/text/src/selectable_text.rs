@@ -220,7 +220,7 @@ impl Element for SelectableText {
         }
         let color = self
             .selection_color
-            .unwrap_or_else(|| crate::Theme::global(cx).tokens.colors.selection);
+            .unwrap_or_else(|| crate::Theme::global(cx).selection);
         for range in projection.ranges().iter().flatten().cloned() {
             Self::paint_selection(&layout, range, color, window);
         }

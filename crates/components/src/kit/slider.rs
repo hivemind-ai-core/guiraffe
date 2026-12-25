@@ -55,7 +55,7 @@ impl ThumbRing {
             } else {
                 0.
             },
-            cx.theme().motion_tokens().spring_control,
+            guiraffe_motion::ControlMotion::global(cx).mark,
             window,
             cx,
         );
@@ -169,13 +169,13 @@ impl RenderOnce for Slider {
             .background
             .clone()
             .and_then(|bg| bg.color())
-            .unwrap_or(cx.theme().tokens.slider_bar.into());
+            .unwrap_or(cx.theme().slider_bar.into());
         let thumb_bg: Background = self
             .style
             .text
             .color
             .map(Into::into)
-            .unwrap_or_else(|| cx.theme().tokens.slider_thumb.into());
+            .unwrap_or_else(|| cx.theme().slider_thumb.into());
         let corner_radii = self.style.corner_radii.clone();
         // The track is a pill by default, and square when the theme squares its
         // corners. A caller's own corner radii still win.
@@ -279,7 +279,7 @@ impl RenderOnce for Slider {
             .when(axis.is_vertical(), |this| this.h(px(120.)))
             .when(axis.is_horizontal(), |this| this.w_full())
             .refine_style(&self.style)
-            .bg(cx.theme().transparent)
+            .bg(gpui::transparent_black())
             .text_color(cx.theme().foreground)
             .child(
                 SliderTrack::new(&self.state)
@@ -346,7 +346,7 @@ mod tests {
         cx: &mut TestAppContext,
         disabled: bool,
     ) -> (&mut gpui::VisualTestContext, Entity<SliderState>) {
-        cx.update(crate::kit::theme::init);
+        cx.update(crate::kit::init);
         let state = cx.new(|_| SliderState::new());
         let result = state.clone();
         let (_, cx) = cx.add_window_view(move |_, _| Harness { state, disabled });

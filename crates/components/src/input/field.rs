@@ -119,7 +119,7 @@ fn exposes_accessibility_value(content_type: Option<InputContentType>) -> bool {
 pub fn input_style(disabled: bool, cx: &App) -> (Hsla, Hsla) {
     if disabled {
         (
-            cx.theme().input.mix_oklab(cx.theme().transparent, 0.8),
+            cx.theme().input.mix_oklab(gpui::transparent_black(), 0.8),
             cx.theme().muted_foreground,
         )
     } else {
@@ -636,15 +636,15 @@ impl RenderOnce for Input {
                 selection: cx.theme().selection,
                 caret: cx.theme().caret,
                 diagnostics: crate::kit::base::input::DiagnosticColors {
-                    error: cx.theme().highlight_theme.style.status.error(cx),
-                    warning: cx.theme().highlight_theme.style.status.warning(cx),
-                    info: cx.theme().highlight_theme.style.status.info(cx),
-                    hint: cx.theme().highlight_theme.style.status.hint(cx),
+                    error: cx.theme().highlight.style.status.error(cx),
+                    warning: cx.theme().highlight.style.status.warning(cx),
+                    info: cx.theme().highlight.style.status.info(cx),
+                    hint: cx.theme().highlight.style.status.hint(cx),
                 },
-                highlight_styles: cx.theme().highlight_theme.clone(),
-                editor_invisible: cx.theme().highlight_theme.style.editor_invisible,
-                editor_active_line: cx.theme().highlight_theme.style.editor_active_line,
-                editor_gutter_background: cx.theme().highlight_theme.style.editor_gutter_background,
+                highlight_styles: cx.theme().highlight.clone(),
+                editor_invisible: cx.theme().highlight.style.editor_invisible,
+                editor_active_line: cx.theme().highlight.style.editor_active_line,
+                editor_gutter_background: cx.theme().highlight.style.editor_gutter_background,
                 fold_icon_renderer: Some(Rc::new(|ix, is_folded| {
                     Button::new(("fold-icon", ix))
                         .variant(crate::button::Variant::Subtle)

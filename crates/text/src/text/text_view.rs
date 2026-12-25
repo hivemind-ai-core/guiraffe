@@ -1128,7 +1128,7 @@ mod tests {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 div()
                     .w(px(300.))
-                    .text_color(crate::ColorTokens::light().foreground)
+                    .text_color(crate::Theme::default().foreground)
                     .child(
                         div()
                             .text_color(self.surface_text)
@@ -1138,7 +1138,7 @@ mod tests {
             }
         }
 
-        let colors = crate::ColorTokens::light();
+        let colors = crate::Theme::default();
         cx.update(|cx| {
             crate::init(cx);
             super::TextViewDefaults::new()
@@ -1672,11 +1672,11 @@ mod tests {
     }
 
     #[gpui::test]
-    fn unstyled_text_view_uses_base_tokens_for_link_and_input_selection(cx: &mut TestAppContext) {
-        cx.update(crate::init);
+    fn unstyled_text_view_uses_the_theme_for_link_and_input_selection(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            let colors = &mut crate::Theme::global_mut(cx).tokens.colors;
-            colors.primary = gpui::rgb(0x55aaff).into();
+            crate::init(cx);
+            let colors = &mut crate::theme::theme_mut(cx).colors;
+            colors.link = gpui::rgb(0x55aaff).into();
             colors.selection = gpui::rgb(0x335577).into();
         });
         let (root, cx) = cx.add_window_view(|_, cx| TextViewTestRoot::new("[link](url)", cx));
@@ -1934,9 +1934,14 @@ mod tests {
                     .w(px(520.))
                     .underline()
                     .child(crate::TextSelectionLayer)
-                    .child(TextView::new(&self.text_view).style(
-                        TextViewStyle::default().with_selection(gpui::rgb(SELECTION).into()),
-                    ))
+                    .child(
+                        TextView::new(&self.text_view).style(
+                            // Square, so the cells paint into the window's own scene.
+                            TextViewStyle::default()
+                                .with_selection(gpui::rgb(SELECTION).into())
+                                .with_table(StyleRefinement::default()),
+                        ),
+                    )
             }
         }
 
@@ -3095,7 +3100,7 @@ mod tests {
         let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
         app.update(|cx| {
             crate::init(cx);
-            crate::Theme::global_mut(cx).tokens.typography.mono = MONO.into();
+            crate::theme::theme_mut(cx).fonts.mono = MONO.into();
         });
 
         for (case, width, preview_zoom) in [
@@ -3242,7 +3247,7 @@ mod tests {
         let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
         app.update(|cx| {
             crate::init(cx);
-            crate::Theme::global_mut(cx).tokens.typography.mono = MONO.into();
+            crate::theme::theme_mut(cx).fonts.mono = MONO.into();
         });
         for scale_factor in [1.6, 2.] {
             for preview_zoom in [1., 1.25] {
@@ -3321,7 +3326,7 @@ mod tests {
         let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
         app.update(|cx| {
             crate::init(cx);
-            crate::Theme::global_mut(cx).tokens.typography.mono = MONO.into();
+            crate::theme::theme_mut(cx).fonts.mono = MONO.into();
         });
         for (case, preview_zoom) in [("16px", 1.), ("zoom-1.25", 1.25), ("zoom-1.5", 1.5)] {
             let (plain_origin, code_origin) = draw(&mut app, preview_zoom);
@@ -3356,7 +3361,7 @@ mod tests {
         let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
         app.update(|cx| {
             crate::init(cx);
-            crate::Theme::global_mut(cx).tokens.typography.mono = MONO.into();
+            crate::theme::theme_mut(cx).fonts.mono = MONO.into();
         });
         let mut window = app.open_window(|_, cx| MarkdownRoot {
             text_view: cx.new(|cx| TextViewState::markdown("`main` starts the paragraph", cx)),
@@ -3487,7 +3492,7 @@ mod tests {
                     table.overflow.x = Some(Overflow::Scroll);
                 }
                 let style = TextViewStyle::default()
-                    .with_code_background(gpui::rgb(HEAD_BACKGROUND).into())
+                    .with_table_head(StyleRefinement::default().bg(gpui::rgb(HEAD_BACKGROUND)))
                     .with_table(table)
                     .with_table_row_hover(gpui::rgb(ROW_HOVER).into());
                 div()
@@ -3660,7 +3665,9 @@ mod tests {
             TextViewStyle::default().with_table(table)
         };
 
-        for (layout, style) in [("wrap", TextViewStyle::default()), ("scroll", scroll())] {
+        // Square, so the cells paint into the window's own scene.
+        let plain = || TextViewStyle::default().with_table(StyleRefinement::default());
+        for (layout, style) in [("wrap", plain()), ("scroll", scroll())] {
             let fits = first_column(4000., style.clone());
             let narrow = first_column(700., style);
             assert_eq!(fits.len(), 3, "{layout}: three rows");
@@ -3668,8 +3675,8 @@ mod tests {
             assert_eq!(narrow[..2], fits[..2], "{layout}: the short column wraps");
         }
 
-        let single_line = first_column(4000., TextViewStyle::default())[0];
-        let padded = TextViewStyle::default().with_table_cell(StyleRefinement::default().px_4());
+        let single_line = first_column(4000., plain())[0];
+        let padded = plain().with_table_cell(StyleRefinement::default().px_4());
         assert_eq!(
             first_column(4000., padded)[0],
             single_line,

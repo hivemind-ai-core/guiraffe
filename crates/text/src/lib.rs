@@ -30,14 +30,14 @@ pub mod text_boundary;
 #[doc(hidden)]
 pub mod text_selection;
 #[doc(hidden)]
-pub mod theme;
-pub mod theme_tokens;
+mod theme;
 #[doc(hidden)]
 pub mod touch_selection;
 #[doc(hidden)]
 pub mod undo_history;
 
 pub use global_state::{DeferredPopover, GlobalState};
+pub(crate) use guiraffe_core::Theme;
 pub use history::History;
 pub use input::{Editor, Input, InputBase, Textarea};
 pub use number_input::{
@@ -57,11 +57,6 @@ pub use text_selection::{
     TextSelectionEvent, TextSelectionHandle, TextSelectionLayer, TextSelectionProjection,
     TextSelectionRegistration, TextSelectionRun, TextSelectionScopeId, TextSelectionSnapshot,
     TextSelectionWindowPoints, TouchHandleLayout,
-};
-pub use theme::{ResizableTheme, ScrollbarTheme, Theme, ThemeAppearance};
-pub use theme_tokens::{
-    ColorTokens, RadiusTokens, SemanticThemeTokens, ShadowTokens, SpacingTokens, TextStyleToken,
-    TypographyTokens,
 };
 pub use touch_selection::{SelectionEdge, TouchHandle, TouchSelectionSnapshot};
 pub use undo_history::UndoHistory;
@@ -93,9 +88,9 @@ pub trait TextSelectionScopeExt: gpui::IntoElement + Sized {
 
 impl<T: gpui::IntoElement> TextSelectionScopeExt for T {}
 
-/// Installs the Base theme, the global state, and the text view and input bindings.
+/// Installs the theme layer, the global state, and the text view and input bindings.
 pub fn init(cx: &mut gpui::App) {
-    let _ = Theme::global_mut(cx);
+    theme::init(cx);
     draw_state::init(cx);
     text_selection::install_in_root(cx);
     number_input::init(cx);

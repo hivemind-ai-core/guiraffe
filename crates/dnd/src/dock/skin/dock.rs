@@ -57,7 +57,7 @@ impl DockAreaRenderer for DockSkin {
         // reason this hook is implemented at all.
         div()
             .id(("dock-split-frame", node.as_u64()))
-            .bg(cx.theme().tokens.tab_bar)
+            .bg(cx.theme().tab_bar)
     }
 
     fn render_dock(

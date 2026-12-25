@@ -9,12 +9,15 @@ pub(super) const CURSOR_WIDTH: Pixels = px(1.);
 
 /// Application-wide caret visibility policy.
 ///
-/// The default blinks every 500 ms without an idle timeout.
+/// The default blinks every 500 ms without an idle timeout. Set another with
+/// `cx.set_global`; it takes effect at once.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CursorBlink {
     interval: Duration,
     idle_timeout: Option<Duration>,
 }
+
+impl gpui::Global for CursorBlink {}
 
 impl CursorBlink {
     /// Keep the focused caret visible without a timer.
@@ -73,8 +76,8 @@ impl Default for CursorBlink {
 }
 
 fn cursor_blink(cx: &App) -> CursorBlink {
-    cx.try_global::<crate::Theme>()
-        .map(|theme| theme.cursor_blink)
+    cx.try_global::<CursorBlink>()
+        .copied()
         .unwrap_or_default()
         .normalized()
 }
@@ -98,7 +101,7 @@ impl BlinkCursor {
             last_activity: None,
             policy: cursor_blink(cx),
             _task: Task::ready(()),
-            _policy_subscription: cx.observe_global::<crate::Theme>(|this, cx| {
+            _policy_subscription: cx.observe_global::<CursorBlink>(|this, cx| {
                 let policy = cursor_blink(cx);
                 if policy == this.policy {
                     return;
@@ -204,7 +207,7 @@ mod tests {
     use std::{cell::Cell, rc::Rc};
 
     fn set_cursor_blink(policy: CursorBlink, cx: &mut App) {
-        crate::Theme::global_mut(cx).cursor_blink = policy;
+        cx.set_global(policy);
     }
 
     #[test]
@@ -535,7 +538,7 @@ mod tests {
         advance(cx, INTERVAL);
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));
 
-        cx.update(|cx| crate::Theme::global_mut(cx).appearance = crate::ThemeAppearance::Dark);
+        cx.update(|cx| crate::theme::theme_mut(cx).scheme = guiraffe_core::Scheme::Dark);
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));
         advance(cx, Duration::from_millis(249));
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));

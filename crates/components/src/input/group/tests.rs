@@ -4,11 +4,11 @@ use gpui::{AppContext as _, TestAppContext};
 
 #[test]
 fn validation_takes_precedence_over_focus_and_remains_visible_when_disabled() {
-    for mode in [crate::kit::ThemeMode::Light, crate::kit::ThemeMode::Dark] {
-        let theme = crate::kit::Theme {
-            mode,
+    for scheme in [guiraffe_core::Scheme::Light, guiraffe_core::Scheme::Dark] {
+        let theme = crate::kit::Theme::resolve(&guiraffe_core::GuiraffeTheme {
+            scheme,
             ..Default::default()
-        };
+        });
         let focused = GroupAppearance::new(&theme, true, false, false);
         assert_eq!(focused.border, theme.ring);
         assert_eq!(focused.ring, Some(theme.ring.opacity(0.5)));

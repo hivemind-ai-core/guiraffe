@@ -42,7 +42,7 @@ struct Seen {
     text: Rgb,
     /// Kit's primary and Base's foreground token.
     kit_primary: Hsla,
-    base_foreground: Hsla,
+    chrome_foreground: Hsla,
     /// The ladder's outline (left to the enclosing theme by every patch here).
     outline: Rgb,
     /// The global scope in effect.
@@ -58,8 +58,8 @@ fn seen(phase: &'static str, cx: &guiraffe_gpui::App) -> Seen {
         primary: t.primary_color(),
         body: t.surface_shades().body,
         text: t.surface_shades().text,
-        kit_primary: guiraffe_components::kit::theme::Theme::global(cx).primary,
-        base_foreground: guiraffe_components::kit::base::Theme::global(cx)
+        kit_primary: guiraffe_components::kit::Theme::global(cx).primary,
+        chrome_foreground: guiraffe_layout::ChromeTheme::global(cx)
             .tokens
             .colors
             .foreground,
@@ -280,7 +280,7 @@ fn assert_palette(log: &Log, patch: &ThemePatch, what: &str) {
             "{what} {phase} Kit primary"
         );
         assert_eq!(
-            Some(s.base_foreground),
+            Some(s.chrome_foreground),
             patch.surfaces.text.map(Rgb::to_hsla),
             "{what} {phase} Base foreground"
         );

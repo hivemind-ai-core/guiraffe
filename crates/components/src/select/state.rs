@@ -550,7 +550,7 @@ impl<T: SelectValue> SelectState<T> {
             .items_center()
             .justify_between()
             .border_1()
-            .border_color(cx.theme().transparent)
+            .border_color(guiraffe_gpui::transparent_black())
             .when(props.appearance, |this| {
                 this.bg(bg)
                     .text_color(fg)

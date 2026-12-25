@@ -184,9 +184,9 @@ impl RenderOnce for InputGroup {
         let radius = theme.radius;
         let foreground = theme.foreground;
         let show_ring = theme.focus_ring && self.focus_ring;
-        let motion = theme.motion_tokens();
-        let duration = motion.duration_fast;
-        let easing = motion.easing_move.clone();
+        let motion = guiraffe_motion::ControlMotion::global(cx);
+        let duration = motion.fast;
+        let easing = motion.easing.clone();
         // The border and background colors transition; the ring outside them
         // changes immediately, like the standalone input's. A color cannot
         // overshoot its target, so the theme curve is clamped.
@@ -314,7 +314,7 @@ impl GroupAppearance {
         } else if theme.is_dark() {
             theme.input.opacity(0.3)
         } else {
-            theme.transparent
+            gpui::transparent_black()
         };
         // Validation remains visible when editing is disabled. Focus alone never
         // reactivates a disabled control, and never replaces its validation color.
@@ -593,7 +593,7 @@ impl InputGroupButton {
             })
             .when(ghost, |this| {
                 this.variant(guiraffe_core::Variant::Subtle)
-                    .bg(cx.theme().transparent)
+                    .bg(gpui::transparent_black())
                     .text_color(cx.theme().foreground)
                     .hover_bg(hover)
                     .active_bg(if selected { muted } else { hover })
@@ -606,8 +606,8 @@ impl InputGroupButton {
             .border_1()
             .shadow_none()
             .map(|this| match (self.size, icon_only) {
-                (Size::XSmall, false) => this.h_6().px_2().rounded(cx.theme().radius_tokens().sm),
-                (Size::XSmall, true) => this.size_6().p_0().rounded(cx.theme().radius_tokens().sm),
+                (Size::XSmall, false) => this.h_6().px_2().rounded(cx.theme().radius / 2.),
+                (Size::XSmall, true) => this.size_6().p_0().rounded(cx.theme().radius / 2.),
                 (Size::Small, false) => this.h_8().px_2p5().rounded(cx.theme().radius),
                 (Size::Small, true) => this.size_8().p_0().rounded(cx.theme().radius),
                 _ => this,

@@ -231,7 +231,7 @@ impl RenderOnce for ListItem {
                         if is_active {
                             this
                         } else {
-                            this.bg(cx.theme().tokens.list_hover)
+                            this.bg(cx.theme().list_hover)
                         }
                     })
             })

@@ -36,15 +36,12 @@ pub mod theme_scope;
 pub mod tokens;
 pub mod variant;
 
-pub mod kit_bridge;
 pub mod live;
 pub mod state;
 pub mod state_style;
 pub use check_state::CheckState;
 pub use color::Rgb;
-pub use color_theme::{
-    ActiveColorTheme, ColorTheme, HighlightTheme, ThemeColors, ThemeMode, ThemeToken, ThemeTokens,
-};
+pub use color_theme::{ActiveTheme, Colorize, Fonts, HighlightTheme, Theme, ThemeColors, oklch};
 pub use context::{
     Density, Emphasis, Provide, StyleContext, StylePatch, SurfaceKind, focus_scope, provide,
     tab_stop,
@@ -60,7 +57,6 @@ pub use focus_policy::{
 /// The drag axis lock, shared with GPUI-free crates (see `guiraffe-geometry`).
 pub use guiraffe_geometry::{AxisLock, Modifier, Modifiers, apply as apply_axis_lock};
 pub use index_path::IndexPath;
-pub use kit_bridge::KitColors;
 pub use menu_section::{
     MenuHighlight, MenuSectionAlign, MenuSectionId, MenuSectionStyle, MenuSectionStyles,
     RegisterMenuSection, set_menu_section_styles,
@@ -86,8 +82,8 @@ pub use theme_scope::{SurfacePatch, ThemePatch, ThemeScope, ThemeScopeExt, theme
 pub use tokens::{ShadowLayer, Size, shadow};
 pub use variant::{Variant, VariantColors};
 
-/// Install the default GUIraffe theme, the theme scope registry and the window root's keys. Crates that derive a theme
-/// layer from it (Kit's controls) register the layer from their own `init`.
+/// Install the default GUIraffe theme, the theme scope registry and the window root's keys.
+/// Crates that derive a theme layer from it register the layer from their own `init`.
 pub fn init(cx: &mut guiraffe_gpui::App) {
     apply(GuiraffeTheme::default(), cx);
     theme_scope::init(cx);

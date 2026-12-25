@@ -110,7 +110,7 @@ impl RenderOnce for SelectRow {
                 })
             })
             .when(self.selected, |this| {
-                this.bg(cx.theme().tokens.accent)
+                this.bg(cx.theme().accent)
                     .text_color(cx.theme().accent_foreground)
             })
             .when(self.disabled, |this| {

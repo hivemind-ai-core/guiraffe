@@ -8,7 +8,9 @@
     clippy::manual_is_multiple_of
 )]
 pub mod animation;
+mod control;
 pub mod motion;
 pub mod reduce_motion;
 
+pub use control::ControlMotion;
 pub use reduce_motion::apply_system_reduce_motion;

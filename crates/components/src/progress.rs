@@ -116,7 +116,7 @@ impl RenderOnce for Progress {
         let bg = self
             .color
             .map(Background::from)
-            .unwrap_or(cx.theme().tokens.progress_bar.into());
+            .unwrap_or(cx.theme().progress_bar.into());
         let value = self.value;
         let loading = self.loading;
         let accessibility_label = self.accessibility_label;
@@ -146,8 +146,8 @@ impl RenderOnce for Progress {
         let animated_value = transition(
             (self.id.clone(), "indicator"),
             value,
-            Transition::new(cx.theme().motion_tokens().duration_normal)
-                .easing(cx.theme().motion_tokens().easing_move.clone()),
+            Transition::new(guiraffe_motion::ControlMotion::global(cx).normal)
+                .easing(guiraffe_motion::ControlMotion::global(cx).easing.clone()),
             window,
             cx,
         );

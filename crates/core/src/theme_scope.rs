@@ -5,8 +5,8 @@
 //! enclosing theme (the global one, or an outer scope's). [`theme_scope`] (or
 //! [`ThemeScopeExt::theme_scope`]) wraps a child in a [`ThemeScope`] element, which puts the
 //! patched theme in effect while the child lays out, prepaints and paints. Every theme read
-//! in that subtree (`GuiraffeTheme::global`, Kit's `cx.theme()`, Base's `Theme::global` and
-//! the menu highlight) then answers with the scoped theme. Components need no changes.
+//! in that subtree (`GuiraffeTheme::global`, `cx.theme()`, the registered layers and the
+//! menu highlight) then answers with the scoped theme. Components need no changes.
 //!
 //! The patched themes are resolved once, when the enclosing theme or the patch changes, and
 //! kept by the app (a [`guiraffe_gpui::GlobalScope`]); scopes with equal patches over the same
@@ -33,8 +33,8 @@ use guiraffe_gpui::{
     GlobalScopeId, InspectorElementId, IntoElement, LayoutId, Pixels, Window,
 };
 
-use crate::theme_layer::bump_on;
 use crate::{
+    Theme,
     color::Rgb,
     palette::ColorName,
     theme::{GuiraffeTheme, Scheme},
@@ -95,8 +95,7 @@ impl SurfacePatch {
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct ThemePatch {
-    /// The scheme the subtree resolves variants and state colours in. Kit tokens GUIraffe
-    /// does not own keep the enclosing theme's values (no theme config is loaded).
+    /// The scheme the subtree resolves every colour in.
     pub scheme: Option<Scheme>,
     /// The surface ladder of the scheme in effect.
     pub surfaces: SurfacePatch,
@@ -320,18 +319,16 @@ fn scopes(cx: &mut App) -> Scopes {
     };
     bump_on::<GuiraffeTheme>(&scopes.generation, cx);
     bump_on::<crate::menu_section::MenuHighlight>(&scopes.generation, cx);
-    for layer in crate::theme_layer::layers(cx) {
-        (layer.watch)(&scopes.generation, cx);
-    }
+    bump_on::<Theme>(&scopes.generation, cx);
     cx.set_global(scopes.clone());
     scopes
 }
 
-/// Watches a layer registered after the scope registry was installed.
-pub(crate) fn watch_layer(layer: &crate::theme_layer::ThemeLayer, cx: &mut App) {
-    if let Some(scopes) = cx.try_global::<Scopes>().cloned() {
-        (layer.watch)(&scopes.generation, cx);
-    }
+/// Bumps `generation` whenever the global `G` is set or edited.
+fn bump_on<G: Global>(generation: &Rc<Cell<u64>>, cx: &mut App) {
+    let generation = generation.clone();
+    cx.observe_global::<G>(move |_| generation.set(generation.get() + 1))
+        .detach();
 }
 
 /// How many resolved scopes the app keeps now (for tests and diagnostics).
@@ -347,10 +344,7 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
     // inside being built alone in a scope resolved over the old theme.
     let _ = cx.try_global::<GuiraffeTheme>();
     let _ = cx.try_global::<crate::menu_section::MenuHighlight>();
-    let layers = crate::theme_layer::layers(cx);
-    for layer in &layers {
-        (layer.read)(cx);
-    }
+    let _ = cx.try_global::<Theme>();
     let scopes = scopes(cx);
     let key = Key {
         parent: guiraffe_gpui::active_global_scope(),
@@ -363,9 +357,12 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
     }
 
     let theme = patch.resolve(GuiraffeTheme::global(cx));
+    let mut resolved = Theme::resolve(&theme);
+    // The enclosing theme's fonts are already the installed ones, and a patch changes none.
+    resolved.fonts = Theme::global(cx).fonts.clone();
     let mut scope = GlobalScope::new();
-    for layer in &layers {
-        scope = (layer.scope)(&theme, patch, scope, cx);
+    for layer in crate::theme_layer::layers(cx) {
+        scope = (layer.scope)(&resolved, scope, cx);
     }
     let (fill, text) = theme.menu_highlight();
     let scope = scope
@@ -373,6 +370,7 @@ pub fn resolve_scope(patch: &ThemePatch, cx: &mut App) -> GlobalScopeId {
             background: fill.to_hsla(),
             foreground: text.to_hsla(),
         })
+        .with(resolved)
         .with(theme);
     let id = cx.insert_global_scope(scope);
     registry.by_key.insert(key, id);

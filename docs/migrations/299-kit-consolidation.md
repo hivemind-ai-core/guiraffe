@@ -331,6 +331,32 @@ For a path and protocol events, use `ToggleControl` with the checkbox or switch 
   for the framed field previously called `ColorSelect`. Change bindings from
   `ColorPicker` to `GrColorPicker`. Use `ColorSwatch` for standalone colors.
 
+## WP15 Theme
+
+There is one theme type to install, `guiraffe_core::GuiraffeTheme`, and one to read,
+`guiraffe_core::Theme`. Kit's own theme, its registry and its JSON theme files are gone.
+Install with `guiraffe_core::apply(theme, cx)` and read with `cx.theme()`
+(`guiraffe_core::ActiveTheme`). The resolved theme is not edited in place: change the
+`GuiraffeTheme` and apply it again.
+
+| Before | Now |
+|---|---|
+| `kit::Theme::global(cx)` | `guiraffe_core::Theme::global(cx)` |
+| `Theme::update(cx, ..)`, `Theme::global_mut(cx)` | `guiraffe_core::apply(GuiraffeTheme { .. }, cx)` |
+| `Theme::change(ThemeMode::Dark, ..)`, `ThemeMode` | `GuiraffeTheme { scheme: Scheme::Dark, .. }` |
+| `theme.font_family`, `theme.font_size` | `cx.theme().fonts.ui`, `fonts.ui_size`; set through `GuiraffeTheme::fonts` |
+| `theme.mono_font_family`, `theme.mono_font_size` | `cx.theme().fonts.mono`, `fonts.mono_size` |
+| `theme.tokens.primary` and other gradient tokens | The solid colour, `cx.theme().primary`. For a gradient use `Styled::bg` on the element. |
+| `theme.notification`, `NotificationSettings` | `cx.set_global(guiraffe_overlays::ToastSettings)` |
+| `SheetSettings` | `guiraffe_overlays::DrawerSettings` |
+| `theme.list`, `ListSettings` | `guiraffe_components::list::ListSettings`, as a global of its own |
+| `theme.cursor_blink` | `cx.set_global(guiraffe_text::CursorBlink { .. })` |
+| Theme motion durations, easings and springs | `guiraffe_motion::ControlMotion`, as a global |
+| `theme.scrollbar_show` | `ScrollbarMode::set_global` in `guiraffe_layout::scroll` |
+
+A scope that changes the scheme now takes that scheme's base colours too. It used to keep
+the enclosing scheme's for the few colours the ladder does not set.
+
 ## Before you migrate
 
 Verify the final imports against the release revision before changing Passage. The

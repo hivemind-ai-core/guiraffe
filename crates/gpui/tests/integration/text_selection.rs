@@ -406,7 +406,9 @@ fn inherited_font_and_zoom_changes_keep_completed_selection(cx: &mut TestAppCont
     assert!(after.len() > 1);
     assert!(after[0].size.height > before[0].size.height);
     cx.update(|window, cx| {
-        guiraffe_components::kit::Theme::update(cx, |theme| theme.font_size = px(24.));
+        cx.global_mut::<guiraffe_components::kit::Theme>()
+            .fonts
+            .ui_size = px(24.);
         window.set_rem_size(px(24.));
         cx.notify(view.entity_id());
     });

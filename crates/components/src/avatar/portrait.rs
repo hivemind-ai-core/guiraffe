@@ -154,7 +154,7 @@ impl RenderOnce for Avatar {
             .flex_shrink_0()
             .rounded_full_style(cx)
             .overflow_hidden()
-            .bg(cx.theme().tokens.secondary)
+            .bg(cx.theme().secondary)
             .text_color(cx.theme().background)
             .border_1()
             .border_color(border_color)

@@ -2081,7 +2081,7 @@ mod tests {
 
     fn setup(cx: &mut TestAppContext) -> (Entity<DockArea>, &mut VisualTestContext) {
         cx.update(|cx| {
-            let _ = guiraffe_components::kit::base::Theme::global_mut(cx);
+            guiraffe_core::init(cx);
         });
         cx.add_window_view(|window, cx| DockArea::new("test-dock", None, window, cx))
     }
@@ -3313,7 +3313,7 @@ mod tests {
     #[guiraffe_gpui::test]
     fn an_unbuildable_panel_becomes_the_skins_placeholder(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            let _ = guiraffe_components::kit::base::Theme::global_mut(cx);
+            guiraffe_core::init(cx);
         });
         let asked: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
         let skin = Rc::new(PlaceholderSkin {
@@ -4093,7 +4093,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) -> (Entity<DockArea>, DrawLog, &mut VisualTestContext) {
         cx.update(|cx| {
-            let _ = guiraffe_components::kit::base::Theme::global_mut(cx);
+            guiraffe_core::init(cx);
         });
         let tab_bars: DrawLog = Rc::default();
         let skin = Rc::new(RecordingSkin {
