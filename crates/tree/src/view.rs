@@ -1543,10 +1543,7 @@ impl<const P: bool> TreeView<P> {
         };
         let number = (*number as f32).clamp(min, max);
         let state = ValueControl::new()
-            .style(ValueStyle {
-                length: Some(100.),
-                ..ValueStyle::SLIDER
-            })
+            .style(ValueStyle::SLIDER)
             .mapping(ValueMap::new(f64::from(min), f64::from(max)).step(f64::from(step)))
             .value(f64::from(number))
             .label(self.source.label(id).to_owned())
@@ -1904,7 +1901,11 @@ impl<const P: bool> TreeView<P> {
                     if let Some((_, state, _)) =
                         self.slider.as_ref().filter(|(row, _, _)| *row == id)
                     {
-                        return state.clone().into_any_element();
+                        return div()
+                            .flex_1()
+                            .w(px(100.))
+                            .child(state.clone())
+                            .into_any_element();
                     }
                     Button::new(("property-slider", id as usize))
                         .with_size(size)
