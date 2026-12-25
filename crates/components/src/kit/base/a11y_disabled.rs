@@ -213,7 +213,7 @@ mod tests {
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let nodes = captured.lock().unwrap();
-        assert_eq!(nodes.len(), 8);
+        assert_eq!(nodes.len(), 6);
         for (name, disabled, node) in nodes.iter() {
             assert_ne!(node.role(), gpui::Role::Unknown, "{name} wrote no node");
             assert_eq!(node.is_disabled(), *disabled, "{name}, disabled {disabled}");

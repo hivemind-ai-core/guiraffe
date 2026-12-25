@@ -416,3 +416,51 @@ fn the_menu_is_made_when_it_first_opens(cx: &mut TestAppContext) {
     m.update(|select, window, cx| select.set_open(true, window, cx));
     assert!(m.read(SelectState::has_menu));
 }
+
+/// A highlighted or hovered row passes its content `accent_foreground`, the colour the
+/// theme pairs with its accent fill.
+#[guiraffe_gpui::test]
+fn a_row_on_the_accent_fill_uses_its_foreground(cx: &mut TestAppContext) {
+    use super::row::SelectRow;
+    use crate::kit::{ActiveTheme as _, Selectable as _, Theme};
+    use guiraffe_gpui::{Hsla, Modifiers, RenderOnce};
+
+    #[derive(IntoElement)]
+    struct Content(Rc<Cell<Option<Hsla>>>);
+    impl RenderOnce for Content {
+        fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+            self.0.set(Some(window.text_style().color));
+            div().w(px(80.)).h(px(16.))
+        }
+    }
+    struct Row(bool, Rc<Cell<Option<Hsla>>>);
+    impl Render for Row {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            SelectRow::new(0)
+                .selected(self.0)
+                .child(Content(self.1.clone()))
+        }
+    }
+
+    cx.update(crate::init);
+    let (page, accent) = cx.update(|cx| {
+        Theme::global_mut(cx).accent_foreground = guiraffe_gpui::red();
+        (cx.theme().foreground, cx.theme().accent_foreground)
+    });
+    assert_ne!(page, accent);
+    for (selected, hovered, expected) in [
+        (true, false, accent),
+        (false, false, page),
+        (false, true, accent),
+    ] {
+        let color = Rc::new(Cell::new(None));
+        let (_, cx) = cx.add_window_view(|_, _| Row(selected, color.clone()));
+        cx.update(|window, cx| window.render_frame(cx));
+        if hovered {
+            let over = guiraffe_gpui::point(px(20.), px(10.));
+            cx.simulate_mouse_move(over, None, Modifiers::none());
+            cx.update(|window, cx| window.render_frame(cx));
+        }
+        assert_eq!(color.get(), Some(expected), "{selected} {hovered}");
+    }
+}

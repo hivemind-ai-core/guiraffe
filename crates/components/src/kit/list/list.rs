@@ -2,6 +2,7 @@ use instant::Duration;
 use std::ops::Range;
 
 use crate::kit::actions::{Cancel, Confirm, SelectDown, SelectUp};
+use crate::kit::base::TestSupportExt as _;
 use crate::kit::input::InputState;
 use crate::kit::list::cache::{MeasuredEntrySize, RowEntry, RowsCache};
 use crate::kit::{
@@ -509,6 +510,7 @@ where
 
         div()
             .id(id)
+            .test_support()
             .role(Role::ListItem)
             .aria_position_in_set(ix.row + 1)
             .aria_size_of_set(total_items)

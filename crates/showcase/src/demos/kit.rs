@@ -61,12 +61,7 @@ pub fn entries() -> Vec<Entry> {
             inputs,
         ),
         Entry {
-            covers: &[
-                "components::Select",
-                "components::SelectState",
-                "components::SelectRow",
-                "components::Caret",
-            ],
+            covers: &["components::Select", "components::SelectState"],
             ..entry(
                 "Kit Select",
                 "Single choice from a list, optionally searchable and clearable.",

@@ -4,12 +4,10 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Context, Hsla, InteractiveElement as _, IntoElement, Modifiers,
-    ParentElement as _, Render, RenderOnce, Styled as _, TestAppContext, Window, div, px,
+    AnyElement, App, Context, Hsla, IntoElement, ParentElement as _, Render, RenderOnce,
+    Styled as _, TestAppContext, Window, div, px,
 };
-use guiraffe_components::kit::{
-    ActiveTheme as _, Selectable as _, Theme, ThemeConfig, list::ListItem,
-};
+use guiraffe_components::kit::{ActiveTheme as _, Theme, ThemeConfig, list::ListItem};
 
 /// Records the text color its parent hands down to its content.
 #[derive(IntoElement)]
@@ -18,10 +16,7 @@ struct TextColor(Rc<Cell<Option<Hsla>>>);
 impl RenderOnce for TextColor {
     fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
         self.0.set(Some(window.text_style().color));
-        div()
-            .debug_selector(|| "content".into())
-            .w(px(80.))
-            .h(px(16.))
+        div().w(px(80.)).h(px(16.))
     }
 }
 
@@ -57,11 +52,9 @@ fn init_blue_accent_theme(cx: &mut TestAppContext) {
     });
 }
 
-/// The text color that `build`'s element passes to the content it wraps,
-/// with the pointer resting on that content when `hovered`.
+/// The text color that `build`'s element passes to the content it wraps.
 fn content_color(
     cx: &mut TestAppContext,
-    hovered: bool,
     build: impl Fn(TextColor) -> AnyElement + 'static,
 ) -> Hsla {
     let color = Rc::new(Cell::new(None));
@@ -73,34 +66,7 @@ fn content_color(
         }
     });
     cx.update(|window, cx| window.draw(cx).clear(cx));
-    if hovered {
-        let content = cx
-            .debug_bounds("content")
-            .expect("the content must lay out");
-        cx.simulate_mouse_move(content.center(), None, Modifiers::none());
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-    }
     color.get().expect("the content must render")
-}
-
-#[gpui::test]
-fn select_cursor_and_hover_rows_use_accent_foreground(cx: &mut TestAppContext) {
-    init_blue_accent_theme(cx);
-    let (foreground, accent_foreground) =
-        cx.update(|cx| (cx.theme().foreground, cx.theme().accent_foreground));
-
-    let row = |selected| {
-        move |content: TextColor| {
-            guiraffe_components::select::SelectRow::new(0)
-                .selected(selected)
-                .child(content)
-                .into_any_element()
-        }
-    };
-    assert_eq!(content_color(cx, false, row(true)), accent_foreground);
-    assert_eq!(content_color(cx, false, row(false)), foreground);
-    // A hovered row takes a translucent accent fill.
-    assert_eq!(content_color(cx, true, row(false)), accent_foreground);
 }
 
 #[gpui::test]
@@ -118,8 +84,8 @@ fn list_item_accent_selection_uses_accent_foreground(cx: &mut TestAppContext) {
     };
 
     // The default active highlight is a faint tint, which keeps `foreground`.
-    assert_eq!(content_color(cx, false, row), foreground);
+    assert_eq!(content_color(cx, row), foreground);
 
     cx.update(|cx| Theme::update(cx, |theme| theme.list.active_highlight = false));
-    assert_eq!(content_color(cx, false, row), accent_foreground);
+    assert_eq!(content_color(cx, row), accent_foreground);
 }

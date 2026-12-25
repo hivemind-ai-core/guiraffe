@@ -1,6 +1,7 @@
 use super::{
-    SelectRow, SelectState, SelectValue,
+    SelectState, SelectValue,
     options::{Options, Section, index_at, path_of},
+    row::SelectRow,
     state::pick,
 };
 use crate::kit::{

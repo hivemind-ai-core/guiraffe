@@ -15,7 +15,7 @@ use crate::kit::{
 /// - `checked` — controls the visibility of the trailing check icon; follows
 ///   the selection and is NOT overwritten by the `List`.
 #[derive(IntoElement)]
-pub struct SelectRow {
+pub(super) struct SelectRow {
     id: ElementId,
     size: Size,
     style: StyleRefinement,
@@ -25,8 +25,6 @@ pub struct SelectRow {
     checked: bool,
     disabled: bool,
     children: Vec<AnyElement>,
-    /// The icon drawn at the trailing edge when `checked` is `true`.
-    check_icon: Option<Icon>,
 }
 
 impl SelectRow {
@@ -39,19 +37,12 @@ impl SelectRow {
             checked: false,
             disabled: false,
             children: Vec::new(),
-            check_icon: Some(Icon::new(IconName::Check)),
         }
     }
 
     /// Set whether the trailing check icon is visible.
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
-        self
-    }
-
-    /// Override the default check icon.
-    pub fn check_icon(mut self, icon: impl Into<Icon>) -> Self {
-        self.check_icon = Some(icon.into());
         self
     }
 }
@@ -140,15 +131,14 @@ impl RenderOnce for SelectRow {
                             .items_center()
                             .children(self.children),
                     )
-                    .when_some(self.check_icon, |this, icon| {
-                        // The check inherits the row's text color, so it stays
-                        // legible on the accent fill alongside the label.
-                        this.child(
-                            icon.xsmall()
-                                .flex_shrink_0()
-                                .when(!self.checked, |this| this.invisible()),
-                        )
-                    }),
+                    // The check inherits the row's text color, so it stays legible on
+                    // the accent fill alongside the label.
+                    .child(
+                        Icon::new(IconName::Check)
+                            .xsmall()
+                            .flex_shrink_0()
+                            .when(!self.checked, |this| this.invisible()),
+                    ),
             )
     }
 }

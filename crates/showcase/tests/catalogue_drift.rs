@@ -4112,6 +4112,8 @@ const PROTOCOL_CONTROLS: &[&str] = &[
     "components::ToggleControl",
     "components::CycleControl",
     "components::TextInputControl",
+    "components::Select",
+    "components::SelectProps",
     "components::SelectState",
     "components::MenuControl",
     "components::ValueControl",
