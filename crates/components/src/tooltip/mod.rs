@@ -16,9 +16,11 @@ pub(crate) use managed::{ComponentTooltip, ManagedTooltipExt};
 pub use overlay::TooltipDefaults;
 pub(crate) use overlay::TooltipOverlay;
 
+type BuildElement = Box<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
 enum Content {
     Text(Text),
-    Element(Box<dyn Fn(&mut Window, &mut App) -> AnyElement>),
+    Element(BuildElement),
 }
 
 /// What a hint says: text or an element, with an optional shortcut beside it.

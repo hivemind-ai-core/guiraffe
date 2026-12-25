@@ -35,13 +35,16 @@ pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement +
 
 impl DropdownMenu for Button {}
 
+type MenuBuilder = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
+type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+
 #[derive(IntoElement)]
 pub struct DropdownMenuPopover<T: Selectable + IntoElement + 'static> {
     id: ElementId,
     anchor: Anchor,
     trigger: T,
-    builder: Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>,
-    on_open_change: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
+    builder: MenuBuilder,
+    on_open_change: Option<OpenChange>,
 }
 
 impl<T> DropdownMenuPopover<T>
@@ -372,7 +375,7 @@ mod tests {
     /// stepping aside as if a popup were still showing.
     #[gpui::test]
     fn open_without_dismiss_releases_the_menu(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::kit::init(cx));
+        cx.update(crate::kit::init);
         let menu = Rc::new(RefCell::new(None::<WeakEntity<PopupMenu>>));
 
         {

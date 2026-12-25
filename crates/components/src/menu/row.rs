@@ -7,6 +7,8 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
+type Handler<E> = Box<dyn Fn(&E, &mut Window, &mut App)>;
+
 #[derive(IntoElement)]
 pub(crate) struct MenuRow {
     id: ElementId,
@@ -15,8 +17,8 @@ pub(crate) struct MenuRow {
     disabled: bool,
     selected: bool,
     checked: Option<bool>,
-    on_click: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>>,
-    on_hover: Option<Box<dyn Fn(&bool, &mut Window, &mut App) + 'static>>,
+    on_click: Option<Handler<ClickEvent>>,
+    on_hover: Option<Handler<bool>>,
     children: SmallVec<[AnyElement; 2]>,
 }
 

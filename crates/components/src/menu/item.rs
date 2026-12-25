@@ -20,6 +20,8 @@ pub struct PopupMenuItem {
     pub(super) handler: Option<ClickHandler>,
 }
 
+type BuildElement = Box<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
 pub(super) enum Kind {
     Separator,
     /// A heading over the rows after it.
@@ -28,7 +30,7 @@ pub(super) enum Kind {
         label: SharedString,
         link: bool,
     },
-    Element(Box<dyn Fn(&mut Window, &mut App) -> AnyElement>),
+    Element(BuildElement),
     Submenu {
         label: SharedString,
         menu: Entity<PopupMenu>,

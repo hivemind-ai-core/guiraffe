@@ -17,6 +17,7 @@ mod arrow;
 mod dropdown;
 mod state;
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests;
 
 pub(crate) use dropdown::dropdown_popup;

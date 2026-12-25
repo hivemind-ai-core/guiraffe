@@ -313,6 +313,7 @@ impl RenderOnce for HoverCard {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use crate::button::Button;
@@ -419,8 +420,8 @@ mod tests {
             }
         });
         let shown = |cx: &mut gpui::VisualTestContext| {
-            cx.update(|window, cx| crate::kit::test_redraw(window, cx));
-            cx.update(|window, cx| crate::kit::test_redraw(window, cx));
+            cx.update(crate::kit::test_redraw);
+            cx.update(crate::kit::test_redraw);
             cx.debug_bounds("hover-card-content").is_some()
         };
         assert!(!shown(cx));

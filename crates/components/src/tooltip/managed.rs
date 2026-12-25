@@ -11,15 +11,16 @@ use std::{
     time::Duration,
 };
 
+/// An action whose shortcut the hint shows, and the key context to look it up in.
+type ShortcutAction = (Rc<Box<dyn Action>>, Option<SharedString>);
+type BuildView = Rc<dyn Fn(&mut Window, &mut App) -> AnyView>;
+
 /// Shared tooltip state that components (Button, Switch, Checkbox, Radio, etc.)
 /// can embed to get `.tooltip()` support with minimal boilerplate.
 #[derive(Default)]
 pub(crate) struct ComponentTooltip {
-    pub text: Option<(
-        SharedString,
-        Option<(Rc<Box<dyn Action>>, Option<SharedString>)>,
-    )>,
-    pub builder: Option<Rc<dyn Fn(&mut Window, &mut App) -> AnyView>>,
+    pub text: Option<(SharedString, Option<ShortcutAction>)>,
+    pub builder: Option<BuildView>,
     pub show_delay: Option<Duration>,
 }
 
@@ -149,6 +150,7 @@ pub(crate) trait ManagedTooltipExt:
 impl<E: StatefulInteractiveElement + crate::kit::ElementExt> ManagedTooltipExt for E {}
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use crate::kit::Sizable as _;
     use std::{cell::Cell, rc::Rc, time::Duration};
@@ -479,8 +481,9 @@ mod tests {
 
     impl Render for Buttons {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full().children((0..2).filter_map(|index| {
-                self.shown[index].then(|| {
+            div()
+                .size_full()
+                .children((0..2).filter(|&index| self.shown[index]).map(|index| {
                     crate::button::Button::new(("button", index))
                         .with_size(crate::kit::Size::Medium)
                         .absolute()
@@ -491,8 +494,7 @@ mod tests {
                         .label(if index == 0 { "A" } else { "B" })
                         .tooltip(if index == 0 { "First" } else { "Second" })
                         .tooltip_show_delay(self.delay)
-                })
-            }))
+                }))
         }
     }
 

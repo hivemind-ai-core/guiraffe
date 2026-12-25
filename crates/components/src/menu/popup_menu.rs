@@ -704,7 +704,7 @@ impl PopupMenu {
             return true;
         }
 
-        return false;
+        false
     }
 
     fn unselect_submenu(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -716,7 +716,7 @@ impl PopupMenu {
             return true;
         }
 
-        return false;
+        false
     }
 
     fn focus_parent_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -783,14 +783,13 @@ impl PopupMenu {
         // focused its input) -- stealing focus back would break that.
         let focus_moved_away =
             window.focused(cx).is_some() && !self.focus_handle.contains_focused(window, cx);
-        if !focus_moved_away {
-            if let Some(handle) = self
+        if !focus_moved_away
+            && let Some(handle) = self
                 .previous_focus_handle
                 .as_ref()
                 .or(self.action_context.as_ref())
-            {
-                window.focus(handle, cx);
-            }
+        {
+            window.focus(handle, cx);
         }
 
         let Some(parent_menu) = self.parent_menu.clone() else {
@@ -819,12 +818,11 @@ impl PopupMenu {
         }
 
         // Do not dismiss, if click inside the parent menu
-        if let Some(parent) = self.parent_menu.as_ref() {
-            if let Some(parent) = parent.upgrade() {
-                if parent.read(cx).bounds.contains(position) {
-                    return;
-                }
-            }
+        if let Some(parent) = self.parent_menu.as_ref()
+            && let Some(parent) = parent.upgrade()
+            && parent.read(cx).bounds.contains(position)
+        {
+            return;
         }
 
         // Do not dismiss, if there have an active submenu, the click may be
@@ -1225,19 +1223,19 @@ impl Render for PopupMenu {
         let parent = cx.entity().downgrade();
         let parent_priority = self.priority;
         for item in &self.menu_items {
-            if let Some(menu) = item.opens() {
-                if menu.read(cx).parent_menu.is_none() {
-                    menu.update(cx, |menu, _| {
-                        menu.parent_menu = Some(parent.clone());
-                        menu.priority = parent_priority + 1;
-                        if let Some(section) = &self.section_style {
-                            menu.section_style = Some(match &menu.section_style {
-                                Some(own) => own.or(section),
-                                None => section.clone(),
-                            });
-                        }
-                    });
-                }
+            if let Some(menu) = item.opens()
+                && menu.read(cx).parent_menu.is_none()
+            {
+                menu.update(cx, |menu, _| {
+                    menu.parent_menu = Some(parent.clone());
+                    menu.priority = parent_priority + 1;
+                    if let Some(section) = &self.section_style {
+                        menu.section_style = Some(match &menu.section_style {
+                            Some(own) => own.or(section),
+                            None => section.clone(),
+                        });
+                    }
+                });
             }
         }
 
@@ -1311,14 +1309,13 @@ impl Render for PopupMenu {
                             view.update(cx, |menu, cx| {
                                 let width_changed = menu.bounds.size.width != bounds.size.width;
                                 menu.bounds = bounds;
-                                if width_changed {
-                                    if let Some(parent) = menu
+                                if width_changed
+                                    && let Some(parent) = menu
                                         .parent_menu
                                         .as_ref()
                                         .and_then(|parent| parent.upgrade())
-                                    {
-                                        parent.update(cx, |_, cx| cx.notify());
-                                    }
+                                {
+                                    parent.update(cx, |_, cx| cx.notify());
                                 }
                             });
                         }),
@@ -1331,6 +1328,7 @@ impl Render for PopupMenu {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
 

@@ -77,19 +77,16 @@ impl<E: ParentElement + Styled> ContextMenu<E> {
 
     fn with_element_state<R>(
         &mut self,
-        id: &GlobalElementId,
+        id: Option<&GlobalElementId>,
         window: &mut Window,
         cx: &mut App,
         f: impl FnOnce(&mut Self, &mut ContextMenuState, &mut Window, &mut App) -> R,
     ) -> R {
-        window.with_optional_element_state::<ContextMenuState, _>(
-            Some(id),
-            |element_state, window| {
-                let mut element_state = element_state.unwrap().unwrap_or_default();
-                let result = f(self, &mut element_state, window, cx);
-                (result, Some(element_state))
-            },
-        )
+        window.with_optional_element_state::<ContextMenuState, _>(id, |element_state, window| {
+            let mut element_state = element_state.flatten().unwrap_or_default();
+            let result = f(self, &mut element_state, window, cx);
+            (result, id.is_some().then_some(element_state))
+        })
     }
 }
 
@@ -292,7 +289,7 @@ impl<E: ParentElement + Styled + IntoElement + 'static> Element for ContextMenu<
         let anchor = self.anchor;
 
         self.with_element_state(
-            id.unwrap(),
+            id,
             window,
             cx,
             |this, state: &mut ContextMenuState, window, cx| {
@@ -540,6 +537,7 @@ fn open_menu(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use crate::kit::theme::Theme;
@@ -699,7 +697,7 @@ mod tests {
 
     #[gpui::test]
     fn item_click_fires_once_from_rows_without_an_id(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::kit::init(cx));
+        cx.update(crate::kit::init);
         let clicked = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
             let clicked = clicked.clone();
@@ -739,7 +737,7 @@ mod tests {
     /// survived the window. The subscription now holds a `Weak` instead.
     #[gpui::test]
     fn open_without_dismiss_releases_the_menu_entity(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::kit::init(cx));
+        cx.update(crate::kit::init);
         let before = cx.update(|cx| cx.leak_detector_snapshot());
 
         {
@@ -803,7 +801,7 @@ mod tests {
     /// claim the frame first, which aborts debug builds.
     #[gpui::test]
     fn menu_takes_focus_before_its_first_frame(cx: &mut TestAppContext) {
-        cx.update(|cx| crate::kit::init(cx));
+        cx.update(crate::kit::init);
         let content_focused_at_render = Rc::new(Cell::new(false));
         let (root, cx) = cx.add_window_view({
             let content_focused_at_render = content_focused_at_render.clone();

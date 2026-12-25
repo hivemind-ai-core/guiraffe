@@ -368,6 +368,6 @@ mod tests {
 
     #[test]
     fn tooltip_priority_exceeds_popup_layer() {
-        assert!(TOOLTIP_PRIORITY > crate::kit::base::POPUP_PRIORITY);
+        const { assert!(TOOLTIP_PRIORITY > crate::kit::base::POPUP_PRIORITY) };
     }
 }
