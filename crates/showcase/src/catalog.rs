@@ -203,7 +203,7 @@ pub fn entries() -> Vec<Entry> {
     v.extend(crate::demos::sheet::entries());
     v.extend(crate::demos::dnd::entries());
     v.extend(crate::demos::ui::entries());
-    v.extend(crate::demos::kit::entries());
+    v.extend(crate::demos::controls::entries());
     v.extend(crate::recipes::entries());
     v.extend(crate::demos::composed_charts::entries());
     v.extend(crate::demos::flame_tree::entries());
