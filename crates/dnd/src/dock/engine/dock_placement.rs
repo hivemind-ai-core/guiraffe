@@ -1,5 +1,5 @@
 //! Pure size arithmetic for resizing one dock (left/right/bottom), and the
-//! dock's runtime state (open/collapsible/size/resizing).
+//! dock's runtime state (open/collapsible/size).
 //!
 //! This module decides *how big a dock is allowed to be*. It draws nothing:
 //! the resize-handle chrome and collapsed/expanded presentation live in
@@ -115,7 +115,6 @@ pub struct Dock {
     collapsible: bool,
     size: Pixels,
     live_size: Option<Pixels>,
-    resizing: bool,
 }
 
 impl Dock {
@@ -125,7 +124,6 @@ impl Dock {
             collapsible: true,
             size,
             live_size: None,
-            resizing: false,
         }
     }
 
@@ -168,16 +166,6 @@ impl Dock {
 
     pub(crate) fn set_live_size(&mut self, size: Option<Pixels>) {
         self.live_size = size;
-    }
-
-    #[allow(dead_code)] // Private Kit state until the dock API merge (#299 WP14).
-    pub fn is_resizing(&self) -> bool {
-        self.resizing
-    }
-
-    #[allow(dead_code)] // Private Kit state until the dock API merge (#299 WP14).
-    pub fn set_resizing(&mut self, resizing: bool) {
-        self.resizing = resizing;
     }
 }
 
@@ -260,6 +248,5 @@ mod dock_tests {
         assert!(dock.is_open());
         assert!(dock.is_collapsible());
         assert_eq!(dock.size(), px(240.));
-        assert!(!dock.is_resizing());
     }
 }
