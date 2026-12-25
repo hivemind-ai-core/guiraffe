@@ -5,7 +5,7 @@ use guiraffe_components::kit::base::test_support::texts;
 use guiraffe_components::{
     avatar::Avatar,
     kbd::Kbd,
-    kit::{base::TestSupportExt as _, text::TextView},
+    kit::{base::TestTextExt as _, text::TextView},
 };
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{

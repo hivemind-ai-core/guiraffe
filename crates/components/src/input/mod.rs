@@ -80,7 +80,7 @@ fn plain_caption(
     text: impl Into<gpui::SharedString>,
     cx: &gpui::App,
 ) -> impl gpui::IntoElement + gpui::Styled {
-    use crate::kit::{ActiveTheme as _, base::TestSupportExt as _};
+    use crate::kit::{ActiveTheme as _, base::TestTextExt as _};
     use gpui::{ParentElement as _, Styled as _};
     let text = text.into();
     gpui::div()

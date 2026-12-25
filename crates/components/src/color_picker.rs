@@ -17,10 +17,7 @@ use crate::{
         icon::Icon,
         kit::{
             ActiveTheme as _, Colorize as _, Selectable, Sizable, Size, StyleSized, StyledExt as _,
-            ThemeStyled as _, h_flex,
-            slider::Slider,
-            tab::{Tab, TabBar},
-            v_flex,
+            ThemeStyled as _, h_flex, v_flex,
         },
     },
 };
@@ -222,7 +219,6 @@ impl ColorPicker {
                 .unwrap_or_else(|| hsla(0., 0., 0., 1.));
             (slider_color, state.preview())
         };
-        let tab_state = self.state.clone();
 
         if self.palette_only {
             return v_flex()
@@ -252,16 +248,7 @@ impl ColorPicker {
         v_flex()
             .p_0p5()
             .gap_3()
-            .child(
-                TabBar::new("mode")
-                    .segmented()
-                    .selected_index(active_tab)
-                    .on_click(move |ix: &usize, _, cx| {
-                        tab_state.update(cx, |state, cx| state.set_active_tab(*ix, cx));
-                    })
-                    .child(Tab::new().flex_1().label("Palette"))
-                    .child(Tab::new().flex_1().label("HSLA")),
-            )
+            .child(self.state.read(cx).panels.clone())
             .child(match active_tab {
                 0 => self.render_palette_panel(window, cx).into_any_element(),
                 _ => self
@@ -378,11 +365,7 @@ impl ColorPicker {
                             .flex_1()
                             .h_8()
                             .child(self.render_slider_track(hue_colors, cx))
-                            .child(
-                                Slider::new(sliders.hue())
-                                    .flex_1()
-                                    .bg(cx.theme().transparent),
-                            ),
+                            .child(sliders.hue().clone()),
                     )
                     .child(
                         div()
@@ -416,11 +399,7 @@ impl ColorPicker {
                                 saturation_end,
                                 cx,
                             ))
-                            .child(
-                                Slider::new(sliders.saturation())
-                                    .flex_1()
-                                    .bg(cx.theme().transparent),
-                            ),
+                            .child(sliders.saturation().clone()),
                     )
                     .child(
                         div()
@@ -450,11 +429,7 @@ impl ColorPicker {
                             .flex_1()
                             .h_8()
                             .child(self.render_slider_track(lightness_colors, cx))
-                            .child(
-                                Slider::new(sliders.lightness())
-                                    .flex_1()
-                                    .bg(cx.theme().transparent),
-                            ),
+                            .child(sliders.lightness().clone()),
                     )
                     .child(
                         div()
@@ -484,11 +459,7 @@ impl ColorPicker {
                             .flex_1()
                             .h_8()
                             .child(self.render_slider_track_gradient(alpha_start, alpha_end, cx))
-                            .child(
-                                Slider::new(sliders.alpha())
-                                    .flex_1()
-                                    .bg(cx.theme().transparent),
-                            ),
+                            .child(sliders.alpha().clone()),
                     )
                     .child(
                         div()

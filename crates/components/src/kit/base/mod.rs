@@ -14,17 +14,13 @@ pub use guiraffe_text::async_util;
 pub mod component_traits {
     pub use guiraffe_core::props::{Collapsible, Disableable, FocusableExt, Selectable};
 }
-pub use guiraffe_text::input;
 pub use guiraffe_motion::kit::motion;
 use guiraffe_motion::kit::reduce_motion;
+pub use guiraffe_text::input;
 pub use guiraffe_text::text;
 // Hidden: Kit's dock tab bar draws with it (the public Tabs are deleted, #299 D4).
 #[doc(hidden)]
 pub mod tabs;
-// Hidden: only the colour picker draws its HSLA channels with it (the public Kit
-// `Slider` is deleted, #299 D4).
-#[doc(hidden)]
-pub mod slider;
 pub use guiraffe_text::theme_tokens;
 
 pub use component_traits::FocusableExt;
@@ -95,8 +91,6 @@ pub use motion::{
     animate_keyframes, spring, transition, transition_with_status,
 };
 pub use reduce_motion::apply_system_reduce_motion;
-#[doc(hidden)]
-pub use slider::{Slider, SliderIndicator, SliderThumb, SliderTrack};
 #[doc(hidden)]
 pub use tabs::{Tab, TabStyles, Tabs};
 

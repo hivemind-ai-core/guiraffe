@@ -37,10 +37,6 @@ pub mod scroll;
 // Hidden: the dock's tab bar and the colour picker's panel switch (the public Tabs are deleted, #299 D4).
 #[doc(hidden)]
 pub mod tab;
-// Hidden: the colour picker's channel sliders and guiraffe-tree's property slider
-// still draw it; they move to `ValueControl` in #299 Phase 2 (D4).
-#[doc(hidden)]
-pub mod slider;
 pub mod text;
 pub mod theme;
 

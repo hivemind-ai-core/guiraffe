@@ -1728,3 +1728,53 @@ mod tests {
         assert_eq!(centre(&ValueMap::new(2.0, 4.0)), 3.0);
     }
 }
+
+#[cfg(test)]
+mod slider_tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, point};
+
+    use super::{ValueControl, ValueStyle};
+    use gpui::{Entity, IntoElement, ParentElement as _, Styled as _, Window, div, px};
+
+    struct Harness {
+        state: Entity<ValueControl>,
+    }
+
+    impl Render for Harness {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w(px(100.)).h(px(24.)).child(self.state.clone())
+        }
+    }
+
+    fn harness(
+        cx: &mut TestAppContext,
+        disabled: bool,
+    ) -> (&mut gpui::VisualTestContext, Entity<ValueControl>) {
+        cx.update(crate::init);
+        let state = cx.update(|cx| {
+            ValueControl::new()
+                .style(ValueStyle::SLIDER)
+                .range(0., 100.)
+                .disabled(disabled)
+                .build_later(cx)
+        });
+        let result = state.clone();
+        let (_, cx) = cx.add_window_view(move |_, _| Harness { state });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        (cx, result)
+    }
+
+    #[gpui::test]
+    fn pointer_updates_the_migrated_state(cx: &mut TestAppContext) {
+        let (cx, state) = harness(cx, false);
+        cx.simulate_click(point(px(50.), px(12.)), Modifiers::default());
+        cx.update(|_, cx| assert!((state.read(cx).value() - 50.).abs() < 1.));
+    }
+
+    #[gpui::test]
+    fn disabled_slider_is_inert(cx: &mut TestAppContext) {
+        let (cx, state) = harness(cx, true);
+        cx.simulate_click(point(px(50.), px(12.)), Modifiers::default());
+        cx.update(|_, cx| assert_eq!(state.read(cx).value(), 0.));
+    }
+}
