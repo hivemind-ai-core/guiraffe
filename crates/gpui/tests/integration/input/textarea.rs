@@ -1,5 +1,5 @@
 //! Application-facing multiline editing and viewport regressions.
-use guiraffe_components::kit::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use guiraffe_components::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, ElementId, Entity, InputEvent as _, Modifiers,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta,
@@ -63,7 +63,10 @@ fn composer(
         cx.new(|cx| {
             let text = cx.new(|cx| configure(TextareaState::new(window, cx)));
             let subscription = cx.subscribe(&text, |this: &mut Composer, text, event, cx| {
-                if let InputEvent::PressEnter { secondary, shift } = event {
+                if let InputEvent::Submitted {
+                    secondary, shift, ..
+                } = event
+                {
                     this.enters
                         .push((*secondary, *shift, text.read(cx).value().to_string()));
                 }

@@ -19,6 +19,7 @@ fn kind(surface: &str) -> Option<&'static str> {
         "code::DecorationLayerOptions" => "code-viewer",
         "flow-core::Edge" | "flow-core::LayoutOptions" => "flow",
         "components::CardSection" => "card-section",
+        "components::Input" | "components::InputProps" => "text-input",
         "components::Button" | "components::ButtonProps" => "button",
         "components::SpeedDial" => "speed-dial",
         "components::Spoiler" => "spoiler",
@@ -86,14 +87,14 @@ fn kind(surface: &str) -> Option<&'static str> {
         | "overlays::ModalClose" => "modal",
         "overlays::Drawer" | "overlays::DrawerPanel" => "drawer",
         "overlays::OverlayHost" => "toast-tray",
-        "overlays::Popover" => "popover",
-        "overlays::HoverCard" => "hover-card",
-        "overlays::Tooltip" => "tooltip",
-        "overlays::PopupMenu" => "popup-menu",
-        "overlays::ContextMenu" | "overlays::ContextMenuExt" => "context-menu",
-        "overlays::DropdownMenu" => "dropdown-menu",
+        "components::Popover" | "components::PopoverProps" => "popover",
+        "components::HoverCard" | "components::HoverCardProps" => "hover-card",
+        "components::Tooltip" => "tooltip",
+        "components::PopupMenu" => "popup-menu",
+        "components::ContextMenu" | "components::ContextMenuExt" => "context-menu",
+        "components::DropdownMenu" => "dropdown-menu",
         "overlays::Affix" => "affix",
-        "overlays::FloatingTooltip" | "overlays::FloatingOptions" => "floating-tooltip",
+        "components::FloatingTooltip" | "components::FloatingOptions" => "floating-tooltip",
         "overlays::LoadingOverlay" => "loading-overlay",
         "overlays::Spotlight" | "overlays::SpotlightState" => "spotlight",
         "tree::TreeView" | "tree::PropertyGrid" | "tree::RowStyle" | "tree::PropertyOptions" => {
@@ -114,6 +115,456 @@ fn kind(surface: &str) -> Option<&'static str> {
 
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
+    (
+        "components::AppMenuBar",
+        "Application menu bar built from the host's native menus",
+    ),
+    (
+        "components::AppMenuBar::new",
+        "Application menu bar built from the host's native menus",
+    ),
+    (
+        "components::AppMenuBar::reload",
+        "Application menu bar built from the host's native menus",
+    ),
+    (
+        "components::DropdownMenuPopover",
+        "What a native trigger's dropdown_menu returns; documents use the dropdown-menu kind",
+    ),
+    (
+        "components::DropdownMenuPopover::anchor",
+        "What a native trigger's dropdown_menu returns; documents use the dropdown-menu kind",
+    ),
+    (
+        "components::DropdownMenuPopover::on_open_change",
+        "What a native trigger's dropdown_menu returns; documents use the dropdown-menu kind",
+    ),
+    (
+        "components::HoverCard::props",
+        "Native replacement of every prop at once; documents set each property",
+    ),
+    (
+        "components::Popover::props",
+        "Native replacement of every prop at once; documents set each property",
+    ),
+    (
+        "components::HoverCard::open",
+        "Host control of the card; a document's card follows the pointer",
+    ),
+    (
+        "components::HoverCardProps::field open",
+        "Host control of the card; a document's card follows the pointer",
+    ),
+    (
+        "components::PopoverState",
+        "State handed to a native content builder",
+    ),
+    (
+        "components::PopoverState::dismiss",
+        "State handed to a native content builder",
+    ),
+    (
+        "components::PopoverState::is_open",
+        "State handed to a native content builder",
+    ),
+    (
+        "components::PopoverState::show",
+        "State handed to a native content builder",
+    ),
+    (
+        "components::PopupMenu::event Activated",
+        "Row number of a native menu; documents receive the item's id through select",
+    ),
+    (
+        "components::PopupMenu::path",
+        "ActionBus registration path supplied by the host",
+    ),
+    (
+        "components::TextMenuLayer",
+        "Window layer a native text view opens its menu through",
+    ),
+    (
+        "components::Editor",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::appearance",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::aria_label",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::bordered",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::context_menu",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::disabled",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::h",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::new",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::on_paste",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::readonly",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::role",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Editor::tab_index",
+        "Native code editor backed by EditorState",
+    ),
+    (
+        "components::Input::accessibility_id",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::appearance",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::Input::aria_label",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::bordered",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::Input::cleanable",
+        "Native clear button for an editor entity",
+    ),
+    (
+        "components::Input::content_type",
+        "Native platform text entry and password handling",
+    ),
+    (
+        "components::Input::context_menu",
+        "Callback receives native menu or clipboard data",
+    ),
+    (
+        "components::Input::focus_bordered",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::Input::focus_policy",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::h",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::Input::h_full",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::Input::id",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::mask_toggle",
+        "Native platform text entry and password handling",
+    ),
+    (
+        "components::Input::on_paste",
+        "Callback receives native menu or clipboard data",
+    ),
+    (
+        "components::Input::on_token_click",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::Input::on_token_hover",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    ("components::Input::prefix", "Native child element slot"),
+    (
+        "components::Input::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::Input::readonly",
+        "Native selectable read-only editor",
+    ),
+    (
+        "components::Input::role",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::size",
+        "Field geometry and decoration use the host style context",
+    ),
+    ("components::Input::suffix", "Native child element slot"),
+    (
+        "components::Input::tab_index",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::Input::token",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::InputGroup",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::addon",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::aria_label",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::disabled",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::input",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::invalid",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::new",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::readonly",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupAddon",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupAddon::align",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupAddon::new",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::accessibility_label",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::dropdown_caret",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::icon",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::label",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::loading",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::loading_icon",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::new",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::on_click",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::outline",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::tab_index",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::tooltip",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::tooltip_show_delay",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupButton::variant",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupInput",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupText",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupText::new",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroupTextarea",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputProps::field accessibility_id",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::InputProps::field appearance",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::InputProps::field aria_label",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::InputProps::field bordered",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::InputProps::field cleanable",
+        "Native clear button for an editor entity",
+    ),
+    (
+        "components::InputProps::field content_type",
+        "Native platform text entry and password handling",
+    ),
+    (
+        "components::InputProps::field focus_bordered",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::InputProps::field focus_policy",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::InputProps::field mask_toggle",
+        "Native platform text entry and password handling",
+    ),
+    (
+        "components::InputProps::field readonly",
+        "Native selectable read-only editor",
+    ),
+    (
+        "components::InputProps::field size",
+        "Field geometry and decoration use the host style context",
+    ),
+    (
+        "components::InputProps::field tab_index",
+        "Native element identity, accessibility and focus configuration",
+    ),
+    (
+        "components::InputToken",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::InputToken::icon",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::InputToken::new",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::Textarea",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::accessibility_id",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::appearance",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::aria_label",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::bordered",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::context_menu",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::disabled",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::h",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::new",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::on_paste",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::on_token_click",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::Textarea::on_token_hover",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::Textarea::readonly",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::role",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::tab_index",
+        "Native multiline editor backed by TextareaState",
+    ),
+    (
+        "components::Textarea::token",
+        "Inline token rendering and pointer callbacks use editor spans",
+    ),
+    (
+        "components::fn clear_button",
+        "Native clear button for an editor entity",
+    ),
     (
         "components::Button::active_bg",
         "Native pressed-state paint",
@@ -541,7 +992,7 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Plot handles over a host-owned PlotSurface: the host owns the values and writes them back per drag event; documents have no plot-editing surface.",
     ),
     (
-        "overlays::Popover::anchor_point",
+        "components::Popover::anchor_point",
         "Point anchor for host-positioned popovers (a plot handle's typed-value popover); documents anchor popovers to their trigger.",
     ),
     (
@@ -1577,7 +2028,7 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Host-side SegmentedControl API (bus registration, overflow mode, measurement); documents use the segmented-control node.",
     ),
     (
-        "overlays::PopupMenu::section_style",
+        "components::PopupMenu::section_style",
         "Per-menu section label style for Rust hosts; documents style sections through the theme.",
     ),
     (
@@ -1725,19 +2176,19 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "The compiled layout is built by the host from its registry.",
     ),
     (
-        "overlays::Popover::track_focus",
+        "components::Popover::track_focus",
         "A caller supplies a native FocusHandle. Document triggers use the component default.",
     ),
     (
-        "overlays::Tooltip::action",
+        "components::Tooltip::action",
         "A native GPUI action supplies its shortcut. The explicit key-binding string is the declarative equivalent.",
     ),
     (
-        "overlays::PopupMenu::action_context",
+        "components::PopupMenu::action_context",
         "A native FocusHandle controls how Rust actions dispatch. Documents receive select IDs.",
     ),
     (
-        "overlays::PopupMenu::is_empty",
+        "components::PopupMenu::is_empty",
         "Read-only menu state query for native callers.",
     ),
     (
@@ -4111,7 +4562,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
 const PROTOCOL_CONTROLS: &[&str] = &[
     "components::ToggleControl",
     "components::CycleControl",
-    "components::TextInputControl",
     "components::Select",
     "components::SelectProps",
     "components::SelectState",
@@ -4243,6 +4693,8 @@ fn covered(surface: &str) -> bool {
     if let Some(field) = method.strip_prefix("field ") {
         let name = match (owner, field) {
             ("charts::ChartSpec", "x" | "y" | "right") => "axes".into(),
+            ("components::HoverCardProps", "open_delay") => "open-delay-ms".into(),
+            ("components::HoverCardProps", "close_delay") => "close-delay-ms".into(),
             (_, field) => field.replace('_', "-"),
         };
         if owner == "code::DecorationLayerOptions" {
@@ -4312,7 +4764,7 @@ fn covered(surface: &str) -> bool {
             .find(|prop| prop.name == "placements")
             .is_some_and(|prop| prop.schema()["items"]["properties"].get(method).is_some());
     }
-    if method == "content" && matches!(owner, "overlays::Popover" | "overlays::HoverCard") {
+    if method == "content" && matches!(owner, "components::Popover" | "components::HoverCard") {
         return spec.accepts_children;
     }
     match method {
@@ -4367,22 +4819,26 @@ fn covered(surface: &str) -> bool {
                     "slots".into()
                 }
                 ("flow::FlowState", "arrange") => "layout".into(),
-                ("overlays::Popover" | "overlays::HoverCard", "trigger") => "trigger-label".into(),
-                ("overlays::Popover" | "overlays::HoverCard", "trigger_style") => {
+                ("components::Popover" | "components::HoverCard", "trigger") => {
+                    "trigger-label".into()
+                }
+                ("components::Popover" | "components::HoverCard", "trigger_style") => {
                     "trigger-full-width".into()
                 }
-                ("overlays::Popover" | "overlays::HoverCard", "on_open_change") => "change".into(),
-                ("overlays::HoverCard", "open_delay") => "open-delay-ms".into(),
-                ("overlays::HoverCard", "close_delay") => "close-delay-ms".into(),
-                ("overlays::Tooltip", "element" | "build") => "text".into(),
-                ("overlays::ContextMenuExt", "context_menu") => "items".into(),
-                ("overlays::DropdownMenu", "dropdown_menu") => "items".into(),
-                ("overlays::DropdownMenu", "dropdown_menu_with_anchor") => "anchor".into(),
-                ("overlays::PopupMenu", "min_w") => "min-width".into(),
-                ("overlays::PopupMenu", "max_w") => "max-width".into(),
-                ("overlays::PopupMenu", "max_h") => "max-height".into(),
+                ("components::Popover" | "components::HoverCard", "on_open_change") => {
+                    "change".into()
+                }
+                ("components::HoverCard", "open_delay") => "open-delay-ms".into(),
+                ("components::HoverCard", "close_delay") => "close-delay-ms".into(),
+                ("components::Tooltip", "element" | "build") => "text".into(),
+                ("components::ContextMenuExt", "context_menu") => "items".into(),
+                ("components::DropdownMenu", "dropdown_menu") => "items".into(),
+                ("components::DropdownMenu", "dropdown_menu_with_anchor") => "anchor".into(),
+                ("components::PopupMenu", "min_w") => "min-width".into(),
+                ("components::PopupMenu", "max_w") => "max-width".into(),
+                ("components::PopupMenu", "max_h") => "max-height".into(),
                 (
-                    "overlays::PopupMenu",
+                    "components::PopupMenu",
                     "build" | "rebuild" | "item" | "label" | "separator" | "submenu" | "link"
                     | "menu",
                 ) => "items".into(),
@@ -4421,7 +4877,7 @@ fn covered(surface: &str) -> bool {
                 ("layout::ScrollArea", "both") => "scroll-x".into(),
                 ("layout::Space", "h") => "height".into(),
                 ("layout::Space", "w") => "width".into(),
-                ("overlays::FloatingTooltip", "options") => "side".into(),
+                ("components::FloatingTooltip", "options") => "side".into(),
                 ("tree::TreeView", "inspector_controls") => "searchable".into(),
                 ("overlays::SpotlightState", "group") => "actions".into(),
                 ("timeline::EventTimelineState", "replace") => "events".into(),

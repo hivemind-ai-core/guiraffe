@@ -37,27 +37,29 @@ fn retained_highlight_ranges(
 
     let mut merged: Vec<Range<usize>> = Vec::new();
     for range in ranges {
-        if let Some(last) = merged.last_mut() {
-            if range.start <= last.end {
-                last.end = last.end.max(range.end);
-                continue;
-            }
+        if let Some(last) = merged.last_mut()
+            && range.start <= last.end
+        {
+            last.end = last.end.max(range.end);
+            continue;
         }
         merged.push(range);
     }
     merged
 }
 
-use crate::kit::{
-    ActiveTheme, IndexPath, Selectable, ThemeStyled as _, actions, h_flex,
+use crate::menu::MenuRow;
+use crate::{
     input::{
         self, EditorState,
         popovers::{CaretAnchoredPopup, editor_popover, render_markdown},
     },
-    label::Label,
-    list::{List, ListDelegate, ListEvent, ListState},
+    kit::{
+        ActiveTheme, IndexPath, Selectable, ThemeStyled as _, actions, h_flex,
+        label::Label,
+        list::{List, ListDelegate, ListEvent, ListState},
+    },
 };
-use crate::menu::MenuRow;
 
 struct ContextMenuDelegate {
     query: SharedString,
@@ -211,13 +213,13 @@ impl ListDelegate for ContextMenuDelegate {
         };
 
         self.menu.update(cx, |this, cx| {
-            this.select_item(&item, window, cx);
+            this.select_item(item, window, cx);
         });
     }
 }
 
 /// A context menu for code completions and code actions.
-pub struct CompletionMenu {
+pub(crate) struct CompletionMenu {
     offset: usize,
     editor: WeakEntity<EditorState>,
     list: Entity<ListState<ContextMenuDelegate>>,
@@ -253,11 +255,8 @@ impl CompletionMenu {
             let _subscriptions =
                 vec![
                     cx.subscribe(&list, |this: &mut Self, _, ev: &ListEvent, cx| {
-                        match ev {
-                            ListEvent::Confirm(_) => {
-                                this.dismiss(cx);
-                            }
-                            _ => {}
+                        if let ListEvent::Confirm(_) = ev {
+                            this.dismiss(cx);
                         }
                         cx.notify();
                     }),

@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use super::{Input, TextareaState};
-use crate::kit::input_menu::InputMenu;
+use crate::input::input_menu::InputMenu;
 use crate::kit::{RoleOverride, Sizable, Size, StyledExt as _};
 
 /// A styled ordinary multi-line text field.
@@ -31,9 +31,9 @@ pub struct Textarea {
     /// An optional context menu builder to allow a custom context menu.
     ///
     /// If set, this overrides the built-in context menu.
-    context_menu_builder: Option<Rc<dyn Fn(InputMenu, &mut Window, &mut App) -> InputMenu>>,
+    context_menu_builder: Option<super::ContextMenuBuilder>,
 
-    paste_handler: Option<Rc<dyn Fn(&gpui::ClipboardItem, &mut Window, &mut App) -> bool>>,
+    paste_handler: Option<super::PasteHandler>,
 }
 
 impl Textarea {

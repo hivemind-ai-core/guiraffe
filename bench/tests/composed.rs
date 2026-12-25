@@ -6,11 +6,9 @@ use std::{
 
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::{
-    Sizable,
-    badge::Badge,
-    checkbox::Checkbox,
+use guiraffe_components::{
     input::{Input, InputState},
+    kit::{Sizable, badge::Badge, checkbox::Checkbox},
 };
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, Focusable, HeadlessAppContext, InteractiveElement,

@@ -7,7 +7,7 @@ use std::{
 };
 
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
-use guiraffe_components::kit::input::{Input, InputState};
+use guiraffe_components::input::{Input, InputState};
 use guiraffe_core::{GuiraffeTheme, Variant, state::StateKind};
 use guiraffe_datagrid::Nav;
 use guiraffe_gpui::{
@@ -833,7 +833,12 @@ impl Render for SheetState {
                 .top(bounds.origin.y)
                 .w(bounds.size.width)
                 .h(bounds.size.height)
-                .child(Input::new(input).h_full().w_full())
+                .child(
+                    Input::new(input)
+                        .size(guiraffe_core::Size::Md)
+                        .h_full()
+                        .w_full(),
+                )
         });
         let grid = div()
             .id("sheet")

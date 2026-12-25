@@ -1,6 +1,6 @@
 use crate::common;
+use guiraffe_components::input::{Enter, Input, InputEvent, InputState};
 use guiraffe_components::kit::base::Root;
-use guiraffe_components::kit::input::{Enter, Input, InputEvent, InputState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, Entity, IntoElement, Render, SharedString,
     Subscription, TestAppContext, Window, WindowHandle, div, point, prelude::*, px, size,
@@ -46,7 +46,10 @@ fn editing_form(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<EditingF
             let first = cx.new(|cx| InputState::new(window, cx));
             let second = cx.new(|cx| InputState::new(window, cx));
             let subscription = cx.subscribe(&first, |this: &mut EditingForm, input, event, cx| {
-                if let InputEvent::PressEnter { secondary, shift } = event {
+                if let InputEvent::Submitted {
+                    secondary, shift, ..
+                } = event
+                {
                     this.submissions
                         .push((input.read(cx).value(), *secondary, *shift));
                 }

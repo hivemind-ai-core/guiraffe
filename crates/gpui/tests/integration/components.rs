@@ -1,12 +1,11 @@
 use crate::common;
 use guiraffe_components::button::{Button, DropdownButton};
 use guiraffe_components::kit::Sizable as _;
-use guiraffe_components::kit::{
-    Disableable,
-    input::{Input, InputState, Textarea, TextareaState},
-    progress::Progress,
-};
 use guiraffe_components::popover::Popover;
+use guiraffe_components::{
+    input::{Input, InputState, Textarea, TextareaState},
+    kit::{Disableable, progress::Progress},
+};
 use guiraffe_gpui::test::{TestQueryExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Context, Entity, TestAppContext, Window, div, prelude::*, px, size,

@@ -23,7 +23,6 @@ mod icon;
 mod index_path;
 pub(crate) mod root;
 mod styled;
-mod touch_selection;
 mod virtual_list;
 mod window_border;
 
@@ -38,8 +37,6 @@ pub mod color_picker;
 pub use guiraffe_text::description_list;
 pub use guiraffe_text::highlighter;
 pub mod history;
-pub mod input;
-mod input_menu;
 pub mod kbd;
 pub mod list;
 pub mod progress;
@@ -50,7 +47,7 @@ pub mod scroll;
 mod skeleton;
 // Private: the colour picker separators.
 #[allow(dead_code)]
-mod separator;
+pub(crate) mod separator;
 // Hidden: the rotating loading icon of Button, Input, `guiraffe_components` icon buttons
 // and overlay veils. It folds into `guiraffe_components::Loader` in #299 WP11.
 #[doc(hidden)]
@@ -69,6 +66,7 @@ pub mod switch;
 pub mod text;
 pub mod theme;
 
+pub use crate::input::{Rope, RopeExt, RopeLines};
 pub use crate::kit::Disableable;
 pub use crate::kit::base::Root;
 pub use crate::kit::base::animation;
@@ -81,7 +79,6 @@ pub use element_ext::*;
 pub use global_state::GlobalState;
 pub use icon::*;
 pub use index_path::IndexPath;
-pub use input::{Rope, RopeExt, RopeLines};
 pub use resizable::{
     ResizablePanel, ResizablePanelEvent, ResizablePanelGroup, ResizableState, h_resizable,
     resizable_panel, resize_handle, resize_handle_appearance, v_resizable,
@@ -116,7 +113,7 @@ pub fn init(cx: &mut App) {
     global_state::init(cx);
     root::init(cx);
     crate::kit::base::init(cx);
-    input::init(cx);
+    crate::input::init(cx);
     list::init(cx);
     crate::select::init(cx);
     crate::popover::init(cx);

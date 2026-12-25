@@ -5,11 +5,11 @@
 
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::Sizable;
-use guiraffe_components::kit::{
-    checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
-};
 use guiraffe_components::{Card, Text, Title};
+use guiraffe_components::{
+    input::{Input, InputEvent, InputState},
+    kit::checkbox::Checkbox,
+};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant, focus_scope};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, Hsla, IntoElement, Render, SharedString, Subscription,
@@ -98,7 +98,7 @@ impl SignupForm {
             .into_iter()
             .map(|input| {
                 cx.subscribe(input, |_, _, event: &InputEvent, cx| {
-                    if matches!(event, InputEvent::Change) {
+                    if matches!(event, InputEvent::Changed(_)) {
                         cx.notify();
                     }
                 })

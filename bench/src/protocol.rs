@@ -185,7 +185,18 @@ impl Render for Transport {
 }
 impl Render for ControlHost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().children(self.0.iter().cloned())
+        div().children(self.0.iter().cloned().map(|view| {
+            use guiraffe_components::{
+                input::{Input, InputState},
+                kit::{Sizable, Size},
+            };
+            match view.downcast::<InputState>() {
+                Ok(input) => Input::new(&input)
+                    .with_size(Size::Medium)
+                    .into_any_element(),
+                Err(view) => view.into_any_element(),
+            }
+        }))
     }
 }
 impl Controls {
@@ -236,10 +247,10 @@ impl Controls {
                         .build(window, cx)
                         .into(),
                         4 => with_path(
-                            TextInputControl::new().value("x"),
+                            guiraffe_components::input::InputState::builder().value("x"),
                             path,
-                            TextInputBuilder::path,
-                            TextInputBuilder::element_id,
+                            guiraffe_components::input::InputBuilder::path,
+                            guiraffe_components::input::InputBuilder::element_id,
                         )
                         .build(window, cx)
                         .into(),
@@ -337,7 +348,7 @@ struct HostControls {
     button: Entity<Transport>,
     checkbox: Entity<guiraffe_components::controls::ToggleControl>,
     slider: Entity<guiraffe_components::controls::ValueControl>,
-    input: Entity<guiraffe_components::controls::TextInputControl>,
+    input: Entity<guiraffe_components::input::InputState>,
     select: Entity<guiraffe_components::SelectState>,
     tabs: Entity<guiraffe_components::SegmentedControl>,
     latched: Entity<guiraffe_components::controls::ToggleControl>,
@@ -369,7 +380,9 @@ impl HostWrites {
                     .style(ValueStyle::SLIDER)
                     .path("host/slider")
                     .build(window, cx),
-                input: TextInputControl::new().path("host/input").build(window, cx),
+                input: guiraffe_components::input::InputState::builder()
+                    .path("host/input")
+                    .build(window, cx),
                 select: guiraffe_components::SelectState::builder()
                     .options(["a", "b"])
                     .path("host/select")
@@ -439,8 +452,8 @@ impl HostWrites {
                     s.set_label(label, cx);
                 });
                 c.input.update(cx, |s, cx| {
-                    s.set_value(label, cx);
-                    s.set_placeholder(label, cx);
+                    s.set_bound_value(label.into(), cx);
+                    s.set_bound_placeholder(label, cx);
                 });
                 c.select.update(cx, |s, cx| {
                     s.set_selected(Some(usize::from(on)), cx);

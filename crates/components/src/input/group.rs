@@ -19,11 +19,12 @@ use gpui::{
 };
 
 use crate::button::{Button, Variant};
-use crate::kit::{
-    ActiveTheme as _, Disableable, FocusableExt as _, Icon, Selectable, Sizable, Size,
-    StyleSized as _, StyledExt as _, h_flex,
+use crate::{
     input::{Input, Textarea},
-    v_flex,
+    kit::{
+        ActiveTheme as _, Disableable, FocusableExt as _, Icon, Selectable, Sizable, Size,
+        StyleSized as _, StyledExt as _, h_flex, v_flex,
+    },
 };
 
 /// A shared frame around one text control and any number of explicitly aligned addons.
@@ -241,7 +242,7 @@ impl RenderOnce for InputGroup {
             .when(disabled, |this| this.bg(background).opacity(0.5))
             .when(appearance.ring.is_some(), |this| this.border_color(border))
             .when_some(appearance.ring.filter(|_| show_ring), |this, ring| {
-                crate::kit::styled::focus_ring(this, window, ring)
+                crate::kit::focus_ring(this, window, ring)
             })
             .when_some(state.filter(|_| !disabled), |this, state| {
                 this.on_mouse_down(MouseButton::Left, move |_, window, cx| {

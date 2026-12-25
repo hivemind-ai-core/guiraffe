@@ -124,25 +124,25 @@ impl SyntaxContextProvider for TreeSitterSyntaxContext {
         }
         let mut current = node;
         while let Some(n) = current {
-            if n.is_named() {
-                if let Some(context) = Self::classify(n.kind()) {
-                    // String delimiters delimit the scope: inserting at its start
-                    // is outside, while inserting before its end is inside.
-                    if context == crate::kit::base::input::SyntaxContext::String
-                        && offset == n.start_byte()
-                        && matches!(
-                            n.kind(),
-                            "string"
-                                | "string_literal"
-                                | "raw_string_literal"
-                                | "template_string"
-                                | "string_start"
-                        )
-                    {
-                        return crate::kit::base::input::SyntaxContext::Code;
-                    }
-                    return context;
+            if n.is_named()
+                && let Some(context) = Self::classify(n.kind())
+            {
+                // String delimiters delimit the scope: inserting at its start
+                // is outside, while inserting before its end is inside.
+                if context == crate::kit::base::input::SyntaxContext::String
+                    && offset == n.start_byte()
+                    && matches!(
+                        n.kind(),
+                        "string"
+                            | "string_literal"
+                            | "raw_string_literal"
+                            | "template_string"
+                            | "string_start"
+                    )
+                {
+                    return crate::kit::base::input::SyntaxContext::Code;
                 }
+                return context;
             }
             current = n.parent();
         }
@@ -157,13 +157,11 @@ impl SyntaxContextProvider for TreeSitterSyntaxContext {
                 if node.end_byte() == offset
                     && Self::classify(node.kind())
                         == Some(crate::kit::base::input::SyntaxContext::Comment)
-                {
-                    if node.kind() == "line_comment"
+                    && (node.kind() == "line_comment"
                         || (node.kind() == "comment"
-                            && Self::starts_line_comment(text, node.start_byte()))
-                    {
-                        return crate::kit::base::input::SyntaxContext::Comment;
-                    }
+                            && Self::starts_line_comment(text, node.start_byte())))
+                {
+                    return crate::kit::base::input::SyntaxContext::Comment;
                 }
                 previous = node.parent();
             }
@@ -193,7 +191,8 @@ mod tests {
             ("rust", "/// note\n", 9, SyntaxContext::Code),
             ("rust", "/* note */", 10, SyntaxContext::Code),
         ] {
-            let provider = syntax_context_provider(language).unwrap();
+            let provider =
+                syntax_context_provider(language).expect("syntax provider for test language");
             assert_eq!(
                 provider.context_at(&Rope::from_str(source), offset),
                 expected,
@@ -206,7 +205,7 @@ mod tests {
     #[test]
     fn closed_bracket_comment_is_not_a_line_comment() {
         use crate::kit::base::input::{Rope, SyntaxContext};
-        let provider = syntax_context_provider("cmake").unwrap();
+        let provider = syntax_context_provider("cmake").expect("syntax provider for test language");
         let text = Rope::from_str("#[[ note ]]");
         assert_eq!(provider.context_at(&text, text.len()), SyntaxContext::Code);
     }

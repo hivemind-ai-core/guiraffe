@@ -116,7 +116,7 @@ fn copy_selection(cx: &mut VisualTestContext) -> String {
         cx.write_to_clipboard(guiraffe_gpui::ClipboardItem::new_string(
             COPY_SENTINEL.into(),
         ));
-        window.dispatch_action(Box::new(guiraffe_components::kit::input::Copy), cx);
+        window.dispatch_action(Box::new(guiraffe_components::input::Copy), cx);
     });
     cx.run_until_parked();
     cx.update(|_, cx| {

@@ -7,12 +7,12 @@ use gpui::{
     px,
 };
 
-use crate::kit::{
-    StyledExt, ThemeStyled as _,
+use crate::{
     input::{EditorState, popovers::render_markdown},
+    kit::{StyledExt, ThemeStyled as _},
 };
 
-pub struct HoverPopover {
+pub(crate) struct HoverPopover {
     editor: Entity<EditorState>,
     /// The symbol range byte of the hover trigger.
     pub(crate) symbol_range: Range<usize>,
@@ -70,7 +70,7 @@ pub(crate) struct Popover {
     editor: Entity<EditorState>,
     range: Range<usize>,
     width_limit: Range<Pixels>,
-    content_builder: Box<dyn Fn(&mut Window, &mut App) -> AnyElement>,
+    content_builder: HoverBuilder,
 }
 
 impl Styled for Popover {
@@ -247,7 +247,7 @@ impl Element for Popover {
         // Mouse down out to hide.
         window.on_mouse_event(move |event: &MouseDownEvent, _, _, cx| {
             if !bounds.contains(&event.position) {
-                let _ = editor.update(cx, |editor, cx| {
+                editor.update(cx, |editor, cx| {
                     editor.clear_hover_state(cx);
                 });
             }
@@ -259,10 +259,12 @@ impl Element for Popover {
         let keep_open_region = trigger_bounds.union(&bounds);
         window.on_mouse_event(move |event: &MouseMoveEvent, _, _, cx| {
             if !keep_open_region.contains(&event.position) {
-                let _ = editor.update(cx, |editor, cx| {
+                editor.update(cx, |editor, cx| {
                     editor.clear_hover_state(cx);
                 });
             }
         })
     }
 }
+
+type HoverBuilder = Box<dyn Fn(&mut Window, &mut App) -> AnyElement>;

@@ -401,7 +401,7 @@ impl SignupForm {
             .into_iter()
             .map(|input| {
                 cx.subscribe(input, |_, _, event: &InputEvent, cx| {
-                    if matches!(event, InputEvent::Change) {
+                    if matches!(event, InputEvent::Changed(_)) {
                         cx.notify();
                     }
                 })
@@ -576,7 +576,7 @@ impl Orders {
         let _subscriptions = vec![
             // Typing in the search box filters the Customer column (definition 1).
             cx.subscribe(&search, |this, input, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
+                if matches!(event, InputEvent::Changed(_)) {
                     let needle = input.read(cx).value().trim().to_lowercase();
                     let filter: Option<Filter> = (!needle.is_empty()).then(|| {
                         Arc::new(move |cell: CellRef<'_>| {
@@ -943,7 +943,7 @@ impl Shell {
             &new_todo,
             window,
             |this, input, event: &InputEvent, window, cx| {
-                if let InputEvent::PressEnter { .. } = event {
+                if let InputEvent::Submitted { .. } = event {
                     let title = input.read(cx).value();
                     this.store.dispatch(AddTodo(title), cx);
                     input.update(cx, |input, cx| input.set_value("", window, cx));

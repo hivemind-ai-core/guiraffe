@@ -34,7 +34,10 @@ impl InputGroupButtonElement {
 
 pub(super) fn unwrapped_element(mut element: &mut AnyElement) -> &mut AnyElement {
     while element.downcast_mut::<AnyElement>().is_some() {
-        element = element.downcast_mut::<AnyElement>().unwrap();
+        let Some(inner) = element.downcast_mut::<AnyElement>() else {
+            unreachable!("checked nested element")
+        };
+        element = inner;
     }
     element
 }
@@ -66,11 +69,10 @@ impl Element for InputGroupButtonElement {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, AnyElement) {
-        let mut element = self
-            .button
-            .take()
-            .expect("input group button already rendered")
-            .render_in_group(self.disabled, window, cx);
+        let mut element = self.button.take().map_or_else(
+            || gpui::div().into_any_element(),
+            |button| button.render_in_group(self.disabled, window, cx),
+        );
         (element.request_layout(window, cx), element)
     }
 

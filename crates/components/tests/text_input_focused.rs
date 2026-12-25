@@ -2,6 +2,7 @@
 //! including during IME composition; a number field's typed entry; Unified typed entry on a
 //! knob and an XY pad), false once focus leaves (blur, Escape, Enter).
 use guiraffe_components::controls::*;
+use guiraffe_components::input::InputState;
 use guiraffe_gpui::{
     AnyView, Context, Entity, EntityInputHandler as _, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px,
@@ -15,7 +16,7 @@ impl Render for Host {
 }
 
 struct Mounted {
-    input: Entity<TextInputControl>,
+    input: Entity<InputState>,
     field: Entity<ValueControl>,
     knob: Entity<ValueControl>,
     pad: Entity<XyPadControl>,
@@ -25,9 +26,7 @@ fn mount(cx: &mut TestAppContext) -> (Mounted, &mut VisualTestContext) {
     cx.update(guiraffe_components::init);
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
-        let input = TextInputControl::new()
-            .placeholder("Name")
-            .build(window, cx);
+        let input = InputState::builder().placeholder("Name").build(window, cx);
         let field = ValueControl::new()
             .style(ValueStyle::NUMBER_FIELD)
             .range(0.0, 100.0)
@@ -66,10 +65,7 @@ fn focused(vcx: &mut VisualTestContext) -> bool {
 fn text_input_focus_flips_the_query(cx: &mut TestAppContext) {
     let (m, vcx) = mount(cx);
     assert!(!focused(vcx), "nothing focused yet");
-    let kit = vcx.update(|_, cx| m.input.read(cx).input().cloned());
-    let Some(kit) = kit else {
-        panic!("built with a window, so the kit state exists")
-    };
+    let kit = m.input.clone();
     vcx.update(|window, cx| kit.update(cx, |s, cx| s.focus(window, cx)));
     vcx.run_until_parked();
     assert!(focused(vcx), "a focused text input");

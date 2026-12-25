@@ -11,7 +11,7 @@ use gpui::{
     InspectorElementId, IntoElement, LayoutId, Pixels, Point, Size, Style, WeakEntity, Window, px,
 };
 
-use crate::kit::input::{EditorState, PrepaintCaretGeometry};
+use crate::input::{EditorState, PrepaintCaretGeometry};
 
 /// Computes the caret-anchored popup origin from fresh prepaint geometry.
 ///
@@ -36,7 +36,7 @@ pub(crate) fn caret_popup_anchor(geometry: PrepaintCaretGeometry) -> Point<Pixel
 /// `deferred()` so the prepaint runs after the input's prepaint.
 pub(crate) struct CaretAnchoredPopup {
     editor: WeakEntity<EditorState>,
-    build: Box<dyn Fn(Point<Pixels>, &mut Window, &mut App) -> AnyElement>,
+    build: CaretBuilder,
     content: Option<AnyElement>,
 }
 
@@ -130,3 +130,5 @@ impl IntoElement for CaretAnchoredPopup {
         self
     }
 }
+
+type CaretBuilder = Box<dyn Fn(Point<Pixels>, &mut Window, &mut App) -> AnyElement>;

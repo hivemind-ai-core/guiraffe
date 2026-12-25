@@ -2,7 +2,6 @@ use super::{
     item::{Kind, PopupMenuItem},
     row::MenuRow,
 };
-use crate::controls::{Identified, Identity, action, enabled, index_payload, route};
 use crate::kit::ThemeStyled as _;
 use crate::kit::actions::{Cancel, Confirm, SelectDown, SelectUp};
 use crate::kit::actions::{SelectLeft, SelectRight};
@@ -17,6 +16,9 @@ use gpui::{
     Window, anchored, deferred, div, prelude::FluentBuilder, px, rems,
 };
 use gpui::{ClickEvent, MouseDownEvent, OwnedMenuItem, Point, Subscription};
+use guiraffe_core::protocol::control::{
+    Identified, Identity, action, enabled, index_payload, route,
+};
 
 use super::section::resolve_menu_section;
 use guiraffe_core::{

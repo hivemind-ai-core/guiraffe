@@ -4,7 +4,7 @@
 
 use std::{fmt::Write as _, sync::Arc};
 
-use guiraffe_components::kit::input::{Input, InputEvent, InputState};
+use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::{SegmentedControl, SegmentedEvent, Text, Title};
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_datagrid::{
@@ -118,7 +118,7 @@ impl Orders {
         let _subscriptions = vec![
             // Typing in the search box filters the Customer column (definition 1).
             cx.subscribe(&search, |this, input, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
+                if matches!(event, InputEvent::Changed(_)) {
                     let needle = input.read(cx).value().trim().to_lowercase();
                     let filter: Option<Filter> = (!needle.is_empty()).then(|| {
                         Arc::new(move |cell: CellRef<'_>| {

@@ -178,6 +178,24 @@ pub trait InputModeKind: sealed::Sealed + Sized + 'static {
     /// does not carry an editor's worth of machinery.
     type Extras: InputExtras;
 
+    #[doc(hidden)]
+    fn mount_control(
+        _: &mut InputBaseState<Self>,
+        _: &mut Window,
+        _: &mut gpui::Context<InputBaseState<Self>>,
+    ) {
+    }
+
+    #[doc(hidden)]
+    fn host_write(_: &mut InputBaseState<Self>) {}
+
+    #[doc(hidden)]
+    fn notify_change(_: &mut InputBaseState<Self>, cx: &mut gpui::Context<InputBaseState<Self>>) {
+        cx.emit(super::InputEvent::Changed(
+            guiraffe_core::protocol::Source::Keyboard,
+        ));
+    }
+
     /// Drives the syntax highlighter after the text changed.
     ///
     /// Only a code editor has one. The engine's edit path is generic over the
@@ -357,11 +375,26 @@ pub trait InputModeKind: sealed::Sealed + Sized + 'static {
 impl InputModeKind for InputMode {
     const MULTI_LINE: bool = false;
 
-    /// A single-line field needs nothing beyond the shared engine. Masking,
-    /// validation and number stepping live there: together they are ~120 bytes
-    /// and their access sites sit inside the shared edit path, so separating
-    /// them would cost more in dispatch than it saves.
-    type Extras = ();
+    type Extras = super::SingleLineExtras;
+
+    fn mount_control(
+        state: &mut InputBaseState<Self>,
+        window: &mut Window,
+        cx: &mut gpui::Context<InputBaseState<Self>>,
+    ) {
+        state.mount_control(window, cx);
+    }
+
+    fn host_write(state: &mut InputBaseState<Self>) {
+        state.note_host_write();
+    }
+
+    fn notify_change(
+        state: &mut InputBaseState<Self>,
+        cx: &mut gpui::Context<InputBaseState<Self>>,
+    ) {
+        state.route_change(cx);
+    }
 }
 impl InputModeKind for TextareaMode {
     const MULTI_LINE: bool = true;

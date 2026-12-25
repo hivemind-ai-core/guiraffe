@@ -316,7 +316,7 @@ impl InputBaseState<EditorMode> {
     /// The current identifier prefix is used to refine the menu. An empty
     /// prefix still asks the provider for suggestions. There is no default
     /// keybinding; applications can dispatch [`ShowCompletions`] in the
-    /// `Input && mode == editor` context or call this method from a command.
+    /// `GrInput && mode == editor` context or call this method from a command.
     ///
     /// Disabled/readonly editors, IME preedit, and an already-open completion
     /// menu are left alone. A new request cancels the previous overlay request

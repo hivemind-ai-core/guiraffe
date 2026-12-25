@@ -1,7 +1,7 @@
 //! API conventions §12: Gantt and tracks views are keyboard-operable when focused (opt-in), a pointer
 //! press preserves focus by default, items expose roles / labels / selected state, locked items use
 //! disabled tokens, and focus / selection never move layout.
-use guiraffe_components::kit::input::{Input, InputState};
+use guiraffe_components::input::{Input, InputState};
 use guiraffe_core::focus_scope;
 use guiraffe_gpui::{
     AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, Render,

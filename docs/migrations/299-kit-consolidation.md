@@ -14,7 +14,7 @@ GUIraffe carries its own [fork and platform backends](../gpui-fork.md). Check th
 dependency graph for a second GPUI before mixing entities, windows or actions across crates.
 
 The facade exposes GPUI, extensions and test helpers. Split out imports that used to come
-through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone. Input,
+through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone.
 ColorPicker and the other remaining styled controls are in
 `guiraffe_components::kit`, and their headless halves in `guiraffe_components::kit::base`.
 Those paths are transitional: Phase 2 replaces each control in place.
@@ -24,9 +24,7 @@ GUIraffe is now Apache-2.0. Update the dependency and attribution inventory usin
 These include the separate Lucide ISC and Feather notices.
 
 For example, change `gpui_kit::component::menu::PopupMenu` to
-`guiraffe_components::menu::PopupMenu`. Input subscriptions still match
-`guiraffe_components::kit::input::InputEvent::Change` at this revision; keep the proposed
-`Changed(source)` change out of this migration.
+`guiraffe_components::menu::PopupMenu`.
 Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 `guiraffe_core::GuiraffeTheme`.
 
@@ -51,7 +49,7 @@ Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 | Kit test helpers and text observation | Enable `guiraffe-gpui/test-support`. Use `guiraffe_gpui::test_support` and `guiraffe_gpui::{TestSupportExt, TestTextExt}`. |
 | Base geometry, styling and placement | `guiraffe_gpui::{Placement, Side, StyledExt, KitEdges}` |
 | Control sizing and state traits | `guiraffe_core::props::{Sizable, Size, Disableable, Selectable, FocusableExt}` |
-| Text engine, editor state, selection and highlighting | `guiraffe_text::{text, input, text_selection, selectable_text, highlighter, styled, description_list}`. The styled input control still lives in `guiraffe_components::kit::input`. |
+| Text engine, editor state, selection and highlighting | `guiraffe_text::{text, input, text_selection, selectable_text, highlighter, styled, description_list}`. The styled input control is in `guiraffe_components::input`. |
 | Scrollbar, scrolling, virtual list and resizable panels | `guiraffe_layout::scroll::{Scrollbar, ScrollableElement, ScrollbarMode}`, `guiraffe_layout::virtual_list` and `guiraffe_layout::splitter_engine` |
 | Kit easing, springs and animation helpers | `guiraffe_motion::kit::motion::{Easing, Spring}` and `guiraffe_motion::kit::animation`. The crate-root motion types have a separate API. |
 | Kit dock types and panel traits | `guiraffe_dnd::dock::{DockArea, DockLayout, DockSkin, BasePanel, Panel, PanelEvent, panel_handle}`. Use `new_dock` for the managed drag overlay. The panicking `From<&dyn PanelView> for Entity<T>` is gone; use `panel.view().downcast::<T>()` and handle the error. |
@@ -79,7 +77,7 @@ Both `Lg` and `Xl` currently map to `Large`.
 | `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogContent`, `DialogFooter`, `DialogAction`, `DialogClose` | The `Modal…` part of the same name in `guiraffe_overlays` |
 | Headless `Dialog`, `AlertDialog`, `Sheet`, `Toast*` parts | No replacement; build on `Modal`, `Drawer` and `Toast` |
 | `NotificationDelivery`, `NotificationSettings::{placement, delivery}` | `Toast::position`, and `desktop::DesktopNotification` for system notifications |
-| `window.focused_input(cx)`, `window.has_focused_input(cx)` | `guiraffe_components::kit::input::InputWindowExt` |
+| `window.focused_input(cx)`, `window.has_focused_input(cx)` | `guiraffe_components::input::InputWindowExt` |
 
 The document widget `drawer` no longer has `resizable`, which never did anything.
 
@@ -193,6 +191,26 @@ clicks, keyboard activation and the bus action `activate`. Use `on_activate` to 
 `Button("remove") { .path("edit/remove") on_click => Remove }`. Disabled and loading
 buttons reject activation.
 
+## WP7 Input
+
+Import `Input`, `InputProps`, `InputState` and `InputEvent` from
+`guiraffe_components::input`. Replace `TextInputControl` with the editor entity itself.
+Use `InputState::builder().path("review/reason").build(window, cx)` for a registered
+field, or `.build_later(cx)` before the window exists. Draw it with
+`Input::new(&state).props(props)`. Unregistered fields can still use
+`cx.new(|cx| InputState::new(window, cx))`. In `ui!`, change the bound control
+name to `InputState` and keep the existing value binding and path.
+
+Match `InputEvent::Changed(source)` on edits and
+`InputEvent::Submitted { source, secondary, shift }` on Return.
+`Focus` and `Blur` are unchanged. Host writes through `set_value` are silent.
+Use `set_bound_value` for store updates without a window. Value and XY pad typed
+entry use the same event names.
+
+Rename the key context `Input` to `GrInput`. Replace `InputStyles` with
+`Styled` methods on the field. Size comes from the current style context unless
+set explicitly. Use `.size(guiraffe_core::Size::Md)` for the former Medium default.
+
 ## WP8 Select
 
 There is one select: `guiraffe_components::{Select, SelectState, SelectEvent, SelectOption,
@@ -293,7 +311,7 @@ exports the four controls, and `guiraffe_overlays::position` is now
 A popover is now one element rather than a surface inside a dialog, so its `Styled` calls
 apply to the element that takes focus.
 
-## Planned per-control API changes (WP7–WP11)
+## Planned per-control API changes (WP11)
 
 These packages are pending. Keep the current imports and event handling until the
 corresponding package lands. The source split under `guiraffe_components::controls`
@@ -301,7 +319,6 @@ preserves the existing public paths.
 
 | Package | Passage work to revisit |
 |---|---|
-| WP7 Input | Change events, programmatic writes and typed entry |
 | WP11 Display | Icon element, switches, checkboxes, progress, badges and color picker |
 
 Verify the final imports against the release revision before changing Passage. The

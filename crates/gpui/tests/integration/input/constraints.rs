@@ -3,8 +3,8 @@
 //! cannot currently be covered through the public test API.
 
 use crate::common;
+use guiraffe_components::input::{Input, InputContentType, InputEvent, InputState};
 use guiraffe_components::kit::base::Root;
-use guiraffe_components::kit::input::{Input, InputContentType, InputEvent, InputState};
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable, Subscription,
     TestAppContext, Window, WindowHandle, div, point, prelude::*, test::TestWindowExt,
@@ -63,7 +63,7 @@ fn fixture(
         cx.new(|cx| {
             let input = cx.new(|cx| configure(InputState::new(window, cx)));
             let subscription = cx.subscribe(&input, |this: &mut Constraints, _, event, _| {
-                if matches!(event, InputEvent::Change) {
+                if matches!(event, InputEvent::Changed(_)) {
                     this.changes += 1;
                 }
             });

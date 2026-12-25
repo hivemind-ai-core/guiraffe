@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use guiraffe_components::kit::input::{Input, InputEvent, InputState};
+use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::{ActionIcon, Text, Title};
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Scheme, Size, StateKind, Variant, focus_ring, focus_scope,
@@ -62,7 +62,7 @@ impl Showcase {
             .unwrap_or(0);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search components…"));
         cx.subscribe_in(&search, window, |this, input, ev, _, cx| {
-            if let InputEvent::Change = ev {
+            if let InputEvent::Changed(_) = ev {
                 this.query = input.read(cx).value();
                 cx.notify();
             }
@@ -255,7 +255,11 @@ impl Render for Showcase {
                         .size(Size::Sm),
                     )
                     .child(div().flex_1())
-                    .child(div().w(px(260.)).child(Input::new(&self.search)))
+                    .child(
+                        div()
+                            .w(px(260.))
+                            .child(Input::new(&self.search).size(guiraffe_core::Size::Md)),
+                    )
                     .child(
                         ActionIcon::new(
                             "theme",
@@ -326,7 +330,13 @@ impl Render for Showcase {
                                             "recipes" => "DataUi screen document".to_string(),
                                             "charts" => "guiraffe-charts".to_string(),
                                             k => {
-                                                format!("guiraffe-{} · {}", k, e.covers.join(", "))
+                                                // A control another crate owns goes by its plain name.
+                                                let names = e
+                                                    .covers
+                                                    .iter()
+                                                    .map(|c| c.rsplit("::").next().unwrap_or(*c))
+                                                    .collect::<Vec<_>>();
+                                                format!("guiraffe-{} · {}", k, names.join(", "))
                                             }
                                         })
                                         .size(Size::Xs)

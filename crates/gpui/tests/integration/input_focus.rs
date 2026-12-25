@@ -2,10 +2,10 @@ use crate::common;
 use guiraffe_components::kit::Sizable as _;
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::base::Root;
-use guiraffe_components::kit::input::{
+use guiraffe_components::input::{
     AnyInputState, Editor, EditorState, Input, InputState, Textarea, TextareaState,
 };
+use guiraffe_components::kit::base::Root;
 use guiraffe_gpui::{
     AppContext, Context, Entity, Focusable, TestAppContext, Window, WindowHandle, div, point,
     prelude::*,
@@ -28,6 +28,7 @@ impl Render for InputFocus {
         div().size_full().flex().flex_col().p_4().gap_4().children(
             INPUT_IDS.into_iter().enumerate().map(|(ix, id)| {
                 Input::new(&self.inputs[ix])
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .id(id)
                     .w_96()
                     .aria_label(INPUT_LABELS[ix])

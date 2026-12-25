@@ -11,8 +11,8 @@ use gpui::{
     TouchPhase, Window, anchored, deferred, div, px,
 };
 
-use crate::kit::{input::AnyInputState, root::WindowState};
 use crate::menu::PopupMenu;
+use crate::{input::AnyInputState, kit::root::WindowState};
 
 /// A extension trait for adding a context menu to an element.
 pub trait ContextMenuExt: InteractiveElement + ParentElement + Styled {

@@ -12,12 +12,14 @@ use guiraffe_chat::{
 };
 use guiraffe_components::select::{Select, SelectEvent, SelectState};
 use guiraffe_components::button::{Button, Variant};
-use guiraffe_components::kit::{
-    ActiveTheme, Sizable,
-    checkbox::Checkbox,
-    input::{Input, InputEvent, InputState, Textarea, TextareaState},
-};
 use guiraffe_components::{Card, Text, Title};
+use guiraffe_components::{
+    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    kit::{
+        ActiveTheme, Sizable,
+        checkbox::Checkbox,
+    },
+};
 use guiraffe_core::{ColorName, Size};
 use guiraffe_datagrid::{
     Align, ArcSource, CellRef, ColumnDef, DataGrid, Filter, GridEvent, GridHandle, GridOptions,
@@ -262,7 +264,7 @@ impl GridPage {
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter by name…"));
         let g = grid.clone();
         let on_filter = cx.subscribe(&filter, move |_, input, e: &InputEvent, cx| {
-            if let InputEvent::Change = e {
+            if let InputEvent::Changed(_) = e {
                 let q = input.read(cx).value();
                 g.set_filter(1, name_filter(&q), cx);
             }
@@ -296,9 +298,11 @@ impl Render for GridPage {
                     .items_center()
                     .gap(px(12.))
                     .child(
-                        div()
-                            .w(px(280.))
-                            .child(Input::new(&self.filter).cleanable(true)),
+                        div().w(px(280.)).child(
+                            Input::new(&self.filter)
+                                .size(guiraffe_core::Size::Md)
+                                .cleanable(true),
+                        ),
                     )
                     .child(
                         Text::new(format!(
@@ -510,7 +514,7 @@ impl FormPage {
                 f::BIO => {
                     let s = cx.new(|cx| TextareaState::new(window, cx).rows(3));
                     subs.push(cx.subscribe(&s, |this: &mut Self, _, e: &InputEvent, cx| {
-                        if let InputEvent::Change = e {
+                        if let InputEvent::Changed(_) = e {
                             this.changed(cx)
                         }
                     }));
@@ -521,7 +525,7 @@ impl FormPage {
                     let masked = i == f::PASSWORD || i == f::CONFIRM;
                     let s = cx.new(|cx| InputState::new(window, cx).masked(masked));
                     subs.push(cx.subscribe(&s, |this: &mut Self, _, e: &InputEvent, cx| {
-                        if let InputEvent::Change = e {
+                        if let InputEvent::Changed(_) = e {
                             this.changed(cx)
                         }
                     }));
@@ -577,7 +581,9 @@ impl FormPage {
             f::FIRST | f::LAST | f::EMAIL | f::AGE | f::COUNTRY | f::CITY | f::POSTAL | f::PASSWORD
         );
         let control: AnyElement = match &self.fields[i] {
-            Field::Text(s) => Input::new(s).into_any_element(),
+            Field::Text(s) => Input::new(s)
+                .size(guiraffe_core::Size::Md)
+                .into_any_element(),
             Field::Area(s) => Textarea::new(s).into_any_element(),
             Field::Country(s) => Select::new(s).placeholder("Choose…").into_any_element(),
             Field::Terms => Checkbox::new("terms")

@@ -2,18 +2,23 @@
 //! (`guiraffe_core::apply`). These are Kit types, so the coverage scanner skips `kit` entries.
 
 use guiraffe_components::button::{Button, ButtonGroup, DropdownButton};
-use guiraffe_components::kit::{
-    Disableable, Icon, Selectable, Sizable,
-    avatar::{Avatar, AvatarGroup},
-    badge::Badge,
-    checkbox::Checkbox,
-    input::{Input, InputGroup, InputState, Textarea, TextareaState},
-    kbd::Kbd,
-    progress::Progress,
-    switch::Switch,
-};
 use guiraffe_components::menu::{DropdownMenu, PopupMenuItem};
 use guiraffe_components::select::{Select, SelectState};
+use guiraffe_components::{
+    input::{
+        Editor, EditorState, Input, InputGroup, InputGroupAddon, InputGroupButton, InputGroupText,
+        InputState, Textarea, TextareaState,
+    },
+    kit::{
+        Disableable, Icon, Selectable, Sizable,
+        avatar::{Avatar, AvatarGroup},
+        badge::Badge,
+        checkbox::Checkbox,
+        kbd::Kbd,
+        progress::Progress,
+        switch::Switch,
+    },
+};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,
     Styled, Window, div, px,
@@ -55,11 +60,22 @@ pub fn entries() -> Vec<Entry> {
                 buttons,
             )
         },
-        entry(
-            "Kit Text input",
-            "Input, password with reveal toggle and textarea.",
-            inputs,
-        ),
+        Entry {
+            covers: &[
+                "components::Input",
+                "components::Textarea",
+                "components::InputGroup",
+                "components::InputGroupAddon",
+                "components::InputGroupText",
+                "components::InputGroupButton",
+                "components::Editor",
+            ],
+            ..entry(
+                "Kit Text input",
+                "Input, password with reveal toggle and textarea.",
+                inputs,
+            )
+        },
         Entry {
             covers: &["components::Select", "components::SelectState"],
             ..entry(
@@ -73,11 +89,14 @@ pub fn entries() -> Vec<Entry> {
             "Boolean controls; click to toggle.",
             toggles,
         ),
-        entry(
-            "Kit Dropdown menu",
-            "A button that opens a popup menu.",
-            menu,
-        ),
+        Entry {
+            covers: &["components::PopupMenu", "components::DropdownMenuPopover"],
+            ..entry(
+                "Kit Dropdown menu",
+                "A button that opens a popup menu.",
+                menu,
+            )
+        },
         entry("Kit Badge", "Count, dot and icon badges.", badges),
         entry("Kit Progress & loading", "Progress bars.", progress),
         entry(
@@ -219,6 +238,7 @@ struct InputDemo {
     search: Entity<InputState>,
     password: Entity<InputState>,
     area: Entity<TextareaState>,
+    editor: Entity<EditorState>,
     email: Entity<InputState>,
 }
 
@@ -243,6 +263,11 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
                 InputState::new(window, cx)
                     .masked(true)
                     .default_value("hunter2")
+            }),
+            editor: cx.new(|cx| {
+                EditorState::new(window, cx)
+                    .language("json")
+                    .default_value(r#"{"readonly": true}"#)
             }),
             area: cx.new(|cx| {
                 TextareaState::new(window, cx)
@@ -301,11 +326,39 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
                 ))
                 .child(div().w(px(300.)).child({
                     let mode = v.index(3);
-                    InputGroup::new("email-group")
+                    let group = InputGroup::new("email-group")
                         .input(Input::new(&s.email).with_size(size))
                         .invalid(mode == 2)
                         .readonly(mode == 3)
-                        .disabled(off)
+                        .disabled(off);
+                    if mode == 3 {
+                        let email = s.email.clone();
+                        group.addon(
+                            InputGroupAddon::new("copy-address")
+                                .child(InputGroupText::new().child("Email"))
+                                .child(InputGroupButton::new("copy").label("Copy").on_click(
+                                    move |_, _, cx| {
+                                        cx.write_to_clipboard(
+                                            guiraffe_gpui::ClipboardItem::new_string(
+                                                email.read(cx).value().to_string(),
+                                            ),
+                                        );
+                                    },
+                                )),
+                        )
+                    } else {
+                        group
+                    }
+                }))
+                .children((v.index(3) == 3).then(|| {
+                    field(
+                        "Read-only editor",
+                        Editor::new(&s.editor)
+                            .readonly(true)
+                            .disabled(off)
+                            .h(px(100.))
+                            .into_any_element(),
+                    )
                 }))
                 .into_any_element()
         },

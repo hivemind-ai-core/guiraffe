@@ -3,6 +3,10 @@
 //! Based on the `Input` example from the `gpui` crate.
 //! https://github.com/zed-industries/zed/blob/main/crates/gpui/examples/input.rs
 use gpui::TextAlign;
+use guiraffe_core::protocol::{ActionBus, Source};
+
+#[path = "protocol.rs"]
+mod protocol;
 use gpui::{
     Action, App, AppContext, Bounds, ClipboardItem, Context, Edges, Entity, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement, KeyBinding,
@@ -12,6 +16,7 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 use gpui::{Autocapitalize, TextInputAction, TextInputConfiguration};
+pub use protocol::{InputAction, InputBuilder, SingleLineExtras};
 use ropey::{Rope, RopeSlice};
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -132,12 +137,16 @@ actions!(
 /// An event emitted by an input.
 ///
 /// Subscribe to [`InputEditsEvent`] for the immutable edits associated with a
-/// change. `Change` itself remains available for consumers that only need a
+/// change. `Changed` itself remains available for consumers that only need a
 /// notification.
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InputEvent {
-    Change,
-    PressEnter { secondary: bool, shift: bool },
+    Changed(Source),
+    Submitted {
+        source: Source,
+        secondary: bool,
+        shift: bool,
+    },
     Focus,
     Blur,
 }
@@ -145,7 +154,7 @@ pub enum InputEvent {
 /// An immutable batch of text edits emitted for one input change.
 ///
 /// Each entry contains the edit and the document immediately after it, in
-/// application order. Unlike reading the input state in a `Change` subscriber,
+/// application order. Unlike reading the input state in a `Changed` subscriber,
 /// this snapshot remains associated with its event when updates are queued.
 #[derive(Clone)]
 pub struct InputEditsEvent {
@@ -159,7 +168,7 @@ impl InputEditsEvent {
     }
 }
 
-pub(super) const CONTEXT: &str = "Input";
+pub(super) const CONTEXT: &str = "GrInput";
 
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([
@@ -437,6 +446,7 @@ pub struct InputBaseState<M: InputModeKind> {
     /// State only this mode needs. See [`InputModeKind::Extras`].
     pub(crate) extras: M::Extras,
     pub(super) focus_handle: FocusHandle,
+    pointer_focus: bool,
     selection_focus: Option<WeakFocusHandle>,
     pub(super) mode: LayoutMode,
     pub(super) text: Rope,
@@ -508,6 +518,7 @@ pub struct InputBaseState<M: InputModeKind> {
     /// The selection a long press made, with its handles and edit menu.
     pub(super) touch_selection: super::touch::TouchSelection,
     pub(crate) disabled: bool,
+    host_disabled: bool,
     pub(crate) readonly: bool,
     pub(crate) text_align: TextAlign,
     pub(super) masked: bool,
@@ -604,6 +615,7 @@ pub struct InputBaseState<M: InputModeKind> {
     pub(super) emit_events: bool,
 
     _subscriptions: Vec<Subscription>,
+    window_subscriptions: Option<(gpui::WindowId, [Subscription; 3])>,
 
     pub(super) auto_scroll: AutoScroll,
 }
@@ -934,7 +946,7 @@ impl<M: InputModeKind> InputBaseState<M> {
     }
 
     /// Build the engine. Each mode's own `new` sets its layout on top of this.
-    fn new_in_mode(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new_in_mode(window: Option<&mut Window>, cx: &mut Context<Self>) -> Self {
         let focus_handle = cx.focus_handle().tab_stop(true);
         let blink_cursor = cx.new(BlinkCursor::new);
         let undo_manager = UndoManager::new();
@@ -953,29 +965,20 @@ impl<M: InputModeKind> InputBaseState<M> {
             }),
             // Observe the blink cursor to repaint the view when it changes.
             cx.observe(&blink_cursor, |_, _, cx| cx.notify()),
-            // Blink the cursor when the window is active, pause when it's not.
-            cx.observe_window_activation(window, |input, window, cx| {
-                if window.is_window_active() {
-                    let focus_handle = input.focus_handle.clone();
-                    if focus_handle.is_focused(window) {
-                        input.blink_cursor.update(cx, |blink_cursor, cx| {
-                            blink_cursor.start(cx);
-                        });
-                    }
-                }
-            }),
-            cx.on_focus(&focus_handle, window, Self::on_focus),
-            cx.on_blur(&focus_handle, window, Self::on_blur),
         ];
-
-        let text_style = window.text_style();
-
-        Self {
+        // Layout supplies the real font and rem size before measuring a deferred input.
+        let (font, rem) = window.as_ref().map_or_else(
+            || (gpui::TextStyle::default().font(), Pixels::ZERO),
+            |w| (w.text_style().font(), w.rem_size()),
+        );
+        let mut state = Self {
+            window_subscriptions: None,
             extras: M::Extras::default(),
             focus_handle: focus_handle.clone(),
+            pointer_focus: true,
             selection_focus: None,
             text: "".into(),
-            display_map: DisplayMap::new(text_style.font(), window.rem_size(), None),
+            display_map: DisplayMap::new(font, rem, None),
             search_session: super::SearchSession::default(),
             search_activation_revision: 0,
             searchable: false,
@@ -1005,6 +1008,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             selecting: false,
             touch_selection: Default::default(),
             disabled: false,
+            host_disabled: false,
             readonly: false,
             text_align: TextAlign::Left,
             masked: false,
@@ -1060,7 +1064,40 @@ impl<M: InputModeKind> InputBaseState<M> {
             _pending_update: false,
             cursor_line_end_affinity: false,
             auto_scroll: AutoScroll::default(),
+        };
+        if let Some(window) = window {
+            state.attach_window(window, cx);
         }
+        state
+    }
+
+    fn attach_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let id = window.window_handle().window_id();
+        if self
+            .window_subscriptions
+            .as_ref()
+            .is_some_and(|(bound, _)| *bound == id)
+        {
+            return;
+        }
+        self.window_subscriptions = Some((
+            id,
+            [
+                // Blink the cursor when the window is active, pause when it's not.
+                cx.observe_window_activation(window, |input, window, cx| {
+                    if window.is_window_active() {
+                        let focus_handle = input.focus_handle.clone();
+                        if focus_handle.is_focused(window) {
+                            input.blink_cursor.update(cx, |blink_cursor, cx| {
+                                blink_cursor.start(cx);
+                            });
+                        }
+                    }
+                }),
+                cx.on_focus(&self.focus_handle, window, Self::on_focus),
+                cx.on_blur(&self.focus_handle, window, Self::on_blur),
+            ],
+        ));
     }
 
     /// Sets whether the context menu that shows on right-click is enabled.
@@ -1272,7 +1309,7 @@ impl<M: InputModeKind> InputBaseState<M> {
 
     /// Set the value of the input field: plain text, or [`InputContent`] to
     /// restore text together with its inline tokens. Editing history is
-    /// cleared and no [`InputEvent::Change`] is emitted.
+    /// cleared and no [`InputEvent::Changed`] is emitted.
     ///
     /// For single-line inputs the caret is placed at the end of the text while
     /// the view is scrolled back to the start, so a long value shows its
@@ -1297,6 +1334,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         self.reset_selection();
         self.reset_lsp_state();
         self.reset_scroll_to_start();
+        M::host_write(self);
 
         self.undo_manager.clear();
         cx.notify();
@@ -1424,11 +1462,32 @@ impl<M: InputModeKind> InputBaseState<M> {
     /// See also: [`Self::set_disabled`].
     #[allow(unused)]
     pub(crate) fn disabled(mut self, disabled: bool) -> Self {
+        self.host_disabled = disabled;
         self.disabled = disabled;
         self
     }
 
+    /// Apply the host control's focus policy to the editor focus handle.
+    #[doc(hidden)]
+    pub fn configure_focus(&mut self, pointer: bool, tab: bool, index: isize) {
+        self.pointer_focus = pointer;
+        self.focus_handle = self.focus_handle.clone().tab_index(index).tab_stop(tab);
+    }
+
     pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+        self.host_disabled = disabled;
+        self.set_presentation_disabled(disabled, cx);
+    }
+
+    /// The host setting, independent of temporary presentation overrides.
+    #[doc(hidden)]
+    pub fn host_disabled(&self) -> bool {
+        self.host_disabled
+    }
+
+    /// Apply the combined host and presentation settings for this frame.
+    #[doc(hidden)]
+    pub fn set_presentation_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
         if self.disabled == disabled {
             return;
         }
@@ -1504,7 +1563,7 @@ impl<M: InputModeKind> InputBaseState<M> {
     }
 
     /// Set the action a software keyboard shows on its enter key, like Search
-    /// or Send. Pressing it still emits [`InputEvent::PressEnter`].
+    /// or Send. Pressing it still emits [`InputEvent::Submitted`].
     ///
     /// Default is [`TextInputAction::Done`] for a single-line input (and a
     /// multi-line one that submits on enter), and [`TextInputAction::Enter`]
@@ -1691,7 +1750,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         cx.emit(InputEditsEvent {
             edits: self.last_input_edits.clone(),
         });
-        cx.emit(InputEvent::Change);
+        M::notify_change(self, cx);
     }
 
     fn full_input_edit(old_text: &Rope, new_text: &Rope) -> InputEdit {
@@ -2481,7 +2540,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             cx.propagate();
         }
 
-        cx.emit(InputEvent::PressEnter {
+        cx.emit(InputEvent::Submitted {
+            source: ActionBus::current_source(cx).unwrap_or(Source::Keyboard),
             secondary: action.secondary,
             shift: action.shift,
         });
@@ -2746,6 +2806,10 @@ impl<M: InputModeKind> InputBaseState<M> {
         // A token that consumed the press (a double click selecting it) must
         // not also place the caret.
         if window.default_prevented() {
+            return;
+        }
+        if !self.pointer_focus && !self.focus_handle.is_focused(window) {
+            window.prevent_default();
             return;
         }
         // A tap asks for the virtual keyboard. Focus alone does not when it
@@ -4369,7 +4433,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         // once for the change instead of once per edit.
         let mut highlighter_edits = Vec::new();
         // Token-aware history replay applies several replacements but emits one
-        // `Change` at the end, so its edits accumulate instead of being
+        // `Changed` at the end, so its edits accumulate instead of being
         // discarded with each silent replacement.
         let accumulate_replay_edits = self.replaying_history && !self.emit_events;
         if !accumulate_replay_edits {
@@ -4758,7 +4822,7 @@ impl<M: InputModeKind> EntityInputHandler for InputBaseState<M> {
         // Single-line path
         let old_text = self.text.clone();
         // Token-aware history replay applies several replacements but emits one
-        // `Change` at the end, so its edits accumulate instead of being
+        // `Changed` at the end, so its edits accumulate instead of being
         // discarded with each silent replacement.
         let accumulate_replay_edits = self.replaying_history && !self.emit_events;
         if !accumulate_replay_edits {
@@ -4936,7 +5000,7 @@ impl<M: InputModeKind> EntityInputHandler for InputBaseState<M> {
 
         let auto_closed_pairs_before = self.mode.auto_closed_pairs().clone();
         let old_text = self.text.clone();
-        // Marked text does not emit `InputEvent::Change`, so no edit belongs to
+        // Marked text does not emit `InputEvent::Changed`, so no edit belongs to
         // the most recent change after it.
         self.last_input_edits.clear();
         self.mode.adjust_auto_closed_pair(&range, new_text.len());
@@ -5126,6 +5190,8 @@ impl<M: InputModeKind> Focusable for InputBaseState<M> {
 
 impl<M: InputModeKind> Render for InputBaseState<M> {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.attach_window(window, cx);
+        M::mount_control(self, window, cx);
         // Before anything reads it: the element resolves this style during
         // layout and paint, and both happen after this call in the same frame.
         self.editor_style = self
@@ -5361,7 +5427,7 @@ mod tests {
         let observed = changes.clone();
         let _subscription = cx.update(|_, cx| {
             cx.subscribe(&state, move |_, event: &InputEvent, _| {
-                if matches!(event, InputEvent::Change) {
+                if matches!(event, InputEvent::Changed(_)) {
                     observed.set(observed.get() + 1);
                 }
             })
@@ -5942,7 +6008,6 @@ mod tests {
     }
 
     #[gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn test_inline_token_hover_same_offset_replacement_exits_predecessor(cx: &mut TestAppContext) {
         use crate::input::{InlineToken, InlineTokenPresentation};
         use std::{cell::RefCell, rc::Rc};
@@ -6506,7 +6571,6 @@ mod tests {
     }
 
     #[gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn test_scroll_bounce_stretches_past_the_end_and_springs_back(cx: &mut TestAppContext) {
         use gpui::TouchPhase::{Ended, Moved, Started};
 
@@ -6534,7 +6598,10 @@ mod tests {
         for _ in 0..120 {
             cx.executor()
                 .advance_clock(std::time::Duration::from_millis(16));
-            cx.update(|window, cx| window.draw(cx).clear(cx));
+            cx.update(|window, cx| {
+                window.simulate_next_frame(cx);
+                window.draw(cx).clear(cx);
+            });
         }
         view.input.read_with(&cx, |state, _| {
             assert_eq!(state.overscroll.offset(), 0., "the edge sprang back");
@@ -6623,7 +6690,6 @@ mod tests {
     }
 
     #[gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn test_scroll_bounce_releases_when_the_end_packet_is_horizontal(cx: &mut TestAppContext) {
         let view = InputView::build_textarea(cx, |state| {
             state.scroll_bounce(true).default_value(long_text())
@@ -6647,7 +6713,10 @@ mod tests {
         for _ in 0..120 {
             cx.executor()
                 .advance_clock(std::time::Duration::from_millis(16));
-            cx.update(|window, cx| window.draw(cx).clear(cx));
+            cx.update(|window, cx| {
+                window.simulate_next_frame(cx);
+                window.draw(cx).clear(cx);
+            });
         }
         assert_eq!(
             view.input
@@ -7075,7 +7144,6 @@ mod tests {
     }
 
     #[gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn test_input_does_not_invalidate_cached_parent_during_paint(cx: &mut TestAppContext) {
         use std::{cell::Cell, rc::Rc};
 
@@ -7112,6 +7180,13 @@ mod tests {
             }))
         });
         cx.run_until_parked();
+        // Let the first paint publish its initial text extent before measuring idle frames.
+        window
+            .update(cx, |_, window, cx| {
+                window.simulate_next_frame(cx);
+                cx.notify();
+            })
+            .unwrap();
         let before = renders.get();
         assert!(before > 0);
         for _ in 0..60 {
@@ -12599,7 +12674,7 @@ mod tests {
 impl InputBaseState<crate::input::InputMode> {
     /// Create a single-line text input state.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::new_in_mode(window, cx)
+        Self::new_in_mode(Some(window), cx)
     }
 
     /// Set a custom step function of the [`super::NumberInput`].
@@ -12667,7 +12742,7 @@ impl InputBaseState<crate::input::InputMode> {
     ///
     /// If any of `step`, `min`, `max` is set, the [`super::NumberInput`] will
     /// update the value internally (step by `step`, default 1, clamp to the
-    /// `min`/`max` range and emit [`InputEvent::Change`]) instead of emitting
+    /// `min`/`max` range and emit [`InputEvent::Changed`]) instead of emitting
     /// [`super::NumberInputEvent::Step`].
     ///
     /// See also [`Self::step_by`] to calculate the step value
@@ -12827,7 +12902,7 @@ impl InputBaseState<crate::input::TextareaMode> {
     /// Being multi-line is carried by the mode, not by the layout, so the
     /// default plain-text layout needs no adjustment here.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::new_in_mode(window, cx)
+        Self::new_in_mode(Some(window), cx)
     }
 
     pub fn set_auto_grow(&mut self, min_rows: usize, max_rows: usize, cx: &mut Context<Self>) {
@@ -12896,7 +12971,7 @@ impl InputBaseState<crate::input::EditorMode> {
     /// full-featured code editor. It offers syntax highlighting, auto indent,
     /// line numbers, and handles large text up to about 50K lines.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut state = Self::new_in_mode(window, cx);
+        let mut state = Self::new_in_mode(Some(window), cx);
         state.mode = LayoutMode::code_editor(super::EditorLanguage::new(cx));
         state.searchable = true;
         state

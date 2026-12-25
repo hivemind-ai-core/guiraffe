@@ -1,4 +1,4 @@
-use guiraffe_components::kit::input::{Input, InputEvent, InputState};
+use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_gpui::{
     AppContext, ClipboardItem, Context, Entity, TestAppContext, Window, WindowHandle, div,
     prelude::*, test::TestWindowExt,

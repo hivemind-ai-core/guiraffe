@@ -1,7 +1,7 @@
 //! API conventions §12 / §12.2 interaction tests: ChipGroup, TagsInput remove, RangeSlider, Dropzone.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_components::kit::input::{Input, InputState};
+use guiraffe_components::input::{Input, InputState};
 use guiraffe_core::focus_scope;
 use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,

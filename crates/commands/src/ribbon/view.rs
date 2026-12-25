@@ -7,9 +7,9 @@
 use super::model::{KeyOutcome, NavError, Navigator, RibbonKey, RibbonModel, Step};
 use crate::{Choices, Commands, ContextStack, InvocationSource, Param, ParamKind, params::Draft};
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::{
-    Disableable, Icon, Sizable,
+use guiraffe_components::{
     input::{Input, InputEvent, InputState},
+    kit::{Disableable, Icon, Sizable},
 };
 use guiraffe_core::{
     GuiraffeTheme, Size, StateKind, StyleContext, Variant,
@@ -543,7 +543,7 @@ impl RibbonState {
                     &input,
                     window,
                     |this: &mut Self, input, event: &InputEvent, window, cx| {
-                        if let InputEvent::PressEnter { .. } = event {
+                        if let InputEvent::Submitted { .. } = event {
                             let value = input.read(cx).value().to_string();
                             this.submit(&value, window, cx);
                         }

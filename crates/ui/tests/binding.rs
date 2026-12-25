@@ -549,7 +549,7 @@ thread_local! {
 
 struct InboxPage {
     store: Store<Inbox>,
-    note: guiraffe_ui::ControlHandle<guiraffe_components::controls::TextInputControl>,
+    note: guiraffe_ui::ControlHandle<guiraffe_components::input::InputState>,
 }
 
 impl Render for InboxPage {
@@ -560,7 +560,7 @@ impl Render for InboxPage {
             div {
                 size_full
                 store(store) {
-                    guiraffe_components::controls::TextInputControl {
+                    guiraffe_components::input::InputState {
                         value <=> note
                         .path("inbox/note")
                         .element_id("inbox-note")
@@ -607,7 +607,7 @@ fn inbox(
     cx: &mut TestAppContext,
 ) -> (
     Store<Inbox>,
-    guiraffe_ui::ControlHandle<guiraffe_components::controls::TextInputControl>,
+    guiraffe_ui::ControlHandle<guiraffe_components::input::InputState>,
     &mut VisualTestContext,
 ) {
     let store = cx.update(|cx| {
@@ -639,7 +639,7 @@ fn ui_built_controls_expose_handles_and_focus(cx: &mut TestAppContext) {
         // Both the path and the element id name the control.
         assert_eq!(
             control.read(cx).element_id(),
-            guiraffe_gpui::ElementId::Name("inbox-note".into())
+            Some(guiraffe_gpui::ElementId::Name("inbox-note".into()))
         );
         assert!(ControlId::lookup("inbox/note", cx).is_some());
         let focus = note.focus_handle(cx).expect("a text input takes focus");

@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use super::{EditorState, Input};
-use crate::kit::input_menu::InputMenu;
+use crate::input::input_menu::InputMenu;
 use crate::kit::{ActiveTheme as _, RoleOverride, Sizable, Size, StyledExt as _};
 
 /// A code editor takes its rows from the font, so that a smaller or larger
@@ -31,9 +31,9 @@ pub struct Editor {
     /// An optional context menu builder to allow a custom context menu.
     ///
     /// If set, this overrides the built-in context menu.
-    context_menu_builder: Option<Rc<dyn Fn(InputMenu, &mut Window, &mut App) -> InputMenu>>,
+    context_menu_builder: Option<super::ContextMenuBuilder>,
 
-    paste_handler: Option<Rc<dyn Fn(&gpui::ClipboardItem, &mut Window, &mut App) -> bool>>,
+    paste_handler: Option<super::PasteHandler>,
 }
 
 impl Editor {
@@ -178,7 +178,7 @@ impl RenderOnce for Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::input::EditorState;
+    use crate::input::EditorState;
     use gpui::{
         AppContext as _, Context, InteractiveElement as _, ParentElement as _, Pixels, Render,
         TestAppContext, VisualTestContext, div, px,
@@ -211,7 +211,7 @@ mod tests {
                 text_size,
             }
         });
-        let state = state.unwrap();
+        let state = state.expect("editor state created by the test window");
         VisualTestContext::update(cx, |window, cx| window.draw(cx).clear(cx));
 
         cx.read(|cx| {
@@ -258,7 +258,7 @@ mod tests {
                 size,
             }
         });
-        let state = state.unwrap();
+        let state = state.expect("editor state created by the test window");
         VisualTestContext::update(cx, |window, cx| window.draw(cx).clear(cx));
 
         let frame = cx.debug_bounds("frame").expect("the frame must lay out");
@@ -289,9 +289,7 @@ mod tests {
 
     #[gpui::test]
     fn language_config_works_without_render_sync(cx: &mut TestAppContext) {
-        use crate::kit::input::{
-            AutoClosingPair, language_config::LanguageConfig, set_language_config,
-        };
+        use crate::input::{AutoClosingPair, language_config::LanguageConfig, set_language_config};
         use gpui::EntityInputHandler as _;
         cx.update(crate::kit::init);
         let mut state = None;
@@ -312,7 +310,7 @@ mod tests {
                 text_size: None,
             }
         });
-        let state = state.unwrap();
+        let state = state.expect("editor state created by the test window");
         VisualTestContext::update(cx, |_, cx| {
             set_language_config(
                 "json",
@@ -340,9 +338,7 @@ mod tests {
 
     #[gpui::test]
     fn aliases_share_config_even_when_registered_before_init(cx: &mut TestAppContext) {
-        use crate::kit::input::{
-            AutoClosingPair, language_config::LanguageConfig, set_language_config,
-        };
+        use crate::input::{AutoClosingPair, language_config::LanguageConfig, set_language_config};
         use gpui::EntityInputHandler as _;
         cx.update(|cx| {
             set_language_config(
@@ -425,7 +421,7 @@ mod tests {
                     text_size: None,
                 }
             });
-            let state = state.unwrap();
+            let state = state.expect("editor state created by the test window");
             VisualTestContext::update(cx, |window, cx| {
                 state.update(cx, |state, cx| {
                     state.set_highlighter("python", cx);
@@ -439,11 +435,11 @@ mod tests {
     #[cfg(feature = "tree-sitter-rust")]
     #[gpui::test]
     fn generated_comment_closer_survives_syntax_changes(cx: &mut TestAppContext) {
-        use crate::kit::input::{AutoClosingPair, SyntaxContext, language_config::LanguageConfig};
+        use crate::input::{AutoClosingPair, SyntaxContext, language_config::LanguageConfig};
         use gpui::EntityInputHandler as _;
         cx.update(crate::kit::init);
         cx.update(|cx| {
-            crate::kit::input::set_language_config(
+            crate::input::set_language_config(
                 "rust",
                 LanguageConfig::default().auto_closing_pairs([AutoClosingPair::new("/*", "*/")
                     .not_in([SyntaxContext::String, SyntaxContext::Comment])]),
@@ -459,7 +455,7 @@ mod tests {
                 text_size: None,
             }
         });
-        let state = state.unwrap();
+        let state = state.expect("editor state created by the test window");
         VisualTestContext::update(cx, |window, cx| {
             state.update(cx, |state, cx| {
                 state.set_highlighter("rust", cx);

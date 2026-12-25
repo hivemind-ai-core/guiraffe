@@ -599,7 +599,7 @@ fn control_binding(
 ) -> Option<TokenStream> {
     let last = path.segments.last()?;
     let name = last.ident.to_string();
-    if !name.ends_with("Control") && name != "SelectState" {
+    if !name.ends_with("Control") && name != "InputState" && name != "SelectState" {
         return None;
     }
     let error = |message: &str| Some(Error::new_spanned(path, message).into_compile_error());

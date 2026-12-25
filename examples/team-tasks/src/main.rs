@@ -2,11 +2,11 @@ use std::collections::HashMap;
 
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::Sizable;
-use guiraffe_components::kit::{
-    Disableable, Selectable,
-    input::{Input, InputState},
-};
 use guiraffe_components::{Card, Text, Title};
+use guiraffe_components::{
+    input::{Input, InputState},
+    kit::{Disableable, Selectable},
+};
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, SharedString, StyleRefinement, Window,
@@ -197,10 +197,10 @@ impl Render for TeamTasks {
                             Title("Task details") { order: 1 }
                             Text(format!("Task {}", selected.id)) { dimmed: true }
                             Text("Title")
-                            Input(&title_input)
+                            Input(&title_input) { .size(guiraffe_core::Size::Md) }
                             if empty { Text("Enter a task title.") { color: ColorName::Red } }
                             Text("Assignee")
-                            Input(&assignee_input)
+                            Input(&assignee_input) { .size(guiraffe_core::Size::Md) }
                             Button("save") {
                                 .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "Save"

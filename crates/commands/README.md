@@ -35,7 +35,7 @@ GPUI's keymap is application-global. Native routes are installed through `guiraf
 
 ### Single-key shortcuts and typing
 
-A bare-key shortcut that acts on whatever is under the pointer (R for a radial menu, say), regardless of focus, must give way when the user is typing. Check `window.text_input_focused()` in the handler or keystroke interceptor and let the key through when it is true. It is true while any text entry holds focus: `TextInputControl`, search boxes, inline rename, table and sheet cell editors, and a `ValueControl` or `XyPadControl` in typed entry, IME composition included. It costs one comparison. Key dispatch draws a pending frame before routing a key, so a key handler always sees the current answer, even for a key pressed right after an entry opened; blur and Escape clear it at once.
+A bare-key shortcut that acts on whatever is under the pointer (R for a radial menu, say), regardless of focus, must give way when the user is typing. Check `window.text_input_focused()` in the handler or keystroke interceptor and let the key through when it is true. It is true while any text entry holds focus: `InputState`, search boxes, inline rename, table and sheet cell editors, and a `ValueControl` or `XyPadControl` in typed entry, IME composition included. It costs one comparison. Key dispatch draws a pending frame before routing a key, so a key handler always sees the current answer, even for a key pressed right after an entry opened; blur and Escape clear it at once.
 
 ## Spotlight compatibility and limits
 

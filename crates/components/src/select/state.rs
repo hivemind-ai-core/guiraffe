@@ -3,7 +3,7 @@ use super::{
     list::{Empty, OptionList},
     options::Options,
 };
-use crate::controls::{Identified, Identity, action, build, enabled, index_payload, mount, route};
+use crate::input::{clear_button, input_style};
 use crate::kit::{
     ActiveTheme as _, Disableable as _, ElementExt as _, Icon, Sizable as _, StyleSized as _,
     StyledExt as _, ThemeStyled as _,
@@ -13,11 +13,13 @@ use crate::kit::{
         a11y_disabled::A11yDisabledExt as _,
     },
     h_flex,
-    input::{clear_button, input_style},
     list::{List, ListState},
     v_flex,
 };
 use crate::popover::dropdown_popup;
+use guiraffe_core::protocol::control::{
+    Identified, Identity, action, build, enabled, index_payload, mount, route,
+};
 use guiraffe_core::{
     props::DROPDOWN_LIST_PADDING,
     protocol::{
@@ -48,7 +50,7 @@ pub(crate) fn init(cx: &mut App) {
         KeyBinding::new(
             "space",
             Confirm { secondary: false },
-            Some("GrSelect && !Input"),
+            Some("GrSelect && !GrInput"),
         ),
         KeyBinding::new("up", SelectUp, context),
         KeyBinding::new("down", SelectDown, context),

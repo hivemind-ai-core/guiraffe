@@ -2,11 +2,11 @@ use crate::common;
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::base::Root;
-use guiraffe_components::kit::{
-    input::{Copy, Input, InputState, SelectAll, Textarea, TextareaState},
-    text::{TextView, TextViewState},
-};
 use guiraffe_components::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
+use guiraffe_components::{
+    input::{Copy, Input, InputState, SelectAll, Textarea, TextareaState},
+    kit::text::{TextView, TextViewState},
+};
 use guiraffe_gpui::test::{ClickOptions, TestAppContextExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable as _,

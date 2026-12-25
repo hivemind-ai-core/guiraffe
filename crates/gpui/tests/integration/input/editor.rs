@@ -1,6 +1,6 @@
 //! Styled editor workflows driven through the production window and native events.
 
-use guiraffe_components::kit::input::{Editor, EditorState, FoldRange};
+use guiraffe_components::input::{Editor, EditorState, FoldRange};
 use guiraffe_gpui::{
     AppContext, ClipboardItem, Context, Entity, InputEvent, Modifiers, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ScrollDelta, TestAppContext, Window, WindowHandle, div, point,

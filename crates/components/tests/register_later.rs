@@ -3,6 +3,7 @@
 //! until then the bus answers `NotMounted`.
 
 use guiraffe_components::controls::*;
+use guiraffe_components::input::InputState;
 use guiraffe_core::protocol::{ActionBus, ActionError, ControlId, names};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext,
@@ -228,7 +229,7 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
             ),
             (
                 "c/text",
-                TextInputControl::new()
+                InputState::builder()
                     .value("Ada")
                     .path("c/text")
                     .build_later(cx)
@@ -412,4 +413,31 @@ fn button_handler_can_query_its_own_path(cx: &mut TestAppContext) {
     });
     vcx.run_until_parked();
     assert_eq!(*seen.borrow(), [Source::Pointer, Source::Mcp]);
+}
+
+#[guiraffe_gpui::test]
+fn deferred_input_rebinds_focus_and_editing_to_the_new_window(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let input = cx.update(|cx| InputState::builder().path(PATH).build_later(cx));
+    let (first, vcx) = host(cx, input.clone(), true);
+    let old = vcx.update(|window, cx| {
+        assert!(ActionBus::query(id(cx), window, cx).is_ok());
+        window.window_handle()
+    });
+    show(&first, false, vcx);
+    let (_, second) = host(cx, input.clone(), true);
+    second.update(|window, cx| {
+        assert!(ActionBus::query(id(cx), window, cx).is_ok());
+        input.update(cx, |state, cx| state.focus(window, cx));
+        window.input("new window", cx);
+    });
+    second.run_until_parked();
+    assert_eq!(second.update(|_, cx| input.read(cx).value()), "new window");
+    cx.update_window(old, |_, window, cx| {
+        assert_eq!(
+            ActionBus::query(id(cx), window, cx),
+            Err(ActionError::NotMounted)
+        );
+    })
+    .expect("first window remains open");
 }

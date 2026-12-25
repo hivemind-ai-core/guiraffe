@@ -5,7 +5,7 @@
 
 use crate::kit::Icon;
 #[cfg(test)]
-use crate::kit::icon::IconSource;
+use crate::kit::IconSource;
 
 use gpui::{Action, App, Pixels, Point, SharedString, Window};
 
@@ -77,11 +77,11 @@ impl InputMenu {
     /// Icons created with [`Icon::data`] use their SVG bytes directly, without an asset lookup.
     /// [`crate::kit::IconName`] resolves as an asset and works across all backends.
     /// - **macOS**: loaded into an `NSImage` as a template image, so it tints with the item
-    /// text and assigned to the item ([`NSMenuItem::image`]).
+    ///   text and assigned to the item ([`NSMenuItem::image`]).
     /// - **Windows**: loaded into an `HBITMAP` and set as the item's
-    /// content bitmap (`MENUITEMINFOW::hbmpItem`), shown beside the label. SVG files are
-    /// rasterized, with `resvg`; other formats (PNG, JPEG, BMP, ...) are decoded by GDI+.
-    /// **Other platforms** (fallback): rendered as the menu item's [`crate::kit::Icon`].
+    ///   content bitmap (`MENUITEMINFOW::hbmpItem`), shown beside the label. SVG files are
+    ///   rasterized, with `resvg`; other formats (PNG, JPEG, BMP, ...) are decoded by GDI+.
+    /// - **Other platforms** (fallback): rendered as the menu item's [`crate::kit::Icon`].
     ///
     /// Note: this is the menu item's *content* icon, not its state/check-mark indicator.
     pub fn menu_with_icon(

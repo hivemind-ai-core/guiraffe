@@ -22,7 +22,7 @@ use std::{
 };
 
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
-use guiraffe_components::kit::input::{
+use guiraffe_components::input::{
     Enter as InputEnter, Escape as InputEscape, IndentInline as InputTab, Input, InputState,
     MoveDown as InputDown, MoveLeft as InputLeft, MoveRight as InputRight, MoveUp as InputUp,
     OutdentInline as InputShiftTab,
@@ -3504,7 +3504,14 @@ impl Render for RowView {
                                     core.cancel_edit(window, cx);
                                 }
                             })
-                            .child(Input::new(input).appearance(false).h_full().w_full().p_0()),
+                            .child(
+                                Input::new(input)
+                                    .size(guiraffe_core::Size::Md)
+                                    .appearance(false)
+                                    .h_full()
+                                    .w_full()
+                                    .p_0(),
+                            ),
                     )
                     .child(cursor_box(hsla(if error.is_some() {
                         pal.error

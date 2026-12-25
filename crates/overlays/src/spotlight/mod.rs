@@ -50,8 +50,8 @@ use crate::{
     OverlayError, OverlayHost, search,
     stack::{OverlayId, OverlayKind, Policy},
 };
+use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::kit::base::TestSupportExt;
-use guiraffe_components::kit::input::{Input, InputEvent, InputState};
 use guiraffe_components::kit::{Sizable, StyledExt};
 use guiraffe_components::tooltip::Tooltip;
 use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, StateKind, Variant};
@@ -83,7 +83,7 @@ guiraffe_gpui::actions!(
 pub const KEY_CONTEXT: &str = "GrSpotlight";
 
 pub(crate) fn init(cx: &mut App) {
-    for context in ["GrSpotlight", "GrSpotlight > Input"] {
+    for context in ["GrSpotlight", "GrSpotlight > GrInput"] {
         let context = Some(context);
         cx.bind_keys([
             guiraffe_gpui::KeyBinding::new("down", NextCommand, context),
@@ -156,7 +156,7 @@ impl SpotlightState {
         let placeholder = labels.placeholder.clone();
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let subscription = cx.subscribe_in(&input, window, |this, input, event, _, cx| {
-            if let InputEvent::Change = event {
+            if let InputEvent::Changed(_) = event {
                 let query = input.read(cx).value();
                 this.apply_query(&query, cx);
             }

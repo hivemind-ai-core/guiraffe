@@ -4,7 +4,7 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
-use guiraffe_components::kit::input::{Input, InputState};
+use guiraffe_components::input::{Input, InputState};
 use guiraffe_core::focus_scope;
 use guiraffe_gpui::{
     AnyView, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,

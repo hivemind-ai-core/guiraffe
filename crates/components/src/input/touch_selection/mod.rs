@@ -1,5 +1,5 @@
 //! Touch selection: the grab handles and the edit menu a long press leaves
-//! behind, drawn over an [`crate::kit::input::Input`] or over the window text
+//! behind, drawn over an [`crate::input::Input`] or over the window text
 //! selection that [`crate::kit::text::TextView`] takes part in.
 //!
 //! Base owns the gesture and the drag; see [`crate::kit::base::TouchSelectionSnapshot`].

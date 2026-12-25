@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use guiraffe_components::kit::input::{Input, InputEvent, InputState};
+use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::{Pill, Text};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Orientation, Press, PressableExt, Size, StateKind,
@@ -219,8 +219,8 @@ impl TagsInput {
                 &input,
                 window,
                 |this: &mut Self, _, e: &InputEvent, window, cx| match e {
-                    InputEvent::Change => this.on_change(window, cx),
-                    InputEvent::PressEnter { .. } => this.commit_rest(window, cx),
+                    InputEvent::Changed(_) => this.on_change(window, cx),
+                    InputEvent::Submitted { .. } => this.commit_rest(window, cx),
                     _ => {}
                 },
             );
@@ -327,7 +327,11 @@ impl Render for TagsInput {
                             this.backspace(cx);
                         }
                     }))
-                    .child(Input::new(&self.input).appearance(false)),
+                    .child(
+                        Input::new(&self.input)
+                            .size(guiraffe_core::Size::Md)
+                            .appearance(false),
+                    ),
             )
     }
 }

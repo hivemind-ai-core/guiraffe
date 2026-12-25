@@ -9,17 +9,19 @@ use crate::kit::base::{ColorPicker as BaseColorPicker, ColorSwatch};
 pub use crate::kit::base::{ColorPickerEvent, ColorPickerState};
 use crate::select::Caret;
 
-use crate::kit::{
-    ActiveTheme as _, Colorize as _, Icon, Selectable, Sizable, Size, StyleSized, StyledExt as _,
-    ThemeStyled as _, h_flex,
-    input::{Input, input_style},
-    separator::Separator,
-    slider::Slider,
-    tab::{Tab, TabBar},
-    v_flex,
-};
 use crate::popover::Popover;
 use crate::tooltip::{ManagedTooltipExt as _, Tooltip};
+use crate::{
+    input::{Input, input_style},
+    kit::{
+        ActiveTheme as _, Colorize as _, Icon, Selectable, Sizable, Size, StyleSized,
+        StyledExt as _, ThemeStyled as _, h_flex,
+        separator::Separator,
+        slider::Slider,
+        tab::{Tab, TabBar},
+        v_flex,
+    },
+};
 
 fn color_palettes() -> Vec<Vec<Hsla>> {
     use crate::kit::theme::DEFAULT_COLORS;

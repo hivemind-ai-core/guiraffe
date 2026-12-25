@@ -4,7 +4,7 @@
 //! layout.
 use std::{cell::Cell, rc::Rc};
 
-use guiraffe_components::kit::input::{Input, InputState};
+use guiraffe_components::input::{Input, InputState};
 use guiraffe_components::{
     Burger, ColorSwatch, CopyButton, Loader, ProgressRail, ProgressRailStyle, RailItem, Spoiler,
     SwatchSelected,

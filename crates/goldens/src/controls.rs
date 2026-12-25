@@ -23,7 +23,7 @@ pub mod paths {
     pub const SUMMARY: &str = "goldens/summary";
     /// Custom: `set_value` (payload: `[x, y]` or null).
     pub const INSPECT: &str = "goldens/inspect";
-    /// `TextInputControl`: `set_value` (text).
+    /// `InputState`: `set_value` (text).
     pub const REASON: &str = "goldens/reason";
     /// `SelectState<Mode>`: `select` (index: before, after, diff, side by side).
     pub const MODE: &str = "goldens/mode";

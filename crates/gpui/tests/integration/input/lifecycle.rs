@@ -1,8 +1,8 @@
 //! Shared contracts at the styled Input, Textarea and Editor boundaries.
-use guiraffe_components::kit::base::Root;
-use guiraffe_components::kit::input::{
+use guiraffe_components::input::{
     Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState,
 };
+use guiraffe_components::kit::base::Root;
 use guiraffe_gpui::{
     App, AppContext, ClipboardItem, Context, ElementId, ElementInputHandler, Entity, InputHandler,
     Render, Subscription, TestAppContext, Window, WindowHandle, div, prelude::*, px, size,

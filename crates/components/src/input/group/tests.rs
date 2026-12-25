@@ -1,5 +1,5 @@
 use super::*;
-use crate::kit::input::{InputState, TextareaState};
+use crate::input::{InputState, TextareaState};
 use gpui::{AppContext as _, TestAppContext};
 
 #[test]
@@ -61,7 +61,12 @@ fn test_input_group_builder(cx: &mut TestAppContext) {
                     ),
             );
         assert_eq!(
-            group.control.as_ref().unwrap().state().entity_id(),
+            group
+                .control
+                .as_ref()
+                .expect("configured input present")
+                .state()
+                .entity_id(),
             textarea.entity_id()
         );
         assert!(group.disabled && group.invalid);
@@ -86,7 +91,7 @@ fn test_input_group_builder(cx: &mut TestAppContext) {
 mod interaction {
     use super::*;
     use crate::kit::base::test_support::{ElementSnapshot, find};
-    use crate::kit::{Root, input::InputWindowExt as _};
+    use crate::{input::InputWindowExt as _, kit::Root};
     use gpui::{
         ClipboardEntry, ClipboardItem, Context, Entity, EntityInputHandler as _, FocusHandle,
         InputEvent as _, LongPressEvent, Modifiers, Render, TouchPhase, VisualTestContext, point,
@@ -105,7 +110,7 @@ mod interaction {
         clicks: usize,
         control_style: StyleRefinement,
         width: gpui::DefiniteLength,
-        paste_handler: Option<Rc<dyn Fn(&ClipboardItem, &mut Window, &mut App) -> bool>>,
+        paste_handler: Option<crate::input::PasteHandler>,
     }
 
     impl Render for Probe {
@@ -195,7 +200,7 @@ mod interaction {
             *capture.borrow_mut() = Some(probe.clone());
             Root::new(probe, window, cx)
         });
-        let probe = captured.borrow().clone().unwrap();
+        let probe = captured.borrow().clone().expect("group probe captured");
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         draw(&mut cx);
         (probe, cx)
@@ -221,14 +226,13 @@ mod interaction {
     fn paste_hooks_receive_payloads_and_respect_editability(cx: &mut TestAppContext) {
         for multiline in [false, true] {
             let (probe, mut cx) = mount(cx, multiline);
-            let state: crate::kit::input::state::TextInputState =
-                probe.read_with(&cx, |probe, _| {
-                    if multiline {
-                        probe.textarea.clone().into()
-                    } else {
-                        probe.input.clone().into()
-                    }
-                });
+            let state: crate::input::state::TextInputState = probe.read_with(&cx, |probe, _| {
+                if multiline {
+                    probe.textarea.clone().into()
+                } else {
+                    probe.input.clone().into()
+                }
+            });
             let received = Rc::new(std::cell::RefCell::new(Vec::new()));
             probe.update(&mut cx, |probe, cx| {
                 let received = received.clone();
@@ -263,7 +267,7 @@ mod interaction {
             for (ix, payload) in payloads.iter().enumerate() {
                 cx.update(|window, cx| {
                     cx.write_to_clipboard(payload.clone());
-                    window.dispatch_action(Box::new(crate::kit::input::Paste), cx);
+                    window.dispatch_action(Box::new(crate::input::Paste), cx);
                 });
                 draw(&mut cx);
                 assert_eq!(&*received.borrow(), &payloads[..=ix]);
@@ -279,9 +283,7 @@ mod interaction {
                     cx.notify();
                 });
                 draw(&mut cx);
-                cx.update(|window, cx| {
-                    window.dispatch_action(Box::new(crate::kit::input::Paste), cx)
-                });
+                cx.update(|window, cx| window.dispatch_action(Box::new(crate::input::Paste), cx));
                 draw(&mut cx);
                 assert_eq!(received.borrow().len(), 3);
                 assert_eq!(cx.update(|_, cx| state.text(cx).to_string()), "text");
@@ -292,7 +294,7 @@ mod interaction {
                 cx.notify();
             });
             draw(&mut cx);
-            cx.update(|window, cx| window.dispatch_action(Box::new(crate::kit::input::Paste), cx));
+            cx.update(|window, cx| window.dispatch_action(Box::new(crate::input::Paste), cx));
             draw(&mut cx);
             assert_eq!(received.borrow().len(), 3);
             assert_eq!(cx.update(|_, cx| state.text(cx).to_string()), "texttext");
@@ -325,7 +327,7 @@ mod interaction {
                         probe.input.read(cx).range_to_bounds(&(0..1))
                     }
                 })
-                .unwrap();
+                .expect("test window available");
             let position = bounds.center();
             for phase in [TouchPhase::Started, TouchPhase::Ended] {
                 cx.update(|window, cx| {
@@ -375,7 +377,7 @@ mod interaction {
         });
         draw(&mut cx);
         let frame = snapshot(&mut cx, ("input", state.entity_id())).bounds();
-        let text = state.read_with(&cx, |state, _| state.text_bounds().unwrap());
+        let text = state.read_with(&cx, |state, _| state.text_bounds().expect("text laid out"));
         assert!((text.left() - frame.left() - px(24.)).abs() <= px(1.));
         cx.simulate_click(
             point(text.left() + px(0.5), text.center().y),
@@ -383,10 +385,14 @@ mod interaction {
         );
         draw(&mut cx);
         assert_eq!(state.read_with(&cx, |state, _| state.cursor()), 0);
-        let range = state.read_with(&cx, |state, _| state.range_to_bounds(&(4..7)).unwrap());
+        let range = state.read_with(&cx, |state, _| {
+            state.range_to_bounds(&(4..7)).expect("range laid out")
+        });
         let ime = cx.update(|window, cx| {
             state.update(cx, |state, cx| {
-                state.bounds_for_range(4..5, text, window, cx).unwrap()
+                state
+                    .bounds_for_range(4..5, text, window, cx)
+                    .expect("range laid out")
             })
         });
         assert_eq!(
@@ -410,7 +416,7 @@ mod interaction {
         let (caret, viewport) = state.read_with(&cx, |state, _| {
             // cursor_layout keeps y in content coordinates; the native painter
             // applies the vertical scroll offset when painting the caret.
-            let mut caret = state.cursor_layout().unwrap().0;
+            let mut caret = state.cursor_layout().expect("caret laid out").0;
             caret.origin.y += state.scroll_offset().y;
             (caret, state.input_bounds())
         });
@@ -419,8 +425,8 @@ mod interaction {
             "caret {caret:?}, viewport {viewport:?}"
         );
         cx.update(|window, cx| {
-            window.dispatch_action(Box::new(crate::kit::input::SelectAll), cx);
-            window.dispatch_action(Box::new(crate::kit::input::Copy), cx);
+            window.dispatch_action(Box::new(crate::input::SelectAll), cx);
+            window.dispatch_action(Box::new(crate::input::Copy), cx);
         });
         assert_eq!(
             cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text())),
@@ -491,8 +497,8 @@ mod interaction {
         click(&mut cx, "start");
         cx.simulate_input("blocked");
         cx.update(|window, cx| {
-            window.dispatch_action(Box::new(crate::kit::input::SelectAll), cx);
-            window.dispatch_action(Box::new(crate::kit::input::Copy), cx);
+            window.dispatch_action(Box::new(crate::input::SelectAll), cx);
+            window.dispatch_action(Box::new(crate::input::Copy), cx);
         });
         draw(&mut cx);
         assert_eq!(

@@ -2,7 +2,7 @@ use crate::common;
 use guiraffe_components::kit::Sizable as _;
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::input::{Input, InputState};
+use guiraffe_components::input::{Input, InputState};
 use guiraffe_gpui::{
     AppContext, Context, Entity, Render, TestAppContext, Window, div, prelude::*, px, size,
     test::TestWindowExt,

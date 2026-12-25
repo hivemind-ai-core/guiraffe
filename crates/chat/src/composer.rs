@@ -4,9 +4,9 @@ use crate::{
 };
 use guiraffe_components::Text;
 use guiraffe_components::kit::base::TestSupportExt;
-use guiraffe_components::kit::{
-    Disableable,
+use guiraffe_components::{
     input::{InputEvent, Textarea, TextareaState},
+    kit::Disableable,
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StyleContext, Variant};
 use guiraffe_gpui::{prelude::*, *};
@@ -23,14 +23,18 @@ actions!(
 );
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("enter", AcceptCompletion, Some("GrChatCompletion > Input")),
-        KeyBinding::new("tab", AcceptCompletion, Some("GrChatCompletion > Input")),
-        KeyBinding::new("down", NextCompletion, Some("GrChatCompletion > Input")),
-        KeyBinding::new("up", PreviousCompletion, Some("GrChatCompletion > Input")),
+        KeyBinding::new(
+            "enter",
+            AcceptCompletion,
+            Some("GrChatCompletion > GrInput"),
+        ),
+        KeyBinding::new("tab", AcceptCompletion, Some("GrChatCompletion > GrInput")),
+        KeyBinding::new("down", NextCompletion, Some("GrChatCompletion > GrInput")),
+        KeyBinding::new("up", PreviousCompletion, Some("GrChatCompletion > GrInput")),
         KeyBinding::new(
             "escape",
             DismissCompletion,
-            Some("GrChatCompletion > Input"),
+            Some("GrChatCompletion > GrInput"),
         ),
     ]);
 }
@@ -64,8 +68,8 @@ impl Composer {
         });
         let subscription =
             cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
-                InputEvent::Change => this.refresh(cx),
-                InputEvent::PressEnter { shift: false, .. } => {
+                InputEvent::Changed(_) => this.refresh(cx),
+                InputEvent::Submitted { shift: false, .. } => {
                     if this.matches.is_empty() {
                         this.send(window, cx);
                     } else {

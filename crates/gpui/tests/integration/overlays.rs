@@ -1,9 +1,9 @@
 use crate::common;
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::Sizable as _;
-use guiraffe_components::kit::{
-    Root,
+use guiraffe_components::{
     input::{Input, InputState},
+    kit::Root,
 };
 use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};
 use guiraffe_gpui::{

@@ -12,13 +12,15 @@ use gpui::{
 const MAX_MENU_WIDTH: Pixels = px(320.);
 const MAX_MENU_HEIGHT: Pixels = px(480.);
 
-use crate::kit::{
-    ActiveTheme, IndexPath, Selectable, actions, h_flex,
+use crate::{
     input::{
         self, EditorState,
         popovers::{CaretAnchoredPopup, editor_popover},
     },
-    list::{List, ListDelegate, ListEvent, ListState},
+    kit::{
+        ActiveTheme, IndexPath, Selectable, actions, h_flex,
+        list::{List, ListDelegate, ListEvent, ListState},
+    },
 };
 
 struct MenuDelegate {
@@ -132,13 +134,13 @@ impl ListDelegate for MenuDelegate {
         };
 
         self.menu.update(cx, |this, cx| {
-            this.select_item(&item, window, cx);
+            this.select_item(item, window, cx);
         });
     }
 }
 
 /// A context menu for code completions and code actions.
-pub struct CodeActionMenu {
+pub(crate) struct CodeActionMenu {
     offset: usize,
     state: WeakEntity<EditorState>,
     list: Entity<ListState<MenuDelegate>>,
@@ -169,11 +171,8 @@ impl CodeActionMenu {
             let _subscriptions =
                 vec![
                     cx.subscribe(&list, |this: &mut Self, _, ev: &ListEvent, cx| {
-                        match ev {
-                            ListEvent::Confirm(_) => {
-                                this.hide(cx);
-                            }
-                            _ => {}
+                        if let ListEvent::Confirm(_) = ev {
+                            this.hide(cx);
                         }
                         cx.notify();
                     }),

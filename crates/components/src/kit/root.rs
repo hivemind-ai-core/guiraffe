@@ -1,8 +1,10 @@
-use crate::kit::{
-    ActiveTheme, input::AnyInputState, input_menu::InputMenuOverlay,
-    touch_selection::WindowTouchSelectionOverlay, window_border,
-};
 use crate::tooltip::TooltipOverlay;
+use crate::{
+    input::AnyInputState,
+    input::input_menu::InputMenuOverlay,
+    input::touch_selection::WindowTouchSelectionOverlay,
+    kit::{ActiveTheme, window_border},
+};
 use gpui::{
     App, AppContext, Bounds, Context, DispatchPhase, Entity, GlobalElementId, IntoElement,
     MouseMoveEvent, ParentElement as _, Pixels, Render, Styled, Window, canvas, div,

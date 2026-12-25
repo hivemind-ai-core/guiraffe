@@ -69,7 +69,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "overlays",
             name: "FloatingTooltip",
             summary: "Controlled tooltip positioned by the measured floating solver: flips and shifts to stay on screen.",
-            covers: &["FloatingTooltip"],
+            covers: &["components::FloatingTooltip"],
             demo: floating,
         },
         Entry {

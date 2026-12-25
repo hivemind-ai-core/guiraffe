@@ -1,18 +1,16 @@
 use instant::Duration;
 use std::ops::Range;
 
+use crate::input::InputState;
 use crate::kit::actions::{Cancel, Confirm, SelectDown, SelectUp};
 use crate::kit::base::TestSupportExt as _;
-use crate::kit::input::InputState;
 use crate::kit::list::cache::{MeasuredEntrySize, RowEntry, RowsCache};
-use crate::kit::{
-    ActiveTheme, IconName, Size,
-    input::{Input, InputEvent},
-    scroll::Scrollbar,
-    v_flex,
-};
 use crate::kit::{Icon, IndexPath, Selectable, Sizable, StyledExt};
 use crate::kit::{VirtualListScrollHandle, list::ListDelegate, v_virtual_list};
+use crate::{
+    input::{Input, InputEvent},
+    kit::{ActiveTheme, IconName, Size, scroll::Scrollbar, v_flex},
+};
 use gpui::{
     App, AvailableSpace, ClickEvent, Context, DefiniteLength, EdgesRefinement, EventEmitter,
     ListSizingBehavior, RenderOnce, Role, ScrollStrategy, SharedString, StatefulInteractiveElement,
@@ -239,7 +237,7 @@ where
             input.set_value(query.clone(), window, cx);
         });
 
-        // `set_value` does not emit `InputEvent::Change`, so start the search here.
+        // `set_value` does not emit `InputEvent::Changed`, so start the search here.
         self.start_search(query.trim().to_string(), window, cx);
     }
 
@@ -296,7 +294,7 @@ where
         cx: &mut Context<Self>,
     ) {
         match event {
-            InputEvent::Change => {
+            InputEvent::Changed(_) => {
                 let text = state.read(cx).value();
                 let text = text.trim().to_string();
                 if Some(&text) == self.last_query.as_ref() {

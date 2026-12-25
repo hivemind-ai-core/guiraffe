@@ -2153,6 +2153,10 @@ impl<M: InputModeKind> TextElement<M> {
                 }
             })
             .on_hover(move |hovered, window, cx| {
+                // Disabled occurrences must never dispatch an exit for a re-enabled token.
+                if !hover_enabled {
+                    return;
+                }
                 // Hover never selects or edits; it only reports presence so the
                 // application can show a tooltip or run custom logic.
                 let hovered = *hovered;
@@ -5545,7 +5549,6 @@ mod tests {
     }
 
     #[gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn a_folded_line_shows_its_placeholder_right_after_the_text_and_unfolds_on_click(
         cx: &mut TestAppContext,
     ) {
@@ -5566,7 +5569,11 @@ mod tests {
             window.draw(cx).clear(cx);
             assert!(drawn.borrow().is_empty(), "no placeholder for an open fold");
 
-            editor.update(cx, |state, _| state.display_map.set_folded(0, true));
+            editor.update(cx, |state, cx| {
+                state.display_map.set_folded(0, true);
+                cx.notify();
+            });
+            window.simulate_next_frame(cx);
             window.draw(cx).clear(cx);
             assert_eq!(*drawn.borrow(), vec![0]);
 

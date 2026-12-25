@@ -11,8 +11,9 @@ use crate::{
 use guiraffe_components::kit::base::{
     ElementExt as _, Root, RootPlugin, TextSelection, TextSelectionScopeId,
 };
-use guiraffe_components::kit::{
-    Sizable as _, input::forget_focused_input, theme::NotificationSettings, window_safe_insets,
+use guiraffe_components::{
+    input::forget_focused_input,
+    kit::{Sizable as _, theme::NotificationSettings, window_safe_insets},
 };
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::prelude::FluentBuilder;

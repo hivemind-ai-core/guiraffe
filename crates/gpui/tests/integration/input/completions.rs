@@ -9,7 +9,7 @@ use std::{
     task::{Poll, Waker},
 };
 
-use guiraffe_components::kit::input::{
+use guiraffe_components::input::{
     CodeActionProvider, CompletionProvider, Editor, EditorState, Input, InputEvent, InputState,
     Rope, ShowCompletions,
 };
@@ -429,7 +429,7 @@ fn manual_completion_has_no_default_shortcut_and_host_bindings_are_editor_scoped
         cx.bind_keys([guiraffe_gpui::KeyBinding::new(
             "ctrl-alt-j",
             ShowCompletions,
-            Some("Input && mode == editor"),
+            Some("GrInput && mode == editor"),
         )])
     });
     cx.update_window(fixture.handle.into(), |_, window, cx| {
@@ -1561,7 +1561,7 @@ impl Definitions {
     }
 }
 
-impl guiraffe_components::kit::input::DefinitionProvider for Definitions {
+impl guiraffe_components::input::DefinitionProvider for Definitions {
     fn definitions(
         &self,
         text: &Rope,
@@ -1613,8 +1613,8 @@ fn definition_fixture(
     cx.update(|cx| {
         cx.bind_keys([guiraffe_gpui::KeyBinding::new(
             "f12",
-            guiraffe_components::kit::input::GoToDefinition,
-            Some("Input"),
+            guiraffe_components::input::GoToDefinition,
+            Some("GrInput"),
         )])
     });
     let provider = Rc::new(Definitions {

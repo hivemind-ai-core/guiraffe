@@ -45,7 +45,7 @@ use super::{
     route,
 };
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
-use crate::kit::input::{Input, InputEvent, InputState};
+use crate::input::{Input, InputEvent, InputState};
 use crate::mapping::{ValueMap, ValueMapping};
 use crate::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use crate::style::{hsla, surfaces};
@@ -1299,7 +1299,7 @@ fn entry_box(
                 cx.stop_propagation();
             }
         })
-        .child(Input::new(entry))
+        .child(Input::new(entry).size(guiraffe_core::Size::Md))
 }
 
 /// Where a dial or track last painted.
@@ -1654,7 +1654,7 @@ fn new_entry(
     let subscription = cx.subscribe(
         &entry,
         move |field: &mut ValueControl, _, event: &InputEvent, cx| match event {
-            InputEvent::PressEnter { .. } | InputEvent::Blur if field.editing => {
+            InputEvent::Submitted { .. } | InputEvent::Blur if field.editing => {
                 let this = this.clone();
                 let handle = handle.clone();
                 cx.defer(move |cx| {
