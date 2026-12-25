@@ -127,7 +127,7 @@ pub fn init(cx: &mut App) {
     guiraffe_text::init(cx);
     reduce_motion::init(cx);
     popover::init(cx);
-    color_picker::init(cx);
+    crate::color_picker::base::init(cx);
     select::init(cx);
     guiraffe_core::root::init(cx);
 }

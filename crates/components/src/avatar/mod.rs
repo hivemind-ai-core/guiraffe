@@ -1,7 +1,5 @@
-mod avatar_group;
 mod portrait;
 
-pub use avatar_group::*;
 pub use portrait::*;
 
 use crate::{

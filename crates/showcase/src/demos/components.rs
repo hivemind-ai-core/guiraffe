@@ -79,7 +79,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "components",
             name: "ThemeIcon & ActionIcon",
             summary: "Icon tiles and icon buttons in every variant and color.",
-            covers: &["ThemeIcon", "ActionIcon"],
+            covers: &["Icon", "ActionIcon"],
             demo: icons,
         },
         Entry {
@@ -349,7 +349,7 @@ fn icons(window: &mut Window, cx: &mut App) -> AnyView {
                                 .flex()
                                 .gap(px(4.))
                                 .child(
-                                    ThemeIcon::new(IconName::Sparkles)
+                                    Icon::themed(IconName::Sparkles)
                                         .variant(*v)
                                         .color(ColorName::Indigo),
                                 )
@@ -364,8 +364,8 @@ fn icons(window: &mut Window, cx: &mut App) -> AnyView {
                     "Sizes",
                     div().flex().items_center().gap(px(12.)).children(
                         [Size::Xs, Size::Sm, Size::Md, Size::Lg, Size::Xl].map(|s| {
-                            ThemeIcon::new(IconName::Star)
-                                .size(s)
+                            Icon::themed(IconName::Star)
+                                .tile_size(s)
                                 .color(ColorName::Yellow)
                         }),
                     ),
@@ -386,10 +386,10 @@ fn icons_live(v: &KnobValues, log: &Entity<EventLog>, _: &mut Window, _: &mut Ap
         .items_center()
         .gap(px(16.))
         .child(
-            ThemeIcon::new(IconName::Sparkles)
+            Icon::themed(IconName::Sparkles)
                 .variant(v.variant(0))
                 .color(color)
-                .size(v.size(2))
+                .tile_size(v.size(2))
                 .radius(v.size(3)),
         )
         .child(
@@ -424,7 +424,7 @@ fn indicator(window: &mut Window, cx: &mut App) -> AnyView {
         ],
         |_, cx| EventLog::new(cx),
         |log, v, _, _| {
-            let mut ind = Indicator::new(ThemeIcon::new(IconName::Inbox).variant(Variant::Light))
+            let mut ind = Indicator::new(Icon::themed(IconName::Inbox).variant(Variant::Light))
                 .color(v.color(0).unwrap_or(ColorName::Blue));
             if let Some(Some(l)) = v.pick(1, &[None, Some("3"), Some("99+")]) {
                 ind = ind.label(l);

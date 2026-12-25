@@ -10,7 +10,7 @@ use guiraffe_components::{
     {
         checkbox::Checkbox,
         kit::{
-            Disableable, FocusableExt, Sizable,
+            Sizable,
             select::{Select, SelectEvent, SelectState},
         },
         switch::Switch,
@@ -351,24 +351,25 @@ impl Render for Control {
                 look: ToggleLook::Checkbox,
                 ..
             }) => {
+                let toggle = props.toggle.as_deref();
                 let mut checkbox = Checkbox::new(state.id.clone())
-                    .label(props.label)
-                    .checked(props.value.as_bool().unwrap_or(false))
-                    .disabled(disabled)
+                    .props(guiraffe_components::CheckboxProps {
+                        label: Some(props.label),
+                        checked: props.value.as_bool().unwrap_or(false),
+                        disabled,
+                        size: control_size,
+                        tab_stop: toggle.is_none_or(|t| t.tab_stop),
+                        tab_index: toggle.map_or(0, |t| t.tab_index),
+                        focus_ring_enabled: toggle.is_none_or(|t| t.focus_ring),
+                        accessibility_label: toggle.and_then(|t| t.accessibility_label.clone()),
+                    })
                     .with_size(size)
                     .on_change(move |value, w, cx| {
                         if !disabled {
                             change(Payload::Bool(*value), w, cx);
                         }
                     });
-                if let Some(toggle) = props.toggle.as_deref() {
-                    checkbox = checkbox
-                        .tab_stop(toggle.tab_stop)
-                        .tab_index(toggle.tab_index)
-                        .focus_ring(toggle.focus_ring);
-                    if let Some(label) = &toggle.accessibility_label {
-                        checkbox = checkbox.accessibility_label(label.clone());
-                    }
+                if let Some(toggle) = toggle {
                     if let Some(tooltip) = &toggle.tooltip {
                         checkbox = checkbox.tooltip(tooltip.clone());
                     }
@@ -382,24 +383,26 @@ impl Render for Control {
                 checkbox.into_any_element()
             }
             Kind::Toggle(_) => {
+                let toggle = props.toggle.as_deref();
                 let mut switch = Switch::new(state.id.clone())
-                    .label(props.label)
-                    .checked(props.value.as_bool().unwrap_or(false))
-                    .disabled(disabled)
+                    .props(guiraffe_components::SwitchProps {
+                        label: Some(props.label),
+                        checked: props.value.as_bool().unwrap_or(false),
+                        disabled,
+                        size: control_size,
+                        tab_stop: toggle.is_none_or(|t| t.tab_stop),
+                        tab_index: toggle.map_or(0, |t| t.tab_index),
+                        focus_ring_enabled: toggle.is_none_or(|t| t.focus_ring),
+                        accessibility_label: toggle.and_then(|t| t.accessibility_label.clone()),
+                        color: None,
+                    })
                     .with_size(size)
                     .on_change(move |value, w, cx| {
                         if !disabled {
                             change(Payload::Bool(*value), w, cx);
                         }
                     });
-                if let Some(toggle) = props.toggle.as_deref() {
-                    switch = switch
-                        .tab_stop(toggle.tab_stop)
-                        .tab_index(toggle.tab_index)
-                        .focus_ring(toggle.focus_ring);
-                    if let Some(label) = &toggle.accessibility_label {
-                        switch = switch.accessibility_label(label.clone());
-                    }
+                if let Some(toggle) = toggle {
                     if let Some(tooltip) = &toggle.tooltip {
                         switch = switch.tooltip(tooltip.clone());
                     }

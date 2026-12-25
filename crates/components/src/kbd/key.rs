@@ -28,6 +28,27 @@ impl From<Keystroke> for Kbd {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct KbdProps {
+    pub appearance: bool,
+    pub outline: bool,
+}
+impl Default for KbdProps {
+    fn default() -> Self {
+        Self {
+            appearance: true,
+            outline: Default::default(),
+        }
+    }
+}
+impl Kbd {
+    pub fn props(mut self, props: KbdProps) -> Self {
+        self.appearance = props.appearance;
+        self.outline = props.outline;
+        self
+    }
+}
+
 impl Kbd {
     /// Create a new Kbd element with the given [`Keystroke`].
     pub fn new(stroke: Keystroke) -> Self {
@@ -209,7 +230,7 @@ impl Kbd {
                             chars.collect::<String>()
                         ));
                     } else {
-                        keys.push_str(&key_str);
+                        keys.push_str(key_str);
                     }
                 }
             }
@@ -267,69 +288,99 @@ mod tests {
         use gpui::Keystroke;
 
         if cfg!(target_os = "macos") {
-            assert_eq!(Kbd::format(&Keystroke::parse("cmd-a").unwrap()), "⌘A");
-            assert_eq!(Kbd::format(&Keystroke::parse("cmd--").unwrap()), "⌘-");
-            assert_eq!(Kbd::format(&Keystroke::parse("cmd-+").unwrap()), "⌘+");
-            assert_eq!(Kbd::format(&Keystroke::parse("cmd-enter").unwrap()), "⌘⏎");
-            assert_eq!(Kbd::format(&Keystroke::parse("cmd-f12").unwrap()), "⌘F12");
             assert_eq!(
-                Kbd::format(&Keystroke::parse("shift-pagedown").unwrap()),
+                Kbd::format(&Keystroke::parse("cmd-a").expect("valid test keystroke")),
+                "⌘A"
+            );
+            assert_eq!(
+                Kbd::format(&Keystroke::parse("cmd--").expect("valid test keystroke")),
+                "⌘-"
+            );
+            assert_eq!(
+                Kbd::format(&Keystroke::parse("cmd-+").expect("valid test keystroke")),
+                "⌘+"
+            );
+            assert_eq!(
+                Kbd::format(&Keystroke::parse("cmd-enter").expect("valid test keystroke")),
+                "⌘⏎"
+            );
+            assert_eq!(
+                Kbd::format(&Keystroke::parse("cmd-f12").expect("valid test keystroke")),
+                "⌘F12"
+            );
+            assert_eq!(
+                Kbd::format(&Keystroke::parse("shift-pagedown").expect("valid test keystroke")),
                 "⇧Page Down"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("shift-pageup").unwrap()),
+                Kbd::format(&Keystroke::parse("shift-pageup").expect("valid test keystroke")),
                 "⇧Page Up"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("shift-space").unwrap()),
+                Kbd::format(&Keystroke::parse("shift-space").expect("valid test keystroke")),
                 "⇧Space"
             );
-            assert_eq!(Kbd::format(&Keystroke::parse("cmd-ctrl-a").unwrap()), "⌃⌘A");
             assert_eq!(
-                Kbd::format(&Keystroke::parse("cmd-alt-backspace").unwrap()),
+                Kbd::format(&Keystroke::parse("cmd-ctrl-a").expect("valid test keystroke")),
+                "⌃⌘A"
+            );
+            assert_eq!(
+                Kbd::format(&Keystroke::parse("cmd-alt-backspace").expect("valid test keystroke")),
                 "⌥⌘⌫"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("shift-delete").unwrap()),
+                Kbd::format(&Keystroke::parse("shift-delete").expect("valid test keystroke")),
                 "⇧⌫"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("cmd-ctrl-shift-a").unwrap()),
+                Kbd::format(&Keystroke::parse("cmd-ctrl-shift-a").expect("valid test keystroke")),
                 "⌃⇧⌘A"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("cmd-ctrl-shift-alt-a").unwrap()),
+                Kbd::format(
+                    &Keystroke::parse("cmd-ctrl-shift-alt-a").expect("valid test keystroke")
+                ),
                 "⌃⌥⇧⌘A"
             );
         } else {
-            assert_eq!(Kbd::format(&Keystroke::parse("a").unwrap()), "A");
-            assert_eq!(Kbd::format(&Keystroke::parse("ctrl-a").unwrap()), "Ctrl+A");
             assert_eq!(
-                Kbd::format(&Keystroke::parse("shift-space").unwrap()),
+                Kbd::format(&Keystroke::parse("a").expect("valid test keystroke")),
+                "A"
+            );
+            assert_eq!(
+                Kbd::format(&Keystroke::parse("ctrl-a").expect("valid test keystroke")),
+                "Ctrl+A"
+            );
+            assert_eq!(
+                Kbd::format(&Keystroke::parse("shift-space").expect("valid test keystroke")),
                 "Shift+Space"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("ctrl-alt-a").unwrap()),
+                Kbd::format(&Keystroke::parse("ctrl-alt-a").expect("valid test keystroke")),
                 "Ctrl+Alt+A"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("ctrl-alt-shift-a").unwrap()),
+                Kbd::format(&Keystroke::parse("ctrl-alt-shift-a").expect("valid test keystroke")),
                 "Ctrl+Alt+Shift+A"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("ctrl-alt-shift-win-a").unwrap()),
+                Kbd::format(
+                    &Keystroke::parse("ctrl-alt-shift-win-a").expect("valid test keystroke")
+                ),
                 "Ctrl+Alt+Shift+Win+A"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("ctrl-shift-backspace").unwrap()),
+                Kbd::format(
+                    &Keystroke::parse("ctrl-shift-backspace").expect("valid test keystroke")
+                ),
                 "Ctrl+Shift+Backspace"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("alt-delete").unwrap()),
+                Kbd::format(&Keystroke::parse("alt-delete").expect("valid test keystroke")),
                 "Alt+Delete"
             );
             assert_eq!(
-                Kbd::format(&Keystroke::parse("alt-tab").unwrap()),
+                Kbd::format(&Keystroke::parse("alt-tab").expect("valid test keystroke")),
                 "Alt+Tab"
             );
         }

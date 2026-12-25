@@ -19,6 +19,8 @@ fn kind(surface: &str) -> Option<&'static str> {
         "code::DecorationLayerOptions" => "code-viewer",
         "flow-core::Edge" | "flow-core::LayoutOptions" => "flow",
         "components::CardSection" => "card-section",
+        "components::Switch" | "components::SwitchProps" => "switch",
+        "components::Checkbox" | "components::CheckboxProps" => "checkbox",
         "components::Input" | "components::InputProps" => "text-input",
         "components::Button" | "components::ButtonProps" => "button",
         "components::SpeedDial" => "speed-dial",
@@ -32,18 +34,18 @@ fn kind(surface: &str) -> Option<&'static str> {
         | "commands::RibbonButton"
         | "commands::RibbonProps"
         | "commands::RibbonState" => "command-ribbon",
-        "components::ActionIcon" => "action-icon",
-        "components::ThemeIcon" => "theme-icon",
+        "components::ActionIcon" | "components::ActionIconProps" => "action-icon",
+        "components::Icon" | "components::IconProps" => "theme-icon",
         "components::fn close_button" => "close-button",
         "components::CopyButton" => "copy-button",
         "components::ProgressRail" | "components::ProgressRailStyle" => "stepper",
         "components::RailItem" => "activity-timeline",
         "components::Disclosure" | "components::DisclosureStyle" => "accordion",
-        "components::AvatarGroup" => "avatar-group",
+        "components::AvatarGroup" | "components::AvatarGroupProps" => "avatar-group",
         "components::Burger" => "burger",
         "components::Card" => "card",
         "components::Blockquote" => "blockquote",
-        "components::ColorSwatch" => "color-swatch",
+        "components::ColorSwatch" | "components::ColorSwatchProps" => "color-swatch",
         "components::Highlight" => "highlight",
         "components::Indicator" => "indicator",
         "components::KbdGroup" => "kbd-group",
@@ -115,6 +117,513 @@ fn kind(surface: &str) -> Option<&'static str> {
 
 // Exceptions deliberately name the owner and method. A new API must be classified explicitly.
 const IMPERATIVE: &[(&str, &str)] = &[
+    (
+        "components::ActionIcon::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::Avatar",
+        "Native portrait with image and initials fallback inside an avatar group",
+    ),
+    (
+        "components::Avatar::fallback",
+        "Native portrait with image and initials fallback inside an avatar group",
+    ),
+    (
+        "components::Avatar::image",
+        "Native portrait with image and initials fallback inside an avatar group",
+    ),
+    (
+        "components::Avatar::name",
+        "Native portrait with image and initials fallback inside an avatar group",
+    ),
+    (
+        "components::Avatar::new",
+        "Native portrait with image and initials fallback inside an avatar group",
+    ),
+    (
+        "components::Avatar::placeholder",
+        "Native portrait with image and initials fallback inside an avatar group",
+    ),
+    (
+        "components::Avatar::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::Avatar::src",
+        "Native portrait with image and initials fallback inside an avatar group",
+    ),
+    (
+        "components::AvatarFallback",
+        "Native fallback element slot for a portrait",
+    ),
+    (
+        "components::AvatarFallback::new",
+        "Native fallback element slot for a portrait",
+    ),
+    (
+        "components::AvatarGroup::ellipsis",
+        "Custom avatar children and overflow decoration require native elements",
+    ),
+    (
+        "components::AvatarGroup::from_avatars",
+        "Custom avatar children and overflow decoration require native elements",
+    ),
+    (
+        "components::AvatarGroup::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::AvatarGroupProps::field ellipsis",
+        "Custom avatar children and overflow decoration require native elements",
+    ),
+    (
+        "components::AvatarImage",
+        "Native image element slot for a portrait",
+    ),
+    (
+        "components::AvatarImage::new",
+        "Native image element slot for a portrait",
+    ),
+    (
+        "components::AvatarProps::field name",
+        "Native portrait with image and initials fallback inside an avatar group",
+    ),
+    (
+        "components::AvatarProps::field size",
+        "Native portrait with image and initials fallback inside an avatar group",
+    ),
+    (
+        "components::Badge",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::Badge::color",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::Badge::count",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::Badge::dot",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::Badge::icon",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::Badge::max",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::Badge::new",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::Badge::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::BadgeProps::field color",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::BadgeProps::field count",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::BadgeProps::field dot",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::BadgeProps::field max",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::BadgeProps::field size",
+        "Native count, dot or icon decoration attached to a child element",
+    ),
+    (
+        "components::Checkbox::indeterminate",
+        "Native three-state indicator, outside the boolean checkbox value",
+    ),
+    (
+        "components::Checkbox::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::Checkbox::state",
+        "Native three-state indicator, outside the boolean checkbox value",
+    ),
+    (
+        "components::Checkbox::track_focus",
+        "Requires a native focus handle",
+    ),
+    (
+        "components::CheckboxIndicator",
+        "Native indicator part for a custom checkbox",
+    ),
+    (
+        "components::CheckboxIndicator::checked",
+        "Native indicator part for a custom checkbox",
+    ),
+    (
+        "components::CheckboxIndicator::disabled",
+        "Native indicator part for a custom checkbox",
+    ),
+    (
+        "components::CheckboxIndicator::new",
+        "Native indicator part for a custom checkbox",
+    ),
+    (
+        "components::CheckboxIndicator::state",
+        "Native indicator part for a custom checkbox",
+    ),
+    (
+        "components::ColorPicker",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::accessibility_label",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::anchor",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::disabled",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::featured_colors",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::field",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::icon",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::key_context",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::label",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::new",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::on_open_change",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::open",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::palette_only",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::placeholder",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::ColorPicker::role",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPicker::track_focus",
+        "Requires a native focus handle",
+    ),
+    (
+        "components::ColorPickerProps::field accessibility_label",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPickerProps::field anchor",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPickerProps::field featured_colors",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPickerProps::field label",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPickerProps::field palette_only",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPickerProps::field placeholder",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPickerProps::field size",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
+        "components::ColorPickerState",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::active_tab",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::clear_preview",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::clear_value",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::commit_hex",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::default_value",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::displayed_color",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::event Change",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::hex_input",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::is_open",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::new",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::preview",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::preview_color",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::preview_hex",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::select_color",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::set_active_tab",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::set_open",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::set_value",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::sliders",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::sync_pending_value",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::toggle_open",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::update_color",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorPickerState::value",
+        "Native palette, hex editor and slider state for the color picker",
+    ),
+    (
+        "components::ColorSwatch::props",
+        "Aggregate Rust presentation options",
+    ),
+    ("components::Icon::data", "SVG bytes supplied by the host"),
+    (
+        "components::Icon::empty",
+        "Placeholder for a native icon slot",
+    ),
+    (
+        "components::Icon::props",
+        "Aggregate Rust presentation options",
+    ),
+    ("components::Icon::rotate", "Native SVG rotation in radians"),
+    (
+        "components::Icon::transform",
+        "Native GPUI transformation matrix",
+    ),
+    ("components::Icon::view", "Creates a native icon entity"),
+    (
+        "components::Kbd",
+        "Native keyboard hint resolved from GPUI keystrokes and action bindings",
+    ),
+    (
+        "components::Kbd::appearance",
+        "Native keyboard hint resolved from GPUI keystrokes and action bindings",
+    ),
+    (
+        "components::Kbd::binding_for_action",
+        "Native keyboard hint resolved from GPUI keystrokes and action bindings",
+    ),
+    (
+        "components::Kbd::binding_for_action_in",
+        "Native keyboard hint resolved from GPUI keystrokes and action bindings",
+    ),
+    (
+        "components::Kbd::format",
+        "Native keyboard hint resolved from GPUI keystrokes and action bindings",
+    ),
+    (
+        "components::Kbd::global_binding_for_action",
+        "Native keyboard hint resolved from GPUI keystrokes and action bindings",
+    ),
+    (
+        "components::Kbd::new",
+        "Native keyboard hint resolved from GPUI keystrokes and action bindings",
+    ),
+    (
+        "components::Kbd::outline",
+        "Native keyboard hint resolved from GPUI keystrokes and action bindings",
+    ),
+    (
+        "components::Kbd::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::KbdProps::field appearance",
+        "Native keyboard hint resolved from GPUI keystrokes and action bindings",
+    ),
+    (
+        "components::KbdProps::field outline",
+        "Native keyboard hint resolved from GPUI keystrokes and action bindings",
+    ),
+    (
+        "components::Loader::spinner",
+        "Native animated glyph for use in an icon slot",
+    ),
+    (
+        "components::Progress",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::Progress::accessibility_label",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::Progress::color",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::Progress::indeterminate",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::Progress::loading",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::Progress::new",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::Progress::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::Progress::value",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::ProgressProps::field accessibility_label",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::ProgressProps::field color",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::ProgressProps::field loading",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::ProgressProps::field size",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::ProgressProps::field value",
+        "Native linear progress bar with determinate and animated modes",
+    ),
+    (
+        "components::Switch::props",
+        "Aggregate Rust presentation options",
+    ),
+    (
+        "components::Switch::track_focus",
+        "Requires a native focus handle",
+    ),
+    (
+        "components::SwitchThumb",
+        "Native thumb part for a custom switch",
+    ),
+    (
+        "components::SwitchThumb::disabled",
+        "Native thumb part for a custom switch",
+    ),
+    (
+        "components::SwitchThumb::new",
+        "Native thumb part for a custom switch",
+    ),
+    (
+        "components::SwitchTrack",
+        "Native track part for a custom switch",
+    ),
+    (
+        "components::SwitchTrack::checked",
+        "Native track part for a custom switch",
+    ),
+    (
+        "components::SwitchTrack::disabled",
+        "Native track part for a custom switch",
+    ),
+    (
+        "components::SwitchTrack::new",
+        "Native track part for a custom switch",
+    ),
     (
         "components::Editor",
         "Native code editor backed by EditorState",
@@ -626,10 +1135,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "components::ButtonIcon::new",
         "Native icon element converted by Button::icon",
-    ),
-    (
-        "components::ButtonIconVariant",
-        "Native icon conversion type",
     ),
     (
         "components::ButtonProps::field focus_policy",
@@ -4623,6 +5128,10 @@ fn covered(surface: &str) -> bool {
     }
     if let Some(field) = method.strip_prefix("field ") {
         let name = match (owner, field) {
+            ("components::CheckboxProps" | "components::SwitchProps", "checked") => "value".into(),
+            ("components::CheckboxProps" | "components::SwitchProps", "focus_ring_enabled") => {
+                "focus-ring".into()
+            }
             ("charts::ChartSpec", "x" | "y" | "right") => "axes".into(),
             (_, field) => field.replace('_', "-"),
         };
@@ -4705,6 +5214,13 @@ fn covered(surface: &str) -> bool {
         "more" if owner == "components::AvatarGroup" => spec.accepts_children,
         _ => {
             let property = match (owner, method) {
+                ("components::Icon", "tile_size") => "size".into(),
+                ("components::Icon", "themed" | "path") => "icon".into(),
+                ("components::Checkbox" | "components::Switch", "checked") => "value".into(),
+                ("components::Checkbox" | "components::Switch", "tooltip_show_delay") => {
+                    "tooltip-show-delay-ms".into()
+                }
+                ("components::Checkbox" | "components::Switch", "on_click") => "change".into(),
                 ("components::Button", "toggle_state") => "toggled".into(),
                 ("components::Button", "tooltip_show_delay") => "tooltip-show-delay-ms".into(),
                 ("components::Button", "on_activate") => "click".into(),
@@ -4796,7 +5312,7 @@ fn covered(surface: &str) -> bool {
                 ("commands::Menu", "props") => "show-categories".into(),
                 ("commands::RibbonState", "props" | "set_props") => "rows-per-column".into(),
                 ("commands::RibbonState", "open" | "close" | "toggle" | "is_open") => "open".into(),
-                ("components::ActionIcon" | "components::ThemeIcon", "from_asset") => "icon".into(),
+                ("components::ActionIcon" | "components::Icon", "from_asset") => "icon".into(),
                 ("layout::Splitter", "pane_size") => "pane-sizes".into(),
                 ("layout::Splitter", "pane_min_size") => "pane-min-sizes".into(),
                 ("layout::Splitter", "pane_max_size") => "pane-max-sizes".into(),

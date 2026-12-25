@@ -1,9 +1,9 @@
 //! AvatarGroup: overlapping avatars with a `+N` overflow chip.
 //!
-//! Controls ships `Avatar` (initial or image) and a minimal group; this is the Mantine-shaped
-//! one: a fixed overlap that scales with the size, a `+N` chip for people who do not fit, and
-//! safe handling of limits, empty groups and fewer avatars than the limit.
+//! Groups accept people or custom avatar elements.
 
+use crate::avatar::Avatar;
+use crate::kit::{ActiveTheme as _, Sizable as _, StyledExt as _};
 use guiraffe_core::{ColorName, Rgb, Size, Variant};
 use guiraffe_gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Role,
@@ -81,6 +81,8 @@ pub fn overlap(size: Size) -> f32 {
 pub struct AvatarGroup {
     id: SharedString,
     people: Vec<Person>,
+    avatars: Option<Vec<Avatar>>,
+    ellipsis: bool,
     limit: usize,
     /// `None`: inherit the context's control size.
     size: Option<Size>,
@@ -90,11 +92,40 @@ pub struct AvatarGroup {
     style: StyleRefinement,
 }
 
+#[derive(Clone, Debug)]
+pub struct AvatarGroupProps {
+    pub limit: usize,
+    pub size: Option<Size>,
+    pub color: Option<ColorName>,
+    pub ellipsis: bool,
+}
+impl Default for AvatarGroupProps {
+    fn default() -> Self {
+        Self {
+            limit: usize::MAX,
+            size: Default::default(),
+            color: Default::default(),
+            ellipsis: Default::default(),
+        }
+    }
+}
+impl AvatarGroup {
+    pub fn props(mut self, props: AvatarGroupProps) -> Self {
+        self.limit = props.limit;
+        self.size = props.size;
+        self.color = props.color;
+        self.ellipsis = props.ellipsis;
+        self
+    }
+}
+
 impl AvatarGroup {
     pub fn new(people: impl IntoIterator<Item = Person>) -> Self {
         Self {
             id: "gr-avatar-group".into(),
             people: people.into_iter().collect(),
+            avatars: None,
+            ellipsis: false,
             limit: usize::MAX,
             size: None,
             color: None,
@@ -103,7 +134,20 @@ impl AvatarGroup {
         }
     }
 
-    /// Show at most `limit` avatars, with a `+N` chip for the rest.
+    /// Compose already configured avatars, keeping their individual styles.
+    pub fn from_avatars(avatars: impl IntoIterator<Item = Avatar>) -> Self {
+        Self {
+            avatars: Some(avatars.into_iter().collect()),
+            ..Self::new([])
+        }
+    }
+
+    /// Show an ellipsis after the visible custom avatars.
+    pub fn ellipsis(mut self) -> Self {
+        self.ellipsis = true;
+        self
+    }
+
     /// Element id; distinct groups in one parent need distinct ids.
     pub fn id(mut self, id: impl Into<SharedString>) -> Self {
         self.id = id.into();
@@ -148,6 +192,42 @@ pub fn more_label(hidden: usize) -> String {
 
 impl RenderOnce for AvatarGroup {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        if let Some(avatars) = self.avatars {
+            let size = self
+                .size
+                .unwrap_or(guiraffe_core::StyleContext::current().control_size)
+                .into();
+            let item_ml = -crate::avatar::avatar_size(size) * 0.3;
+            let avatars_len = avatars.len();
+
+            return div()
+                .h_flex()
+                .flex_row_reverse()
+                .refine_style(&self.style)
+                .children(if self.ellipsis && avatars_len > self.limit {
+                    Some(
+                        Avatar::new()
+                            .name("⋯")
+                            .bg(cx.theme().tokens.secondary)
+                            .text_color(cx.theme().muted_foreground)
+                            .with_size(size)
+                            .ml_1(),
+                    )
+                } else {
+                    None
+                })
+                .children(
+                    avatars
+                        .into_iter()
+                        .take(self.limit)
+                        .enumerate()
+                        .rev()
+                        .map(|(ix, item)| {
+                            item.with_size(size).when(ix > 0, |this| this.ml(item_ml))
+                        }),
+                )
+                .into_any_element();
+        }
         let ctx = guiraffe_core::StyleContext::current();
         let size = self.size.unwrap_or(ctx.control_size);
         let scale = theme(cx).scale;
@@ -230,6 +310,7 @@ impl RenderOnce for AvatarGroup {
                 }),
             &self.style,
         )
+        .into_any_element()
     }
 }
 
@@ -336,5 +417,27 @@ mod tests {
             distinct.len() >= 4,
             "different people mostly differ: {distinct:?}"
         );
+    }
+}
+#[cfg(test)]
+mod custom_tests {
+    use super::*;
+
+    #[gpui::test]
+    fn test_avatar_group_builder(_cx: &mut gpui::TestAppContext) {
+        let group = AvatarGroup::from_avatars([
+            Avatar::new().name("Alice"),
+            Avatar::new().name("Bob"),
+            Avatar::new().name("Charlie"),
+            Avatar::new().name("David"),
+        ])
+        .size(Size::Lg)
+        .limit(3)
+        .ellipsis();
+
+        assert_eq!(group.avatars.as_ref().map_or(0, Vec::len), 4);
+        assert_eq!(group.size, Some(Size::Lg));
+        assert_eq!(group.limit, 3);
+        assert!(group.ellipsis);
     }
 }

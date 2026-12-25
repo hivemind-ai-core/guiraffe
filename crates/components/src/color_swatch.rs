@@ -68,7 +68,53 @@ pub struct ColorSwatch {
     style: StyleRefinement,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct ColorSwatchProps {
+    pub label: Option<SharedString>,
+    pub selected: SwatchSelected,
+    pub size: Option<Size>,
+    pub disabled: bool,
+    pub focusable: Option<bool>,
+}
 impl ColorSwatch {
+    pub fn props(mut self, props: ColorSwatchProps) -> Self {
+        self.label = props.label;
+        self.selected = props.selected;
+        self.size = props.size;
+        self.disabled = props.disabled;
+        self.focusable = props.focusable;
+        self
+    }
+}
+
+impl ColorSwatch {
+    /// A picker cell keeps the original HSLA value, including alpha. The picker
+    /// supplies paint and callbacks while the cell owns focus and radio semantics.
+    pub(crate) fn palette_cell(
+        id: impl Into<ElementId>,
+        color: gpui::Hsla,
+        selected: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> gpui::Stateful<gpui::Div> {
+        let id = id.into();
+        let focus = window
+            .use_keyed_state(id.clone(), cx, |_, cx| cx.focus_handle())
+            .read(cx)
+            .clone();
+        div()
+            .id(id)
+            .role(gpui::Role::RadioButton)
+            .aria_label(crate::color_picker::base::hex_string(color))
+            .aria_toggled(if selected {
+                gpui::Toggled::True
+            } else {
+                gpui::Toggled::False
+            })
+            .aria_selected(selected)
+            .track_focus(&focus.tab_index(0).tab_stop(true))
+    }
+
     pub fn new(id: impl Into<ElementId>, color: impl Into<Rgb>) -> Self {
         Self {
             id: id.into(),

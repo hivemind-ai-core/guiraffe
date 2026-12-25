@@ -179,6 +179,14 @@ pub struct Loader {
 }
 
 impl Loader {
+    /// An inline loading glyph. Its rotation follows the window's motion preference.
+    pub fn spinner() -> crate::Icon {
+        use crate::kit::Sizable as _;
+        crate::Icon::new(guiraffe_icons::IconName::Loader)
+            .with_size(crate::kit::Size::Medium)
+            .spinning()
+    }
+
     pub fn new(cx: &mut App) -> Entity<Self> {
         cx.new(|_| Self {
             kind: LoaderType::Oval,
@@ -324,5 +332,33 @@ mod tests {
             let a = dot_alpha(1, 3, phase);
             assert!((0.25..=1.0).contains(&a), "{a}");
         }
+    }
+}
+
+#[cfg(test)]
+mod inline_tests {
+    use super::*;
+    use gpui::{Render, TestAppContext, px, size};
+
+    struct SpinnerHost;
+
+    impl Render for SpinnerHost {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            Loader::spinner()
+        }
+    }
+
+    #[gpui::test]
+    fn reduced_motion_spinner_is_static_and_requests_no_frame(cx: &mut TestAppContext) {
+        cx.update(|cx| cx.set_reduce_motion(true));
+        let window = cx.open_window(size(px(100.), px(100.)), |_, _| SpinnerHost);
+        cx.run_until_parked();
+
+        assert_eq!(
+            window
+                .update(cx, |_, window, cx| window.simulate_next_frame(cx))
+                .expect("spinner test window"),
+            0
+        );
     }
 }

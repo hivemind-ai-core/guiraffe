@@ -2,15 +2,14 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, FocusHandle, InteractiveElement, Interactivity,
-    IntoElement, ParentElement, Refineable as _, RenderOnce, Role, SharedString, Stateful,
+    IntoElement, ParentElement, RenderOnce, Role, SharedString, Stateful,
     StatefulInteractiveElement, StyleRefinement, Styled, Toggled, Window, div,
     prelude::FluentBuilder as _,
 };
 use smallvec::SmallVec;
 
 use crate::kit::base::{
-    RoleOverride, StateStyle, StyledExt as _, TestSupportExt as _,
-    a11y_disabled::A11yDisabledExt as _,
+    RoleOverride, StyledExt as _, TestSupportExt as _, a11y_disabled::A11yDisabledExt as _,
 };
 
 type ChangeHandler = Rc<dyn Fn(CheckboxState, &ClickEvent, &mut Window, &mut App)>;
@@ -50,7 +49,6 @@ pub struct Checkbox {
     id: ElementId,
     base: Stateful<Div>,
     style: StyleRefinement,
-    semantic_styles: CheckboxStyles,
     state: CheckboxState,
     disabled: bool,
     children: SmallVec<[AnyElement; 2]>,
@@ -70,7 +68,6 @@ impl Checkbox {
             base: div().id(id.clone()),
             id,
             style: StyleRefinement::default(),
-            semantic_styles: CheckboxStyles::default(),
             state: CheckboxState::Unchecked,
             disabled: false,
             children: SmallVec::new(),
@@ -122,12 +119,6 @@ impl Checkbox {
         self
     }
 
-    /// Defines application-owned styles for the checkbox's semantic states.
-    pub fn styles(mut self, build: impl FnOnce(CheckboxStyles) -> CheckboxStyles) -> Self {
-        self.semantic_styles = build(self.semantic_styles);
-        self
-    }
-
     /// Sets the label exposed to accessibility clients.
     ///
     /// A checkbox without text children has no accessible name, so set this
@@ -176,53 +167,6 @@ impl Checkbox {
                 .clone()
         })
     }
-
-    fn resolved_style(&self) -> StyleRefinement {
-        crate::kit::base::state_style::resolve_style(
-            &self.style,
-            [
-                match self.state {
-                    CheckboxState::Unchecked => None,
-                    CheckboxState::Checked => Some(&self.semantic_styles.checked),
-                    CheckboxState::Indeterminate => Some(&self.semantic_styles.indeterminate),
-                },
-                self.disabled.then_some(&self.semantic_styles.disabled),
-            ]
-            .into_iter()
-            .flatten(),
-        )
-    }
-}
-
-/// Semantic styles supported by [`Checkbox`].
-#[derive(Default)]
-pub struct CheckboxStyles {
-    checked: StyleRefinement,
-    indeterminate: StyleRefinement,
-    disabled: StyleRefinement,
-}
-
-impl CheckboxStyles {
-    /// Refines the root style when the checkbox is checked.
-    pub fn checked(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.checked
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
-
-    /// Refines the root style when the checkbox is indeterminate.
-    pub fn indeterminate(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.indeterminate
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
-
-    /// Refines the root style when the checkbox is disabled.
-    pub fn disabled(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.disabled
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
 }
 
 /// An unstyled checkbox indicator part with typed checkbox-state projection.
@@ -233,38 +177,9 @@ impl CheckboxStyles {
 pub struct CheckboxIndicator {
     base: Div,
     style: StyleRefinement,
-    semantic_styles: CheckboxIndicatorStyles,
     state: CheckboxState,
     disabled: bool,
     children: SmallVec<[AnyElement; 1]>,
-}
-
-/// Semantic styles supported by [`CheckboxIndicator`].
-#[derive(Default)]
-pub struct CheckboxIndicatorStyles {
-    checked: StyleRefinement,
-    indeterminate: StyleRefinement,
-    disabled: StyleRefinement,
-}
-
-impl CheckboxIndicatorStyles {
-    pub fn checked(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.checked
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
-
-    pub fn indeterminate(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.indeterminate
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
-
-    pub fn disabled(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.disabled
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
 }
 
 impl CheckboxIndicator {
@@ -272,7 +187,6 @@ impl CheckboxIndicator {
         Self {
             base: div(),
             style: StyleRefinement::default(),
-            semantic_styles: CheckboxIndicatorStyles::default(),
             state: CheckboxState::Unchecked,
             disabled: false,
             children: SmallVec::new(),
@@ -296,30 +210,6 @@ impl CheckboxIndicator {
         self.disabled = disabled;
         self
     }
-
-    pub fn styles(
-        mut self,
-        build: impl FnOnce(CheckboxIndicatorStyles) -> CheckboxIndicatorStyles,
-    ) -> Self {
-        self.semantic_styles = build(self.semantic_styles);
-        self
-    }
-
-    fn resolved_style(&self) -> StyleRefinement {
-        crate::kit::base::state_style::resolve_style(
-            &self.style,
-            [
-                match self.state {
-                    CheckboxState::Unchecked => None,
-                    CheckboxState::Checked => Some(&self.semantic_styles.checked),
-                    CheckboxState::Indeterminate => Some(&self.semantic_styles.indeterminate),
-                },
-                self.disabled.then_some(&self.semantic_styles.disabled),
-            ]
-            .into_iter()
-            .flatten(),
-        )
-    }
 }
 
 impl Default for CheckboxIndicator {
@@ -342,7 +232,7 @@ impl ParentElement for CheckboxIndicator {
 
 impl RenderOnce for CheckboxIndicator {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let style = self.resolved_style();
+        let style = self.style;
         self.base.children(self.children).refine_style(&style)
     }
 }
@@ -372,7 +262,7 @@ impl RenderOnce for Checkbox {
         let focus_handle = self.focus_handle(window, cx);
         let disabled = self.disabled;
         let next_state = self.state.activated();
-        let style = self.resolved_style();
+        let style = self.style;
         let on_change = self.on_change;
 
         self.base
@@ -424,41 +314,37 @@ mod tests {
         let checked_color = gpui::hsla(0.6, 0.7, 0.5, 1.0);
         let disabled_color = gpui::hsla(0.1, 0.2, 0.3, 0.5);
 
+        let instance_color = gpui::hsla(0.3, 0.2, 0.6, 1.0);
         let indicator = |state, disabled| {
             CheckboxIndicator::new()
+                .border_color(instance_color)
                 .state(state)
                 .disabled(disabled)
-                .styles(|styles| {
-                    styles
-                        .checked(|style| style.border_color(checked_color))
-                        .indeterminate(|style| style.opacity(0.7))
-                        .disabled(|style| style.border_color(disabled_color))
+                .map(|control| {
+                    let checked = control.state == CheckboxState::Checked;
+                    let mixed = control.state == CheckboxState::Indeterminate;
+                    let disabled = control.disabled;
+                    control
+                        .when(checked, |style| style.border_color(checked_color))
+                        .when(mixed, |style| style.opacity(0.7))
+                        .when(disabled, |style| style.border_color(disabled_color))
                 })
         };
 
         assert_eq!(
-            indicator(CheckboxState::Checked, false)
-                .resolved_style()
-                .border_color,
+            indicator(CheckboxState::Checked, false).style.border_color,
             Some(checked_color)
         );
         assert_eq!(
-            indicator(CheckboxState::Checked, true)
-                .resolved_style()
-                .border_color,
-            Some(disabled_color)
+            indicator(CheckboxState::Unchecked, false).style.border_color,
+            Some(instance_color)
         );
         assert_eq!(
-            indicator(CheckboxState::Indeterminate, false)
-                .resolved_style()
-                .opacity,
+            indicator(CheckboxState::Indeterminate, false).style.opacity,
             Some(0.7)
         );
         assert_eq!(
-            indicator(CheckboxState::Checked, true)
-                .border_color(checked_color)
-                .resolved_style()
-                .border_color,
+            indicator(CheckboxState::Checked, true).style.border_color,
             Some(disabled_color)
         );
     }
@@ -489,15 +375,12 @@ mod tests {
         }
     }
 
-    fn harness(
-        cx: &mut TestAppContext,
-        state: CheckboxState,
-        disabled: bool,
-    ) -> (
-        &mut VisualTestContext,
+    type Harness<'a> = (
+        &'a mut VisualTestContext,
         Rc<RefCell<Vec<CheckboxState>>>,
         Rc<Cell<usize>>,
-    ) {
+    );
+    fn harness(cx: &mut TestAppContext, state: CheckboxState, disabled: bool) -> Harness<'_> {
         let changes = Rc::new(RefCell::new(Vec::new()));
         let parent_clicks = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
@@ -539,7 +422,7 @@ mod tests {
         });
 
         for key in ["enter", "space"] {
-            let keystroke = Keystroke::parse(key).unwrap();
+            let keystroke = Keystroke::parse(key).expect("valid test keystroke");
             cx.simulate_event(KeyDownEvent {
                 keystroke: keystroke.clone(),
                 is_held: false,
@@ -569,11 +452,16 @@ mod tests {
         let _ = Checkbox::new("states")
             .checked(true)
             .indeterminate(true)
-            .styles(|styles| {
-                styles
-                    .checked(|style| style.opacity(0.8))
-                    .indeterminate(|style| style.opacity(0.7))
-                    .disabled(|style| style.when(true, |style| style.opacity(0.5)))
+            .map(|control| {
+                let checked = control.state == CheckboxState::Checked;
+                let mixed = control.state == CheckboxState::Indeterminate;
+                let disabled = control.disabled;
+                control
+                    .when(checked, |style| style.opacity(0.8))
+                    .when(mixed, |style| style.opacity(0.7))
+                    .when(disabled, |style| {
+                        style.when(true, |style| style.opacity(0.5))
+                    })
             })
             .hover(|style| style.opacity(0.9))
             .active(|style| style.opacity(0.8))
@@ -583,33 +471,31 @@ mod tests {
     #[test]
     fn semantic_root_styles_follow_checkbox_priority() {
         let styles = |checkbox: Checkbox| {
-            checkbox.styles(|styles| {
-                styles
-                    .checked(|style| style.opacity(0.8))
-                    .indeterminate(|style| style.opacity(0.7))
-                    .disabled(|style| style.opacity(0.5))
+            checkbox.map(|control| {
+                let checked = control.state == CheckboxState::Checked;
+                let mixed = control.state == CheckboxState::Indeterminate;
+                let disabled = control.disabled;
+                control
+                    .when(checked, |style| style.opacity(0.8))
+                    .when(mixed, |style| style.opacity(0.7))
+                    .when(disabled, |style| style.opacity(0.5))
             })
         };
 
+        assert_eq!(styles(Checkbox::new("normal")).style.opacity, None);
         assert_eq!(
-            styles(Checkbox::new("normal")).resolved_style().opacity,
-            None
-        );
-        assert_eq!(
-            styles(Checkbox::new("checked").checked(true))
-                .resolved_style()
-                .opacity,
+            styles(Checkbox::new("checked").checked(true)).style.opacity,
             Some(0.8)
         );
         assert_eq!(
             styles(Checkbox::new("indeterminate").indeterminate(true))
-                .resolved_style()
+                .style
                 .opacity,
             Some(0.7)
         );
         assert_eq!(
             styles(Checkbox::new("disabled").disabled(true))
-                .resolved_style()
+                .style
                 .opacity,
             Some(0.5)
         );
@@ -619,7 +505,7 @@ mod tests {
                     .checked(true)
                     .disabled(true),
             )
-            .resolved_style()
+            .style
             .opacity,
             Some(0.5)
         );
@@ -628,12 +514,14 @@ mod tests {
         let combined = Checkbox::new("combined")
             .checked(true)
             .disabled(true)
-            .styles(|styles| {
-                styles
-                    .checked(|style| style.border_color(checked_color))
-                    .disabled(|style| style.opacity(0.5))
+            .map(|control| {
+                let checked = control.state == CheckboxState::Checked;
+                let disabled = control.disabled;
+                control
+                    .when(checked, |style| style.border_color(checked_color))
+                    .when(disabled, |style| style.opacity(0.5))
             })
-            .resolved_style();
+            .style;
         assert_eq!(combined.border_color, Some(checked_color));
         assert_eq!(combined.opacity, Some(0.5));
 
@@ -643,7 +531,7 @@ mod tests {
                 .disabled(true)
                 .opacity(0.9),
         );
-        assert_eq!(state_over_instance.resolved_style().opacity, Some(0.5));
+        assert_eq!(state_over_instance.style.opacity, Some(0.5));
     }
 
     #[gpui::test]
@@ -667,7 +555,7 @@ mod tests {
                                 .write_a11y_info(&mut node);
                             node
                         };
-                        *captured.lock().unwrap() = Some([
+                        *captured.lock().expect("accessibility capture lock") = Some([
                             info(
                                 Checkbox::new("unchecked")
                                     .accessibility_label("Remember me")
@@ -699,7 +587,11 @@ mod tests {
         let result = captured.clone();
         let (_, cx) = cx.add_window_view(move |_, _| A11yProbe { captured });
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        let [unchecked, checked, mixed, disabled] = result.lock().unwrap().take().unwrap();
+        let [unchecked, checked, mixed, disabled] = result
+            .lock()
+            .expect("accessibility capture lock")
+            .take()
+            .expect("captured accessibility nodes");
 
         assert_eq!(unchecked.role(), Role::CheckBox);
         assert_eq!(unchecked.label(), Some("Remember me"));

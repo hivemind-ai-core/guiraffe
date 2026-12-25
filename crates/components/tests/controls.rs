@@ -165,13 +165,13 @@ fn focus_hover_and_press_never_move_layout(cx: &mut TestAppContext) {
 /// `overflow_hidden` ancestor (Paper) never clips it.
 #[guiraffe_gpui::test]
 fn indicator_mark_stays_inside_its_wrapper(cx: &mut TestAppContext) {
-    use guiraffe_components::{Indicator, ThemeIcon};
+    use guiraffe_components::{Icon, Indicator};
     struct V;
     impl Render for V {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div().p(px(20.)).child(
                 div().debug_selector(|| "wrap".into()).flex().child(
-                    Indicator::new(ThemeIcon::new(IconName::Mail))
+                    Indicator::new(Icon::themed(IconName::Mail))
                         .label("12")
                         .color(guiraffe_core::ColorName::Red),
                 ),

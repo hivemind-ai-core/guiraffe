@@ -174,4 +174,4 @@ mod tests {
 }
 
 mod key;
-pub use key::Kbd;
+pub use key::{Kbd, KbdProps};

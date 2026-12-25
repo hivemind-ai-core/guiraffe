@@ -2,11 +2,10 @@ use crate::kit::base::input::InputState;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, AppContext as _, ClickEvent, Context, Div, ElementId, Entity, EventEmitter,
-    FocusHandle, Focusable, Hsla, InteractiveElement, Interactivity, IntoElement, KeyBinding,
-    ParentElement, Render, RenderOnce, Rgba, Role, SharedString, Stateful,
-    StatefulInteractiveElement, StyleRefinement, Styled, Subscription, Toggled, Window, div, hsla,
-    prelude::FluentBuilder as _,
+    AnyElement, App, AppContext as _, Context, Div, ElementId, Entity, EventEmitter, FocusHandle,
+    Focusable, Hsla, InteractiveElement, Interactivity, IntoElement, KeyBinding, ParentElement,
+    Render, RenderOnce, Rgba, Role, SharedString, Stateful, StatefulInteractiveElement,
+    StyleRefinement, Styled, Subscription, Window, div, hsla, prelude::FluentBuilder as _,
 };
 use smallvec::SmallVec;
 
@@ -17,7 +16,7 @@ use crate::kit::base::{
     slider::{SliderEvent, SliderState},
 };
 
-const CONTEXT: &str = "ColorPicker";
+const CONTEXT: &str = "GrColorPicker";
 
 /// The hex values this picker's text field accepts while being typed.
 const HEX_PATTERN: &str = r"^#[0-9a-fA-F]{0,8}$";
@@ -66,7 +65,7 @@ fn parse_hex(value: &str) -> Option<Hsla> {
 }
 
 /// Formats a color as `#RRGGBB`, or `#RRGGBBAA` when it is translucent.
-fn hex_string(color: Hsla) -> String {
+pub(crate) fn hex_string(color: Hsla) -> String {
     let rgba = Rgba::from(color);
     let channel = |value: f32| (value.clamp(0., 1.) * 255.).round() as u8;
     if rgba.a < 1. {
@@ -191,8 +190,13 @@ pub struct ColorPickerState {
 impl ColorPickerState {
     /// Creates an empty, closed picker.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let hex_input = cx
-            .new(|cx| InputState::new(window, cx).pattern(regex::Regex::new(HEX_PATTERN).unwrap()));
+        let hex_input = cx.new(|cx| {
+            let input = InputState::new(window, cx);
+            match regex::Regex::new(HEX_PATTERN) {
+                Ok(pattern) => input.pattern(pattern),
+                Err(_) => input,
+            }
+        });
         let sliders = HslaSliders::new(cx);
 
         let mut subscriptions = vec![cx.subscribe_in(
@@ -599,181 +603,6 @@ impl RenderOnce for ColorPicker {
     }
 }
 
-type SwatchClickHandler = Rc<dyn Fn(Hsla, &ClickEvent, &mut Window, &mut App)>;
-type SwatchHoverHandler = Rc<dyn Fn(Hsla, bool, &mut Window, &mut App)>;
-
-/// An unstyled selectable color in a picker's palette.
-///
-/// The application paints the color; this part carries the radio semantics,
-/// the accessible hex name, and the hover and activation callbacks a picker
-/// uses to preview and commit a color.
-#[derive(IntoElement)]
-pub struct ColorSwatch {
-    id: ElementId,
-    base: Stateful<Div>,
-    color: Hsla,
-    selected: bool,
-    disabled: bool,
-    style: StyleRefinement,
-    children: SmallVec<[AnyElement; 1]>,
-    accessibility_label: Option<SharedString>,
-    on_click: Option<SwatchClickHandler>,
-    on_hover: Option<SwatchHoverHandler>,
-    tab_index: isize,
-    tab_stop: bool,
-    role: RoleOverride,
-}
-
-impl ColorSwatch {
-    pub fn new(id: impl Into<ElementId>, color: Hsla) -> Self {
-        let id = id.into();
-        Self {
-            base: div().id(id.clone()),
-            id,
-            color,
-            selected: false,
-            disabled: false,
-            style: StyleRefinement::default(),
-            children: SmallVec::new(),
-            accessibility_label: None,
-            on_click: None,
-            on_hover: None,
-            tab_index: 0,
-            tab_stop: true,
-            role: RoleOverride::Implicit,
-        }
-    }
-
-    /// The color this swatch represents.
-    pub fn color(&self) -> Hsla {
-        self.color
-    }
-
-    /// Marks this swatch as the picker's current color.
-    pub fn selected(mut self, selected: bool) -> Self {
-        self.selected = selected;
-        self
-    }
-
-    /// Sets whether pointer and keyboard activation are ignored.
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
-    /// Overrides the accessible name. The default is the color's hex value.
-    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
-        self.accessibility_label = Some(label.into());
-        self
-    }
-
-    /// Overrides the accessibility role. The default is [`Role::RadioButton`].
-    pub fn role(mut self, role: impl Into<RoleOverride>) -> Self {
-        self.role = role.into();
-        self
-    }
-
-    /// Handles activation with the swatch's color.
-    pub fn on_click(
-        mut self,
-        handler: impl Fn(Hsla, &ClickEvent, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.on_click = Some(Rc::new(handler));
-        self
-    }
-
-    /// Handles hover enter and exit with the swatch's color.
-    pub fn on_hover(
-        mut self,
-        handler: impl Fn(Hsla, bool, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.on_hover = Some(Rc::new(handler));
-        self
-    }
-
-    /// Sets the focus traversal index. The default is `0`.
-    pub fn tab_index(mut self, tab_index: isize) -> Self {
-        self.tab_index = tab_index;
-        self
-    }
-
-    /// Sets whether this swatch participates in keyboard focus traversal.
-    pub fn tab_stop(mut self, tab_stop: bool) -> Self {
-        self.tab_stop = tab_stop;
-        self
-    }
-}
-
-impl Styled for ColorSwatch {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
-
-impl ParentElement for ColorSwatch {
-    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.children.extend(elements);
-    }
-}
-
-impl InteractiveElement for ColorSwatch {
-    fn interactivity(&mut self) -> &mut Interactivity {
-        self.base.interactivity()
-    }
-}
-
-impl StatefulInteractiveElement for ColorSwatch {}
-
-impl RenderOnce for ColorSwatch {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let color = self.color;
-        let disabled = self.disabled;
-        let selected = self.selected;
-        let label = self
-            .accessibility_label
-            .unwrap_or_else(|| hex_string(color).into());
-        let focus_handle = window
-            .use_keyed_state(self.id.clone(), cx, |_, cx| cx.focus_handle())
-            .read(cx)
-            .clone();
-
-        self.base
-            .when_some(self.role.resolve(|| Role::RadioButton), |this, role| {
-                this.role(role)
-            })
-            .aria_label(label)
-            // A palette color is both "toggled" and "selected"; assistive
-            // technology reads one or the other, so state both.
-            .aria_toggled(if selected {
-                Toggled::True
-            } else {
-                Toggled::False
-            })
-            .aria_selected(selected)
-            .when(!disabled, |this| {
-                this.track_focus(
-                    &focus_handle
-                        .tab_index(self.tab_index)
-                        .tab_stop(self.tab_stop),
-                )
-            })
-            .when_some(
-                (!disabled).then_some(self.on_hover).flatten(),
-                |this, on_hover| {
-                    this.on_hover(move |entered, window, cx| on_hover(color, *entered, window, cx))
-                },
-            )
-            .when_some(
-                (!disabled).then_some(self.on_click).flatten(),
-                |this, on_click| {
-                    this.on_click(move |event, window, cx| on_click(color, event, window, cx))
-                },
-            )
-            .children(self.children)
-            .refine_style(&self.style)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -782,11 +611,11 @@ mod tests {
 
     #[test]
     fn parses_every_supported_hex_width() {
-        let white = parse_hex("#fff").unwrap();
+        let white = parse_hex("#fff").expect("valid hex sample");
         assert_eq!(hex_string(white), "#FFFFFF");
         assert_eq!(parse_hex("ffffff"), Some(white));
 
-        let half = parse_hex("#ff000080").unwrap();
+        let half = parse_hex("#ff000080").expect("valid hex sample");
         assert!((half.a - 0.5).abs() < 0.01);
         assert_eq!(parse_hex("#f008").map(|c| c.h), Some(half.h));
     }

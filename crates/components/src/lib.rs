@@ -55,7 +55,6 @@ pub mod retained_quads;
 pub mod ring;
 pub mod segmented;
 pub mod speed_dial;
-pub mod spinner;
 pub mod spoiler;
 pub mod strip;
 mod style;
@@ -64,14 +63,18 @@ mod turned_text;
 pub mod typography;
 pub mod viewport;
 
-pub use avatar_group::{AvatarGroup, Person};
+pub use avatar::{Avatar, AvatarProps};
+pub use avatar_group::{AvatarGroup, AvatarGroupProps, Person};
+pub use badge::{Badge, BadgeProps};
 pub use burger::Burger;
 pub use cached_canvas::{CachedCanvas, CachedCanvasState, CachedPath};
 pub use canvas::{
     Canvas, CanvasEvent, CanvasState, Direction, ItemKeyEvent, ItemKeyOutcome, ItemNavigation,
     VirtualItem,
 };
-pub use color_swatch::{ColorSwatch, SwatchSelected, check_color};
+pub use checkbox::{Checkbox, CheckboxProps};
+pub use color_picker::{ColorPicker, ColorPickerEvent, ColorPickerProps, ColorPickerState};
+pub use color_swatch::{ColorSwatch, ColorSwatchProps, SwatchSelected, check_color};
 pub use copy_button::CopyButton;
 pub use disclosure::{
     BodyHeight, ChevronPosition, Disclosure, DisclosureChange, DisclosureItem, DisclosureStyle,
@@ -83,8 +86,9 @@ pub use gesture::{
 };
 pub use guiraffe_gpui::QuarterTurn;
 pub use highlight::{Highlight, Mark, highlight_ranges};
-pub use icons::{ActionIcon, ThemeIcon, close_button};
-pub use kbd::{KbdGroup, KbdSeparator};
+pub use icon::{Icon, IconProps};
+pub use icons::{ActionIcon, ActionIconProps, close_button};
+pub use kbd::{Kbd, KbdGroup, KbdProps, KbdSeparator};
 pub use level_bar::{
     LevelBar, LevelBarOptions, LevelColors, LevelReading, LevelScale, LevelZone, ScaleMark,
     ScaleSide, paint_level_bar, scale_label, scale_marks,
@@ -101,6 +105,7 @@ pub use meter::{
 pub use misc::{Blockquote, Indicator, IndicatorPosition, Pill};
 pub use overflow::{OverflowRow, OverflowSplit, OverflowState, overflow_split};
 pub use paper::{Card, CardSection, Paper};
+pub use progress::{Progress, ProgressProps};
 pub use progress_rail::{
     ActiveLook, ProgressRail, ProgressRailStyle, RailBullet, RailItem, RailState,
     connector_complete, rail_state,
@@ -117,6 +122,7 @@ pub use spoiler::Spoiler;
 pub use strip::{
     Ring, Strip, StripAlign, StripItem, StripKey, StripLayout, ring_offsets, strip_step,
 };
+pub use switch::{Switch, SwitchProps};
 pub use typography::{Text, Title};
 
 /// Initialize dependencies (theme, motion). Idempotent.

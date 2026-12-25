@@ -28,6 +28,32 @@ pub struct Avatar {
     size: Size,
 }
 
+#[derive(Clone, Debug)]
+pub struct AvatarProps {
+    pub name: Option<SharedString>,
+    pub size: guiraffe_core::Size,
+}
+impl Default for AvatarProps {
+    fn default() -> Self {
+        Self {
+            name: Default::default(),
+            size: guiraffe_core::Size::Md,
+        }
+    }
+}
+impl Avatar {
+    pub fn props(mut self, props: AvatarProps) -> Self {
+        self.name = props.name;
+        self.short_name = self
+            .name
+            .as_ref()
+            .map(|name| extract_text_initials(name).into())
+            .unwrap_or_default();
+        self.size = props.size.into();
+        self
+    }
+}
+
 impl Avatar {
     pub fn new() -> Self {
         Self {
@@ -86,8 +112,10 @@ impl InteractiveElement for Avatar {
 impl RenderOnce for Avatar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let corner_radii = self.style.corner_radii.clone();
-        let mut inner_style = StyleRefinement::default();
-        inner_style.corner_radii = corner_radii;
+        let inner_style = StyleRefinement {
+            corner_radii,
+            ..Default::default()
+        };
 
         let identity = self
             .name
@@ -210,6 +238,12 @@ fn extract_text_initials(text: &str) -> String {
     result.to_uppercase()
 }
 
+impl Default for Avatar {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -274,9 +308,9 @@ mod tests {
 
     #[test]
     fn test_avatar_text_initials() {
-        assert_eq!(extract_text_initials(&"Jason Lee"), "JL".to_string());
-        assert_eq!(extract_text_initials(&"Foo Bar Dar"), "FB".to_string());
-        assert_eq!(extract_text_initials(&"huacnlee"), "HU".to_string());
+        assert_eq!(extract_text_initials("Jason Lee"), "JL".to_string());
+        assert_eq!(extract_text_initials("Foo Bar Dar"), "FB".to_string());
+        assert_eq!(extract_text_initials("huacnlee"), "HU".to_string());
     }
 
     #[gpui::test]

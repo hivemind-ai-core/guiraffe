@@ -90,7 +90,7 @@ impl Render for Overview {
                                     .thickness(6.)
                                     .section(pct, color),
                             )
-                            .child(ThemeIcon::new(icon).color(color).variant(Variant::Light)),
+                            .child(Icon::themed(icon).color(color).variant(Variant::Light)),
                     ),
             )
         };
@@ -152,7 +152,7 @@ impl Render for ComponentsPage {
                         .flex()
                         .gap(px(4.))
                         .child(
-                            ThemeIcon::new(IconName::Sparkles)
+                            Icon::themed(IconName::Sparkles)
                                 .variant(*v)
                                 .color(ColorName::Indigo),
                         )
@@ -170,7 +170,7 @@ impl Render for ComponentsPage {
                 .items_center()
                 .gap(px(16.))
                 .child(
-                    Indicator::new(ThemeIcon::new(IconName::Mail).variant(Variant::Light))
+                    Indicator::new(Icon::themed(IconName::Mail).variant(Variant::Light))
                         .label("12")
                         .color(ColorName::Red),
                 )
@@ -270,7 +270,7 @@ impl Render for StatePage {
                         div()
                             .id(("check", id))
                             .cursor_pointer()
-                            .child(ThemeIcon::new(if done { IconName::CircleCheck } else { IconName::Circle }).size(Size::Xs).variant(if done { Variant::Filled } else { Variant::Subtle }).color(ColorName::Teal))
+                            .child(Icon::themed(if done { IconName::CircleCheck } else { IconName::Circle }).tile_size(Size::Xs).variant(if done { Variant::Filled } else { Variant::Subtle }).color(ColorName::Teal))
                             .on_click(move |_, _, cx| toggle.dispatch(Toggle(id), cx)),
                     )
                     .child(div().flex_1().when(done, |el| el.line_through().text_color(s.dimmed.to_hsla())).child(t.title.clone()))

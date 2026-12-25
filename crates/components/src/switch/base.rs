@@ -2,15 +2,13 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, FocusHandle, InteractiveElement, Interactivity,
-    IntoElement, MouseButton, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
-    Stateful, StatefulInteractiveElement, StyleRefinement, Styled, Toggled, Window, div,
+    IntoElement, MouseButton, ParentElement, RenderOnce, Role, SharedString, Stateful,
+    StatefulInteractiveElement, StyleRefinement, Styled, Toggled, Window, div,
     prelude::FluentBuilder as _,
 };
 use smallvec::SmallVec;
 
-use crate::kit::base::{
-    StateStyle, StyledExt as _, TestSupportExt as _, a11y_disabled::A11yDisabledExt as _,
-};
+use crate::kit::base::{StyledExt as _, TestSupportExt as _, a11y_disabled::A11yDisabledExt as _};
 
 type ChangeHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
@@ -25,7 +23,6 @@ pub struct Switch {
     id: ElementId,
     base: Stateful<Div>,
     style: StyleRefinement,
-    semantic_styles: SwitchStyles,
     checked: bool,
     disabled: bool,
     children: SmallVec<[AnyElement; 2]>,
@@ -36,57 +33,14 @@ pub struct Switch {
     provided_focus_handle: Option<FocusHandle>,
 }
 
-/// Semantic root styles supported by [`Switch`].
-#[derive(Default)]
-pub struct SwitchStyles {
-    checked: StyleRefinement,
-    disabled: StyleRefinement,
-}
-
-impl SwitchStyles {
-    pub fn checked(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.checked
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
-
-    pub fn disabled(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.disabled
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
-}
-
 /// An unstyled switch track with typed checked and disabled state projection.
 #[derive(IntoElement)]
 pub struct SwitchTrack {
     base: Stateful<Div>,
     style: StyleRefinement,
-    semantic_styles: SwitchTrackStyles,
     checked: bool,
     disabled: bool,
     children: SmallVec<[AnyElement; 1]>,
-}
-
-/// Semantic styles supported by [`SwitchTrack`].
-#[derive(Default)]
-pub struct SwitchTrackStyles {
-    checked: StyleRefinement,
-    disabled: StyleRefinement,
-}
-
-impl SwitchTrackStyles {
-    pub fn checked(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.checked
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
-
-    pub fn disabled(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.disabled
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
 }
 
 impl SwitchTrack {
@@ -94,7 +48,6 @@ impl SwitchTrack {
         Self {
             base: div().id(id),
             style: StyleRefinement::default(),
-            semantic_styles: SwitchTrackStyles::default(),
             checked: false,
             disabled: false,
             children: SmallVec::new(),
@@ -109,23 +62,6 @@ impl SwitchTrack {
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
-    }
-
-    pub fn styles(mut self, build: impl FnOnce(SwitchTrackStyles) -> SwitchTrackStyles) -> Self {
-        self.semantic_styles = build(self.semantic_styles);
-        self
-    }
-
-    fn resolved_style(&self) -> StyleRefinement {
-        crate::kit::base::state_style::resolve_style(
-            &self.style,
-            [
-                self.checked.then_some(&self.semantic_styles.checked),
-                self.disabled.then_some(&self.semantic_styles.disabled),
-            ]
-            .into_iter()
-            .flatten(),
-        )
     }
 }
 
@@ -151,7 +87,7 @@ impl StatefulInteractiveElement for SwitchTrack {}
 
 impl RenderOnce for SwitchTrack {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let style = self.resolved_style();
+        let style = self.style;
         self.base.children(self.children).refine_style(&style)
     }
 }
@@ -161,40 +97,15 @@ impl RenderOnce for SwitchTrack {
 pub struct SwitchThumb {
     base: Div,
     style: StyleRefinement,
-    semantic_styles: SwitchThumbStyles,
-    checked: bool,
     disabled: bool,
     children: SmallVec<[AnyElement; 1]>,
 }
 
-/// Semantic styles supported by [`SwitchThumb`].
-#[derive(Default)]
-pub struct SwitchThumbStyles {
-    checked: StyleRefinement,
-    disabled: StyleRefinement,
-}
-
-impl SwitchThumbStyles {
-    pub fn checked(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.checked
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
-
-    pub fn disabled(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
-        self.disabled
-            .refine(&build(StateStyle::default()).into_refinement());
-        self
-    }
-}
-
 impl SwitchThumb {
-    pub fn new(checked: bool) -> Self {
+    pub fn new() -> Self {
         Self {
             base: div(),
             style: StyleRefinement::default(),
-            semantic_styles: SwitchThumbStyles::default(),
-            checked,
             disabled: false,
             children: SmallVec::new(),
         }
@@ -204,25 +115,13 @@ impl SwitchThumb {
         self.disabled = disabled;
         self
     }
-
-    pub fn styles(mut self, build: impl FnOnce(SwitchThumbStyles) -> SwitchThumbStyles) -> Self {
-        self.semantic_styles = build(self.semantic_styles);
-        self
-    }
-
-    fn resolved_style(&self) -> StyleRefinement {
-        crate::kit::base::state_style::resolve_style(
-            &self.style,
-            [
-                self.checked.then_some(&self.semantic_styles.checked),
-                self.disabled.then_some(&self.semantic_styles.disabled),
-            ]
-            .into_iter()
-            .flatten(),
-        )
-    }
 }
 
+impl Default for SwitchThumb {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 impl Styled for SwitchThumb {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
@@ -237,7 +136,7 @@ impl ParentElement for SwitchThumb {
 
 impl RenderOnce for SwitchThumb {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let style = self.resolved_style();
+        let style = self.style;
         self.base.children(self.children).refine_style(&style)
     }
 }
@@ -249,7 +148,6 @@ impl Switch {
             base: div().id(id.clone()),
             id,
             style: StyleRefinement::default(),
-            semantic_styles: SwitchStyles::default(),
             checked: false,
             disabled: false,
             children: SmallVec::new(),
@@ -271,24 +169,6 @@ impl Switch {
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
-    }
-
-    /// Configures application-owned styles for the switch's semantic states.
-    pub fn styles(mut self, build: impl FnOnce(SwitchStyles) -> SwitchStyles) -> Self {
-        self.semantic_styles = build(self.semantic_styles);
-        self
-    }
-
-    fn resolved_style(&self) -> StyleRefinement {
-        crate::kit::base::state_style::resolve_style(
-            &self.style,
-            [
-                self.checked.then_some(&self.semantic_styles.checked),
-                self.disabled.then_some(&self.semantic_styles.disabled),
-            ]
-            .into_iter()
-            .flatten(),
-        )
     }
 
     /// Handles activation with the next checked value and its input event.
@@ -362,7 +242,7 @@ impl RenderOnce for Switch {
         let focus_handle = self.focus_handle(window, cx);
         let checked = self.checked;
         let disabled = self.disabled;
-        let style = self.resolved_style();
+        let style = self.style;
 
         self.base
             .test_support()
@@ -424,37 +304,32 @@ mod tests {
             SwitchTrack::new(("track", usize::from(checked) * 2 + usize::from(disabled)))
                 .checked(checked)
                 .disabled(disabled)
-                .when(!checked, |this| this.bg(normal_color))
-                .styles(|styles| {
-                    styles
-                        .checked(|style| style.bg(checked_color))
-                        .disabled(|style| style.when(checked, |style| style.bg(disabled_color)))
+                .bg(normal_color)
+                .map(|control| {
+                    let checked = control.checked;
+                    let disabled = control.disabled;
+                    control
+                        .when(checked, |style| style.bg(checked_color))
+                        .when(disabled, |style| {
+                            style.when(checked, |style| style.bg(disabled_color))
+                        })
                 })
         };
 
         assert_eq!(
-            track(false, false).resolved_style().background,
+            track(false, false).style.background,
             Some(normal_color.into())
         );
         assert_eq!(
-            track(false, true).resolved_style().background,
+            track(false, true).style.background,
             Some(normal_color.into())
         );
         assert_eq!(
-            track(true, false).resolved_style().background,
+            track(true, false).style.background,
             Some(checked_color.into())
         );
         assert_eq!(
-            track(true, true).resolved_style().background,
-            Some(disabled_color.into())
-        );
-        // Semantic states layer over the instance chain, so an instance
-        // background does not defeat the disabled state.
-        assert_eq!(
-            track(true, true)
-                .bg(normal_color)
-                .resolved_style()
-                .background,
+            track(true, true).style.background,
             Some(disabled_color.into())
         );
     }
@@ -487,28 +362,27 @@ mod tests {
         let checked_color = gpui::hsla(0.6, 0.7, 0.5, 1.0);
         let disabled_color = gpui::hsla(0.1, 0.2, 0.3, 0.5);
         let thumb = |checked, disabled| {
-            SwitchThumb::new(checked)
+            SwitchThumb::new()
+                .bg(checked_color)
                 .disabled(disabled)
-                .styles(|styles| {
-                    styles
-                        .checked(|style| style.bg(checked_color))
-                        .disabled(|style| style.bg(disabled_color))
+                .map(|control| {
+                    let disabled = control.disabled;
+                    control
+                        .when(checked, |style| style.bg(checked_color))
+                        .when(disabled, |style| style.bg(disabled_color))
                 })
         };
 
         assert_eq!(
-            thumb(true, false).resolved_style().background,
+            thumb(true, false).style.background,
             Some(checked_color.into())
         );
         assert_eq!(
-            thumb(true, true).resolved_style().background,
+            thumb(true, true).style.background,
             Some(disabled_color.into())
         );
         assert_eq!(
-            thumb(true, true)
-                .bg(checked_color)
-                .resolved_style()
-                .background,
+            thumb(true, true).style.background,
             Some(disabled_color.into())
         );
     }
@@ -550,17 +424,14 @@ mod tests {
         }
     }
 
-    fn harness(
-        cx: &mut TestAppContext,
-        checked: bool,
-        disabled: bool,
-    ) -> (
-        &mut VisualTestContext,
+    type Harness<'a> = (
+        &'a mut VisualTestContext,
         Rc<Cell<usize>>,
         Rc<Cell<usize>>,
         Rc<Cell<bool>>,
         Rc<Cell<usize>>,
-    ) {
+    );
+    fn harness(cx: &mut TestAppContext, checked: bool, disabled: bool) -> Harness<'_> {
         let toggles = Rc::new(Cell::new(0));
         let keyboard_events = Rc::new(Cell::new(0));
         let last_value = Rc::new(Cell::new(checked));
@@ -584,8 +455,9 @@ mod tests {
     }
 
     fn activate_key(cx: &mut VisualTestContext, key: &str) {
-        let keystroke =
-            cx.update(|_, cx| Keystroke::parse_with_os(key, cx.platform_info().os).unwrap());
+        let keystroke = cx.update(|_, cx| {
+            Keystroke::parse_with_os(key, cx.platform_info().os).expect("valid test keystroke")
+        });
         cx.simulate_event(KeyDownEvent {
             keystroke: keystroke.clone(),
             is_held: false,
@@ -638,10 +510,12 @@ mod tests {
     #[test]
     fn application_owned_state_styles_are_available() {
         let _ = Switch::new("states")
-            .styles(|styles| {
-                styles
-                    .checked(|style| style.opacity(0.8))
-                    .disabled(|style| style.opacity(0.5))
+            .map(|control| {
+                let checked = control.checked;
+                let disabled = control.disabled;
+                control
+                    .when(checked, |style| style.opacity(0.8))
+                    .when(disabled, |style| style.opacity(0.5))
             })
             .hover(|style| style.opacity(0.9))
             .active(|style| style.opacity(0.8))
@@ -651,23 +525,23 @@ mod tests {
     #[test]
     fn semantic_root_styles_follow_switch_priority() {
         let styled = |switch: Switch| {
-            switch.styles(|styles| {
-                styles
-                    .checked(|style| style.opacity(0.8))
-                    .disabled(|style| style.opacity(0.5))
+            switch.map(|control| {
+                let checked = control.checked;
+                let disabled = control.disabled;
+                control
+                    .when(checked, |style| style.opacity(0.8))
+                    .when(disabled, |style| style.opacity(0.5))
             })
         };
 
-        assert_eq!(styled(Switch::new("normal")).resolved_style().opacity, None);
+        assert_eq!(styled(Switch::new("normal")).style.opacity, None);
         assert_eq!(
-            styled(Switch::new("checked").checked(true))
-                .resolved_style()
-                .opacity,
+            styled(Switch::new("checked").checked(true)).style.opacity,
             Some(0.8)
         );
         assert_eq!(
             styled(Switch::new("checked-disabled").checked(true).disabled(true))
-                .resolved_style()
+                .style
                 .opacity,
             Some(0.5)
         );
@@ -678,7 +552,7 @@ mod tests {
                     .disabled(true)
                     .opacity(0.9),
             )
-            .resolved_style()
+            .style
             .opacity,
             Some(0.5)
         );
@@ -718,7 +592,8 @@ mod tests {
                                 .accessibility_label("Airplane mode")
                                 .on_change(|_, _, _, _| {}),
                         );
-                        *captured.lock().unwrap() = Some((enabled, disabled));
+                        *captured.lock().expect("accessibility capture lock") =
+                            Some((enabled, disabled));
                     },
                     |_, _, _, _| {},
                 )
@@ -729,7 +604,11 @@ mod tests {
         let result = captured.clone();
         let (_, cx) = cx.add_window_view(move |_, _| A11yProbe { captured });
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        let (enabled, disabled) = result.lock().unwrap().take().unwrap();
+        let (enabled, disabled) = result
+            .lock()
+            .expect("accessibility capture lock")
+            .take()
+            .expect("captured accessibility nodes");
 
         assert_eq!(enabled.role(), Role::Switch);
         assert_eq!(enabled.label(), Some("Airplane mode"));

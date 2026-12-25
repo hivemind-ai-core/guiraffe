@@ -5,7 +5,7 @@ use gpui::{
     linear_color_stop, linear_gradient, prelude::FluentBuilder as _,
 };
 
-use crate::{color_picker::base::ColorPicker as BaseColorPicker, color_picker::base::ColorSwatch};
+use crate::{color_picker::base::ColorPicker as BaseColorPicker, color_swatch::ColorSwatch};
 pub use crate::{color_picker::base::ColorPickerEvent, color_picker::base::ColorPickerState};
 
 use crate::{
@@ -34,9 +34,9 @@ fn color_palettes() -> Vec<Vec<Hsla>> {
         ($color:tt) => {
             DEFAULT_COLORS
                 .$color
-                .keys()
-                .sorted()
-                .map(|k| DEFAULT_COLORS.$color.get(k).map(|c| c.hsla).unwrap())
+                .iter()
+                .sorted_by_key(|(key, _)| *key)
+                .map(|(_, color)| color.hsla)
                 .collect::<Vec<_>>()
         };
     }
@@ -69,9 +69,45 @@ pub struct ColorPicker {
     icon: Option<Icon>,
     size: Size,
     anchor: Anchor,
-    /// Draws the trigger as a framed field, see [`ColorSelect`].
+    /// Draws the trigger as a framed field, see [`ColorPicker::field`].
     field: bool,
     placeholder: Option<SharedString>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ColorPickerProps {
+    pub featured_colors: Option<Vec<Hsla>>,
+    pub palette_only: bool,
+    pub label: Option<SharedString>,
+    pub accessibility_label: Option<SharedString>,
+    pub size: guiraffe_core::Size,
+    pub anchor: Anchor,
+    pub placeholder: Option<SharedString>,
+}
+impl Default for ColorPickerProps {
+    fn default() -> Self {
+        Self {
+            featured_colors: Default::default(),
+            palette_only: Default::default(),
+            label: Default::default(),
+            accessibility_label: Default::default(),
+            size: guiraffe_core::Size::Md,
+            anchor: Anchor::TopLeft,
+            placeholder: Default::default(),
+        }
+    }
+}
+impl ColorPicker {
+    pub fn props(mut self, props: ColorPickerProps) -> Self {
+        self.featured_colors = props.featured_colors;
+        self.palette_only = props.palette_only;
+        self.label = props.label;
+        self.accessibility_label = props.accessibility_label;
+        self.size = props.size.into();
+        self.anchor = props.anchor;
+        self.placeholder = props.placeholder;
+        self
+    }
 }
 
 impl ColorPicker {
@@ -146,13 +182,18 @@ impl ColorPicker {
         self
     }
 
-    fn render_item(&self, id: impl Into<ElementId>, color: Hsla, cx: &mut App) -> ColorSwatch {
+    fn render_item(
+        &self,
+        id: impl Into<ElementId>,
+        color: Hsla,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> gpui::Stateful<gpui::Div> {
         let selected = self.state.read(cx).value() == Some(color);
         let hover_state = self.state.clone();
         let click_state = self.state.clone();
 
-        ColorSwatch::new(id, color)
-            .selected(selected)
+        ColorSwatch::palette_cell(id, color, selected, window, cx)
             .h_5()
             .w_5()
             .bg(color)
@@ -160,12 +201,12 @@ impl ColorPicker {
             .border_color(color.darken(0.1))
             .hover(|this| this.border_color(color.darken(0.3)).bg(color.lighten(0.1)))
             .active(|this| this.border_color(color.darken(0.5)).bg(color.darken(0.2)))
-            .on_hover(move |color, entered, window, cx| {
-                if entered {
+            .on_hover(move |entered, window, cx| {
+                if *entered {
                     hover_state.update(cx, |state, cx| state.preview_color(color, window, cx));
                 }
             })
-            .on_click(move |color, _, window, cx| {
+            .on_click(move |_, window, cx| {
                 click_state.update(cx, |state, cx| state.select_color(color, window, cx));
             })
     }
@@ -188,7 +229,7 @@ impl ColorPicker {
             return v_flex()
                 .p_0p5()
                 .gap_3()
-                .child(self.render_featured(cx).flex_wrap())
+                .child(self.render_featured(window, cx).flex_wrap())
                 .when_some(hovered_color, |this, hovered_color| {
                     this.child(Separator::horizontal()).child(
                         h_flex()
@@ -223,7 +264,7 @@ impl ColorPicker {
                     .child(Tab::new().flex_1().label("HSLA")),
             )
             .child(match active_tab {
-                0 => self.render_palette_panel(cx).into_any_element(),
+                0 => self.render_palette_panel(window, cx).into_any_element(),
                 _ => self
                     .render_slider_tab_panel(slider_color, cx)
                     .into_any_element(),
@@ -248,7 +289,7 @@ impl ColorPicker {
             .into_any_element()
     }
 
-    fn render_featured(&self, cx: &mut App) -> gpui::Div {
+    fn render_featured(&self, window: &mut Window, cx: &mut App) -> gpui::Div {
         let featured_colors = self.featured_colors.clone().unwrap_or(vec![
             cx.theme().red,
             cx.theme().red_light,
@@ -268,14 +309,14 @@ impl ColorPicker {
                 .iter()
                 // Featured slots may contain the same color more than once.
                 .enumerate()
-                .map(|(ix, color)| self.render_item(("featured-color", ix), *color, cx)),
+                .map(|(ix, color)| self.render_item(("featured-color", ix), *color, window, cx)),
         )
     }
 
-    fn render_palette_panel(&self, cx: &mut App) -> impl IntoElement {
+    fn render_palette_panel(&self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         v_flex()
             .gap_3()
-            .child(self.render_featured(cx))
+            .child(self.render_featured(window, cx))
             .child(Separator::horizontal())
             .child(
                 v_flex()
@@ -286,6 +327,7 @@ impl ColorPicker {
                                 self.render_item(
                                     SharedString::from(format!("color-{}", color.to_hex())),
                                     *color,
+                                    window,
                                     cx,
                                 )
                             }),
@@ -572,75 +614,19 @@ impl RenderOnce for ColorPicker {
     }
 }
 
-/// A color picker drawn as a framed field, like a [`Select`](crate::kit::select::Select).
-///
-/// The field shows a swatch of the current color and its hex value; clicking
-/// anywhere on it opens the same popover as [`ColorPicker`]. Use it in forms,
-/// where a control is expected to share the height and frame of the inputs
-/// around it; use [`ColorPicker`] for a compact swatch in a toolbar.
-#[derive(IntoElement)]
-pub struct ColorSelect {
-    picker: ColorPicker,
-}
-
-impl ColorSelect {
-    /// Create a new color select with the given [`ColorPickerState`].
-    pub fn new(state: &Entity<ColorPickerState>) -> Self {
-        let mut picker = ColorPicker::new(state);
+impl ColorPicker {
+    /// A framed field showing the swatch and its hex value, sized to sit alongside inputs.
+    pub fn field(state: &Entity<ColorPickerState>) -> Self {
+        let mut picker = Self::new(state);
         picker.id = ("color-select", state.entity_id()).into();
         picker.field = true;
-        Self { picker }
-    }
-
-    /// Set the featured colors shown at the top of the palette.
-    pub fn featured_colors(mut self, colors: Vec<Hsla>) -> Self {
-        self.picker = self.picker.featured_colors(colors);
-        self
-    }
-
-    /// Limit the choice to the featured colors, see [`ColorPicker::palette_only`].
-    pub fn palette_only(mut self, palette_only: bool) -> Self {
-        self.picker = self.picker.palette_only(palette_only);
-        self
+        picker
     }
 
     /// Set the text shown while no color is selected.
-    ///
-    /// Default is the same placeholder as [`Select`](crate::kit::select::Select).
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
-        self.picker.placeholder = Some(placeholder.into());
+        self.placeholder = Some(placeholder.into());
         self
-    }
-
-    /// Set the name a screen reader announces.
-    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
-        self.picker = self.picker.accessibility_label(label);
-        self
-    }
-}
-
-impl Sizable for ColorSelect {
-    fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.picker = self.picker.with_size(size);
-        self
-    }
-}
-
-impl Focusable for ColorSelect {
-    fn focus_handle(&self, cx: &App) -> FocusHandle {
-        self.picker.focus_handle(cx)
-    }
-}
-
-impl Styled for ColorSelect {
-    fn style(&mut self) -> &mut StyleRefinement {
-        self.picker.style()
-    }
-}
-
-impl RenderOnce for ColorSelect {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        self.picker.render(window, cx)
     }
 }
 
@@ -655,11 +641,11 @@ mod tests {
     }
 
     impl Render for PaletteHarness {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let color = color_palettes()[0][0];
             ColorPicker::new(&self.state)
                 .featured_colors(vec![color, color])
-                .render_palette_panel(cx)
+                .render_palette_panel(window, cx)
                 .into_any_element()
         }
     }
@@ -721,23 +707,17 @@ mod tests {
         let cx = cx.add_empty_window();
         cx.update(|window, cx| {
             let state = cx.new(|cx| ColorPickerState::new(window, cx));
-            let select = ColorSelect::new(&state)
+            let select = ColorPicker::field(&state)
                 .large()
                 .placeholder("Pick a color")
                 .accessibility_label("Theme color")
                 .featured_colors(vec![hsla(0., 1., 0.5, 1.)]);
 
-            assert!(select.picker.field);
-            assert_eq!(select.picker.size, Size::Large);
-            assert_eq!(select.picker.placeholder.as_deref(), Some("Pick a color"));
-            assert_eq!(
-                select.picker.accessibility_label.as_deref(),
-                Some("Theme color")
-            );
-            assert_eq!(
-                select.picker.featured_colors.as_ref().map(Vec::len),
-                Some(1)
-            );
+            assert!(select.field);
+            assert_eq!(select.size, Size::Large);
+            assert_eq!(select.placeholder.as_deref(), Some("Pick a color"));
+            assert_eq!(select.accessibility_label.as_deref(), Some("Theme color"));
+            assert_eq!(select.featured_colors.as_ref().map(Vec::len), Some(1));
         });
     }
 
@@ -747,7 +727,9 @@ mod tests {
 
     impl Render for SelectHarness {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().w(gpui::px(400.)).child(ColorSelect::new(&self.state))
+            div()
+                .w(gpui::px(400.))
+                .child(ColorPicker::field(&self.state))
         }
     }
 
@@ -805,7 +787,7 @@ impl Sizable for ColorPickerButton {
 }
 
 impl ColorPickerButton {
-    /// The framed trigger of a [`ColorSelect`]: the swatch, the hex value and
+    /// The framed trigger of a [`ColorPicker::field`]: the swatch, the hex value and
     /// a caret, laid out like a [`Select`](crate::kit::select::Select) trigger.
     fn render_field(self, window: &mut Window, cx: &mut App) -> AnyElement {
         let (bg, fg) = input_style(false, cx);

@@ -36,7 +36,11 @@ pub fn entries() -> [Entry; 3] {
             krate: "tree",
             name: "Property grid",
             summary: "Edit settings inline. Enter commits, Escape cancels, Tab moves to the next value.",
-            covers: &["TreeView"],
+            covers: &[
+                "TreeView",
+                "components::ColorPicker",
+                "components::ColorPickerState",
+            ],
             demo: tree::<true>,
         },
     ]

@@ -94,6 +94,11 @@ macro_rules! progress_part {
             children: SmallVec<[AnyElement; 1]>,
         }
 
+        impl Default for $name {
+            fn default() -> Self {
+                Self::new()
+            }
+        }
         impl $name {
             pub fn new() -> Self {
                 Self {
