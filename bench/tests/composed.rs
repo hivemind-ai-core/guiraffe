@@ -5,10 +5,10 @@ use std::{
 };
 
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::{
     Sizable,
     badge::Badge,
-    button::Button,
     checkbox::Checkbox,
     input::{Input, InputState},
 };

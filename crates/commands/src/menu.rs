@@ -2,11 +2,9 @@ use crate::{
     CommandAvailability, Commands,
     service::{InvocationSource, InvokeBinding, MenuRow, ShowCommands},
 };
+use guiraffe_components::button::{Button, ButtonCustomVariant, ButtonVariants};
 use guiraffe_components::kit::Icon;
-use guiraffe_components::kit::{
-    Sizable,
-    button::{Button, ButtonCustomVariant, ButtonVariants},
-};
+use guiraffe_components::kit::Sizable;
 use guiraffe_core::{CheckState, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use guiraffe_gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window, div,

@@ -381,49 +381,50 @@ impl OverlayHost {
         let callback_id = identity.clone();
         let title = title.into();
         let message = message.into();
-        let id = Self::open_inner(
-            window,
-            cx,
-            Policy {
-                outside: false,
-                ..Default::default()
-            },
-            OverlayKind::Modal,
-            Some(sender),
-            move |dialog, _, _| {
-                dialog
-                    .title(title.clone())
-                    .content({
-                        let message = message.clone();
-                        move |content, _, _| content.child(message.clone())
-                    })
-                    .footer(
-                        crate::kit::dialog::DialogFooter::new()
-                            .child(
-                                crate::kit::dialog::DialogClose::new()
-                                    .trigger(|button| button.label("Cancel")),
-                            )
-                            .child(crate::kit::dialog::DialogAction::new().child(
-                                guiraffe_components::kit::button::Button::new("ok").label("OK"),
-                            )),
-                    )
-                    .on_ok({
-                        let callback_id = callback_id.clone();
-                        move |_, window, cx| {
-                            if let Ok(host) = Self::entity(window, cx) {
-                                host.update(cx, |host, _| {
-                                    if let Some(id) = callback_id.get()
-                                        && let Some(sender) = host.confirms.get(&id)
-                                    {
-                                        sender.resolve(true);
-                                    }
-                                });
+        let id =
+            Self::open_inner(
+                window,
+                cx,
+                Policy {
+                    outside: false,
+                    ..Default::default()
+                },
+                OverlayKind::Modal,
+                Some(sender),
+                move |dialog, _, _| {
+                    dialog
+                        .title(title.clone())
+                        .content({
+                            let message = message.clone();
+                            move |content, _, _| content.child(message.clone())
+                        })
+                        .footer(
+                            crate::kit::dialog::DialogFooter::new()
+                                .child(
+                                    crate::kit::dialog::DialogClose::new()
+                                        .trigger(|button| button.label("Cancel")),
+                                )
+                                .child(crate::kit::dialog::DialogAction::new().child(
+                                    guiraffe_components::button::Button::new("ok").label("OK"),
+                                )),
+                        )
+                        .on_ok({
+                            let callback_id = callback_id.clone();
+                            move |_, window, cx| {
+                                if let Ok(host) = Self::entity(window, cx) {
+                                    host.update(cx, |host, _| {
+                                        if let Some(id) = callback_id.get()
+                                            && let Some(sender) = host.confirms.get(&id)
+                                        {
+                                            sender.resolve(true);
+                                        }
+                                    });
+                                }
+                                true
                             }
-                            true
-                        }
-                    })
-            },
-        )?;
+                        })
+                },
+            )?;
         identity.set(Some(id));
         Ok((id, result))
     }
@@ -733,7 +734,7 @@ fn notification(
                         div()
                             .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
                             .child(
-                                guiraffe_components::kit::button::Button::new((
+                                guiraffe_components::button::Button::new((
                                     "guiraffe-toast-action",
                                     id.0,
                                 ))

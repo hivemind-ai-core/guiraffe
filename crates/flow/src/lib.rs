@@ -1823,7 +1823,7 @@ impl Render for FlowViewport {
                     .top(px(p.y - 34.))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
-                        guiraffe_components::kit::button::Button::new("flow-delete")
+                        guiraffe_components::button::Button::new("flow-delete")
                             .label("Delete selected")
                             .tab_stop(guiraffe_core::tab_stop(None))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -1856,7 +1856,7 @@ impl Render for FlowViewport {
 }
 impl FlowViewport {
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        use guiraffe_components::kit::button::Button;
+        use guiraffe_components::button::Button;
         div()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .absolute()

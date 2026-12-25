@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::Sizable as _;
-use guiraffe_components::kit::button::Button;
 use guiraffe_core::{GuiraffeTheme, Scheme, Size};
 use guiraffe_gpui::{
     App, AppContext as _, Bounds, Context, Entity, IntoElement, ParentElement as _, Point, Render,

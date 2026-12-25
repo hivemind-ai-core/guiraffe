@@ -3,8 +3,8 @@
 //! `cargo run -p getting-started-examples --example 03_form`
 //! `cargo test -p getting-started-examples --example 03_form` runs the validation tests.
 
+use guiraffe_components::button::{Button, ButtonVariants};
 use guiraffe_components::kit::{
-    button::{Button, ButtonVariants},
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
 };

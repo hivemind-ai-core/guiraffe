@@ -12,13 +12,11 @@ use guiraffe_gpui::{
 };
 
 use crate::kit::{WindowExt as _, dialog::overlay_color};
+use guiraffe_components::button::{Button, ButtonVariants as _};
 use guiraffe_components::kit::theme::SheetSettings;
 use guiraffe_components::kit::{
-    ActiveTheme, IconName, Placement, Sizable, StyledExt as _,
-    button::{Button, ButtonVariants as _},
-    h_flex,
-    scroll::ScrollableElement as _,
-    v_flex,
+    ActiveTheme, IconName, Placement, Sizable, StyledExt as _, h_flex,
+    scroll::ScrollableElement as _, v_flex,
 };
 
 /// Sheet component that slides in from the side of the window.

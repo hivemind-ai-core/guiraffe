@@ -9,9 +9,9 @@ fn main() {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod rendering {
+    use guiraffe_components::button::{Button, ButtonVariants as _};
     use guiraffe_components::kit::{
         ActiveTheme, IconName, IndexPath, Theme, ThemeMode,
-        button::{Button, ButtonVariants as _},
         checkbox::Checkbox,
         input::{Input, InputState},
         list::{List, ListDelegate, ListItem, ListState},

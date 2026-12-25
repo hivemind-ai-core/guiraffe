@@ -509,8 +509,9 @@ fn arrow_join_bounds(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::button::Button;
     use crate::kit::base::Popup as BasePopup;
-    use crate::kit::{button::Button, h_flex, theme::Theme};
+    use crate::kit::{h_flex, theme::Theme};
     use gpui::{Bounds, Context, MouseButton, Point, Render, div, point, px, size};
     use std::{cell::RefCell, rc::Rc};
 

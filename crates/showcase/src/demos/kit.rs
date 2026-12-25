@@ -1,11 +1,11 @@
 //! GPUI Controls (gpui-kit's `component` layer), themed by GUIraffe's bridge
 //! (`guiraffe_core::apply`). These are Kit types, so the coverage scanner skips `kit` entries.
 
+use guiraffe_components::button::{Button, ButtonGroup, ButtonVariants};
 use guiraffe_components::kit::{
     Disableable, Icon, IndexPath, Selectable, Sizable,
     avatar::{Avatar, AvatarGroup},
     badge::Badge,
-    button::{Button, ButtonGroup, ButtonVariants},
     checkbox::Checkbox,
     input::{Input, InputGroup, InputState, Textarea, TextareaState},
     kbd::Kbd,

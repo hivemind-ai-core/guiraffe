@@ -3,7 +3,7 @@
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Duration};
 
 use crate::kit::dialog::{DialogAction, DialogClose, DialogFooter};
-use guiraffe_components::kit::button::Button;
+use guiraffe_components::button::Button;
 use guiraffe_core::{
     Severity, Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},

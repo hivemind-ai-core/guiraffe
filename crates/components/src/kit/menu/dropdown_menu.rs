@@ -6,7 +6,8 @@ use gpui::{
     RenderOnce, SharedString, Styled, Window, prelude::FluentBuilder,
 };
 
-use crate::kit::{Selectable, button::Button, menu::PopupMenu, popover::Popover};
+use crate::button::Button;
+use crate::kit::{Selectable, menu::PopupMenu, popover::Popover};
 
 /// A dropdown menu trait for buttons and other interactive elements
 pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement + 'static {

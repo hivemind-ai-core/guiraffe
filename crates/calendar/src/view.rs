@@ -2,11 +2,9 @@ use std::{rc::Rc, sync::Arc};
 
 use chrono::{Datelike, NaiveDate, Timelike};
 use guiraffe_components::Title;
+use guiraffe_components::button::{Button, ButtonGroup, ButtonVariants};
 use guiraffe_components::kit::base::StyledExt;
-use guiraffe_components::kit::{
-    IconName, Sizable,
-    button::{Button, ButtonGroup, ButtonVariants},
-};
+use guiraffe_components::kit::{IconName, Sizable};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant};
 use guiraffe_gpui::{
     AnyElement, App, ElementId, Entity, Hsla, InteractiveElement, IntoElement, MouseButton,

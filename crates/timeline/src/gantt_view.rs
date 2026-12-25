@@ -830,7 +830,7 @@ impl Render for GanttHeader {
                     .child(crate::locks::probe(
                         "task-lock",
                         i,
-                        guiraffe_components::kit::button::Button::new(("task-lock", i))
+                        guiraffe_components::button::Button::new(("task-lock", i))
                             .icon(guiraffe_components::kit::Icon::new(if locked {
                                 guiraffe_icons::IconName::Lock
                             } else {

@@ -8,10 +8,8 @@ use gpui::{
 };
 use std::{cell::Cell, rc::Rc};
 
-use crate::kit::{
-    Disableable, Sizable, Size, StyledExt,
-    button::{Button, ButtonVariant, ButtonVariants},
-};
+use crate::button::{Button, ButtonVariant, ButtonVariants};
+use crate::kit::{Disableable, Sizable, Size, StyledExt};
 
 /// A ButtonGroup element, to wrap multiple buttons in a group.
 #[derive(IntoElement)]

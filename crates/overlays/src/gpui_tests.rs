@@ -1155,7 +1155,7 @@ fn modal_close_button_cancels_and_restores_focus(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn escape_closes_popover_before_its_modal_and_restores_focus(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::button::Button;
+    use guiraffe_components::button::Button;
 
     cx.update(init);
     let handle = open(cx);
@@ -1192,7 +1192,7 @@ fn escape_closes_popover_before_its_modal_and_restores_focus(cx: &mut TestAppCon
 #[guiraffe_gpui::test]
 fn validation_failure_keeps_modal_and_focus_inside(cx: &mut TestAppContext) {
     use crate::kit::dialog::DialogAction;
-    use guiraffe_components::kit::button::Button;
+    use guiraffe_components::button::Button;
 
     cx.update(init);
     let handle = open(cx);

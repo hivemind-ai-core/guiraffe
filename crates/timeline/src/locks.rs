@@ -90,7 +90,7 @@ impl LockStyle {
 pub(crate) fn probe(
     kind: &'static str,
     index: usize,
-    button: guiraffe_components::kit::button::Button,
+    button: guiraffe_components::button::Button,
 ) -> Div {
     div()
         .debug_selector(move || format!("{kind}-{index}"))

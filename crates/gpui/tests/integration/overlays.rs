@@ -1,7 +1,7 @@
 use crate::common;
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::{
     Root,
-    button::Button,
     input::{Input, InputState},
 };
 use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};

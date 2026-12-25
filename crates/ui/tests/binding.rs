@@ -566,7 +566,7 @@ impl Render for InboxPage {
                         .element_id("inbox-note")
                         handle: note
                     }
-                    guiraffe_components::kit::button::Button("inbox/bump") {
+                    guiraffe_components::button::Button("inbox/bump") {
                         .label("Bump")
                         .path("inbox/bump")
                         on_click => Bump

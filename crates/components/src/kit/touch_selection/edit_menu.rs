@@ -8,13 +8,9 @@ use gpui::{
 };
 
 use super::handle::SurfaceHandler;
+use crate::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use crate::kit::base::TestSupportExt as _;
-use crate::kit::{
-    ActiveTheme as _, Sizable as _, ThemeStyled as _,
-    button::{Button, ButtonCustomVariant, ButtonVariants as _},
-    h_flex,
-    separator::Separator,
-};
+use crate::kit::{ActiveTheme as _, Sizable as _, ThemeStyled as _, h_flex, separator::Separator};
 
 /// The height of a menu row.
 const ROW_HEIGHT: Pixels = px(32.);

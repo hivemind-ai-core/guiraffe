@@ -9,7 +9,7 @@ use guiraffe_commands::{
         RibbonMenu, RibbonModel, RibbonState, ribbon_scope,
     },
 };
-use guiraffe_components::kit::button::Button;
+use guiraffe_components::button::Button;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,

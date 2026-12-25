@@ -47,8 +47,8 @@ use guiraffe_components::kit::Disableable as _;
 fn button(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
-) -> guiraffe_components::kit::button::Button {
-    use guiraffe_components::kit::button::Button;
+) -> guiraffe_components::button::Button {
+    use guiraffe_components::button::Button;
     Button::new(guiraffe_gpui::ElementId::Name(id.into())).label(label)
 }
 

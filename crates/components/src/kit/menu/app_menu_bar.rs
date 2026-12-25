@@ -1,7 +1,7 @@
+use crate::button::{Button, ButtonVariants};
 use crate::kit::{
     InteractiveElementExt as _, Selectable, Sizable,
     actions::{Cancel, SelectLeft, SelectRight},
-    button::{Button, ButtonVariants},
     global_state::GlobalState,
     h_flex,
     menu::PopupMenu,

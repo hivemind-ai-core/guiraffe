@@ -14,7 +14,8 @@
 //! Store selection, its label edited through the Store each time.
 
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
-use guiraffe_components::kit::{Sizable, badge::Badge, button::Button, checkbox::Checkbox};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::{Sizable, badge::Badge, checkbox::Checkbox};
 use guiraffe_gpui::{
     AnyView, AppContext, Context, Entity, HeadlessAppContext, InteractiveElement, IntoElement,
     ParentElement, Render, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,

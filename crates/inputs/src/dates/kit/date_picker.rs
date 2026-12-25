@@ -9,10 +9,10 @@ use guiraffe_gpui::{
     StyleRefinement, Styled, Subscription, Window, deferred, div, prelude::FluentBuilder as _, px,
 };
 
+use guiraffe_components::button::{Button, ButtonVariants as _};
 use guiraffe_components::kit::ThemeStyled as _;
 use guiraffe_components::kit::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyleSized as _, StyledExt as _,
-    button::{Button, ButtonVariants as _},
     h_flex,
     input::{Delete, clear_button, input_style},
     v_flex,

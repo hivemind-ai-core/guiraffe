@@ -1,10 +1,8 @@
 //! The segment engine: equal-height segments on a track, with a measured indicator layer
 //! that slides with a spring (or jumps). Draws [`SegmentedStyle::SEGMENTED`].
 
-use crate::kit::{
-    Icon, IconName, Sizable,
-    button::{Button, ButtonVariants},
-};
+use crate::button::{Button, ButtonVariants};
+use crate::kit::{Icon, IconName, Sizable};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Size, StateKind, Variant, protocol::Source,
 };

@@ -1,7 +1,7 @@
 use crate::common;
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::Root;
 use guiraffe_components::kit::{
-    button::Button,
     input::{Copy, Input, InputState, SelectAll, Textarea, TextareaState},
     menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
     text::{TextView, TextViewState},

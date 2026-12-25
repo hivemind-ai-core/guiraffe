@@ -152,7 +152,8 @@ mod tests {
     use gpui::{Context, IntoElement, Render, RenderOnce, TestAppContext, canvas};
 
     use super::*;
-    use crate::kit::base::{Button, Checkbox, Select, Switch};
+    use crate::button::ButtonFrame as Button;
+    use crate::kit::base::{Checkbox, Select, Switch};
 
     /// The accessibility node a rendered control writes.
     fn node_of(element: impl IntoElement) -> accesskit::Node {

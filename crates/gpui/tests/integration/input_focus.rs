@@ -1,9 +1,9 @@
 use crate::common;
 
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::Root;
-use guiraffe_components::kit::{
-    button::Button,
-    input::{AnyInputState, Editor, EditorState, Input, InputState, Textarea, TextareaState},
+use guiraffe_components::kit::input::{
+    AnyInputState, Editor, EditorState, Input, InputState, Textarea, TextareaState,
 };
 use guiraffe_gpui::{
     AppContext, Context, Entity, Focusable, TestAppContext, Window, WindowHandle, div, point,

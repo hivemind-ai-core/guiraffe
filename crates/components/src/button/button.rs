@@ -2,13 +2,11 @@
 mod activation;
 use std::{rc::Rc, time::Duration};
 
+use crate::button::ButtonIcon;
 use crate::kit::{
-    ActiveTheme, Colorize as _, Disableable, Icon, Placement, RoleOverride, Selectable, Sizable,
-    Size, StyleSized, StyledExt,
-    button::ButtonIcon,
-    h_flex,
+    ActiveTheme, Colorize as _, Disableable, FocusLine, Icon, Placement, RoleOverride, Selectable,
+    Sizable, Size, StyleSized, StyledExt, focus_style, h_flex,
     select::Caret,
-    styled::{FocusLine, focus_style},
     tooltip::{ManagedTooltipExt as _, Tooltip},
 };
 use gpui::{
@@ -191,7 +189,7 @@ impl ButtonVariant {
 #[derive(IntoElement)]
 pub struct Button {
     id: ElementId,
-    base: crate::kit::base::Button,
+    base: crate::button::ButtonFrame,
     icon: Option<ButtonIcon>,
     label: Option<SharedString>,
     path: Option<SharedString>,
@@ -248,7 +246,7 @@ impl Button {
 
         Self {
             id: id.clone(),
-            base: crate::kit::base::Button::new(id),
+            base: crate::button::ButtonFrame::new(id),
             icon: None,
             label: None,
             path: None,
@@ -293,7 +291,7 @@ impl Button {
 
     /// Uses a behavior primitive supplied by a compound Base control.
     #[doc(hidden)]
-    pub fn with_base(mut self, base: crate::kit::base::Button) -> Self {
+    pub fn with_base(mut self, base: crate::button::ButtonFrame) -> Self {
         self.base = base;
         self
     }
@@ -1695,7 +1693,7 @@ mod tests {
                 div().tab_group().child(
                     Button::new("close")
                         .with_base(
-                            crate::kit::base::Button::new("close")
+                            crate::button::ButtonFrame::new("close")
                                 .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
                         )
                         .loading(self.loading)

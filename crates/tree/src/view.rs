@@ -4,10 +4,10 @@ use crate::search::{SearchScan, match_range, valid_highlight_ranges};
 use crate::{
     Children, Navigation, NodeId, Property, PropertyOptions, TreeModel, TreeSource, Value,
 };
+use guiraffe_components::button::{Button, ButtonVariants};
 use guiraffe_components::kit::base::Selectable;
 use guiraffe_components::kit::{
     Sizable, Size as ControlSize,
-    button::{Button, ButtonVariants},
     checkbox::Checkbox,
     color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
     input::{IndentInline, Input, InputEvent, InputState, OutdentInline, Textarea, TextareaState},

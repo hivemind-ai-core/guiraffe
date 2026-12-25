@@ -29,11 +29,11 @@
 //! Payloads: `set_value` takes a `Bool`, `Num` or `Str` matching the control.
 //! `select` and a menu's `activate` take a `Num` index. `increment` and
 //! `decrement` take `Null`.
+pub use crate::button::ButtonVariant;
+use crate::button::{Button, ButtonVariants};
 use crate::kit::IconName;
-pub use crate::kit::button::ButtonVariant;
 use crate::kit::{
     Disableable, IndexPath, Selectable, Sizable, Size as KitSize,
-    button::{Button, ButtonVariants},
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
     select::{Select, SelectEvent, SelectState},

@@ -628,7 +628,8 @@ struct PanelDemo {
 
 impl guiraffe_gpui::Render for PanelDemo {
     fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
-        use guiraffe_components::kit::{IconName, Sizable, button::Button};
+        use guiraffe_components::button::Button;
+        use guiraffe_components::kit::{IconName, Sizable};
         let button = |id: &'static str, icon: IconName| {
             Button::new(id)
                 .icon(icon)
@@ -770,7 +771,8 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Ten editing tools in rows of three widths: what doesn't fit moves into the "…" menu.
 fn overflow_toolbar(_: &mut Window, cx: &mut App) -> AnyView {
-    use guiraffe_components::kit::{Sizable, button::Button};
+    use guiraffe_components::button::Button;
+    use guiraffe_components::kit::Sizable;
     const TOOLS: [&str; 10] = [
         "Select",
         "Draw",

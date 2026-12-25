@@ -1,8 +1,7 @@
 use crate::common;
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::test_support::texts;
-use guiraffe_components::kit::{
-    avatar::Avatar, button::Button, kbd::Kbd, label::Label, text::TextView,
-};
+use guiraffe_components::kit::{avatar::Avatar, kbd::Kbd, label::Label, text::TextView};
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
     AppContext, Context, Keystroke, TestAppContext, Window, div, prelude::*, px, size,

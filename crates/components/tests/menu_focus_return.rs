@@ -4,7 +4,8 @@
 //! trigger that is gone by the time the menu closes leaves focus with the window.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_components::kit::{button::Button, menu::DropdownMenu, menu::PopupMenuItem};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::{menu::DropdownMenu, menu::PopupMenuItem};
 use guiraffe_gpui::{
     Context, FocusHandle, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,

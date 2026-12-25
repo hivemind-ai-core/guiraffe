@@ -362,10 +362,10 @@ impl DialogClose {
     /// The wrapper does not also handle clicks when a trigger is supplied.
     pub fn trigger<E: IntoElement>(
         mut self,
-        build: impl FnOnce(guiraffe_components::kit::base::Button) -> E,
+        build: impl FnOnce(guiraffe_components::button::ButtonFrame) -> E,
     ) -> Self {
         let anchor = self.anchor.clone();
-        let button = guiraffe_components::kit::base::Button::new("close")
+        let button = guiraffe_components::button::ButtonFrame::new("close")
             .accessibility_label("Close")
             .on_click(move |_, window, cx| Self::activate(&anchor, window, cx));
         self.trigger = Some(build(button).into_any_element());

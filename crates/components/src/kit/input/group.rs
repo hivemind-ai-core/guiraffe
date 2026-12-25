@@ -18,11 +18,10 @@ use gpui::{
     StyleRefinement, Styled, ViewElement, Window, div, prelude::FluentBuilder as _, px, rems,
 };
 
+use crate::button::{Button, ButtonCustomVariant, ButtonVariant, ButtonVariants};
 use crate::kit::{
     ActiveTheme as _, Disableable, FocusableExt as _, Icon, Selectable, Sizable, Size,
-    StyleSized as _, StyledExt as _,
-    button::{Button, ButtonCustomVariant, ButtonVariant, ButtonVariants},
-    h_flex,
+    StyleSized as _, StyledExt as _, h_flex,
     input::{Input, Textarea},
     v_flex,
 };

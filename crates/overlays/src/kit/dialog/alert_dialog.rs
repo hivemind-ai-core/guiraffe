@@ -10,7 +10,8 @@ use crate::kit::{
         DialogTitle,
     },
 };
-use guiraffe_components::kit::{StyledExt as _, button::ButtonVariant, h_flex, v_flex};
+use guiraffe_components::button::ButtonVariant;
+use guiraffe_components::kit::{StyledExt as _, h_flex, v_flex};
 
 /// AlertDialog is a modal dialog that interrupts the user with important content
 /// and expects a response.

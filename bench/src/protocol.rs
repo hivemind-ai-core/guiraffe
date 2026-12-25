@@ -170,7 +170,8 @@ struct Transport {
 }
 impl Render for Transport {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        use guiraffe_components::kit::{Disableable, button::Button};
+        use guiraffe_components::button::Button;
+        use guiraffe_components::kit::Disableable;
         let button = Button::new(self.id.clone())
             .label(self.label)
             .disabled(self.disabled)

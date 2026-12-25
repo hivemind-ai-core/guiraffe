@@ -1,3 +1,6 @@
+mod frame;
+#[doc(hidden)]
+pub use frame::ButtonFrame;
 mod button;
 mod button_group;
 mod button_icon;

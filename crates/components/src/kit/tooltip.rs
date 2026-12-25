@@ -664,7 +664,7 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div().size_full().children((0..2).filter_map(|index| {
                 self.shown[index].then(|| {
-                    crate::kit::button::Button::new(("button", index))
+                    crate::button::Button::new(("button", index))
                         .absolute()
                         .left(px(10. + index as f32 * 100.))
                         .top(px(10.))

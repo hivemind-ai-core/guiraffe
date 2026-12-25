@@ -1,10 +1,8 @@
 //! §12.3: a pointer click on a button keeps focus in a focused text input, and Tab inside a
 //! focus scope reaches the button while one outside the scope is skipped.
 use guiraffe_components::ScopedButton;
-use guiraffe_components::kit::{
-    button::Button,
-    input::{Input, InputState},
-};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::input::{Input, InputState};
 use guiraffe_core::focus_scope;
 use guiraffe_gpui::{
     AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,

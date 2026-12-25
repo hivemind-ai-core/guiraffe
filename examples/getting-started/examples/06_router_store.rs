@@ -5,9 +5,9 @@
 
 use std::{sync::Arc, time::Duration};
 
+use guiraffe_components::button::{Button, ButtonVariants};
 use guiraffe_components::kit::{
     Disableable, Selectable,
-    button::{Button, ButtonVariants},
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
 };

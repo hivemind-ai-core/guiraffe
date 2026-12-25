@@ -6,7 +6,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::{
     Strip, StripItem,
-    kit::button::Button,
+    button::Button,
     overflow::more_button_id,
     segmented::{
         SegmentId as TabId, SegmentedAction, SegmentedControl as Tabs, SegmentedDoc as TabsDoc,

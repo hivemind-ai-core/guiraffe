@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
+use guiraffe_components::button::{Button, ButtonVariants};
 use guiraffe_components::kit::{
     Disableable, Selectable,
-    button::{Button, ButtonVariants},
     input::{Input, InputState},
 };
 use guiraffe_components::{Card, Text, Title};

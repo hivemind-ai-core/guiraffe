@@ -26,7 +26,8 @@ struct Panel {
 
 impl Render for Panel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        use guiraffe_components::kit::{IconName, Sizable, button::Button};
+        use guiraffe_components::button::Button;
+        use guiraffe_components::kit::{IconName, Sizable};
         let button = |id: &'static str, icon: IconName| {
             Button::new(id)
                 .icon(icon)

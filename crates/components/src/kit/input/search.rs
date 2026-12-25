@@ -7,10 +7,9 @@ use gpui::{
     WeakEntity, Window, actions, div, prelude::FluentBuilder as _,
 };
 
+use crate::button::{Button, ButtonVariants};
 use crate::kit::{
-    ActiveTheme, Disableable, ElementExt, IconName, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    h_flex,
+    ActiveTheme, Disableable, ElementExt, IconName, Selectable, Sizable, h_flex,
     input::{
         Enter, Escape, IndentInline, Input, InputBaseState, InputEvent, InputState, OutdentInline,
         Replace,

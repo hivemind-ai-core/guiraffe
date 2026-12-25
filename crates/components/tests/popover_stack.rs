@@ -3,8 +3,8 @@
 //! closes it all; Escape closes one level at a time, and focus returns per issue 276.
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::{
-    button::Button,
     menu::{DropdownMenu, PopupMenuItem},
     popover::Popover,
     select::{Select, SelectState},

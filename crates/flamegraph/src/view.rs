@@ -1,7 +1,7 @@
 use crate::strips::{Projection, RowStrips};
 use crate::{FlameLayout, Frame, FrameClicked, FrameId, FrameSource, LayoutError, Search};
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::{Root, RootPlugin};
-use guiraffe_components::kit::button::Button;
 use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
 use guiraffe_gpui::{
     App, AppContext, Bounds, ContentMask, Context, DispatchPhase, Entity, EventEmitter,

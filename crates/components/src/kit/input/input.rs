@@ -7,8 +7,8 @@ use gpui::{
     SharedString, StyleRefinement, Styled, TextAlign, TouchPhase, Window, div, px, relative,
 };
 
+use crate::button::{Button, ButtonRounded, ButtonVariants as _};
 use crate::kit::base::InputBase as BaseInput;
-use crate::kit::button::{Button, ButtonRounded, ButtonVariants as _};
 use crate::kit::input::clear_button;
 use crate::kit::input_menu::InputMenu;
 use crate::kit::spinner::Spinner;

@@ -17,6 +17,8 @@ mod widget_specs;
 
 pub mod avatar_group;
 pub mod burger;
+pub mod button;
+pub use button::{Button, ButtonGroup, DropdownButton};
 pub mod cached_canvas;
 pub mod canvas;
 pub mod color_swatch;

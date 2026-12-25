@@ -6,9 +6,9 @@
 //! does no other work; its rows are projected once per open, navigation or registry change.
 use super::model::{KeyOutcome, NavError, Navigator, RibbonKey, RibbonModel, Step};
 use crate::{Choices, Commands, ContextStack, InvocationSource, Param, ParamKind, params::Draft};
+use guiraffe_components::button::{Button, ButtonCustomVariant, ButtonVariants};
 use guiraffe_components::kit::{
     Disableable, Icon, Sizable,
-    button::{Button, ButtonCustomVariant, ButtonVariants},
     input::{Input, InputEvent, InputState},
 };
 use guiraffe_core::{

@@ -3,9 +3,9 @@
 //! sibling's list does not.
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::OverlayNode;
 use guiraffe_components::kit::{
-    button::Button,
     menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
     popover::Popover,
     select::{Select, SelectState},

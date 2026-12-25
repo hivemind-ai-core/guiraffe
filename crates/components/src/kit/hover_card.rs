@@ -170,7 +170,8 @@ impl RenderOnce for HoverCard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::{button::Button, h_flex};
+    use crate::button::Button;
+    use crate::kit::h_flex;
     use gpui::{Context, Render, point, px};
 
     struct TriggerStyleHarness {

@@ -1,9 +1,7 @@
 //! Controls keep native focus, keyboard and accessibility behavior while their
 //! size and color recipes come from GUIraffe's inherited context and theme.
-use guiraffe_components::kit::{
-    Sizable,
-    button::{Button, ButtonCustomVariant, ButtonVariants},
-};
+use guiraffe_components::button::{Button, ButtonCustomVariant, ButtonVariants};
+use guiraffe_components::kit::Sizable;
 use guiraffe_core::{ColorName, GuiraffeTheme, StyleContext, Variant};
 use guiraffe_gpui::{App, ElementId, Styled, px};
 pub(crate) fn button(

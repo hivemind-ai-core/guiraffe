@@ -19,11 +19,9 @@ use super::kit::base::time_field::{
     TimeSegment,
 };
 use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
+use guiraffe_components::button::{Button, ButtonVariants};
 use guiraffe_components::close_button;
-use guiraffe_components::kit::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use guiraffe_components::kit::{Disableable, Selectable, Sizable};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
     focus_ring, ring_visible,

@@ -1,6 +1,7 @@
 use crate::common;
 
-use guiraffe_components::kit::{Disableable, button::Button, checkbox::Checkbox, switch::Switch};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::{Disableable, checkbox::Checkbox, switch::Switch};
 use guiraffe_gpui::test::{TestEventExt, TestQueryExt, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Context, MouseButton, Role, TestAppContext, Window, div, prelude::*, px, size,

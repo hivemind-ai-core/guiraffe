@@ -12,8 +12,8 @@ use guiraffe_code::{
     TraceHandle, UnderlinePattern,
 };
 use guiraffe_components::Text;
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::Disableable;
-use guiraffe_components::kit::button::Button;
 use guiraffe_components::kit::text::{MarkdownExtensions, TextView, TextViewState};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_gpui::{

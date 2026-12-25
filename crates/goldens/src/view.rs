@@ -18,8 +18,8 @@ use guiraffe_commands::{
         RibbonModel, RibbonState, ribbon_scope,
     },
 };
+use guiraffe_components::button::Button;
 use guiraffe_components::controls::{SelectControl, TextInputControl, ValueControl, ValueStyle};
-use guiraffe_components::kit::button::Button;
 use guiraffe_components::mapping::{Unit, ValueMap};
 use guiraffe_core::{
     GuiraffeTheme,

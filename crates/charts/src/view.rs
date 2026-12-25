@@ -2,8 +2,9 @@ use crate::{
     ChartSpec, DatumId, Domain, PreparedChart, Scene, SeriesId, paint,
     scene::{Hit, Position, Rect},
 };
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable;
 use guiraffe_components::kit::base::{Disableable, TestSupportExt};
-use guiraffe_components::kit::{Sizable, button::Button};
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::{
     AnyElement, App, AppContext, Bounds, Context, DispatchPhase, Entity, EventEmitter,

@@ -27,10 +27,9 @@ use guiraffe_gpui::{
 use crate::dock::kit::{
     ClosePanel, PanelControl, PanelHandle, PanelStyle, SkinShared, ToggleZoom, toggle_dock_by_user,
 };
+use guiraffe_components::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use guiraffe_components::kit::{
-    ActiveTheme as _, IconName, Selectable as _, Sizable as _,
-    button::{Button, ButtonCustomVariant, ButtonVariants as _},
-    h_flex,
+    ActiveTheme as _, IconName, Selectable as _, Sizable as _, h_flex,
     menu::DropdownMenu as _,
     tab::{Tab, TabBar},
 };

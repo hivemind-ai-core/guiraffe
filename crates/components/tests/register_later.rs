@@ -303,7 +303,7 @@ use guiraffe_gpui::test::TestWindowExt;
 struct ButtonHost;
 impl Render for ButtonHost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        guiraffe_components::kit::button::Button::new("go")
+        guiraffe_components::button::Button::new("go")
             .label("Go")
             .path(PATH)
     }

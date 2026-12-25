@@ -1,7 +1,7 @@
 //! Built-in document widgets, mapped onto GUIraffe components and GPUI Controls.
 //! Spacing comes from the inherited style context, not from the document.
 
-use guiraffe_components::kit::button::Button;
+use guiraffe_components::button::Button;
 use guiraffe_components::{
     AvatarGroup, Blockquote, Card, CardSection, ColorSwatch, Highlight, Indicator,
     IndicatorPosition, KbdGroup, KbdSeparator, Mark, Paper, Person, Pill, RingProgress,
@@ -67,9 +67,9 @@ fn chunk_rows(kids: Vec<AnyElement>, cols: usize) -> Vec<Vec<AnyElement>> {
 }
 
 fn button(n: &NodeView<'_>) -> Button {
+    use guiraffe_components::button::{ButtonRounded, ButtonVariant, ButtonVariants};
     use guiraffe_components::kit::{
         Disableable, FocusableExt, Icon, Placement, Selectable, Sizable,
-        button::{ButtonRounded, ButtonVariant, ButtonVariants},
     };
 
     let prop = |name| n.prop(n.prop_index(name));

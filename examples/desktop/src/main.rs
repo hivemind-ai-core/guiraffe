@@ -12,7 +12,7 @@
 use std::time::Duration;
 
 use guiraffe_commands::{Command, CommandId, Commands, Payload};
-use guiraffe_components::kit::button::Button;
+use guiraffe_components::button::Button;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions,

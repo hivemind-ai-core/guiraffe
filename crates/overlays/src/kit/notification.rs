@@ -19,11 +19,10 @@ use guiraffe_gpui::{
     relative,
 };
 
+use guiraffe_components::button::{Button, ButtonVariants as _};
 use guiraffe_components::kit::theme::{NotificationDelivery, NotificationSettings};
 use guiraffe_components::kit::{
-    ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt,
-    animation::cubic_bezier,
-    button::{Button, ButtonVariants as _},
+    ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt, animation::cubic_bezier,
     toast_shadow, v_flex,
 };
 

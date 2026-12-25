@@ -4,7 +4,8 @@ use guiraffe_gpui::{
 };
 
 use crate::kit::dialog::{Confirm, DialogDispatchAnchor};
-use guiraffe_components::kit::{ActiveTheme as _, StyledExt as _, button::Button, h_flex};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::{ActiveTheme as _, StyledExt as _, h_flex};
 
 /// Footer section of a dialog, typically contains action buttons.
 ///

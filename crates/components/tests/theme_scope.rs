@@ -581,7 +581,8 @@ fn a_global_theme_change_reaches_scoped_faceplates(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn a_popover_inside_a_scope_paints_with_the_scope_palette(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::{button::Button, popover::Popover};
+    use guiraffe_components::button::Button;
+    use guiraffe_components::kit::popover::Popover;
     struct Host;
     impl Render for Host {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

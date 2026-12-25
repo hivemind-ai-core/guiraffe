@@ -2,10 +2,8 @@
 //!
 //! `cargo run -p getting-started-examples --example 02_counter`
 
-use guiraffe_components::kit::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use guiraffe_components::button::{Button, ButtonVariants};
+use guiraffe_components::kit::Disableable;
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_gpui::{
     App, AppContext, Context, IntoElement, Render, SharedString, Window, WindowOptions, div,

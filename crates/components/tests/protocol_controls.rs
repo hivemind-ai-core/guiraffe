@@ -2,12 +2,10 @@
 //! and a registered control's physical input passes through the bus.
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::button::{Button, ButtonVariants};
 use guiraffe_components::controls::*;
 use guiraffe_components::kit::select::SelectEvent;
-use guiraffe_components::kit::{
-    Disableable, IconName,
-    button::{Button, ButtonVariants},
-};
+use guiraffe_components::kit::{Disableable, IconName};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, ControlId, ControlSnapshot, Interceptor, Outcome, Source, names,
 };

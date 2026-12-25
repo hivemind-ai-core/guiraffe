@@ -258,7 +258,8 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
 struct HoverHelp;
 impl Render for HoverHelp {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        use guiraffe_components::kit::{button::Button, hover_card::HoverCard};
+        use guiraffe_components::button::Button;
+        use guiraffe_components::kit::hover_card::HoverCard;
         use guiraffe_gpui::test::TestSupportExt as _;
         div().size_full().flex().flex_col().gap_8().children([
             HoverCard::new("help")

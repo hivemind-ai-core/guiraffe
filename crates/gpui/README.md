@@ -45,7 +45,7 @@ depend on this crate and on `guiraffe-core`; `guiraffe_components::kit::init` in
 the GUIraffe theme and the controls:
 
 ```rust
-use guiraffe_components::kit::button::*;
+use guiraffe_components::button::*;
 use guiraffe_gpui::*;
 
 struct Hello;

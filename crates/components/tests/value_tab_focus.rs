@@ -1,5 +1,5 @@
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::Root;
-use guiraffe_components::kit::button::Button;
 use guiraffe_components::{
     controls::{ValueControl, ValueStyle},
     mapping::ValueMap,

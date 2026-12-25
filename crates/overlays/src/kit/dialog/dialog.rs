@@ -17,12 +17,10 @@ use crate::kit::{
     WindowExt as _,
     dialog::{DialogContent, DialogDispatchAnchor, DialogTitle},
 };
+use guiraffe_components::button::{Button, ButtonVariant, ButtonVariants as _};
 use guiraffe_components::kit::{
-    ActiveTheme as _, IconName, Sizable as _, StyledExt, TITLE_BAR_HEIGHT,
-    animation::cubic_bezier,
-    button::{Button, ButtonVariant, ButtonVariants as _},
-    scroll::ScrollableElement as _,
-    v_flex,
+    ActiveTheme as _, IconName, Sizable as _, StyledExt, TITLE_BAR_HEIGHT, animation::cubic_bezier,
+    scroll::ScrollableElement as _, v_flex,
 };
 
 pub static ANIMATION_DURATION: LazyLock<Duration> = LazyLock::new(|| Duration::from_secs_f64(0.25));

@@ -700,7 +700,7 @@ impl Render for KeyboardEvents {
                     }),
             )
             .child(
-                guiraffe_components::kit::base::Button::new("activate")
+                guiraffe_components::Button::new("activate")
                     .size(px(40.))
                     .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
             )

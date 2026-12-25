@@ -24,7 +24,7 @@ pub fn selected_variant(variant: ButtonVariant, cx: &App) -> ButtonVariant {
     let sel = theme.selected_colors(None);
     let fill = sel.fill.to_hsla();
     ButtonVariant::Custom(
-        crate::kit::button::ButtonCustomVariant::new(cx)
+        crate::button::ButtonCustomVariant::new(cx)
             .color(fill)
             .foreground(sel.foreground.to_hsla())
             .hover(fill)

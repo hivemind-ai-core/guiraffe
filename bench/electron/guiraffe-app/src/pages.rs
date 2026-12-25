@@ -3,24 +3,27 @@
 
 use std::{sync::Arc, time::Duration};
 
-use guiraffe_gpui::{AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, prelude::*, px};
-use guiraffe_components::kit::{
-        ActiveTheme, Sizable,
-        button::{Button, ButtonVariants},
-        chart::{BarChart, LineChart},
-        checkbox::Checkbox,
-        form::{field as form_field, v_form},
-        input::{Input, InputEvent, InputState, Textarea, TextareaState},
-        select::{Select, SelectEvent, SelectState},
-    };
 use guiraffe_chat::{
     Chat, ChatEvent, ChatProps, ChatState, Message, MessageId, Role, stream::PushError,
+};
+use guiraffe_components::button::{Button, ButtonVariants};
+use guiraffe_components::kit::{
+    ActiveTheme, Sizable,
+    chart::{BarChart, LineChart},
+    checkbox::Checkbox,
+    form::{field as form_field, v_form},
+    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    select::{Select, SelectEvent, SelectState},
 };
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_core::{ColorName, Size};
 use guiraffe_datagrid::{
     Align, ArcSource, CellRef, ColumnDef, DataGrid, Filter, GridEvent, GridHandle, GridOptions,
     SelectionMode,
+};
+use guiraffe_gpui::{
+    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
+    Styled, Subscription, Task, Window, div, prelude::*, px,
 };
 use guiraffe_markdown::{MarkdownState, MarkdownView};
 use guiraffe_overlays::{
