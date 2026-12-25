@@ -808,7 +808,7 @@ impl PlotHandlesState {
     }
 
     /// The handle's centre in local pixels (relative to the plot's top-left), as last laid
-    /// out: where to anchor its popover ([`Popover::anchor_point`](guiraffe_components::kit::popover::Popover::anchor_point)).
+    /// out: where to anchor its popover ([`Popover::anchor_point`](guiraffe_components::popover::Popover::anchor_point)).
     pub fn anchor(&self, key: ItemKey) -> Option<Point<Pixels>> {
         self.layout.borrow().centre(key)
     }
@@ -1228,7 +1228,7 @@ impl Render for PlotHandlesState {
                         .anchor(guiraffe_gpui::Anchor::BottomLeft)
                         .snap_to_window()
                         .child(div().id("plot-handle-tooltip").test_support().child(
-                            guiraffe_components::kit::tooltip::Tooltip::new(text).build(window, cx),
+                            guiraffe_components::tooltip::Tooltip::new(text).build(window, cx),
                         )),
                 )
                 .with_priority(1)

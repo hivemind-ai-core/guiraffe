@@ -1,200 +1,15 @@
-use crate::kit::root::WindowState;
+//! The tooltips the controls show: `.tooltip()` on a Button, Switch or Checkbox.
+use super::{Tooltip, TooltipOverlay, overlay::TooltipRequest};
+use crate::kit::{Placement, root::WindowState};
+use gpui::{
+    Action, AnyView, App, Bounds, GlobalElementId, MouseButton, Pixels, SharedString,
+    StatefulInteractiveElement, Window, prelude::FluentBuilder,
+};
 use std::{
     cell::RefCell,
     rc::{Rc, Weak},
     time::Duration,
 };
-
-pub use crate::kit::base::TooltipDefaults;
-use crate::kit::base::{
-    Tooltip as BaseTooltip, TooltipOverlay as BaseTooltipOverlay,
-    TooltipRequest as BaseTooltipRequest, TooltipTransition as BaseTooltipTransition,
-};
-use gpui::{
-    Action, AnyElement, AnyView, App, AppContext, Bounds, Context, ElementId, GlobalElementId,
-    IntoElement, MouseButton, ParentElement, Pixels, Render, SharedString,
-    StatefulInteractiveElement, StyleRefinement, Styled, Window, div, prelude::FluentBuilder, px,
-};
-
-use crate::kit::{
-    ActiveTheme, Placement, StyledExt,
-    animation::{EffectTransition, ease_in_out_cubic, ease_out_cubic},
-    kbd::Kbd,
-    text::Text,
-};
-
-pub(crate) fn init(_cx: &mut App) {
-    // No app-level init needed — TooltipOverlay is per-window via Root.
-}
-
-// ── Tooltip view (unchanged API) ────────────────────────────────────────────
-
-enum TooltipContext {
-    Text(Text),
-    Element(Box<dyn Fn(&mut Window, &mut App) -> AnyElement>),
-}
-
-/// A Tooltip element that can display text or custom content,
-/// with optional key binding information.
-pub struct Tooltip {
-    style: StyleRefinement,
-    content: TooltipContext,
-    key_binding: Option<Kbd>,
-    action: Option<(Box<dyn Action>, Option<SharedString>)>,
-}
-
-impl Tooltip {
-    /// Create a Tooltip with a text content.
-    pub fn new(text: impl Into<Text>) -> Self {
-        Self {
-            style: StyleRefinement::default(),
-            content: TooltipContext::Text(text.into()),
-            key_binding: None,
-            action: None,
-        }
-    }
-
-    /// Create a Tooltip with a custom element.
-    pub fn element<E, F>(builder: F) -> Self
-    where
-        E: IntoElement,
-        F: Fn(&mut Window, &mut App) -> E + 'static,
-    {
-        Self {
-            style: StyleRefinement::default(),
-            key_binding: None,
-            action: None,
-            content: TooltipContext::Element(Box::new(move |window, cx| {
-                builder(window, cx).into_any_element()
-            })),
-        }
-    }
-
-    /// Set Action to display key binding information for the tooltip if it exists.
-    pub fn action(mut self, action: &dyn Action, context: Option<&str>) -> Self {
-        self.action = Some((action.boxed_clone(), context.map(SharedString::new)));
-        self
-    }
-
-    /// Set KeyBinding information for the tooltip.
-    pub fn key_binding(mut self, key_binding: Option<Kbd>) -> Self {
-        self.key_binding = key_binding;
-        self
-    }
-
-    /// Build the tooltip and return it as an `AnyView`.
-    pub fn build(self, _: &mut Window, cx: &mut App) -> AnyView {
-        cx.new(|_| self).into()
-    }
-}
-
-impl FluentBuilder for Tooltip {}
-impl Styled for Tooltip {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
-impl Render for Tooltip {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let key_binding = if let Some(key_binding) = &self.key_binding {
-            Some(key_binding.clone())
-        } else {
-            if let Some((action, context)) = &self.action {
-                Kbd::binding_for_action(
-                    action.as_ref(),
-                    context.as_ref().map(|s| s.as_ref()),
-                    window,
-                )
-            } else {
-                None
-            }
-        };
-
-        div().child(
-            // Wrap in a child, to ensure the left margin is applied to the tooltip
-            BaseTooltip::new("tooltip-popup")
-                .h_flex()
-                .font_family(cx.theme().font_family.clone())
-                .m_3()
-                .bg(cx.theme().tokens.popover)
-                .text_color(cx.theme().popover_foreground)
-                .bg(cx.theme().tokens.popover)
-                .border_1()
-                .border_color(cx.theme().border)
-                .shadow_md()
-                .rounded(cx.theme().radius)
-                .justify_between()
-                .py_0p5()
-                .px_2()
-                .text_sm()
-                .gap_3()
-                .refine_style(&self.style)
-                .map(|this| {
-                    this.child(div().map(|this| match self.content {
-                        TooltipContext::Text(ref text) => this.child(text.clone()),
-                        TooltipContext::Element(ref builder) => this.child(builder(window, cx)),
-                    }))
-                })
-                .when_some(key_binding, |this, kbd| {
-                    this.child(
-                        div()
-                            .text_xs()
-                            .flex_shrink_0()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(kbd.appearance(false)),
-                    )
-                }),
-        )
-    }
-}
-
-// ── Managed tooltip system ──────────────────────────────────────────────────
-
-/// Duration of the slide-down enter animation.
-const ENTER_DURATION: Duration = Duration::from_millis(150);
-/// Duration of the position-slide animation when switching tooltips.
-const SLIDE_DURATION: Duration = Duration::from_millis(200);
-pub(crate) fn render_tooltip(
-    content_view: AnyView,
-    transition: BaseTooltipTransition,
-    _: &mut Window,
-    _: &mut App,
-) -> AnyElement {
-    div().child(content_view).map(|element| match transition {
-        BaseTooltipTransition::Switch {
-            epoch,
-            previous,
-            current,
-        } => {
-            let same_row = (current.origin.y - previous.origin.y).abs() < px(10.);
-            if !same_row {
-                return element.into_any_element();
-            }
-            let dx = current.center().x - previous.center().x;
-            EffectTransition::new(SLIDE_DURATION)
-                .ease(ease_in_out_cubic)
-                .slide_x(-dx, px(0.))
-                .apply(
-                    element,
-                    ElementId::NamedInteger("tooltip-slide".into(), epoch as u64),
-                )
-                .into_any_element()
-        }
-        BaseTooltipTransition::Enter { epoch } => EffectTransition::new(ENTER_DURATION)
-            .ease(ease_out_cubic)
-            .slide_y(px(4.), px(0.))
-            .fade(0.0, 1.0)
-            .apply(
-                element,
-                ElementId::NamedInteger("tooltip-enter".into(), epoch as u64),
-            )
-            .into_any_element(),
-    })
-}
-
-// ── Extension trait for managed tooltips ─────────────────────────────────────
-
-// ── Shared tooltip state for components ─────────────────────────────────────
 
 /// Shared tooltip state that components (Button, Switch, Checkbox, Radio, etc.)
 /// can embed to get `.tooltip()` support with minimal boilerplate.
@@ -230,8 +45,6 @@ impl ComponentTooltip {
         }
     }
 }
-
-// ── Internal managed tooltip trait ──────────────────────────────────────────
 
 #[derive(Default)]
 struct TooltipLifetime(Rc<()>);
@@ -300,11 +113,10 @@ pub(crate) trait ManagedTooltipExt:
                     cx,
                 ) {
                     if *hovered {
-                        overlay.update(cx, |o: &mut BaseTooltipOverlay, cx| {
+                        overlay.update(cx, |o: &mut TooltipOverlay, cx| {
                             let build = build_tooltip.clone();
-                            let request = BaseTooltipRequest::new(bounds, move |window, cx| {
-                                build(window, cx)
-                            });
+                            let request =
+                                TooltipRequest::new(bounds, move |window, cx| build(window, cx));
                             let request = match preferred_placement {
                                 Some(placement) => request.with_placement(placement),
                                 None => request,
@@ -316,7 +128,7 @@ pub(crate) trait ManagedTooltipExt:
                             o.request_show(request, window, cx);
                         });
                     } else {
-                        overlay.update(cx, |o: &mut BaseTooltipOverlay, cx| {
+                        overlay.update(cx, |o: &mut TooltipOverlay, cx| {
                             o.request_hide(window, cx);
                         });
                     }
@@ -392,8 +204,10 @@ mod tests {
                         .h(px(30.))
                         .managed_tooltip(move |_, cx| {
                             builds.set(builds.get() + 1);
-                            cx.new(|_| super::Tooltip::new("tip").bg(gpui::rgb(TOOLTIP_COLORS[0])))
-                                .into()
+                            cx.new(|_| {
+                                crate::tooltip::Tooltip::new("tip").bg(gpui::rgb(TOOLTIP_COLORS[0]))
+                            })
+                            .into()
                         })
                         .on_click(cx.listener(|this, _, _, cx| {
                             if this.removes_on_click {
@@ -466,8 +280,10 @@ mod tests {
                     .w(px(100.))
                     .h(px(30.))
                     .managed_tooltip(move |_, cx| {
-                        cx.new(|_| super::Tooltip::new("tip").bg(gpui::rgb(TOOLTIP_COLORS[index])))
-                            .into()
+                        cx.new(|_| {
+                            crate::tooltip::Tooltip::new("tip").bg(gpui::rgb(TOOLTIP_COLORS[index]))
+                        })
+                        .into()
                     })
             }))
         }
@@ -715,19 +531,16 @@ mod tests {
         let builds = Rc::new(Cell::new(0));
         cx.update(|window, cx| {
             let builds = builds.clone();
-            // Observe the real Button's overlay without changing Base's public
-            // API or adding test-only markup to the production Tooltip.
             super::WindowState::tooltip_overlay(window, cx)
                 .unwrap()
                 .update(cx, |overlay, _| {
-                    *overlay =
-                        std::mem::take(overlay).render_with(move |view, transition, window, cx| {
-                            builds.set(builds.get() + 1);
-                            div()
-                                .bg(gpui::rgb(TOOLTIP_COLORS[0]))
-                                .child(super::render_tooltip(view, transition, window, cx))
-                                .into_any_element()
-                        });
+                    overlay.observe = Some(Box::new(move |tooltip| {
+                        builds.set(builds.get() + 1);
+                        div()
+                            .bg(gpui::rgb(TOOLTIP_COLORS[0]))
+                            .child(tooltip)
+                            .into_any_element()
+                    }));
                 });
         });
         (cx, buttons, builds)

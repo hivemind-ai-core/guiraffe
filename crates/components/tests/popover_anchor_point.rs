@@ -1,7 +1,7 @@
 //! Issue 280: a popover anchored to a point (Popover::anchor_point) with no trigger element,
 //! controlled by `open` / `on_open_change`: it opens at the point, closes on Escape or a press
 //! outside, and returns focus to what had it.
-use guiraffe_components::kit::popover::Popover;
+use guiraffe_components::popover::Popover;
 use guiraffe_gpui::{
     Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render, Styled,
     TestAppContext, TestSupportExt, VisualTestContext, Window, div, point,

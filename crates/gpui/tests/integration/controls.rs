@@ -249,7 +249,7 @@ struct HoverHelp;
 impl Render for HoverHelp {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         use guiraffe_components::button::Button;
-        use guiraffe_components::kit::hover_card::HoverCard;
+        use guiraffe_components::hover_card::HoverCard;
         use guiraffe_gpui::test::TestSupportExt as _;
         div().size_full().flex().flex_col().gap_8().children([
             HoverCard::new("help")

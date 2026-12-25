@@ -6,9 +6,9 @@ use crate::button::ButtonIcon;
 use crate::kit::{
     ActiveTheme, Colorize as _, Disableable, FocusLine, Icon, Placement, RoleOverride, Selectable,
     Sizable, Size, StyleSized, StyledExt, focus_style, h_flex,
-    tooltip::{ManagedTooltipExt as _, Tooltip},
 };
 use crate::select::Caret;
+use crate::tooltip::{ManagedTooltipExt as _, Tooltip};
 use gpui::{
     AnyElement, App, Background, ClickEvent, Corners, Edges, ElementId, FocusHandle, Hsla,
     InteractiveElement, Interactivity, IntoElement, MouseButton, ParentElement, Pixels, RenderOnce,
@@ -486,7 +486,7 @@ impl Button {
 
     /// Overrides how long the pointer must rest before the tooltip shows.
     ///
-    /// Defaults to [`crate::kit::base::TooltipDefaults::show_delay`].
+    /// Defaults to [`crate::tooltip::TooltipDefaults::show_delay`].
     pub fn tooltip_show_delay(mut self, delay: Duration) -> Self {
         self.tooltip_show_delay = Some(delay);
         self

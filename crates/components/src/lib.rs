@@ -30,6 +30,7 @@ mod disclosure_motion;
 pub mod gesture;
 pub mod highlight;
 pub mod hit;
+pub mod hover_card;
 pub mod icons;
 pub mod kbd;
 pub mod kit;
@@ -44,6 +45,8 @@ pub mod meter;
 pub mod misc;
 pub mod overflow;
 pub mod paper;
+pub mod popover;
+pub mod position;
 pub mod progress_rail;
 pub mod retained_quads;
 pub mod ring;
@@ -54,6 +57,7 @@ pub mod spoiler;
 pub mod strip;
 mod style;
 pub mod text_menu;
+pub mod tooltip;
 mod turned_text;
 pub mod typography;
 pub mod viewport;
@@ -77,6 +81,7 @@ pub use gesture::{
 };
 pub use guiraffe_gpui::QuarterTurn;
 pub use highlight::{Highlight, Mark, highlight_ranges};
+pub use hover_card::{HoverCard, HoverCardProps, HoverCardState};
 pub use icons::{ActionIcon, ThemeIcon, close_button};
 pub use kbd::{KbdGroup, KbdSeparator};
 pub use level_bar::{
@@ -95,6 +100,7 @@ pub use meter::{
 pub use misc::{Blockquote, Indicator, IndicatorPosition, Pill};
 pub use overflow::{OverflowRow, OverflowSplit, OverflowState, overflow_split};
 pub use paper::{Card, CardSection, Paper};
+pub use popover::{Popover, PopoverProps, PopoverState};
 pub use progress_rail::{
     ActiveLook, ProgressRail, ProgressRailStyle, RailBullet, RailItem, RailState,
     connector_complete, rail_state,
@@ -114,6 +120,7 @@ pub use spoiler::Spoiler;
 pub use strip::{
     Ring, Strip, StripAlign, StripItem, StripKey, StripLayout, ring_offsets, strip_step,
 };
+pub use tooltip::{FloatingTooltip, Tooltip, TooltipDefaults};
 pub use typography::{Text, Title};
 
 /// Initialize dependencies (theme, motion). Idempotent.

@@ -18,11 +18,9 @@ mod color_picker;
 pub mod component_traits {
     pub use guiraffe_core::props::{Collapsible, Disableable, FocusableExt, Selectable};
 }
-mod hover_card;
 pub use guiraffe_text::input;
 mod list_settings;
 pub use guiraffe_motion::kit::motion;
-mod popover;
 mod progress;
 use guiraffe_motion::kit::reduce_motion;
 mod switch;
@@ -35,7 +33,6 @@ pub mod tabs;
 #[doc(hidden)]
 pub mod slider;
 pub use guiraffe_text::theme_tokens;
-mod tooltip;
 
 pub use accordion::{Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger};
 pub use avatar::{Avatar, AvatarFallback, AvatarImage};
@@ -102,7 +99,6 @@ pub use guiraffe_text::{
     TextSelectionRegistration, TextSelectionRun, TextSelectionScopeId, TextSelectionSnapshot,
     TextSelectionWindowPoints, TouchHandleLayout,
 };
-pub use hover_card::{HoverCard, HoverCardState};
 pub use list_settings::ListSettings;
 pub use motion::{
     Discrete, DiscreteError, Easing, EasingError, Interpolate, IterationCount, Keyframe,
@@ -112,7 +108,6 @@ pub use motion::{
     StaggerOrigin, StepPosition, Timing, TimingSample, Transition, TransitionId, TransitionState,
     animate_keyframes, spring, transition, transition_with_status,
 };
-pub use popover::{Popover, PopoverState};
 pub use progress::{Progress, ProgressIndicator, ProgressTrack};
 pub use reduce_motion::apply_system_reduce_motion;
 #[doc(hidden)]
@@ -122,9 +117,6 @@ pub use switch::{
 };
 #[doc(hidden)]
 pub use tabs::{Tab, TabStyles, Tabs};
-pub use tooltip::{
-    Tooltip, TooltipDefaults, TooltipOverlay, TooltipPositioner, TooltipRequest, TooltipTransition,
-};
 
 use gpui::App;
 // Module paths Base code was written against, now in guiraffe-text.
@@ -138,7 +130,6 @@ pub(crate) use guiraffe_text::{
 pub fn init(cx: &mut App) {
     guiraffe_text::init(cx);
     reduce_motion::init(cx);
-    popover::init(cx);
     color_picker::init(cx);
     guiraffe_core::root::init(cx);
 }

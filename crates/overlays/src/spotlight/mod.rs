@@ -52,8 +52,8 @@ use crate::{
 };
 use guiraffe_components::kit::base::TestSupportExt;
 use guiraffe_components::kit::input::{Input, InputEvent, InputState};
-use guiraffe_components::kit::tooltip::Tooltip;
 use guiraffe_components::kit::{Sizable, StyledExt};
+use guiraffe_components::tooltip::Tooltip;
 use guiraffe_core::{A11yDisabledExt, CheckState, GuiraffeTheme, Rgb, Size, StateKind, Variant};
 use guiraffe_gpui::prelude::FluentBuilder;
 use guiraffe_gpui::{

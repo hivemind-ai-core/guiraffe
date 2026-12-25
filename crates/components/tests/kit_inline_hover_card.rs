@@ -1,4 +1,4 @@
-//! A Base `HoverCard` inside a text view's inline element: built only on hover, centred under
+//! A `HoverCard` inside a text view's inline element: built only on hover, centred under
 //! its mention, and the mention still copies atomically. (Moved out of guiraffe-text in #299,
 //! which no longer depends on Base.)
 // Kit tests as they moved (plan #299 R3).
@@ -13,10 +13,10 @@ use gpui::{
     App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, TestAppContext, Window, div, point, px,
 };
+use guiraffe_components::HoverCard;
 use guiraffe_components::kit::base::{
-    HoverCard, InlineElement, InlineRenderContext, MarkdownExtensions, MarkdownNode,
-    MarkdownParseContext, MarkdownPlugin, SelectionFormat, TextSelectionLayer, TextView,
-    TextViewState,
+    InlineElement, InlineRenderContext, MarkdownExtensions, MarkdownNode, MarkdownParseContext,
+    MarkdownPlugin, SelectionFormat, TextSelectionLayer, TextView, TextViewState,
 };
 use markdown::mdast;
 

@@ -1258,7 +1258,7 @@ fn tooltip(
     tip: SharedString,
 ) -> impl Fn(&mut Window, &mut App) -> guiraffe_gpui::AnyView + 'static {
     move |window, cx| {
-        let inner = crate::kit::tooltip::Tooltip::new(tip.clone()).build(window, cx);
+        let inner = crate::tooltip::Tooltip::new(tip.clone()).build(window, cx);
         cx.new(|_| SegmentTooltip(inner)).into()
     }
 }

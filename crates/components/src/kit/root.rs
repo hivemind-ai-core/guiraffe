@@ -1,7 +1,8 @@
 use crate::kit::{
-    ActiveTheme, input::AnyInputState, input_menu::InputMenuOverlay, tooltip::render_tooltip,
+    ActiveTheme, input::AnyInputState, input_menu::InputMenuOverlay,
     touch_selection::WindowTouchSelectionOverlay, window_border,
 };
+use crate::tooltip::TooltipOverlay;
 use gpui::{
     App, AppContext, Bounds, Context, DispatchPhase, Entity, GlobalElementId, IntoElement,
     MouseMoveEvent, ParentElement as _, Pixels, Render, Styled, Window, canvas, div,
@@ -15,7 +16,7 @@ pub(crate) fn init(cx: &mut App) {
 /// selection. Core owns the actual root; `guiraffe-overlays` adds dialogs, sheets and toasts.
 pub(crate) struct WindowState {
     pub(crate) focused_input: Option<AnyInputState>,
-    pub(crate) tooltip_overlay: Entity<crate::kit::base::TooltipOverlay>,
+    pub(crate) tooltip_overlay: Entity<TooltipOverlay>,
     tooltip_hovered_trigger: Option<GlobalElementId>,
     tooltip_trigger_lifetime: std::rc::Weak<()>,
     /// Bounds of the tooltip trigger last pressed, whose tooltip stays
@@ -29,8 +30,7 @@ impl WindowState {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
             focused_input: None,
-            tooltip_overlay: cx
-                .new(|_| crate::kit::base::TooltipOverlay::new().render_with(render_tooltip)),
+            tooltip_overlay: cx.new(|_| TooltipOverlay::default()),
             tooltip_hovered_trigger: None,
             tooltip_trigger_lifetime: std::rc::Weak::new(),
             tooltip_pressed_trigger: None,
@@ -63,10 +63,7 @@ impl WindowState {
     }
 
     /// Get the tooltip overlay entity for this window.
-    pub(crate) fn tooltip_overlay(
-        window: &Window,
-        cx: &App,
-    ) -> Option<Entity<crate::kit::base::TooltipOverlay>> {
+    pub(crate) fn tooltip_overlay(window: &Window, cx: &App) -> Option<Entity<TooltipOverlay>> {
         let root = Self::entity(window, cx)?;
         Some(root.read(cx).tooltip_overlay.clone())
     }
@@ -79,7 +76,7 @@ impl WindowState {
         hovered: bool,
         window: &Window,
         cx: &mut App,
-    ) -> Option<Entity<crate::kit::base::TooltipOverlay>> {
+    ) -> Option<Entity<TooltipOverlay>> {
         Self::entity(window, cx)?.update(cx, |state, _| {
             if hovered {
                 state.tooltip_hovered_trigger = Some(trigger.clone());

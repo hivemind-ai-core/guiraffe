@@ -1252,7 +1252,7 @@ impl Render for ValueControl {
             .when(compact && appearance.readout && editing.is_none(), |el| {
                 let tip = text.clone();
                 el.tooltip(move |window, cx| {
-                    crate::kit::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                    crate::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                 })
             })
             .when(appearance.caption == ValueCaption::Above, |el| {

@@ -15,14 +15,14 @@ mod document_services;
 mod drawer;
 mod host;
 mod kit_surfaces;
-pub mod position;
+pub use guiraffe_components::position;
 pub mod search;
 pub mod stack;
 pub mod toast;
 pub use confirm::ConfirmResult;
 pub use drawer::{Drawer, DrawerPanel};
-pub use guiraffe_components::kit::{hover_card::HoverCard, popover::Popover, tooltip::Tooltip};
 pub use guiraffe_components::menu::{ContextMenu, ContextMenuExt, DropdownMenu, PopupMenu};
+pub use guiraffe_components::{FloatingTooltip, HoverCard, Popover, Tooltip};
 pub use host::{ContextBuilder, OverlayError, OverlayHost, init, root};
 mod widgets;
 pub use widgets::{Affix, LoadingOverlay};
@@ -41,8 +41,6 @@ pub type Modals = OverlayHost;
 pub mod modals;
 pub mod notifications;
 pub use host::OverlayError as Error;
-mod floating;
-pub use floating::FloatingTooltip;
 
 mod modal;
 pub use modal::{

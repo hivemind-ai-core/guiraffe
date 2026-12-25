@@ -325,7 +325,7 @@ impl Render for OverlayHost {
         *self.0.renders.borrow_mut() += 1;
         let plot = self.0.plot.clone();
         div().size_full().child(
-            guiraffe_components::kit::popover::Popover::new("live-popup")
+            guiraffe_components::popover::Popover::new("live-popup")
                 .anchor_point(guiraffe_gpui::point(px(10.), px(10.)))
                 .open(true)
                 .appearance(false)

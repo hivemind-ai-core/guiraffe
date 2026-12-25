@@ -1,6 +1,6 @@
 //! ThemeIcon, ActionIcon and CloseButton.
 
-use crate::kit::tooltip::Tooltip;
+use crate::tooltip::Tooltip;
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Press, PressableExt, Size, Variant, keyed_focus,
 };

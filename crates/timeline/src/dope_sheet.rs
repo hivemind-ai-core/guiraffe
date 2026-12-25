@@ -20,7 +20,8 @@ use crate::{
 use guiraffe_components::gesture::{
     Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures, Modifiers,
 };
-use guiraffe_components::kit::{ActiveTheme, Theme, tooltip::Tooltip};
+use guiraffe_components::kit::{ActiveTheme, Theme};
+use guiraffe_components::tooltip::Tooltip;
 use guiraffe_core::{A11yDisabledExt, ColorName, GuiraffeTheme, StateKind, Variant};
 use guiraffe_geometry::spatial::GRAB_HANDLE;
 use guiraffe_gpui::{

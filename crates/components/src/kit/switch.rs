@@ -1,8 +1,9 @@
 use crate::kit::base::{Switch as BaseSwitch, SwitchThumb, SwitchTrack, spring};
 use crate::kit::{
     ActiveTheme, Disableable, FocusableExt, Side, Sizable, Size, StyleSized as _, StyledExt,
-    ThemeStyled as _, text::Text, tooltip::ComponentTooltip,
+    ThemeStyled as _, text::Text,
 };
+use crate::tooltip::ComponentTooltip;
 use gpui::{
     App, Background, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement as _,
     RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
@@ -113,7 +114,7 @@ impl Switch {
 
     /// Overrides how long the pointer must rest before the tooltip shows.
     ///
-    /// Defaults to [`crate::kit::base::TooltipDefaults::show_delay`].
+    /// Defaults to [`crate::tooltip::TooltipDefaults::show_delay`].
     pub fn tooltip_show_delay(mut self, delay: Duration) -> Self {
         self.tooltip.show_delay = Some(delay);
         self

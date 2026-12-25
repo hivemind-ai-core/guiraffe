@@ -6,8 +6,8 @@ use guiraffe_components::select::{Select, SelectState};
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::popover::Popover;
 use guiraffe_components::menu::{DropdownMenu, PopupMenuItem};
+use guiraffe_components::popover::Popover;
 use guiraffe_gpui::{
     Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render, Styled,
     TestAppContext, TestSupportExt, VisualTestContext, Window, div, point, px, test::TestWindowExt,

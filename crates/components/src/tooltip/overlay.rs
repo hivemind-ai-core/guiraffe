@@ -1,56 +1,21 @@
+//! The one tooltip a window shows at a time, and how long it takes to come and go.
 use std::{rc::Rc, time::Duration};
 
-use gpui::{
-    AnyElement, AnyView, App, Bounds, Context, Div, ElementId, Global, InteractiveElement,
-    IntoElement, ParentElement, Pixels, Render, RenderOnce, Role, Stateful,
-    StatefulInteractiveElement, Styled, Task, Window, deferred, div, prelude::FluentBuilder as _,
-    px,
+use crate::kit::{
+    animation::{EffectTransition, ease_in_out_cubic, ease_out_cubic},
+    base::{Placement, Positioner},
 };
-
-use crate::kit::base::{Placement, Positioner};
+use gpui::{
+    AnyElement, AnyView, App, Bounds, Context, ElementId, Global, IntoElement, ParentElement as _,
+    Pixels, Render, Task, Window, deferred, div, prelude::FluentBuilder as _, px,
+};
 
 const TOOLTIP_PRIORITY: usize = 200;
 const WINDOW_MARGIN: Pixels = px(4.);
 
 type TooltipBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyView>;
-type TooltipRenderer = Rc<dyn Fn(AnyView, TooltipTransition, &mut Window, &mut App) -> AnyElement>;
 
-/// An unstyled tooltip popup.
-///
-/// This corresponds to Base UI's `Tooltip.Popup`: it owns the accessible
-/// tooltip role and accepts application-owned content and presentation.
-#[derive(IntoElement)]
-pub struct Tooltip {
-    base: Stateful<Div>,
-}
-
-impl Tooltip {
-    pub fn new(id: impl Into<ElementId>) -> Self {
-        Self {
-            base: div().id(id).role(Role::Tooltip),
-        }
-    }
-}
-
-impl Styled for Tooltip {
-    fn style(&mut self) -> &mut gpui::StyleRefinement {
-        self.base.style()
-    }
-}
-
-impl ParentElement for Tooltip {
-    fn extend(&mut self, children: impl IntoIterator<Item = AnyElement>) {
-        self.base.extend(children);
-    }
-}
-
-impl RenderOnce for Tooltip {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.base
-    }
-}
-
-/// Application-wide timing for tooltips shown through [`TooltipOverlay`].
+/// Application-wide timing for tooltips the controls show.
 ///
 /// Read on every show and hide request, so installing new defaults takes
 /// effect in windows that are already open.
@@ -63,7 +28,7 @@ pub struct TooltipDefaults {
 impl Global for TooltipDefaults {}
 
 impl TooltipDefaults {
-    /// Creates the Base defaults: a 500 ms show delay and a 300 ms grace period.
+    /// A 500 ms show delay and a 300 ms grace period.
     pub fn new() -> Self {
         Self {
             show_delay: Duration::from_millis(500),
@@ -101,7 +66,7 @@ impl TooltipDefaults {
         cx.set_global(self);
     }
 
-    /// Returns the installed defaults, or the Base ones when none were.
+    /// Returns the installed defaults, or [`Self::new`] when none were.
     pub fn global(cx: &App) -> Self {
         cx.try_global::<Self>().copied().unwrap_or_default()
     }
@@ -115,7 +80,7 @@ impl Default for TooltipDefaults {
 
 /// Content requested by a tooltip trigger.
 #[derive(Clone)]
-pub struct TooltipRequest {
+pub(super) struct TooltipRequest {
     build: TooltipBuilder,
     trigger_bounds: Bounds<Pixels>,
     preferred_placement: Option<Placement>,
@@ -141,11 +106,6 @@ impl TooltipRequest {
         self
     }
 
-    #[deprecated(note = "use `with_placement`")]
-    pub fn placement(self, placement: Placement) -> Self {
-        self.with_placement(placement)
-    }
-
     /// Overrides [`TooltipDefaults::show_delay`] for this trigger.
     pub fn with_show_delay(mut self, delay: Duration) -> Self {
         self.show_delay = Some(delay);
@@ -153,9 +113,9 @@ impl TooltipRequest {
     }
 }
 
-/// Presentation transition requested by the Base tooltip lifecycle.
+/// How a tooltip comes in.
 #[derive(Clone, Copy, Debug)]
-pub enum TooltipTransition {
+enum TooltipTransition {
     Enter {
         epoch: usize,
     },
@@ -166,12 +126,9 @@ pub enum TooltipTransition {
     },
 }
 
-/// Per-window tooltip provider and overlay.
-///
-/// Show requests are ignored on iOS and Android, where touch input must not
-/// open hover tooltips. This does not control GPUI's native `.tooltip()` API.
-pub struct TooltipOverlay {
-    enabled: bool,
+/// The window's tooltip, which its triggers ask to show and hide.
+#[derive(Default)]
+pub(crate) struct TooltipOverlay {
     content: Option<TooltipRequest>,
     previous_bounds: Option<Bounds<Pixels>>,
     epoch: usize,
@@ -180,49 +137,23 @@ pub struct TooltipOverlay {
     is_switching: bool,
     show_task: Option<Task<()>>,
     hide_task: Option<Task<()>>,
-    renderer: TooltipRenderer,
+    /// Wraps what is drawn, for a test to see each draw.
+    #[cfg(test)]
+    pub(super) observe: Option<Box<dyn Fn(AnyElement) -> AnyElement>>,
 }
 
 impl TooltipOverlay {
-    pub fn new() -> Self {
-        Self {
-            enabled: !crate::kit::base::is_mobile(),
-            content: None,
-            previous_bounds: None,
-            epoch: 0,
-            had_recent_tooltip: false,
-            animation_epoch: 0,
-            is_switching: false,
-            show_task: None,
-            hide_task: None,
-            renderer: Rc::new(|view, _, _, _| div().child(view).into_any_element()),
-        }
-    }
-
-    pub fn render_with(
-        mut self,
-        renderer: impl Fn(AnyView, TooltipTransition, &mut Window, &mut App) -> AnyElement + 'static,
-    ) -> Self {
-        self.renderer = Rc::new(renderer);
-        self
-    }
-
     fn next_epoch(&mut self) -> usize {
         self.epoch += 1;
         self.epoch
     }
 
-    pub fn request_show(
+    pub(super) fn request_show(
         &mut self,
         content: TooltipRequest,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // Gate both delayed display and the immediate grace-period switch.
-        // Keep this in Base so every managed component shares the policy.
-        if !self.enabled {
-            return;
-        }
         self.hide_task = None;
         let show_delay = content
             .show_delay
@@ -253,7 +184,7 @@ impl TooltipOverlay {
         }));
     }
 
-    pub fn request_hide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn request_hide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.show_task = None;
         if self.content.is_none() {
             return;
@@ -274,7 +205,7 @@ impl TooltipOverlay {
         }));
     }
 
-    pub fn hide(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn hide(&mut self, cx: &mut Context<Self>) {
         let changed = self.content.is_some()
             || self.previous_bounds.is_some()
             || self.had_recent_tooltip
@@ -289,12 +220,6 @@ impl TooltipOverlay {
         if changed {
             cx.notify();
         }
-    }
-}
-
-impl Default for TooltipOverlay {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -314,9 +239,15 @@ impl Render for TooltipOverlay {
                 epoch: self.animation_epoch,
             },
         };
-        let rendered = (self.renderer)(view, transition, window, cx);
+        let rendered = animate(view, transition);
+        #[cfg(test)]
+        let rendered = match &self.observe {
+            Some(observe) => observe(rendered),
+            None => rendered,
+        };
         deferred(
-            TooltipPositioner::new(content.trigger_bounds)
+            Positioner::side(content.trigger_bounds)
+                .margin(WINDOW_MARGIN)
                 .when_some(content.preferred_placement, |this, placement| {
                     this.placement(placement)
                 })
@@ -327,35 +258,41 @@ impl Render for TooltipOverlay {
     }
 }
 
-/// An unstyled tooltip positioner with viewport-aware flipping and clamping.
-///
-/// This is a tooltip-named view of [`crate::kit::base::Positioner`]'s side placement. It
-/// adds no element of its own; the shared positioner is what gets rendered.
-pub struct TooltipPositioner(Positioner);
-
-impl TooltipPositioner {
-    pub fn new(trigger_bounds: Bounds<Pixels>) -> Self {
-        Self(Positioner::side(trigger_bounds).margin(WINDOW_MARGIN))
-    }
-
-    pub fn placement(mut self, placement: Placement) -> Self {
-        self.0 = self.0.placement(placement);
-        self
-    }
-}
-
-impl ParentElement for TooltipPositioner {
-    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.0.extend(elements);
-    }
-}
-
-impl IntoElement for TooltipPositioner {
-    type Element = Positioner;
-
-    fn into_element(self) -> Self::Element {
-        self.0
-    }
+/// Duration of the slide-down enter animation.
+const ENTER_DURATION: Duration = Duration::from_millis(150);
+/// Duration of the position-slide animation when switching tooltips.
+const SLIDE_DURATION: Duration = Duration::from_millis(200);
+fn animate(content_view: AnyView, transition: TooltipTransition) -> AnyElement {
+    div().child(content_view).map(|element| match transition {
+        TooltipTransition::Switch {
+            epoch,
+            previous,
+            current,
+        } => {
+            let same_row = (current.origin.y - previous.origin.y).abs() < px(10.);
+            if !same_row {
+                return element.into_any_element();
+            }
+            let dx = current.center().x - previous.center().x;
+            EffectTransition::new(SLIDE_DURATION)
+                .ease(ease_in_out_cubic)
+                .slide_x(-dx, px(0.))
+                .apply(
+                    element,
+                    ElementId::NamedInteger("tooltip-slide".into(), epoch as u64),
+                )
+                .into_any_element()
+        }
+        TooltipTransition::Enter { epoch } => EffectTransition::new(ENTER_DURATION)
+            .ease(ease_out_cubic)
+            .slide_y(px(4.), px(0.))
+            .fade(0.0, 1.0)
+            .apply(
+                element,
+                ElementId::NamedInteger("tooltip-enter".into(), epoch as u64),
+            )
+            .into_any_element(),
+    })
 }
 
 #[cfg(test)]
@@ -369,7 +306,7 @@ mod tests {
 
     #[gpui::test]
     fn provider_owns_grace_switch_and_dismiss(cx: &mut gpui::TestAppContext) {
-        let state = cx.update(|cx| cx.new(|_| TooltipOverlay::new()));
+        let state = cx.update(|cx| cx.new(|_| TooltipOverlay::default()));
         let cx = cx.add_empty_window();
         cx.update(|window, cx| {
             state.update(cx, |tooltip, cx| {
@@ -399,7 +336,7 @@ mod tests {
                 .install(cx)
         });
         // The delayed show updates the overlay in the window it was drawn in.
-        let (state, cx) = cx.add_window_view(|_, _| TooltipOverlay::new());
+        let (state, cx) = cx.add_window_view(|_, _| TooltipOverlay::default());
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let request = || {
             TooltipRequest::new(bounds(0., 0., 20., 20.), |_, cx| {
@@ -432,34 +369,5 @@ mod tests {
     #[test]
     fn tooltip_priority_exceeds_popup_layer() {
         assert!(TOOLTIP_PRIORITY > crate::kit::base::POPUP_PRIORITY);
-    }
-
-    #[gpui::test]
-    fn disabled_provider_ignores_delayed_and_immediate_requests(cx: &mut gpui::TestAppContext) {
-        let state = cx.update(|cx| {
-            cx.new(|_| TooltipOverlay {
-                enabled: false,
-                ..TooltipOverlay::new()
-            })
-        });
-        let cx = cx.add_empty_window();
-        for had_recent_tooltip in [false, true] {
-            cx.update(|window, cx| {
-                state.update(cx, |tooltip, cx| {
-                    tooltip.had_recent_tooltip = had_recent_tooltip;
-                    tooltip.request_show(
-                        TooltipRequest::new(bounds(0., 0., 20., 20.), |_, _| {
-                            panic!("disabled tooltips must not build content")
-                        }),
-                        window,
-                        cx,
-                    );
-                    assert!(tooltip.content.is_none());
-                    assert!(tooltip.show_task.is_none());
-                    assert!(tooltip.hide_task.is_none());
-                    assert_eq!(tooltip.animation_epoch, 0);
-                });
-            });
-        }
     }
 }

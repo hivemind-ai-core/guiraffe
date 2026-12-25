@@ -7,8 +7,9 @@ use gpui::{
 };
 
 use crate::button::Button;
-use crate::kit::{Selectable, popover::Popover};
+use crate::kit::Selectable;
 use crate::menu::PopupMenu;
+use crate::popover::Popover;
 
 /// A dropdown menu trait for buttons and other interactive elements
 pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement + 'static {

@@ -1,23 +1,29 @@
-//! Controlled floating tooltip; anchor coordinates are window logical pixels.
-use crate::position::{FloatingOptions, Rect};
-use guiraffe_components::kit::base::TestSupportExt;
-use guiraffe_core::{GuiraffeTheme, Size};
-use guiraffe_gpui::{
-    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, px,
+//! A tooltip its host shows and places.
+use super::Tooltip;
+use crate::kit::base::TestSupportExt as _;
+use crate::position::{FloatingOptions, Rect, position};
+use gpui::{
+    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled,
+    Window, div, px,
 };
-use guiraffe_gpui::{InteractiveElement, div};
+use guiraffe_core::{GuiraffeTheme, Size};
+
+/// A [`Tooltip`] beside `anchor`, a rectangle in window coordinates, for as long as its host
+/// draws it. It flips and shifts to stay in the window.
 #[derive(IntoElement)]
 pub struct FloatingTooltip {
     id: ElementId,
-    text: SharedString,
+    tooltip: Tooltip,
     anchor: Rect,
     options: FloatingOptions,
 }
+
 impl FloatingTooltip {
-    pub fn new(id: impl Into<ElementId>, text: impl Into<SharedString>, anchor: Rect) -> Self {
+    /// `tooltip` is a [`Tooltip`] or its text.
+    pub fn new(id: impl Into<ElementId>, tooltip: impl Into<Tooltip>, anchor: Rect) -> Self {
         Self {
             id: id.into(),
-            text: text.into(),
+            tooltip: tooltip.into(),
             anchor,
             options: FloatingOptions {
                 gap: Size::Sm.radius(),
@@ -27,26 +33,30 @@ impl FloatingTooltip {
             },
         }
     }
+
+    /// Which side it takes, how far off, and whether it flips and shifts.
     pub fn options(mut self, options: FloatingOptions) -> Self {
         self.options = options;
         self
     }
 }
+
 impl RenderOnce for FloatingTooltip {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = GuiraffeTheme::global(cx);
-        let surface = theme.surfaces();
-        let content = div().id(self.id).test_support().child(
-            guiraffe_components::kit::base::Tooltip::new("tooltip-surface")
-                .bg(surface.surface.to_hsla())
-                .border_1()
-                .border_color(surface.border.to_hsla())
-                .shadow_sm()
-                .text_color(surface.text.to_hsla())
-                .p(px(Size::Xs.spacing()))
-                .rounded(px(theme.default_radius.radius()))
-                .child(self.text),
-        );
+        let colors = theme.surfaces();
+        let surface = div()
+            .bg(colors.surface.to_hsla())
+            .border_1()
+            .border_color(colors.border.to_hsla())
+            .shadow_sm()
+            .text_color(colors.text.to_hsla())
+            .p(px(Size::Xs.spacing()))
+            .rounded(px(theme.default_radius.radius()));
+        let content = div()
+            .id(self.id)
+            .test_support()
+            .child(self.tooltip.fill(surface, window, cx));
         FloatingPositioner {
             anchor: self.anchor,
             options: self.options,
@@ -54,10 +64,11 @@ impl RenderOnce for FloatingTooltip {
         }
     }
 }
+
 struct FloatingPositioner {
     anchor: Rect,
     options: FloatingOptions,
-    child: guiraffe_gpui::AnyElement,
+    child: AnyElement,
 }
 impl IntoElement for FloatingPositioner {
     type Element = Self;
@@ -65,8 +76,8 @@ impl IntoElement for FloatingPositioner {
         self
     }
 }
-impl guiraffe_gpui::Element for FloatingPositioner {
-    type RequestLayoutState = guiraffe_gpui::LayoutId;
+impl gpui::Element for FloatingPositioner {
+    type RequestLayoutState = gpui::LayoutId;
     type PrepaintState = bool;
     fn id(&self) -> Option<ElementId> {
         None
@@ -76,15 +87,15 @@ impl guiraffe_gpui::Element for FloatingPositioner {
     }
     fn request_layout(
         &mut self,
-        _: Option<&guiraffe_gpui::GlobalElementId>,
-        _: Option<&guiraffe_gpui::InspectorElementId>,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
         window: &mut Window,
         cx: &mut App,
-    ) -> (guiraffe_gpui::LayoutId, Self::RequestLayoutState) {
+    ) -> (gpui::LayoutId, Self::RequestLayoutState) {
         let child = self.child.request_layout(window, cx);
         let layout = window.request_layout(
-            guiraffe_gpui::Style {
-                position: guiraffe_gpui::Position::Absolute,
+            gpui::Style {
+                position: gpui::Position::Absolute,
                 ..Default::default()
             },
             [child],
@@ -94,16 +105,16 @@ impl guiraffe_gpui::Element for FloatingPositioner {
     }
     fn prepaint(
         &mut self,
-        _: Option<&guiraffe_gpui::GlobalElementId>,
-        _: Option<&guiraffe_gpui::InspectorElementId>,
-        bounds: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: gpui::Bounds<gpui::Pixels>,
         child: &mut Self::RequestLayoutState,
         window: &mut Window,
         cx: &mut App,
     ) -> bool {
         let measured = window.layout_bounds(*child);
         let viewport = window.viewport_size();
-        let Some(resolved) = crate::position::position(
+        let Some(resolved) = position(
             self.anchor,
             (measured.size.width.into(), measured.size.height.into()),
             Rect {
@@ -116,7 +127,7 @@ impl guiraffe_gpui::Element for FloatingPositioner {
         ) else {
             return false;
         };
-        let offset = guiraffe_gpui::point(
+        let offset = gpui::point(
             px(resolved.x) - bounds.origin.x,
             px(resolved.y) - bounds.origin.y,
         );
@@ -127,9 +138,9 @@ impl guiraffe_gpui::Element for FloatingPositioner {
     }
     fn paint(
         &mut self,
-        _: Option<&guiraffe_gpui::GlobalElementId>,
-        _: Option<&guiraffe_gpui::InspectorElementId>,
-        _: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        _: gpui::Bounds<gpui::Pixels>,
         _: &mut Self::RequestLayoutState,
         visible: &mut bool,
         window: &mut Window,

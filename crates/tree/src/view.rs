@@ -2143,7 +2143,7 @@ impl<const P: bool> TreeView<P> {
             if P && let Some(description) = self.source.property_options(id).description {
                 let description = SharedString::from(description.to_owned());
                 element = element.tooltip(move |window, cx| {
-                    guiraffe_components::kit::tooltip::Tooltip::new(description.clone())
+                    guiraffe_components::tooltip::Tooltip::new(description.clone())
                         .build(window, cx)
                 });
             }

@@ -13,13 +13,13 @@ use crate::kit::{
     ActiveTheme as _, Colorize as _, Icon, Selectable, Sizable, Size, StyleSized, StyledExt as _,
     ThemeStyled as _, h_flex,
     input::{Input, input_style},
-    popover::Popover,
     separator::Separator,
     slider::Slider,
     tab::{Tab, TabBar},
-    tooltip::{ManagedTooltipExt as _, Tooltip},
     v_flex,
 };
+use crate::popover::Popover;
+use crate::tooltip::{ManagedTooltipExt as _, Tooltip};
 
 fn color_palettes() -> Vec<Vec<Hsla>> {
     use crate::kit::theme::DEFAULT_COLORS;

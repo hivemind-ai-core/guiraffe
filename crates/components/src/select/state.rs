@@ -15,9 +15,9 @@ use crate::kit::{
     h_flex,
     input::{clear_button, input_style},
     list::{List, ListState},
-    popover::dropdown_popup,
     v_flex,
 };
+use crate::popover::dropdown_popup;
 use guiraffe_core::{
     props::DROPDOWN_LIST_PADDING,
     protocol::{

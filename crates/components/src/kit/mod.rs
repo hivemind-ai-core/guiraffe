@@ -38,12 +38,10 @@ pub mod color_picker;
 pub use guiraffe_text::description_list;
 pub use guiraffe_text::highlighter;
 pub mod history;
-pub mod hover_card;
 pub mod input;
 mod input_menu;
 pub mod kbd;
 pub mod list;
-pub mod popover;
 pub mod progress;
 pub mod resizable;
 pub mod scroll;
@@ -70,7 +68,6 @@ pub mod slider;
 pub mod switch;
 pub mod text;
 pub mod theme;
-pub mod tooltip;
 
 pub use crate::kit::Disableable;
 pub use crate::kit::base::Root;
@@ -90,6 +87,7 @@ pub use resizable::{
     resizable_panel, resize_handle, resize_handle_appearance, v_resizable,
 };
 pub use styled::*;
+pub(crate) use styled::{popover_ring, popover_shadow};
 pub use theme::*;
 pub use virtual_list::{VirtualList, VirtualListScrollHandle, h_virtual_list, v_virtual_list};
 pub use window_border::{WindowBorder, window_border, window_corner_radii, window_paddings};
@@ -121,9 +119,8 @@ pub fn init(cx: &mut App) {
     input::init(cx);
     list::init(cx);
     crate::select::init(cx);
-    popover::init(cx);
+    crate::popover::init(cx);
     crate::menu::init(cx);
-    tooltip::init(cx);
     cx.set_global(guiraffe_layout::splitter_engine::ThemedHandleAppearance(
         resizable::resize_handle_appearance(),
     ));

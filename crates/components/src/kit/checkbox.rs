@@ -2,10 +2,10 @@ use std::{rc::Rc, time::Duration};
 
 use crate::kit::base::{CheckboxIndicator, spring};
 use crate::kit::{
-    ActiveTheme, Disableable, IconName, RoleOverride, Selectable, Sizable, Size, text::Text,
-    tooltip::ComponentTooltip, v_flex,
+    ActiveTheme, Disableable, IconName, RoleOverride, Selectable, Sizable, Size, text::Text, v_flex,
 };
 use crate::kit::{StyleSized as _, StyledExt as _, ThemeStyled as _};
+use crate::tooltip::ComponentTooltip;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, MouseButton, ParentElement,
     RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
@@ -70,7 +70,7 @@ impl Checkbox {
 
     /// Overrides how long the pointer must rest before the tooltip shows.
     ///
-    /// Defaults to [`crate::kit::base::TooltipDefaults::show_delay`].
+    /// Defaults to [`crate::tooltip::TooltipDefaults::show_delay`].
     pub fn tooltip_show_delay(mut self, delay: Duration) -> Self {
         self.tooltip.show_delay = Some(delay);
         self

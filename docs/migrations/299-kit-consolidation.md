@@ -15,7 +15,7 @@ dependency graph for a second GPUI before mixing entities, windows or actions ac
 
 The facade exposes GPUI, extensions and test helpers. Split out imports that used to come
 through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone. Input,
-Tooltip, ColorPicker and the other remaining styled controls are in
+ColorPicker and the other remaining styled controls are in
 `guiraffe_components::kit`, and their headless halves in `guiraffe_components::kit::base`.
 Those paths are transitional: Phase 2 replaces each control in place.
 
@@ -272,6 +272,27 @@ with a path sends each pick through the action bus, so an interceptor can refuse
 menu then stays open. The path lasts as long as the menu does, which for a dropdown or
 context menu is while it is open.
 
+## WP10 Popover, HoverCard and Tooltip
+
+Each is one control at the root of `guiraffe_components`: `Popover`, `HoverCard`, `Tooltip`
+and `FloatingTooltip`, with `PopoverProps`, `HoverCardProps`, `PopoverState`,
+`HoverCardState` and `TooltipDefaults`. The unstyled versions in `kit::base` are gone; use
+`.appearance(false)` for a popover or card without a surface. `guiraffe_overlays` still
+exports the four controls, and `guiraffe_overlays::position` is now
+`guiraffe_components::position`.
+
+| Before | Now |
+|---|---|
+| `kit::popover::Popover`, `kit::hover_card::HoverCard`, `kit::tooltip::Tooltip` | `guiraffe_components::{Popover, HoverCard, Tooltip}`, same builders |
+| `kit::base::{Popover, HoverCard}` | The same controls with `.appearance(false)` |
+| `kit::base::{TooltipOverlay, TooltipPositioner, TooltipRequest}` | Internal; the controls' `.tooltip(..)` uses them |
+| `FloatingTooltip::new(id, text, anchor)` | Unchanged, and it also takes a `Tooltip` with a shortcut, an element or its own style |
+| `HoverCard` that only the pointer opens | `.open(bool)` with `.on_open_change(..)` controls it |
+| Key contexts `Popover`, `PopoverContent` | `GrPopover`, `GrPopoverContent` |
+
+A popover is now one element rather than a surface inside a dialog, so its `Styled` calls
+apply to the element that takes focus.
+
 ## Planned per-control API changes (WP7–WP11)
 
 These packages are pending. Keep the current imports and event handling until the
@@ -281,7 +302,6 @@ preserves the existing public paths.
 | Package | Passage work to revisit |
 |---|---|
 | WP7 Input | Change events, programmatic writes and typed entry |
-| WP10 Floating | Tooltip, popover and hover-card open state |
 | WP11 Display | Icon element, switches, checkboxes, progress, badges and color picker |
 
 Verify the final imports against the release revision before changing Passage. The

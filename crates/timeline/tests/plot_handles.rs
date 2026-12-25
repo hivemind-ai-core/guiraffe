@@ -3,7 +3,7 @@
 //! handle (Popover::anchor_point) that keeps its Select open and returns focus to the handle.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_components::kit::popover::Popover;
+use guiraffe_components::popover::Popover;
 use guiraffe_components::select::{Select, SelectState};
 use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_gpui::{
