@@ -201,6 +201,9 @@ impl ColorPickerState {
         });
         let sliders = HslaSliders::new(cx);
         let panels = SegmentedControl::new(["Palette", "HSLA"], cx);
+        panels.update(cx, |panels, cx| {
+            panels.update_style(|style| style.size = Some(guiraffe_core::Size::Sm), cx)
+        });
 
         let mut subscriptions = vec![cx.subscribe_in(
             &hex_input,

@@ -248,13 +248,17 @@ impl ColorPicker {
         v_flex()
             .p_0p5()
             .gap_3()
-            .child(self.state.read(cx).panels.clone())
-            .child(match active_tab {
-                0 => self.render_palette_panel(window, cx).into_any_element(),
-                _ => self
-                    .render_slider_tab_panel(slider_color, cx)
-                    .into_any_element(),
-            })
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(self.state.read(cx).panels.clone())
+                    .child(match active_tab {
+                        0 => self.render_palette_panel(window, cx).into_any_element(),
+                        _ => self
+                            .render_slider_tab_panel(slider_color, cx)
+                            .into_any_element(),
+                    }),
+            )
             .when_some(hovered_color, |this, hovered_color| {
                 this.child(palette_rule(cx)).child(
                     h_flex()
