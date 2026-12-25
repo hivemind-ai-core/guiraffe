@@ -1,9 +1,8 @@
 use super::base;
 use guiraffe_components::kit::{ActiveTheme, Selectable, h_flex};
 use guiraffe_gpui::{
-    AnyElement, App, ClickEvent, InteractiveElement, Interactivity, IntoElement, ParentElement,
-    RenderOnce, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px,
-    relative,
+    AnyElement, App, ClickEvent, InteractiveElement, IntoElement, ParentElement, RenderOnce,
+    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px, relative,
 };
 use std::rc::Rc;
 type Handler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -115,9 +114,11 @@ impl RenderOnce for Tab {
                 })
             })
             .hover(|style| {
-                style.when(!self.selected, |style| {
+                if self.selected {
+                    style
+                } else {
                     style.text_color(theme.tab_active_foreground)
-                })
+                }
             })
             .child(inner)
             .when_some(self.suffix, |el, suffix| el.child(div().child(suffix)))

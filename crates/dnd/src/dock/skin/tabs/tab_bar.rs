@@ -4,8 +4,8 @@ use guiraffe_components::kit::{
 };
 use guiraffe_gpui::{
     AnyElement, App, ElementId, Entity, EntityId, InteractiveElement, IntoElement, ParentElement,
-    Pixels, RenderOnce, ScrollHandle, SharedString, Styled, Window, div, point,
-    prelude::FluentBuilder as _, px,
+    Pixels, RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled,
+    Window, div, point, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 
@@ -261,6 +261,298 @@ mod tests {
         cx.run_until_parked();
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
+    use guiraffe_components::kit::Selectable as _;
+    struct ScrollHarness {
+        scroll_handle: ScrollHandle,
+    }
+
+    struct DynamicScrollHarness {
+        scroll_handle: ScrollHandle,
+        tabs: usize,
+        selected_index: usize,
+    }
+
+    struct ManualScrollHarness {
+        scroll_handle: ScrollHandle,
+        tabs: usize,
+        selected_index: usize,
+        label: &'static str,
+        top: Pixels,
+    }
+
+    impl ScrollHarness {
+        fn tabs() -> impl Iterator<Item = Tab> {
+            (0..5).map(|ix| {
+                Tab::new()
+                    .w(px(60.))
+                    .child(format!("Tab {ix}"))
+                    .debug_selector(move || format!("tab-{ix}"))
+            })
+        }
+    }
+
+    impl Render for ScrollHarness {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w(px(100.)).child(
+                TabBar::new("scrolling-tabs")
+                    .w_full()
+                    .suffix(div().w_3())
+                    .last_empty_space(div().w_3())
+                    .track_scroll(&self.scroll_handle)
+                    .children(
+                        Self::tabs()
+                            .enumerate()
+                            .map(|(ix, tab)| tab.selected(4 == ix)),
+                    ),
+            )
+        }
+    }
+
+    impl DynamicScrollHarness {
+        fn tabs(&self) -> impl Iterator<Item = Tab> {
+            (0..self.tabs).map(|ix| {
+                Tab::new()
+                    .w(px(60.))
+                    .child(format!("Tab {ix}"))
+                    .debug_selector(move || format!("dynamic-tab-{ix}"))
+            })
+        }
+    }
+
+    impl Render for DynamicScrollHarness {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w(px(100.))
+                .debug_selector(|| "dynamic-bar".into())
+                .child(
+                    TabBar::new("dynamic-scrolling-tabs")
+                        .w_full()
+                        .suffix(div().w_3())
+                        .last_empty_space(div().w_3())
+                        .track_scroll(&self.scroll_handle)
+                        .children(
+                            self.tabs()
+                                .enumerate()
+                                .map(|(ix, tab)| tab.selected(self.selected_index == ix)),
+                        ),
+                )
+        }
+    }
+
+    impl ManualScrollHarness {
+        fn tabs(&self) -> impl Iterator<Item = Tab> {
+            let width = if self.label == "old" {
+                px(60.)
+            } else {
+                px(120.)
+            };
+            let label = self.label;
+            (0..self.tabs).map(move |ix| {
+                Tab::new()
+                    .w(width)
+                    .child(format!("Tab {ix} {label}"))
+                    .debug_selector(move || format!("manual-tab-{ix}"))
+            })
+        }
+    }
+
+    impl Render for ManualScrollHarness {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w(px(160.)).h(px(40.)).child(
+                div().relative().top(self.top).w_full().child(
+                    TabBar::new("manual-scrolling-tabs")
+                        .w_full()
+                        .suffix(div().w_3())
+                        .last_empty_space(div().w_3())
+                        .track_scroll(&self.scroll_handle)
+                        .children(
+                            self.tabs()
+                                .enumerate()
+                                .map(|(ix, tab)| tab.selected(self.selected_index == ix)),
+                        ),
+                ),
+            )
+        }
+    }
+
+    #[guiraffe_gpui::test]
+    fn scrolling_to_a_tab_uses_logical_tab_indices(cx: &mut TestAppContext) {
+        cx.update(guiraffe_components::kit::theme::init);
+        let scroll_handle = ScrollHandle::new();
+        let (_, cx) = cx.add_window_view({
+            let scroll_handle = scroll_handle.clone();
+            move |_, _| ScrollHarness { scroll_handle }
+        });
+
+        draw(cx);
+        draw(cx);
+        assert_eq!(scroll_handle.offset().x, px(0.));
+        scroll_handle.scroll_to_item(4);
+        draw(cx);
+        draw(cx);
+
+        let viewport = scroll_handle.bounds();
+        let last_tab = cx.debug_bounds("tab-4").expect("tab bounds");
+        assert!(
+            last_tab.left() >= viewport.left(),
+            "last tab {last_tab:?} is left of viewport {viewport:?}, offset {:?}",
+            scroll_handle.offset()
+        );
+        assert!(
+            last_tab.right() <= viewport.right(),
+            "last tab {last_tab:?} is right of viewport {viewport:?}, offset {:?}",
+            scroll_handle.offset()
+        );
+        assert_eq!(scroll_handle.children_count(), 6);
+    }
+
+    #[guiraffe_gpui::test]
+    fn scrolling_to_a_new_tab_preserves_the_explicit_target(cx: &mut TestAppContext) {
+        cx.update(guiraffe_components::kit::theme::init);
+        let scroll_handle = ScrollHandle::new();
+        let (view, cx) = cx.add_window_view({
+            let scroll_handle = scroll_handle.clone();
+            move |_, _| DynamicScrollHarness {
+                scroll_handle,
+                tabs: 4,
+                selected_index: 3,
+            }
+        });
+
+        draw(cx);
+        draw(cx);
+
+        view.update(cx, |view, cx| {
+            view.tabs = 5;
+            view.selected_index = 4;
+            view.scroll_handle.scroll_to_item(4);
+            cx.notify();
+        });
+        draw(cx);
+
+        let viewport = scroll_handle.bounds();
+        let last_tab = cx.debug_bounds("dynamic-tab-4").expect("tab bounds");
+        assert!(last_tab.left() >= viewport.left());
+        assert!(last_tab.right() <= viewport.right());
+        assert_eq!(scroll_handle.children_count(), 6);
+    }
+
+    #[guiraffe_gpui::test]
+    fn closing_an_unselected_trailing_tab_preserves_manual_scrolling(cx: &mut TestAppContext) {
+        cx.update(guiraffe_components::kit::theme::init);
+        let scroll_handle = ScrollHandle::new();
+        let (view, cx) = cx.add_window_view({
+            let scroll_handle = scroll_handle.clone();
+            move |_, _| ManualScrollHarness {
+                scroll_handle,
+                tabs: 6,
+                selected_index: 0,
+                label: "old",
+                top: px(0.),
+            }
+        });
+
+        draw(cx);
+        scroll_handle.set_offset(guiraffe_gpui::point(px(-100.), px(0.)));
+        draw(cx);
+        assert_eq!(scroll_handle.offset().x, px(-100.));
+
+        view.update(cx, |view, cx| {
+            view.tabs = 5;
+            cx.notify();
+        });
+        draw(cx);
+
+        assert_eq!(scroll_handle.offset().x, px(-100.));
+    }
+
+    #[guiraffe_gpui::test]
+    fn changing_selection_does_not_move_manual_scrolling(cx: &mut TestAppContext) {
+        cx.update(guiraffe_components::kit::theme::init);
+        let scroll_handle = ScrollHandle::new();
+        let (view, cx) = cx.add_window_view({
+            let scroll_handle = scroll_handle.clone();
+            move |_, _| ManualScrollHarness {
+                scroll_handle,
+                tabs: 6,
+                selected_index: 0,
+                label: "old",
+                top: px(0.),
+            }
+        });
+
+        draw(cx);
+        scroll_handle.set_offset(guiraffe_gpui::point(px(-100.), px(0.)));
+        draw(cx);
+
+        view.update(cx, |view, cx| {
+            view.selected_index = 5;
+            cx.notify();
+        });
+        draw(cx);
+
+        assert_eq!(scroll_handle.offset().x, px(-100.));
+    }
+
+    #[guiraffe_gpui::test]
+    fn changing_tab_labels_does_not_move_manual_scrolling(cx: &mut TestAppContext) {
+        cx.update(guiraffe_components::kit::theme::init);
+        let scroll_handle = ScrollHandle::new();
+        let (view, cx) = cx.add_window_view({
+            let scroll_handle = scroll_handle.clone();
+            move |_, _| ManualScrollHarness {
+                scroll_handle,
+                tabs: 6,
+                selected_index: 0,
+                label: "old",
+                top: px(0.),
+            }
+        });
+
+        draw(cx);
+        scroll_handle.set_offset(guiraffe_gpui::point(px(-100.), px(0.)));
+        draw(cx);
+
+        view.update(cx, |view, cx| {
+            view.label = "new";
+            cx.notify();
+        });
+        draw(cx);
+
+        assert_eq!(scroll_handle.offset().x, px(-100.));
+    }
+
+    #[guiraffe_gpui::test]
+    fn moving_the_tab_bar_preserves_manual_scrolling(cx: &mut TestAppContext) {
+        cx.update(guiraffe_components::kit::theme::init);
+        let scroll_handle = ScrollHandle::new();
+        let (view, cx) = cx.add_window_view({
+            let scroll_handle = scroll_handle.clone();
+            move |_, _| ManualScrollHarness {
+                scroll_handle,
+                tabs: 6,
+                selected_index: 0,
+                label: "old",
+                top: px(0.),
+            }
+        });
+
+        draw(cx);
+        scroll_handle.set_offset(guiraffe_gpui::point(px(-100.), px(0.)));
+        draw(cx);
+        assert_eq!(scroll_handle.offset().x, px(-100.));
+        let viewport_size = scroll_handle.bounds().size;
+
+        view.update(cx, |view, cx| {
+            view.top = px(20.);
+            cx.notify();
+        });
+        draw(cx);
+
+        assert_eq!(scroll_handle.bounds().size, viewport_size);
+        assert_eq!(scroll_handle.offset().x, px(-100.));
+    }
+
     struct ClickRevealHarness {
         scroll_handle: Option<ScrollHandle>,
     }
@@ -821,7 +1113,6 @@ mod tests {
 
     #[guiraffe_gpui::test]
     fn tabs_report_controlled_state(cx: &mut TestAppContext) {
-        use guiraffe_components::kit::Selectable as _;
         use guiraffe_gpui::test::TestWindowExt as _;
         struct Form(usize);
         impl Render for Form {
