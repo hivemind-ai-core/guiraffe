@@ -504,7 +504,7 @@ where
             .mouse_right_clicked_index
             .map(|s| s.eq_row(ix))
             .unwrap_or(false);
-        let id = SharedString::from(format!("list-item-{}", ix));
+        let id = SharedString::from(format!("list-item-{},{}", ix.section, ix.row));
 
         let total_items = self.rows_cache.items_count();
 
