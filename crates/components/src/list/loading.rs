@@ -3,7 +3,7 @@ use crate::kit::{ActiveTheme, v_flex};
 use gpui::{IntoElement, ParentElement as _, RenderOnce, Styled};
 
 #[derive(IntoElement)]
-pub struct Loading;
+pub(super) struct Loading;
 
 #[derive(IntoElement)]
 struct LoadingItem;
