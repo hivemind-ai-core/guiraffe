@@ -1,9 +1,10 @@
 use gpui::{AnyElement, ParentElement, RenderOnce, StyleRefinement};
 use smallvec::SmallVec;
 
-use crate::kit::{Selectable, StyledExt};
 use super::ListItem;
+use crate::kit::{Selectable, StyledExt};
 
+#[derive(Default)]
 pub struct ListSeparatorItem {
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 2]>,

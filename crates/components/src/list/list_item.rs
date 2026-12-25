@@ -35,6 +35,9 @@ pub struct ListItemProps {
     pub accessibility_label: Option<SharedString>,
 }
 
+type Handler<E> = Box<dyn Fn(&E, &mut Window, &mut App)>;
+type Suffix = Box<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
 #[derive(IntoElement)]
 pub struct ListItem {
     base: Stateful<Div>,
@@ -45,11 +48,10 @@ pub struct ListItem {
     secondary_selected: bool,
     confirmed: bool,
     check_icon: Option<Icon>,
-    on_click: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>>,
-    on_mouse_down:
-        HashMap<MouseButton, Box<dyn Fn(&MouseDownEvent, &mut Window, &mut App) + 'static>>,
-    on_mouse_enter: Option<Box<dyn Fn(&MouseMoveEvent, &mut Window, &mut App) + 'static>>,
-    suffix: Option<Box<dyn Fn(&mut Window, &mut App) -> AnyElement + 'static>>,
+    on_click: Option<Handler<ClickEvent>>,
+    on_mouse_down: HashMap<MouseButton, Handler<MouseDownEvent>>,
+    on_mouse_enter: Option<Handler<MouseMoveEvent>>,
+    suffix: Option<Suffix>,
     children: SmallVec<[AnyElement; 2]>,
     accessibility_label: Option<SharedString>,
 }
@@ -214,8 +216,10 @@ impl RenderOnce for ListItem {
         let is_selectable = !(self.disabled || self.mode.is_separator());
 
         // The outline is an absolute child, so it has to repeat the item's own radius.
-        let mut outline_style = StyleRefinement::default();
-        outline_style.corner_radii = self.style.corner_radii.clone();
+        let outline_style = StyleRefinement {
+            corner_radii: self.style.corner_radii.clone(),
+            ..Default::default()
+        };
 
         self.base
             .test_support()

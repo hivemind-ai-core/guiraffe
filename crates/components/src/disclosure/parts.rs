@@ -405,7 +405,7 @@ mod tests {
         });
         window.update(|window, cx| window.draw(cx).clear(cx));
 
-        let node = captured.borrow_mut().take().unwrap();
+        let node = captured.borrow_mut().take().expect("trigger node");
         assert_eq!(node.role(), Role::Button);
         assert_eq!(node.is_expanded(), Some(true));
 
