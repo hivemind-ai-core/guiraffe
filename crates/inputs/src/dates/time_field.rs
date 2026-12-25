@@ -33,7 +33,7 @@ pub(crate) fn init(cx: &mut App) {
 
 /// The smallest unit a [`TimeField`] edits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum TimePrecision {
+pub(super) enum TimePrecision {
     /// Hours and minutes, e.g. `09:30`.
     #[default]
     Minute,
@@ -66,7 +66,7 @@ impl TimePrecision {
 ///
 /// The names follow the Unicode `hourCycle` values.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum HourCycle {
+pub(super) enum HourCycle {
     /// A 24-hour clock from `00` to `23`.
     #[default]
     H23,
@@ -76,7 +76,7 @@ pub enum HourCycle {
 
 /// One editable component of a [`TimeField`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum TimeSegment {
+pub(super) enum TimeSegment {
     Hour,
     Minute,
     Second,
@@ -97,7 +97,7 @@ impl TimeSegment {
 
 /// A semantic notification from a [`TimeFieldState`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TimeFieldEvent {
+pub(super) enum TimeFieldEvent {
     /// Keyboard editing changed the time.
     Change(NaiveTime),
 }
@@ -300,7 +300,7 @@ impl SegmentEditor {
 ///
 /// The owner supplies the value with [`TimeFieldState::set_time`], which does
 /// not emit; user edits emit [`TimeFieldEvent::Change`].
-pub struct TimeFieldState {
+pub(super) struct TimeFieldState {
     focus_handle: FocusHandle,
     editor: SegmentEditor,
 }
@@ -313,12 +313,6 @@ impl TimeFieldState {
         }
     }
 
-    /// Set the precision, default: [`TimePrecision::Minute`].
-    pub fn precision(mut self, precision: TimePrecision) -> Self {
-        self.editor.set_precision(precision);
-        self
-    }
-
     pub fn set_precision(
         &mut self,
         precision: TimePrecision,
@@ -329,12 +323,6 @@ impl TimeFieldState {
             self.editor.set_precision(precision);
             cx.notify();
         }
-    }
-
-    /// Set the hour cycle, default: [`HourCycle::H23`].
-    pub fn hour_cycle(mut self, hour_cycle: HourCycle) -> Self {
-        self.editor.set_hour_cycle(hour_cycle);
-        self
     }
 
     pub fn set_hour_cycle(
@@ -358,15 +346,6 @@ impl TimeFieldState {
         if self.editor.set_time(time) {
             cx.notify();
         }
-    }
-
-    /// The segment that keyboard editing applies to.
-    pub fn selected_segment(&self) -> TimeSegment {
-        self.editor.segment
-    }
-
-    pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        self.focus_handle.focus(window, cx);
     }
 
     fn edit(&mut self, cx: &mut Context<Self>, edit: impl FnOnce(&mut SegmentEditor) -> bool) {
@@ -454,11 +433,9 @@ impl Render for TimeFieldState {
 
 /// State exposed to a [`TimeField`] segment slot for decoration.
 #[derive(Clone, Copy, Debug)]
-pub struct TimeFieldSegmentState {
+pub(super) struct TimeFieldSegmentState {
     segment: TimeSegment,
-    value: u32,
     selected: bool,
-    disabled: bool,
 }
 
 impl TimeFieldSegmentState {
@@ -466,20 +443,10 @@ impl TimeFieldSegmentState {
         self.segment
     }
 
-    /// The displayed value: the hour on the configured clock, the minute or
-    /// second, or `0` for AM and `1` for PM.
-    pub fn value(&self) -> u32 {
-        self.value
-    }
-
     /// Whether keyboard editing applies to this segment: it is the selected
     /// segment and the field has focus.
     pub fn is_selected(&self) -> bool {
         self.selected
-    }
-
-    pub fn is_disabled(&self) -> bool {
-        self.disabled
     }
 }
 
@@ -488,7 +455,7 @@ type SegmentRenderer =
 
 /// An unstyled, pre-wired segment passed to the [`TimeField`] segment slot.
 #[derive(IntoElement)]
-pub struct TimeFieldSegment {
+pub(super) struct TimeFieldSegment {
     base: guiraffe_components::kit::base::ObservedElement<
         guiraffe_gpui::Stateful<guiraffe_gpui::Div>,
     >,
@@ -531,16 +498,14 @@ impl RenderOnce for TimeFieldSegment {
 /// Base owns focus, the keyboard model and pointer segment selection; the
 /// presentation lays out and decorates the field with `Styled` and each
 /// segment through [`TimeField::render_segment`]. A `:` separates the numeric
-/// segments unless [`TimeField::separator`] says otherwise; the AM/PM segment
-/// follows without one.
+/// segments; the AM/PM segment follows without one.
 #[derive(IntoElement)]
-pub struct TimeField {
+pub(super) struct TimeField {
     id: ElementId,
     state: Entity<TimeFieldState>,
     disabled: bool,
     style: StyleRefinement,
     segment: SegmentRenderer,
-    separator: SharedString,
 }
 
 impl TimeField {
@@ -551,15 +516,7 @@ impl TimeField {
             disabled: false,
             style: StyleRefinement::default(),
             segment: Rc::new(|segment, _, _, _| segment.into_any_element()),
-            separator: SharedString::new_static(":"),
         }
-    }
-
-    /// What stands between the field's segments (`:` by default), as a caller
-    /// showing a time in its own locale may need.
-    pub fn separator(mut self, separator: impl Into<SharedString>) -> Self {
-        self.separator = separator.into();
-        self
     }
 
     pub fn disabled(mut self, disabled: bool) -> Self {
@@ -627,13 +584,11 @@ impl RenderOnce for TimeField {
 
         for (ix, segment) in editor.segments().iter().copied().enumerate() {
             if ix > 0 && segment != TimeSegment::Period {
-                root = root.child(div().child(self.separator.clone()));
+                root = root.child(div().child(":"));
             }
             let segment_state = TimeFieldSegmentState {
                 segment,
-                value: editor.value(segment),
                 selected: focused && segment == editor.segment,
-                disabled,
             };
             let mut item = TimeFieldSegment {
                 base: div().id(segment.name()).test_support(),
@@ -659,6 +614,7 @@ impl RenderOnce for TimeField {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -799,22 +755,6 @@ mod tests {
         assert_eq!(editor.time, hms(0, 0, 0));
         assert!(!editor.input_digit(1), "digits do not edit the period");
     }
-
-    #[guiraffe_gpui::test]
-    fn the_separator_is_a_colon_unless_set(cx: &mut guiraffe_gpui::TestAppContext) {
-        use guiraffe_gpui::AppContext as _;
-
-        let cx = cx.add_empty_window();
-        let state = cx.update(|window, cx| cx.new(|cx| TimeFieldState::new(window, cx)));
-        assert_eq!(TimeField::new("time", &state).separator.as_ref(), ":");
-        assert_eq!(
-            TimeField::new("time", &state)
-                .separator(".")
-                .separator
-                .as_ref(),
-            "."
-        );
-    }
 }
 
 #[cfg(test)]
@@ -824,7 +764,7 @@ mod disabled_tests {
 
     #[guiraffe_gpui::test]
     fn a_disabled_time_field_marks_its_node_disabled(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|window, cx| TimeFieldState::new(window, cx));
+        let (_, cx) = cx.add_window_view(TimeFieldState::new);
         cx.update(|window, cx| {
             let time = cx.new(|cx| TimeFieldState::new(window, cx));
             for disabled in [false, true] {

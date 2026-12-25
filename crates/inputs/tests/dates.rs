@@ -412,11 +412,9 @@ fn keyboard_opens_navigates_picks_and_closes(cx: &mut TestAppContext) {
         m.vcx.update(|_, cx| picker.read(cx).cursor()),
         d(2026, 4, 16)
     );
-    let shown = m.vcx.update(|_, cx| {
-        let c = picker.read(cx).calendar_for_test();
-        let c = c.read(cx);
-        (c.current_year(), c.current_month())
-    });
+    let shown = m
+        .vcx
+        .update(|_, cx| picker.read(cx).shown_month_for_test(cx));
     assert_eq!(shown, (2026, 4), "the calendar follows the cursor");
     m.vcx.simulate_keystrokes("enter");
     assert_eq!(value(&mut m), Some(d(2026, 4, 16)));
@@ -459,18 +457,15 @@ fn month_navigation_stays_in_bounds(cx: &mut TestAppContext) {
     click(m.vcx, "gr-picker-trigger");
     click(m.vcx, "calendar-prev");
     let picker = m.picker.clone();
-    let shown = m.vcx.update(|_, cx| {
-        let c = picker.read(cx).calendar_for_test();
-        let c = c.read(cx);
-        (c.current_year(), c.current_month())
-    });
-    assert_eq!(shown, (2026, 3), "Kit's previous button cannot leave min");
+    let shown = m
+        .vcx
+        .update(|_, cx| picker.read(cx).shown_month_for_test(cx));
+    assert_eq!(shown, (2026, 3), "the previous button cannot leave min");
     click(m.vcx, "calendar-next");
-    let shown = m.vcx.update(|_, cx| {
-        let c = picker.read(cx).calendar_for_test();
-        c.read(cx).current_month()
-    });
-    assert_eq!(shown, 4);
+    let shown = m
+        .vcx
+        .update(|_, cx| picker.read(cx).shown_month_for_test(cx));
+    assert_eq!(shown, (2026, 4));
 }
 
 #[guiraffe_gpui::test]
@@ -536,11 +531,10 @@ fn date_time_picker_keeps_open_for_the_time(cx: &mut TestAppContext) {
     // The time field is text-like: a click focuses it; ↑ steps the hour.
     click(m.vcx, "hour");
     let picker = m.picker.clone();
-    let (start, _) = m.vcx.update(|_, cx| picker.read(cx).time_fields_for_test());
-    assert!(
-        m.vcx
-            .update(|w, cx| start.read(cx).focus_handle(cx).is_focused(w))
-    );
+    let [start, _] = m
+        .vcx
+        .update(|_, cx| picker.read(cx).time_focus_for_test(cx));
+    assert!(m.vcx.update(|w, _| start.is_focused(w)));
     m.vcx.simulate_keystrokes("up");
     assert_eq!(value(&mut m), Some(d(2026, 3, 13).and_time(t(10, 0))));
     m.vcx.simulate_keystrokes("enter");
@@ -571,9 +565,10 @@ fn date_time_range_edits_both_times(cx: &mut TestAppContext) {
     click_label(m.vcx, "Wednesday, March 11, 2026");
     assert!(is_open(&mut m));
     let picker = m.picker.clone();
-    let (_, end) = m.vcx.update(|_, cx| picker.read(cx).time_fields_for_test());
-    m.vcx
-        .update(|window, cx| end.read(cx).focus_handle(cx).focus(window, cx));
+    let [_, end] = m
+        .vcx
+        .update(|_, cx| picker.read(cx).time_focus_for_test(cx));
+    m.vcx.update(|window, cx| end.focus(window, cx));
     m.vcx.simulate_keystrokes("1 7");
     assert_eq!(
         value(&mut m),
@@ -614,8 +609,8 @@ fn time_picker_types_clamps_and_clears(cx: &mut TestAppContext) {
     });
     m.vcx.run_until_parked();
     let picker = m.picker.clone();
-    let (field, _) = m.vcx.update(|_, cx| picker.read(cx).time_fields_for_test());
-    assert_eq!(m.vcx.update(|_, cx| field.read(cx).time()), t(8, 0));
+    let [start, _] = m.vcx.update(|_, cx| picker.read(cx).times_for_test(cx));
+    assert_eq!(start, t(8, 0));
     click(m.vcx, "gr-picker-clear");
     assert_eq!(value(&mut m), None);
     m.vcx.update(|window, cx| {
@@ -674,13 +669,11 @@ fn paging_months_and_hovering_days_do_not_rerender_the_host(cx: &mut TestAppCont
         .update(|w, cx| picker.update(cx, |p, cx| p.set_open(true, w, cx)));
     frames(m.vcx, 3);
     let opened = m.renders.get();
-    let cal = m.vcx.update(|_, cx| picker.read(cx).calendar_for_test());
-    m.vcx.update(|_, cx| {
-        cal.update(cx, |c, cx| {
-            c.next_month();
-            cx.notify()
-        })
-    });
+    let month =
+        |vcx: &mut VisualTestContext| vcx.update(|_, cx| picker.read(cx).shown_month_for_test(cx));
+    let before = month(m.vcx);
+    click(m.vcx, "calendar-next");
+    assert_ne!(month(m.vcx), before, "the calendar paged");
     frames(m.vcx, 3);
     // Arrow keys move the day cursor (a picker-only change).
     m.vcx

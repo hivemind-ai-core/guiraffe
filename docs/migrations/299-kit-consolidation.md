@@ -84,8 +84,25 @@ the plugins that use the default of 0. Equal orders keep registration order.
 Create the picker entity once, for example
 `let date = guiraffe_inputs::DatePicker::new(window, cx, |props| props.placeholder("Choose"));`.
 Use `TimePicker` for a time alone. Review focus, controlled values, formatting and range
-presets when porting a Kit state. The document widgets `date-picker` and `time-field` still
-use their original private engine. Their document properties and events stay unchanged.
+presets when porting a Kit state.
+
+The document widgets `date-picker` and `time-field` are gone. Use `picker` with
+`mode` set to `date`, `date-range`, `time` or `date-time`:
+
+| Old property | `picker` property |
+|---|---|
+| `range: true` | `mode: "date-range"` |
+| `precision` | `mode: "date-time"` or `"time"`, plus `with-seconds` |
+| `hour-cycle: "h23"` | `hour-format: "h24"` |
+| `cleanable`, `months`, `first-day` | `clearable`, `number-of-months`, `first-day-of-week` |
+| `date-format` (strftime) | `value-format` (such as `YYYY-MM-DD`) |
+| `disabled-weekdays: [0, 6]` | `exclude-weekdays: ["sun", "sat"]` |
+| `years` | `min-date` and `max-date` |
+| `appearance: false` | `variant: "unstyled"` |
+| `invalid: true` | `error` with the message to show |
+| `presets` with a `value` pair | `presets` with `range: "fixed"`, `start` and `end` |
+
+A range value always has both ends; `null` is no value.
 
 ### Icons
 
@@ -137,7 +154,6 @@ preserves the existing public paths.
 | WP10 Floating | Tooltip, popover and hover-card open state |
 | WP11 Display | Icon element, switches, checkboxes, progress, badges and color picker |
 | WP12 Overlays | Dialog slots, modal and drawer services, notifications and root plugins |
-| WP13 Dates | Document picker parity, time precision, hour cycle and range presets |
 | WP14 Dock | Final dock API and saved-layout round trips |
 
 Verify the final imports against the release revision before changing Passage. The

@@ -21,7 +21,6 @@ use super::{TagRejected, TagRules, TagsEvent, TagsInput, accept_tag};
 use crate::widget_specs;
 
 pub(super) fn register(cx: &mut App) {
-    calendar::register(cx);
     WidgetRegistry::install(
         cx,
         &[
@@ -565,5 +564,3 @@ impl RenderOnce for TagsDocument {
         })
     }
 }
-
-mod calendar;

@@ -1888,12 +1888,16 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only pointer drag state of the native drag surface.",
     ),
     (
-        "inputs::Picker::calendar_for_test",
-        "Test hook exposing the inner Kit calendar state.",
+        "inputs::Picker::shown_month_for_test",
+        "Test hook reporting the month the calendar shows.",
     ),
     (
-        "inputs::Picker::time_fields_for_test",
-        "Test hook exposing the inner Kit time field states.",
+        "inputs::Picker::time_focus_for_test",
+        "Test hook exposing the time fields' focus handles.",
+    ),
+    (
+        "inputs::Picker::times_for_test",
+        "Test hook reporting the times the time fields show.",
     ),
     (
         "inputs::Picker::cursor",

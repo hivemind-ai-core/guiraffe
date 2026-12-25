@@ -1213,52 +1213,6 @@ fn ui_macro_accepts_a_conversation_entity() {
 }
 
 #[guiraffe_gpui::test]
-fn native_date_and_time_documents_validate_and_render(cx: &mut TestAppContext) {
-    cx.update(guiraffe_inputs::init);
-    let doc = Document::new(
-        Node::new("stack")
-            .child(Node::new("date-picker")
-                .prop("value", serde_json::json!(["2026-11-21", "2026-11-25"]))
-                .bind("value", "dates")
-                .prop("range", true)
-                .prop("placeholder", "Choose dates")
-                .prop("cleanable", true)
-                .prop("appearance", true)
-                .prop("disabled", false)
-                .prop("size", "lg")
-                .prop("focus-ring", true)
-                .prop("months", 2)
-                .prop("date-format", "%Y-%m-%d")
-                .prop("precision", "date")
-                .prop("hour-cycle", "h23")
-                .prop("default-time", "09:30")
-                .prop("first-day", "mon")
-                .prop("disabled-weekdays", serde_json::json!([0, 6]))
-                .prop("min-date", "2026-11-01")
-                .prop("max-date", "2026-12-01")
-                .prop("years", serde_json::json!([2020, 2030]))
-                .prop("presets", serde_json::json!([{"label":"This week","value":["2026-11-21","2026-11-25"]}]))
-                .on("change", "date-change"))
-            .child(Node::new("time-field")
-                .prop("value", "09:30:15")
-                .bind("value", "time")
-                .prop("precision", "second")
-                .prop("hour-cycle", "h12")
-                .prop("disabled", false)
-                .prop("invalid", true)
-                .prop("size", "sm")
-                .on("change", "time-change")),
-    );
-    let issues = validation::Validation::default().check(&doc);
-    assert!(issues.is_empty(), "{issues:?}");
-    let (_, window) = cx.add_window_view(|_, cx| Shell {
-        ui: DataUi::new(&doc, Arc::new(Registry::for_app(cx)), NoLogic, cx)
-            .expect("calendar document"),
-    });
-    window.run_until_parked();
-}
-
-#[guiraffe_gpui::test]
 fn flow_document_accepts_and_renders_native_graph_records(cx: &mut TestAppContext) {
     cx.update(guiraffe_flow::init);
     let doc = Document::new(
@@ -2060,6 +2014,7 @@ fn picker_wrapper_and_event_timeline_documents_validate_and_mount(cx: &mut TestA
                         .prop("locale", "en-GB")
                         .prop("number-of-months", 2)
                         .prop("exclude-date", serde_json::json!(["2026-11-03"]))
+                        .prop("exclude-weekdays", serde_json::json!(["sat", "sun"]))
                         .prop(
                             "presets",
                             serde_json::json!([
@@ -2719,8 +2674,6 @@ fn every_catalogue_property_validates_and_mounts_a_literal(cx: &mut TestAppConte
                 default
             } else {
                 match (spec.id, prop.name) {
-                    ("date-picker", "years") => json!([2020, 2030]),
-                    ("date-picker", "date-format") => json!("%Y-%m-%d"),
                     ("picker", "min-time") => json!("08:00"),
                     ("picker", "max-time") => json!("18:30"),
                     ("picker", "value-format") => json!("YYYY-MM-DD"),

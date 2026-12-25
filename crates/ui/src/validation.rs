@@ -121,22 +121,6 @@ fn picker_value(value: &Value) -> bool {
             .is_some_and(|pair| pair.len() == 2 && pair.iter().all(point))
 }
 
-fn calendar_value(value: &Value) -> bool {
-    let endpoint = |value: &Value| {
-        value.is_null()
-            || value.as_str().is_some_and(|text| {
-                text.split_once('T').map_or_else(
-                    || valid_iso_date(text),
-                    |(date, time)| valid_iso_date(date) && valid_iso_time(time),
-                )
-            })
-    };
-    value.as_array().map_or_else(
-        || endpoint(value),
-        |range| range.len() == 2 && range.iter().all(endpoint),
-    )
-}
-
 fn check_timeline_tracks(value: &Value) -> bool {
     let Some(tracks) = value.as_array() else {
         return false;
@@ -506,7 +490,6 @@ impl Validation<'_> {
                 "boolean" => got.is_boolean(),
                 "iso-date" => got.as_str().is_some_and(valid_iso_date),
                 "iso-time" => got.as_str().is_some_and(valid_iso_time),
-                "calendar-value" => calendar_value(got),
                 "object" => got.is_object(),
                 "flow-graph" => {
                     let schema = crate::widget_spec::flow_graph_schema();
@@ -522,15 +505,6 @@ impl Validation<'_> {
                             })
                         })
                 }
-                "calendar-presets" => got.as_array().is_some_and(|items| {
-                    items.iter().all(|preset| {
-                        preset
-                            .as_object()
-                            .is_some_and(|fields| fields.len() == 2 && fields.contains_key("value"))
-                            && preset["label"].is_string()
-                            && calendar_value(&preset["value"])
-                    })
-                }),
                 "integer" => got.as_u64().is_some_and(|number| {
                     prop.range
                         .is_none_or(|(min, max)| (min..=max).contains(&(number as f64)))

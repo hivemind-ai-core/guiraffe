@@ -87,7 +87,6 @@ impl PropSpec {
             | "chat-messages"
             | "chat-attachments"
             | "chat-commands"
-            | "calendar-presets"
             | "dock-panels"
             | "avatar-people"
             | "dope-channels"
@@ -116,7 +115,6 @@ impl PropSpec {
         };
         let mut schema = match self.type_name {
             "range-value" => range_schema(),
-            "calendar-value" => calendar_value_schema(),
             "flow-graph" => flow_graph_schema(),
             "flow-layout" => flow_layout_schema(),
             "dock-state" => dock_state_schema(),
@@ -151,7 +149,6 @@ impl PropSpec {
             "chart-axes" => schema["items"] = chart_axis_schema(),
             "chart-labels" => schema["items"] = chart_label_schema(),
             "chat-messages" => schema["items"] = chat_message_schema(),
-            "calendar-presets" => schema["items"] = calendar_preset_schema(),
             "dock-panels" => schema["items"] = dock_panel_schema(),
             "avatar-people" => schema["items"] = avatar_person_schema(),
             "dope-channels" => schema["items"] = dope_channel_schema(),
@@ -255,7 +252,6 @@ impl EventSpec {
                     "sourceOffset":{"type":"number","minimum":0}
                 }
             }),
-            "calendar-value" => calendar_value_schema(),
             "flow-graph" => flow_graph_schema(),
             "dock-state" => dock_state_schema(),
             "gantt-reschedule" => gantt_event_schema(false),
@@ -924,21 +920,6 @@ pub fn chat_message_schema() -> Value {
 
 const ISO_DATE: &str = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$";
 const ISO_TIME: &str = r"^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$";
-const ISO_DATE_TIME: &str =
-    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?)?$";
-
-fn calendar_value_schema() -> Value {
-    let endpoint = json!({"type":["string","null"],"pattern":ISO_DATE_TIME});
-    json!({"oneOf":[endpoint,{"type":"array","minItems":2,"maxItems":2,"items":endpoint}]})
-}
-
-fn calendar_preset_schema() -> Value {
-    json!({
-        "type":"object","required":["label","value"],"additionalProperties":false,
-        "properties":{"label":{"type":"string"},"value":calendar_value_schema()}
-    })
-}
-
 pub fn flow_graph_schema() -> Value {
     let id = json!({"type":"integer","minimum":0,"maximum":(1_u64<<53)-1});
     let point = json!({

@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Weekday};
+use chrono::{Datelike as _, NaiveDate, NaiveDateTime, NaiveTime, Weekday};
 use guiraffe_core::{
     Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
@@ -19,8 +19,8 @@ use guiraffe_gpui::{
 };
 
 use super::{
-    DateLocale, DatePreset, DateRange, DateTimeRange, HourFormat, InputVariant, InputWrapper,
-    Picker, PickerEvent, PickerProps, PickerValue, PresetRange,
+    DateLocale, DatePredicate, DatePreset, DateRange, DateTimeRange, HourFormat, InputVariant,
+    InputWrapper, Picker, PickerEvent, PickerProps, PickerValue, PresetRange,
 };
 use crate::widget_specs;
 
@@ -226,6 +226,19 @@ fn locale(value: &Value) -> DateLocale {
     }
 }
 
+/// The days that cannot be picked: listed dates, and every listed day of the week.
+fn excluded(dates: &Value, weekdays: &Value) -> Option<DatePredicate> {
+    let dates: Vec<NaiveDate> = items(dates)
+        .filter_map(Value::as_str)
+        .filter_map(date)
+        .collect();
+    let weekdays: Vec<Weekday> = items(weekdays).filter_map(weekday).collect();
+    (!dates.is_empty() || !weekdays.is_empty()).then(|| {
+        Arc::new(move |day: NaiveDate| dates.contains(&day) || weekdays.contains(&day.weekday()))
+            as _
+    })
+}
+
 // ------------------------------------------------------------------ picker
 
 /// Every document prop except `mode`, `value`, `default-value` and `open`, as raw values so
@@ -268,10 +281,6 @@ impl Options {
 
     /// Write these options onto `props` (value, default value and open are left alone).
     fn apply<V: PickerValue>(&self, props: &mut PickerProps<V>) {
-        let excluded: Vec<NaiveDate> = items(self.get(11))
-            .filter_map(Value::as_str)
-            .filter_map(date)
-            .collect();
         props.placeholder = self.text(4);
         props.label = self.text(5);
         props.description = self.text(6);
@@ -279,8 +288,7 @@ impl Options {
         props.required = self.flag(8);
         props.min_date = self.get(9).as_str().and_then(date);
         props.max_date = self.get(10).as_str().and_then(date);
-        props.exclude_date = (!excluded.is_empty())
-            .then(|| Arc::new(move |day: NaiveDate| excluded.contains(&day)) as _);
+        props.exclude_date = excluded(self.get(11), self.get(31));
         props.min_time = self.get(12).as_str().and_then(time);
         props.max_time = self.get(13).as_str().and_then(time);
         props.default_time = self
@@ -488,5 +496,20 @@ mod tests {
                 NaiveDate::from_ymd_opt(2026, 12, 31).unwrap_or_default()
             )
         );
+    }
+
+    #[test]
+    fn dates_and_weekdays_are_excluded_together() {
+        let list = |values: &[&str]| Value::List(values.iter().map(|v| (*v).into()).collect());
+        let day = |text| date(text).unwrap_or_default();
+        assert!(excluded(&list(&[]), &list(&[])).is_none());
+        // Unknown names are ignored, as elsewhere in a document.
+        assert!(excluded(&list(&[]), &list(&["someday"])).is_none());
+
+        let rule = excluded(&list(&["2026-11-03"]), &list(&["sat", "sun"]));
+        let hits = |text| rule.as_ref().is_some_and(|rule| rule(day(text)));
+        assert!(hits("2026-11-03"));
+        assert!(hits("2026-11-07") && hits("2026-11-08"));
+        assert!(!hits("2026-11-04") && !hits("2026-11-09"));
     }
 }

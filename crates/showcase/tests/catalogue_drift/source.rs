@@ -79,10 +79,7 @@ fn rust_files(dir: &Path) -> Vec<std::path::PathBuf> {
         }
         // #299 WP5 keeps the moved Kit engines separate from document authoring.
         // WP14 classifies the dock surface when it merges with the host API.
-        if path.ends_with("components/src/kit")
-            || path.ends_with("dnd/src/dock/kit")
-            || path.ends_with("inputs/src/dates/kit")
-        {
+        if path.ends_with("components/src/kit") || path.ends_with("dnd/src/dock/kit") {
             continue;
         }
         if path.is_dir() {
@@ -350,10 +347,7 @@ fn returns_widget(ty: &Type, render_types: &BTreeSet<String>) -> bool {
             };
             let name = segment.ident.to_string();
             if render_types.contains(&name)
-                || matches!(
-                    name.as_str(),
-                    "AnyElement" | "Button" | "DatePicker" | "DockArea" | "TimeField"
-                )
+                || matches!(name.as_str(), "AnyElement" | "Button" | "DockArea")
             {
                 return true;
             }

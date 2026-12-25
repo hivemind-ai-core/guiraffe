@@ -11,38 +11,12 @@ use guiraffe_gpui::{
 
 /// A controlled calendar value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Date {
+pub(super) enum Date {
     Single(Option<NaiveDate>),
     Range(Option<NaiveDate>, Option<NaiveDate>),
 }
 
-impl std::fmt::Display for Date {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Single(Some(date)) => write!(f, "{date}"),
-            Self::Single(None) | Self::Range(None, None) => write!(f, "nil"),
-            Self::Range(Some(start), Some(end)) => write!(f, "{start} - {end}"),
-            Self::Range(Some(start), None) => write!(f, "{start} - nil"),
-            Self::Range(None, Some(end)) => write!(f, "nil - {end}"),
-        }
-    }
-}
-
-impl From<NaiveDate> for Date {
-    fn from(value: NaiveDate) -> Self {
-        Self::Single(Some(value))
-    }
-}
-impl From<(NaiveDate, NaiveDate)> for Date {
-    fn from((start, end): (NaiveDate, NaiveDate)) -> Self {
-        Self::Range(Some(start), Some(end))
-    }
-}
-
 impl Date {
-    pub fn is_some(&self) -> bool {
-        matches!(self, Self::Single(Some(_)) | Self::Range(Some(_), _))
-    }
     pub fn is_complete(&self) -> bool {
         matches!(self, Self::Single(Some(_)) | Self::Range(Some(_), Some(_)))
     }
@@ -58,62 +32,22 @@ impl Date {
             _ => None,
         }
     }
-    pub fn format(&self, format: &str) -> Option<SharedString> {
-        match self {
-            Self::Single(Some(v)) => Some(v.format(format).to_string().into()),
-            Self::Range(Some(a), Some(b)) => {
-                Some(format!("{} - {}", a.format(format), b.format(format)).into())
-            }
-            _ => None,
-        }
-    }
     pub fn is_active(&self, value: &NaiveDate) -> bool {
         match self {
             Self::Single(v) => *v == Some(*value),
             Self::Range(a, b) => *a == Some(*value) || *b == Some(*value),
         }
     }
-    pub fn is_single(&self) -> bool {
-        matches!(self, Self::Single(_))
-    }
     pub fn is_in_range(&self, value: &NaiveDate) -> bool {
         matches!(self, Self::Range(Some(a), Some(b)) if value >= a && value <= b)
     }
 }
 
-pub struct IntervalMatcher {
-    before: Option<NaiveDate>,
-    after: Option<NaiveDate>,
-}
-pub struct RangeMatcher {
-    from: Option<NaiveDate>,
-    to: Option<NaiveDate>,
-}
-pub enum Matcher {
-    DayOfWeek(Vec<u32>),
-    Interval(IntervalMatcher),
-    Range(RangeMatcher),
-    Custom(Box<dyn Fn(&NaiveDate) -> bool + Send + Sync>),
-}
-impl From<Vec<u32>> for Matcher {
-    fn from(v: Vec<u32>) -> Self {
-        Self::DayOfWeek(v)
-    }
-}
-impl<F: Fn(&NaiveDate) -> bool + Send + Sync + 'static> From<F> for Matcher {
-    fn from(v: F) -> Self {
-        Self::Custom(Box::new(v))
-    }
-}
+/// The dates a calendar refuses to select.
+pub(super) struct Matcher(Box<dyn Fn(&NaiveDate) -> bool + Send + Sync>);
 impl Matcher {
-    pub fn interval(before: Option<NaiveDate>, after: Option<NaiveDate>) -> Self {
-        Self::Interval(IntervalMatcher { before, after })
-    }
-    pub fn range(from: Option<NaiveDate>, to: Option<NaiveDate>) -> Self {
-        Self::Range(RangeMatcher { from, to })
-    }
     pub fn custom<F: Fn(&NaiveDate) -> bool + Send + Sync + 'static>(f: F) -> Self {
-        Self::Custom(Box::new(f))
+        Self(Box::new(f))
     }
     pub fn is_match(&self, date: &Date) -> bool {
         match date {
@@ -123,21 +57,12 @@ impl Matcher {
         }
     }
     pub fn matched(&self, date: &NaiveDate) -> bool {
-        match self {
-            Self::DayOfWeek(days) => days.contains(&date.weekday().num_days_from_sunday()),
-            Self::Interval(v) => {
-                v.before.is_some_and(|x| date < &x) || v.after.is_some_and(|x| date > &x)
-            }
-            Self::Range(v) => {
-                !v.from.is_some_and(|x| date < &x) && !v.to.is_some_and(|x| date > &x)
-            }
-            Self::Custom(f) => f(date),
-        }
+        (self.0)(date)
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CalendarView {
+pub(super) enum CalendarView {
     Day,
     Month,
     Year,
@@ -162,11 +87,11 @@ fn picker_grid_layout(view: CalendarView) -> Option<(u16, f32)> {
     }
 }
 
-pub enum CalendarEvent {
+pub(super) enum CalendarEvent {
     Selected(Date),
 }
 
-pub struct CalendarState {
+pub(super) struct CalendarState {
     pub focus_handle: FocusHandle,
     view: CalendarView,
     date: Date,
@@ -174,7 +99,6 @@ pub struct CalendarState {
     current_month: u8,
     years: Vec<Vec<i32>>,
     year_page: i32,
-    today: NaiveDate,
     number_of_months: usize,
     disabled_matcher: Option<Rc<Matcher>>,
 }
@@ -190,34 +114,16 @@ impl CalendarState {
             current_month: today.month() as u8,
             years: vec![],
             year_page: 0,
-            today,
             number_of_months: 1,
             disabled_matcher: None,
         }
         .year_range((today.year() - 50, today.year() + 50))
-    }
-    pub fn disabled_matcher(mut self, matcher: impl Into<Matcher>) -> Self {
-        self.disabled_matcher = Some(Rc::new(matcher.into()));
-        self
-    }
-    pub fn set_disabled_matcher(
-        &mut self,
-        matcher: impl Into<Matcher>,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) {
-        self.disabled_matcher = Some(Rc::new(matcher.into()));
     }
     pub fn set_disabled_matcher_shared(&mut self, matcher: Option<Rc<Matcher>>) {
         self.disabled_matcher = matcher;
     }
     pub fn disabled_matcher_ref(&self) -> Option<&Matcher> {
         self.disabled_matcher.as_deref()
-    }
-    pub fn set_date(&mut self, date: impl Into<Date>, _: &mut Window, cx: &mut Context<Self>) {
-        if self.apply_date(date.into()) {
-            cx.notify();
-        }
     }
     pub fn apply_date(&mut self, date: Date) -> bool {
         if self
@@ -273,9 +179,6 @@ impl CalendarState {
         self.number_of_months = n;
         cx.notify();
     }
-    pub fn number_of_months(&self) -> usize {
-        self.number_of_months
-    }
     pub fn year_range(mut self, range: (i32, i32)) -> Self {
         self.apply_year_range(range);
         self
@@ -302,22 +205,6 @@ impl CalendarState {
             self.current_year + n.div_euclid(12) as i32,
             n.rem_euclid(12) as u32 + 1,
         )
-    }
-    pub fn days(&self) -> Vec<Vec<NaiveDate>> {
-        self.month_days().into_iter().flatten().collect()
-    }
-    /// Calendar weeks grouped by visible month. This preserves six-week
-    /// months and is the preferred rendering API.
-    pub fn month_days(&self) -> Vec<Vec<Vec<NaiveDate>>> {
-        (0..self.number_of_months)
-            .map(|n| {
-                days_in_month(
-                    self.current_year,
-                    self.current_month as u32 + n as u32,
-                    Weekday::Sun,
-                )
-            })
-            .collect()
     }
     pub fn has_prev_year_page(&self) -> bool {
         self.year_page > 0
@@ -369,9 +256,6 @@ impl CalendarState {
     pub fn current_month(&self) -> u8 {
         self.current_month
     }
-    pub fn today(&self) -> NaiveDate {
-        self.today
-    }
     pub fn years_on_page(&self) -> &[i32] {
         self.years
             .get(self.year_page as usize)
@@ -396,7 +280,7 @@ impl Render for CalendarState {
 
 /// The semantic kind of a calendar control rendered by [`Calendar`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CalendarItemKind {
+pub(super) enum CalendarItemKind {
     Previous,
     MonthToggle,
     YearToggle,
@@ -413,13 +297,12 @@ pub enum CalendarItemKind {
 /// The fields are private and reached through the methods below, so that a new
 /// one can be added without breaking the item slots.
 #[derive(Clone, Copy, Debug)]
-pub struct CalendarItemState {
+pub(super) struct CalendarItemState {
     kind: CalendarItemKind,
     active: bool,
     in_range: bool,
     muted: bool,
     disabled: bool,
-    today: bool,
 }
 
 impl CalendarItemState {
@@ -431,7 +314,6 @@ impl CalendarItemState {
             in_range: false,
             muted: false,
             disabled: false,
-            today: false,
         }
     }
 
@@ -458,11 +340,6 @@ impl CalendarItemState {
         self
     }
 
-    pub fn today(mut self, today: bool) -> Self {
-        self.today = today;
-        self
-    }
-
     pub fn kind(&self) -> CalendarItemKind {
         self.kind
     }
@@ -482,28 +359,22 @@ impl CalendarItemState {
     pub fn is_disabled(&self) -> bool {
         self.disabled
     }
-
-    pub fn is_today(&self) -> bool {
-        self.today
-    }
 }
 
 /// An unstyled, pre-wired calendar item passed to the item slot.
 #[derive(IntoElement)]
-pub struct CalendarItem {
+pub(super) struct CalendarItem {
     base: guiraffe_components::kit::base::ObservedElement<
         guiraffe_gpui::Stateful<guiraffe_gpui::Div>,
     >,
-    state: CalendarItemState,
     style: StyleRefinement,
     children: Vec<AnyElement>,
 }
 
 impl CalendarItem {
-    fn new(id: impl Into<ElementId>, state: CalendarItemState) -> Self {
+    fn new(id: impl Into<ElementId>) -> Self {
         Self {
             base: div().id(id.into()).test_support(),
-            state,
             style: StyleRefinement::default(),
             children: vec![],
         }
@@ -512,10 +383,6 @@ impl CalendarItem {
     // when a presentation assigns a role that does not derive a name from children.
     fn with_label(self, label: SharedString) -> Self {
         self.aria_label(label.clone()).child(label)
-    }
-
-    pub fn item_state(&self) -> CalendarItemState {
-        self.state
     }
 
     /// Remove the default label so a styled facade can provide custom content.
@@ -560,7 +427,7 @@ type Labeler = Rc<dyn Fn(CalendarItemKind, i32) -> SharedString>;
 /// Base owns navigation, view switching, grids, disabled/selection state and
 /// click handling. The UI crate only decorates the pre-wired item slot.
 #[derive(IntoElement)]
-pub struct Calendar {
+pub(super) struct Calendar {
     id: ElementId,
     state: Entity<CalendarState>,
     number_of_months: usize,
@@ -619,12 +486,7 @@ impl Calendar {
         cx: &mut App,
     ) -> AnyElement {
         let label = (self.label)(state.kind(), value);
-        (self.item)(
-            CalendarItem::new(id, state).with_label(label),
-            state,
-            window,
-            cx,
-        )
+        (self.item)(CalendarItem::new(id).with_label(label), state, window, cx)
     }
 }
 impl Styled for Calendar {
@@ -644,7 +506,7 @@ impl RenderOnce for Calendar {
                 view.is_month() || (view.is_year() && !self.state.read(cx).has_prev_year_page()),
             );
             let mut item =
-                CalendarItem::new("calendar-prev", st).with_label((self.label)(st.kind(), 0));
+                CalendarItem::new("calendar-prev").with_label((self.label)(st.kind(), 0));
             if !st.is_disabled() {
                 let entity = self.state.clone();
                 item = item.on_click(move |_, _window, cx| {
@@ -671,7 +533,7 @@ impl RenderOnce for Calendar {
             ] {
                 let st = CalendarItemState::new(kind).active(active);
                 let entity = self.state.clone();
-                let mut item = CalendarItem::new(format!("calendar-{kind:?}"), st)
+                let mut item = CalendarItem::new(format!("calendar-{kind:?}"))
                     .with_label((self.label)(kind, value));
                 item = item.on_click(move |_, _, cx| {
                     entity.update(cx, |s, cx| {
@@ -713,7 +575,7 @@ impl RenderOnce for Calendar {
                 view.is_month() || (view.is_year() && !self.state.read(cx).has_next_year_page()),
             );
             let mut item =
-                CalendarItem::new("calendar-next", st).with_label((self.label)(st.kind(), 0));
+                CalendarItem::new("calendar-next").with_label((self.label)(st.kind(), 0));
             if !st.is_disabled() {
                 let entity = self.state.clone();
                 item = item.on_click(move |_, _, cx| {
@@ -769,10 +631,9 @@ impl RenderOnce for Calendar {
                                 .in_range(s.date().is_in_range(&date))
                                 .muted(date.month() != m || disabled)
                                 .disabled(disabled)
-                                .today(date == s.today())
                         };
                         let mut item =
-                            CalendarItem::new(format!("calendar-{date}-{offset}-{week_index}"), st)
+                            CalendarItem::new(format!("calendar-{date}-{offset}-{week_index}"))
                                 .with_label((self.label)(st.kind(), date.day() as i32))
                                 .aria_label(date.to_string());
                         if !st.is_disabled() {
@@ -794,7 +655,7 @@ impl RenderOnce for Calendar {
             for month in 1..=12u8 {
                 let st = CalendarItemState::new(CalendarItemKind::Month).active(month == current);
                 let entity = self.state.clone();
-                let item = CalendarItem::new(format!("calendar-month-{month}"), st)
+                let item = CalendarItem::new(format!("calendar-month-{month}"))
                     .with_label((self.label)(st.kind(), month as i32))
                     .on_click(move |_, _, cx| {
                         entity.update(cx, |s, cx| {
@@ -810,7 +671,7 @@ impl RenderOnce for Calendar {
             for year in years {
                 let st = CalendarItemState::new(CalendarItemKind::Year).active(year == current);
                 let entity = self.state.clone();
-                let item = CalendarItem::new(format!("calendar-year-{year}"), st)
+                let item = CalendarItem::new(format!("calendar-year-{year}"))
                     .with_label((self.label)(st.kind(), year))
                     .on_click(move |_, _, cx| {
                         entity.update(cx, |s, cx| {
@@ -834,11 +695,17 @@ fn days_in_month(year: i32, month: u32, first_day: Weekday) -> Vec<Vec<NaiveDate
     let total = year as i64 * 12 + month as i64 - 1;
     let year = total.div_euclid(12) as i32;
     let month = total.rem_euclid(12) as u32 + 1;
-    let first = NaiveDate::from_ymd_opt(year, month, 1).unwrap();
-    let next = if month == 12 {
-        NaiveDate::from_ymd_opt(year + 1, 1, 1).unwrap()
+    let (next_year, next_month) = if month == 12 {
+        (year + 1, 1)
     } else {
-        NaiveDate::from_ymd_opt(year, month + 1, 1).unwrap()
+        (year, month + 1)
+    };
+    // Past the calendar's last representable month there is nothing to show.
+    let (Some(first), Some(next)) = (
+        NaiveDate::from_ymd_opt(year, month, 1),
+        NaiveDate::from_ymd_opt(next_year, next_month, 1),
+    ) else {
+        return Vec::new();
     };
     let offset =
         (first.weekday().num_days_from_sunday() + 7 - first_day.num_days_from_sunday()) % 7;
@@ -853,6 +720,7 @@ fn days_in_month(year: i32, month: u32, first_day: Weekday) -> Vec<Vec<NaiveDate
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use std::{cell::RefCell, rc::Rc};
 
@@ -967,10 +835,9 @@ mod tests {
     fn disabled_date_is_rejected(cx: &mut guiraffe_gpui::TestAppContext) {
         let s = state(cx, Date::Single(None));
         s.update(cx, |s, _| {
-            s.disabled_matcher = Some(Rc::new(Matcher::range(
-                Some(NaiveDate::from_ymd_opt(2025, 1, 1).unwrap()),
-                Some(NaiveDate::from_ymd_opt(2025, 1, 31).unwrap()),
-            )))
+            s.disabled_matcher = Some(Rc::new(Matcher::custom(|date| {
+                (date.year(), date.month()) == (2025, 1)
+            })))
         });
         s.update(cx, |s, _| {
             assert!(!s.select_date(NaiveDate::from_ymd_opt(2025, 1, 2).unwrap()))
@@ -999,21 +866,11 @@ mod tests {
         );
     }
 
-    #[guiraffe_gpui::test]
-    fn six_week_month_is_not_truncated(cx: &mut guiraffe_gpui::TestAppContext) {
-        let s = state(
-            cx,
-            Date::Single(Some(NaiveDate::from_ymd_opt(2025, 8, 1).unwrap())),
-        );
-        s.update(cx, |s, _| {
-            s.apply_date(Date::Single(Some(
-                NaiveDate::from_ymd_opt(2025, 8, 1).unwrap(),
-            )));
-            assert_eq!(s.month_days().len(), 1);
-            assert_eq!(s.month_days()[0].len(), 6);
-            assert_eq!(s.days().len(), 6);
-            assert_eq!(s.month_days()[0][5][0].day(), 31);
-        });
+    #[test]
+    fn six_week_month_is_not_truncated() {
+        let weeks = days_in_month(2025, 8, Weekday::Sun);
+        assert_eq!(weeks.len(), 6);
+        assert_eq!(weeks[5][0].day(), 31);
     }
 
     #[guiraffe_gpui::test]

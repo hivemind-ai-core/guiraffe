@@ -81,9 +81,8 @@ Windows native menus are deleted.
 
 Kept, hidden from docs, until Phase 2 replaces their last users: `spinner` (Button and Input
 loading, icon buttons, overlay veils), `slider` (the colour picker and guiraffe-tree's property
-slider), `tab` and base `tabs` (the dock tab bar and the colour picker), base `date_picker` and
-component `date_picker` (the `inputs` document date widget), `label` (input completion and
-search), and private `separator` and `skeleton`. The base `Accordion` stays: `Disclosure` is
+slider), `tab` and base `tabs` (the dock tab bar and the colour picker), `label` (input
+completion and search), and private `separator` and `skeleton`. The base `Accordion` stays: `Disclosure` is
 built on it.
 
 The Kit crates are absorbed. The remaining styled controls are `guiraffe_components::kit`, their

@@ -1,20 +1,17 @@
 //! The picker control behind [`DatePicker`], [`DateRangePicker`], [`TimePicker`],
 //! [`DateTimePicker`] and [`DateTimeRangePicker`].
 //!
-//! Built from Kit parts: Kit's [`CalendarState`] (selection, month/year views, disabled
-//! matcher) rendered through the unstyled `base::Calendar`, Kit's segmented
-//! `TimeFieldState`/`base::TimeField` for times, Kit `Button`s for presets, and Kit's
-//! positioning via GPUI `anchored`. GUIraffe owns the trigger, the popover, the theme
-//! tokens and API conventions §12 behaviour, which Kit's `DatePicker` facade cannot be configured to
-//! follow (see the crate docs for the gaps).
+//! Built on the private calendar engine (selection, month and year views, disabled matcher) and
+//! time field engine of this module. The picker owns the trigger, the popover, the theme tokens
+//! and the API conventions §12 behaviour.
 
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
-use super::kit::base::calendar::{
+use super::calendar::{
     Calendar as BaseCalendar, CalendarEvent, CalendarItem, CalendarItemKind, CalendarState,
     CalendarView, Date, Matcher,
 };
-use super::kit::base::time_field::{
+use super::time_field::{
     HourCycle, TimeField as BaseTimeField, TimeFieldEvent, TimeFieldState, TimePrecision,
     TimeSegment,
 };
@@ -545,13 +542,21 @@ impl<V: PickerValue> Picker<V> {
         }
     }
 
+    /// The year and month the calendar shows.
     #[doc(hidden)]
-    pub fn calendar_for_test(&self) -> Entity<CalendarState> {
-        self.calendar.clone()
+    pub fn shown_month_for_test(&self, cx: &App) -> (i32, u8) {
+        let calendar = self.calendar.read(cx);
+        (calendar.current_year(), calendar.current_month())
     }
+    /// The start and end time fields' focus handles.
     #[doc(hidden)]
-    pub fn time_fields_for_test(&self) -> (Entity<TimeFieldState>, Entity<TimeFieldState>) {
-        (self.start_time.clone(), self.end_time.clone())
+    pub fn time_focus_for_test(&self, cx: &App) -> [FocusHandle; 2] {
+        [&self.start_time, &self.end_time].map(|field| field.read(cx).focus_handle(cx))
+    }
+    /// The times shown in the start and end time fields.
+    #[doc(hidden)]
+    pub fn times_for_test(&self, cx: &App) -> [NaiveTime; 2] {
+        [&self.start_time, &self.end_time].map(|field| field.read(cx).time())
     }
     /// The keyboard cursor day in the open calendar.
     pub fn cursor(&self) -> NaiveDate {
