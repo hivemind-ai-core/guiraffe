@@ -185,6 +185,40 @@ fn the_first_click_selects_without_taking_focus(cx: &mut TestAppContext) {
 }
 
 #[guiraffe_gpui::test]
+fn the_selected_pill_is_present_on_first_draw_and_stays_put(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let (host, vcx) = cx.add_window_view(|_, cx| Host {
+        control: SegmentedControl::new(["A", "B"], cx),
+        renders: RenderCounter::new(),
+    });
+    // Mount a fresh control and draw exactly once, without an animation frame.
+    vcx.update(|window, cx| {
+        host.update(cx, |host, cx| {
+            let control = SegmentedControl::new(["Palette", "HSLA"], cx);
+            control.update(cx, |control, cx| control.set_selected_index(Some(1), cx));
+            host.control = control;
+            cx.notify();
+        });
+        window.draw(cx).clear(cx);
+    });
+    let initial = vcx
+        .debug_bounds("segment-indicator")
+        .expect("visible on the first frame");
+    assert!(
+        initial.left() >= px(199.) && initial.size.width > px(180.),
+        "{initial:?}"
+    );
+    for _ in 0..3 {
+        vcx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            window.draw(cx).clear(cx);
+        });
+        vcx.run_until_parked();
+        assert_eq!(vcx.debug_bounds("segment-indicator"), Some(initial));
+    }
+}
+
+#[guiraffe_gpui::test]
 fn the_first_click_moves_the_painted_indicator_without_another_input(cx: &mut TestAppContext) {
     let (_, _, vcx, _) = setup(cx, &["A", "B", "C"]);
     for _ in 0..4 {

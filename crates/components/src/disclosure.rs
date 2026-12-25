@@ -5,13 +5,12 @@
 use crate::disclosure_motion;
 use std::rc::Rc;
 
-use crate::kit::base::{
-    Accordion as KitAccordion, AccordionHeader, AccordionItem as KitItem, AccordionPanel,
-    AccordionTrigger, MotionReveal,
-};
+mod parts;
+use crate::kit::base::MotionReveal;
 use crate::{icon::Icon, icon::IconName};
 use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Press, PressableExt, Size, keyed_focus};
 use guiraffe_gpui::{prelude::*, *};
+use parts::{Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger};
 
 use guiraffe_motion::{Animated, Spring, Timing};
 
@@ -327,8 +326,8 @@ impl Disclosure {
                     .child(body)
                     .into_any_element(),
             };
-            let kit_item =
-                KitItem::new()
+            let section =
+                AccordionItem::new()
                     .flex()
                     .flex_col()
                     .open(open)
@@ -344,7 +343,7 @@ impl Disclosure {
                                 )),
                         )
                     });
-            // Kit's trigger can suppress activation but cannot project AccessKit's
+            // The trigger can suppress activation but cannot project AccessKit's
             // disabled state. Use the shared Press adapter for an inert heading.
             let row = if item.disabled {
                 let trigger = div()
@@ -367,7 +366,7 @@ impl Disclosure {
                         .into_any_element(),
                     None => trigger.into_any_element(),
                 };
-                div().child(heading).child(kit_item)
+                div().child(heading).child(section)
             } else {
                 let trigger = AccordionTrigger::new(trigger_id)
                     .open(open)
@@ -383,7 +382,7 @@ impl Disclosure {
                     Some(level) => header.level(level),
                     None => header,
                 };
-                div().child(kit_item.header(header))
+                div().child(section.header(header))
             };
             rows.push(
                 row.flex()
@@ -401,7 +400,7 @@ impl Disclosure {
                     }),
             );
         }
-        let element = KitAccordion::new(("accordion", id.as_u64() as usize))
+        let element = Accordion::new(("accordion", id.as_u64() as usize))
             .flex()
             .flex_col()
             .w_full()

@@ -14,14 +14,14 @@ type ChangeHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// An unstyled accordion root for application-owned items.
 #[derive(IntoElement)]
-pub struct Accordion {
+pub(super) struct Accordion {
     base: crate::kit::base::ObservedElement<gpui::Stateful<Div>>,
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 2]>,
 }
 
 impl Accordion {
-    pub fn new(id: impl Into<ElementId>) -> Self {
+    pub(super) fn new(id: impl Into<ElementId>) -> Self {
         Self {
             base: div().id(id).test_support(),
             style: StyleRefinement::default(),
@@ -66,7 +66,7 @@ impl RenderOnce for Accordion {
 
 /// An unstyled accordion item connecting one trigger with its panel content.
 #[derive(IntoElement)]
-pub struct AccordionItem {
+pub(super) struct AccordionItem {
     base: Div,
     style: StyleRefinement,
     open: bool,
@@ -77,7 +77,7 @@ pub struct AccordionItem {
 }
 
 impl AccordionItem {
-    pub fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             base: div(),
             style: StyleRefinement::default(),
@@ -88,22 +88,17 @@ impl AccordionItem {
             children: SmallVec::new(),
         }
     }
-    pub fn open(mut self, open: bool) -> Self {
+    pub(super) fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
-    pub fn header(mut self, header: AccordionHeader) -> Self {
+    pub(super) fn header(mut self, header: AccordionHeader) -> Self {
         self.header = Some(header);
         self
     }
 
-    pub fn panel(mut self, panel: AccordionPanel) -> Self {
+    pub(super) fn panel(mut self, panel: AccordionPanel) -> Self {
         self.panel = Some(panel);
         self
     }
@@ -135,7 +130,7 @@ impl RenderOnce for AccordionItem {
 
 /// An unstyled heading that owns the trigger for one accordion item.
 #[derive(IntoElement)]
-pub struct AccordionHeader {
+pub(super) struct AccordionHeader {
     id: Option<ElementId>,
     style: StyleRefinement,
     level: usize,
@@ -144,7 +139,7 @@ pub struct AccordionHeader {
 }
 
 impl AccordionHeader {
-    pub fn new(trigger: AccordionTrigger) -> Self {
+    pub(super) fn new(trigger: AccordionTrigger) -> Self {
         Self {
             id: None,
             style: StyleRefinement::default(),
@@ -153,12 +148,12 @@ impl AccordionHeader {
             children: SmallVec::new(),
         }
     }
-    pub fn level(mut self, level: usize) -> Self {
+    pub(super) fn level(mut self, level: usize) -> Self {
         self.level = level;
         self
     }
 
-    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+    pub(super) fn id(mut self, id: impl Into<ElementId>) -> Self {
         self.id = Some(id.into());
         self
     }
@@ -205,7 +200,7 @@ impl RenderOnce for AccordionHeader {
 
 /// An unstyled accordion panel with controlled mounting.
 #[derive(IntoElement)]
-pub struct AccordionPanel {
+pub(super) struct AccordionPanel {
     id: Option<ElementId>,
     style: StyleRefinement,
     open: bool,
@@ -214,7 +209,7 @@ pub struct AccordionPanel {
 }
 
 impl AccordionPanel {
-    pub fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             id: None,
             style: StyleRefinement::default(),
@@ -224,17 +219,17 @@ impl AccordionPanel {
         }
     }
 
-    pub fn open(mut self, open: bool) -> Self {
+    pub(super) fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    pub fn keep_mounted(mut self, keep_mounted: bool) -> Self {
+    pub(super) fn keep_mounted(mut self, keep_mounted: bool) -> Self {
         self.keep_mounted = keep_mounted;
         self
     }
 
-    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+    pub(super) fn id(mut self, id: impl Into<ElementId>) -> Self {
         self.id = Some(id.into());
         self
     }
@@ -275,7 +270,7 @@ impl RenderOnce for AccordionPanel {
 /// The application owns the title, disclosure icon, content, layout, and
 /// animation. Activating the trigger requests the opposite of `open`.
 #[derive(IntoElement)]
-pub struct AccordionTrigger {
+pub(super) struct AccordionTrigger {
     base: crate::kit::base::ObservedElement<gpui::Stateful<Div>>,
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 2]>,
@@ -285,7 +280,7 @@ pub struct AccordionTrigger {
 }
 
 impl AccordionTrigger {
-    pub fn new(id: impl Into<ElementId>) -> Self {
+    pub(super) fn new(id: impl Into<ElementId>) -> Self {
         Self {
             base: div().id(id).test_support(),
             style: StyleRefinement::default(),
@@ -296,18 +291,19 @@ impl AccordionTrigger {
         }
     }
 
-    pub fn open(mut self, open: bool) -> Self {
+    pub(super) fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    pub fn disabled(mut self, disabled: bool) -> Self {
+    pub(super) fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// Handles a requested change to the controlled expanded state.
-    pub fn on_change(
+    #[cfg(test)]
+    pub(super) fn on_change(
         mut self,
         handler: impl Fn(bool, &ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
@@ -409,7 +405,7 @@ mod tests {
         });
         window.update(|window, cx| window.draw(cx).clear(cx));
 
-        let node = captured.borrow_mut().take().unwrap();
+        let node = captured.borrow_mut().take().expect("trigger node");
         assert_eq!(node.role(), Role::Button);
         assert_eq!(node.is_expanded(), Some(true));
 
@@ -503,5 +499,26 @@ mod tests {
         let nodes = captured.borrow();
         assert_eq!(nodes[0].role(), Role::Heading);
         assert_eq!(nodes[1].role(), Role::Region);
+    }
+
+    #[gpui::test]
+    fn trigger_forwards_focus_binding(cx: &mut gpui::TestAppContext) {
+        use guiraffe_gpui::test::TestWindowExt as _;
+        struct FocusPart(gpui::FocusHandle);
+        impl Render for FocusPart {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                AccordionTrigger::new("disclosure")
+                    .track_focus(&self.0)
+                    .size_8()
+            }
+        }
+        let (view, window) = cx.add_window_view(|_, cx| FocusPart(cx.focus_handle()));
+        window.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            assert_eq!(window.find("disclosure").focused(), Some(false));
+            window.focus(&view.read(cx).0.clone(), cx);
+            window.draw(cx).clear(cx);
+            assert_eq!(window.find("disclosure").focused(), Some(true));
+        });
     }
 }

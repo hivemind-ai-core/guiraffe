@@ -7,7 +7,8 @@ use gpui::{
     AnyElement, App, Context, Hsla, IntoElement, ParentElement as _, Render, RenderOnce,
     Styled as _, TestAppContext, Window, div, px,
 };
-use guiraffe_components::kit::{ActiveTheme as _, Theme, base::ListSettings, list::ListItem};
+use guiraffe_components::kit::{ActiveTheme as _, Theme};
+use guiraffe_components::list::{ListItem, ListSettings};
 
 /// Records the text color its parent hands down to its content.
 #[derive(IntoElement)]

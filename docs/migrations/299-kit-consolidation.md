@@ -347,15 +347,36 @@ Install with `guiraffe_core::apply(theme, cx)` and read with `cx.theme()`
 | `theme.font_family`, `theme.font_size` | `cx.theme().fonts.ui`, `fonts.ui_size`; set through `GuiraffeTheme::fonts` |
 | `theme.mono_font_family`, `theme.mono_font_size` | `cx.theme().fonts.mono`, `fonts.mono_size` |
 | `theme.tokens.primary` and other gradient tokens | The solid colour, `cx.theme().primary`. For a gradient use `Styled::bg` on the element. |
-| `theme.notification`, `NotificationSettings` | `cx.set_global(guiraffe_overlays::ToastSettings)` |
-| `SheetSettings` | `guiraffe_overlays::DrawerSettings` |
+| `theme.notification`, `NotificationSettings` | `guiraffe_overlays::ToastSettings`: change a default one and pass it to `cx.set_global` |
+| `SheetSettings` | `guiraffe_overlays::DrawerSettings`, the same way |
 | `theme.list`, `ListSettings` | `guiraffe_components::list::ListSettings`, as a global of its own |
-| `theme.cursor_blink` | `cx.set_global(guiraffe_text::CursorBlink { .. })` |
+| `theme.cursor_blink` | `cx.set_global(guiraffe_text::input::CursorBlink::blinking(interval))` |
 | Theme motion durations, easings and springs | `guiraffe_motion::ControlMotion`, as a global |
 | `theme.scrollbar_show` | `ScrollbarMode::set_global` in `guiraffe_layout::scroll` |
 
 A scope that changes the scheme now takes that scheme's base colours too. It used to keep
 the enclosing scheme's for the few colours the ladder does not set.
+
+## WP15 Remaining controls
+
+- Import `List`, `ListState`, `ListDelegate`, `ListItem` and `ListSettings` from
+  `guiraffe_components::list`. Change the key context from `List` to `GrList`.
+  Pass row state and the accessible name to `ListItem::props(ListItemProps { .. })`.
+  Keep the row ID, children and handlers on the element. To change the default
+  active highlight, set `active_highlight` on a default `ListSettings` and install
+  it with `cx.set_global(settings)`. The default is enabled.
+- Use `guiraffe_components::controls::ValueControl` with `ValueStyle::SLIDER`.
+  The color picker's HSLA channel handles now hold `ValueControl` entities.
+  Read `value()` for the committed number or `shown()` for a drag preview.
+  `set_value(value, cx)` is silent. The tree property editor commits
+  `ValueEvent::Changed(value, source)` and keeps the configured range and step.
+- Use `SegmentedControl` for panel selection, as in the color picker. Its
+  `set_selected_index` is a host write. Subscribe to `SegmentedEvent::Selected`
+  for user selection. Dock tabs are private to `guiraffe_dnd`.
+- Use `Disclosure` with `DisclosureStyle::ACCORDION` for expandable sections.
+  The heading, trigger and panel are internal parts of that control.
+- The private label, separator and skeleton helpers are gone. Use a styled
+  `div()` with text, a one-pixel rule, or animated placeholder bars.
 
 ## Before you migrate
 

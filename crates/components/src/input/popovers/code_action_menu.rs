@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use crate::kit::base::TestSupportExt as _;
 pub(crate) use crate::kit::base::input::CodeActionItem;
+use crate::list::{List, ListDelegate, ListEvent, ListState};
 use gpui::{
     Action, AnyElement, App, AppContext, Context, DismissEvent, Empty, Entity, EventEmitter,
     Half as _, InteractiveElement as _, IntoElement, ParentElement, Pixels, Render, RenderOnce,
@@ -17,10 +18,7 @@ use crate::{
         self, EditorState,
         popovers::{CaretAnchoredPopup, editor_popover},
     },
-    kit::{
-        ActiveTheme, IndexPath, Selectable, actions, h_flex,
-        list::{List, ListDelegate, ListEvent, ListState},
-    },
+    kit::{ActiveTheme, IndexPath, Selectable, actions, h_flex},
 };
 
 struct MenuDelegate {

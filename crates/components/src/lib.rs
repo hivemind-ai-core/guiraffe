@@ -41,6 +41,7 @@ pub mod input;
 pub mod kbd;
 pub mod kit;
 pub mod level_bar;
+pub mod list;
 pub mod live_layer;
 pub mod live_readout;
 pub mod loader;

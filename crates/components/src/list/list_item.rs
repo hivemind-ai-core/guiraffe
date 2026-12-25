@@ -25,6 +25,19 @@ impl ListItemMode {
     }
 }
 
+/// Presentation of a row. Its identity, children and handlers stay on the element.
+#[derive(Clone, Debug, Default)]
+pub struct ListItemProps {
+    pub disabled: bool,
+    pub selected: bool,
+    pub secondary_selected: bool,
+    pub confirmed: bool,
+    pub accessibility_label: Option<SharedString>,
+}
+
+type Handler<E> = Box<dyn Fn(&E, &mut Window, &mut App)>;
+type Suffix = Box<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
 #[derive(IntoElement)]
 pub struct ListItem {
     base: Stateful<Div>,
@@ -35,16 +48,24 @@ pub struct ListItem {
     secondary_selected: bool,
     confirmed: bool,
     check_icon: Option<Icon>,
-    on_click: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>>,
-    on_mouse_down:
-        HashMap<MouseButton, Box<dyn Fn(&MouseDownEvent, &mut Window, &mut App) + 'static>>,
-    on_mouse_enter: Option<Box<dyn Fn(&MouseMoveEvent, &mut Window, &mut App) + 'static>>,
-    suffix: Option<Box<dyn Fn(&mut Window, &mut App) -> AnyElement + 'static>>,
+    on_click: Option<Handler<ClickEvent>>,
+    on_mouse_down: HashMap<MouseButton, Handler<MouseDownEvent>>,
+    on_mouse_enter: Option<Handler<MouseMoveEvent>>,
+    suffix: Option<Suffix>,
     children: SmallVec<[AnyElement; 2]>,
     accessibility_label: Option<SharedString>,
 }
 
 impl ListItem {
+    pub fn props(mut self, props: ListItemProps) -> Self {
+        self.disabled = props.disabled;
+        self.selected = props.selected;
+        self.secondary_selected = props.secondary_selected;
+        self.confirmed = props.confirmed;
+        self.accessibility_label = props.accessibility_label;
+        self
+    }
+
     pub fn new(id: impl Into<ElementId>) -> Self {
         let id: ElementId = id.into();
         Self {
@@ -195,8 +216,10 @@ impl RenderOnce for ListItem {
         let is_selectable = !(self.disabled || self.mode.is_separator());
 
         // The outline is an absolute child, so it has to repeat the item's own radius.
-        let mut outline_style = StyleRefinement::default();
-        outline_style.corner_radii = self.style.corner_radii.clone();
+        let outline_style = StyleRefinement {
+            corner_radii: self.style.corner_radii.clone(),
+            ..Default::default()
+        };
 
         self.base
             .test_support()
@@ -261,7 +284,7 @@ impl RenderOnce for ListItem {
                 // GUIraffe patch: the embedder's menu highlight, shared with menus.
                 if let Some(h) = cx.try_global::<guiraffe_core::MenuHighlight>() {
                     this.bg(h.background).text_color(h.foreground)
-                } else if crate::kit::base::ListSettings::global(cx).active_highlight {
+                } else if super::ListSettings::global(cx).active_highlight {
                     this.bg(cx.theme().list_active)
                 } else {
                     this.bg(cx.theme().accent)
@@ -292,6 +315,22 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div()
         }
+    }
+
+    #[test]
+    fn applying_props_preserves_identity_and_individual_overrides() {
+        let mut row = ListItem::new("row")
+            .props(ListItemProps {
+                selected: true,
+                disabled: true,
+                accessibility_label: Some("File".into()),
+                ..Default::default()
+            })
+            .disabled(false);
+        assert!(row.is_selected());
+        assert!(!row.disabled);
+        assert_eq!(row.accessibility_label.as_deref(), Some("File"));
+        assert_eq!(row.interactivity().element_id, Some("row".into()));
     }
 
     #[gpui::test]

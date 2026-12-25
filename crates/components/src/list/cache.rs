@@ -19,12 +19,6 @@ pub(crate) struct MeasuredEntrySize {
 }
 
 impl RowEntry {
-    #[inline]
-    #[allow(unused)]
-    pub(crate) fn is_section_header(&self) -> bool {
-        matches!(self, RowEntry::SectionHeader(_))
-    }
-
     pub(crate) fn eq_index_path(&self, path: &IndexPath) -> bool {
         match self {
             RowEntry::Entry(index_path) => index_path == path,
@@ -32,7 +26,6 @@ impl RowEntry {
         }
     }
 
-    #[allow(unused)]
     pub(crate) fn index(&self) -> IndexPath {
         match self {
             RowEntry::Entry(index_path) => *index_path,
@@ -42,23 +35,8 @@ impl RowEntry {
     }
 
     #[inline]
-    #[allow(unused)]
-    pub(crate) fn is_section_footer(&self) -> bool {
-        matches!(self, RowEntry::SectionFooter(_))
-    }
-
-    #[inline]
     pub(crate) fn is_entry(&self) -> bool {
         matches!(self, RowEntry::Entry(_))
-    }
-
-    #[inline]
-    #[allow(unused)]
-    pub(crate) fn section_ix(&self) -> Option<usize> {
-        match self {
-            RowEntry::SectionHeader(ix) | RowEntry::SectionFooter(ix) => Some(*ix),
-            _ => None,
-        }
     }
 }
 
@@ -230,10 +208,8 @@ impl RowsCache {
 mod tests {
     use std::rc::Rc;
 
-    use crate::kit::{
-        IndexPath,
-        list::cache::{RowEntry, RowsCache},
-    };
+    use crate::kit::IndexPath;
+    use crate::list::cache::{RowEntry, RowsCache};
 
     fn build_entities(sections: &[usize]) -> Vec<RowEntry> {
         sections
@@ -261,15 +237,16 @@ mod tests {
 
     #[test]
     fn first_entry_position_skips_section_headers() {
-        let mut row_cache = RowsCache::default();
-        row_cache.entities = Rc::new(build_entities(&[2]));
+        let row_cache = RowsCache {
+            entities: Rc::new(build_entities(&[2])),
+            ..Default::default()
+        };
 
         assert_eq!(row_cache.first_entry_position(), Some(1));
     }
 
     #[test]
     fn test_prev_next() {
-        let mut row_cache = RowsCache::default();
         // section 0
         //  row 0
         //  row 1
@@ -282,8 +259,11 @@ mod tests {
         //  row 0
         //  row 1
         //  row 2
-        row_cache.sections = Rc::new(vec![2, 4, 3]);
-        row_cache.entities = Rc::new(build_entities(&[2, 4, 3]));
+        let row_cache = RowsCache {
+            sections: Rc::new(vec![2, 4, 3]),
+            entities: Rc::new(build_entities(&[2, 4, 3])),
+            ..Default::default()
+        };
 
         assert_eq!(
             row_cache.next(Some(IndexPath::new(0).section(0))),
@@ -342,14 +322,16 @@ mod tests {
 
     #[test]
     fn test_prev_next_with_empty_sections() {
-        let mut row_cache = RowsCache::default();
         // section 0: 2 items
         // section 1: 0 items (empty, should be skipped)
         // section 2: 3 items
         // section 3: 0 items (empty, should be skipped)
         // section 4: 1 item
-        row_cache.sections = Rc::new(vec![2, 0, 3, 0, 1]);
-        row_cache.entities = Rc::new(build_entities(&[2, 0, 3, 0, 1]));
+        let row_cache = RowsCache {
+            sections: Rc::new(vec![2, 0, 3, 0, 1]),
+            entities: Rc::new(build_entities(&[2, 0, 3, 0, 1])),
+            ..Default::default()
+        };
 
         // Test next: should skip empty sections
         assert_eq!(

@@ -31,25 +31,8 @@ pub(crate) mod actions {
 pub use guiraffe_text::description_list;
 pub use guiraffe_text::highlighter;
 pub mod history;
-pub mod list;
 pub mod resizable;
 pub mod scroll;
-// Private: the loading row of `list`.
-#[allow(dead_code)]
-mod skeleton;
-// Private: the colour picker separators.
-#[allow(dead_code)]
-pub(crate) mod separator;
-// Hidden: the dock's tab bar and the colour picker's panel switch (the public Tabs are deleted, #299 D4).
-#[doc(hidden)]
-pub mod tab;
-// Hidden: text labels of the completion menu and search bar.
-#[doc(hidden)]
-pub mod label;
-// Hidden: the colour picker's channel sliders and guiraffe-tree's property slider
-// still draw it; they move to `ValueControl` in #299 Phase 2 (D4).
-#[doc(hidden)]
-pub mod slider;
 pub mod text;
 
 pub use crate::input::{Rope, RopeExt, RopeLines};
@@ -102,7 +85,7 @@ pub fn init(cx: &mut App) {
     root::init(cx);
     crate::kit::base::init(cx);
     crate::input::init(cx);
-    list::init(cx);
+    crate::list::init(cx);
     crate::select::init(cx);
     crate::popover::init(cx);
     crate::menu::init(cx);

@@ -603,41 +603,6 @@ fn focus_query_diagnoses_observation_after_track_focus(cx: &mut TestAppContext) 
     .unwrap();
 }
 
-struct FocusParts {
-    handles: Vec<guiraffe_gpui::FocusHandle>,
-}
-impl Render for FocusParts {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().flex().flex_col().child(
-            guiraffe_components::kit::base::AccordionTrigger::new("disclosure")
-                .track_focus(&self.handles[0])
-                .size_8(),
-        )
-    }
-}
-#[guiraffe_gpui::test]
-fn native_parts_forward_their_public_focus_binding(cx: &mut TestAppContext) {
-    let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
-        cx.new(|cx| FocusParts {
-            handles: (0..1).map(|_| cx.focus_handle()).collect(),
-        })
-    });
-    let handles = common::update_content(handle, &handle_content, cx, |view, _, _| {
-        view.handles.clone()
-    })
-    .unwrap();
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        for (id, focus) in ["disclosure"].into_iter().zip(&handles) {
-            assert_eq!(window.find(id).focused(), Some(false));
-            window.focus(focus, cx);
-            window.render_frame(cx);
-            assert_eq!(window.find(id).focused(), Some(true));
-        }
-    })
-    .unwrap();
-}
-
 struct RenamedFocus {
     focus: guiraffe_gpui::FocusHandle,
 }

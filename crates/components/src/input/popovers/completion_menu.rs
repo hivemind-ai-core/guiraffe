@@ -2,6 +2,7 @@ use std::{ops::Range, rc::Rc};
 
 use crate::kit::base::TestSupportExt as _;
 use crate::kit::base::input::CompletionHighlighter;
+use crate::list::{List, ListDelegate, ListEvent, ListState};
 use gpui::{
     Action, AnyElement, App, AppContext, Context, DismissEvent, Empty, Entity, EventEmitter,
     HighlightStyle, InteractiveElement as _, IntoElement, ParentElement, Pixels, Render,
@@ -54,11 +55,7 @@ use crate::{
         self, EditorState,
         popovers::{CaretAnchoredPopup, editor_popover, render_markdown},
     },
-    kit::{
-        ActiveTheme, IndexPath, Selectable, ThemeStyled as _, actions, h_flex,
-        label::Label,
-        list::{List, ListDelegate, ListEvent, ListState},
-    },
+    kit::{ActiveTheme, IndexPath, Selectable, ThemeStyled as _, actions, h_flex},
 };
 
 struct ContextMenuDelegate {
@@ -162,7 +159,7 @@ impl RenderOnce for CompletionMenuItem {
                     .child(StyledText::new(item.label.clone()).with_highlights(highlights))
                     .when_some(item.detail.as_ref(), |this, detail| {
                         this.child(
-                            Label::new(detail.clone())
+                            crate::input::plain_caption(detail.clone(), cx)
                                 .text_color(cx.theme().muted_foreground)
                                 .when(deprecated, |this| this.line_through())
                                 .italic(),

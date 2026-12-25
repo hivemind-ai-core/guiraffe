@@ -17,6 +17,7 @@ mod dock;
 mod invalid_panel;
 mod panel;
 mod tab_panel;
+mod tabs;
 #[cfg(test)]
 mod test_support;
 

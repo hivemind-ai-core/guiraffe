@@ -1,16 +1,13 @@
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement as _, Styled as _, Task, Window};
 
+use crate::list::{ListState, loading::Loading};
 use crate::{
     icon::Icon,
     icon::IconName,
-    kit::{
-        ActiveTheme as _, IndexPath, Selectable, h_flex,
-        list::{ListState, loading::Loading},
-    },
+    kit::{ActiveTheme as _, IndexPath, Selectable, h_flex},
 };
 
 /// A delegate for the List.
-#[allow(unused)]
 pub trait ListDelegate: Sized + 'static {
     type Item: Selectable + IntoElement;
 
@@ -18,9 +15,9 @@ pub trait ListDelegate: Sized + 'static {
     /// You can perform search here.
     fn perform_search(
         &mut self,
-        query: &str,
-        window: &mut Window,
-        cx: &mut Context<ListState<Self>>,
+        _query: &str,
+        _window: &mut Window,
+        _cx: &mut Context<ListState<Self>>,
     ) -> Task<()> {
         Task::ready(())
     }
@@ -28,7 +25,7 @@ pub trait ListDelegate: Sized + 'static {
     /// Return the number of sections in the list, default is 1.
     ///
     /// Min value is 1.
-    fn sections_count(&self, cx: &App) -> usize {
+    fn sections_count(&self, _cx: &App) -> usize {
         1
     }
 
@@ -55,9 +52,9 @@ pub trait ListDelegate: Sized + 'static {
     /// NOTE: Every header should have same height.
     fn render_section_header(
         &mut self,
-        section: usize,
-        window: &mut Window,
-        cx: &mut Context<ListState<Self>>,
+        _section: usize,
+        _window: &mut Window,
+        _cx: &mut Context<ListState<Self>>,
     ) -> Option<impl IntoElement> {
         None::<AnyElement>
     }
@@ -67,9 +64,9 @@ pub trait ListDelegate: Sized + 'static {
     /// NOTE: Every footer should have same height.
     fn render_section_footer(
         &mut self,
-        section: usize,
-        window: &mut Window,
-        cx: &mut Context<ListState<Self>>,
+        _section: usize,
+        _window: &mut Window,
+        _cx: &mut Context<ListState<Self>>,
     ) -> Option<impl IntoElement> {
         None::<AnyElement>
     }
@@ -77,7 +74,7 @@ pub trait ListDelegate: Sized + 'static {
     /// Return a Element to show when list is empty.
     fn render_empty(
         &mut self,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<ListState<Self>>,
     ) -> impl IntoElement {
         h_flex()
@@ -98,14 +95,14 @@ pub trait ListDelegate: Sized + 'static {
     /// Default is None, that means no initial state.
     fn render_initial(
         &mut self,
-        window: &mut Window,
-        cx: &mut Context<ListState<Self>>,
+        _window: &mut Window,
+        _cx: &mut Context<ListState<Self>>,
     ) -> Option<AnyElement> {
         None
     }
 
     /// Returns the loading state to show the loading view.
-    fn loading(&self, cx: &App) -> bool {
+    fn loading(&self, _cx: &App) -> bool {
         false
     }
 
@@ -113,8 +110,8 @@ pub trait ListDelegate: Sized + 'static {
     /// loading view.
     fn render_loading(
         &mut self,
-        window: &mut Window,
-        cx: &mut Context<ListState<Self>>,
+        _window: &mut Window,
+        _cx: &mut Context<ListState<Self>>,
     ) -> impl IntoElement {
         Loading
     }
@@ -130,9 +127,9 @@ pub trait ListDelegate: Sized + 'static {
     /// Set the index of the item that has been right clicked.
     fn set_right_clicked_index(
         &mut self,
-        ix: Option<IndexPath>,
-        window: &mut Window,
-        cx: &mut Context<ListState<Self>>,
+        _ix: Option<IndexPath>,
+        _window: &mut Window,
+        _cx: &mut Context<ListState<Self>>,
     ) {
     }
 
@@ -140,16 +137,21 @@ pub trait ListDelegate: Sized + 'static {
     /// this is means user have clicked the item or pressed Enter.
     ///
     /// This will always to `set_selected_index` before confirm.
-    fn confirm(&mut self, secondary: bool, window: &mut Window, cx: &mut Context<ListState<Self>>) {
+    fn confirm(
+        &mut self,
+        _secondary: bool,
+        _window: &mut Window,
+        _cx: &mut Context<ListState<Self>>,
+    ) {
     }
 
     /// Cancel the selection, e.g.: Pressed ESC.
-    fn cancel(&mut self, window: &mut Window, cx: &mut Context<ListState<Self>>) {}
+    fn cancel(&mut self, _window: &mut Window, _cx: &mut Context<ListState<Self>>) {}
 
     /// Return true to enable load more data when scrolling to the bottom.
     ///
     /// Default: false
-    fn has_more(&self, cx: &App) -> bool {
+    fn has_more(&self, _cx: &App) -> bool {
         false
     }
 
@@ -171,5 +173,5 @@ pub trait ListDelegate: Sized + 'static {
     /// This is always called when the table is near the bottom,
     /// so you must check if there is more data to load or lock
     /// the loading state.
-    fn load_more(&mut self, window: &mut Window, cx: &mut Context<ListState<Self>>) {}
+    fn load_more(&mut self, _window: &mut Window, _cx: &mut Context<ListState<Self>>) {}
 }

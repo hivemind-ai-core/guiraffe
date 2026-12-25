@@ -1,12 +1,13 @@
 pub(crate) mod cache;
 mod delegate;
-mod list;
 mod list_item;
 mod loading;
 mod separator_item;
+mod settings;
+mod view;
 
-pub use crate::kit::base::ListSettings;
 pub use delegate::*;
-pub use list::*;
 pub use list_item::*;
 pub use separator_item::*;
+pub use settings::ListSettings;
+pub use view::*;

@@ -1,4 +1,8 @@
 use crate::kit::base::input::InputState;
+use crate::{
+    SegmentedControl, SegmentedEvent,
+    controls::{ValueControl, ValueEvent, ValueStyle},
+};
 use std::rc::Rc;
 
 use gpui::{
@@ -13,7 +17,6 @@ use crate::kit::base::{
     RoleOverride, StyledExt as _,
     actions::{Cancel, Confirm},
     input::InputEvent,
-    slider::{SliderEvent, SliderState},
 };
 
 const CONTEXT: &str = "GrColorPicker";
@@ -99,62 +102,60 @@ pub enum ColorPickerEvent {
 /// keeps them in sync with the committed color.
 #[derive(Clone)]
 pub struct HslaSliders {
-    hue: Entity<SliderState>,
-    saturation: Entity<SliderState>,
-    lightness: Entity<SliderState>,
-    alpha: Entity<SliderState>,
+    hue: Entity<ValueControl>,
+    saturation: Entity<ValueControl>,
+    lightness: Entity<ValueControl>,
+    alpha: Entity<ValueControl>,
 }
 
 impl HslaSliders {
     fn new(cx: &mut App) -> Self {
-        let component = |cx: &mut App| {
-            cx.new(|_| {
-                SliderState::new()
-                    .min(0.)
-                    .max(1.)
-                    .step(0.01)
-                    .default_value(0.)
-            })
+        let component = |label: &'static str, cx: &mut App| {
+            ValueControl::new()
+                .style(ValueStyle::SLIDER)
+                .label(label)
+                .range(0., 1.)
+                .value(0.)
+                .build_later(cx)
         };
-
         Self {
-            hue: component(cx),
-            saturation: component(cx),
-            lightness: component(cx),
-            alpha: component(cx),
+            hue: component("Hue", cx),
+            saturation: component("Saturation", cx),
+            lightness: component("Lightness", cx),
+            alpha: component("Alpha", cx),
         }
     }
 
     /// The hue slider, in `0..=1`.
-    pub fn hue(&self) -> &Entity<SliderState> {
+    pub fn hue(&self) -> &Entity<ValueControl> {
         &self.hue
     }
 
     /// The saturation slider, in `0..=1`.
-    pub fn saturation(&self) -> &Entity<SliderState> {
+    pub fn saturation(&self) -> &Entity<ValueControl> {
         &self.saturation
     }
 
     /// The lightness slider, in `0..=1`.
-    pub fn lightness(&self) -> &Entity<SliderState> {
+    pub fn lightness(&self) -> &Entity<ValueControl> {
         &self.lightness
     }
 
     /// The alpha slider, in `0..=1`.
-    pub fn alpha(&self) -> &Entity<SliderState> {
+    pub fn alpha(&self) -> &Entity<ValueControl> {
         &self.alpha
     }
 
-    fn read(&self, cx: &App) -> Hsla {
+    fn read(&self, cx: &App, channel: fn(&ValueControl) -> f64) -> Hsla {
         hsla(
-            self.hue.read(cx).value().start(),
-            self.saturation.read(cx).value().start(),
-            self.lightness.read(cx).value().start(),
-            self.alpha.read(cx).value().start(),
+            channel(self.hue.read(cx)) as f32,
+            channel(self.saturation.read(cx)) as f32,
+            channel(self.lightness.read(cx)) as f32,
+            channel(self.alpha.read(cx)) as f32,
         )
     }
 
-    fn write(&self, color: Hsla, window: &mut Window, cx: &mut App) {
+    fn write(&self, color: Hsla, cx: &mut App) {
         let components = [
             (&self.hue, color.h),
             (&self.saturation, color.s),
@@ -162,7 +163,7 @@ impl HslaSliders {
             (&self.alpha, color.a),
         ];
         for (slider, value) in components {
-            slider.update(cx, |slider, cx| slider.set_value(value, window, cx));
+            slider.update(cx, |slider, cx| slider.set_value(f64::from(value), cx));
         }
     }
 }
@@ -179,6 +180,7 @@ pub struct ColorPickerState {
     preview: Option<Hsla>,
     open: bool,
     active_tab: usize,
+    pub(super) panels: Entity<SegmentedControl>,
     hex_input: Entity<InputState>,
     sliders: HslaSliders,
     /// A builder-supplied value cannot reach the sliders without a `Window`,
@@ -198,6 +200,10 @@ impl ColorPickerState {
             }
         });
         let sliders = HslaSliders::new(cx);
+        let panels = SegmentedControl::new(["Palette", "HSLA"], cx);
+        panels.update(cx, |panels, cx| {
+            panels.update_style(|style| style.size = Some(guiraffe_core::Size::Sm), cx)
+        });
 
         let mut subscriptions = vec![cx.subscribe_in(
             &hex_input,
@@ -205,9 +211,10 @@ impl ColorPickerState {
             |this, input, event: &InputEvent, window, cx| match event {
                 InputEvent::Changed(_) => {
                     let value = input.read(cx).value();
-                    if this.preview_hex(value.as_str(), window, cx) {
-                        let color = this.preview.expect("valid hex leaves a preview");
-                        this.sliders.write(color, window, cx);
+                    if this.preview_hex(value.as_str(), window, cx)
+                        && let Some(color) = this.preview
+                    {
+                        this.sliders.write(color, cx);
                     }
                 }
                 InputEvent::Submitted { .. } => {
@@ -218,21 +225,44 @@ impl ColorPickerState {
             },
         )];
 
-        subscriptions.extend(
-            [
-                sliders.hue.clone(),
-                sliders.saturation.clone(),
-                sliders.lightness.clone(),
-                sliders.alpha.clone(),
-            ]
-            .iter()
-            .map(|slider| {
-                cx.subscribe_in(slider, window, |this, _, _: &SliderEvent, window, cx| {
-                    let color = this.sliders.read(cx);
-                    this.update_value_from_slider(color, window, cx);
-                })
-            }),
-        );
+        subscriptions.push(cx.subscribe(&panels, |this, _, event, cx| {
+            if let SegmentedEvent::Selected { index, .. } = event {
+                this.active_tab = *index;
+                cx.notify();
+            }
+        }));
+        for slider in [
+            &sliders.hue,
+            &sliders.saturation,
+            &sliders.lightness,
+            &sliders.alpha,
+        ] {
+            // Preview the drag without turning host writes or cancelled gestures into edits.
+            let mut previewing = false;
+            subscriptions.push(
+                cx.observe_in(slider, window, move |this, control, window, cx| {
+                    if control.read(cx).preview().is_some() {
+                        previewing = true;
+                        this.preview_color(this.sliders.read(cx, ValueControl::shown), window, cx);
+                    } else if std::mem::take(&mut previewing) {
+                        this.clear_preview(window, cx);
+                    }
+                }),
+            );
+            subscriptions.push(cx.subscribe_in(
+                slider,
+                window,
+                |this, _, event: &ValueEvent, window, cx| {
+                    if matches!(event, ValueEvent::Changed(..)) {
+                        this.update_value_from_slider(
+                            this.sliders.read(cx, ValueControl::value),
+                            window,
+                            cx,
+                        );
+                    }
+                },
+            ));
+        }
 
         Self {
             focus_handle: cx.focus_handle(),
@@ -240,6 +270,7 @@ impl ColorPickerState {
             preview: None,
             open: false,
             active_tab: 0,
+            panels,
             hex_input,
             sliders,
             needs_slider_sync: false,
@@ -383,6 +414,8 @@ impl ColorPickerState {
             return;
         }
         self.active_tab = tab;
+        self.panels
+            .update(cx, |panels, cx| panels.set_selected_index(Some(tab), cx));
         cx.notify();
     }
 
@@ -405,7 +438,7 @@ impl ColorPickerState {
         // Drive the sliders from the full-precision color rather than letting
         // the hex round-trip do it.
         if let Some(value) = value {
-            self.sliders.write(value, window, cx);
+            self.sliders.write(value, cx);
         }
         if emit {
             cx.emit(ColorPickerEvent::Change(value));
@@ -650,8 +683,44 @@ mod tests {
 
         state.read_with(cx, |state, cx| {
             assert_eq!(state.hex_input().read(cx).value().as_str(), "#FF0000");
-            assert_eq!(state.sliders().lightness().read(cx).value().start(), 0.5);
+            assert_eq!(state.sliders().lightness().read(cx).value() as f32, 0.5);
         });
+    }
+
+    #[gpui::test]
+    fn host_writes_are_silent_and_panel_selection_stays_in_sync(cx: &mut TestAppContext) {
+        let (state, cx) = state(cx);
+        let changes = Rc::new(RefCell::new(Vec::new()));
+        let _watch = cx.update(|_, cx| {
+            let changes = changes.clone();
+            cx.subscribe(&state, move |_, event: &ColorPickerEvent, _| {
+                let ColorPickerEvent::Change(color) = event;
+                changes.borrow_mut().push(*color);
+            })
+        });
+        let value = hsla(0.1234, 0.5678, 0.309, 0.765);
+        let panels = cx.update(|window, cx| {
+            state.update(cx, |state, cx| {
+                state.set_value(value, window, cx);
+                state.set_active_tab(1, cx);
+                state.panels.clone()
+            })
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            panels.read_with(cx, |panels, cx| panels.selected_index(cx)),
+            Some(1)
+        );
+        assert_eq!(
+            state.read_with(cx, |picker, cx| picker
+                .sliders
+                .read(cx, ValueControl::value)),
+            value
+        );
+        panels.update(cx, |panels, cx| panels.select(0, cx));
+        cx.run_until_parked();
+        assert_eq!(state.read_with(cx, |picker, _| picker.active_tab()), 0);
+        assert!(changes.borrow().is_empty());
     }
 
     #[gpui::test]

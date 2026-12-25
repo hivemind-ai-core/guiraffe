@@ -4,18 +4,19 @@ use crate::search::{SearchScan, match_range, valid_highlight_ranges};
 use crate::{
     Children, Navigation, NodeId, Property, PropertyOptions, TreeModel, TreeSource, Value,
 };
-use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::Selectable;
 use guiraffe_components::menu::{ContextMenuExt, PopupMenuItem};
+use guiraffe_components::{
+    button::Button,
+    controls::{ValueControl, ValueEvent, ValueStyle},
+    mapping::ValueMap,
+};
 use guiraffe_components::{
     input::{IndentInline, Input, InputEvent, InputState, OutdentInline, Textarea, TextareaState},
     {
         checkbox::Checkbox,
         color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
-        kit::{
-            Sizable, Size as ControlSize,
-            slider::{Slider, SliderEvent, SliderState, SliderValue},
-        },
+        kit::{Sizable, Size as ControlSize},
     },
 };
 use guiraffe_core::{
@@ -292,7 +293,7 @@ pub struct TreeView<const PROPERTIES: bool> {
         Entity<ColorPickerState>,
         guiraffe_gpui::Subscription,
     )>,
-    slider: Option<(NodeId, Entity<SliderState>, guiraffe_gpui::Subscription)>,
+    slider: Option<(NodeId, Entity<ValueControl>, guiraffe_gpui::Subscription)>,
     scrub: Option<Scrub>,
     drag: Option<(NodeId, guiraffe_gpui::Point<guiraffe_gpui::Pixels>)>,
     edit: Option<Edit>,
@@ -1541,16 +1542,16 @@ impl<const P: bool> TreeView<P> {
             return;
         };
         let number = (*number as f32).clamp(min, max);
-        let state = cx.new(|_| {
-            SliderState::new()
-                .min(min)
-                .max(max)
-                .step(step)
-                .default_value(number)
-        });
+        let state = ValueControl::new()
+            .style(ValueStyle::SLIDER)
+            .mapping(ValueMap::new(f64::from(min), f64::from(max)).step(f64::from(step)))
+            .value(f64::from(number))
+            .label(self.source.label(id).to_owned())
+            .tab_stop(self.tab_stop)
+            .build_later(cx);
         let subscription = cx.subscribe(&state, move |this, _, event, cx| {
-            if let SliderEvent::Release(SliderValue::Single(value)) = event {
-                this.edit_value(id, Value::Number(f64::from(*value)), cx);
+            if let ValueEvent::Changed(value, _) = event {
+                this.edit_value(id, Value::Number(*value), cx);
             }
         });
         self.slider = Some((id, state, subscription));
@@ -1900,9 +1901,10 @@ impl<const P: bool> TreeView<P> {
                     if let Some((_, state, _)) =
                         self.slider.as_ref().filter(|(row, _, _)| *row == id)
                     {
-                        return Slider::new(state)
+                        return div()
+                            .flex_1()
                             .w(px(100.))
-                            .accessibility_label(self.source.label(id).to_owned())
+                            .child(state.clone())
                             .into_any_element();
                     }
                     Button::new(("property-slider", id as usize))

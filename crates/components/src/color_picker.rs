@@ -17,11 +17,7 @@ use crate::{
         icon::Icon,
         kit::{
             ActiveTheme as _, Colorize as _, Selectable, Sizable, Size, StyleSized, StyledExt as _,
-            ThemeStyled as _, h_flex,
-            separator::Separator,
-            slider::Slider,
-            tab::{Tab, TabBar},
-            v_flex,
+            ThemeStyled as _, h_flex, v_flex,
         },
     },
 };
@@ -195,7 +191,6 @@ impl ColorPicker {
                 .unwrap_or_else(|| hsla(0., 0., 0., 1.));
             (slider_color, state.preview())
         };
-        let tab_state = self.state.clone();
 
         if self.palette_only {
             return v_flex()
@@ -203,7 +198,7 @@ impl ColorPicker {
                 .gap_3()
                 .child(self.render_featured(window, cx).flex_wrap())
                 .when_some(hovered_color, |this, hovered_color| {
-                    this.child(Separator::horizontal()).child(
+                    this.child(palette_rule(cx)).child(
                         h_flex()
                             .gap_2()
                             .items_center()
@@ -226,23 +221,18 @@ impl ColorPicker {
             .p_0p5()
             .gap_3()
             .child(
-                TabBar::new("mode")
-                    .segmented()
-                    .selected_index(active_tab)
-                    .on_click(move |ix: &usize, _, cx| {
-                        tab_state.update(cx, |state, cx| state.set_active_tab(*ix, cx));
-                    })
-                    .child(Tab::new().flex_1().label("Palette"))
-                    .child(Tab::new().flex_1().label("HSLA")),
+                v_flex()
+                    .gap_2()
+                    .child(self.state.read(cx).panels.clone())
+                    .child(match active_tab {
+                        0 => self.render_palette_panel(window, cx).into_any_element(),
+                        _ => self
+                            .render_slider_tab_panel(slider_color, cx)
+                            .into_any_element(),
+                    }),
             )
-            .child(match active_tab {
-                0 => self.render_palette_panel(window, cx).into_any_element(),
-                _ => self
-                    .render_slider_tab_panel(slider_color, cx)
-                    .into_any_element(),
-            })
             .when_some(hovered_color, |this, hovered_color| {
-                this.child(Separator::horizontal()).child(
+                this.child(palette_rule(cx)).child(
                     h_flex()
                         .gap_2()
                         .items_center()
@@ -289,7 +279,7 @@ impl ColorPicker {
         v_flex()
             .gap_3()
             .child(self.render_featured(window, cx))
-            .child(Separator::horizontal())
+            .child(palette_rule(cx))
             .child(
                 v_flex()
                     .gap_1()
@@ -356,11 +346,7 @@ impl ColorPicker {
                             .flex_1()
                             .h_8()
                             .child(self.render_slider_track(hue_colors, cx))
-                            .child(
-                                Slider::new(sliders.hue())
-                                    .flex_1()
-                                    .bg(gpui::transparent_black()),
-                            ),
+                            .child(sliders.hue().clone()),
                     )
                     .child(
                         div()
@@ -394,11 +380,7 @@ impl ColorPicker {
                                 saturation_end,
                                 cx,
                             ))
-                            .child(
-                                Slider::new(sliders.saturation())
-                                    .flex_1()
-                                    .bg(gpui::transparent_black()),
-                            ),
+                            .child(sliders.saturation().clone()),
                     )
                     .child(
                         div()
@@ -428,11 +410,7 @@ impl ColorPicker {
                             .flex_1()
                             .h_8()
                             .child(self.render_slider_track(lightness_colors, cx))
-                            .child(
-                                Slider::new(sliders.lightness())
-                                    .flex_1()
-                                    .bg(gpui::transparent_black()),
-                            ),
+                            .child(sliders.lightness().clone()),
                     )
                     .child(
                         div()
@@ -462,11 +440,7 @@ impl ColorPicker {
                             .flex_1()
                             .h_8()
                             .child(self.render_slider_track_gradient(alpha_start, alpha_end, cx))
-                            .child(
-                                Slider::new(sliders.alpha())
-                                    .flex_1()
-                                    .bg(gpui::transparent_black()),
-                            ),
+                            .child(sliders.alpha().clone()),
                     )
                     .child(
                         div()
@@ -867,3 +841,18 @@ impl RenderOnce for ColorPickerButton {
 #[doc(hidden)]
 pub mod base;
 mod palette;
+
+fn palette_rule(cx: &App) -> gpui::Div {
+    div()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .absolute()
+                .h(gpui::px(1.))
+                .w_full()
+                .bg(cx.theme().border),
+        )
+}
