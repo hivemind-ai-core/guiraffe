@@ -28,6 +28,7 @@ impl Render for InputFocus {
         div().size_full().flex().flex_col().p_4().gap_4().children(
             INPUT_IDS.into_iter().enumerate().map(|(ix, id)| {
                 Input::new(&self.inputs[ix])
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .id(id)
                     .w_96()
                     .aria_label(INPUT_LABELS[ix])
