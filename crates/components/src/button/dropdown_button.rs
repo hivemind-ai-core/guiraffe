@@ -9,7 +9,7 @@ use crate::kit::{
     menu::{DropdownMenu, PopupMenu},
 };
 
-use super::{Button, ButtonVariant, ButtonVariants};
+use super::{Button, Variant};
 
 /// Group name shared by both halves, so hovering one can style the other.
 const HALVES_GROUP: &str = "dropdown-button";
@@ -26,15 +26,15 @@ pub struct DropdownButton {
     id: ElementId,
     style: StyleRefinement,
     button: Option<Button>,
-    menu:
-        Option<Box<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static>>,
+    menu: Option<MenuBuilder>,
     selected: bool,
     disabled: bool,
     menu_accessibility_label: Option<SharedString>,
     // The button props, applied to both halves. Unset means the inner
     // [`Button`] keeps whatever it was given.
     outline: bool,
-    variant: Option<ButtonVariant>,
+    variant: Option<Variant>,
+    color: Option<guiraffe_core::ColorName>,
     size: Option<Size>,
     anchor: Anchor,
 }
@@ -52,15 +52,16 @@ impl DropdownButton {
             menu_accessibility_label: None,
             outline: false,
             variant: None,
+            color: None,
             size: None,
             anchor: Anchor::TopRight,
         }
     }
 
-    fn effective_variant(&self) -> ButtonVariant {
+    fn effective_variant(&self) -> Variant {
         self.variant
-            .or_else(|| self.button.as_ref().map(Button::variant))
-            .unwrap_or_default()
+            .or_else(|| self.button.as_ref().map(Button::current_variant))
+            .unwrap_or(crate::button::Variant::Default)
     }
 
     fn effective_size(&self) -> Size {
@@ -139,8 +140,16 @@ impl Sizable for DropdownButton {
     }
 }
 
-impl ButtonVariants for DropdownButton {
-    fn with_variant(mut self, variant: ButtonVariant) -> Self {
+impl DropdownButton {
+    pub fn color(mut self, color: guiraffe_core::ColorName) -> Self {
+        self.color = Some(color);
+        self
+    }
+    pub fn size(mut self, size: guiraffe_core::Size) -> Self {
+        self.size = Some(super::element::control_dimensions(size));
+        self
+    }
+    pub fn variant(mut self, variant: Variant) -> Self {
         self.variant = Some(variant);
         self
     }
@@ -165,12 +174,15 @@ impl RenderOnce for DropdownButton {
         );
 
         let variant = self.effective_variant();
+        let color = self
+            .color
+            .or_else(|| self.button.as_ref().and_then(Button::current_color));
         let size = self.effective_size();
         let selected = self.selected || self.button.as_ref().is_some_and(Selectable::is_selected);
         // Only a ghost split has no surface at rest, so only it needs hovering
         // one half to reveal the other, and the action half to stay revealed
         // while the menu holds the trigger pressed.
-        let is_ghost = variant.is_ghost();
+        let is_ghost = variant == crate::button::Variant::Subtle;
         let menu_open = window.use_keyed_state(self.id.clone(), cx, |_, _| false);
         let is_menu_open = *menu_open.read(cx);
 
@@ -194,7 +206,8 @@ impl RenderOnce for DropdownButton {
                         .disabled(disabled)
                         .when(self.outline, |this| this.outline())
                         .with_size(size)
-                        .with_variant(variant)
+                        .variant(variant)
+                        .when_some(color, Button::color)
                         .when(is_ghost, |this| {
                             this.hover_group(HALVES_GROUP)
                                 .hover_group_held(is_menu_open)
@@ -225,7 +238,8 @@ impl RenderOnce for DropdownButton {
                         .disabled(self.disabled)
                         .when(self.outline, |this| this.outline())
                         .with_size(size)
-                        .with_variant(variant)
+                        .variant(variant)
+                        .when_some(color, Button::color)
                         .when(is_ghost, |this| this.hover_group(HALVES_GROUP))
                         .dropdown_menu_with_anchor(self.anchor, menu)
                         .on_open_change(move |open, _, cx| {
@@ -239,6 +253,9 @@ impl RenderOnce for DropdownButton {
     }
 }
 
+type MenuBuilder =
+    Box<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static>;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,7 +265,7 @@ mod tests {
         let button = Button::new("inner").label("Action");
         let dropdown = DropdownButton::new("complex-dropdown")
             .button(button)
-            .primary()
+            .variant(crate::button::Variant::Filled)
             .outline()
             .large()
             .disabled(false)
@@ -256,7 +273,7 @@ mod tests {
             .dropdown_menu_with_anchor(Anchor::BottomLeft, |menu, _, _| menu);
 
         assert!(dropdown.button.is_some());
-        assert_eq!(dropdown.variant, Some(ButtonVariant::Primary));
+        assert_eq!(dropdown.variant, Some(Variant::Filled));
         assert!(dropdown.outline);
         assert_eq!(dropdown.size, Some(Size::Large));
         assert!(!dropdown.disabled);
@@ -270,7 +287,13 @@ mod tests {
     #[gpui::test]
     fn inner_button_keeps_its_own_variant_and_size(_cx: &mut gpui::TestAppContext) {
         let dropdown = DropdownButton::new("dropdown")
-            .button(Button::new("inner").label("Action").danger().small())
+            .button(
+                Button::new("inner")
+                    .label("Action")
+                    .variant(crate::button::Variant::Filled)
+                    .color(crate::button::ColorName::Red)
+                    .small(),
+            )
             .dropdown_menu(|menu, _, _| menu);
 
         assert_eq!(dropdown.variant, None);
@@ -280,10 +303,14 @@ mod tests {
     #[gpui::test]
     fn inner_ghost_becomes_the_split_variant(_cx: &mut gpui::TestAppContext) {
         let dropdown = DropdownButton::new("dropdown")
-            .button(Button::new("inner").label("Action").ghost())
+            .button(
+                Button::new("inner")
+                    .label("Action")
+                    .variant(crate::button::Variant::Subtle),
+            )
             .dropdown_menu(|menu, _, _| menu);
 
-        assert_eq!(dropdown.effective_variant(), ButtonVariant::Ghost);
+        assert_eq!(dropdown.effective_variant(), Variant::Subtle);
     }
 
     #[gpui::test]

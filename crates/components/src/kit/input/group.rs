@@ -18,7 +18,7 @@ use gpui::{
     StyleRefinement, Styled, ViewElement, Window, div, prelude::FluentBuilder as _, px, rems,
 };
 
-use crate::button::{Button, ButtonCustomVariant, ButtonVariant, ButtonVariants};
+use crate::button::{Button, Variant};
 use crate::kit::{
     ActiveTheme as _, Disableable, FocusableExt as _, Icon, Selectable, Sizable, Size,
     StyleSized as _, StyledExt as _, h_flex,
@@ -490,7 +490,7 @@ pub struct InputGroupButton {
 impl InputGroupButton {
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
-            button: Button::new(id).ghost(),
+            button: Button::new(id).variant(crate::button::Variant::Subtle),
             size: Size::XSmall,
             style: StyleRefinement::default(),
         }
@@ -559,7 +559,7 @@ impl InputGroupButton {
         let selected = self.button.is_selected();
         let icon_only = self.button.is_icon_only();
         let ghost =
-            matches!(self.button.variant(), ButtonVariant::Ghost) && !self.button.is_outline();
+            matches!(self.button.current_variant(), Variant::Subtle) && !self.button.is_outline();
         let muted = cx.theme().muted;
         let hover = muted.opacity(if cx.theme().is_dark() { 0.5 } else { 1. });
         let compact = matches!(self.size, Size::XSmall | Size::Small);
@@ -588,15 +588,13 @@ impl InputGroupButton {
                 }
             })
             .when(ghost, |this| {
-                this.custom(
-                    ButtonCustomVariant::new(cx)
-                        .color(cx.theme().transparent)
-                        .foreground(cx.theme().foreground)
-                        .hover(hover)
-                        .active(if selected { muted } else { hover }),
-                )
-                .text_color(cx.theme().foreground)
-                .when(disabled, |this| this.opacity(0.5))
+                this.variant(guiraffe_core::Variant::Subtle)
+                    .bg(cx.theme().transparent)
+                    .text_color(cx.theme().foreground)
+                    .hover_bg(hover)
+                    .active_bg(if selected { muted } else { hover })
+                    .text_color(cx.theme().foreground)
+                    .when(disabled, |this| this.opacity(0.5))
             })
             .when(disabled, |this| this.focus_ring(false))
             .text_sm()
@@ -623,9 +621,9 @@ impl Sizable for InputGroupButton {
     }
 }
 
-impl ButtonVariants for InputGroupButton {
-    fn with_variant(mut self, variant: ButtonVariant) -> Self {
-        self.button = self.button.with_variant(variant);
+impl InputGroupButton {
+    pub fn variant(mut self, variant: Variant) -> Self {
+        self.button = self.button.variant(variant);
         self
     }
 }

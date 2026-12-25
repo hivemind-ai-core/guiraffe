@@ -8,7 +8,7 @@ use gpui::{
 };
 
 use super::handle::SurfaceHandler;
-use crate::button::{Button, ButtonCustomVariant, ButtonVariants as _};
+use crate::button::Button;
 use crate::kit::base::TestSupportExt as _;
 use crate::kit::{ActiveTheme as _, Sizable as _, ThemeStyled as _, h_flex, separator::Separator};
 
@@ -78,11 +78,8 @@ impl RenderOnce for EditMenu {
         let radius = cx.theme().radius_lg;
         // The menu family's hover, not the ghost button's: the ghost's grey
         // is the bar's own ring color and would blur the edge.
-        let item_style = ButtonCustomVariant::new(cx)
-            .color(cx.theme().transparent)
-            .foreground(cx.theme().popover_foreground)
-            .hover(cx.theme().accent)
-            .active(cx.theme().accent);
+        let item_color = cx.theme().popover_foreground;
+        let item_hover = cx.theme().accent;
         let last = self.items.len().saturating_sub(1);
         let items = self.items.into_iter().enumerate().flat_map(|(ix, item)| {
             let on_click = item.on_click;
@@ -101,7 +98,10 @@ impl RenderOnce for EditMenu {
                 .test_support()
                 .child(
                     Button::new(ix)
-                        .custom(item_style)
+                        .variant(guiraffe_core::Variant::Subtle)
+                        .text_color(item_color)
+                        .hover_bg(item_hover)
+                        .active_bg(item_hover)
                         // This is a finger's menu wherever it shows: body
                         // text in a 32px row.
                         .large()

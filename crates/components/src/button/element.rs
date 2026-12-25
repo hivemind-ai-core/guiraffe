@@ -20,24 +20,178 @@ use gpui::{
 /// foreground, which the theme already keeps legible against that fill.
 const FOCUS_LINE_OPACITY: f32 = 0.6;
 
-#[derive(Default, Clone, Copy)]
-pub enum ButtonRounded {
-    None,
-    Small,
-    #[default]
-    Medium,
-    Large,
-    Size(Pixels),
+use guiraffe_core::{
+    ColorName, FocusIndicator, FocusPolicy, GuiraffeTheme, ResolvedFocus, Size as ControlSize,
+    StyleContext, Variant,
+};
+
+/// Data shared by the Rust builder and document buttons.
+/// Handlers, child elements and the element id belong to the button itself.
+#[derive(Clone, Debug)]
+pub struct ButtonProps {
+    pub label: Option<SharedString>,
+    pub variant: Variant,
+    pub color: Option<ColorName>,
+    pub size: Option<ControlSize>,
+    pub radius: ControlSize,
+    pub disabled: bool,
+    pub loading: bool,
+    pub selected: bool,
+    pub open: bool,
+    pub dropdown_caret: bool,
+    pub focus_ring: bool,
+    pub focus_policy: FocusPolicy,
+    pub tab_stop: bool,
+    pub tab_index: isize,
+    pub compact: bool,
+    pub outline: bool,
+    pub toggled: Option<bool>,
+    pub path: Option<SharedString>,
+    pub accessibility_label: Option<SharedString>,
+    pub tooltip: Option<SharedString>,
 }
 
-impl From<Pixels> for ButtonRounded {
-    fn from(px: Pixels) -> Self {
-        ButtonRounded::Size(px)
+impl Default for ButtonProps {
+    fn default() -> Self {
+        Self {
+            label: None,
+            variant: Variant::Default,
+            color: None,
+            size: None,
+            radius: ControlSize::Md,
+            disabled: false,
+            loading: false,
+            selected: false,
+            open: false,
+            dropdown_caret: false,
+            focus_ring: true,
+            focus_policy: FocusPolicy::default(),
+            tab_stop: true,
+            tab_index: 0,
+            compact: false,
+            outline: false,
+            toggled: None,
+            path: None,
+            accessibility_label: None,
+            tooltip: None,
+        }
+    }
+}
+
+// Explicit document sizes use the theme's control height. Inherited sizes keep
+// the compact toolbar geometry of the original renderer.
+pub(super) fn control_dimensions(size: ControlSize) -> Size {
+    Size::Size(gpui::px(size.control_height()))
+}
+
+impl Button {
+    pub fn props(mut self, props: ButtonProps) -> Self {
+        self.label = props.label;
+        self.variant = props.variant;
+        self.color = props.color;
+        self.size = props.size.map(control_dimensions);
+        self.inherit_scope = false;
+        self.radius = props.radius;
+        self.disabled = props.disabled;
+        self.loading = props.loading;
+        self.selected = props.selected;
+        self.open = props.open;
+        self.dropdown_caret = props.dropdown_caret;
+        self.focus_ring_enabled = props.focus_ring;
+        self.focus_policy = props.focus_policy;
+        self.tab_stop = props.tab_stop;
+        self.tab_index = props.tab_index;
+        self.compact = props.compact;
+        self.outline = props.outline;
+        self.toggled = props.toggled.map(Into::into);
+        self.path = props.path;
+        self.accessibility_label = props.accessibility_label;
+        self.tooltip = props.tooltip.map(|t| (t, None));
+        self
+    }
+    pub fn variant(mut self, variant: Variant) -> Self {
+        self.variant = variant;
+        self
+    }
+    pub fn color(mut self, color: ColorName) -> Self {
+        self.color = Some(color);
+        self
+    }
+    pub fn radius(mut self, radius: ControlSize) -> Self {
+        self.radius = radius;
+        self
+    }
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.size = Some(control_dimensions(size));
+        self
+    }
+    /// Override the background while hovered.
+    pub fn hover_bg(mut self, color: Hsla) -> Self {
+        self.hover_bg = Some(color);
+        self
+    }
+    /// Override the background while pressed or selected.
+    pub fn active_bg(mut self, color: Hsla) -> Self {
+        self.active_bg = Some(color);
+        self
+    }
+    /// Join Tab navigation only when inside a form focus scope.
+    pub fn inherit_focus_scope(mut self) -> Self {
+        self.inherit_scope = true;
+        self
+    }
+    pub fn focus_policy(mut self, policy: FocusPolicy) -> Self {
+        self.focus_policy = policy;
+        self
+    }
+
+    fn paint(&self, cx: &App) -> Paint {
+        use ColorName::*;
+        use Variant::*;
+        let theme = GuiraffeTheme::global(cx);
+        if self.selected
+            && self.color.is_none()
+            && matches!(self.variant, Default | Subtle | Filled)
+            && theme.has_selected()
+        {
+            let selected = theme.selected_colors(None);
+            let fill = selected.fill.to_hsla();
+            return Paint::Custom(Ink {
+                color: fill,
+                foreground: selected.foreground.to_hsla(),
+                hover: fill,
+                active: fill,
+                shadow: false,
+            });
+        }
+        match (self.variant, self.color) {
+            (Default, _) => Paint::Default,
+            (Subtle, None) => Paint::Ghost,
+            (Transparent, None) if matches!(self.role, RoleOverride::Role(Role::Link)) => {
+                Paint::Link
+            }
+            (Transparent, None) => Paint::Text,
+            (Filled | Outline, None) => Paint::Primary,
+            (Filled | Outline, Some(Red)) => Paint::Danger,
+            (Filled | Outline, Some(Orange)) => Paint::Warning,
+            (Filled | Outline, Some(Green)) => Paint::Success,
+            (Filled | Outline, Some(Blue)) => Paint::Info,
+            (variant, color) => {
+                let colors = theme.variant(color, variant);
+                Paint::Custom(Ink {
+                    color: colors.background.to_hsla(),
+                    foreground: colors.foreground.to_hsla(),
+                    hover: colors.hover.to_hsla(),
+                    active: colors.hover.to_hsla(),
+                    shadow: false,
+                })
+            }
+        }
     }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct ButtonCustomVariant {
+struct Ink {
     color: Hsla,
     foreground: Hsla,
     shadow: bool,
@@ -45,109 +199,12 @@ pub struct ButtonCustomVariant {
     active: Hsla,
 }
 
-pub trait ButtonVariants: Sized {
-    fn with_variant(self, variant: ButtonVariant) -> Self;
-
-    /// With the primary style for the Button.
-    fn primary(self) -> Self {
-        self.with_variant(ButtonVariant::Primary)
-    }
-
-    /// With the secondary style for the Button.
-    fn secondary(self) -> Self {
-        self.with_variant(ButtonVariant::Secondary)
-    }
-
-    /// With the danger style for the Button.
-    fn danger(self) -> Self {
-        self.with_variant(ButtonVariant::Danger)
-    }
-
-    /// With the warning style for the Button.
-    fn warning(self) -> Self {
-        self.with_variant(ButtonVariant::Warning)
-    }
-
-    /// With the success style for the Button.
-    fn success(self) -> Self {
-        self.with_variant(ButtonVariant::Success)
-    }
-
-    /// With the info style for the Button.
-    fn info(self) -> Self {
-        self.with_variant(ButtonVariant::Info)
-    }
-
-    /// With the ghost style for the Button.
-    fn ghost(self) -> Self {
-        self.with_variant(ButtonVariant::Ghost)
-    }
-
-    /// With the link style for the Button.
-    fn link(self) -> Self {
-        self.with_variant(ButtonVariant::Link)
-    }
-
-    /// With the text style for the Button, it will no padding look like a normal text.
-    fn text(self) -> Self {
-        self.with_variant(ButtonVariant::Text)
-    }
-
-    /// With the custom style for the Button.
-    fn custom(self, style: ButtonCustomVariant) -> Self {
-        self.with_variant(ButtonVariant::Custom(style))
-    }
-}
-
-impl ButtonCustomVariant {
-    pub fn new(cx: &App) -> Self {
-        Self {
-            color: cx.theme().transparent,
-            foreground: cx.theme().foreground,
-            hover: cx.theme().transparent,
-            active: cx.theme().transparent,
-            shadow: false,
-        }
-    }
-
-    /// Set background color, default is transparent.
-    pub fn color(mut self, color: Hsla) -> Self {
-        self.color = color;
-        self
-    }
-
-    /// Set foreground color, default is theme foreground.
-    pub fn foreground(mut self, color: Hsla) -> Self {
-        self.foreground = color;
-        self
-    }
-
-    /// Set hover background color, default is transparent.
-    pub fn hover(mut self, color: Hsla) -> Self {
-        self.hover = color;
-        self
-    }
-
-    /// Set active background color, default is transparent.
-    pub fn active(mut self, color: Hsla) -> Self {
-        self.active = color;
-        self
-    }
-
-    /// Set shadow, default is false.
-    pub fn shadow(mut self, shadow: bool) -> Self {
-        self.shadow = shadow;
-        self
-    }
-}
-
 /// The variant of the Button.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
-pub enum ButtonVariant {
+enum Paint {
     #[default]
     Default,
     Primary,
-    Secondary,
     Danger,
     Info,
     Success,
@@ -155,10 +212,10 @@ pub enum ButtonVariant {
     Ghost,
     Link,
     Text,
-    Custom(ButtonCustomVariant),
+    Custom(Ink),
 }
 
-impl ButtonVariant {
+impl Paint {
     #[inline]
     pub fn is_link(&self) -> bool {
         matches!(self, Self::Link)
@@ -204,27 +261,29 @@ pub struct Button {
     open: bool,
     toggled: Option<gpui::accesskit::Toggled>,
     role: RoleOverride,
-    variant: ButtonVariant,
-    rounded: ButtonRounded,
+    variant: Variant,
+    color: Option<ColorName>,
+    radius: ControlSize,
+    focus_policy: FocusPolicy,
+    inherit_scope: bool,
+    hover_bg: Option<Hsla>,
+    active_bg: Option<Hsla>,
     outline: bool,
     border_corners: Corners<bool>,
     border_edges: Edges<bool>,
     dropdown_caret: bool,
     hover_group: Option<SharedString>,
     hover_group_held: bool,
-    size: Size,
+    size: Option<Size>,
     content_style: StyleRefinement,
     icon_size: Option<Size>,
     compact: bool,
-    tooltip: Option<(
-        SharedString,
-        Option<(Rc<Box<dyn gpui::Action>>, Option<SharedString>)>,
-    )>,
+    tooltip: Option<TooltipSpec>,
     tooltip_placement: Option<Placement>,
     tooltip_show_delay: Option<Duration>,
-    tooltip_builder: Option<Rc<dyn Fn(&mut Window, &mut App) -> gpui::AnyView>>,
-    on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
-    on_hover: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
+    tooltip_builder: Option<TooltipBuilder>,
+    on_click: Option<ClickHandler>,
+    on_hover: Option<HoverHandler>,
     loading: bool,
     loading_icon: Option<Icon>,
     focus_ring_enabled: bool,
@@ -257,8 +316,13 @@ impl Button {
             open: false,
             toggled: None,
             role: RoleOverride::default(),
-            variant: ButtonVariant::default(),
-            rounded: ButtonRounded::Medium,
+            variant: Variant::Default,
+            color: None,
+            radius: ControlSize::Md,
+            focus_policy: FocusPolicy::default(),
+            inherit_scope: false,
+            hover_bg: None,
+            active_bg: None,
             border_corners: Corners {
                 top_left: true,
                 top_right: true,
@@ -266,7 +330,7 @@ impl Button {
                 bottom_left: true,
             },
             border_edges: Edges::all(true),
-            size: Size::Medium,
+            size: None,
             content_style: StyleRefinement::default(),
             icon_size: None,
             tooltip: None,
@@ -296,7 +360,10 @@ impl Button {
         self
     }
 
-    pub(crate) fn variant(&self) -> ButtonVariant {
+    pub(super) fn current_color(&self) -> Option<ColorName> {
+        self.color
+    }
+    pub(crate) fn current_variant(&self) -> Variant {
         self.variant
     }
 
@@ -310,6 +377,13 @@ impl Button {
 
     pub(super) fn button_size(&self) -> Size {
         self.size
+            .unwrap_or_else(|| match StyleContext::current().control_size {
+                ControlSize::Xs => Size::XSmall,
+                ControlSize::Sm => Size::Small,
+                ControlSize::Md => Size::Medium,
+                ControlSize::Lg => Size::Large,
+                ControlSize::Xl => control_dimensions(ControlSize::Xl),
+            })
     }
 
     pub(crate) fn is_disabled(&self) -> bool {
@@ -333,12 +407,6 @@ impl Button {
     /// Set the outline style of the Button.
     pub fn outline(mut self) -> Self {
         self.outline = true;
-        self
-    }
-
-    /// Set the border radius of the Button.
-    pub fn rounded(mut self, rounded: impl Into<ButtonRounded>) -> Self {
-        self.rounded = rounded.into();
         self
     }
 
@@ -498,6 +566,7 @@ impl Button {
     ///
     /// Default is true.
     pub fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.inherit_scope = false;
         self.tab_stop = tab_stop;
         self
     }
@@ -588,19 +657,12 @@ impl Selectable for Button {
 
 impl Sizable for Button {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = size.into();
+        self.size = Some(size.into());
         self
     }
 
     fn prepare_for_toolbar(self) -> Self {
-        self.ghost().compact()
-    }
-}
-
-impl ButtonVariants for Button {
-    fn with_variant(mut self, variant: ButtonVariant) -> Self {
-        self.variant = variant;
-        self
+        self.variant(Variant::Subtle).compact()
     }
 }
 
@@ -625,7 +687,21 @@ impl InteractiveElement for Button {
 impl RenderOnce for Button {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         self.mount_path(window, cx);
-        let style: ButtonVariant = self.variant;
+        let mut style = self.paint(cx);
+        self.outline |= self.variant == Variant::Outline;
+        let size = self.button_size();
+        let policy = self.focus_policy.resolve_in(
+            ResolvedFocus {
+                pointer: false,
+                tab: if self.inherit_scope {
+                    guiraffe_core::tab_stop(None)
+                } else {
+                    self.tab_stop
+                },
+                indicator: FocusIndicator::Focused,
+            },
+            cx,
+        );
         let interactive = self.interactive();
         let hoverable = self.hoverable();
         let disabled = self.disabled;
@@ -637,13 +713,38 @@ impl RenderOnce for Button {
         let hover_group_held = self.hover_group_held;
         let mut base = self.base;
         let children = self.children;
-        let instance_style = base.style().clone();
+        let mut instance_style = base.style().clone();
+        // An explicit interaction palette supplies the base ink for all the
+        // states. Resolve it once so the resting tint, selection and disabled
+        // treatment all use the same unmodified source colors.
+        if let Some(hover) = self.hover_bg
+            && let Some(foreground) = instance_style.text.color
+            && let Some(color) = instance_style
+                .background
+                .as_ref()
+                .map_or(Some(cx.theme().transparent), |fill| {
+                    fill.color().and_then(|bg| bg.as_solid())
+                })
+        {
+            style = Paint::Custom(Ink {
+                color,
+                foreground,
+                hover,
+                active: self.active_bg.unwrap_or(cx.theme().transparent),
+                shadow: false,
+            });
+            instance_style.background = None;
+            instance_style.text.color = None;
+        }
         let normal_style = style.normal(self.outline, cx);
-        let selected_style = style.selected(self.outline, cx);
-        let disabled_style = style.disabled(self.outline, cx);
-        let icon_size = self.icon_size.unwrap_or_else(|| match self.size {
+        let mut selected_style = style.selected(self.outline, cx);
+        if let Some(bg) = self.active_bg {
+            selected_style.bg = bg.into();
+        }
+        let disabled_style = style.disabled_with_base(self.outline, &instance_style, cx);
+        let icon_size = self.icon_size.unwrap_or_else(|| match size {
             Size::Size(v) => Size::Size(v * 0.75),
-            _ => self.size,
+            _ => size,
         });
         let has_content = self.icon.is_some() || self.label.is_some() || !children.is_empty();
         // Only borderless variants use this; the others tint their border.
@@ -663,14 +764,14 @@ impl RenderOnce for Button {
         });
         let is_focused = focus_handle.is_focused(window);
 
-        let rounding = match self.rounded {
-            ButtonRounded::Small => cx.theme().radius * 0.5,
-            ButtonRounded::Medium => cx.theme().radius,
-            ButtonRounded::Large => cx.theme().radius * 2.0,
-            ButtonRounded::Size(px) => px,
-            ButtonRounded::None => Pixels::ZERO,
+        let rounding = match self.radius {
+            ControlSize::Xs => Pixels::ZERO,
+            ControlSize::Sm => cx.theme().radius * 0.5,
+            ControlSize::Md => cx.theme().radius,
+            ControlSize::Lg => cx.theme().radius * 2.0,
+            ControlSize::Xl => cx.theme().radius * 3.0,
         };
-
+        let pointer_focus = focus_handle.clone();
         let root = base
             .cursor_default()
             .flex()
@@ -679,7 +780,7 @@ impl RenderOnce for Button {
             .justify_center()
             .cursor_default()
             .when(
-                interactive && (self.variant.is_link() || self.variant.is_text()),
+                interactive && (style.is_link() || style.is_text()),
                 |this| this.cursor_pointer(),
             )
             .when(
@@ -689,7 +790,7 @@ impl RenderOnce for Button {
             .when(!style.no_padding(), |this| {
                 if self.label.is_none() && children.is_empty() {
                     // Icon Button
-                    match self.size {
+                    match size {
                         Size::Size(px) => this.size(px),
                         Size::XSmall => this.size_5(),
                         Size::Small => this.size_6(),
@@ -697,7 +798,7 @@ impl RenderOnce for Button {
                     }
                 } else {
                     // Normal Button
-                    match self.size {
+                    match size {
                         Size::Size(size) => this.px(size * 0.2),
                         Size::XSmall => this.h_5().px_1().when(self.compact, |this| this.min_w_5()),
                         Size::Small => this
@@ -727,7 +828,7 @@ impl RenderOnce for Button {
             .when(self.border_corners.bottom_right, |this| {
                 this.rounded_br(rounding)
             })
-            .when(self.variant.is_default() || self.outline, |this| {
+            .when(style.is_default() || self.outline, |this| {
                 this.when(self.border_edges.left, |this| this.border_l_1())
                     .when(self.border_edges.right, |this| this.border_r_1())
                     .when(self.border_edges.top, |this| this.border_t_1())
@@ -743,7 +844,7 @@ impl RenderOnce for Button {
                     .when(interactive, |this| {
                         this.active(|this| {
                             let active_style = style.active(self.outline, cx);
-                            this.bg(active_style.bg)
+                            this.bg(self.active_bg.map_or(active_style.bg, Into::into))
                                 .border_color(active_style.border)
                                 .text_color(active_style.fg)
                         })
@@ -762,7 +863,7 @@ impl RenderOnce for Button {
                     return this;
                 }
                 let hover_style = style.hovered(self.outline, cx);
-                this.bg(hover_style.bg)
+                this.bg(self.hover_bg.map_or(hover_style.bg, Into::into))
                     .border_color(hover_style.border)
                     .text_color(hover_style.fg)
             })
@@ -785,8 +886,8 @@ impl RenderOnce for Button {
             .whitespace_nowrap()
             .items_center()
             .justify_center()
-            .button_text_size(self.size)
-            .map(|this| match self.size {
+            .button_text_size(size)
+            .map(|this| match size {
                 Size::XSmall => this.gap_1(),
                 Size::Small => this.gap_1(),
                 _ => this.gap_2(),
@@ -811,10 +912,10 @@ impl RenderOnce for Button {
             .children(children)
             .when(self.dropdown_caret, |this| {
                 this.when(has_content, |this| this.justify_between())
-                    .child(Caret::new(self.size).text_color(normal_style.fg.opacity(0.75)))
+                    .child(Caret::new(size).text_color(normal_style.fg.opacity(0.75)))
             });
         root.role(self.role.resolve(|| {
-            if self.variant.is_link() {
+            if style.is_link() {
                 Role::Link
             } else {
                 Role::Button
@@ -822,8 +923,7 @@ impl RenderOnce for Button {
         }))
         .selected(selected)
         .disabled(disabled)
-        // Base layers semantic states over the builder chain, so the caller's
-        // own style is replayed inside each state to keep it the closest layer.
+        // Disabled ink takes precedence over caller colors, including on selected buttons.
         .styles(|styles| {
             styles
                 .selected(|style| {
@@ -835,11 +935,11 @@ impl RenderOnce for Button {
                 })
                 .disabled(|style| {
                     style
-                        .bg(disabled_style.bg)
-                        .text_color(disabled_style.fg)
                         .border_color(disabled_style.border)
                         .shadow_none()
                         .refine_style(&instance_style)
+                        .bg(disabled_style.bg)
+                        .text_color(disabled_style.fg)
                 })
         })
         .when_some(accessibility_label, |this, label| {
@@ -851,7 +951,7 @@ impl RenderOnce for Button {
         .when_some(self.toggled, |this, toggled| this.aria_toggled(toggled))
         .track_focus(&focus_handle)
         .tab_index(self.tab_index)
-        .tab_stop(self.tab_stop)
+        .tab_stop(policy.tab)
         .child(content)
         // Fade the whole button while loading, so every variant is dimmed by
         // the same amount. Fading `bg`, `border` and `fg` one by one instead
@@ -866,7 +966,9 @@ impl RenderOnce for Button {
                     return;
                 }
 
-                // Avoid focus on mouse down.
+                if policy.pointer {
+                    pointer_focus.focus(window, cx);
+                }
                 window.prevent_default();
 
                 // Pressing a button must not start the window-level text selection.
@@ -917,13 +1019,15 @@ impl RenderOnce for Button {
                 this
             }
         })
-        .when(is_focused && self.focus_ring_enabled, |this| {
-            focus_style(this, focus_line, window, cx)
-        })
+        .when(
+            self.focus_ring_enabled
+                && policy.indicator_visible(is_focused, window.last_input_was_keyboard()),
+            |this| focus_style(this, focus_line, window, cx),
+        )
     }
 }
 
-struct ButtonVariantStyle {
+struct PaintStyle {
     bg: Background,
     border: Hsla,
     fg: Hsla,
@@ -938,7 +1042,7 @@ enum ButtonStyleState {
     Active,
 }
 
-impl ButtonVariant {
+impl Paint {
     fn outline_background(&self, state: ButtonStyleState, cx: &mut App) -> Background {
         match (self, state) {
             (Self::Default, ButtonStyleState::Normal) => cx.theme().input_background().into(),
@@ -960,15 +1064,6 @@ impl ButtonVariant {
             }
             (Self::Primary, ButtonStyleState::Active) => {
                 cx.theme().tokens.primary_active.background.opacity(0.4)
-            }
-            (Self::Secondary, ButtonStyleState::Normal) => {
-                cx.theme().tokens.secondary.background.opacity(0.1)
-            }
-            (Self::Secondary, ButtonStyleState::Hovered) => {
-                cx.theme().tokens.secondary_hover.background.opacity(0.2)
-            }
-            (Self::Secondary, ButtonStyleState::Active) => {
-                cx.theme().tokens.secondary_active.background.opacity(0.4)
             }
             (Self::Danger, ButtonStyleState::Normal) => {
                 cx.theme().tokens.danger.background.opacity(0.1)
@@ -1019,7 +1114,6 @@ impl ButtonVariant {
         match self {
             Self::Default => cx.theme().tokens.button.into(),
             Self::Primary => cx.theme().tokens.button_primary.into(),
-            Self::Secondary => cx.theme().tokens.button_secondary.into(),
             Self::Danger => cx.theme().tokens.button_danger.into(),
             Self::Warning => cx.theme().tokens.button_warning.into(),
             Self::Success => cx.theme().tokens.button_success.into(),
@@ -1037,13 +1131,6 @@ impl ButtonVariant {
                     cx.theme().primary
                 } else {
                     cx.theme().button_primary_foreground
-                }
-            }
-            Self::Secondary => {
-                if outline {
-                    cx.theme().secondary_foreground
-                } else {
-                    cx.theme().button_secondary_foreground
                 }
             }
             Self::Ghost => cx.theme().secondary_foreground,
@@ -1084,7 +1171,6 @@ impl ButtonVariant {
     fn border_color(&self, outline: bool, cx: &mut App) -> Hsla {
         match self {
             Self::Default => cx.theme().input,
-            Self::Secondary => cx.theme().border,
             Self::Primary => cx.theme().primary,
             Self::Danger => {
                 if outline {
@@ -1126,10 +1212,7 @@ impl ButtonVariant {
     }
 
     fn underline(&self, _: &App) -> bool {
-        match self {
-            Self::Link => true,
-            _ => false,
-        }
+        matches!(self, Self::Link)
     }
 
     fn shadow(&self, _outline: bool, _: &App) -> bool {
@@ -1139,14 +1222,14 @@ impl ButtonVariant {
         }
     }
 
-    fn normal(&self, outline: bool, cx: &mut App) -> ButtonVariantStyle {
+    fn normal(&self, outline: bool, cx: &mut App) -> PaintStyle {
         let bg = self.bg_color(outline, cx);
         let border = self.border_color(outline, cx);
         let fg = self.text_color(outline, cx);
         let underline = self.underline(cx);
         let shadow = self.shadow(outline, cx);
 
-        ButtonVariantStyle {
+        PaintStyle {
             bg,
             border,
             fg,
@@ -1155,7 +1238,7 @@ impl ButtonVariant {
         }
     }
 
-    fn hovered(&self, outline: bool, cx: &mut App) -> ButtonVariantStyle {
+    fn hovered(&self, outline: bool, cx: &mut App) -> PaintStyle {
         let bg: Background = match self {
             Self::Default => {
                 if outline {
@@ -1169,13 +1252,6 @@ impl ButtonVariant {
                     self.outline_background(ButtonStyleState::Hovered, cx)
                 } else {
                     cx.theme().tokens.button_primary_hover.into()
-                }
-            }
-            Self::Secondary => {
-                if outline {
-                    self.outline_background(ButtonStyleState::Hovered, cx)
-                } else {
-                    cx.theme().tokens.button_secondary_hover.into()
                 }
             }
             Self::Danger => {
@@ -1230,7 +1306,7 @@ impl ButtonVariant {
         let underline = self.underline(cx);
         let shadow = self.shadow(outline, cx);
 
-        ButtonVariantStyle {
+        PaintStyle {
             bg,
             border,
             fg,
@@ -1239,7 +1315,7 @@ impl ButtonVariant {
         }
     }
 
-    fn active(&self, outline: bool, cx: &mut App) -> ButtonVariantStyle {
+    fn active(&self, outline: bool, cx: &mut App) -> PaintStyle {
         let bg = match self {
             Self::Default => {
                 if outline {
@@ -1253,13 +1329,6 @@ impl ButtonVariant {
                     self.outline_background(ButtonStyleState::Active, cx)
                 } else {
                     cx.theme().tokens.button_primary_active.into()
-                }
-            }
-            Self::Secondary => {
-                if outline {
-                    self.outline_background(ButtonStyleState::Active, cx)
-                } else {
-                    cx.theme().tokens.button_secondary_active.into()
                 }
             }
             Self::Ghost => cx.theme().tokens.button_active.into(),
@@ -1304,7 +1373,7 @@ impl ButtonVariant {
         let underline = self.underline(cx);
         let shadow = self.shadow(outline, cx);
 
-        ButtonVariantStyle {
+        PaintStyle {
             bg,
             border,
             fg,
@@ -1313,11 +1382,11 @@ impl ButtonVariant {
         }
     }
 
-    fn selected(&self, outline: bool, cx: &mut App) -> ButtonVariantStyle {
+    fn selected(&self, outline: bool, cx: &mut App) -> PaintStyle {
         if outline {
             let active_style = self.active(outline, cx);
 
-            return ButtonVariantStyle {
+            return PaintStyle {
                 fg: self.text_color(outline, cx),
                 ..active_style
             };
@@ -1326,7 +1395,6 @@ impl ButtonVariant {
         let bg = match self {
             Self::Default => cx.theme().tokens.button_active.into(),
             Self::Primary => cx.theme().tokens.button_primary_active.into(),
-            Self::Secondary => cx.theme().tokens.button_secondary_active.into(),
             Self::Ghost => cx.theme().tokens.secondary_active.into(),
             Self::Danger => cx.theme().tokens.button_danger_active.into(),
             Self::Warning => cx.theme().tokens.button_warning_active.into(),
@@ -1346,7 +1414,7 @@ impl ButtonVariant {
         let underline = self.underline(cx);
         let shadow = self.shadow(outline, cx);
 
-        ButtonVariantStyle {
+        PaintStyle {
             bg,
             border,
             fg,
@@ -1355,7 +1423,20 @@ impl ButtonVariant {
         }
     }
 
-    fn disabled(&self, outline: bool, cx: &mut App) -> ButtonVariantStyle {
+    fn disabled_with_base(
+        &self,
+        outline: bool,
+        base: &StyleRefinement,
+        cx: &mut App,
+    ) -> PaintStyle {
+        let mut paint = self.disabled(outline, cx);
+        if let Some(bg) = base.background.as_ref().and_then(gpui::Fill::color) {
+            paint.bg = bg.opacity(0.15);
+        }
+        paint
+    }
+
+    fn disabled(&self, outline: bool, cx: &mut App) -> PaintStyle {
         let bg = match self {
             Self::Default | Self::Link | Self::Ghost | Self::Text => cx.theme().transparent.into(),
             Self::Primary => cx.theme().tokens.button_primary.background.opacity(0.15),
@@ -1363,7 +1444,6 @@ impl ButtonVariant {
             Self::Warning => cx.theme().tokens.button_warning.background.opacity(0.15),
             Self::Success => cx.theme().tokens.button_success.background.opacity(0.15),
             Self::Info => cx.theme().tokens.button_info.background.opacity(0.15),
-            Self::Secondary => cx.theme().tokens.button_secondary.background.opacity(1.5),
             Self::Custom(style) => style.color.opacity(0.15).into(),
         };
         let fg = cx.theme().muted_foreground.opacity(0.5);
@@ -1381,7 +1461,6 @@ impl ButtonVariant {
         } else {
             let border = match self {
                 Self::Primary => cx.theme().button_primary.opacity(0.15),
-                Self::Secondary => cx.theme().button_secondary.opacity(1.5),
                 Self::Danger => cx.theme().button_danger.opacity(0.15),
                 Self::Warning => cx.theme().button_warning.opacity(0.15),
                 Self::Success => cx.theme().button_success.opacity(0.15),
@@ -1395,7 +1474,7 @@ impl ButtonVariant {
         let underline = self.underline(cx);
         let shadow = false;
 
-        ButtonVariantStyle {
+        PaintStyle {
             bg,
             border,
             fg,
@@ -1404,6 +1483,17 @@ impl ButtonVariant {
         }
     }
 }
+
+type TooltipSpec = (
+    SharedString,
+    Option<(Rc<Box<dyn gpui::Action>>, Option<SharedString>)>,
+);
+
+type TooltipBuilder = Rc<dyn Fn(&mut Window, &mut App) -> gpui::AnyView>;
+
+type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+type HoverHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
 #[cfg(test)]
 mod tests {
@@ -1521,7 +1611,7 @@ mod tests {
             window.draw(cx).clear(cx);
         });
         for key in ["enter", "space"] {
-            let keystroke = Keystroke::parse(key).unwrap();
+            let keystroke = Keystroke::parse(key).unwrap_or_else(|error| panic!("{error:?}"));
             cx.simulate_event(KeyDownEvent {
                 keystroke: keystroke.clone(),
                 is_held: false,
@@ -1579,11 +1669,11 @@ mod tests {
 
         let button = cx.update(|window, _| {
             crate::kit::base::test_support::find(window, &[], &ElementId::from("details"))
-                .expect("button is painted")
+                .unwrap_or_else(|| panic!("button is painted"))
         });
         assert_eq!(button.focused(), Some(true));
 
-        let keystroke = Keystroke::parse("enter").unwrap();
+        let keystroke = Keystroke::parse("enter").unwrap_or_else(|error| panic!("{error:?}"));
         cx.simulate_event(KeyDownEvent {
             keystroke: keystroke.clone(),
             is_held: false,
@@ -1697,7 +1787,8 @@ mod tests {
                                 .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
                         )
                         .loading(self.loading)
-                        .size(px(100.)),
+                        .w(px(100.))
+                        .h(px(100.)),
                 )
             }
         }
@@ -1730,7 +1821,7 @@ mod tests {
     fn test_button_builder(_cx: &mut gpui::TestAppContext) {
         let button = Button::new("complex-button")
             .label("Save Changes")
-            .primary()
+            .variant(Variant::Filled)
             .outline()
             .large()
             .tooltip("Click to save")
@@ -1742,13 +1833,13 @@ mod tests {
             .tab_index(1)
             .tab_stop(true)
             .dropdown_caret(false)
-            .rounded(ButtonRounded::Medium)
+            .radius(ControlSize::Md)
             .on_click(|_, _, _| {});
 
         assert_eq!(button.label, Some("Save Changes".into()));
-        assert_eq!(button.variant, ButtonVariant::Primary);
+        assert_eq!(button.variant, Variant::Filled);
         assert!(button.outline);
-        assert_eq!(button.size, Size::Large);
+        assert_eq!(button.button_size(), Size::Large);
         assert!(button.tooltip.is_some());
         assert_eq!(button.tooltip_show_delay, Some(Duration::from_millis(100)));
         assert!(button.compact);
@@ -1760,7 +1851,7 @@ mod tests {
         assert_eq!(button.tab_index, 1);
         assert!(button.tab_stop);
         assert!(!button.dropdown_caret);
-        assert!(matches!(button.rounded, ButtonRounded::Medium));
+        assert!(matches!(button.radius, ControlSize::Md));
     }
 
     /// A button paints an open popup the way it paints a selection, but the
@@ -1820,14 +1911,14 @@ mod tests {
     #[gpui::test]
     fn test_button_variant_methods(_cx: &mut gpui::TestAppContext) {
         // Test variant check methods
-        assert!(ButtonVariant::Link.is_link());
-        assert!(ButtonVariant::Text.is_text());
-        assert!(ButtonVariant::Ghost.is_ghost());
+        assert!(Paint::Link.is_link());
+        assert!(Paint::Text.is_text());
+        assert!(Paint::Ghost.is_ghost());
 
         // Test no_padding logic
-        assert!(ButtonVariant::Link.no_padding());
-        assert!(ButtonVariant::Text.no_padding());
-        assert!(!ButtonVariant::Ghost.no_padding());
+        assert!(Paint::Link.no_padding());
+        assert!(Paint::Text.no_padding());
+        assert!(!Paint::Ghost.no_padding());
     }
 
     #[gpui::test]
@@ -1838,11 +1929,14 @@ mod tests {
 
         impl Render for LinkButtonHarness {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                Button::new("link-button").link().child(
-                    div()
-                        .debug_selector(|| "link-button-child".into())
-                        .child("Visible link button"),
-                )
+                Button::new("link-button")
+                    .variant(Variant::Transparent)
+                    .role(Role::Link)
+                    .child(
+                        div()
+                            .debug_selector(|| "link-button-child".into())
+                            .child("Visible link button"),
+                    )
             }
         }
 
@@ -1852,7 +1946,7 @@ mod tests {
 
         let bounds = cx
             .debug_bounds("link-button-child")
-            .expect("link button child must participate in layout and prepaint");
+            .unwrap_or_else(|| panic!("link button child must participate in layout and prepaint"));
         assert!(bounds.size.width > px(0.));
         assert!(bounds.size.height > px(0.));
     }
@@ -1892,9 +1986,9 @@ mod tests {
         let (_, cx) = cx.add_window_view(|_, _| CompleteButtonHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
-        let bounds = cx
-            .debug_bounds("button-custom-content")
-            .expect("application content must prepaint through the Base child seam");
+        let bounds = cx.debug_bounds("button-custom-content").unwrap_or_else(|| {
+            panic!("application content must prepaint through the Base child seam")
+        });
         assert!(bounds.size.width > px(0.));
         assert!(bounds.size.height > px(0.));
     }
@@ -1904,7 +1998,7 @@ mod tests {
         cx.update(crate::kit::init);
         let window = cx.add_empty_window();
         window.update(|_, cx| {
-            let variant = ButtonVariant::Danger;
+            let variant = Paint::Danger;
             let active_style = variant.active(true, cx);
             let selected_style = variant.selected(true, cx);
 
@@ -1929,19 +2023,19 @@ mod tests {
                     "button.primary.active.background": "linear-gradient(155deg, #3730A3, #0E7490)"
                 }
             }))
-            .unwrap();
+            .unwrap_or_else(|error| panic!("{error:?}"));
             crate::kit::Theme::global_mut(cx).apply_config(&std::rc::Rc::new(config));
 
             assert_eq!(
-                ButtonVariant::Primary.normal(false, cx).bg,
+                Paint::Primary.normal(false, cx).bg,
                 cx.theme().tokens.button_primary.into()
             );
             assert_eq!(
-                ButtonVariant::Primary.hovered(false, cx).bg,
+                Paint::Primary.hovered(false, cx).bg,
                 cx.theme().tokens.button_primary_hover.into()
             );
             assert_eq!(
-                ButtonVariant::Primary.active(false, cx).bg,
+                Paint::Primary.active(false, cx).bg,
                 cx.theme().tokens.button_primary_active.into()
             );
         });
@@ -1961,19 +2055,19 @@ mod tests {
                     "primary.active.background": "linear-gradient(180deg, #020617, #000000)"
                 }
             }))
-            .unwrap();
+            .unwrap_or_else(|error| panic!("{error:?}"));
             crate::kit::Theme::global_mut(cx).apply_config(&std::rc::Rc::new(config));
 
             assert_eq!(
-                ButtonVariant::Primary.normal(true, cx).bg,
+                Paint::Primary.normal(true, cx).bg,
                 cx.theme().tokens.primary.background.opacity(0.1)
             );
             assert_eq!(
-                ButtonVariant::Primary.hovered(true, cx).bg,
+                Paint::Primary.hovered(true, cx).bg,
                 cx.theme().tokens.primary_hover.background.opacity(0.2)
             );
             assert_eq!(
-                ButtonVariant::Primary.active(true, cx).bg,
+                Paint::Primary.active(true, cx).bg,
                 cx.theme().tokens.primary_active.background.opacity(0.4)
             );
         });
@@ -2002,35 +2096,43 @@ mod tests {
                     "button.danger.active.background": "linear-gradient(180deg, #FECACA, #FCA5A5)"
                 }
             }))
-            .unwrap();
+            .unwrap_or_else(|error| panic!("{error:?}"));
             crate::kit::Theme::global_mut(cx).apply_config(&std::rc::Rc::new(config));
 
             assert_eq!(
-                ButtonVariant::Primary.normal(true, cx).bg,
+                Paint::Primary.normal(true, cx).bg,
                 cx.theme().tokens.primary.background.opacity(0.1)
             );
             assert_eq!(
-                ButtonVariant::Danger.normal(true, cx).bg,
+                Paint::Danger.normal(true, cx).bg,
                 cx.theme().tokens.danger.background.opacity(0.1)
             );
             assert_eq!(
-                ButtonVariant::Danger.hovered(true, cx).bg,
+                Paint::Danger.hovered(true, cx).bg,
                 cx.theme().tokens.danger_hover.background.opacity(0.2)
             );
             assert_eq!(
-                ButtonVariant::Danger.active(true, cx).bg,
+                Paint::Danger.active(true, cx).bg,
                 cx.theme().tokens.danger_active.background.opacity(0.4)
             );
             assert_eq!(
-                ButtonVariant::Primary.normal(false, cx).bg,
+                Paint::Primary.normal(false, cx).bg,
                 cx.theme().tokens.button_primary.into()
             );
             assert_eq!(
-                ButtonVariant::Danger.normal(false, cx).bg,
+                Paint::Danger.normal(false, cx).bg,
                 linear_gradient(
                     180.,
-                    linear_color_stop(crate::kit::try_parse_color("#FEF2F2").unwrap(), 0.),
-                    linear_color_stop(crate::kit::try_parse_color("#FEE2E2").unwrap(), 1.)
+                    linear_color_stop(
+                        crate::kit::try_parse_color("#FEF2F2")
+                            .unwrap_or_else(|error| panic!("{error:?}")),
+                        0.
+                    ),
+                    linear_color_stop(
+                        crate::kit::try_parse_color("#FEE2E2")
+                            .unwrap_or_else(|error| panic!("{error:?}")),
+                        1.
+                    )
                 )
             );
         });
@@ -2051,11 +2153,11 @@ mod tests {
                     "button.danger.background": "linear-gradient(180deg, #E5E7EB, #D1D5DB)"
                 }
             }))
-            .unwrap();
+            .unwrap_or_else(|error| panic!("{error:?}"));
             crate::kit::Theme::global_mut(cx).apply_config(&std::rc::Rc::new(config));
 
             assert_eq!(
-                ButtonVariant::Primary.disabled(true, cx).bg,
+                Paint::Primary.disabled(true, cx).bg,
                 cx.theme()
                     .tokens
                     .primary
@@ -2064,7 +2166,7 @@ mod tests {
                     .opacity(0.5)
             );
             assert_eq!(
-                ButtonVariant::Danger.disabled(true, cx).bg,
+                Paint::Danger.disabled(true, cx).bg,
                 cx.theme()
                     .tokens
                     .danger
@@ -2073,13 +2175,65 @@ mod tests {
                     .opacity(0.5)
             );
             assert_ne!(
-                ButtonVariant::Danger.disabled(true, cx).bg,
+                Paint::Danger.disabled(true, cx).bg,
                 cx.theme().input_background().opacity(0.5).into()
             );
             assert_ne!(
-                ButtonVariant::Danger.disabled(true, cx).bg,
+                Paint::Danger.disabled(true, cx).bg,
                 cx.theme().tokens.button_danger.background.opacity(0.15)
             );
         });
     }
+}
+
+#[gpui::test]
+fn selection_uses_the_installed_theme_unless_the_button_has_a_color(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| {
+        crate::init(cx);
+        let selected = |variant| Button::new("test").variant(variant).selected(true);
+        assert_eq!(selected(Variant::Subtle).paint(cx), Paint::Ghost);
+        guiraffe_core::apply(
+            GuiraffeTheme {
+                selected: Some(ColorName::Orange),
+                ..Default::default()
+            },
+            cx,
+        );
+        for variant in [Variant::Filled, Variant::Subtle, Variant::Default] {
+            assert!(matches!(selected(variant).paint(cx), Paint::Custom(_)));
+        }
+        for (color, expected) in [
+            (ColorName::Red, Paint::Danger),
+            (ColorName::Green, Paint::Success),
+            (ColorName::Orange, Paint::Warning),
+            (ColorName::Blue, Paint::Info),
+        ] {
+            assert_eq!(selected(Variant::Filled).color(color).paint(cx), expected);
+        }
+        assert_eq!(selected(Variant::Transparent).paint(cx), Paint::Text);
+        assert_eq!(
+            selected(Variant::Transparent).role(Role::Link).paint(cx),
+            Paint::Link
+        );
+    });
+}
+
+#[gpui::test]
+fn disabled_button_dims_caller_background_and_uses_muted_text(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| {
+        crate::init(cx);
+        let bg = cx.theme().button_primary;
+        let fg = cx.theme().button_primary_foreground;
+        let mut button = Button::new("send")
+            .variant(Variant::Subtle)
+            .bg(bg)
+            .text_color(fg)
+            .disabled(true);
+        let style = button
+            .paint(cx)
+            .disabled_with_base(false, button.style(), cx);
+        assert_eq!(style.bg, Background::from(bg).opacity(0.15));
+        assert_eq!(style.fg, cx.theme().muted_foreground.opacity(0.5));
+        assert_ne!(style.fg, fg);
+    });
 }

@@ -510,6 +510,7 @@ fn arrow_join_bounds(
 mod tests {
     use super::*;
     use crate::button::Button;
+    use crate::kit::Sizable as _;
     use crate::kit::base::Popup as BasePopup;
     use crate::kit::{h_flex, theme::Theme};
     use gpui::{Bounds, Context, MouseButton, Point, Render, div, point, px, size};
@@ -596,7 +597,12 @@ mod tests {
                             .arrow(self.arrow)
                             .anchor(self.anchor)
                             .when_some(self.offset, |this, gap| this.offset(gap))
-                            .trigger(Button::new("positioned-trigger").size(px(40.)))
+                            .trigger(
+                                Button::new("positioned-trigger")
+                                    .with_size(crate::kit::Size::Medium)
+                                    .w(px(40.))
+                                    .h(px(40.)),
+                            )
                             .child(
                                 div()
                                     .debug_selector(|| "positioned-content".into())
@@ -684,7 +690,12 @@ mod tests {
                             .when(self.styled, |this| {
                                 this.trigger_style(StyleRefinement::default().w_full())
                             })
-                            .trigger(Button::new("styled-trigger").size(px(40.)))
+                            .trigger(
+                                Button::new("styled-trigger")
+                                    .with_size(crate::kit::Size::Medium)
+                                    .w(px(40.))
+                                    .h(px(40.)),
+                            )
                             .child(
                                 div()
                                     .debug_selector(|| "styled-content".into())
@@ -893,7 +904,13 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let changes = self.changes.clone();
             Popover::new("runtime-popover")
-                .trigger(Button::new("runtime-trigger").label("Open").size(px(100.)))
+                .trigger(
+                    Button::new("runtime-trigger")
+                        .with_size(crate::kit::Size::Medium)
+                        .label("Open")
+                        .w(px(100.))
+                        .h(px(100.)),
+                )
                 .content(|_, _, _| {
                     div()
                         .debug_selector(|| "runtime-popover-content".into())
@@ -936,7 +953,11 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             Popover::new("default-open-popover")
                 .default_open(true)
-                .trigger(Button::new("default-open-trigger").label("Open"))
+                .trigger(
+                    Button::new("default-open-trigger")
+                        .with_size(crate::kit::Size::Medium)
+                        .label("Open"),
+                )
                 .child(
                     div()
                         .debug_selector(|| "default-open-content".into())

@@ -13,7 +13,7 @@ use super::{
     Tab, TabVariant,
     tab::{FOLDER_TAB_GAP, FolderTabMetrics},
 };
-use crate::button::{Button, ButtonVariants as _};
+use crate::button::Button;
 use crate::kit::menu::{DropdownMenu as _, PopupMenuItem};
 use crate::kit::scroll::ScrollableMask;
 use crate::kit::{
@@ -699,7 +699,7 @@ impl RenderOnce for TabBar {
                 this.child(
                     Button::new("more")
                         .xsmall()
-                        .ghost()
+                        .variant(crate::button::Variant::Subtle)
                         .dropdown_caret(true)
                         .dropdown_menu(move |mut this, _, _| {
                             this = this.scrollable(true);

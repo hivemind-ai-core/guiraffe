@@ -338,6 +338,7 @@ impl<E: StatefulInteractiveElement + crate::kit::ElementExt> ManagedTooltipExt f
 
 #[cfg(test)]
 mod tests {
+    use crate::kit::Sizable as _;
     use std::{cell::Cell, rc::Rc, time::Duration};
 
     use gpui::{
@@ -665,6 +666,7 @@ mod tests {
             div().size_full().children((0..2).filter_map(|index| {
                 self.shown[index].then(|| {
                     crate::button::Button::new(("button", index))
+                        .with_size(crate::kit::Size::Medium)
                         .absolute()
                         .left(px(10. + index as f32 * 100.))
                         .top(px(10.))

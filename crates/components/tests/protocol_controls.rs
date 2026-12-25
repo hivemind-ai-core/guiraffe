@@ -2,7 +2,7 @@
 //! and a registered control's physical input passes through the bus.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_components::button::{Button, ButtonVariants};
+use guiraffe_components::button::Button;
 use guiraffe_components::controls::*;
 use guiraffe_components::kit::select::SelectEvent;
 use guiraffe_components::kit::{Disableable, IconName};
@@ -132,7 +132,7 @@ struct ButtonHost {
     path: Option<&'static str>,
     label: &'static str,
     disabled: bool,
-    variant: ButtonVariant,
+    variant: Variant,
     log: Rc<RefCell<Vec<Source>>>,
 }
 
@@ -148,7 +148,7 @@ impl Render for ButtonHost {
         let button = Button::new(self.element_id())
             .label(self.label)
             .disabled(self.disabled)
-            .with_variant(self.variant)
+            .variant(self.variant)
             .on_activate(move |source, _, _| log.borrow_mut().push(source));
         match self.path {
             Some(path) => button.path(path),
@@ -160,7 +160,7 @@ impl Render for ButtonHost {
 fn button_fixture(
     path: Option<&'static str>,
     label: &'static str,
-    variant: ButtonVariant,
+    variant: Variant,
     cx: &mut App,
 ) -> Entity<ButtonHost> {
     cx.new(|_| ButtonHost {
@@ -175,7 +175,7 @@ fn button_fixture(
 #[guiraffe_gpui::test]
 fn button_pointer_and_bus_activate_identically(cx: &mut TestAppContext) {
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, _, cx| {
-        button_fixture(path, "Save", ButtonVariant::Default, cx)
+        button_fixture(path, "Save", Variant::Default, cx)
     });
     let hook = sources(vcx, None);
     let logs = [
@@ -566,7 +566,7 @@ fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let views: Vec<AnyView> = vec![
-            button_fixture(None, "Go", ButtonVariant::Default, cx).into(),
+            button_fixture(None, "Go", Variant::Default, cx).into(),
             ToggleControl::new(ToggleStyle::CHECKBOX)
                 .build(window, cx)
                 .into(),
@@ -737,7 +737,7 @@ fn typed_select_binds_values_by_pointer_and_bus(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn one_way_disabled_blocks_pointer_and_bus(cx: &mut TestAppContext) {
     let ((_, physical, bus_side), vcx) = mount(cx, |path, _, cx| {
-        button_fixture(path, "Go", ButtonVariant::Default, cx)
+        button_fixture(path, "Go", Variant::Default, cx)
     });
     let logs = [
         vcx.update(|_, cx| physical.read(cx).log.clone()),
@@ -816,7 +816,7 @@ fn events_carry_the_dispatch_source(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn button_variants_survive_host_writes(cx: &mut TestAppContext) {
     let ((_, physical, bus_side), vcx) = mount(cx, |path, _, cx| {
-        button_fixture(path, "Reject", ButtonVariant::Danger, cx)
+        button_fixture(path, "Reject", Variant::Outline, cx)
     });
     let logs = [
         vcx.update(|_, cx| physical.read(cx).log.clone()),
@@ -824,7 +824,7 @@ fn button_variants_survive_host_writes(cx: &mut TestAppContext) {
     ];
     assert_eq!(
         vcx.update(|_, cx| physical.read(cx).variant),
-        ButtonVariant::Danger
+        Variant::Outline
     );
     vcx.update(|_, cx| {
         physical.update(cx, |b, cx| {
@@ -832,7 +832,7 @@ fn button_variants_survive_host_writes(cx: &mut TestAppContext) {
             cx.notify()
         });
         bus_side.update(cx, |b, cx| {
-            b.variant = ButtonVariant::Primary;
+            b.variant = Variant::Filled;
             cx.notify()
         });
     });
@@ -845,7 +845,7 @@ fn button_variants_survive_host_writes(cx: &mut TestAppContext) {
     assert_eq!(*logs[0].borrow(), [Source::Pointer]);
     assert_eq!(*logs[1].borrow(), [Source::Mcp]);
     let (a, b) = vcx.update(|_, cx| (physical.read(cx).variant, bus_side.read(cx).variant));
-    assert_eq!((a, b), (ButtonVariant::Danger, ButtonVariant::Primary));
+    assert_eq!((a, b), (Variant::Outline, Variant::Filled));
 }
 
 #[guiraffe_gpui::test]

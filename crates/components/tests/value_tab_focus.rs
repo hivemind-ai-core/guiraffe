@@ -1,4 +1,5 @@
 use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::base::Root;
 use guiraffe_components::{
     controls::{ValueControl, ValueStyle},
@@ -21,12 +22,14 @@ impl Render for Row {
             .flex()
             .child(
                 Button::new("before")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Destination")
                     .track_focus(&self.before),
             )
             .child(self.value.clone())
             .child(
                 Button::new("after")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Remove")
                     .track_focus(&self.after),
             )

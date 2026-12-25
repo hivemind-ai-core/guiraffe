@@ -6,8 +6,8 @@
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
 use guiraffe_components::controls::{
-    ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl, ToggleStyle,
-    ValueControl, ValueStyle,
+    ControlSize, CycleControl, CycleOption, ToggleControl, ToggleStyle, ValueControl, ValueStyle,
+    Variant,
 };
 use guiraffe_components::{Level, MeterBank, MeterLevels, MeterOptions, ScaleSide};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
@@ -78,7 +78,8 @@ fn render(scheme: Scheme) -> image::RgbaImage {
     snap.render(size(px(360.), px(176.)), |window, cx| {
         let transport: Vec<AnyView> = vec![
             ToggleControl::new(ToggleStyle {
-                on_variant: ButtonVariant::Danger,
+                on_variant: Variant::Filled,
+                on_color: Some(guiraffe_core::ColorName::Red),
                 size: Some(ControlSize::Small),
                 ..ToggleStyle::LATCHED
             })
@@ -87,7 +88,8 @@ fn render(scheme: Scheme) -> image::RgbaImage {
             .build(window, cx)
             .into(),
             ToggleControl::new(ToggleStyle {
-                on_variant: ButtonVariant::Danger,
+                on_variant: Variant::Filled,
+                on_color: Some(guiraffe_core::ColorName::Red),
                 size: Some(ControlSize::Small),
                 ..ToggleStyle::LATCHED
             })
@@ -97,14 +99,15 @@ fn render(scheme: Scheme) -> image::RgbaImage {
             .into(),
         ];
         let mut chips: Vec<AnyView> = [
-            ("M", true, ButtonVariant::Warning),
-            ("S", false, ButtonVariant::Primary),
-            ("R", true, ButtonVariant::Danger),
+            ("M", true, Some(guiraffe_core::ColorName::Orange)),
+            ("S", false, None),
+            ("R", true, Some(guiraffe_core::ColorName::Red)),
         ]
         .into_iter()
         .map(|(label, on, variant)| {
             ToggleControl::new(ToggleStyle {
-                on_variant: variant,
+                on_variant: Variant::Filled,
+                on_color: variant,
                 ..ToggleStyle::CHIP
             })
             .label(label)
@@ -121,7 +124,7 @@ fn render(scheme: Scheme) -> image::RgbaImage {
                 )
                 .value("8")
                 .small()
-                .variant(ButtonVariant::Ghost)
+                .variant(Variant::Subtle)
                 .tooltip("Click for next, right-click for previous")
                 .build(window, cx)
                 .into(),

@@ -18,7 +18,7 @@ mod widget_specs;
 pub mod avatar_group;
 pub mod burger;
 pub mod button;
-pub use button::{Button, ButtonGroup, DropdownButton};
+pub use button::{Button, ButtonGroup, ButtonProps, DropdownButton};
 pub mod cached_canvas;
 pub mod canvas;
 pub mod color_swatch;
@@ -27,7 +27,6 @@ pub mod copy_button;
 pub mod disclosure;
 mod disclosure_data;
 mod disclosure_motion;
-pub mod focus;
 pub mod gesture;
 pub mod highlight;
 pub mod hit;
@@ -69,7 +68,6 @@ pub use disclosure::{
     BodyHeight, ChevronPosition, Disclosure, DisclosureChange, DisclosureItem, DisclosureStyle,
     DisclosureVariant,
 };
-pub use focus::ScopedButton;
 pub use gesture::{
     Click, DRAG_THRESHOLD, Drag, Gesture, GestureExt, GestureHit, GestureStep, Gestures, Press,
     Wheel,

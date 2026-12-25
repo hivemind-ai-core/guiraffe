@@ -8,9 +8,7 @@
 use std::{cell::Cell, rc::Rc};
 
 use guiraffe_components::SegmentedControl;
-use guiraffe_components::controls::{
-    ButtonVariant, ControlSize, ToggleControl, ToggleStyle, selected_variant, takes_selected_color,
-};
+use guiraffe_components::controls::{ControlSize, ToggleControl, ToggleStyle};
 use guiraffe_components::segmented::{
     SegmentId as TabId, SegmentedControl as Tabs, SegmentedDoc as TabsDoc, SegmentedEvent,
     SegmentedItem as TabItem, SegmentedStyle, SetSelected, segment_selection,
@@ -122,53 +120,6 @@ fn an_exact_fill_colours_every_selection_as_is() {
     }
 }
 
-#[test]
-fn semantic_button_variants_keep_their_colour() {
-    for v in [
-        ButtonVariant::Default,
-        ButtonVariant::Ghost,
-        ButtonVariant::Primary,
-        ButtonVariant::Secondary,
-    ] {
-        assert!(takes_selected_color(v), "{v:?}");
-    }
-    for v in [
-        ButtonVariant::Danger,
-        ButtonVariant::Warning,
-        ButtonVariant::Success,
-        ButtonVariant::Info,
-        ButtonVariant::Link,
-        ButtonVariant::Text,
-    ] {
-        assert!(!takes_selected_color(v), "{v:?}");
-    }
-}
-
-#[guiraffe_gpui::test]
-fn selected_variant_follows_the_installed_theme(cx: &mut TestAppContext) {
-    cx.update(|cx| {
-        guiraffe_components::init(cx);
-        assert_eq!(
-            selected_variant(ButtonVariant::Ghost, cx),
-            ButtonVariant::Ghost,
-            "no token: unchanged"
-        );
-        apply(orange(Scheme::Light), cx);
-        assert!(matches!(
-            selected_variant(ButtonVariant::Ghost, cx),
-            ButtonVariant::Custom(_)
-        ));
-        assert!(matches!(
-            selected_variant(ButtonVariant::Primary, cx),
-            ButtonVariant::Custom(_)
-        ));
-        assert_eq!(
-            selected_variant(ButtonVariant::Danger, cx),
-            ButtonVariant::Danger
-        );
-    });
-}
-
 #[guiraffe_gpui::test]
 fn the_tabs_colour_setter_is_window_free_and_notifies_only_on_change(cx: &mut TestAppContext) {
     let notified = Rc::new(Cell::new(0));
@@ -274,7 +225,7 @@ fn selected_token_light_and_dark() {
                     .build(window, cx)
                     .into(),
                     ToggleControl::new(ToggleStyle {
-                        on_variant: ButtonVariant::Ghost,
+                        on_variant: Variant::Subtle,
                         size: Some(ControlSize::Small),
                         ..ToggleStyle::LATCHED
                     })
@@ -283,7 +234,8 @@ fn selected_token_light_and_dark() {
                     .build(window, cx)
                     .into(),
                     ToggleControl::new(ToggleStyle {
-                        on_variant: ButtonVariant::Danger,
+                        on_variant: Variant::Filled,
+                        on_color: Some(guiraffe_core::ColorName::Red),
                         size: Some(ControlSize::Small),
                         ..ToggleStyle::LATCHED
                     })

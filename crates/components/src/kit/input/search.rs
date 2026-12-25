@@ -7,7 +7,7 @@ use gpui::{
     WeakEntity, Window, actions, div, prelude::FluentBuilder as _,
 };
 
-use crate::button::{Button, ButtonVariants};
+use crate::button::Button;
 use crate::kit::{
     ActiveTheme, Disableable, ElementExt, IconName, Selectable, Sizable, h_flex,
     input::{
@@ -361,7 +361,7 @@ impl<M: crate::kit::input::overlay::OverlayMode> Render for SearchPanel<M> {
                                             .toggled(!self.session.case_insensitive)
                                             .xsmall()
                                             .compact()
-                                            .text()
+                                            .variant(crate::button::Variant::Transparent)
                                             .icon(IconName::CaseSensitive)
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.session.case_insensitive =
@@ -385,7 +385,7 @@ impl<M: crate::kit::input::overlay::OverlayMode> Render for SearchPanel<M> {
                         this.child(
                             Button::new("replace-mode")
                                 .xsmall()
-                                .ghost()
+                                .variant(crate::button::Variant::Subtle)
                                 .icon(IconName::Replace)
                                 .selected(self.session.replace_mode)
                                 .toggled(self.session.replace_mode)
@@ -397,7 +397,7 @@ impl<M: crate::kit::input::overlay::OverlayMode> Render for SearchPanel<M> {
                     .child(
                         Button::new("prev")
                             .xsmall()
-                            .ghost()
+                            .variant(crate::button::Variant::Subtle)
                             .icon(IconName::ChevronLeft)
                             .disabled(!has_matches)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -407,7 +407,7 @@ impl<M: crate::kit::input::overlay::OverlayMode> Render for SearchPanel<M> {
                     .child(
                         Button::new("next")
                             .xsmall()
-                            .ghost()
+                            .variant(crate::button::Variant::Subtle)
                             .icon(IconName::ChevronRight)
                             .disabled(!has_matches)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -426,7 +426,7 @@ impl<M: crate::kit::input::overlay::OverlayMode> Render for SearchPanel<M> {
                     .child(
                         Button::new("close")
                             .xsmall()
-                            .ghost()
+                            .variant(crate::button::Variant::Subtle)
                             .icon(IconName::Close)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.on_action_escape(&Escape, window, cx);

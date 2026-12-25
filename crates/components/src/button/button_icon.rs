@@ -164,7 +164,10 @@ mod tests {
         assert!(matches!(icon.source_ref(), IconSource::Data(_)));
         assert!(button.loading);
         assert!(matches!(
-            button.loading_icon.unwrap().source_ref(),
+            button
+                .loading_icon
+                .unwrap_or_else(|| panic!("missing loading icon"))
+                .source_ref(),
             IconSource::Data(_)
         ));
 

@@ -295,6 +295,7 @@ impl Element for TriggerFocus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kit::Sizable as _;
     use gpui::{
         KeyBinding, MouseButton, ParentElement as _, Render, TestAppContext, WeakEntity, actions,
         div, point, px,
@@ -323,6 +324,7 @@ mod tests {
                         .on_action(|_: &CopyText, _, _| {})
                         .child(
                             Button::new("trigger")
+                                .with_size(crate::kit::Size::Medium)
                                 .label("Edit")
                                 .w(px(100.))
                                 .h(px(30.))
@@ -344,6 +346,7 @@ mod tests {
             let slot = self.menu.clone();
             div().size_full().child(
                 Button::new("trigger")
+                    .with_size(crate::kit::Size::Medium)
                     .label("Edit")
                     .w(px(100.))
                     .h(px(30.))

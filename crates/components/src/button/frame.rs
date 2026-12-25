@@ -317,15 +317,13 @@ mod tests {
         }
     }
 
-    fn harness(
-        cx: &mut TestAppContext,
-        disabled: bool,
-    ) -> (
-        &mut VisualTestContext,
+    type Fixture<'a> = (
+        &'a mut VisualTestContext,
         Rc<Cell<usize>>,
         Rc<Cell<usize>>,
         Rc<Cell<usize>>,
-    ) {
+    );
+    fn harness(cx: &mut TestAppContext, disabled: bool) -> Fixture<'_> {
         let button_clicks = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
         let keyboard_events = Rc::new(Cell::new(0));
@@ -367,8 +365,10 @@ mod tests {
         });
 
         for key in ["enter", "space"] {
-            let keystroke =
-                cx.update(|_, cx| Keystroke::parse_with_os(key, cx.platform_info().os).unwrap());
+            let keystroke = cx.update(|_, cx| {
+                Keystroke::parse_with_os(key, cx.platform_info().os)
+                    .unwrap_or_else(|error| panic!("{error:?}"))
+            });
             cx.simulate_event(KeyDownEvent {
                 keystroke: keystroke.clone(),
                 is_held: false,
@@ -430,8 +430,10 @@ mod tests {
     }
 
     fn press_transition_key(cx: &mut VisualTestContext, key: &str) {
-        let keystroke =
-            cx.update(|_, cx| Keystroke::parse_with_os(key, cx.platform_info().os).unwrap());
+        let keystroke = cx.update(|_, cx| {
+            Keystroke::parse_with_os(key, cx.platform_info().os)
+                .unwrap_or_else(|error| panic!("{error:?}"))
+        });
         cx.simulate_event(KeyDownEvent {
             keystroke: keystroke.clone(),
             is_held: false,
@@ -526,11 +528,17 @@ mod tests {
                             .w(px(48.))
                             .h(px(12.))
                             .on_prepaint(move |bounds, _, _| {
-                                child_capture.lock().unwrap().1 = Some(bounds);
+                                child_capture
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                    .1 = Some(bounds);
                             }),
                     )
                     .on_prepaint(move |bounds, _, _| {
-                        root_capture.lock().unwrap().0 = Some(bounds);
+                        root_capture
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .0 = Some(bounds);
                     })
             }
         }
@@ -542,9 +550,11 @@ mod tests {
         });
         context.update(|window, cx| window.draw(cx).clear(cx));
 
-        let (root, child) = *captured.lock().unwrap();
-        let root = root.expect("button bounds");
-        let child = child.expect("child bounds");
+        let (root, child) = *captured
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let root = root.unwrap_or_else(|| panic!("button bounds"));
+        let child = child.unwrap_or_else(|| panic!("child bounds"));
         assert_eq!(child.center(), root.center());
     }
 
@@ -649,7 +659,10 @@ mod tests {
                                 .accessibility_label("Save")
                                 .on_click(|_, _, _| {}),
                         );
-                        *captured.lock().unwrap() = Some((enabled, disabled));
+                        *captured
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                            Some((enabled, disabled));
                     },
                     |_, _, _, _| {},
                 )
@@ -662,7 +675,11 @@ mod tests {
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
-        let (enabled, disabled) = result.lock().unwrap().take().unwrap();
+        let (enabled, disabled) = result
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+            .unwrap_or_else(|| panic!("missing accessibility nodes"));
         assert_eq!(enabled.role(), Role::Button);
         assert_eq!(enabled.label(), Some("Save"));
         assert!(enabled.supports_action(accesskit::Action::Click));

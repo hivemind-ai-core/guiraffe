@@ -1,4 +1,4 @@
-use crate::button::{Button, ButtonVariants};
+use crate::button::Button;
 use crate::kit::{
     InteractiveElementExt as _, Selectable, Sizable,
     actions::{Cancel, SelectLeft, SelectRight},
@@ -277,7 +277,7 @@ impl Render for AppMenu {
                     .small()
                     .py_0p5()
                     .compact()
-                    .ghost()
+                    .variant(crate::button::Variant::Subtle)
                     .label(self.name.clone())
                     .open(is_open)
                     .on_mouse_down(

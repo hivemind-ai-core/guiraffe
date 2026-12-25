@@ -1,6 +1,7 @@
 //! Issue 279, review follow-ups: lists opened from the keyboard, a context menu and
 //! a dropdown opened while focus is elsewhere all count as inside the popover they lie in; a
 //! sibling's list does not.
+use guiraffe_components::kit::Sizable as _;
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
@@ -43,7 +44,11 @@ impl Render for Host {
             .size_full()
             .child(
                 Popover::new("editor")
-                    .trigger(Button::new("editor-trigger").label("Edit"))
+                    .trigger(
+                        Button::new("editor-trigger")
+                            .with_size(guiraffe_components::kit::Size::Medium)
+                            .label("Edit"),
+                    )
                     .content(move |_, _, _| {
                         let (menu_log, ctx_log) = (log.clone(), log.clone());
                         div()
@@ -71,7 +76,11 @@ impl Render for Host {
                             )
                             .child(
                                 Popover::new("inner")
-                                    .trigger(Button::new("inner-trigger").label("Inner"))
+                                    .trigger(
+                                        Button::new("inner-trigger")
+                                            .with_size(guiraffe_components::kit::Size::Medium)
+                                            .label("Inner"),
+                                    )
                                     .content(|_, _, _| {
                                         div()
                                             .id("inner-content")
@@ -82,6 +91,7 @@ impl Render for Host {
                             )
                             .child(
                                 Button::new("via")
+                                    .with_size(guiraffe_components::kit::Size::Medium)
                                     .label("Via")
                                     .dropdown_menu(move |menu, _, _| {
                                         menu.item(item(&menu_log, "Env"))

@@ -171,6 +171,7 @@ impl RenderOnce for HoverCard {
 mod tests {
     use super::*;
     use crate::button::Button;
+    use crate::kit::Sizable as _;
     use crate::kit::h_flex;
     use gpui::{Context, Render, point, px};
 
@@ -196,7 +197,12 @@ mod tests {
                             .when(self.styled, |this| {
                                 this.trigger_style(StyleRefinement::default().w_full())
                             })
-                            .trigger(Button::new("styled-trigger").size(px(40.)))
+                            .trigger(
+                                Button::new("styled-trigger")
+                                    .with_size(crate::kit::Size::Medium)
+                                    .w(px(40.))
+                                    .h(px(40.)),
+                            )
                             .child(
                                 div()
                                     .debug_selector(|| "styled-content".into())

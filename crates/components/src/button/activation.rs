@@ -42,7 +42,7 @@ impl Button {
     pub fn on_activate(self, handler: impl Fn(Source, &mut Window, &mut App) + 'static) -> Self {
         self.on_click(move |event, w, cx| {
             handler(
-                ActionBus::current_source(cx).map_or_else(|| source(event), |s| s),
+                ActionBus::current_source(cx).unwrap_or_else(|| source(event)),
                 w,
                 cx,
             )

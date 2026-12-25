@@ -318,7 +318,10 @@ fn button_path_tracks_draws_in_each_window(cx: &mut TestAppContext) {
     show(&first, true, vcx);
     vcx.update(|w, cx| {
         assert_eq!(
-            ActionBus::query(id(cx), w, cx).unwrap().label.as_deref(),
+            ActionBus::query(id(cx), w, cx)
+                .expect("mounted button")
+                .label
+                .as_deref(),
             Some("Go")
         )
     });
@@ -342,8 +345,43 @@ fn button_path_tracks_draws_in_each_window(cx: &mut TestAppContext) {
     let (_, second) = host(cx, button, true);
     second.update(|w, cx| {
         assert_eq!(
-            ActionBus::query(id(cx), w, cx).unwrap().label.as_deref(),
+            ActionBus::query(id(cx), w, cx)
+                .expect("mounted button")
+                .label
+                .as_deref(),
             Some("Go")
         )
     });
+}
+
+#[guiraffe_gpui::test]
+fn an_unrelated_update_does_not_render_the_button_host(cx: &mut TestAppContext) {
+    use guiraffe_test::render::RenderCounter;
+    struct Page(RenderCounter);
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.0.hit();
+            guiraffe_components::Button::new("go")
+                .label("Go")
+                .path(PATH)
+        }
+    }
+    cx.update(guiraffe_components::init);
+    let renders = RenderCounter::new();
+    let unrelated = cx.update(|cx| cx.new(|_| 0usize));
+    let (page, vcx) = cx.add_window_view(|_, _| Page(renders.clone()));
+    vcx.run_until_parked();
+    let before = renders.get();
+    assert!(before > 0);
+    vcx.update(|_, cx| {
+        unrelated.update(cx, |v, cx| {
+            *v += 1;
+            cx.notify();
+        })
+    });
+    vcx.run_until_parked();
+    assert_eq!(renders.get(), before);
+    vcx.update(|_, cx| page.update(cx, |_, cx| cx.notify()));
+    vcx.run_until_parked();
+    assert!(renders.get() > before);
 }

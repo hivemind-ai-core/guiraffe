@@ -29,8 +29,8 @@
 //! Payloads: `set_value` takes a `Bool`, `Num` or `Str` matching the control.
 //! `select` and a menu's `activate` take a `Num` index. `increment` and
 //! `decrement` take `Null`.
-pub use crate::button::ButtonVariant;
-use crate::button::{Button, ButtonVariants};
+use crate::button::Button;
+pub use crate::button::Variant;
 use crate::kit::IconName;
 use crate::kit::{
     Disableable, IndexPath, Selectable, Sizable, Size as KitSize,
@@ -288,9 +288,6 @@ impl ControlSize {
         }
     }
 }
-
-mod button;
-pub use button::*;
 
 mod text_input;
 pub use text_input::*;
