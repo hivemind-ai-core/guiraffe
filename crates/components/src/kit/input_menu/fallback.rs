@@ -8,7 +8,7 @@ use gpui::{
     Point, Render, Subscription, Window, anchored, deferred, div, px,
 };
 
-use crate::kit::menu::{PopupMenu, PopupMenuItem};
+use crate::menu::{PopupMenu, PopupMenuItem};
 
 use super::InputMenuItem;
 

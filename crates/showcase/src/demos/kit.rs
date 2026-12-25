@@ -9,10 +9,10 @@ use guiraffe_components::kit::{
     checkbox::Checkbox,
     input::{Input, InputGroup, InputState, Textarea, TextareaState},
     kbd::Kbd,
-    menu::{DropdownMenu, PopupMenuItem},
     progress::Progress,
     switch::Switch,
 };
+use guiraffe_components::menu::{DropdownMenu, PopupMenuItem};
 use guiraffe_components::select::{Select, SelectState};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,

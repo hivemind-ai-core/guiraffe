@@ -4,9 +4,9 @@ use crate::kit::{
     actions::{Cancel, SelectLeft, SelectRight},
     global_state::GlobalState,
     h_flex,
-    menu::PopupMenu,
     scroll::ScrollableMask,
 };
+use crate::menu::PopupMenu;
 use gpui::{
     App, AppContext as _, ClickEvent, Context, DismissEvent, Entity, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, KeyBinding, MouseButton, OwnedMenu, ParentElement,
@@ -14,7 +14,7 @@ use gpui::{
     Window, anchored, deferred, div, prelude::FluentBuilder, px,
 };
 
-const CONTEXT: &str = "AppMenuBar";
+const CONTEXT: &str = "GrMenuBar";
 pub fn init(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("escape", Cancel, Some(CONTEXT)),

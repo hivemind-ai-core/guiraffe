@@ -17,7 +17,7 @@ use std::rc::Rc;
 pub struct MessageView {
     pub(crate) data: Message,
     pub(crate) markdown: Option<Entity<TextViewState>>,
-    pub(crate) menu: Option<guiraffe_components::kit::TextMenu>,
+    pub(crate) menu: Option<guiraffe_components::text_menu::TextMenu>,
     tools: Vec<Entity<ToolCard>>,
     reasoning: Option<Entity<Reasoning>>,
     reasoning_subscription: Option<Subscription>,
@@ -130,7 +130,7 @@ impl MessageView {
             || self
                 .menu
                 .as_ref()
-                .is_some_and(guiraffe_components::kit::TextMenu::is_open)
+                .is_some_and(guiraffe_components::text_menu::TextMenu::is_open)
             || self
                 .markdown
                 .as_ref()
@@ -253,7 +253,7 @@ impl Render for MessageView {
         });
         let menu = self
             .menu
-            .get_or_insert_with(guiraffe_components::kit::TextMenu::new);
+            .get_or_insert_with(guiraffe_components::text_menu::TextMenu::new);
         let alpha = if let Some(presence) = self.presence.as_mut() {
             match presence.frame(cx.background_executor().now(), &MotionPrefs::global(cx)) {
                 PresenceFrame::Mounted {
@@ -356,7 +356,7 @@ impl Render for MessageView {
                                     .children(self.reasoning.iter().cloned())
                                     .child({
                                         let row = cx.weak_entity();
-                                        guiraffe_components::kit::text_menu::text_view_menu(
+                                        guiraffe_components::text_menu::text_view_menu(
                                             div().child(markdown(markdown_state)),
                                             format!("chat-message/{}", cx.entity_id()),
                                             menu,
@@ -366,7 +366,7 @@ impl Render for MessageView {
                                                     return Vec::new();
                                                 };
                                                 let raw = row.read(cx).data.text.clone();
-                                                vec![guiraffe_components::kit::TextMenuItem::new(
+                                                vec![guiraffe_components::text_menu::TextMenuItem::new(
                                                     "Copy message",
                                                     move |_, cx| {
                                                         cx.write_to_clipboard(

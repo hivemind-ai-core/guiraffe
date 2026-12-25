@@ -11,9 +11,9 @@ use guiraffe_components::kit::{
     checkbox::Checkbox,
     color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
     input::{IndentInline, Input, InputEvent, InputState, OutdentInline, Textarea, TextareaState},
-    menu::{ContextMenuExt, PopupMenuItem},
     slider::{Slider, SliderEvent, SliderState, SliderValue},
 };
+use guiraffe_components::menu::{ContextMenuExt, PopupMenuItem};
 use guiraffe_core::{
     GuiraffeTheme, Variant,
     control::{focus_ring, ring_visible},
@@ -1023,7 +1023,7 @@ impl<const P: bool> TreeView<P> {
             }
             return;
         }
-        if !P && guiraffe_components::kit::text_menu::is_menu_key(event) {
+        if !P && guiraffe_components::text_menu::is_menu_key(event) {
             if let Some(id) = self
                 .model
                 .cursor()

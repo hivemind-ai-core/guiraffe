@@ -279,14 +279,14 @@ impl Controls {
                         )
                         .build(window, cx)
                         .into(),
-                        _ => with_path(
-                            MenuControl::new().item("a"),
-                            path,
-                            MenuBuilder::path,
-                            MenuBuilder::element_id,
-                        )
-                        .build(window, cx)
-                        .into(),
+                        _ => {
+                            guiraffe_components::menu::PopupMenu::build(window, cx, |menu, _, _| {
+                                let menu =
+                                    menu.item(guiraffe_components::menu::PopupMenuItem::new("a"));
+                                if bound { menu.path(path.1) } else { menu }
+                            })
+                            .into()
+                        }
                     };
                     view
                 })

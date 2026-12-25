@@ -1,28 +1,26 @@
-//! Section label styling for popup and dropdown menus (GUIraffe patch).
+//! Section label styling for popup and dropdown menus.
 //!
 //! A section label renders as a shaded band with centred monospace text. The
 //! style resolves, field by field, from: the menu's own style
-//! ([`crate::kit::menu::PopupMenu::section_style`]), the style context's scoped style
+//! ([`super::PopupMenu::section_style`]), the style context's scoped style
 //! ([`guiraffe_core::menu_section`]), the per-theme global ([`MenuSectionStyles`]),
 //! and finally theme-derived defaults.
 use crate::kit::{ActiveTheme, Colorize as _};
 use gpui::{App, Hsla, Pixels, SharedString, px};
-pub use guiraffe_core::menu_section::{
-    MenuHighlight, MenuSectionAlign, MenuSectionStyle, MenuSectionStyles,
-};
+use guiraffe_core::{MenuHighlight, MenuSectionAlign, MenuSectionStyle, MenuSectionStyles};
 
 /// A fully resolved section style.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ResolvedMenuSection {
-    pub background: Hsla,
-    pub color: Hsla,
-    pub font_family: SharedString,
-    pub align: MenuSectionAlign,
-    pub padding_y: Pixels,
+pub(super) struct ResolvedMenuSection {
+    pub(super) background: Hsla,
+    pub(super) color: Hsla,
+    pub(super) font_family: SharedString,
+    pub(super) align: MenuSectionAlign,
+    pub(super) padding_y: Pixels,
 }
 
 /// The active-item highlight in effect: the [`MenuHighlight`] global, else Kit's accent.
-pub fn menu_highlight(cx: &App) -> MenuHighlight {
+pub(crate) fn menu_highlight(cx: &App) -> MenuHighlight {
     cx.try_global::<MenuHighlight>()
         .copied()
         .unwrap_or_else(|| MenuHighlight {
@@ -32,7 +30,10 @@ pub fn menu_highlight(cx: &App) -> MenuHighlight {
 }
 
 /// Resolve the section style for a menu whose own override is `own`.
-pub fn resolve_menu_section(own: Option<&MenuSectionStyle>, cx: &App) -> ResolvedMenuSection {
+pub(super) fn resolve_menu_section(
+    own: Option<&MenuSectionStyle>,
+    cx: &App,
+) -> ResolvedMenuSection {
     let theme = cx.theme();
     let dark = theme.is_dark();
     let global = cx.try_global::<MenuSectionStyles>().map(|s| {

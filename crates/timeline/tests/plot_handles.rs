@@ -7,9 +7,9 @@ use guiraffe_components::kit::popover::Popover;
 use guiraffe_components::select::{Select, SelectState};
 use guiraffe_geometry::axis::{Axis, ValueRange};
 use guiraffe_gpui::{
-    AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
-    Modifiers, MouseButton, ParentElement, Pixels, Point, Render, Styled, TestAppContext,
-    TestSupportExt, VisualTestContext, Window, div, point, prelude::FluentBuilder as _, px, size,
+    Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement, Modifiers,
+    MouseButton, ParentElement, Pixels, Point, Render, Styled, TestAppContext, TestSupportExt,
+    VisualTestContext, Window, div, point, prelude::FluentBuilder as _, px, size,
     test::TestWindowExt,
 };
 use guiraffe_timeline::{
@@ -390,9 +390,7 @@ fn native_menu_resolves_the_pressed_handle_before_release(cx: &mut TestAppContex
             h.set_context_menu(
                 Some(Rc::new(move |key, menu, _, _| {
                     log.borrow_mut().push(key);
-                    menu.item(guiraffe_components::kit::menu::PopupMenuItem::new(
-                        "Reset point",
-                    ))
+                    menu.item(guiraffe_components::menu::PopupMenuItem::new("Reset point"))
                 })),
                 cx,
             )
@@ -443,7 +441,7 @@ fn picking_a_handle_menu_item_keeps_the_enclosing_popover_open(cx: &mut TestAppC
                 Some(Rc::new(move |key, menu, _, _| {
                     let picked = picked.clone();
                     menu.item(
-                        guiraffe_components::kit::menu::PopupMenuItem::new("Reset point")
+                        guiraffe_components::menu::PopupMenuItem::new("Reset point")
                             .on_click(move |_, _, _| picked.set(key)),
                     )
                 })),

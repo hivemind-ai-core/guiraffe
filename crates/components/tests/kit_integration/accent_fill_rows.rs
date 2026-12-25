@@ -107,7 +107,7 @@ fn select_cursor_and_hover_rows_use_accent_foreground(cx: &mut TestAppContext) {
 fn list_item_accent_selection_uses_accent_foreground(cx: &mut TestAppContext) {
     init_blue_accent_theme(cx);
     // Kit's own selection colours: without the embedder's (GUIraffe's) menu highlight.
-    cx.update(|cx| cx.remove_global::<guiraffe_components::kit::menu::MenuHighlight>());
+    cx.update(|cx| cx.remove_global::<guiraffe_core::MenuHighlight>());
     let (foreground, accent_foreground) =
         cx.update(|cx| (cx.theme().foreground, cx.theme().accent_foreground));
     let row = |content: TextColor| {

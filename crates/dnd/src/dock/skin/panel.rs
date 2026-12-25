@@ -25,7 +25,7 @@ use guiraffe_gpui::{
 };
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::menu::PopupMenu;
+use guiraffe_components::menu::PopupMenu;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelStyle {

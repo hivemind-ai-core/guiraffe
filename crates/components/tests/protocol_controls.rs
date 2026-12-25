@@ -5,6 +5,7 @@ use std::{cell::RefCell, rc::Rc};
 use guiraffe_components::button::Button;
 use guiraffe_components::controls::*;
 use guiraffe_components::kit::{Disableable, IconName};
+use guiraffe_components::menu::{MenuEvent, PopupMenu, PopupMenuItem};
 use guiraffe_components::select::{SelectEvent, SelectState, SelectValue};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, ControlId, ControlSnapshot, Interceptor, Outcome, Source, names,
@@ -12,8 +13,8 @@ use guiraffe_core::protocol::{
 use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::AppContext;
 use guiraffe_gpui::{
-    AnyView, App, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
-    TestAppContext, VisualTestContext, Window, div, px, test::TestWindowExt,
+    AnyView, App, Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render,
+    Styled, TestAppContext, VisualTestContext, Window, div, px, test::TestWindowExt,
 };
 
 struct Host(Vec<AnyView>);
@@ -549,26 +550,41 @@ fn tabs_click_and_bus_select_identically(cx: &mut TestAppContext) {
 }
 
 #[guiraffe_gpui::test]
-fn menu_click_and_bus_activate_identically(cx: &mut TestAppContext) {
+fn menu_click_key_and_bus_activate_identically(cx: &mut TestAppContext) {
+    let runs = Rc::new(RefCell::new(0));
     let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = MenuControl::new()
-            .item("Open")
-            .item("Save")
-            .disabled_item("Print");
-        match path {
-            Some(path) => b.path(path),
-            None => b,
-        }
-        .build(window, cx)
+        let runs = runs.clone();
+        PopupMenu::build(window, cx, |menu, window, cx| {
+            let menu = menu
+                .item(PopupMenuItem::new("Open"))
+                .item(PopupMenuItem::new("Save").on_click(move |_, _, _| *runs.borrow_mut() += 1))
+                .item(PopupMenuItem::new("Print").disabled(true))
+                .label("More")
+                .submenu("Recent", window, cx, |menu, _, _| {
+                    menu.item(PopupMenuItem::new("Song"))
+                });
+            match path {
+                Some(path) => menu.path(path),
+                None => menu,
+            }
+        })
     });
     let hook = sources(vcx, None);
-    let logs = [
+    let logs: [Rc<RefCell<Vec<MenuEvent>>>; 3] = [
         record(vcx, &plain),
         record(vcx, &physical),
         record(vcx, &bus_side),
     ];
+    // A row's id is its number, so the menus are told apart by where they are.
+    vcx.update(|window, cx| window.render_frame(cx));
     for entity in [&plain, &physical] {
-        click(vcx, entity, |menu| menu.item_id(1));
+        vcx.update(|window, cx| {
+            entity.read(cx).focus_handle(cx).focus(window, cx);
+        });
+        for key in ["down", "down", "enter"] {
+            vcx.simulate_keystrokes(key);
+        }
+        vcx.run_until_parked();
     }
     assert_eq!(
         bus(vcx, "test/bus", names::ACTIVATE, Value::Num(1.0)),
@@ -576,15 +592,69 @@ fn menu_click_and_bus_activate_identically(cx: &mut TestAppContext) {
     );
     for (log, source) in logs
         .iter()
-        .zip([Source::Pointer, Source::Pointer, Source::Mcp])
+        .zip([Source::Keyboard, Source::Keyboard, Source::Mcp])
     {
         assert_eq!(*log.borrow(), [MenuEvent::Activated(1, source)]);
     }
-    assert_eq!(*hook.0.borrow(), [Source::Pointer, Source::Mcp]);
+    assert_eq!(*runs.borrow(), 3, "each pick runs the row's handler once");
+    assert_eq!(*hook.0.borrow(), [Source::Keyboard, Source::Mcp]);
+    for (row, error) in [
+        (2.0, ActionError::Disabled),
+        (3.0, ActionError::Invalid("the row is not a command")),
+        (9.0, ActionError::Invalid("index out of range")),
+    ] {
+        assert_eq!(
+            bus(vcx, "test/bus", names::ACTIVATE, Value::Num(row)),
+            Err(error)
+        );
+    }
+    // A submenu row opens; nothing was picked.
     assert_eq!(
-        bus(vcx, "test/bus", names::ACTIVATE, Value::Num(2.0)),
-        Err(ActionError::Disabled)
+        bus(vcx, "test/bus", names::ACTIVATE, Value::Num(4.0)),
+        Ok(Outcome(Value::Num(4.0)))
     );
+    assert_eq!(logs[2].borrow().len(), 1);
+    assert_eq!(
+        snapshot(vcx, "test/bus").and_then(|menu| menu.selected),
+        Some(Rc::from([4]))
+    );
+}
+
+/// An interceptor that refuses a click leaves the menu open and its handler unrun; the
+/// click's own event reaches the handler of one it lets through.
+#[guiraffe_gpui::test]
+fn a_registered_menu_routes_its_clicks(cx: &mut TestAppContext) {
+    for deny in [None, Some(ActionError::ReadOnly)] {
+        cx.update(guiraffe_components::init);
+        let clicks = Rc::new(RefCell::new(Vec::new()));
+        let mut built = None;
+        let (_, vcx) = cx.add_window_view(|window, cx| {
+            let clicks = clicks.clone();
+            let menu = PopupMenu::build(window, cx, |menu, _, _| {
+                menu.path("test/menu")
+                    .item(PopupMenuItem::new("Go").on_click(move |event, _, _| {
+                        clicks.borrow_mut().push(event.mouse_position().is_some())
+                    }))
+            });
+            built = Some(menu.clone());
+            Host(vec![menu.into()])
+        });
+        let menu = built.unwrap_or_else(|| unreachable!());
+        let hook = sources(vcx, deny.clone());
+        let closed = Rc::new(RefCell::new(0));
+        vcx.update(|_, cx| {
+            let closed = closed.clone();
+            cx.subscribe(&menu, move |_, _: &guiraffe_gpui::DismissEvent, _| {
+                *closed.borrow_mut() += 1
+            })
+            .detach();
+        });
+        click(vcx, &menu, |_| 0usize.into());
+        assert_eq!(*hook.0.borrow(), [Source::Pointer]);
+        let ran = deny.is_none();
+        assert_eq!(*clicks.borrow(), vec![true; usize::from(ran)]);
+        assert_eq!(*closed.borrow(), usize::from(ran));
+    }
 }
 
 #[guiraffe_gpui::test]
@@ -606,7 +676,7 @@ fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
                 .build(window, cx)
                 .into(),
             guiraffe_components::SegmentedControl::new(["a"], cx).into(),
-            MenuControl::new().item("a").build(window, cx).into(),
+            PopupMenu::build(window, cx, |menu, _, _| menu.label("a")).into(),
         ];
         Host(views)
     });

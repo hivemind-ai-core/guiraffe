@@ -30,9 +30,9 @@ use crate::dock::skin::{
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::{
     ActiveTheme as _, IconName, Selectable as _, Sizable as _, h_flex,
-    menu::DropdownMenu as _,
     tab::{Tab, TabBar},
 };
+use guiraffe_components::menu::{DropdownMenu as _, PopupMenuItem};
 
 /// Names the tab bar's zoom button in the debug-bounds map, so a test can ask
 /// a really-drawn frame whether the control was offered.
@@ -346,13 +346,13 @@ impl TabGroupSkin {
                             panel.dropdown_menu(menu, window, cx)
                         })
                         .separator()
-                        .menu_with_disabled(
-                            match zoomed {
+                        .item(
+                            PopupMenuItem::new(match zoomed {
                                 true => "Zoom Out",
                                 false => "Zoom In",
-                            },
-                            Box::new(ToggleZoom),
-                            !menu_zoom,
+                            })
+                            .action(Box::new(ToggleZoom))
+                            .disabled(!menu_zoom),
                         )
                         .when(closable, |menu| {
                             menu.separator().menu("Close", Box::new(ClosePanel))

@@ -11,7 +11,8 @@ use gpui::{
     TouchPhase, Window, anchored, deferred, div, px,
 };
 
-use crate::kit::{input::AnyInputState, menu::PopupMenu, root::WindowState};
+use crate::kit::{input::AnyInputState, root::WindowState};
+use crate::menu::PopupMenu;
 
 /// A extension trait for adding a context menu to an element.
 pub trait ContextMenuExt: InteractiveElement + ParentElement + Styled {
@@ -541,8 +542,8 @@ fn open_menu(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::menu::PopupMenuItem;
     use crate::kit::theme::Theme;
+    use crate::menu::PopupMenuItem;
     use gpui::{
         Context, FocusHandle, IntoElement, KeyBinding, Render, TestAppContext, VisualTestContext,
         actions, point, px,

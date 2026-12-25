@@ -146,7 +146,8 @@ mod tests {
 
     #[test]
     fn test_custom_data_icon_converts_through_component_slots() {
-        use crate::kit::{IconSource, menu::PopupMenuItem};
+        use crate::kit::IconSource;
+        use crate::menu::PopupMenuItem;
 
         struct Search;
         impl From<Search> for Icon {
@@ -172,12 +173,9 @@ mod tests {
         ));
 
         let menu = PopupMenuItem::new("Search").icon(Search);
-        let PopupMenuItem::Item {
-            icon: Some(icon), ..
-        } = menu
-        else {
-            panic!("custom data icons must be accepted by menu slots");
-        };
+        let icon = menu
+            .icon
+            .unwrap_or_else(|| panic!("custom data icons must be accepted by menu slots"));
         assert!(matches!(icon.source_ref(), IconSource::Data(_)));
     }
 }

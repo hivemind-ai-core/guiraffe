@@ -14,7 +14,7 @@ pub(crate) fn init(cx: &mut App) {
 /// The window state the controls share: the focused input, tooltips, input menus and touch
 /// selection. Core owns the actual root; `guiraffe-overlays` adds dialogs, sheets and toasts.
 pub(crate) struct WindowState {
-    pub(super) focused_input: Option<AnyInputState>,
+    pub(crate) focused_input: Option<AnyInputState>,
     pub(crate) tooltip_overlay: Entity<crate::kit::base::TooltipOverlay>,
     tooltip_hovered_trigger: Option<GlobalElementId>,
     tooltip_trigger_lifetime: std::rc::Weak<()>,

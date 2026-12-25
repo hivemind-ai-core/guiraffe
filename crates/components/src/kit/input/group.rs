@@ -652,7 +652,7 @@ impl InteractiveElement for InputGroupButton {
     }
 }
 
-impl crate::kit::menu::DropdownMenu for InputGroupButton {}
+impl crate::menu::DropdownMenu for InputGroupButton {}
 
 impl IntoElement for InputGroupButton {
     type Element = AnyElement;

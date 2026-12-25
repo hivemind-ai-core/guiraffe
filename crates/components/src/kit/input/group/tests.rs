@@ -563,10 +563,8 @@ mod interaction {
 
     impl Render for PopupProbe {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            use crate::kit::{
-                menu::{DropdownMenu as _, PopupMenuItem},
-                popover::Popover,
-            };
+            use crate::kit::popover::Popover;
+            use crate::menu::{DropdownMenu as _, PopupMenuItem};
             let menu_changes = self.changes.clone();
             let popover_changes = self.changes.clone();
             let enabled_clicks = self.clicks.clone();

@@ -56,8 +56,8 @@ use crate::kit::{
     },
     label::Label,
     list::{List, ListDelegate, ListEvent, ListState},
-    menu::MenuItemElement,
 };
+use crate::menu::MenuRow;
 
 struct ContextMenuDelegate {
     query: SharedString,
@@ -142,7 +142,7 @@ impl RenderOnce for CompletionMenuItem {
         })
         .collect::<Vec<_>>();
 
-        MenuItemElement::new(self.ix)
+        MenuRow::new(self.ix)
             .aria_label(item.label.clone())
             .selected(self.selected)
             .text_sm()

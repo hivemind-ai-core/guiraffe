@@ -109,7 +109,7 @@ impl InputMenu {
 
     /// Add Menu Item with Icon and disabled state.
     ///
-    /// Alias for [`Self::menu_with_icon_disabled`], matching [`crate::kit::menu::PopupMenu`].
+    /// Alias for [`Self::menu_with_icon_disabled`], matching [`crate::menu::PopupMenu`].
     pub fn menu_with_icon_and_disabled(
         self,
         label: impl Into<SharedString>,

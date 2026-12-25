@@ -51,7 +51,7 @@ use guiraffe_gpui::{
 use std::rc::Rc;
 
 /// Identity shared by every control: its bus handle and element id base.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Identity {
     pub(crate) id: Option<ControlId>,
     base: SharedString,
@@ -73,9 +73,6 @@ pub(crate) type WindowCell = Rc<std::cell::Cell<Option<AnyWindowHandle>>>;
 impl Identity {
     pub(crate) fn element(&self) -> ElementId {
         ElementId::Name(self.base.clone())
-    }
-    fn child(&self, ix: usize) -> ElementId {
-        ElementId::NamedInteger(self.base.clone(), ix as u64)
     }
     /// The source of the edit being applied: the bus dispatch's, else the direct
     /// input's. A host calling `apply` itself is tagged `Host`.
@@ -294,9 +291,6 @@ impl ControlSize {
 
 mod text_input;
 pub use text_input::*;
-
-mod menu;
-pub use menu::*;
 
 mod cycle;
 pub use cycle::*;

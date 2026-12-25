@@ -8,7 +8,7 @@ use gpui::{
 use smallvec::SmallVec;
 
 #[derive(IntoElement)]
-pub(crate) struct MenuItemElement {
+pub(crate) struct MenuRow {
     id: ElementId,
     aria_label: Option<SharedString>,
     style: StyleRefinement,
@@ -20,7 +20,7 @@ pub(crate) struct MenuItemElement {
     children: SmallVec<[AnyElement; 2]>,
 }
 
-impl MenuItemElement {
+impl MenuRow {
     /// Create a new MenuItem with the given ID.
     pub(crate) fn new(id: impl Into<ElementId>) -> Self {
         let id: ElementId = id.into();
@@ -80,26 +80,26 @@ impl MenuItemElement {
     }
 }
 
-impl Disableable for MenuItemElement {
+impl Disableable for MenuRow {
     fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 }
 
-impl Styled for MenuItemElement {
+impl Styled for MenuRow {
     fn style(&mut self) -> &mut gpui::StyleRefinement {
         &mut self.style
     }
 }
 
-impl ParentElement for MenuItemElement {
+impl ParentElement for MenuRow {
     fn extend(&mut self, elements: impl IntoIterator<Item = gpui::AnyElement>) {
         self.children.extend(elements);
     }
 }
 
-impl RenderOnce for MenuItemElement {
+impl RenderOnce for MenuRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         h_flex()
             .id(self.id)
@@ -132,12 +132,9 @@ impl RenderOnce for MenuItemElement {
                 // so no separate hover style can light a second item after a key
                 // moves the highlight away.
                 this.when(self.selected, |this| {
-                    match cx.try_global::<super::MenuHighlight>() {
-                        Some(h) => this.bg(h.background).text_color(h.foreground),
-                        None => this
-                            .bg(cx.theme().tokens.accent)
-                            .text_color(cx.theme().accent_foreground),
-                    }
+                    let highlight = super::menu_highlight(cx);
+                    this.bg(highlight.background)
+                        .text_color(highlight.foreground)
                 })
                 .when_some(self.on_click, |this, on_click| {
                     this.on_mouse_down(MouseButton::Left, move |_, _, cx| {
@@ -159,7 +156,7 @@ mod tests {
 
     #[gpui::test]
     fn aria_label_sets_accessible_name(_cx: &mut gpui::TestAppContext) {
-        let item = MenuItemElement::new("open").aria_label("Open");
+        let item = MenuRow::new("open").aria_label("Open");
 
         assert_eq!(item.aria_label, Some("Open".into()));
     }

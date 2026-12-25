@@ -16,10 +16,10 @@ mod rendering {
         checkbox::Checkbox,
         input::{Input, InputState},
         list::{List, ListDelegate, ListItem, ListState},
-        menu::{PopupMenu, PopupMenuItem},
         table::{Column, DataTable, TableDelegate, TableState},
         text::{TextView, TextViewState},
     };
+    use guiraffe_components::menu::{PopupMenu, PopupMenuItem};
     use guiraffe_gpui::{
         App, AppContext, AssetSource, Bounds, Context, Entity, Focusable as _, HeadlessAppContext,
         MouseButton, Pixels, Render, Result, Rgba, SharedString, Window, div, hsla,

@@ -1,21 +1,22 @@
+//! Popup menus: [`PopupMenu`] itself, a button's [`DropdownMenu`], a right-click
+//! [`ContextMenu`] and the application [`AppMenuBar`].
 use gpui::App;
 
 mod app_menu_bar;
 mod context_menu;
 mod dropdown_menu;
-mod menu_item;
+mod item;
 mod popup_menu;
-mod section_style;
+mod row;
+mod section;
 
 pub use app_menu_bar::AppMenuBar;
 pub use context_menu::{ContextMenu, ContextMenuExt, ContextMenuState};
 pub use dropdown_menu::DropdownMenu;
-pub(crate) use menu_item::MenuItemElement;
-pub use popup_menu::{PopupMenu, PopupMenuItem};
-pub use section_style::{
-    MenuHighlight, MenuSectionAlign, MenuSectionStyle, MenuSectionStyles, ResolvedMenuSection,
-    menu_highlight, resolve_menu_section,
-};
+pub use item::PopupMenuItem;
+pub use popup_menu::{MenuEvent, PopupMenu};
+pub(crate) use row::MenuRow;
+pub(crate) use section::menu_highlight;
 
 pub(crate) fn init(cx: &mut App) {
     app_menu_bar::init(cx);

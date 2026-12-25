@@ -4,10 +4,8 @@ use gpui::{
     RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder,
 };
 
-use crate::kit::{
-    Disableable, Selectable, Sizable, Size, StyledExt as _,
-    menu::{DropdownMenu, PopupMenu},
-};
+use crate::kit::{Disableable, Selectable, Sizable, Size, StyledExt as _};
+use crate::menu::{DropdownMenu, PopupMenu};
 
 use super::{Button, Variant};
 

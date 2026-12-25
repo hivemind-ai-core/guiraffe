@@ -50,7 +50,7 @@
 use guiraffe_geometry::snap::{FixedMeter, Snap2, SnapTargets};
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_components::kit::menu::{ContextMenuExt, PopupMenu};
+use guiraffe_components::menu::{ContextMenuExt, PopupMenu};
 use guiraffe_components::{
     canvas::{
         Canvas, CanvasEvent, CanvasState, ItemKey, ItemKeyEvent, ItemKeyOutcome, ItemNavigation,

@@ -6,7 +6,8 @@ use guiraffe_components::kit::Sizable as _;
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::{menu::DropdownMenu, menu::PopupMenuItem};
+use guiraffe_components::menu::DropdownMenu;
+use guiraffe_components::menu::PopupMenuItem;
 use guiraffe_gpui::{
     Context, FocusHandle, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,

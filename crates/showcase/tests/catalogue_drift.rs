@@ -4113,7 +4113,6 @@ const PROTOCOL_CONTROLS: &[&str] = &[
     "components::CycleControl",
     "components::TextInputControl",
     "components::SelectState",
-    "components::MenuControl",
     "components::ValueControl",
     "components::XyPadControl",
     "components::XyAxisControl",
@@ -4382,27 +4381,8 @@ fn covered(surface: &str) -> bool {
                 ("overlays::PopupMenu", "max_h") => "max-height".into(),
                 (
                     "overlays::PopupMenu",
-                    "build"
-                    | "rebuild"
-                    | "item"
-                    | "label"
-                    | "separator"
-                    | "submenu"
-                    | "submenu_with_icon"
-                    | "link"
-                    | "link_with_disabled"
-                    | "link_with_icon"
-                    | "menu"
-                    | "menu_with_enable"
-                    | "menu_with_disabled"
-                    | "menu_with_icon"
-                    | "menu_with_icon_and_disabled"
-                    | "menu_with_check"
-                    | "menu_with_check_and_disabled"
-                    | "menu_element"
-                    | "menu_element_with_disabled"
-                    | "menu_element_with_icon"
-                    | "menu_element_with_check",
+                    "build" | "rebuild" | "item" | "label" | "separator" | "submenu" | "link"
+                    | "menu",
                 ) => "items".into(),
                 ("overlays::Modal", "content") => "message".into(),
                 ("overlays::Modal", "footer") => "ok-label".into(),

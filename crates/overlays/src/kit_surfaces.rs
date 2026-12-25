@@ -4,7 +4,8 @@ use guiraffe_components::kit::Sizable as _;
 use std::time::Duration;
 
 use guiraffe_components::button::Button;
-use guiraffe_components::kit::{Icon, Side, kbd::Kbd, menu::PopupMenuItem};
+use guiraffe_components::kit::{Icon, Side, kbd::Kbd};
+use guiraffe_components::menu::PopupMenuItem;
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,
@@ -250,12 +251,15 @@ fn build_items(
             Some("separator") => PopupMenuItem::separator(),
             Some("label") => PopupMenuItem::label(label),
             Some("submenu") if depth < 3 => {
-                let contents = get("items").clone();
-                let event = event.cloned();
-                menu = menu.submenu_with_icon(icon, label, window, cx, move |menu, window, cx| {
-                    build_items(menu, &contents, event.as_ref(), depth + 1, window, cx)
+                let contents = get("items");
+                let submenu = PopupMenu::build(window, cx, |menu, window, cx| {
+                    build_items(menu, contents, event, depth + 1, window, cx)
                 });
-                continue;
+                let entry = PopupMenuItem::submenu(label, submenu);
+                match icon {
+                    Some(icon) => entry.icon(icon),
+                    None => entry,
+                }
             }
             Some("submenu") => continue,
             _ => {

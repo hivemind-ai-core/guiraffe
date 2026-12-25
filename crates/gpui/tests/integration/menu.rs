@@ -4,9 +4,9 @@ use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::base::Root;
 use guiraffe_components::kit::{
     input::{Copy, Input, InputState, SelectAll, Textarea, TextareaState},
-    menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
     text::{TextView, TextViewState},
 };
+use guiraffe_components::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
 use guiraffe_gpui::test::{ClickOptions, TestAppContextExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable as _,
@@ -39,24 +39,37 @@ impl Render for Commands {
                     .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Commands")
                     .dropdown_menu(|menu, window, cx| {
-                        menu.menu_with_disabled("Unavailable", Box::new(Unavailable), true)
-                            .menu("Save", Box::new(Save))
-                            .submenu("More", window, cx, |menu, _, _| {
-                                menu.menu("Save copy", Box::new(Save))
-                            })
-                            .item(
-                                PopupMenuItem::submenu(
-                                    "Unavailable submenu",
-                                    PopupMenu::build(window, cx, |menu, _, _| {
-                                        menu.menu("Unavailable", Box::new(Unavailable))
-                                    }),
-                                )
+                        menu.item(
+                            PopupMenuItem::new("Unavailable")
+                                .action(Box::new(Unavailable))
                                 .disabled(true),
+                        )
+                        .menu("Save", Box::new(Save))
+                        .submenu("More", window, cx, |menu, _, _| {
+                            menu.menu("Save copy", Box::new(Save))
+                        })
+                        .item(
+                            PopupMenuItem::submenu(
+                                "Unavailable submenu",
+                                PopupMenu::build(window, cx, |menu, _, _| {
+                                    menu.menu("Unavailable", Box::new(Unavailable))
+                                }),
                             )
-                            .submenu("More commands", window, cx, |menu, _, _| {
-                                menu.menu_with_disabled("Unavailable", Box::new(Unavailable), true)
-                                    .menu("Save copy", Box::new(Save))
-                            })
+                            .disabled(true),
+                        )
+                        .submenu(
+                            "More commands",
+                            window,
+                            cx,
+                            |menu, _, _| {
+                                menu.item(
+                                    PopupMenuItem::new("Unavailable")
+                                        .action(Box::new(Unavailable))
+                                        .disabled(true),
+                                )
+                                .menu("Save copy", Box::new(Save))
+                            },
+                        )
                     }),
             )
             .child(div().id("result").test_support().child(if self.saved {
@@ -115,10 +128,18 @@ impl Render for Placement {
                 .with_size(guiraffe_components::kit::Size::Medium)
                 .label("Placement")
                 .dropdown_menu(|menu, _, _| {
-                    menu.menu_with_check("Left", true, Box::new(Save))
-                        .menu_with_check("Right", false, Box::new(Save))
-                        .separator()
-                        .menu("Reset", Box::new(Save))
+                    menu.item(
+                        PopupMenuItem::new("Left")
+                            .action(Box::new(Save))
+                            .checked(true),
+                    )
+                    .item(
+                        PopupMenuItem::new("Right")
+                            .action(Box::new(Save))
+                            .checked(false),
+                    )
+                    .separator()
+                    .menu("Reset", Box::new(Save))
                 }),
         )
     }
@@ -369,10 +390,10 @@ impl Render for ScrollableOptions {
                 .label("Options")
                 .dropdown_menu(move |menu, _, _| {
                     (0..48).fold(menu.scrollable(true).max_h(px(160.)), |menu, ix| {
-                        menu.menu_with_check(
-                            format!("Option {ix}"),
-                            checked == Some(ix),
-                            Box::new(Save),
+                        menu.item(
+                            PopupMenuItem::new(format!("Option {ix}"))
+                                .action(Box::new(Save))
+                                .checked(checked == Some(ix)),
                         )
                     })
                 }),

@@ -248,14 +248,6 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
                 tabs.into()
             }),
             (
-                "c/menu",
-                MenuControl::new()
-                    .item("Open")
-                    .path("c/menu")
-                    .build_later(cx)
-                    .into(),
-            ),
-            (
                 "c/knob",
                 ValueControl::new().path("c/knob").build_later(cx).into(),
             ),
@@ -280,7 +272,6 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
         "c/text",
         "c/select",
         "c/tabs",
-        "c/menu",
         "c/knob",
         "c/number",
     ] {

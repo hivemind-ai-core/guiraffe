@@ -63,7 +63,7 @@ pub struct MarkdownState {
     /// incremental runs (its settled point belongs to different text).
     replaced: u64,
     stats: MarkdownStats,
-    menu: guiraffe_components::kit::TextMenu,
+    menu: guiraffe_components::text_menu::TextMenu,
     /// Markdown extensions, built once so a re-parse never happens because a
     /// host rebuilt the element.
     #[cfg(feature = "mermaid")]
@@ -143,7 +143,7 @@ impl MarkdownState {
             dirty: false,
             replaced: 0,
             stats: MarkdownStats::default(),
-            menu: guiraffe_components::kit::TextMenu::new(),
+            menu: guiraffe_components::text_menu::TextMenu::new(),
             #[cfg(feature = "mermaid")]
             extensions: Self::extensions(),
         };
@@ -179,7 +179,7 @@ impl MarkdownState {
     }
 
     /// The selection context menu (Copy, Select all) shown on right-click / Shift+F10.
-    pub fn context_menu(&self) -> &guiraffe_components::kit::TextMenu {
+    pub fn context_menu(&self) -> &guiraffe_components::text_menu::TextMenu {
         &self.menu
     }
 
@@ -573,7 +573,7 @@ impl RenderOnce for MarkdownView {
             return root;
         }
         let menu = state.read(cx).menu.clone();
-        guiraffe_components::kit::text_menu::text_view_menu(
+        guiraffe_components::text_menu::text_view_menu(
             root,
             format!("markdown/{id}"),
             &menu,

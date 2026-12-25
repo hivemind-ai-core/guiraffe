@@ -46,8 +46,8 @@ use super::{
 };
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::kit::input::{Input, InputEvent, InputState};
-use crate::kit::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use crate::mapping::{ValueMap, ValueMapping};
+use crate::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use crate::style::{hsla, surfaces};
 use guiraffe_core::ModifiersExt as _;
 use guiraffe_core::live::{LiveCell, LivePublisher};

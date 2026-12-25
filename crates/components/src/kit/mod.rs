@@ -21,7 +21,7 @@ pub mod global_state;
 mod guiraffe;
 mod icon;
 mod index_path;
-mod root;
+pub(crate) mod root;
 mod styled;
 mod touch_selection;
 mod virtual_list;
@@ -43,7 +43,6 @@ pub mod input;
 mod input_menu;
 pub mod kbd;
 pub mod list;
-pub mod menu;
 pub mod popover;
 pub mod progress;
 pub mod resizable;
@@ -70,7 +69,6 @@ pub mod label;
 pub mod slider;
 pub mod switch;
 pub mod text;
-pub mod text_menu;
 pub mod theme;
 pub mod tooltip;
 
@@ -92,7 +90,6 @@ pub use resizable::{
     resizable_panel, resize_handle, resize_handle_appearance, v_resizable,
 };
 pub use styled::*;
-pub use text_menu::{TextMenu, TextMenuItem, TextMenuSpec};
 pub use theme::*;
 pub use virtual_list::{VirtualList, VirtualListScrollHandle, h_virtual_list, v_virtual_list};
 pub use window_border::{WindowBorder, window_border, window_corner_radii, window_paddings};
@@ -125,7 +122,7 @@ pub fn init(cx: &mut App) {
     list::init(cx);
     crate::select::init(cx);
     popover::init(cx);
-    menu::init(cx);
+    crate::menu::init(cx);
     tooltip::init(cx);
     cx.set_global(guiraffe_layout::splitter_engine::ThemedHandleAppearance(
         resizable::resize_handle_appearance(),

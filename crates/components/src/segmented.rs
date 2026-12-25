@@ -43,7 +43,7 @@
 
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
-use crate::kit::menu::PopupMenuItem;
+use crate::menu::PopupMenuItem;
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Rgb, Size, Variant,
     focus_policy::ResolvedFocus,

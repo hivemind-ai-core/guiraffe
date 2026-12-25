@@ -5,7 +5,7 @@
 //! a Controls `PopupMenu` at the pointer (or at a keyboard anchor for Shift+F10 / the Menu
 //! key). Escape and an outside click dismiss it through the popup's own handling; focus
 //! returns to the surface's focus handle.
-use crate::kit::menu::{PopupMenu, PopupMenuItem};
+use crate::menu::{PopupMenu, PopupMenuItem};
 use gpui::{
     AnyElement, App, DismissEvent, Entity, EntityId, FocusHandle, Focusable, IntoElement,
     KeyDownEvent, ParentElement, Pixels, Point, SharedString, Subscription, Window, anchored,

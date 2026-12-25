@@ -14,12 +14,12 @@ use super::{
     tab::{FOLDER_TAB_GAP, FolderTabMetrics},
 };
 use crate::button::Button;
-use crate::kit::menu::{DropdownMenu as _, PopupMenuItem};
 use crate::kit::scroll::ScrollableMask;
 use crate::kit::{
     ActiveTheme, ElementExt, Icon, InteractiveElementExt as _, Selectable, Sizable, Size,
     StyledExt, h_flex, styled::raised_shadow,
 };
+use crate::menu::{DropdownMenu as _, PopupMenuItem};
 
 struct TabIndicatorBounds {
     container: Bounds<Pixels>,

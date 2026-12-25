@@ -1759,7 +1759,7 @@ fn tabs_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
 // Menu section labels (0.3.1 #149): an unchanged repaint of a menu with sections allocates
 // nothing
 
-struct MenuRoot(guiraffe_gpui::Entity<guiraffe_components::kit::menu::PopupMenu>);
+struct MenuRoot(guiraffe_gpui::Entity<guiraffe_components::menu::PopupMenu>);
 impl guiraffe_gpui::Render for MenuRoot {
     fn render(
         &mut self,
@@ -1773,7 +1773,7 @@ impl guiraffe_gpui::Render for MenuRoot {
 
 #[test]
 fn menu_sections_unchanged_repaint_allocates_nothing() -> anyhow::Result<()> {
-    use guiraffe_components::kit::menu::{PopupMenu, PopupMenuItem};
+    use guiraffe_components::menu::{PopupMenu, PopupMenuItem};
     use guiraffe_gpui::AppContext;
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = guiraffe_gpui::HeadlessAppContext::with_platform(

@@ -7,10 +7,8 @@ use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::OverlayNode;
-use guiraffe_components::kit::{
-    menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
-    popover::Popover,
-};
+use guiraffe_components::kit::popover::Popover;
+use guiraffe_components::menu::{ContextMenuExt, DropdownMenu, PopupMenuItem};
 use guiraffe_gpui::{
     Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Pixels,
     Render, Styled, TestAppContext, TestSupportExt, VisualTestContext, Window, div, point, px,

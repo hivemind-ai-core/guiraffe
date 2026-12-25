@@ -256,7 +256,7 @@ impl RenderOnce for ListItem {
             .when_some(self.suffix, |this, suffix| this.child(suffix(window, cx)))
             .when(is_selectable && self.selected, |this| {
                 // GUIraffe patch: the embedder's menu highlight, shared with menus.
-                if let Some(h) = cx.try_global::<crate::kit::menu::MenuHighlight>() {
+                if let Some(h) = cx.try_global::<guiraffe_core::MenuHighlight>() {
                     this.bg(h.background).text_color(h.foreground)
                 } else if crate::kit::base::ListSettings::global(cx).active_highlight {
                     this.bg(cx.theme().list_active)

@@ -1,24 +1,35 @@
+use super::{
+    item::{Kind, PopupMenuItem},
+    row::MenuRow,
+};
+use crate::controls::{Identified, Identity, action, enabled, index_payload, route};
 use crate::kit::ThemeStyled as _;
 use crate::kit::actions::{Cancel, Confirm, SelectDown, SelectUp};
 use crate::kit::actions::{SelectLeft, SelectRight};
 use crate::kit::base::TestSupportExt as _;
-use crate::kit::menu::menu_item::MenuItemElement;
 use crate::kit::scroll::ScrollableElement;
 use crate::kit::{ActiveTheme, ElementExt, Icon, IconName, Sizable as _, h_flex, v_flex};
-use crate::kit::{Side, Size, kbd::Kbd};
+use crate::kit::{Side, kbd::Kbd};
 use gpui::{
-    Action, Anchor, AnyElement, App, AppContext, Bounds, Context, DismissEvent, Edges, Entity,
-    EventEmitter, FocusHandle, Focusable, InteractiveElement, IntoElement, KeyBinding,
-    ParentElement, Pixels, Rems, Render, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement, Styled, WeakEntity, Window, anchored, deferred, div,
-    prelude::FluentBuilder, px, rems,
+    Action, Anchor, App, AppContext, Bounds, Context, DismissEvent, Edges, Entity, EventEmitter,
+    FocusHandle, Focusable, InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels,
+    Rems, Render, Role, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, WeakEntity,
+    Window, anchored, deferred, div, prelude::FluentBuilder, px, rems,
 };
-use gpui::{ClickEvent, Half, MouseDownEvent, OwnedMenuItem, Point, Subscription};
+use gpui::{ClickEvent, MouseDownEvent, OwnedMenuItem, Point, Subscription};
 
-use std::collections::HashSet;
+use super::section::resolve_menu_section;
+use guiraffe_core::{
+    MenuSectionAlign, MenuSectionStyle,
+    protocol::{
+        self, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome,
+        Source, names,
+    },
+    widget_value::Value,
+};
 use std::rc::Rc;
 
-const CONTEXT: &str = "PopupMenu";
+const CONTEXT: &str = "GrMenu";
 
 /// How many frames a newly opened scrollable menu waits for its items to be
 /// measured before it gives up scrolling to the checked item.
@@ -35,257 +46,25 @@ pub fn init(cx: &mut App) {
     ]);
 }
 
-/// An menu item in a popup menu.
-pub enum PopupMenuItem {
-    /// A menu separator item.
-    Separator,
-    /// A non-interactive label item.
-    Label(SharedString),
-    /// A standard menu item.
-    Item {
-        icon: Option<Icon>,
-        label: SharedString,
-        disabled: bool,
-        checked: bool,
-        is_link: bool,
-        action: Option<Box<dyn Action>>,
-        // For link item
-        handler: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
-    },
-    /// A menu item with custom element render.
-    ElementItem {
-        icon: Option<Icon>,
-        disabled: bool,
-        checked: bool,
-        action: Option<Box<dyn Action>>,
-        render: Box<dyn Fn(&mut Window, &mut App) -> AnyElement + 'static>,
-        handler: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
-    },
-    /// A submenu item that opens another popup menu.
-    Submenu {
-        icon: Option<Icon>,
-        label: SharedString,
-        disabled: bool,
-        menu: Entity<PopupMenu>,
-    },
+/// What a [`PopupMenu`] reports. It also emits [`DismissEvent`] when it closes, whether or
+/// not something was picked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuEvent {
+    /// The row at this index was picked, after its handler ran or its action was sent.
+    Activated(usize, Source),
 }
 
-impl FluentBuilder for PopupMenuItem {}
-impl PopupMenuItem {
-    /// Create a new menu item with the given label.
-    #[inline]
-    pub fn new(label: impl Into<SharedString>) -> Self {
-        PopupMenuItem::Item {
-            icon: None,
-            label: label.into(),
-            disabled: false,
-            checked: false,
-            action: None,
-            is_link: false,
-            handler: None,
-        }
-    }
-
-    /// Create a new menu item with custom element render.
-    #[inline]
-    pub fn element<F, E>(builder: F) -> Self
-    where
-        F: Fn(&mut Window, &mut App) -> E + 'static,
-        E: IntoElement,
-    {
-        PopupMenuItem::ElementItem {
-            icon: None,
-            disabled: false,
-            checked: false,
-            action: None,
-            render: Box::new(move |window, cx| builder(window, cx).into_any_element()),
-            handler: None,
-        }
-    }
-
-    /// Create a new submenu item that opens another popup menu.
-    #[inline]
-    pub fn submenu(label: impl Into<SharedString>, menu: Entity<PopupMenu>) -> Self {
-        PopupMenuItem::Submenu {
-            icon: None,
-            label: label.into(),
-            disabled: false,
-            menu,
-        }
-    }
-
-    /// Create a separator menu item.
-    #[inline]
-    pub fn separator() -> Self {
-        PopupMenuItem::Separator
-    }
-
-    /// Creates a label menu item.
-    #[inline]
-    pub fn label(label: impl Into<SharedString>) -> Self {
-        PopupMenuItem::Label(label.into())
-    }
-
-    /// Set the icon for the menu item.
-    ///
-    /// Only works for [`PopupMenuItem::Item`], [`PopupMenuItem::ElementItem`] and [`PopupMenuItem::Submenu`].
-    pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
-        match &mut self {
-            PopupMenuItem::Item { icon: i, .. } => {
-                *i = Some(icon.into());
-            }
-            PopupMenuItem::ElementItem { icon: i, .. } => {
-                *i = Some(icon.into());
-            }
-            PopupMenuItem::Submenu { icon: i, .. } => {
-                *i = Some(icon.into());
-            }
-            _ => {}
-        }
-        self
-    }
-
-    /// Set the action for the menu item.
-    ///
-    /// Only works for [`PopupMenuItem::Item`] and [`PopupMenuItem::ElementItem`].
-    pub fn action(mut self, action: Box<dyn Action>) -> Self {
-        match &mut self {
-            PopupMenuItem::Item { action: a, .. } => {
-                *a = Some(action);
-            }
-            PopupMenuItem::ElementItem { action: a, .. } => {
-                *a = Some(action);
-            }
-            _ => {}
-        }
-        self
-    }
-
-    /// Set the disabled state for the menu item.
-    ///
-    /// Only works for [`PopupMenuItem::Item`], [`PopupMenuItem::ElementItem`] and [`PopupMenuItem::Submenu`].
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        match &mut self {
-            PopupMenuItem::Item { disabled: d, .. } => {
-                *d = disabled;
-            }
-            PopupMenuItem::ElementItem { disabled: d, .. } => {
-                *d = disabled;
-            }
-            PopupMenuItem::Submenu { disabled: d, .. } => {
-                *d = disabled;
-            }
-            _ => {}
-        }
-        self
-    }
-
-    /// Set checked state for the menu item.
-    ///
-    /// NOTE: If `check_side` is [`Side::Left`], the icon will replace with a check icon.
-    pub fn checked(mut self, checked: bool) -> Self {
-        match &mut self {
-            PopupMenuItem::Item { checked: c, .. } => {
-                *c = checked;
-            }
-            PopupMenuItem::ElementItem { checked: c, .. } => {
-                *c = checked;
-            }
-            _ => {}
-        }
-        self
-    }
-
-    /// Add a click handler for the menu item.
-    ///
-    /// Only works for [`PopupMenuItem::Item`] and [`PopupMenuItem::ElementItem`].
-    pub fn on_click<F>(mut self, handler: F) -> Self
-    where
-        F: Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    {
-        match &mut self {
-            PopupMenuItem::Item { handler: h, .. } => {
-                *h = Some(Rc::new(handler));
-            }
-            PopupMenuItem::ElementItem { handler: h, .. } => {
-                *h = Some(Rc::new(handler));
-            }
-            _ => {}
-        }
-        self
-    }
-
-    /// Create a link menu item.
-    #[inline]
-    pub fn link(label: impl Into<SharedString>, href: impl Into<String>) -> Self {
-        let href = href.into();
-        PopupMenuItem::Item {
-            icon: None,
-            label: label.into(),
-            disabled: false,
-            checked: false,
-            action: None,
-            is_link: true,
-            handler: Some(Rc::new(move |_, _, cx| cx.open_url(&href))),
-        }
-    }
-
-    #[inline]
-    fn is_clickable(&self) -> bool {
-        !matches!(self, PopupMenuItem::Separator)
-            && matches!(
-                self,
-                PopupMenuItem::Item {
-                    disabled: false,
-                    ..
-                } | PopupMenuItem::ElementItem {
-                    disabled: false,
-                    ..
-                } | PopupMenuItem::Submenu {
-                    disabled: false,
-                    ..
-                }
-            )
-    }
-
-    #[inline]
-    fn is_separator(&self) -> bool {
-        matches!(self, PopupMenuItem::Separator)
-    }
-
-    fn has_left_icon(&self, check_side: Side) -> bool {
-        match self {
-            PopupMenuItem::Item { icon, checked, .. } => {
-                icon.is_some() || (check_side.is_left() && *checked)
-            }
-            PopupMenuItem::ElementItem { icon, checked, .. } => {
-                icon.is_some() || (check_side.is_left() && *checked)
-            }
-            PopupMenuItem::Submenu { icon, .. } => icon.is_some(),
-            _ => false,
-        }
-    }
-
-    #[inline]
-    fn is_checked(&self) -> bool {
-        match self {
-            PopupMenuItem::Item { checked, .. } => *checked,
-            PopupMenuItem::ElementItem { checked, .. } => *checked,
-            _ => false,
-        }
-    }
-
-    fn a11y_label(&self) -> Option<SharedString> {
-        match self {
-            PopupMenuItem::Item { label, .. }
-            | PopupMenuItem::Label(label)
-            | PopupMenuItem::Submenu { label, .. } => Some(label.clone()),
-            PopupMenuItem::Separator | PopupMenuItem::ElementItem { .. } => None,
-        }
-    }
-}
-
+/// A menu of commands, options and submenus.
+///
+/// Rows are numbered in the order they were added, headings and separators included.
+///
+/// Bus action, for a menu built with a [`path`](Self::path): `activate` with a row's
+/// number, which picks a command or opens a submenu. Outcome: the row's number.
 pub struct PopupMenu {
+    identity: Identity,
+    path: Option<SharedString>,
+    /// The click being routed through the bus, for the row's handler.
+    click: Option<ClickEvent>,
     pub(crate) focus_handle: FocusHandle,
     pub(crate) menu_items: Vec<PopupMenuItem>,
     /// The focus handle of Entity to handle actions.
@@ -304,11 +83,7 @@ pub struct PopupMenu {
     max_width: Option<Pixels>,
     max_height: Option<Pixels>,
     bounds: Bounds<Pixels>,
-    size: Size,
     check_side: Side,
-    /// Indexes of the items added as options that can be checked, so an
-    /// unchecked one reports its state rather than reading as a command.
-    checkable: HashSet<usize>,
 
     /// The parent menu of this menu, if this is a submenu
     parent_menu: Option<WeakEntity<Self>>,
@@ -346,7 +121,7 @@ pub struct PopupMenu {
     priority: usize,
     /// Section label style for this menu (GUIraffe patch); falls back to the
     /// scoped hook, the per-theme global and theme defaults.
-    section_style: Option<super::MenuSectionStyle>,
+    section_style: Option<MenuSectionStyle>,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -354,6 +129,9 @@ pub struct PopupMenu {
 impl PopupMenu {
     pub(crate) fn new(cx: &mut App) -> Self {
         Self {
+            identity: Identity::default(),
+            path: None,
+            click: None,
             focus_handle: cx.focus_handle(),
             action_context: None,
             previous_focus_handle: None,
@@ -367,13 +145,11 @@ impl PopupMenu {
             max_width: None,
             max_height: None,
             check_side: Side::Left,
-            checkable: HashSet::new(),
             bounds: Bounds::default(),
             scrollable: false,
             scroll_to_checked_frames: SCROLL_TO_CHECKED_FRAMES,
             scroll_handle: ScrollHandle::default(),
             external_link_icon: true,
-            size: Size::default(),
             submenu_anchor: (Anchor::TopLeft, Pixels::ZERO),
             priority: crate::kit::base::POPUP_PRIORITY,
             section_style: None,
@@ -389,16 +165,28 @@ impl PopupMenu {
         // Capture the scoped section style where the menu is built: a menu
         // renders in a deferred layer, outside its trigger's style scope.
         let scoped = guiraffe_core::menu_section::scoped_style();
-        cx.new(|cx| {
+        let menu = cx.new(|cx| {
             let mut menu = Self::new(cx);
             menu.section_style = scoped;
             f(menu, window, cx)
-        })
+        });
+        if let Some(path) = menu.read(cx).path.clone() {
+            let id = ActionBus::register(&path, &menu, "menu", Capabilities::ACTIVATE, window, cx);
+            menu.update(cx, |menu, _| menu.identity.id = Some(id));
+        }
+        menu
+    }
+
+    /// Register the menu on the window's action bus under this inspect path, for as long as
+    /// it exists: while open, for a dropdown or context menu.
+    pub fn path(mut self, path: impl Into<SharedString>) -> Self {
+        self.path = Some(path.into());
+        self
     }
 
     /// Override how this menu's section labels look. Unset fields fall back
     /// to the scoped style, the per-theme global and theme defaults.
-    pub fn section_style(mut self, style: super::MenuSectionStyle) -> Self {
+    pub fn section_style(mut self, style: MenuSectionStyle) -> Self {
         self.section_style = Some(match self.section_style.take() {
             Some(base) => style.or(&base),
             None => style,
@@ -426,7 +214,7 @@ impl PopupMenu {
         self.action_context = action_context.clone();
 
         for item in &self.menu_items {
-            if let PopupMenuItem::Submenu { menu, .. } = item {
+            if let Some(menu) = item.opens() {
                 menu.update(cx, |menu, cx| {
                     menu.set_action_context(action_context.clone(), cx);
                 });
@@ -444,7 +232,7 @@ impl PopupMenu {
         self.previous_focus_handle = handle.clone();
 
         for item in &self.menu_items {
-            if let PopupMenuItem::Submenu { menu, .. } = item {
+            if let Some(menu) = item.opens() {
                 menu.update(cx, |menu, cx| {
                     menu.set_previous_focus(handle.clone(), cx);
                 });
@@ -462,7 +250,7 @@ impl PopupMenu {
         self.trigger_focus_handle = handle.clone();
 
         for item in &self.menu_items {
-            if let PopupMenuItem::Submenu { menu, .. } = item {
+            if let Some(menu) = item.opens() {
                 menu.update(cx, |menu, cx| {
                     menu.set_trigger_focus(handle.clone(), cx);
                 });
@@ -508,221 +296,20 @@ impl PopupMenu {
         self
     }
 
-    /// Add Menu Item
+    /// Add a row that dispatches `action`. For an icon, a check mark or a disabled row, add
+    /// a [`PopupMenuItem`] with [`Self::item`].
     pub fn menu(self, label: impl Into<SharedString>, action: Box<dyn Action>) -> Self {
-        self.menu_with_disabled(label, action, false)
+        self.item(PopupMenuItem::new(label).action(action))
     }
 
-    /// Add Menu Item with enable state
-    pub fn menu_with_enable(
-        mut self,
-        label: impl Into<SharedString>,
-        action: Box<dyn Action>,
-        enable: bool,
-    ) -> Self {
-        self.add_menu_item(label, None, action, !enable, false);
-        self
+    /// Add a heading over the rows after it.
+    pub fn label(self, label: impl Into<SharedString>) -> Self {
+        self.item(PopupMenuItem::label(label))
     }
 
-    /// Add Menu Item with disabled state
-    pub fn menu_with_disabled(
-        mut self,
-        label: impl Into<SharedString>,
-        action: Box<dyn Action>,
-        disabled: bool,
-    ) -> Self {
-        self.add_menu_item(label, None, action, disabled, false);
-        self
-    }
-
-    /// Add label
-    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
-        self.menu_items.push(PopupMenuItem::label(label.into()));
-        self
-    }
-
-    /// Add Menu to open link
+    /// Add a row that opens a URL.
     pub fn link(self, label: impl Into<SharedString>, href: impl Into<String>) -> Self {
-        self.link_with_disabled(label, href, false)
-    }
-
-    /// Add Menu to open link with disabled state
-    pub fn link_with_disabled(
-        mut self,
-        label: impl Into<SharedString>,
-        href: impl Into<String>,
-        disabled: bool,
-    ) -> Self {
-        let href = href.into();
-        self.menu_items
-            .push(PopupMenuItem::link(label, href).disabled(disabled));
-        self
-    }
-
-    /// Add Menu to open link
-    pub fn link_with_icon(
-        self,
-        label: impl Into<SharedString>,
-        icon: impl Into<Icon>,
-        href: impl Into<String>,
-    ) -> Self {
-        self.link_with_icon_and_disabled(label, icon, href, false)
-    }
-
-    /// Add Menu to open link with icon and disabled state
-    fn link_with_icon_and_disabled(
-        mut self,
-        label: impl Into<SharedString>,
-        icon: impl Into<Icon>,
-        href: impl Into<String>,
-        disabled: bool,
-    ) -> Self {
-        let href = href.into();
-        self.menu_items.push(
-            PopupMenuItem::link(label, href)
-                .icon(icon)
-                .disabled(disabled),
-        );
-        self
-    }
-
-    /// Add Menu Item with Icon.
-    pub fn menu_with_icon(
-        self,
-        label: impl Into<SharedString>,
-        icon: impl Into<Icon>,
-        action: Box<dyn Action>,
-    ) -> Self {
-        self.menu_with_icon_and_disabled(label, icon, action, false)
-    }
-
-    /// Add Menu Item with Icon and disabled state
-    pub fn menu_with_icon_and_disabled(
-        mut self,
-        label: impl Into<SharedString>,
-        icon: impl Into<Icon>,
-        action: Box<dyn Action>,
-        disabled: bool,
-    ) -> Self {
-        self.add_menu_item(label, Some(icon.into()), action, disabled, false);
-        self
-    }
-
-    /// Add Menu Item with check icon
-    pub fn menu_with_check(
-        self,
-        label: impl Into<SharedString>,
-        checked: bool,
-        action: Box<dyn Action>,
-    ) -> Self {
-        self.menu_with_check_and_disabled(label, checked, action, false)
-    }
-
-    /// Add Menu Item with check icon and disabled state
-    pub fn menu_with_check_and_disabled(
-        mut self,
-        label: impl Into<SharedString>,
-        checked: bool,
-        action: Box<dyn Action>,
-        disabled: bool,
-    ) -> Self {
-        self.checkable.insert(self.menu_items.len());
-        self.add_menu_item(label, None, action, disabled, checked);
-        self
-    }
-
-    /// Add Menu Item with custom element render.
-    pub fn menu_element<F, E>(self, action: Box<dyn Action>, builder: F) -> Self
-    where
-        F: Fn(&mut Window, &mut App) -> E + 'static,
-        E: IntoElement,
-    {
-        self.menu_element_with_check(false, action, builder)
-    }
-
-    /// Add Menu Item with custom element render with disabled state.
-    pub fn menu_element_with_disabled<F, E>(
-        self,
-        action: Box<dyn Action>,
-        disabled: bool,
-        builder: F,
-    ) -> Self
-    where
-        F: Fn(&mut Window, &mut App) -> E + 'static,
-        E: IntoElement,
-    {
-        self.menu_element_with_check_and_disabled(false, action, disabled, builder)
-    }
-
-    /// Add Menu Item with custom element render with icon.
-    pub fn menu_element_with_icon<F, E>(
-        self,
-        icon: impl Into<Icon>,
-        action: Box<dyn Action>,
-        builder: F,
-    ) -> Self
-    where
-        F: Fn(&mut Window, &mut App) -> E + 'static,
-        E: IntoElement,
-    {
-        self.menu_element_with_icon_and_disabled(icon, action, false, builder)
-    }
-
-    /// Add Menu Item with custom element render with check state
-    pub fn menu_element_with_check<F, E>(
-        self,
-        checked: bool,
-        action: Box<dyn Action>,
-        builder: F,
-    ) -> Self
-    where
-        F: Fn(&mut Window, &mut App) -> E + 'static,
-        E: IntoElement,
-    {
-        self.menu_element_with_check_and_disabled(checked, action, false, builder)
-    }
-
-    /// Add Menu Item with custom element render with icon and disabled state
-    fn menu_element_with_icon_and_disabled<F, E>(
-        mut self,
-        icon: impl Into<Icon>,
-        action: Box<dyn Action>,
-        disabled: bool,
-        builder: F,
-    ) -> Self
-    where
-        F: Fn(&mut Window, &mut App) -> E + 'static,
-        E: IntoElement,
-    {
-        self.menu_items.push(
-            PopupMenuItem::element(builder)
-                .action(action)
-                .icon(icon)
-                .disabled(disabled),
-        );
-        self
-    }
-
-    /// Add Menu Item with custom element render with check state and disabled state
-    fn menu_element_with_check_and_disabled<F, E>(
-        mut self,
-        checked: bool,
-        action: Box<dyn Action>,
-        disabled: bool,
-        builder: F,
-    ) -> Self
-    where
-        F: Fn(&mut Window, &mut App) -> E + 'static,
-        E: IntoElement,
-    {
-        self.checkable.insert(self.menu_items.len());
-        self.menu_items.push(
-            PopupMenuItem::element(builder)
-                .action(action)
-                .checked(checked)
-                .disabled(disabled),
-        );
-        self
+        self.item(PopupMenuItem::link(label, href))
     }
 
     /// Add a separator Menu Item
@@ -731,7 +318,11 @@ impl PopupMenu {
             return self;
         }
 
-        if let Some(PopupMenuItem::Separator) = self.menu_items.last() {
+        if self
+            .menu_items
+            .last()
+            .is_some_and(PopupMenuItem::is_separator)
+        {
             return self;
         }
 
@@ -739,43 +330,17 @@ impl PopupMenu {
         self
     }
 
-    /// Add a Submenu
+    /// Add a row that opens another menu, built by `f`. For an icon or a disabled row, add
+    /// a [`PopupMenuItem::submenu`] with [`Self::item`].
     pub fn submenu(
         self,
         label: impl Into<SharedString>,
         window: &mut Window,
         cx: &mut Context<Self>,
-        f: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
+        f: impl FnOnce(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu,
     ) -> Self {
-        self.submenu_with_icon(None, label, window, cx, f)
-    }
-
-    /// Add a Submenu item with icon
-    pub fn submenu_with_icon(
-        mut self,
-        icon: Option<Icon>,
-        label: impl Into<SharedString>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-        f: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
-    ) -> Self {
-        let submenu = PopupMenu::build(window, cx, f);
-        let parent_menu = cx.entity().downgrade();
-        let parent_priority = self.priority;
-        let parent_section = self.section_style.clone();
-        submenu.update(cx, |view, _| {
-            view.parent_menu = Some(parent_menu);
-            view.priority = parent_priority + 1;
-            view.section_style = match (view.section_style.take(), parent_section) {
-                (Some(own), Some(parent)) => Some(own.or(&parent)),
-                (own, parent) => own.or(parent),
-            };
-        });
-
-        self.menu_items.push(
-            PopupMenuItem::submenu(label, submenu).when_some(icon, |this, icon| this.icon(icon)),
-        );
-        self
+        let menu = PopupMenu::build(window, cx, f);
+        self.item(PopupMenuItem::submenu(label, menu))
     }
 
     /// Add menu item.
@@ -817,24 +382,6 @@ impl PopupMenu {
         cx.notify();
     }
 
-    fn add_menu_item(
-        &mut self,
-        label: impl Into<SharedString>,
-        icon: Option<Icon>,
-        action: Box<dyn Action>,
-        disabled: bool,
-        checked: bool,
-    ) -> &mut Self {
-        self.menu_items.push(
-            PopupMenuItem::new(label)
-                .when_some(icon, |item, icon| item.icon(icon))
-                .disabled(disabled)
-                .checked(checked)
-                .action(action),
-        );
-        self
-    }
-
     pub(super) fn with_menu_items<I>(
         mut self,
         items: impl IntoIterator<Item = I>,
@@ -859,7 +406,7 @@ impl PopupMenu {
                         PopupMenuItem::new(name)
                             .action(action.boxed_clone())
                             .disabled(disabled)
-                            .checked(checked),
+                            .when(checked, |item| item.checked(true)),
                     )
                 }
                 OwnedMenuItem::Separator => {
@@ -885,16 +432,7 @@ impl PopupMenu {
         if self.closed_submenu.is_some() && self.closed_submenu == self.selected_index {
             return None;
         }
-        if let Some(ix) = self.selected_index {
-            if let Some(item) = self.menu_items.get(ix) {
-                return match item {
-                    PopupMenuItem::Submenu { menu, .. } => Some(menu.clone()),
-                    _ => None,
-                };
-            }
-        }
-
-        None
+        self.menu_items.get(self.selected_index?)?.opens().cloned()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -919,57 +457,76 @@ impl PopupMenu {
         window.prevent_default();
         self.selected_index = Some(ix);
         self.closed_submenu = None;
-        self.activate(event, window, cx);
+        let source = match event {
+            ClickEvent::Mouse(_) => Source::Pointer,
+            _ => Source::Keyboard,
+        };
+        self.pick(ix, event.clone(), source, window, cx);
     }
 
     fn confirm(&mut self, _: &Confirm, window: &mut Window, cx: &mut Context<Self>) {
-        self.activate(&ClickEvent::default(), window, cx);
+        if let Some(ix) = self.selected_index {
+            self.pick(ix, ClickEvent::default(), Source::Keyboard, window, cx);
+        }
     }
 
-    fn activate(&mut self, event: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
-        match self.selected_index {
-            Some(index) => {
-                let item = self.menu_items.get(index);
-                if !item.is_some_and(PopupMenuItem::is_clickable) {
-                    return;
-                }
-                match item {
-                    Some(PopupMenuItem::Item {
-                        handler, action, ..
-                    }) => {
-                        if let Some(handler) = handler {
-                            handler(event, window, cx);
-                        } else if let Some(action) = action.as_ref() {
-                            self.dispatch_confirm_action(action, window, cx);
-                        }
-
-                        self.dismiss(&Cancel, window, cx)
-                    }
-                    Some(PopupMenuItem::ElementItem {
-                        handler, action, ..
-                    }) => {
-                        if let Some(handler) = handler {
-                            handler(event, window, cx);
-                        } else if let Some(action) = action.as_ref() {
-                            self.dispatch_confirm_action(action, window, cx);
-                        }
-                        self.dismiss(&Cancel, window, cx)
-                    }
-                    Some(PopupMenuItem::Submenu {
-                        disabled: false, ..
-                    }) => {
-                        self._select_submenu(window, cx);
-                    }
-                    _ => {}
-                }
-            }
-            _ => {}
+    /// Activate a row as physical input: through the bus for a registered menu, so its
+    /// interceptors see the pick and can refuse it.
+    fn pick(
+        &mut self,
+        ix: usize,
+        event: ClickEvent,
+        source: Source,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.identity.id.is_none() {
+            self.activate(ix, &event, source, window, cx).ok();
+            return;
         }
+        self.click = Some(event);
+        let this = cx.weak_entity();
+        window.defer(cx, move |window, cx| {
+            let activate = action(names::ACTIVATE, Value::Num(ix as f64));
+            route(&this, activate, source, window, cx).ok();
+            this.update(cx, |menu, _| menu.click = None).ok();
+        });
+    }
+
+    fn activate(
+        &mut self,
+        ix: usize,
+        event: &ClickEvent,
+        source: Source,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), ActionError> {
+        let item = self
+            .menu_items
+            .get(ix)
+            .ok_or(ActionError::Invalid("index out of range"))?;
+        enabled(item.disabled)?;
+        if !item.is_clickable() {
+            return Err(ActionError::Invalid("the row is not a command"));
+        }
+        if item.opens().is_some() {
+            self.selected_index = Some(ix);
+            self.select_submenu(window, cx);
+            return Ok(());
+        }
+        if let Some(handler) = item.handler.clone() {
+            handler(event, window, cx);
+        } else if let Some(action) = &item.action {
+            self.dispatch_confirm_action(action.as_ref(), window, cx);
+        }
+        cx.emit(MenuEvent::Activated(ix, source));
+        self.dismiss(&Cancel, window, cx);
+        Ok(())
     }
 
     fn dispatch_confirm_action(
         &self,
-        action: &Box<dyn Action>,
+        action: &dyn Action,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1086,13 +643,13 @@ impl PopupMenu {
 
     fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {
         let handled = if matches!(self.submenu_anchor.0, Anchor::TopLeft | Anchor::BottomLeft) {
-            self._unselect_submenu(window, cx)
+            self.unselect_submenu(window, cx)
         } else {
-            self._select_submenu(window, cx)
+            self.select_submenu(window, cx)
         };
 
         if self.parent_side(cx).is_left() {
-            self._focus_parent_menu(window, cx);
+            self.focus_parent_menu(window, cx);
         }
 
         if handled {
@@ -1107,13 +664,13 @@ impl PopupMenu {
 
     fn select_right(&mut self, _: &SelectRight, window: &mut Window, cx: &mut Context<Self>) {
         let handled = if matches!(self.submenu_anchor.0, Anchor::TopLeft | Anchor::BottomLeft) {
-            self._select_submenu(window, cx)
+            self.select_submenu(window, cx)
         } else {
-            self._unselect_submenu(window, cx)
+            self.unselect_submenu(window, cx)
         };
 
         if self.parent_side(cx).is_right() {
-            self._focus_parent_menu(window, cx);
+            self.focus_parent_menu(window, cx);
         }
 
         if handled {
@@ -1126,7 +683,7 @@ impl PopupMenu {
         }
     }
 
-    fn _select_submenu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    fn select_submenu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.closed_submenu = None;
         if let Some(active_submenu) = self.active_submenu() {
             // Focus the submenu, so that can be handle the action.
@@ -1147,7 +704,7 @@ impl PopupMenu {
         return false;
     }
 
-    fn _unselect_submenu(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
+    fn unselect_submenu(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
         if let Some(active_submenu) = self.active_submenu() {
             active_submenu.update(cx, |view, cx| {
                 view.selected_index = None;
@@ -1159,7 +716,7 @@ impl PopupMenu {
         return false;
     }
 
-    fn _focus_parent_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn focus_parent_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(parent) = self.parent_menu.as_ref() else {
             return;
         };
@@ -1317,14 +874,8 @@ impl PopupMenu {
         self.handle_dismiss(&e.position, window, cx);
     }
 
-    fn render_key_binding(
-        &self,
-        action: Option<Box<dyn Action>>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<Kbd> {
-        let action = action?;
-
+    /// The shortcut that dispatches `action` where the menu would.
+    fn shortcut(&self, action: &dyn Action, window: &Window, cx: &App) -> Option<Kbd> {
         // Each handle names a dispatch path GPUI can resolve in the previously
         // rendered frame: the explicit action target, the trigger the menu
         // opened from (already rendered when the menu first draws), the focus
@@ -1342,8 +893,8 @@ impl PopupMenu {
         ]
         .into_iter()
         .flatten()
-        .find_map(|handle| Kbd::binding_for_action_in(action.as_ref(), handle, window))
-        .or_else(|| Kbd::global_binding_for_action(action.as_ref(), window))
+        .find_map(|handle| Kbd::binding_for_action_in(action, handle, window))
+        .or_else(|| Kbd::global_binding_for_action(action, window))
         .map(|this| {
             this.p_0()
                 .flex_nowrap()
@@ -1352,19 +903,13 @@ impl PopupMenu {
         })
     }
 
-    fn render_icon(
-        has_icon: bool,
-        checked: bool,
-        icon: Option<Icon>,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<impl IntoElement> {
+    fn render_icon(has_icon: bool, checked: bool, icon: Option<Icon>) -> Option<impl IntoElement> {
         if !has_icon {
             return None;
         }
 
         let icon = if let Some(icon) = icon {
-            icon.clone()
+            icon
         } else if checked {
             Icon::new(IconName::Check)
         } else {
@@ -1382,10 +927,8 @@ impl PopupMenu {
         // last drawn at, or this menu's own until it has been drawn.
         let submenu_width = self
             .selected_index
-            .and_then(|ix| match self.menu_items.get(ix) {
-                Some(PopupMenuItem::Submenu { menu, .. }) => Some(menu.read(cx).bounds.size.width),
-                _ => None,
-            })
+            .and_then(|ix| self.menu_items.get(ix)?.opens())
+            .map(|menu| menu.read(cx).bounds.size.width)
             .filter(|width| *width > Pixels::ZERO)
             .unwrap_or(bounds.size.width);
         let rem_size = window.rem_size();
@@ -1413,7 +956,7 @@ impl PopupMenu {
         options: RenderOptions,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> MenuItemElement {
+    ) -> MenuRow {
         let has_left_icon = options.has_left_icon;
         let is_left_check = options.check_side.is_left() && item.is_checked();
         let right_check_icon = if options.check_side.is_right() && item.is_checked() {
@@ -1426,53 +969,57 @@ impl PopupMenu {
         const EDGE_PADDING: Pixels = px(4.);
         const INNER_PADDING: Rems = rems(0.5);
 
-        let is_submenu = matches!(item, PopupMenuItem::Submenu { .. });
+        let is_submenu = item.opens().is_some();
 
-        let (item_height, radius) = match self.size {
-            Size::Small => (rems(1.25), options.radius.half()),
-            _ => (rems(1.625), options.radius),
-        };
+        let item_height = rems(1.625);
 
-        let this = MenuItemElement::new(ix)
-            .relative()
-            .text_sm()
-            .py_0()
-            .px(INNER_PADDING)
-            .rounded(radius)
-            .items_center()
-            .selected(selected)
-            .on_hover(cx.listener(move |this, hovered, window, cx| {
-                if *hovered {
-                    // Pointing elsewhere closes the open submenu; take back
-                    // the focus the keyboard may have moved into it.
-                    if this.selected_index != Some(ix)
-                        && this.active_submenu().is_some_and(|submenu| {
-                            submenu.focus_handle(cx).contains_focused(window, cx)
-                        })
-                    {
-                        this.focus_handle.focus(window, cx);
-                    }
-                    this.selected_index = Some(ix);
-                    this.closed_submenu = None;
-                } else if !is_submenu
+        let this =
+            MenuRow::new(ix)
+                .relative()
+                .text_sm()
+                .py_0()
+                .px(INNER_PADDING)
+                .rounded(options.radius)
+                .items_center()
+                .selected(selected)
+                .on_hover(cx.listener(move |this, hovered, window, cx| {
+                    if *hovered {
+                        // Pointing elsewhere closes the open submenu; take back
+                        // the focus the keyboard may have moved into it.
+                        if this.selected_index != Some(ix)
+                            && this.active_submenu().is_some_and(|submenu| {
+                                submenu.focus_handle(cx).contains_focused(window, cx)
+                            })
+                        {
+                            this.focus_handle.focus(window, cx);
+                        }
+                        this.selected_index = Some(ix);
+                        this.closed_submenu = None;
+                    } else if !is_submenu
                     && this.selected_index == Some(ix)
                     // A key press ends hover under a still pointer; keep the
                     // highlight so the next arrow key moves on from this item.
                     && !window.last_input_was_keyboard()
-                {
-                    // TODO: Better handle the submenu unselection when hover out
-                    this.selected_index = None;
-                }
+                    {
+                        // TODO: Better handle the submenu unselection when hover out
+                        this.selected_index = None;
+                    }
 
-                cx.notify();
-            }))
-            .when_some(item.a11y_label(), |this, label| this.aria_label(label))
-            .checked(
-                (item.is_checked() || self.checkable.contains(&ix)).then(|| item.is_checked()),
-            );
+                    cx.notify();
+                }))
+                .when_some(item.accessible_label(), |this, label| {
+                    this.aria_label(label)
+                })
+                .checked(item.checked)
+                .disabled(item.disabled)
+                .when(item.is_clickable(), |this| {
+                    this.on_click(cx.listener(move |this, event, window, cx| {
+                        this.on_click(ix, event, window, cx)
+                    }))
+                });
 
-        match item {
-            PopupMenuItem::Separator => this
+        match &item.kind {
+            Kind::Separator => this
                 .h_auto()
                 .p_0()
                 .my_0p5()
@@ -1480,8 +1027,8 @@ impl PopupMenu {
                 .border_b(px(2.))
                 .border_color(cx.theme().border)
                 .disabled(true),
-            PopupMenuItem::Label(label) => {
-                let section = super::resolve_menu_section(self.section_style.as_ref(), cx);
+            Kind::Label(label) => {
+                let section = resolve_menu_section(self.section_style.as_ref(), cx);
                 this.disabled(true)
                     .cursor_default()
                     .p_0()
@@ -1499,106 +1046,67 @@ impl PopupMenu {
                             .font_family(section.font_family)
                             .text_xs()
                             .map(|this| match section.align {
-                                super::MenuSectionAlign::Start => this.justify_start(),
-                                super::MenuSectionAlign::Center => this.justify_center(),
-                                super::MenuSectionAlign::End => this.justify_end(),
+                                MenuSectionAlign::Start => this.justify_start(),
+                                MenuSectionAlign::Center => this.justify_center(),
+                                MenuSectionAlign::End => this.justify_end(),
                             })
                             .child(label.clone()),
                     )
             }
-            PopupMenuItem::ElementItem {
-                render,
-                icon,
-                disabled,
-                ..
-            } => this
-                .when(!disabled, |this| {
-                    this.on_click(cx.listener(move |this, event, window, cx| {
-                        this.on_click(ix, event, window, cx)
-                    }))
-                })
-                .disabled(*disabled)
-                .child(
-                    h_flex()
-                        .flex_1()
-                        .min_h(item_height)
-                        .items_center()
-                        .gap_x_1()
-                        .children(Self::render_icon(
-                            has_left_icon,
-                            is_left_check,
-                            icon.clone(),
-                            window,
-                            cx,
-                        ))
-                        .child((render)(window, cx))
-                        .children(right_check_icon.map(|icon| icon.ml_3())),
-                ),
-            PopupMenuItem::Item {
-                icon,
-                label,
-                action,
-                disabled,
-                is_link,
-                ..
-            } => {
-                let show_link_icon = *is_link && self.external_link_icon;
-                let action = action.as_ref().map(|action| action.boxed_clone());
-                let key = self.render_key_binding(action, window, cx);
+            Kind::Element(render) => this.child(
+                h_flex()
+                    .flex_1()
+                    .min_h(item_height)
+                    .items_center()
+                    .gap_x_1()
+                    .children(Self::render_icon(
+                        has_left_icon,
+                        is_left_check,
+                        item.icon.clone(),
+                    ))
+                    .child((render)(window, cx))
+                    .children(right_check_icon.map(|icon| icon.ml_3())),
+            ),
+            Kind::Text { label, link } => {
+                let show_link_icon = *link && self.external_link_icon;
+                let key = item
+                    .action
+                    .as_deref()
+                    .and_then(|action| self.shortcut(action, window, cx));
 
-                this.when(!disabled, |this| {
-                    this.on_click(cx.listener(move |this, event, window, cx| {
-                        this.on_click(ix, event, window, cx)
-                    }))
-                })
-                .disabled(*disabled)
-                .h(item_height)
-                .gap_x_1()
-                .children(Self::render_icon(
-                    has_left_icon,
-                    is_left_check,
-                    icon.clone(),
-                    window,
-                    cx,
-                ))
-                .child(
-                    h_flex()
-                        .w_full()
-                        .gap_3()
-                        .items_center()
-                        .justify_between()
-                        .when(!show_link_icon, |this| this.child(label.clone()))
-                        .children(right_check_icon)
-                        .when(show_link_icon, |this| {
-                            this.child(
-                                h_flex()
-                                    .w_full()
-                                    .justify_between()
-                                    .gap_1p5()
-                                    .child(label.clone())
-                                    .child(
-                                        Icon::new(IconName::ExternalLink)
-                                            .xsmall()
-                                            .text_color(cx.theme().muted_foreground),
-                                    ),
-                            )
-                        })
-                        .children(key),
-                )
+                this.h(item_height)
+                    .gap_x_1()
+                    .children(Self::render_icon(
+                        has_left_icon,
+                        is_left_check,
+                        item.icon.clone(),
+                    ))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .gap_3()
+                            .items_center()
+                            .justify_between()
+                            .when(!show_link_icon, |this| this.child(label.clone()))
+                            .children(right_check_icon)
+                            .when(show_link_icon, |this| {
+                                this.child(
+                                    h_flex()
+                                        .w_full()
+                                        .justify_between()
+                                        .gap_1p5()
+                                        .child(label.clone())
+                                        .child(
+                                            Icon::new(IconName::ExternalLink)
+                                                .xsmall()
+                                                .text_color(cx.theme().muted_foreground),
+                                        ),
+                                )
+                            })
+                            .children(key),
+                    )
             }
-            PopupMenuItem::Submenu {
-                icon,
-                label,
-                menu,
-                disabled,
-            } => this
-                .when(!disabled, |this| {
-                    this.on_click(cx.listener(move |this, event, window, cx| {
-                        this.on_click(ix, event, window, cx)
-                    }))
-                })
-                .selected(selected)
-                .disabled(*disabled)
+            Kind::Submenu { label, menu } => this
                 .items_start()
                 .child(
                     h_flex()
@@ -1606,13 +1114,7 @@ impl PopupMenu {
                         .size_full()
                         .items_center()
                         .gap_x_1()
-                        .children(Self::render_icon(
-                            has_left_icon,
-                            false,
-                            icon.clone(),
-                            window,
-                            cx,
-                        ))
+                        .children(Self::render_icon(has_left_icon, false, item.icon.clone()))
                         .child(
                             h_flex()
                                 .flex_1()
@@ -1654,7 +1156,49 @@ impl PopupMenu {
     }
 }
 
+impl Identified for PopupMenu {
+    fn identity_mut(&mut self) -> &mut Identity {
+        &mut self.identity
+    }
+    fn identity(&self) -> &Identity {
+        &self.identity
+    }
+}
+
+impl Observe for PopupMenu {
+    type Snapshot = ControlSnapshot;
+    fn snapshot(&self, _: &App) -> ControlSnapshot {
+        ControlSnapshot {
+            selected: self.selected_index.map(|ix| Rc::from([ix])),
+            ..ControlSnapshot::default()
+        }
+    }
+}
+
+impl Drive for PopupMenu {
+    type Action = usize;
+    type Output = Outcome;
+    fn decode(action: &protocol::Action) -> Result<usize, ActionError> {
+        if action.name != names::ACTIVATE {
+            return Err(ActionError::Unsupported);
+        }
+        index_payload(action, usize::MAX)
+    }
+    fn apply(
+        &mut self,
+        ix: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<Outcome, ActionError> {
+        let event = self.click.take().unwrap_or_default();
+        let source = self.identity.source(cx);
+        self.activate(ix, &event, source, window, cx)?;
+        Ok(Outcome(Value::Num(ix as f64)))
+    }
+}
+
 impl FluentBuilder for PopupMenu {}
+impl EventEmitter<MenuEvent> for PopupMenu {}
 impl EventEmitter<DismissEvent> for PopupMenu {}
 impl Focusable for PopupMenu {
     fn focus_handle(&self, _: &App) -> FocusHandle {
@@ -1673,19 +1217,22 @@ impl Render for PopupMenu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.update_submenu_menu_anchor(window, cx);
 
-        // Submenus attached via the public `item()` + `PopupMenuItem::submenu()`
-        // path (from contexts that only have the menu value, e.g. a table
-        // delegate's `context_menu`) have no parent wired at construction time.
-        // Wire them here so the dismiss chain, click-outside checks and keyboard
-        // navigation treat them the same as `submenu()`-built children.
+        // A submenu learns its parent here: only the finished menu knows its own layer and
+        // section style.
         let parent = cx.entity().downgrade();
         let parent_priority = self.priority;
         for item in &self.menu_items {
-            if let PopupMenuItem::Submenu { menu, .. } = item {
+            if let Some(menu) = item.opens() {
                 if menu.read(cx).parent_menu.is_none() {
                     menu.update(cx, |menu, _| {
                         menu.parent_menu = Some(parent.clone());
                         menu.priority = parent_priority + 1;
+                        if let Some(section) = &self.section_style {
+                            menu.section_style = Some(match &menu.section_style {
+                                Some(own) => own.or(section),
+                                None => section.clone(),
+                            });
+                        }
                     });
                 }
             }
@@ -1831,23 +1378,29 @@ mod tests {
     }
 
     #[gpui::test]
-    fn popup_menu_item_a11y_label_uses_visible_label(cx: &mut gpui::TestAppContext) {
+    fn popup_menu_item_accessible_label_uses_visible_label(cx: &mut gpui::TestAppContext) {
         let submenu = cx.update(|cx| cx.new(|cx| PopupMenu::new(cx)));
 
-        assert_eq!(PopupMenuItem::new("Open").a11y_label(), Some("Open".into()));
         assert_eq!(
-            PopupMenuItem::link("Docs", "https://example.com").a11y_label(),
+            PopupMenuItem::new("Open").accessible_label(),
+            Some("Open".into())
+        );
+        assert_eq!(
+            PopupMenuItem::link("Docs", "https://example.com").accessible_label(),
             Some("Docs".into())
         );
         assert_eq!(
-            PopupMenuItem::label("Recent files").a11y_label(),
+            PopupMenuItem::label("Recent files").accessible_label(),
             Some("Recent files".into())
         );
         assert_eq!(
-            PopupMenuItem::submenu("More", submenu).a11y_label(),
+            PopupMenuItem::submenu("More", submenu).accessible_label(),
             Some("More".into())
         );
-        assert_eq!(PopupMenuItem::separator().a11y_label(), None);
-        assert_eq!(PopupMenuItem::element(|_, _| div()).a11y_label(), None);
+        assert_eq!(PopupMenuItem::separator().accessible_label(), None);
+        assert_eq!(
+            PopupMenuItem::element(|_, _| div()).accessible_label(),
+            None
+        );
     }
 }

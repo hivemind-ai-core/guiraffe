@@ -4,7 +4,8 @@
 //! test app (no installed fonts) must not be the one that resolves it here.
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_components::kit::{menu::PopupMenu, menu::PopupMenuItem};
+use guiraffe_components::menu::PopupMenu;
+use guiraffe_components::menu::PopupMenuItem;
 use guiraffe_core::{
     GuiraffeTheme, MenuSectionAlign, MenuSectionId, MenuSectionStyle, RegisterMenuSection, Scheme,
     StylePatch, apply, provide,
