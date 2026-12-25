@@ -24,6 +24,7 @@ use guiraffe_gpui::{
     prelude::FluentBuilder as _, px,
 };
 
+use super::tabs::{Tab, TabBar};
 use crate::dock::skin::{
     ClosePanel, PanelControl, PanelHandle, PanelStyle, SkinShared, ToggleZoom, toggle_dock_by_user,
 };
@@ -31,10 +32,7 @@ use guiraffe_components::button::Button;
 use guiraffe_components::menu::{DropdownMenu as _, PopupMenuItem};
 use guiraffe_components::{
     icon::IconName,
-    kit::{
-        ActiveTheme as _, Selectable as _, Sizable as _, h_flex,
-        tab::{Tab, TabBar},
-    },
+    kit::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex},
 };
 
 /// Names the tab bar's zoom button in the debug-bounds map, so a test can ask
@@ -506,9 +504,7 @@ impl TabGroupSkin {
                         let drag = tab_drag(group, ix, cx);
 
                         Tab::new()
-                            .ix(ix)
                             .debug_selector(move || format!("{TAB_SELECTOR}-{ix}"))
-                            .tab_bar_prefix(has_leading)
                             .map(|this| match handle.and_then(|handle| handle.tab_name(cx)) {
                                 Some(tab_name) => this.child(tab_name),
                                 None => this.child(panel_title(panel, window, cx)),

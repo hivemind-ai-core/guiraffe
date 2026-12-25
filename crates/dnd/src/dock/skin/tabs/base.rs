@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use gpui::{
+use guiraffe_gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, InteractiveElement, Interactivity, IntoElement,
     MouseButton, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
@@ -8,7 +8,7 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use crate::kit::base::{
+use guiraffe_components::kit::base::{
     StateStyle, StyledExt as _, TestSupportExt as _, a11y_disabled::A11yDisabledExt as _,
 };
 
@@ -64,11 +64,13 @@ impl Tab {
         self
     }
 
+    #[cfg(test)]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
+    #[cfg(test)]
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.accessibility_label = Some(label.into());
         self
@@ -96,15 +98,14 @@ impl Tab {
     }
 
     fn resolved_style(&self) -> StyleRefinement {
-        crate::kit::base::state_style::resolve_style(
-            &self.style,
-            [
-                self.selected.then_some(&self.semantic_styles.selected),
-                self.disabled.then_some(&self.semantic_styles.disabled),
-            ]
-            .into_iter()
-            .flatten(),
-        )
+        let mut style = self.style.clone();
+        if self.selected {
+            style.refine(&self.semantic_styles.selected);
+        }
+        if self.disabled {
+            style.refine(&self.semantic_styles.disabled);
+        }
+        style
     }
 }
 
@@ -121,6 +122,7 @@ impl TabStyles {
         self
     }
 
+    #[cfg(test)]
     pub fn disabled(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
         self.disabled
             .refine(&build(StateStyle::default()).into_refinement());
@@ -192,7 +194,7 @@ impl RenderOnce for Tab {
 /// context hierarchy or new keyboard behavior.
 #[derive(IntoElement)]
 pub struct Tabs {
-    base: gpui::Stateful<Div>,
+    base: guiraffe_gpui::Stateful<Div>,
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 2]>,
 }
@@ -239,14 +241,14 @@ impl RenderOnce for Tabs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::base::ElementExt as _;
+    use guiraffe_components::kit::base::ElementExt as _;
     use std::{
         cell::Cell,
         rc::Rc,
         sync::{Arc, Mutex},
     };
 
-    use gpui::{
+    use guiraffe_gpui::{
         Context, Element as _, Modifiers, Render, Role, VisualTestContext, accesskit, canvas, hsla,
         point, px,
     };
@@ -267,7 +269,7 @@ mod tests {
     }
 
     fn harness(
-        cx: &mut gpui::TestAppContext,
+        cx: &mut guiraffe_gpui::TestAppContext,
         disabled: bool,
     ) -> (&mut VisualTestContext, Rc<Cell<usize>>) {
         let clicks = Rc::new(Cell::new(0));
@@ -279,8 +281,8 @@ mod tests {
         (cx, clicks)
     }
 
-    #[gpui::test]
-    fn pointer_activation_and_disabled_gating_match_tabs(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn pointer_activation_and_disabled_gating_match_tabs(cx: &mut guiraffe_gpui::TestAppContext) {
         let (cx, clicks) = harness(cx, false);
         cx.simulate_click(point(px(10.), px(10.)), Modifiers::default());
         assert_eq!(clicks.get(), 1);
@@ -290,12 +292,12 @@ mod tests {
         assert_eq!(clicks.get(), 0);
     }
 
-    #[gpui::test]
-    fn fixed_height_tab_centers_ordinary_child_geometry(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn fixed_height_tab_centers_ordinary_child_geometry(cx: &mut guiraffe_gpui::TestAppContext) {
         type Captured = Arc<
             Mutex<(
-                Option<gpui::Bounds<gpui::Pixels>>,
-                Option<gpui::Bounds<gpui::Pixels>>,
+                Option<guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>>,
+                Option<guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>>,
             )>,
         >;
 
@@ -313,11 +315,11 @@ mod tests {
                             .w(px(48.))
                             .h(px(12.))
                             .on_prepaint(move |bounds, _, _| {
-                                child_capture.lock().unwrap().1 = Some(bounds);
+                                child_capture.lock().expect("test fixture").1 = Some(bounds);
                             }),
                     )
                     .on_prepaint(move |bounds, _, _| {
-                        root_capture.lock().unwrap().0 = Some(bounds);
+                        root_capture.lock().expect("test fixture").0 = Some(bounds);
                     })
             }
         }
@@ -329,15 +331,15 @@ mod tests {
         });
         context.update(|window, cx| window.draw(cx).clear(cx));
 
-        let (root, child) = *captured.lock().unwrap();
+        let (root, child) = *captured.lock().expect("test fixture");
         assert_eq!(
             child.expect("child bounds").center(),
             root.expect("tab bounds").center()
         );
     }
 
-    #[gpui::test]
-    fn exposes_tab_accessibility_state(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn exposes_tab_accessibility_state(cx: &mut guiraffe_gpui::TestAppContext) {
         type Captured = Arc<Mutex<Option<(accesskit::Node, accesskit::Node)>>>;
 
         struct Probe(Captured);
@@ -362,7 +364,7 @@ mod tests {
                         );
                         let disabled =
                             info(Tab::new("disabled").disabled(true).on_click(|_, _, _| {}));
-                        *captured.lock().unwrap() = Some((selected, disabled));
+                        *captured.lock().expect("test fixture") = Some((selected, disabled));
                     },
                     |_, _, _, _| {},
                 )
@@ -373,7 +375,11 @@ mod tests {
         let result = captured.clone();
         let (_, cx) = cx.add_window_view(move |_, _| Probe(captured));
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        let (selected, disabled) = result.lock().unwrap().take().unwrap();
+        let (selected, disabled) = result
+            .lock()
+            .expect("test fixture")
+            .take()
+            .expect("test fixture");
 
         assert_eq!(selected.role(), Role::Tab);
         assert_eq!(selected.label(), Some("Account"));
@@ -382,8 +388,8 @@ mod tests {
         assert!(!disabled.supports_action(accesskit::Action::Click));
     }
 
-    #[gpui::test]
-    fn semantic_styles_preserve_the_legacy_state_priority(_cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn semantic_styles_preserve_the_legacy_state_priority(_cx: &mut guiraffe_gpui::TestAppContext) {
         let expected = hsla(0.3, 0.4, 0.5, 1.0);
         let mut tab = Tab::new("tab")
             .selected(true)
@@ -400,8 +406,8 @@ mod tests {
         assert_eq!(tab.resolved_style().background, Some(expected.into()));
     }
 
-    #[gpui::test]
-    fn tabs_exposes_tab_list_role(cx: &mut gpui::TestAppContext) {
+    #[guiraffe_gpui::test]
+    fn tabs_exposes_tab_list_role(cx: &mut guiraffe_gpui::TestAppContext) {
         type Captured = Arc<Mutex<Option<accesskit::Node>>>;
         struct Probe(Captured);
 
@@ -415,7 +421,7 @@ mod tests {
                             .render(window, cx)
                             .into_element()
                             .write_a11y_info(&mut node);
-                        *captured.lock().unwrap() = Some(node);
+                        *captured.lock().expect("test fixture") = Some(node);
                     },
                     |_, _, _, _| {},
                 )
@@ -426,6 +432,14 @@ mod tests {
         let result = captured.clone();
         let (_, cx) = cx.add_window_view(move |_, _| Probe(captured));
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        assert_eq!(result.lock().unwrap().take().unwrap().role(), Role::TabList);
+        assert_eq!(
+            result
+                .lock()
+                .expect("test fixture")
+                .take()
+                .expect("test fixture")
+                .role(),
+            Role::TabList
+        );
     }
 }

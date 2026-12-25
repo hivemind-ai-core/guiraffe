@@ -18,9 +18,6 @@ pub use guiraffe_motion::kit::motion;
 use guiraffe_motion::kit::reduce_motion;
 pub use guiraffe_text::input;
 pub use guiraffe_text::text;
-// Hidden: Kit's dock tab bar draws with it (the public Tabs are deleted, #299 D4).
-#[doc(hidden)]
-pub mod tabs;
 pub use guiraffe_text::theme_tokens;
 
 pub use component_traits::FocusableExt;
@@ -91,8 +88,6 @@ pub use motion::{
     animate_keyframes, spring, transition, transition_with_status,
 };
 pub use reduce_motion::apply_system_reduce_motion;
-#[doc(hidden)]
-pub use tabs::{Tab, TabStyles, Tabs};
 
 use gpui::App;
 // Module paths Base code was written against, now in guiraffe-text.

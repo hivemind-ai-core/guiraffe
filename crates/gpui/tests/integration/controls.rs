@@ -1,14 +1,7 @@
 use crate::common;
 use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::select::{Select, SelectEvent, SelectState};
-use guiraffe_components::{
-    checkbox::Checkbox,
-    kit::{
-        Disableable,
-        tab::{Tab, TabBar},
-    },
-    switch::Switch,
-};
+use guiraffe_components::{checkbox::Checkbox, kit::Disableable, switch::Switch};
 use guiraffe_gpui::test::{TestAppContextExt, TestWindowExt};
 use guiraffe_gpui::{
     AnyWindowHandle, AppContext, Context, Entity, TestAppContext, Window, div, prelude::*, px, size,
@@ -18,7 +11,6 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 struct Form {
     agreed: bool,
     notifications: bool,
-    tab: usize,
     language: Entity<SelectState>,
 }
 impl Render for Form {
@@ -52,15 +44,6 @@ impl Render for Form {
                     .disabled(true),
             )
             .child(
-                TabBar::new("settings-tabs")
-                    .selected_index(self.tab)
-                    .children([Tab::new().label("General"), Tab::new().label("Advanced")])
-                    .on_click(cx.listener(|this, index, _, cx| {
-                        this.tab = *index;
-                        cx.notify();
-                    })),
-            )
-            .child(
                 Select::new(&self.language)
                     .id("language")
                     .title_prefix("Language: ")
@@ -70,13 +53,12 @@ impl Render for Form {
 }
 
 #[guiraffe_gpui::test]
-fn checkbox_switch_and_tabs_report_controlled_state(cx: &mut TestAppContext) {
+fn checkbox_and_switch_report_controlled_state(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
         cx.new(|cx| Form {
             agreed: false,
             notifications: false,
-            tab: 0,
             language: SelectState::builder()
                 .options(["Rust", "Go"])
                 .selected(0)
@@ -101,19 +83,6 @@ fn checkbox_switch_and_tabs_report_controlled_state(cx: &mut TestAppContext) {
         window.click("locked", cx);
         assert_eq!(window.find("locked").disabled(), Some(true));
         assert_eq!(window.find("locked").checked(), Some(true));
-        assert_eq!(
-            window.within("settings-tabs").find(0usize).selected(),
-            Some(true)
-        );
-        window.within("settings-tabs").click(1usize, cx);
-        assert_eq!(
-            window.within("settings-tabs").find(0usize).selected(),
-            Some(false)
-        );
-        assert_eq!(
-            window.within("settings-tabs").find(1usize).selected(),
-            Some(true)
-        );
     })
     .unwrap();
 }
@@ -125,7 +94,6 @@ async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
         cx.new(|cx| Form {
             agreed: false,
             notifications: false,
-            tab: 0,
             language: SelectState::builder()
                 .options(["Rust", "Go"])
                 .selected(0)
@@ -162,7 +130,6 @@ fn select_reports_each_open_and_close_once(cx: &mut TestAppContext) {
                 cx.new(|cx| Form {
                     agreed: false,
                     notifications: false,
-                    tab: 0,
                     language: SelectState::builder()
                         .options(["Rust", "Go"])
                         .selected(0)

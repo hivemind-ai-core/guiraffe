@@ -34,9 +34,6 @@ pub use guiraffe_text::highlighter;
 pub mod history;
 pub mod resizable;
 pub mod scroll;
-// Hidden: the dock's tab bar and the colour picker's panel switch (the public Tabs are deleted, #299 D4).
-#[doc(hidden)]
-pub mod tab;
 pub mod text;
 pub mod theme;
 
