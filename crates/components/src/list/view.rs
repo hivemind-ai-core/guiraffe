@@ -1,11 +1,12 @@
+use super::ListDelegate;
 use instant::Duration;
 use std::ops::Range;
 
 use crate::input::InputState;
 use crate::kit::actions::{Cancel, Confirm, SelectDown, SelectUp};
 use crate::kit::base::TestSupportExt as _;
-use crate::kit::list::cache::{MeasuredEntrySize, RowEntry, RowsCache};
-use crate::kit::{VirtualListScrollHandle, list::ListDelegate, v_virtual_list};
+use crate::list::cache::{MeasuredEntrySize, RowEntry, RowsCache};
+use crate::kit::{VirtualListScrollHandle, v_virtual_list};
 use crate::{
     icon::Icon,
     kit::{IndexPath, Selectable, Sizable, StyledExt},
@@ -28,7 +29,7 @@ use gpui::{
 };
 
 pub(crate) fn init(cx: &mut App) {
-    let context: Option<&str> = Some("List");
+    let context: Option<&str> = Some("GrList");
     cx.bind_keys([
         KeyBinding::new("escape", Cancel, context),
         KeyBinding::new("enter", Confirm { secondary: false }, context),
@@ -709,7 +710,7 @@ where
         let mouse_right_clicked_index = self.mouse_right_clicked_index;
 
         v_flex()
-            .key_context("List")
+            .key_context("GrList")
             .id("list-state")
             .track_focus(&self.focus_handle)
             .role(Role::List)
@@ -849,7 +850,7 @@ where
 #[cfg(test)]
 mod measurement_tests {
     use super::*;
-    use crate::kit::list::ListItem;
+    use crate::list::ListItem;
     use gpui::{Element, TestAppContext};
 
     struct Delegate {

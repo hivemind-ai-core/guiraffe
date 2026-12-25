@@ -1,8 +1,8 @@
 use crate::common;
 
+use guiraffe_components::list::{List, ListDelegate, ListItem, ListState};
 use guiraffe_components::kit::{
     IndexPath,
-    list::{List, ListDelegate, ListItem, ListState},
 };
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{

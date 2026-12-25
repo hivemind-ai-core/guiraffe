@@ -15,7 +15,6 @@ pub mod component_traits {
     pub use guiraffe_core::props::{Collapsible, Disableable, FocusableExt, Selectable};
 }
 pub use guiraffe_text::input;
-mod list_settings;
 pub use guiraffe_motion::kit::motion;
 use guiraffe_motion::kit::reduce_motion;
 pub use guiraffe_text::text;
@@ -87,7 +86,6 @@ pub use guiraffe_text::{
     TextSelectionRegistration, TextSelectionRun, TextSelectionScopeId, TextSelectionSnapshot,
     TextSelectionWindowPoints, TouchHandleLayout,
 };
-pub use list_settings::ListSettings;
 pub use motion::{
     Discrete, DiscreteError, Easing, EasingError, Interpolate, IterationCount, Keyframe,
     KeyframeError, Keyframes, LinearStop, MotionPhase, MotionReveal, MotionStatus, MotionTransform,

@@ -3,6 +3,7 @@ use super::{
     list::{Empty, OptionList},
     options::Options,
 };
+use crate::list::{List, ListState};
 use crate::icon::Icon;
 use crate::input::{clear_button, input_style};
 use crate::kit::{
@@ -14,7 +15,6 @@ use crate::kit::{
         a11y_disabled::A11yDisabledExt as _,
     },
     h_flex,
-    list::{List, ListState},
     v_flex,
 };
 use crate::popover::dropdown_popup;

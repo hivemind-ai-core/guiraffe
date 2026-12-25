@@ -230,9 +230,9 @@ impl RowsCache {
 mod tests {
     use std::rc::Rc;
 
+    use crate::list::cache::{RowEntry, RowsCache};
     use crate::kit::{
         IndexPath,
-        list::cache::{RowEntry, RowsCache},
     };
 
     fn build_entities(sections: &[usize]) -> Vec<RowEntry> {

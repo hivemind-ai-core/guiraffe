@@ -1,5 +1,6 @@
 use std::{ops::Range, rc::Rc};
 
+use crate::list::{List, ListDelegate, ListEvent, ListState};
 use crate::kit::base::TestSupportExt as _;
 use crate::kit::base::input::CompletionHighlighter;
 use gpui::{
@@ -57,7 +58,6 @@ use crate::{
     kit::{
         ActiveTheme, IndexPath, Selectable, ThemeStyled as _, actions, h_flex,
         label::Label,
-        list::{List, ListDelegate, ListEvent, ListState},
     },
 };
 

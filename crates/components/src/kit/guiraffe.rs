@@ -312,7 +312,7 @@ mod tests {
                 set_scheme(scheme, cx);
                 let kit = Theme::global(cx).clone();
                 assert_projected(&kit, guiraffe_core::ColorTheme::global(cx), "global");
-                assert_eq!(crate::kit::base::ListSettings::global(cx), &kit.list);
+                assert_eq!(crate::list::ListSettings::global(cx), &kit.list);
                 assert_eq!(
                     crate::kit::theme::NotificationSettings::global(cx),
                     &kit.notification

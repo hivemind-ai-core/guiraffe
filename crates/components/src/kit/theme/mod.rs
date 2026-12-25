@@ -2,7 +2,8 @@ pub use crate::kit::base::{
     ColorTokens, RadiusTokens, SemanticThemeTokens, ShadowTokens, SpacingTokens, TextStyleToken,
     TypographyTokens,
 };
-use crate::kit::{highlighter::HighlightTheme, list::ListSettings, scroll::ScrollbarMode};
+use crate::kit::{highlighter::HighlightTheme, scroll::ScrollbarMode};
+use crate::list::ListSettings;
 use gpui::{
     App, Global, Hsla, IsZero as _, Pixels, SharedString, Window, prelude::FluentBuilder as _, px,
 };

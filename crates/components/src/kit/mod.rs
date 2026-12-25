@@ -32,7 +32,6 @@ pub(crate) mod actions {
 pub use guiraffe_text::description_list;
 pub use guiraffe_text::highlighter;
 pub mod history;
-pub mod list;
 pub mod resizable;
 pub mod scroll;
 // Private: the loading row of `list`.
@@ -101,7 +100,7 @@ pub fn init(cx: &mut App) {
     root::init(cx);
     crate::kit::base::init(cx);
     crate::input::init(cx);
-    list::init(cx);
+    crate::list::init(cx);
     crate::select::init(cx);
     crate::popover::init(cx);
     crate::menu::init(cx);

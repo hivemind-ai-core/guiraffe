@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::list::{List, ListDelegate, ListEvent, ListState};
 use crate::kit::base::TestSupportExt as _;
 pub(crate) use crate::kit::base::input::CodeActionItem;
 use gpui::{
@@ -19,7 +20,6 @@ use crate::{
     },
     kit::{
         ActiveTheme, IndexPath, Selectable, actions, h_flex,
-        list::{List, ListDelegate, ListEvent, ListState},
     },
 };
 

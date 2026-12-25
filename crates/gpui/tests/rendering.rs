@@ -9,6 +9,7 @@ fn main() {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod rendering {
+    use guiraffe_components::list::{List, ListDelegate, ListItem, ListState};
     use guiraffe_components::button::Button;
     use guiraffe_components::kit::Sizable as _;
     use guiraffe_components::menu::{PopupMenu, PopupMenuItem};
@@ -19,7 +20,6 @@ mod rendering {
             icon::IconName,
             kit::{
                 ActiveTheme, IndexPath, Theme, ThemeMode,
-                list::{List, ListDelegate, ListItem, ListState},
                 table::{Column, DataTable, TableDelegate, TableState},
                 text::{TextView, TextViewState},
             },

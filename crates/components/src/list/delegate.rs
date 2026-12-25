@@ -1,11 +1,11 @@
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement as _, Styled as _, Task, Window};
 
+use crate::list::{ListState, loading::Loading};
 use crate::{
     icon::Icon,
     icon::IconName,
     kit::{
         ActiveTheme as _, IndexPath, Selectable, h_flex,
-        list::{ListState, loading::Loading},
     },
 };
 

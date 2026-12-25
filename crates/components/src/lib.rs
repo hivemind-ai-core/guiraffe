@@ -29,6 +29,7 @@ pub mod color_swatch;
 pub mod controls;
 pub mod copy_button;
 pub mod disclosure;
+pub mod list;
 mod disclosure_data;
 mod disclosure_motion;
 pub mod gesture;
