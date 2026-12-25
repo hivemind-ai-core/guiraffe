@@ -1,9 +1,7 @@
 use gpui::App;
 
-use crate::kit::{
-    Icon, IconName, Sizable as _,
-    button::{Button, ButtonVariants as _},
-};
+use crate::button::Button;
+use crate::kit::{Icon, IconName, Sizable as _};
 
 #[inline]
 #[doc(hidden)]
@@ -12,7 +10,7 @@ pub fn clear_button(_: &App) -> Button {
         .icon(Icon::new(IconName::Close))
         // Icon-only: screen readers have nothing else to announce.
         .accessibility_label("Clear")
-        .text()
+        .variant(crate::button::Variant::Transparent)
         .xsmall()
         .tab_stop(false)
 }

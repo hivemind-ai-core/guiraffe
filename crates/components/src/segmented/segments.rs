@@ -1,10 +1,8 @@
 //! The segment engine: equal-height segments on a track, with a measured indicator layer
 //! that slides with a spring (or jumps). Draws [`SegmentedStyle::SEGMENTED`].
 
-use crate::kit::{
-    Icon, IconName, Sizable,
-    button::{Button, ButtonVariants},
-};
+use crate::button::Button;
+use crate::kit::{Icon, IconName, Sizable};
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Size, StateKind, Variant, protocol::Source,
 };
@@ -312,7 +310,7 @@ impl SegmentedControl {
                 let arrow = |side: &'static str, icon: IconName, direction: f32| {
                     let view = view.clone();
                     Button::new(SharedString::new_static(side))
-                        .ghost()
+                        .variant(crate::button::Variant::Subtle)
                         .icon(icon)
                         .xsmall()
                         .tab_stop(false)

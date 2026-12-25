@@ -34,7 +34,7 @@ pub struct CycleBuilder {
     name: Option<SharedString>,
     tooltip: Option<SharedString>,
     size: ControlSize,
-    variant: ButtonVariant,
+    variant: Option<Variant>,
     disabled: bool,
 }
 
@@ -70,8 +70,8 @@ impl CycleBuilder {
         self.size = ControlSize::Small;
         self
     }
-    pub fn variant(mut self, variant: ButtonVariant) -> Self {
-        self.variant = variant;
+    pub fn variant(mut self, variant: Variant) -> Self {
+        self.variant = Some(variant);
         self
     }
     pub fn disabled(mut self, disabled: bool) -> Self {
@@ -103,7 +103,7 @@ impl CycleBuilder {
                 index,
                 tooltip: self.tooltip,
                 size: self.size,
-                variant: self.variant,
+                variant: self.variant.unwrap_or(Variant::Default),
                 disabled: self.disabled,
             },
         )
@@ -118,7 +118,7 @@ pub struct CycleControl {
     index: usize,
     tooltip: Option<SharedString>,
     size: ControlSize,
-    variant: ButtonVariant,
+    variant: Variant,
     disabled: bool,
 }
 
@@ -238,7 +238,7 @@ impl Render for CycleControl {
         mount(self, window, cx);
         let mut button = Button::new(self.element_id())
             .with_size(self.size.kit())
-            .with_variant(self.variant)
+            .variant(self.variant)
             .disabled(self.disabled || self.options.is_empty());
         if let Some(option) = self.options.get(self.index) {
             button = button

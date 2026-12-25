@@ -565,7 +565,7 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             Popover::new("keyboard-popover")
                 .trigger(
-                    crate::kit::base::Button::new("keyboard-trigger")
+                    crate::button::ButtonFrame::new("keyboard-trigger")
                         .track_focus(&self.trigger_focus)
                         .child("Open"),
                 )

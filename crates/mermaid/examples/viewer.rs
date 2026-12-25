@@ -2,8 +2,8 @@
 //!
 //! Run with `cargo run -p guiraffe-mermaid --example viewer`.
 
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::Sizable as _;
-use guiraffe_components::kit::button::Button;
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, Size};
 use guiraffe_gpui::{
     App, AppContext as _, Bounds, ClipboardItem, Context, Entity, IntoElement, ParentElement as _,

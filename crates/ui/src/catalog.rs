@@ -202,10 +202,12 @@ widgets! {
          "thickness": "number" = "12", &[] as &[&str], Some((1.0, f32::MAX as f64)), false;
          "sections": "ring-sections" = "[]", COLOR, None, false;
          "label": "string" = "\"\"", &[] as &[&str], None, false], [];
-    BUTTON: "button", "gpui-kit", "Clickable action.", true, "stateless", "button", ["kit.primary", "kit.primary_foreground"],
+    BUTTON: "button", "components", "Clickable action.", true, "stateless", "button", ["kit.primary", "kit.primary_foreground"],
         ["label": "string" = "\"\"", &[] as &[&str], None, true;
          "size": "string" = "\"md\"", SIZE, None, false;
-         "variant": "string" = "\"default\"", &["default", "primary", "secondary", "danger", "info", "success", "warning", "ghost", "link", "text"], None, false;
+         "variant": "string" = "\"default\"", &["default", "filled", "light", "outline", "subtle", "transparent", "white", "primary", "secondary", "danger", "info", "success", "warning", "ghost", "link", "text"], None, false;
+         "color": "string" = "null", COLOR, None, false;
+         "radius": "string" = "null", SIZE, None, false;
          "rounded": "string" = "\"md\"", &["none", "sm", "md", "lg"], None, false;
          "rounding-px": "number" = "null", &[] as &[&str], Some((0.0, f32::MAX as f64)), false;
          "disabled": "boolean" = "false", &[] as &[&str], None, false;

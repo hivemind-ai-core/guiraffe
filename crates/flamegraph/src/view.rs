@@ -1,7 +1,8 @@
 use crate::strips::{Projection, RowStrips};
 use crate::{FlameLayout, Frame, FrameClicked, FrameId, FrameSource, LayoutError, Search};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::base::{Root, RootPlugin};
-use guiraffe_components::kit::button::Button;
 use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
 use guiraffe_gpui::{
     App, AppContext, Bounds, ContentMask, Context, DispatchPhase, Entity, EventEmitter,
@@ -496,6 +497,7 @@ impl Render for FlameGraph {
                     .gap(px(6.))
                     .child(
                         Button::new("flame-reset")
+                            .with_size(guiraffe_components::kit::Size::Medium)
                             .accessibility_id("flame-reset")
                             .tab_stop(false)
                             .label("Reset")
@@ -509,6 +511,7 @@ impl Render for FlameGraph {
                                 let label = SharedString::from(self.layout.frame(id)?.label);
                                 Some(
                                     Button::new(("frame", id as usize))
+                                        .with_size(guiraffe_components::kit::Size::Medium)
                                         .tab_stop(false)
                                         .label(label)
                                         .on_click(cx.listener(move |this, _, _, cx| {

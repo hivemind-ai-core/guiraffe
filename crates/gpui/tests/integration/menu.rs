@@ -1,7 +1,8 @@
 use crate::common;
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::base::Root;
 use guiraffe_components::kit::{
-    button::Button,
     input::{Copy, Input, InputState, SelectAll, Textarea, TextareaState},
     menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
     text::{TextView, TextViewState},
@@ -35,6 +36,7 @@ impl Render for Commands {
             .on_action(|_: &Unavailable, _, _| panic!("disabled command dispatched"))
             .child(
                 Button::new("commands")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Commands")
                     .dropdown_menu(|menu, window, cx| {
                         menu.menu_with_disabled("Unavailable", Box::new(Unavailable), true)
@@ -108,18 +110,17 @@ async fn menu_skips_disabled_commands_confirms_and_restores_focus(cx: &mut TestA
 struct Placement;
 impl Render for Placement {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .child(
-                Button::new("placement")
-                    .label("Placement")
-                    .dropdown_menu(|menu, _, _| {
-                        menu.menu_with_check("Left", true, Box::new(Save))
-                            .menu_with_check("Right", false, Box::new(Save))
-                            .separator()
-                            .menu("Reset", Box::new(Save))
-                    }),
-            )
+        div().size_full().child(
+            Button::new("placement")
+                .with_size(guiraffe_components::kit::Size::Medium)
+                .label("Placement")
+                .dropdown_menu(|menu, _, _| {
+                    menu.menu_with_check("Left", true, Box::new(Save))
+                        .menu_with_check("Right", false, Box::new(Save))
+                        .separator()
+                        .menu("Reset", Box::new(Save))
+                }),
+        )
     }
 }
 
@@ -289,6 +290,7 @@ impl Render for ScrollableCommands {
             .p_4()
             .child(
                 Button::new("commands")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Commands")
                     .dropdown_menu(|menu, window, cx| {
                         (0..30)
@@ -361,22 +363,20 @@ struct ScrollableOptions {
 impl Render for ScrollableOptions {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let checked = self.checked;
-        div()
-            .size_full()
-            .p_4()
-            .child(
-                Button::new("options")
-                    .label("Options")
-                    .dropdown_menu(move |menu, _, _| {
-                        (0..48).fold(menu.scrollable(true).max_h(px(160.)), |menu, ix| {
-                            menu.menu_with_check(
-                                format!("Option {ix}"),
-                                checked == Some(ix),
-                                Box::new(Save),
-                            )
-                        })
-                    }),
-            )
+        div().size_full().p_4().child(
+            Button::new("options")
+                .with_size(guiraffe_components::kit::Size::Medium)
+                .label("Options")
+                .dropdown_menu(move |menu, _, _| {
+                    (0..48).fold(menu.scrollable(true).max_h(px(160.)), |menu, ix| {
+                        menu.menu_with_check(
+                            format!("Option {ix}"),
+                            checked == Some(ix),
+                            Box::new(Save),
+                        )
+                    })
+                }),
+        )
     }
 }
 
@@ -1092,6 +1092,7 @@ impl Render for NestedContextMenus {
                 )
                 .child(
                     Button::new("share")
+                        .with_size(guiraffe_components::kit::Size::Medium)
                         .label("Share")
                         .context_menu(move |menu, _, _| {
                             let chosen = inner_chosen.clone();

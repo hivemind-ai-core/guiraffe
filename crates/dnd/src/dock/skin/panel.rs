@@ -24,7 +24,8 @@ use guiraffe_gpui::{
     WeakEntity, Window,
 };
 
-use guiraffe_components::kit::{button::Button, menu::PopupMenu};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::menu::PopupMenu;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelStyle {

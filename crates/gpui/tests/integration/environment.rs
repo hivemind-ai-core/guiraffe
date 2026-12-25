@@ -1,9 +1,8 @@
 use crate::common;
+use guiraffe_components::kit::Sizable as _;
 
-use guiraffe_components::kit::{
-    button::Button,
-    input::{Input, InputState},
-};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::input::{Input, InputState};
 use guiraffe_gpui::{
     AppContext, Context, Entity, Render, TestAppContext, Window, div, prelude::*, px, size,
     test::TestWindowExt,
@@ -25,6 +24,7 @@ impl Render for Editor {
             .child(Input::new(&self.input).id("editor").w_full())
             .child(
                 Button::new("save")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Save")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.saves += 1;

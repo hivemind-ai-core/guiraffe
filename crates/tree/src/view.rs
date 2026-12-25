@@ -4,10 +4,10 @@ use crate::search::{SearchScan, match_range, valid_highlight_ranges};
 use crate::{
     Children, Navigation, NodeId, Property, PropertyOptions, TreeModel, TreeSource, Value,
 };
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::base::Selectable;
 use guiraffe_components::kit::{
     Sizable, Size as ControlSize,
-    button::{Button, ButtonVariants},
     checkbox::Checkbox,
     color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
     input::{IndentInline, Input, InputEvent, InputState, OutdentInline, Textarea, TextareaState},
@@ -1620,12 +1620,12 @@ impl<const P: bool> TreeView<P> {
         let (commit, cancel) = if self.edit_buttons == EditButtons::Icons {
             (
                 commit
-                    .ghost()
+                    .variant(guiraffe_components::button::Variant::Subtle)
                     .compact()
                     .icon(IconName::Check)
                     .accessibility_label("Apply"),
                 cancel
-                    .ghost()
+                    .variant(guiraffe_components::button::Variant::Subtle)
                     .compact()
                     .icon(IconName::Close)
                     .accessibility_label("Cancel"),
@@ -1740,7 +1740,11 @@ impl<const P: bool> TreeView<P> {
                             .label(choice.clone())
                             .selected(selected);
                         // The kit's selected fill is too close to the default in dark themes.
-                        let button = if selected { button.primary() } else { button };
+                        let button = if selected {
+                            button.variant(guiraffe_components::button::Variant::Filled)
+                        } else {
+                            button
+                        };
                         button.on_click(cx.listener(move |this, _, _, cx| {
                             this.edit_value(id, Value::Enum(choice.clone()), cx)
                         }))
@@ -2299,7 +2303,7 @@ impl<const P: bool> TreeView<P> {
                                 Button::new(("tree-select", id as usize))
                                     .with_size(size)
                                     .tab_stop(false)
-                                    .ghost()
+                                    .variant(guiraffe_components::button::Variant::Subtle)
                                     .justify_start()
                                     .accessibility_label(label.clone())
                                     .child(div().w_full().text_left().child(text))
@@ -2698,11 +2702,13 @@ impl<const P: bool> Render for TreeView<P> {
                     )
                     .child(
                         Button::new("expand-properties")
+                            .with_size(guiraffe_components::kit::Size::Medium)
                             .label("Expand all")
                             .on_click(cx.listener(|this, _, _, cx| this.expand_loaded(cx))),
                     )
                     .child(
                         Button::new("collapse-properties")
+                            .with_size(guiraffe_components::kit::Size::Medium)
                             .label("Collapse all")
                             .on_click(cx.listener(|this, _, _, cx| this.collapse_all(cx))),
                     )

@@ -197,10 +197,6 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
     let views: Vec<(&str, AnyView)> = cx.update(|cx| {
         vec![
             (
-                "c/button",
-                ButtonControl::new().path("c/button").build_later(cx).into(),
-            ),
-            (
                 "c/checkbox",
                 ToggleControl::new(ToggleStyle::CHECKBOX)
                     .path("c/checkbox")
@@ -277,7 +273,6 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
         cx.add_window_view(move |_, _| Panel(views.iter().map(|(_, v)| v.clone()).collect()));
     vcx.run_until_parked();
     for path in [
-        "c/button",
         "c/checkbox",
         "c/switch",
         "c/chip",
@@ -302,4 +297,128 @@ impl Render for Panel {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().children(self.0.iter().cloned())
     }
+}
+
+use guiraffe_gpui::test::TestWindowExt;
+struct ButtonHost;
+impl Render for ButtonHost {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        guiraffe_components::button::Button::new("go")
+            .label("Go")
+            .path(PATH)
+    }
+}
+
+#[guiraffe_gpui::test]
+fn button_path_tracks_draws_in_each_window(cx: &mut TestAppContext) {
+    cx.update(guiraffe_components::init);
+    let button = cx.update(|cx| cx.new(|_| ButtonHost));
+    let (first, vcx) = host(cx, button.clone(), false);
+    vcx.update(|_, cx| assert!(ControlId::lookup(PATH, cx).is_none()));
+    show(&first, true, vcx);
+    vcx.update(|w, cx| {
+        assert_eq!(
+            ActionBus::query(id(cx), w, cx)
+                .expect("mounted button")
+                .label
+                .as_deref(),
+            Some("Go")
+        )
+    });
+    show(&first, false, vcx);
+    vcx.update(|w, cx| {
+        use guiraffe_core::protocol::{Action, Source};
+        let id = id(cx);
+        assert!(w.try_find("go").is_none());
+        assert!(ActionBus::describe(id, w, cx).is_none());
+        assert!(!ActionBus::controls(w, cx).any(|entry| entry.0 == id));
+        assert_eq!(ActionBus::query(id, w, cx), Err(ActionError::UnknownTarget));
+        let action = Action {
+            name: names::ACTIVATE.into(),
+            payload: guiraffe_core::widget_value::Value::Null,
+        };
+        assert_eq!(
+            ActionBus::dispatch(id, &action, Source::Script, w, cx),
+            Err(ActionError::UnknownTarget)
+        );
+    });
+    let (_, second) = host(cx, button, true);
+    second.update(|w, cx| {
+        assert_eq!(
+            ActionBus::query(id(cx), w, cx)
+                .expect("mounted button")
+                .label
+                .as_deref(),
+            Some("Go")
+        )
+    });
+}
+
+#[guiraffe_gpui::test]
+fn an_unrelated_update_does_not_render_the_button_host(cx: &mut TestAppContext) {
+    use guiraffe_test::render::RenderCounter;
+    struct Page(RenderCounter);
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.0.hit();
+            guiraffe_components::Button::new("go")
+                .label("Go")
+                .path(PATH)
+        }
+    }
+    cx.update(guiraffe_components::init);
+    let renders = RenderCounter::new();
+    let unrelated = cx.update(|cx| cx.new(|_| 0usize));
+    let (page, vcx) = cx.add_window_view(|_, _| Page(renders.clone()));
+    vcx.run_until_parked();
+    let before = renders.get();
+    assert!(before > 0);
+    vcx.update(|_, cx| {
+        unrelated.update(cx, |v, cx| {
+            *v += 1;
+            cx.notify();
+        })
+    });
+    vcx.run_until_parked();
+    assert_eq!(renders.get(), before);
+    vcx.update(|_, cx| page.update(cx, |_, cx| cx.notify()));
+    vcx.run_until_parked();
+    assert!(renders.get() > before);
+}
+
+#[guiraffe_gpui::test]
+fn button_handler_can_query_its_own_path(cx: &mut TestAppContext) {
+    use guiraffe_core::protocol::{Action, Source};
+    use std::{cell::RefCell, rc::Rc};
+
+    struct Inspector(Rc<RefCell<Vec<Source>>>);
+    impl Render for Inspector {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let seen = self.0.clone();
+            guiraffe_components::Button::new("inspect")
+                .label("Inspect")
+                .path(PATH)
+                .on_activate(move |source, w, cx| {
+                    let snapshot = ActionBus::query(id(cx), w, cx).expect("live button");
+                    assert_eq!(snapshot.label.as_deref(), Some("Inspect"));
+                    seen.borrow_mut().push(source);
+                })
+        }
+    }
+
+    cx.update(guiraffe_components::init);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let inspector = cx.update(|cx| cx.new(|_| Inspector(seen.clone())));
+    let (_, vcx) = host(cx, inspector, true);
+    vcx.update(|w, cx| w.click("inspect", cx));
+    assert_eq!(*seen.borrow(), [Source::Pointer]);
+    vcx.update(|w, cx| {
+        let action = Action {
+            name: names::ACTIVATE.into(),
+            payload: guiraffe_core::widget_value::Value::Null,
+        };
+        ActionBus::dispatch(id(cx), &action, Source::Mcp, w, cx).expect("activate");
+    });
+    vcx.run_until_parked();
+    assert_eq!(*seen.borrow(), [Source::Pointer, Source::Mcp]);
 }

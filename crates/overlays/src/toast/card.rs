@@ -4,13 +4,10 @@ use super::{
     lifecycle::{ENTER_DURATION, EXIT_DURATION, Phase},
 };
 use crate::OverlayHost;
+use guiraffe_components::button::{Button, Variant};
 use guiraffe_components::kit::{
-    ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _,
-    animation::cubic_bezier,
-    base::TestSupportExt as _,
-    button::{Button, ButtonVariants as _},
-    progress::Progress,
-    toast_shadow, v_flex,
+    ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, animation::cubic_bezier,
+    base::TestSupportExt as _, progress::Progress, toast_shadow, v_flex,
 };
 use guiraffe_core::{
     GuiraffeTheme, Severity,
@@ -91,6 +88,7 @@ impl ToastCard {
         div().flex().child(
             own_press(div()).child(
                 Button::new(("guiraffe-toast-action", id.0))
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label(label)
                     .on_click(cx.listener(move |card, _, window, cx| {
                         if let Some(control) = ControlId::lookup(&control, cx) {
@@ -180,7 +178,7 @@ impl Render for ToastCard {
                         Button::new("close")
                             .icon(IconName::Close)
                             .accessibility_label("Close")
-                            .ghost()
+                            .variant(Variant::Subtle)
                             .xsmall()
                             .on_click(cx.listener(|card, _, window, cx| {
                                 cx.stop_propagation();

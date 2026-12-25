@@ -3,12 +3,13 @@
 //! `cargo run -p getting-started-examples --example 03_form`
 //! `cargo test -p getting-started-examples --example 03_form` runs the validation tests.
 
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable;
 use guiraffe_components::kit::{
-    button::{Button, ButtonVariants},
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
 };
-use guiraffe_components::{Card, ScopedButton, Text, Title};
+use guiraffe_components::{Card, Text, Title};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant, focus_scope};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, Hsla, IntoElement, Render, SharedString, Subscription,
@@ -181,12 +182,13 @@ impl Render for SignupForm {
                 }
                 FieldError(errors.terms)
 
-                ScopedButton(
-                    Button::new("submit")
-                        .label("Sign up")
-                        .primary()
-                        .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
-                )
+                Button("submit") {
+                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .inherit_focus_scope()
+                    .label("Sign up")
+                    .variant(guiraffe_components::button::Variant::Filled)
+                    .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
+                }
                 if let Some(message) = submitted { Text(message) { color: ColorName::Teal } }
             }
         };
@@ -194,7 +196,7 @@ impl Render for SignupForm {
         ui! {
             div {
                 size_full flex items_center justify_center
-                // Inside a focus scope, GUIraffe's opt-in controls such as ScopedButton
+                // Inside a focus scope, GUIraffe's opt-in controls such as Button
                 // become Tab stops. (Kit inputs and checkboxes are Tab stops anyway.)
                 Card { {focus_scope(form)} }
             }

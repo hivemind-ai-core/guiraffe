@@ -4,13 +4,13 @@ use crate::{
     position::Side,
     stack::{OverlayId, Policy},
 };
+use guiraffe_components::button::{Button, Variant};
 use guiraffe_components::kit::{
     ActiveTheme as _, IconName, Sizable as _, StyledExt as _,
     base::{
         FocusTrapElement as _, TestSupportExt as _, TextSelectionScopeExt as _,
         TextSelectionScopeId, actions::Cancel,
     },
-    button::{Button, ButtonVariants as _},
     h_flex,
     scroll::ScrollableElement as _,
     theme::SheetSettings,
@@ -257,7 +257,7 @@ impl RenderOnce for DrawerPanel {
                     .child(
                         Button::new("close")
                             .small()
-                            .ghost()
+                            .variant(Variant::Subtle)
                             .icon(IconName::Close)
                             .accessibility_label("Close")
                             .on_click(|_, window, cx| {

@@ -1,5 +1,6 @@
 use crate::{FrameLog, FrameSample, InspectStore};
-use guiraffe_components::kit::{Sizable, button::Button};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable;
 use guiraffe_core::{GuiraffeTheme, Size, StyleContext};
 use guiraffe_gpui::profiler::{FrameEvent, FrameTimingCollector};
 use guiraffe_gpui::{
@@ -395,7 +396,8 @@ impl DevtoolsPanel {
         let shared = self.shared.clone();
         let target = cx.entity_id();
         div().debug_selector(move || id.to_owned()).child(
-            guiraffe_components::kit::button::Button::new(id)
+            guiraffe_components::button::Button::new(id)
+                .with_size(guiraffe_components::kit::Size::Medium)
                 .label(text.into())
                 .on_click(move |_, _, cx| {
                     action(&shared, cx);

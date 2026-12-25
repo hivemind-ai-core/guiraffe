@@ -628,10 +628,26 @@ struct PanelDemo {
 
 impl guiraffe_gpui::Render for PanelDemo {
     fn render(&mut self, _: &mut Window, _: &mut guiraffe_gpui::Context<Self>) -> impl IntoElement {
+        use guiraffe_components::button::Button;
+        use guiraffe_components::kit::{IconName, Sizable};
+        let button = |id: &'static str, icon: IconName| {
+            Button::new(id)
+                .icon(icon)
+                .tooltip(id)
+                .accessibility_label(id)
+        };
         column([
             example(
                 "Transport: icon buttons with tooltips, latched Rec (on) and Arm (off)",
-                div().flex().gap(px(4.)).children(self.transport.clone()),
+                div()
+                    .flex()
+                    .gap(px(4.))
+                    .child(self.transport[0].clone())
+                    .child(button("Play", IconName::Play).small())
+                    .child(button("Pause", IconName::Pause).small())
+                    .children(self.transport.iter().skip(1).cloned())
+                    .child(button("Undo", IconName::Undo).small())
+                    .child(button("Redo", IconName::Redo).small()),
             ),
             example(
                 "Track header: M / S / R toggle chips",
@@ -653,18 +669,15 @@ impl guiraffe_gpui::Render for PanelDemo {
 
 fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
     use guiraffe_components::controls::{
-        ButtonControl, ButtonVariant, ControlSize, CycleControl, CycleOption, ToggleControl,
-        ToggleStyle, ValueControl, ValueStyle,
+        ControlSize, CycleControl, CycleOption, ToggleControl, ToggleStyle, ValueControl,
+        ValueStyle, Variant,
     };
-    use guiraffe_components::kit::IconName;
-    let button = |b: guiraffe_components::controls::ButtonBuilder,
-                  window: &mut Window,
-                  cx: &mut App| { AnyView::from(b.small().build(window, cx)) };
     let latched = |b: guiraffe_components::controls::ToggleBuilder,
                    window: &mut Window,
                    cx: &mut App| { AnyView::from(b.build(window, cx)) };
     let record = ToggleStyle {
-        on_variant: ButtonVariant::Danger,
+        on_variant: Variant::Filled,
+        on_color: Some(guiraffe_core::ColorName::Red),
         size: Some(ControlSize::Small),
         ..ToggleStyle::LATCHED
     };
@@ -676,20 +689,10 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
             )
             .value("8")
             .small()
-            .variant(ButtonVariant::Ghost)
+            .variant(Variant::Subtle)
             .tooltip("Click for next, right-click for previous")
             .build(window, cx)
             .into(),
-        button(
-            ButtonControl::new().icon(IconName::Play).tooltip("Play"),
-            window,
-            cx,
-        ),
-        button(
-            ButtonControl::new().icon(IconName::Pause).tooltip("Pause"),
-            window,
-            cx,
-        ),
         latched(
             ToggleControl::new(record).label("Rec").checked(true),
             window,
@@ -700,26 +703,17 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
             window,
             cx,
         ),
-        button(
-            ButtonControl::new().icon(IconName::Undo).tooltip("Undo"),
-            window,
-            cx,
-        ),
-        button(
-            ButtonControl::new().icon(IconName::Redo).tooltip("Redo"),
-            window,
-            cx,
-        ),
     ];
     let chips = [
-        ("M", "Mute", true, ButtonVariant::Warning),
-        ("S", "Solo", false, ButtonVariant::Primary),
-        ("R", "Record arm", true, ButtonVariant::Danger),
+        ("M", "Mute", true, Some(guiraffe_core::ColorName::Orange)),
+        ("S", "Solo", false, None),
+        ("R", "Record arm", true, Some(guiraffe_core::ColorName::Red)),
     ]
     .into_iter()
     .map(|(label, tooltip, on, variant)| {
         ToggleControl::new(ToggleStyle {
-            on_variant: variant,
+            on_variant: Variant::Filled,
+            on_color: variant,
             ..ToggleStyle::CHIP
         })
         .label(label)
@@ -779,7 +773,8 @@ fn panel_controls(window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Ten editing tools in rows of three widths: what doesn't fit moves into the "…" menu.
 fn overflow_toolbar(_: &mut Window, cx: &mut App) -> AnyView {
-    use guiraffe_components::kit::{Sizable, button::Button};
+    use guiraffe_components::button::Button;
+    use guiraffe_components::kit::Sizable;
     const TOOLS: [&str; 10] = [
         "Select",
         "Draw",

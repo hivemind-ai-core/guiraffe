@@ -45,14 +45,14 @@ depend on this crate and on `guiraffe-core`; `guiraffe_components::kit::init` in
 the GUIraffe theme and the controls:
 
 ```rust
-use guiraffe_components::kit::button::*;
+use guiraffe_components::button::*;
 use guiraffe_gpui::*;
 
 struct Hello;
 
 impl Render for Hello {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().child(Button::new("ok").primary().label("Let's Go!"))
+        div().child(Button::new("ok").variant(Variant::Filled).label("Let's Go!"))
     }
 }
 

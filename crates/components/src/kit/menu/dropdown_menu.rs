@@ -6,7 +6,8 @@ use gpui::{
     RenderOnce, SharedString, Styled, Window, prelude::FluentBuilder,
 };
 
-use crate::kit::{Selectable, button::Button, menu::PopupMenu, popover::Popover};
+use crate::button::Button;
+use crate::kit::{Selectable, menu::PopupMenu, popover::Popover};
 
 /// A dropdown menu trait for buttons and other interactive elements
 pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement + 'static {
@@ -294,6 +295,7 @@ impl Element for TriggerFocus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kit::Sizable as _;
     use gpui::{
         KeyBinding, MouseButton, ParentElement as _, Render, TestAppContext, WeakEntity, actions,
         div, point, px,
@@ -322,6 +324,7 @@ mod tests {
                         .on_action(|_: &CopyText, _, _| {})
                         .child(
                             Button::new("trigger")
+                                .with_size(crate::kit::Size::Medium)
                                 .label("Edit")
                                 .w(px(100.))
                                 .h(px(30.))
@@ -343,6 +346,7 @@ mod tests {
             let slot = self.menu.clone();
             div().size_full().child(
                 Button::new("trigger")
+                    .with_size(crate::kit::Size::Medium)
                     .label("Edit")
                     .w(px(100.))
                     .h(px(30.))

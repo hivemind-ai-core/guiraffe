@@ -1,3 +1,4 @@
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_gpui::{
     Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, point, px,
@@ -515,7 +516,8 @@ fn custom_value_change_handlers_get_scoped_implied_writeback(cx: &mut TestAppCon
             div()
                 .debug_selector(|| "custom-change".to_owned())
                 .child(
-                    guiraffe_components::kit::button::Button::new(node.element_id())
+                    guiraffe_components::button::Button::new(node.element_id())
+                        .with_size(guiraffe_components::kit::Size::Medium)
                         .label("Toggle")
                         .on_click(move |_, window, cx| {
                             if let Some(handler) = &handler {

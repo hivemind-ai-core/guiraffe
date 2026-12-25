@@ -151,7 +151,8 @@ impl Render for Gallery {
                             let tools = self.devtools.clone();
                             controls.child(
                                 div().debug_selector(|| "gallery-devtools".into()).child(
-                                    guiraffe_components::kit::button::Button::new("devtools")
+                                    guiraffe_components::button::Button::new("devtools")
+                                        .with_size(guiraffe_components::kit::Size::Medium)
                                         .label("Devtools")
                                         .on_click(move |_, _, cx| tools.toggle(cx)),
                                 ),

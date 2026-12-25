@@ -9,7 +9,8 @@ use guiraffe_commands::{
         RibbonMenu, RibbonModel, RibbonState, ribbon_scope,
     },
 };
-use guiraffe_components::kit::button::Button;
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyView, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
@@ -253,20 +254,20 @@ impl Render for RibbonDemo {
         } else {
             "Select a word"
         };
-        let editor =
-            div()
-                .h(px(Size::Xl.control_height() * 4.))
-                .p(px(Size::Sm.spacing()))
-                .child(
-                    div().flex().gap_2().child(
-                        Button::new("toggle-selection")
-                            .label(label)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.selection = !this.selection;
-                                this.sync_contexts(cx);
-                            })),
-                    ),
-                );
+        let editor = div()
+            .h(px(Size::Xl.control_height() * 4.))
+            .p(px(Size::Sm.spacing()))
+            .child(
+                div().flex().gap_2().child(
+                    Button::new("toggle-selection")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .label(label)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.selection = !this.selection;
+                            this.sync_contexts(cx);
+                        })),
+                ),
+            );
         let app = ribbon_scope(&self.ribbon)
             .flex()
             .flex_col()

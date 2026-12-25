@@ -2,13 +2,15 @@
 //! and a registered control's physical input passes through the bus.
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::button::Button;
 use guiraffe_components::controls::*;
-use guiraffe_components::kit::IconName;
 use guiraffe_components::kit::select::SelectEvent;
+use guiraffe_components::kit::{Disableable, IconName};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, ControlId, ControlSnapshot, Interceptor, Outcome, Source, names,
 };
 use guiraffe_core::widget_value::Value;
+use guiraffe_gpui::AppContext;
 use guiraffe_gpui::{
     AnyView, App, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, px, test::TestWindowExt,
@@ -126,24 +128,63 @@ fn click<T: 'static>(
     vcx.run_until_parked();
 }
 
+struct ButtonHost {
+    path: Option<&'static str>,
+    label: &'static str,
+    disabled: bool,
+    variant: Variant,
+    log: Rc<RefCell<Vec<Source>>>,
+}
+
+impl ButtonHost {
+    fn element_id(&self) -> guiraffe_gpui::ElementId {
+        self.path.unwrap_or("plain").into()
+    }
+}
+
+impl Render for ButtonHost {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let log = self.log.clone();
+        let button = Button::new(self.element_id())
+            .label(self.label)
+            .disabled(self.disabled)
+            .variant(self.variant)
+            .on_activate(move |source, _, _| log.borrow_mut().push(source));
+        match self.path {
+            Some(path) => button.path(path),
+            None => button,
+        }
+    }
+}
+
+fn button_fixture(
+    path: Option<&'static str>,
+    label: &'static str,
+    variant: Variant,
+    cx: &mut App,
+) -> Entity<ButtonHost> {
+    cx.new(|_| ButtonHost {
+        path,
+        label,
+        variant,
+        disabled: false,
+        log: Rc::default(),
+    })
+}
+
 #[guiraffe_gpui::test]
 fn button_pointer_and_bus_activate_identically(cx: &mut TestAppContext) {
-    let ((plain, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = ButtonControl::new().label("Save");
-        match path {
-            Some(path) => b.path(path),
-            None => b,
-        }
-        .build(window, cx)
+    let ((plain, physical, bus_side), vcx) = mount(cx, |path, _, cx| {
+        button_fixture(path, "Save", Variant::Default, cx)
     });
     let hook = sources(vcx, None);
     let logs = [
-        record::<_, ButtonEvent>(vcx, &plain),
-        record::<_, ButtonEvent>(vcx, &physical),
-        record::<_, ButtonEvent>(vcx, &bus_side),
+        vcx.update(|_, cx| plain.read(cx).log.clone()),
+        vcx.update(|_, cx| physical.read(cx).log.clone()),
+        vcx.update(|_, cx| bus_side.read(cx).log.clone()),
     ];
-    click(vcx, &plain, ButtonControl::element_id);
-    click(vcx, &physical, ButtonControl::element_id);
+    click(vcx, &plain, ButtonHost::element_id);
+    click(vcx, &physical, ButtonHost::element_id);
     assert_eq!(
         bus(vcx, "test/bus", names::ACTIVATE, Value::Null),
         Ok(Outcome::EMPTY)
@@ -152,7 +193,7 @@ fn button_pointer_and_bus_activate_identically(cx: &mut TestAppContext) {
         .iter()
         .zip([Source::Pointer, Source::Pointer, Source::Mcp])
     {
-        assert_eq!(*log.borrow(), [ButtonEvent::Activated(source)]);
+        assert_eq!(*log.borrow(), [source]);
     }
     assert_eq!(*hook.0.borrow(), [Source::Pointer, Source::Mcp]);
     assert_eq!(snapshot(vcx, "test/physical"), snapshot(vcx, "test/bus"));
@@ -525,7 +566,7 @@ fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let views: Vec<AnyView> = vec![
-            ButtonControl::new().build(window, cx).into(),
+            button_fixture(None, "Go", Variant::Default, cx).into(),
             ToggleControl::new(ToggleStyle::CHECKBOX)
                 .build(window, cx)
                 .into(),
@@ -695,28 +736,24 @@ fn typed_select_binds_values_by_pointer_and_bus(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn one_way_disabled_blocks_pointer_and_bus(cx: &mut TestAppContext) {
-    let ((_, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = ButtonControl::new().label("Go");
-        match path {
-            Some(path) => b.path(path),
-            None => b,
-        }
-        .build(window, cx)
+    let ((_, physical, bus_side), vcx) = mount(cx, |path, _, cx| {
+        button_fixture(path, "Go", Variant::Default, cx)
     });
     let logs = [
-        record::<_, ButtonEvent>(vcx, &physical),
-        record::<_, ButtonEvent>(vcx, &bus_side),
+        vcx.update(|_, cx| physical.read(cx).log.clone()),
+        vcx.update(|_, cx| bus_side.read(cx).log.clone()),
     ];
     vcx.update(|_, cx| {
         for entity in [&physical, &bus_side] {
             entity.update(cx, |c, cx| {
-                c.set_disabled(true, cx);
-                c.set_label("Stop", cx);
+                c.disabled = true;
+                c.label = "Stop";
+                cx.notify();
             });
         }
     });
     vcx.run_until_parked();
-    click(vcx, &physical, ButtonControl::element_id);
+    click(vcx, &physical, ButtonHost::element_id);
     assert_eq!(
         bus(vcx, "test/bus", names::ACTIVATE, Value::Null),
         Err(ActionError::Disabled)
@@ -778,38 +815,37 @@ fn events_carry_the_dispatch_source(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn button_variants_survive_host_writes(cx: &mut TestAppContext) {
-    let ((_, physical, bus_side), vcx) = mount(cx, |path, window, cx| {
-        let b = ButtonControl::new()
-            .label("Reject")
-            .variant(ButtonVariant::Danger);
-        match path {
-            Some(path) => b.path(path),
-            None => b,
-        }
-        .build(window, cx)
+    let ((_, physical, bus_side), vcx) = mount(cx, |path, _, cx| {
+        button_fixture(path, "Reject", Variant::Outline, cx)
     });
     let logs = [
-        record::<_, ButtonEvent>(vcx, &physical),
-        record::<_, ButtonEvent>(vcx, &bus_side),
+        vcx.update(|_, cx| physical.read(cx).log.clone()),
+        vcx.update(|_, cx| bus_side.read(cx).log.clone()),
     ];
     assert_eq!(
-        vcx.update(|_, cx| *physical.read(cx).variant()),
-        ButtonVariant::Danger
+        vcx.update(|_, cx| physical.read(cx).variant),
+        Variant::Outline
     );
     vcx.update(|_, cx| {
-        physical.update(cx, |b, cx| b.set_label("Accept", cx));
-        bus_side.update(cx, |b, cx| b.set_variant(ButtonVariant::Primary, cx));
+        physical.update(cx, |b, cx| {
+            b.label = "Accept";
+            cx.notify()
+        });
+        bus_side.update(cx, |b, cx| {
+            b.variant = Variant::Filled;
+            cx.notify()
+        });
     });
     vcx.run_until_parked();
-    click(vcx, &physical, ButtonControl::element_id);
+    click(vcx, &physical, ButtonHost::element_id);
     assert_eq!(
         bus(vcx, "test/bus", names::ACTIVATE, Value::Null),
         Ok(Outcome::EMPTY)
     );
-    assert_eq!(*logs[0].borrow(), [ButtonEvent::Activated(Source::Pointer)]);
-    assert_eq!(*logs[1].borrow(), [ButtonEvent::Activated(Source::Mcp)]);
-    let (a, b) = vcx.update(|_, cx| (*physical.read(cx).variant(), *bus_side.read(cx).variant()));
-    assert_eq!((a, b), (ButtonVariant::Danger, ButtonVariant::Primary));
+    assert_eq!(*logs[0].borrow(), [Source::Pointer]);
+    assert_eq!(*logs[1].borrow(), [Source::Mcp]);
+    let (a, b) = vcx.update(|_, cx| (physical.read(cx).variant, bus_side.read(cx).variant));
+    assert_eq!((a, b), (Variant::Outline, Variant::Filled));
 }
 
 #[guiraffe_gpui::test]

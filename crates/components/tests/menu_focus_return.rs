@@ -2,9 +2,11 @@
 //! closes (WAI-ARIA menu button): on Escape and on choosing an item. A click outside leaves focus
 //! with what was clicked, an item action that moves focus keeps it where it put it, and a
 //! trigger that is gone by the time the menu closes leaves focus with the window.
+use guiraffe_components::kit::Sizable as _;
 use std::{cell::RefCell, rc::Rc};
 
-use guiraffe_components::kit::{button::Button, menu::DropdownMenu, menu::PopupMenuItem};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::{menu::DropdownMenu, menu::PopupMenuItem};
 use guiraffe_gpui::{
     Context, FocusHandle, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
     Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
@@ -25,6 +27,7 @@ impl Render for Toolbar {
         let other = self.other.clone();
         let toolbar = cx.weak_entity();
         let trigger = Button::new("tool")
+            .with_size(guiraffe_components::kit::Size::Medium)
             .label("Tool")
             .w(px(100.))
             .h(px(30.))
@@ -306,6 +309,7 @@ impl Render for Removable {
         div().size_full().when_trigger(
             self.show,
             Button::new("tool")
+                .with_size(guiraffe_components::kit::Size::Medium)
                 .label("Tool")
                 .dropdown_menu(move |menu, _, _| {
                     let this = this.clone();
@@ -370,6 +374,7 @@ impl Render for OwnHandle {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().size_full().child(
             Button::new("tool")
+                .with_size(guiraffe_components::kit::Size::Medium)
                 .label("Tool")
                 .dropdown_menu(|menu, _, _| {
                     menu.item(PopupMenuItem::new("Pencil"))

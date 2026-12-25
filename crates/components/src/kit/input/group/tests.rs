@@ -54,7 +54,11 @@ fn test_input_group_builder(cx: &mut TestAppContext) {
                 InputGroupAddon::new("footer")
                     .align(InputGroupAddonAlignment::BlockEnd)
                     .child(InputGroupText::new().child("Help"))
-                    .child(InputGroupButton::new("send").primary().label("Send")),
+                    .child(
+                        InputGroupButton::new("send")
+                            .variant(crate::button::Variant::Filled)
+                            .label("Send"),
+                    ),
             );
         assert_eq!(
             group.control.as_ref().unwrap().state().entity_id(),
@@ -73,7 +77,7 @@ fn test_input_group_builder(cx: &mut TestAppContext) {
             .small();
         assert_eq!(button.size, Size::Small);
         assert!(button.button.is_icon_only());
-        assert!(matches!(button.button.variant(), ButtonVariant::Ghost));
+        assert!(matches!(button.button.current_variant(), Variant::Subtle));
         gpui::Empty
     });
 }

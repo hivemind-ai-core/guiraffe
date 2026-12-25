@@ -20,11 +20,11 @@ type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// Layout and visual states are intentionally supplied by the application through
 /// GPUI's [`Styled`] API.
 #[derive(IntoElement)]
-pub struct Button {
+pub struct ButtonFrame {
     id: ElementId,
     base: crate::kit::base::ObservedElement<Stateful<Div>>,
     style: StyleRefinement,
-    semantic_styles: ButtonStyles,
+    semantic_styles: StateLayers,
     selected: bool,
     disabled: bool,
     children: SmallVec<[AnyElement; 2]>,
@@ -37,14 +37,14 @@ pub struct Button {
     focusable: bool,
 }
 
-impl Button {
+impl ButtonFrame {
     pub fn new(id: impl Into<ElementId>) -> Self {
         let id = id.into();
         Self {
             base: div().id(id.clone()).test_support(),
             id,
             style: StyleRefinement::default(),
-            semantic_styles: ButtonStyles::default(),
+            semantic_styles: StateLayers::default(),
             selected: false,
             disabled: false,
             children: SmallVec::new(),
@@ -72,7 +72,7 @@ impl Button {
     ///
     /// This supports persistent trigger presentation while an associated menu
     /// or popover is open. It is distinct from momentary `active`, Toggle's
-    /// `pressed` state, and accessibility toggle metadata; selecting a Button
+    /// `pressed` state, and accessibility toggle metadata; selecting a ButtonFrame
     /// does not automatically set `aria_toggled`.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
@@ -80,7 +80,7 @@ impl Button {
     }
 
     /// Defines application-owned styles for the button's semantic states.
-    pub fn styles(mut self, build: impl FnOnce(ButtonStyles) -> ButtonStyles) -> Self {
+    pub fn styles(mut self, build: impl FnOnce(StateLayers) -> StateLayers) -> Self {
         self.semantic_styles = build(self.semantic_styles);
         self
     }
@@ -158,9 +158,9 @@ impl Button {
     }
 }
 
-impl Selectable for Button {
+impl Selectable for ButtonFrame {
     fn selected(self, selected: bool) -> Self {
-        Button::selected(self, selected)
+        ButtonFrame::selected(self, selected)
     }
 
     fn is_selected(&self) -> bool {
@@ -168,14 +168,14 @@ impl Selectable for Button {
     }
 }
 
-/// Semantic styles supported by [`Button`].
+/// Semantic styles supported by [`ButtonFrame`].
 #[derive(Default)]
-pub struct ButtonStyles {
+pub struct StateLayers {
     selected: StyleRefinement,
     disabled: StyleRefinement,
 }
 
-impl ButtonStyles {
+impl StateLayers {
     /// Refines the root style when the button is selected.
     pub fn selected(mut self, build: impl FnOnce(StateStyle) -> StateStyle) -> Self {
         self.selected
@@ -191,27 +191,27 @@ impl ButtonStyles {
     }
 }
 
-impl Styled for Button {
+impl Styled for ButtonFrame {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
-impl ParentElement for Button {
+impl ParentElement for ButtonFrame {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         self.children.extend(elements);
     }
 }
 
-impl InteractiveElement for Button {
+impl InteractiveElement for ButtonFrame {
     fn interactivity(&mut self) -> &mut Interactivity {
         self.base.interactivity()
     }
 }
 
-impl StatefulInteractiveElement for Button {}
+impl StatefulInteractiveElement for ButtonFrame {}
 
-impl RenderOnce for Button {
+impl RenderOnce for ButtonFrame {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focus_handle = self.focus_handle(window, cx);
         let disabled = self.disabled;
@@ -219,9 +219,9 @@ impl RenderOnce for Button {
         let on_click = self.on_click;
 
         self.base
-            // Centering is part of Button's control geometry. Without a flex
+            // Centering is part of ButtonFrame's control geometry. Without a flex
             // formatting context an ordinary child starts at the root's
-            // leading edge, so a fixed-height unstyled Button cannot align its
+            // leading edge, so a fixed-height unstyled ButtonFrame cannot align its
             // label even though its neutral line height is correct.
             .flex()
             .items_center()
@@ -304,7 +304,7 @@ mod tests {
                 .size(px(100.))
                 .on_click(move |_, _, _| parent_clicks.set(parent_clicks.get() + 1))
                 .child(
-                    Button::new("button")
+                    ButtonFrame::new("button")
                         .disabled(self.disabled)
                         .size_full()
                         .on_click(move |event, _, _| {
@@ -317,15 +317,13 @@ mod tests {
         }
     }
 
-    fn harness(
-        cx: &mut TestAppContext,
-        disabled: bool,
-    ) -> (
-        &mut VisualTestContext,
+    type Fixture<'a> = (
+        &'a mut VisualTestContext,
         Rc<Cell<usize>>,
         Rc<Cell<usize>>,
         Rc<Cell<usize>>,
-    ) {
+    );
+    fn harness(cx: &mut TestAppContext, disabled: bool) -> Fixture<'_> {
         let button_clicks = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
         let keyboard_events = Rc::new(Cell::new(0));
@@ -367,8 +365,10 @@ mod tests {
         });
 
         for key in ["enter", "space"] {
-            let keystroke =
-                cx.update(|_, cx| Keystroke::parse_with_os(key, cx.platform_info().os).unwrap());
+            let keystroke = cx.update(|_, cx| {
+                Keystroke::parse_with_os(key, cx.platform_info().os)
+                    .unwrap_or_else(|error| panic!("{error:?}"))
+            });
             cx.simulate_event(KeyDownEvent {
                 keystroke: keystroke.clone(),
                 is_held: false,
@@ -406,12 +406,12 @@ mod tests {
                 .flex()
                 .tab_group()
                 .child(
-                    Button::new("before")
+                    ButtonFrame::new("before")
                         .track_focus(&self.handles[0])
                         .child("Before"),
                 )
                 .child(
-                    Button::new("disable-self")
+                    ButtonFrame::new("disable-self")
                         .track_focus(&self.handles[1])
                         .disabled(self.disabled)
                         .child("Disable self")
@@ -422,7 +422,7 @@ mod tests {
                         })),
                 )
                 .child(
-                    Button::new("after")
+                    ButtonFrame::new("after")
                         .track_focus(&self.handles[2])
                         .child("After"),
                 )
@@ -430,8 +430,10 @@ mod tests {
     }
 
     fn press_transition_key(cx: &mut VisualTestContext, key: &str) {
-        let keystroke =
-            cx.update(|_, cx| Keystroke::parse_with_os(key, cx.platform_info().os).unwrap());
+        let keystroke = cx.update(|_, cx| {
+            Keystroke::parse_with_os(key, cx.platform_info().os)
+                .unwrap_or_else(|error| panic!("{error:?}"))
+        });
         cx.simulate_event(KeyDownEvent {
             keystroke: keystroke.clone(),
             is_held: false,
@@ -518,7 +520,7 @@ mod tests {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 let root_capture = self.captured.clone();
                 let child_capture = self.captured.clone();
-                Button::new("alignment-button")
+                ButtonFrame::new("alignment-button")
                     .w(px(120.))
                     .h(px(40.))
                     .child(
@@ -526,11 +528,17 @@ mod tests {
                             .w(px(48.))
                             .h(px(12.))
                             .on_prepaint(move |bounds, _, _| {
-                                child_capture.lock().unwrap().1 = Some(bounds);
+                                child_capture
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                    .1 = Some(bounds);
                             }),
                     )
                     .on_prepaint(move |bounds, _, _| {
-                        root_capture.lock().unwrap().0 = Some(bounds);
+                        root_capture
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .0 = Some(bounds);
                     })
             }
         }
@@ -542,15 +550,17 @@ mod tests {
         });
         context.update(|window, cx| window.draw(cx).clear(cx));
 
-        let (root, child) = *captured.lock().unwrap();
-        let root = root.expect("button bounds");
-        let child = child.expect("child bounds");
+        let (root, child) = *captured
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let root = root.unwrap_or_else(|| panic!("button bounds"));
+        let child = child.unwrap_or_else(|| panic!("child bounds"));
         assert_eq!(child.center(), root.center());
     }
 
     #[test]
     fn state_styling_methods_are_available_to_applications() {
-        let _ = Button::new("states")
+        let _ = ButtonFrame::new("states")
             .styles(|styles| {
                 styles.disabled(|style| {
                     style
@@ -567,18 +577,18 @@ mod tests {
 
     #[test]
     fn disabled_style_applies_only_while_disabled_and_then_wins() {
-        let enabled = Button::new("enabled")
+        let enabled = ButtonFrame::new("enabled")
             .opacity(0.9)
             .styles(|styles| styles.disabled(|style| style.opacity(0.5)));
         assert_eq!(enabled.resolved_style().opacity, Some(0.9));
 
-        let disabled = Button::new("disabled")
+        let disabled = ButtonFrame::new("disabled")
             .styles(|styles| styles.disabled(|style| style.opacity(0.5)))
             .opacity(0.9)
             .disabled(true);
         assert_eq!(disabled.resolved_style().opacity, Some(0.5));
 
-        let semantic_only = Button::new("semantic-only")
+        let semantic_only = ButtonFrame::new("semantic-only")
             .styles(|styles| styles.disabled(|style| style.opacity(0.5)))
             .disabled(true);
         assert_eq!(semantic_only.resolved_style().opacity, Some(0.5));
@@ -589,7 +599,7 @@ mod tests {
         let selected_color = gpui::hsla(0.6, 0.7, 0.5, 1.0);
         let disabled_color = gpui::hsla(0.1, 0.2, 0.3, 0.5);
         let button = |selected, disabled| {
-            Button::new("button")
+            ButtonFrame::new("button")
                 .selected(selected)
                 .disabled(disabled)
                 .styles(|styles| {
@@ -630,7 +640,7 @@ mod tests {
                 let captured = self.captured.clone();
                 canvas(
                     move |_, window, cx| {
-                        let mut info = |button: Button| {
+                        let mut info = |button: ButtonFrame| {
                             let mut node = accesskit::Node::new(Role::Button);
                             button
                                 .render(window, cx)
@@ -639,17 +649,20 @@ mod tests {
                             node
                         };
                         let enabled = info(
-                            Button::new("enabled")
+                            ButtonFrame::new("enabled")
                                 .accessibility_label("Save")
                                 .on_click(|_, _, _| {}),
                         );
                         let disabled = info(
-                            Button::new("disabled")
+                            ButtonFrame::new("disabled")
                                 .disabled(true)
                                 .accessibility_label("Save")
                                 .on_click(|_, _, _| {}),
                         );
-                        *captured.lock().unwrap() = Some((enabled, disabled));
+                        *captured
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                            Some((enabled, disabled));
                     },
                     |_, _, _, _| {},
                 )
@@ -662,7 +675,11 @@ mod tests {
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
-        let (enabled, disabled) = result.lock().unwrap().take().unwrap();
+        let (enabled, disabled) = result
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+            .unwrap_or_else(|| panic!("missing accessibility nodes"));
         assert_eq!(enabled.role(), Role::Button);
         assert_eq!(enabled.label(), Some("Save"));
         assert!(enabled.supports_action(accesskit::Action::Click));

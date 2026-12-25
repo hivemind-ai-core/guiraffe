@@ -636,26 +636,13 @@ fn control_binding(
                 let lens = lens.expand();
                 site.push(quote!(.bind(#lens, #two_way)));
             }
-            Item::Handle(handler, Handler::Dispatch(event)) => {
-                if handler != "on_click" {
-                    return Some(
-                        Error::new_spanned(
-                            handler,
-                            "a control entity reports activation as `on_click => Event`; values change through `<=>`",
-                        )
-                        .into_compile_error(),
-                    );
-                }
-                site.push(quote_spanned!(handler.span()=> .on_activate(
-                    move |__guiraffe_store, __guiraffe_source, __guiraffe_cx| {
-                        __guiraffe_store.dispatch_from(#event, __guiraffe_source, __guiraffe_cx);
-                    }
-                )));
-            }
-            Item::Child(_) | Item::Let(..) | Item::Handle(_, Handler::Mutate(_)) => {
+            Item::Handle(name, _) if name == "on_click" => {
                 return error(
-                    "a control entity takes builder props, `handle:`, one binding and `on_click`",
+                    "on_click requires a Button element, use a value binding on a control entity",
                 );
+            }
+            Item::Child(_) | Item::Let(..) | Item::Handle(..) => {
+                return error("a control entity takes builder props, `handle:` and one binding");
             }
         }
     }
@@ -1339,6 +1326,20 @@ mod tests {
             ]
         ));
         Ok(())
+    }
+
+    #[test]
+    fn button_click_dispatches_as_an_element() {
+        let button: Root = syn::parse_quote!(store(model) { Button("go") { on_click => Go } });
+        let expansion = button.expand().to_string();
+        assert!(expansion.contains("dispatch_from_control"), "{expansion}");
+        assert!(!expansion.contains("control_site"));
+        let toggle: Root = syn::parse_quote!(store(model) { ToggleControl { on_click => Go } });
+        let error = toggle.expand().to_string();
+        assert!(
+            error.contains("compile_error") && error.contains("on_click requires a Button"),
+            "{error}"
+        );
     }
 
     #[test]

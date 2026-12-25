@@ -23,6 +23,26 @@ pub struct Entry {
 /// hosts), with the reason they need no showcase entry of their own.
 pub const INTERNAL: &[(&str, &str, &str)] = &[
     (
+        "overlays",
+        "DrawerPanel",
+        "Built by the drawer in the Toasts & confirm demo",
+    ),
+    (
+        "overlays",
+        "ModalAction",
+        "The OK button of the Toasts & confirm demo's modals",
+    ),
+    (
+        "overlays",
+        "ModalClose",
+        "The Cancel and close buttons of the Toasts & confirm demo's modals",
+    ),
+    (
+        "components",
+        "ButtonFrame",
+        "Internal interaction layer rendered by Button",
+    ),
+    (
         "core",
         "Root",
         "The window root every demo runs in; it draws nothing of its own",
@@ -84,11 +104,6 @@ pub const INTERNAL: &[(&str, &str, &str)] = &[
     ),
     (
         "components",
-        "ButtonControl",
-        "drivable protocol wrapper of the kit control shown in the Kit entry",
-    ),
-    (
-        "components",
         "MenuControl",
         "drivable protocol wrapper of the kit control shown in the Kit entry",
     ),
@@ -122,11 +137,6 @@ pub const INTERNAL: &[(&str, &str, &str)] = &[
         "components",
         "CardSection",
         "child of Card; shown in the Card entry",
-    ),
-    (
-        "components",
-        "ScopedButton",
-        "focus-scope prototype; a Kit Button with opt-in tab stop",
     ),
     (
         "devtools",

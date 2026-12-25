@@ -2306,14 +2306,14 @@ fn native_spoiler_speed_dial_and_card_sections_validate_and_render(cx: &mut Test
 
 #[test]
 fn ui_macro_accepts_native_responsive_grid_card_and_scoped_button() {
-    use guiraffe_components::kit::button::Button;
-    use guiraffe_components::{Card, CardSection, ScopedButton};
+    use guiraffe_components::button::Button;
+    use guiraffe_components::{Card, CardSection};
     use guiraffe_gpui::{Entity, ParentElement, px};
     use guiraffe_layout::{AppShell, AppShellState, Breakpoint, Col, Grid, Justify, Responsive};
     use guiraffe_ui::ui;
 
     fn example(state: &Entity<AppShellState>) -> impl IntoElement {
-        let button = ui! { ScopedButton(Button::new("next")) { focusable: true } };
+        let button = ui! { Button("next") { tab_stop: true } };
         let card = ui! { Card { with_border: true; .section(CardSection::new().with_border(true).child(button)); } };
         let column = Col::span(Responsive::base(12).at(Breakpoint::Sm, 6)).offset(1);
         let columns = ui! { Grid { columns: 12; justify: Justify::Center; grow: true; .child(column.child(card)); } };
@@ -2595,14 +2595,15 @@ fn calendar_document_validates_and_mounts_records(cx: &mut TestAppContext) {
 
 #[test]
 fn ui_macro_calls_reexported_overlay_builders() {
-    use guiraffe_components::kit::button::Button;
+    use guiraffe_components::button::Button;
+    use guiraffe_components::kit::Sizable;
     use guiraffe_gpui::Anchor;
     use guiraffe_overlays::{ContextMenuExt, DropdownMenu, HoverCard, Popover, Tooltip};
     use std::time::Duration;
     fn example() -> impl IntoElement {
         let popover = ui! {
             Popover("editing") {
-                trigger: Button::new("open").label("Open");
+                trigger: Button::new("open").with_size(guiraffe_components::kit::Size::Medium).label("Open");
                 anchor: Anchor::TopRight;
                 arrow: true;
                 "Popover"

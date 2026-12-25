@@ -9,9 +9,10 @@ fn main() {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod rendering {
+    use guiraffe_components::button::Button;
+    use guiraffe_components::kit::Sizable as _;
     use guiraffe_components::kit::{
         ActiveTheme, IconName, IndexPath, Theme, ThemeMode,
-        button::{Button, ButtonVariants as _},
         checkbox::Checkbox,
         input::{Input, InputState},
         list::{List, ListDelegate, ListItem, ListState},
@@ -453,10 +454,31 @@ mod rendering {
                 .flex()
                 .items_center()
                 .gap_4()
-                .child(Button::new("ghost").ghost().icon(IconName::Copy))
-                .child(Button::new("text").text().label("Ocean"))
-                .child(Button::new("link").link().label("Ocean"))
-                .child(Button::new("primary").primary().label("Ocean"))
+                .child(
+                    Button::new("ghost")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .variant(guiraffe_components::button::Variant::Subtle)
+                        .icon(IconName::Copy),
+                )
+                .child(
+                    Button::new("text")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .variant(guiraffe_components::button::Variant::Transparent)
+                        .label("Ocean"),
+                )
+                .child(
+                    Button::new("link")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .variant(guiraffe_components::button::Variant::Transparent)
+                        .role(guiraffe_gpui::Role::Link)
+                        .label("Ocean"),
+                )
+                .child(
+                    Button::new("primary")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .variant(guiraffe_components::button::Variant::Filled)
+                        .label("Ocean"),
+                )
         }
     }
 
@@ -930,7 +952,11 @@ mod rendering {
                 .flex()
                 .flex_col()
                 .gap_4()
-                .child(Button::new("before").label("Before"))
+                .child(
+                    Button::new("before")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .label("Before"),
+                )
                 .child(div().h(px(140.)).child(DataTable::new(&self.table)))
         }
     }

@@ -11,6 +11,7 @@
 //! `dispatch_batch`, so it is one undo step. Every applied action emits a [`TracksEvent`] and
 //! returns the [`TracksChange`] as its bus outcome.
 
+use guiraffe_components::kit::Sizable as _;
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers, Press};
@@ -3121,7 +3122,8 @@ impl TracksView {
                             .child(crate::locks::probe(
                                 "track-lock",
                                 i,
-                                guiraffe_components::kit::button::Button::new(("track-lock", i))
+                                guiraffe_components::button::Button::new(("track-lock", i))
+                                    .with_size(guiraffe_components::kit::Size::Medium)
                                     .icon(guiraffe_components::kit::Icon::new(if locked {
                                         guiraffe_icons::IconName::Lock
                                     } else {

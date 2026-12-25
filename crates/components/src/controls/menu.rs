@@ -122,7 +122,8 @@ impl Render for MenuControl {
             .children(self.items.iter().enumerate().map(|(i, (label, disabled))| {
                 let this = this.clone();
                 Button::new(identity.child(i))
-                    .ghost()
+                    .with_size(crate::kit::Size::Medium)
+                    .variant(crate::button::Variant::Subtle)
                     .label(label.clone())
                     .disabled(*disabled)
                     .on_click(move |_, window, cx| {

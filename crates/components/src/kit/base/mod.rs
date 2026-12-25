@@ -12,7 +12,6 @@ pub use guiraffe_text::actions;
 #[doc(hidden)]
 pub use guiraffe_text::async_util;
 mod avatar;
-mod button;
 mod checkbox;
 mod color_picker;
 /// The control state traits, now in `guiraffe_core::props`.
@@ -41,7 +40,6 @@ mod tooltip;
 
 pub use accordion::{Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger};
 pub use avatar::{Avatar, AvatarFallback, AvatarImage};
-pub use button::{Button, ButtonStyles};
 pub use checkbox::{
     Checkbox, CheckboxIndicator, CheckboxIndicatorStyles, CheckboxState, CheckboxStyles,
 };

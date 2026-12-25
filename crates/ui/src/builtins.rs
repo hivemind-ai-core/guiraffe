@@ -1,11 +1,11 @@
 //! Built-in document widgets, mapped onto GUIraffe components and GPUI Controls.
 //! Spacing comes from the inherited style context, not from the document.
 
-use guiraffe_components::kit::button::Button;
+use guiraffe_components::button::Button;
 use guiraffe_components::{
     AvatarGroup, Blockquote, Card, CardSection, ColorSwatch, Highlight, Indicator,
     IndicatorPosition, KbdGroup, KbdSeparator, Mark, Paper, Person, Pill, RingProgress,
-    ScopedButton, SwatchSelected, Text, Title,
+    SwatchSelected, Text, Title,
 };
 use guiraffe_core::{ColorName, Rgb, Size, StyleContext, Variant};
 use guiraffe_gpui::{
@@ -67,57 +67,69 @@ fn chunk_rows(kids: Vec<AnyElement>, cols: usize) -> Vec<Vec<AnyElement>> {
 }
 
 fn button(n: &NodeView<'_>) -> Button {
-    use guiraffe_components::kit::{
-        Disableable, FocusableExt, Icon, Placement, Selectable, Sizable,
-        button::{ButtonRounded, ButtonVariant, ButtonVariants},
+    use guiraffe_components::{
+        button::ButtonProps,
+        kit::{Icon, Placement},
     };
-
+    use guiraffe_core::{ColorName, Size, Variant};
+    use guiraffe_gpui::Styled as _;
     let prop = |name| n.prop(n.prop_index(name));
     let flag = |name| prop(name).as_bool().unwrap_or(false);
-    let variant = match prop("variant").as_str() {
-        Some("primary") => ButtonVariant::Primary,
-        Some("secondary") => ButtonVariant::Secondary,
-        Some("danger") => ButtonVariant::Danger,
-        Some("info") => ButtonVariant::Info,
-        Some("success") => ButtonVariant::Success,
-        Some("warning") => ButtonVariant::Warning,
-        Some("ghost") => ButtonVariant::Ghost,
-        Some("link") => ButtonVariant::Link,
-        Some("text") => ButtonVariant::Text,
-        _ => ButtonVariant::Default,
+    let kind = prop("variant");
+    let (variant, color) = match kind.as_str() {
+        Some("primary" | "filled") => (Variant::Filled, None),
+        Some("danger") => (Variant::Filled, Some(ColorName::Red)),
+        Some("info") => (Variant::Filled, Some(ColorName::Blue)),
+        Some("success") => (Variant::Filled, Some(ColorName::Green)),
+        Some("warning") => (Variant::Filled, Some(ColorName::Orange)),
+        Some("ghost" | "subtle") => (Variant::Subtle, None),
+        Some("link" | "text" | "transparent") => (Variant::Transparent, None),
+        Some("light") => (Variant::Light, None),
+        Some("outline") => (Variant::Outline, None),
+        Some("white") => (Variant::White, None),
+        _ => (Variant::Default, None),
     };
-    let rounding = match prop("rounded").as_str() {
-        Some("none") => ButtonRounded::None,
-        Some("sm") => ButtonRounded::Small,
-        Some("lg") => ButtonRounded::Large,
-        _ => ButtonRounded::Medium,
+    let radius = match prop("rounded").as_str() {
+        Some("none" | "xs") => Size::Xs,
+        Some("sm") => Size::Sm,
+        Some("lg") => Size::Lg,
+        Some("xl") => Size::Xl,
+        _ => Size::Md,
     };
-    let rounding = prop("rounding-px")
-        .as_f64()
-        .map_or(rounding, |width| px(width.max(0.0) as f32).into());
-    let mut button = Button::new(n.element_id())
-        .label(n.text(n.prop_index("label")))
-        .with_variant(variant)
-        .rounded(rounding)
-        .disabled(flag("disabled"))
-        .loading(flag("loading"))
-        .selected(flag("selected"))
-        .open(flag("open"))
-        .dropdown_caret(flag("dropdown-caret"))
-        .focus_ring(prop("focus-ring").as_bool().unwrap_or(true))
-        .tab_stop(prop("tab-stop").as_bool().unwrap_or(true))
-        .tab_index(prop("tab-index").as_f64().unwrap_or_default() as isize);
-    if let Some(size) = n.size(n.prop_index("size")) {
-        button = button.with_size(px(size.control_height()));
+    let props = ButtonProps {
+        label: Some(n.text(n.prop_index("label"))),
+        variant,
+        color: n.color(n.prop_index("color")).or(color),
+        radius: n.size(n.prop_index("radius")).unwrap_or(radius),
+        size: n.size(n.prop_index("size")),
+        disabled: flag("disabled"),
+        loading: flag("loading"),
+        selected: flag("selected"),
+        open: flag("open"),
+        dropdown_caret: flag("dropdown-caret"),
+        focus_ring: prop("focus-ring").as_bool().unwrap_or(true),
+        tab_stop: prop("tab-stop").as_bool().unwrap_or(true),
+        tab_index: prop("tab-index").as_f64().unwrap_or_default() as isize,
+        compact: flag("compact"),
+        outline: flag("outline"),
+        toggled: prop("toggled").as_bool(),
+        accessibility_label: prop("accessibility-label")
+            .as_str()
+            .map(|s| s.to_owned().into()),
+        tooltip: prop("tooltip").as_str().map(|s| s.to_owned().into()),
+        ..ButtonProps::default()
+    };
+    let use_default_size = props.size.is_none();
+    let mut button = Button::new(n.element_id()).props(props);
+    if use_default_size {
+        use guiraffe_components::kit::Sizable;
+        button = button.with_size(guiraffe_components::kit::Size::Medium);
     }
-    if flag("outline") {
-        button = button.outline();
+    if kind.as_str() == Some("link") {
+        button = button.role(guiraffe_gpui::Role::Link);
     }
-    if flag("compact") {
-        button = button.compact();
-    }
-    if let Some(toggled) = prop("toggled").as_bool() {
-        button = button.toggled(toggled);
+    if let Some(width) = prop("rounding-px").as_f64() {
+        button = button.rounded(px(width.max(0.) as f32));
     }
     if let Some(path) = prop("icon").as_str() {
         button = button.icon(Icon::default().path(path.to_owned()));
@@ -137,12 +149,6 @@ fn button(n: &NodeView<'_>) -> Button {
     }
     if let Some(id) = prop("accessibility-id").as_str() {
         button = button.accessibility_id(id.to_owned());
-    }
-    if let Some(label) = prop("accessibility-label").as_str() {
-        button = button.accessibility_label(label.to_owned());
-    }
-    if let Some(tooltip) = prop("tooltip").as_str() {
-        button = button.tooltip(tooltip.to_owned());
     }
     if let Some(placement) = match prop("tooltip-placement").as_str() {
         Some("top") => Some(Placement::Top),
@@ -755,18 +761,14 @@ pub fn register(r: &mut Registry) {
             if let Some(handler) = n.handler(n.event_index("click")) {
                 b = b.on_click(move |_, window, cx| handler(crate::Value::Null, window, cx));
             }
-            let b = if n.bool(n.prop_index("inherit-focus-scope")) {
-                let mut scoped = ScopedButton::new(b);
-                let tab_stop = n.prop_index("tab-stop");
-                if guiraffe_core::widget_catalog::WidgetNode::is_set(n, tab_stop)
-                    && let Some(focusable) = n.prop(tab_stop).as_bool()
-                {
-                    scoped = scoped.focusable(focusable);
-                }
-                scoped.into_any_element()
+            let b = if n.bool(n.prop_index("inherit-focus-scope"))
+                && !guiraffe_core::widget_catalog::WidgetNode::is_set(n, n.prop_index("tab-stop"))
+            {
+                b.inherit_focus_scope()
             } else {
-                b.into_any_element()
-            };
+                b
+            }
+            .into_any_element();
             // Kit's managed tooltip owns the button's hover listener when present.
             let b = if let Some(hover) = hover {
                 div()

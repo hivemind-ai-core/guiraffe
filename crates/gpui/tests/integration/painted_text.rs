@@ -1,8 +1,8 @@
 use crate::common;
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::base::test_support::texts;
-use guiraffe_components::kit::{
-    avatar::Avatar, button::Button, kbd::Kbd, label::Label, text::TextView,
-};
+use guiraffe_components::kit::{avatar::Avatar, kbd::Kbd, label::Label, text::TextView};
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
     AppContext, Context, Keystroke, TestAppContext, Window, div, prelude::*, px, size,
@@ -20,6 +20,7 @@ impl Render for Painted {
             .child(Avatar::new().name("Jane Doe"))
             .child(
                 Button::new("save")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Save")
                     .tooltip("Write the file to disk"),
             )

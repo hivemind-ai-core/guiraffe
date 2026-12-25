@@ -33,7 +33,6 @@ pub(crate) mod actions {
 
 pub mod avatar;
 pub mod badge;
-pub mod button;
 pub mod checkbox;
 pub mod color_picker;
 pub use guiraffe_text::description_list;

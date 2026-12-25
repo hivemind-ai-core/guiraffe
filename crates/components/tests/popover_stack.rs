@@ -1,10 +1,11 @@
 //! Issue 279: a popover treats presses inside the overlays opened from it (a dropdown menu and
 //! its submenu, a Select list, a nested popover) as inside. A press outside the whole stack
 //! closes it all; Escape closes one level at a time, and focus returns per issue 276.
+use guiraffe_components::kit::Sizable as _;
 use std::{cell::RefCell, rc::Rc};
 
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::{
-    button::Button,
     menu::{DropdownMenu, PopupMenuItem},
     popover::Popover,
     select::{Select, SelectState},
@@ -33,6 +34,7 @@ impl Render for LinkEditor {
                 Popover::new("link")
                     .trigger(
                         Button::new("link-trigger")
+                            .with_size(guiraffe_components::kit::Size::Medium)
                             .label("Link")
                             .track_focus(&self.trigger),
                     )
@@ -55,7 +57,11 @@ impl Render for LinkEditor {
                             )
                             .child(
                                 Popover::new("inner")
-                                    .trigger(Button::new("inner-trigger").label("Inner"))
+                                    .trigger(
+                                        Button::new("inner-trigger")
+                                            .with_size(guiraffe_components::kit::Size::Medium)
+                                            .label("Inner"),
+                                    )
                                     .content(|_, _, _| {
                                         div()
                                             .id("inner-content")
@@ -65,27 +71,33 @@ impl Render for LinkEditor {
                                             .child("Inner")
                                     }),
                             )
-                            .child(Button::new("via").label("Via").dropdown_menu(
-                                move |menu, window, cx| {
-                                    let env = log.clone();
-                                    let random = log.clone();
-                                    menu.item(
-                                        PopupMenuItem::new("Env")
-                                            .on_click(move |_, _, _| env.borrow_mut().push("Env")),
-                                    )
-                                    .submenu(
-                                        "More",
-                                        window,
-                                        cx,
-                                        move |menu, _, _| {
-                                            let random = random.clone();
-                                            menu.item(PopupMenuItem::new("Random").on_click(
-                                                move |_, _, _| random.borrow_mut().push("Random"),
-                                            ))
-                                        },
-                                    )
-                                },
-                            ))
+                            .child(
+                                Button::new("via")
+                                    .with_size(guiraffe_components::kit::Size::Medium)
+                                    .label("Via")
+                                    .dropdown_menu(move |menu, window, cx| {
+                                        let env = log.clone();
+                                        let random = log.clone();
+                                        menu.item(
+                                            PopupMenuItem::new("Env").on_click(move |_, _, _| {
+                                                env.borrow_mut().push("Env")
+                                            }),
+                                        )
+                                        .submenu(
+                                            "More",
+                                            window,
+                                            cx,
+                                            move |menu, _, _| {
+                                                let random = random.clone();
+                                                menu.item(PopupMenuItem::new("Random").on_click(
+                                                    move |_, _, _| {
+                                                        random.borrow_mut().push("Random")
+                                                    },
+                                                ))
+                                            },
+                                        )
+                                    }),
+                            )
                     }),
             )
             // Far from everything: a press here is outside the whole stack.

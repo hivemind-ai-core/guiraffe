@@ -2,11 +2,9 @@ use crate::{
     CommandAvailability, Commands,
     service::{InvocationSource, InvokeBinding, MenuRow, ShowCommands},
 };
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::Icon;
-use guiraffe_components::kit::{
-    Sizable,
-    button::{Button, ButtonCustomVariant, ButtonVariants},
-};
+use guiraffe_components::kit::Sizable;
 use guiraffe_core::{CheckState, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use guiraffe_gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window, div,
@@ -196,17 +194,15 @@ impl RenderOnce for Menu {
                                     .w_full()
                                     .with_size(px(height))
                                     .rounded(px(theme.default_radius.radius()))
-                                    .custom(
-                                        ButtonCustomVariant::new(cx)
-                                            .color(surfaces.surface.to_hsla())
-                                            .hover(hover)
-                                            .active(pressed)
-                                            .foreground(if enabled {
-                                                surfaces.text.to_hsla()
-                                            } else {
-                                                disabled
-                                            }),
-                                    )
+                                    .variant(guiraffe_core::Variant::Subtle)
+                                    .bg(surfaces.surface.to_hsla())
+                                    .hover_bg(hover)
+                                    .active_bg(pressed)
+                                    .text_color(if enabled {
+                                        surfaces.text.to_hsla()
+                                    } else {
+                                        disabled
+                                    })
                                     .border_color(quiet.border.to_hsla())
                                     .tab_stop(tab_stop && enabled)
                                     .when_some(checked, |b, state| {

@@ -1,12 +1,9 @@
 //! The parts of a modal's surface, and the controls that close it.
 use super::anchor::DispatchAnchor;
+use guiraffe_components::button::{Button, ButtonFrame};
 use guiraffe_components::kit::{
-    ActiveTheme as _, StyledExt as _,
-    base::{
-        Button as BaseButton,
-        actions::{Cancel, Confirm},
-    },
-    button::Button,
+    ActiveTheme as _, Sizable as _, StyledExt as _,
+    base::actions::{Cancel, Confirm},
     h_flex, v_flex,
 };
 use guiraffe_gpui::{
@@ -105,10 +102,17 @@ impl ModalClose {
     /// without a label is announced as "Close".
     pub fn trigger<E: IntoElement>(mut self, build: impl FnOnce(Button) -> E) -> Self {
         let anchor = self.anchor.clone();
-        let base = BaseButton::new("close")
+        let base = ButtonFrame::new("close")
             .accessibility_label("Close")
             .on_click(move |_, window, cx| Self::activate(&anchor, window, cx));
-        self.trigger = Some(build(Button::new("close").with_base(base)).into_any_element());
+        self.trigger = Some(
+            build(
+                Button::new("close")
+                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .with_base(base),
+            )
+            .into_any_element(),
+        );
         self
     }
 

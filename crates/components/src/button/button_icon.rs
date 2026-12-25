@@ -146,12 +146,12 @@ mod tests {
 
     #[test]
     fn test_custom_data_icon_converts_through_component_slots() {
-        use crate::kit::{icon::IconSource, menu::PopupMenuItem};
+        use crate::kit::{IconSource, menu::PopupMenuItem};
 
         struct Search;
         impl From<Search> for Icon {
             fn from(_: Search) -> Self {
-                Icon::default().data(include_bytes!("../../../../icons/assets/kit/search.svg"))
+                Icon::default().data(include_bytes!("../../../icons/assets/kit/search.svg"))
             }
         }
 
@@ -164,7 +164,10 @@ mod tests {
         assert!(matches!(icon.source_ref(), IconSource::Data(_)));
         assert!(button.loading);
         assert!(matches!(
-            button.loading_icon.unwrap().source_ref(),
+            button
+                .loading_icon
+                .unwrap_or_else(|| panic!("missing loading icon"))
+                .source_ref(),
             IconSource::Data(_)
         ));
 

@@ -12,7 +12,7 @@ use guiraffe_components::kit::base::{
     ElementExt as _, Root, RootPlugin, TextSelection, TextSelectionScopeId,
 };
 use guiraffe_components::kit::{
-    input::forget_focused_input, theme::NotificationSettings, window_safe_insets,
+    Sizable as _, input::forget_focused_input, theme::NotificationSettings, window_safe_insets,
 };
 use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::prelude::FluentBuilder;
@@ -394,9 +394,13 @@ impl OverlayHost {
                     .footer(
                         ModalFooter::new()
                             .child(ModalClose::new().trigger(|button| button.label("Cancel")))
-                            .child(ModalAction::new().child(
-                                guiraffe_components::kit::button::Button::new("ok").label("OK"),
-                            )),
+                            .child(
+                                ModalAction::new().child(
+                                    guiraffe_components::button::Button::new("ok")
+                                        .with_size(guiraffe_components::kit::Size::Medium)
+                                        .label("OK"),
+                                ),
+                            ),
                     )
                     .on_ok({
                         let callback_id = callback_id.clone();

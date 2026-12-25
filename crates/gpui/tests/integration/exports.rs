@@ -65,7 +65,7 @@ mod gpui_by_name {
 
 /// The layers that are always present.
 mod always {
-    type Base = guiraffe_components::kit::base::Button;
+    type Button = guiraffe_components::Button;
     const _APPLICATION: fn() -> guiraffe_gpui::Application = guiraffe_gpui::application;
     const _PLATFORM_APPLICATION: fn() -> guiraffe_gpui::Application =
         guiraffe_gpui::platform::application;

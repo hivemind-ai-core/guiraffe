@@ -7,8 +7,8 @@ use gpui::{
     SharedString, StyleRefinement, Styled, TextAlign, TouchPhase, Window, div, px, relative,
 };
 
+use crate::button::Button;
 use crate::kit::base::InputBase as BaseInput;
-use crate::kit::button::{Button, ButtonRounded, ButtonVariants as _};
 use crate::kit::input::clear_button;
 use crate::kit::input_menu::InputMenu;
 use crate::kit::spinner::Spinner;
@@ -508,7 +508,7 @@ impl Input {
                 "Hide password"
             })
             .xsmall()
-            .text()
+            .variant(crate::button::Variant::Transparent)
             .tab_stop(false)
             .on_click({
                 let state = state.clone();
@@ -578,15 +578,16 @@ impl RenderOnce for Input {
                 editor_gutter_background: cx.theme().highlight_theme.style.editor_gutter_background,
                 fold_icon_renderer: Some(Rc::new(|ix, is_folded| {
                     Button::new(("fold-icon", ix))
-                        .ghost()
+                        .variant(crate::button::Variant::Subtle)
                         .icon(if is_folded {
                             IconName::ChevronRight
                         } else {
                             IconName::ChevronDown
                         })
                         .xsmall()
-                        .rounded(ButtonRounded::Small)
-                        .size(px(14.))
+                        .radius(guiraffe_core::Size::Sm)
+                        .w(px(14.))
+                        .h(px(14.))
                         .selected(is_folded)
                         .into_any_element()
                 })),

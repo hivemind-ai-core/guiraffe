@@ -22,9 +22,9 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use crate::button::Button;
 use crate::kit::{
     IconName, Selectable, Sizable, Size as KitSize,
-    button::{Button, ButtonVariants},
     menu::{DropdownMenu, PopupMenu},
 };
 use guiraffe_core::Size;
@@ -574,7 +574,7 @@ pub fn more_button(
 ) -> impl IntoElement {
     let label = label.into();
     Button::new(id)
-        .ghost()
+        .variant(crate::button::Variant::Subtle)
         .icon(IconName::Ellipsis)
         .with_size(kit_size(size))
         .tab_stop(tab_stop)

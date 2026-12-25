@@ -162,6 +162,27 @@ pub struct Controls {
     window: WindowHandle<ControlHost>,
 }
 struct ControlHost(Vec<guiraffe_gpui::AnyView>);
+struct Transport {
+    id: guiraffe_gpui::SharedString,
+    bound: bool,
+    label: &'static str,
+    disabled: bool,
+}
+impl Render for Transport {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        use guiraffe_components::button::Button;
+        use guiraffe_components::kit::Disableable;
+        let button = Button::new(self.id.clone())
+            .label(self.label)
+            .disabled(self.disabled)
+            .on_activate(|_, _, _| {});
+        if self.bound {
+            button.path(self.id.clone())
+        } else {
+            button
+        }
+    }
+}
 impl Render for ControlHost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().children(self.0.iter().cloned())
@@ -182,14 +203,14 @@ impl Controls {
                 .map(|i| {
                     let path = (bound, format!("page/{i}"));
                     let view: guiraffe_gpui::AnyView = match i % 10 {
-                        0 => with_path(
-                            ButtonControl::new().label("Go"),
-                            path,
-                            ButtonBuilder::path,
-                            ButtonBuilder::element_id,
-                        )
-                        .build(window, cx)
-                        .into(),
+                        0 => cx
+                            .new(|_| Transport {
+                                id: path.1.into(),
+                                bound,
+                                label: "Go",
+                                disabled: false,
+                            })
+                            .into(),
                         1 => with_path(
                             ToggleControl::new(ToggleStyle::CHECKBOX).label("On"),
                             path,
@@ -313,7 +334,7 @@ pub struct HostWrites {
     flip: bool,
 }
 struct HostControls {
-    button: Entity<guiraffe_components::controls::ButtonControl>,
+    button: Entity<Transport>,
     checkbox: Entity<guiraffe_components::controls::ToggleControl>,
     slider: Entity<guiraffe_components::controls::ValueControl>,
     input: Entity<guiraffe_components::controls::TextInputControl>,
@@ -335,7 +356,12 @@ impl HostWrites {
         let mut controls = None;
         let window = app.open_window(size(px(800.), px(600.)), |window, cx| {
             let c = HostControls {
-                button: ButtonControl::new().path("host/button").build(window, cx),
+                button: cx.new(|_| Transport {
+                    id: "host/button".into(),
+                    bound: true,
+                    label: "",
+                    disabled: false,
+                }),
                 checkbox: ToggleControl::new(ToggleStyle::CHECKBOX)
                     .path("host/checkbox")
                     .build(window, cx),
@@ -400,8 +426,9 @@ impl HostWrites {
             measure(&mut || {
                 let label = if on { "On" } else { "Off" };
                 c.button.update(cx, |b, cx| {
-                    b.set_disabled(on, cx);
-                    b.set_label(label, cx);
+                    b.disabled = on;
+                    b.label = label;
+                    cx.notify();
                 });
                 c.checkbox.update(cx, |b, cx| {
                     b.set_checked(on, cx);

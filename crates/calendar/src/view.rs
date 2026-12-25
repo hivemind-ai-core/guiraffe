@@ -2,11 +2,9 @@ use std::{rc::Rc, sync::Arc};
 
 use chrono::{Datelike, NaiveDate, Timelike};
 use guiraffe_components::Title;
+use guiraffe_components::button::{Button, ButtonGroup};
 use guiraffe_components::kit::base::StyledExt;
-use guiraffe_components::kit::{
-    IconName, Sizable,
-    button::{Button, ButtonGroup, ButtonVariants},
-};
+use guiraffe_components::kit::{IconName, Sizable};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant};
 use guiraffe_gpui::{
     AnyElement, App, ElementId, Entity, Hsla, InteractiveElement, IntoElement, MouseButton,
@@ -314,6 +312,7 @@ fn toolbar(frame: &Frame<'_>, cx: &mut App) -> impl IntoElement {
     let sources = current.model.sources().to_vec();
     let switcher = current.view_switcher.clone();
     let navigation = ButtonGroup::new("calendar-navigation")
+        .with_size(guiraffe_components::kit::Size::Medium)
         .outline()
         .child(navigation_button(
             state,
@@ -376,6 +375,7 @@ fn toolbar(frame: &Frame<'_>, cx: &mut App) -> impl IntoElement {
             cx,
         );
         let mut button = Button::new(ElementId::Name(format!("calendar-source-{}", id.0).into()))
+            .with_size(guiraffe_components::kit::Size::Medium)
             .compact()
             .rounded_full()
             .label(source.name.to_string())
@@ -788,7 +788,7 @@ fn timed_view(
                     })
                     .child(
                         Button::new(ElementId::Name(format!("overlap-overflow-{date}").into()))
-                            .ghost()
+                            .variant(guiraffe_components::button::Variant::Subtle)
                             .xsmall()
                             .label(format!("+{hidden_events}"))
                             .accessibility_label(format!("{hidden_events} more overlapping events"))
@@ -1703,7 +1703,8 @@ fn year_view(frame: &Frame<'_>, cx: &mut App) -> AnyElement {
                 .p(px(Size::Xs.spacing() / 2.0))
                 .child(
                     Button::new(("year-month", month as usize))
-                        .ghost()
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .variant(guiraffe_components::button::Variant::Subtle)
                         .compact()
                         .self_start()
                         .tab_stop(frame.tab)
@@ -2219,7 +2220,8 @@ fn overflow_overlay(frame: &Frame<'_>, date: NaiveDate, cx: &App) -> AnyElement 
                 )
                 .child(
                     Button::new("close-overflow")
-                        .ghost()
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .variant(guiraffe_components::button::Variant::Subtle)
                         .compact()
                         .icon(IconName::Close)
                         .accessibility_label(labels.close)

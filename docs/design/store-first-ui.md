@@ -444,7 +444,7 @@ The golden review tool moved onto stores and `ui!` and reported what forced it b
 binding. Each fix moved that part back into `ui!`:
 
 - control entities take `handle:` (`ControlHandle`: entity and focus handle) and
-  `on_click => Event` on `ButtonControl`, and `.element_id()` applies alongside `.path()`;
+  `on_click => Event` on `Button`, and `.element_id()` applies alongside `.path()`;
 - `derived(lens, f)` and `let name <= source;`. Bound and row bodies get `window` and `cx`,
   so rows read the theme live and read the selection through a derived binding. A selection
   move renders two rows, and the row data no longer carries a `selected` copy;

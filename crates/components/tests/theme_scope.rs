@@ -5,6 +5,7 @@
 //! the enclosing one, and changing one faceplate's palette rebuilds only that faceplate.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
+use guiraffe_components::kit::Sizable as _;
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::controls::{
@@ -581,7 +582,8 @@ fn a_global_theme_change_reaches_scoped_faceplates(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn a_popover_inside_a_scope_paints_with_the_scope_palette(cx: &mut TestAppContext) {
-    use guiraffe_components::kit::{button::Button, popover::Popover};
+    use guiraffe_components::button::Button;
+    use guiraffe_components::kit::popover::Popover;
     struct Host;
     impl Render for Host {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -590,7 +592,11 @@ fn a_popover_inside_a_scope_paints_with_the_scope_palette(cx: &mut TestAppContex
                 div().p(px(20.)).child(
                     Popover::new("pop")
                         .open(true)
-                        .trigger(Button::new("open").label("Open"))
+                        .trigger(
+                            Button::new("open")
+                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .label("Open"),
+                        )
                         .content(|_, _, _| div().size(px(30.))),
                 ),
             )

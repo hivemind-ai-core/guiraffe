@@ -8,10 +8,8 @@ use gpui::{
 };
 use std::{cell::Cell, rc::Rc};
 
-use crate::kit::{
-    Disableable, Sizable, Size, StyledExt,
-    button::{Button, ButtonVariant, ButtonVariants},
-};
+use crate::button::{Button, Variant};
+use crate::kit::{Disableable, Sizable, Size, StyledExt};
 
 /// A ButtonGroup element, to wrap multiple buttons in a group.
 #[derive(IntoElement)]
@@ -26,10 +24,11 @@ pub struct ButtonGroup {
     // The button props
     pub(super) compact: bool,
     pub(super) outline: bool,
-    pub(super) variant: Option<ButtonVariant>,
+    pub(super) variant: Option<Variant>,
+    color: Option<guiraffe_core::ColorName>,
     pub(super) size: Option<Size>,
 
-    on_click: Option<Box<dyn Fn(&Vec<usize>, &mut Window, &mut App) + 'static>>,
+    on_click: Option<GroupHandler>,
 }
 
 impl Disableable for ButtonGroup {
@@ -47,6 +46,7 @@ impl ButtonGroup {
             style: StyleRefinement::default(),
             children: Vec::new(),
             variant: None,
+            color: None,
             size: None,
             compact: false,
             outline: false,
@@ -142,8 +142,16 @@ impl Styled for ButtonGroup {
     }
 }
 
-impl ButtonVariants for ButtonGroup {
-    fn with_variant(mut self, variant: ButtonVariant) -> Self {
+impl ButtonGroup {
+    pub fn color(mut self, color: guiraffe_core::ColorName) -> Self {
+        self.color = Some(color);
+        self
+    }
+    pub fn size(mut self, size: guiraffe_core::Size) -> Self {
+        self.size = Some(super::element::control_dimensions(size));
+        self
+    }
+    pub fn variant(mut self, variant: Variant) -> Self {
         self.variant = Some(variant);
         self
     }
@@ -179,7 +187,7 @@ impl RenderOnce for ButtonGroup {
                         // child advertises its pressed state.
                         let selected = child.selected;
                         let child = child.toggled(selected);
-                        let child = if children_len == 1 {
+                        if children_len == 1 {
                             child
                         } else if child_index == 0 {
                             // First
@@ -228,16 +236,15 @@ impl RenderOnce for ButtonGroup {
                                 })
                         }
                         .when_some(self.size, |this, size| this.with_size(size))
-                        .when_some(self.variant, |this, variant| this.with_variant(variant))
+                        .when_some(self.variant, |this, variant| this.variant(variant))
+                        .when_some(self.color, Button::color)
                         .when(self.compact, |this| this.compact())
                         .when(self.outline, |this| this.outline())
                         .when(self.on_click.is_some(), |this| {
                             this.on_click(move |_, _, _| {
                                 state.set(Some(child_index));
                             })
-                        });
-
-                        child
+                        })
                     }),
             )
             .when_some(
@@ -265,6 +272,8 @@ impl RenderOnce for ButtonGroup {
     }
 }
 
+type GroupHandler = Box<dyn Fn(&Vec<usize>, &mut Window, &mut App) + 'static>;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -287,7 +296,8 @@ mod tests {
             let child_clicks = self.child_clicks.clone();
             let mut group = ButtonGroup::new("group")
                 .multiple(self.multiple)
-                .size(px(120.))
+                .w(px(120.))
+                .h(px(120.))
                 .child(
                     Button::new("one")
                         .label("One")
@@ -302,15 +312,16 @@ mod tests {
         }
     }
 
+    type Fixture<'a> = (
+        &'a mut VisualTestContext,
+        Rc<Cell<usize>>,
+        Rc<std::cell::RefCell<Vec<Vec<usize>>>>,
+    );
     fn group_harness(
         cx: &mut TestAppContext,
         multiple: bool,
         install_group_callback: bool,
-    ) -> (
-        &mut VisualTestContext,
-        Rc<Cell<usize>>,
-        Rc<std::cell::RefCell<Vec<Vec<usize>>>>,
-    ) {
+    ) -> Fixture<'_> {
         cx.update(crate::kit::init);
         let child_clicks = Rc::new(Cell::new(0));
         let changes = Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -329,8 +340,10 @@ mod tests {
     }
 
     fn activate_key(cx: &mut VisualTestContext, key: &str) {
-        let keystroke =
-            cx.update(|_, cx| Keystroke::parse_with_os(key, cx.platform_info().os).unwrap());
+        let keystroke = cx.update(|_, cx| {
+            Keystroke::parse_with_os(key, cx.platform_info().os)
+                .unwrap_or_else(|error| panic!("{error:?}"))
+        });
         cx.simulate_event(KeyDownEvent {
             keystroke: keystroke.clone(),
             is_held: false,
@@ -389,7 +402,8 @@ mod tests {
                 crate::kit::v_flex()
                     .child(
                         ButtonGroup::new("disabled-before-child")
-                            .size(px(120.))
+                            .w(px(120.))
+                            .h(px(120.))
                             .disabled(true)
                             .child(
                                 Button::new("first")
@@ -399,7 +413,8 @@ mod tests {
                     )
                     .child(
                         ButtonGroup::new("disabled-after-child")
-                            .size(px(120.))
+                            .w(px(120.))
+                            .h(px(120.))
                             .child(
                                 Button::new("second")
                                     .label("Second")
@@ -429,7 +444,7 @@ mod tests {
             .child(Button::new("btn1").label("One"))
             .child(Button::new("btn2").label("Two"))
             .child(Button::new("btn3").label("Three"))
-            .primary()
+            .variant(crate::button::Variant::Filled)
             .large()
             .outline()
             .compact()
@@ -439,7 +454,7 @@ mod tests {
             .on_click(|_, _, _| {});
 
         assert_eq!(group.children.len(), 3);
-        assert_eq!(group.variant, Some(ButtonVariant::Primary));
+        assert_eq!(group.variant, Some(Variant::Filled));
         assert_eq!(group.size, Some(Size::Large));
         assert!(group.outline);
         assert!(group.compact);

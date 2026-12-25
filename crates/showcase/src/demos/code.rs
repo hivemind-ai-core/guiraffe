@@ -12,8 +12,9 @@ use guiraffe_code::{
     TraceHandle, UnderlinePattern,
 };
 use guiraffe_components::Text;
+use guiraffe_components::button::Button;
 use guiraffe_components::kit::Disableable;
-use guiraffe_components::kit::button::Button;
+use guiraffe_components::kit::Sizable as _;
 use guiraffe_components::kit::text::{MarkdownExtensions, TextView, TextViewState};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size};
 use guiraffe_gpui::{
@@ -635,6 +636,7 @@ fn rich_annotations(window: &mut Window, cx: &mut App) -> AnyView {
                                 .child(
                                     div().flex().gap_2().child(
                                         Button::new(("copy-review", widget.decoration))
+                                            .with_size(guiraffe_components::kit::Size::Medium)
                                             .label("Copy")
                                             .on_click(move |_, _, cx| {
                                                 cx.write_to_clipboard(
@@ -1218,6 +1220,7 @@ impl Render for MillionDemo {
                         .gap(px(Size::Sm.spacing()))
                         .child(
                             Button::new("code-generate-1m")
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 .label(if self.generated {
                                     "Generated"
                                 } else {

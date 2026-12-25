@@ -1,8 +1,7 @@
 mod common;
-use guiraffe_components::kit::{
-    button::Button,
-    input::{Input, InputState},
-};
+use guiraffe_components::button::Button;
+use guiraffe_components::kit::Sizable as _;
+use guiraffe_components::kit::input::{Input, InputState};
 use guiraffe_gpui::test::{TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     AppContext, Context, Entity, Role, SharedString, TestAppContext, Window, div, prelude::*, px,
@@ -36,6 +35,7 @@ impl Render for Profile {
             )
             .child(
                 Button::new("save")
+                    .with_size(guiraffe_components::kit::Size::Medium)
                     .label("Save")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.submitted = Some(this.name.read(cx).value());

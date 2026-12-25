@@ -1,9 +1,10 @@
 //! DataUi requests delegated to the window's existing overlay host.
 
+use guiraffe_components::kit::Sizable as _;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Duration};
 
 use crate::modal::{ModalAction, ModalClose, ModalFooter};
-use guiraffe_components::kit::button::Button;
+use guiraffe_components::button::Button;
 use guiraffe_core::{
     Severity, Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
@@ -200,8 +201,13 @@ fn modal_contents(mut modal: Modal, content: &ModalContent, latest: SharedModalC
                 footer.child(ModalClose::new().trigger(move |button| button.label(label.clone())));
         }
         if let Some(label) = content.ok.clone() {
-            footer = footer
-                .child(ModalAction::new().child(Button::new("document-modal-ok").label(label)));
+            footer = footer.child(
+                ModalAction::new().child(
+                    Button::new("document-modal-ok")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .label(label),
+                ),
+            );
         }
         modal = modal.footer(footer);
     }

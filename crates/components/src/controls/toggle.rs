@@ -1,12 +1,12 @@
 //! One on/off control: a checkbox, a switch, a compact chip or a latched button, by style.
 //!
 //! [`ToggleControl`] replaces the old `CheckboxControl`, `SwitchControl`,
-//! `ToggleChipControl` and latched `ButtonControl` (#228). What it looks like comes from a
+//! `ToggleChipControl` and latched buttons (#228). What it looks like comes from a
 //! [`ToggleStyle`]: plain data with `const` presets a host starts from and overrides.
 //!
 //! ```ignore
 //! let dark = ToggleControl::new(ToggleStyle::SWITCH).label("Dark").build(window, cx);
-//! let record = ToggleStyle { on_variant: ButtonVariant::Danger, ..ToggleStyle::LATCHED };
+//! let record = ToggleStyle { on_variant: Variant::Filled, on_color:Some(guiraffe_core::ColorName::Red), ..ToggleStyle::LATCHED };
 //! let rec = ToggleControl::new(record).icon(IconName::Circle).tooltip("Record").build(window, cx);
 //! ```
 use super::*;
@@ -52,15 +52,16 @@ pub enum ToggleLook {
 }
 
 /// How a [`ToggleControl`] looks. Start from a preset and override any field:
-/// `ToggleStyle { on_variant: ButtonVariant::Danger, ..ToggleStyle::LATCHED }`.
+/// `ToggleStyle { on_variant: Variant::Filled, on_color:Some(guiraffe_core::ColorName::Red), ..ToggleStyle::LATCHED }`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ToggleStyle {
     pub look: ToggleLook,
     /// The button variant while off. Button look only.
-    pub off_variant: ButtonVariant,
+    pub off_variant: Variant,
     /// The button variant while on, painted in the theme's selection colour where
-    /// [`takes_selected_color`] holds. Button look only.
-    pub on_variant: ButtonVariant,
+    /// no explicit colour is set. Button look only.
+    pub on_variant: Variant,
+    pub on_color: Option<guiraffe_core::ColorName>,
     /// The size; `None` is the kit default (medium).
     pub size: Option<ControlSize>,
     /// A compact button (tight padding). Its tooltip is its accessible name, so a
@@ -72,8 +73,9 @@ impl ToggleStyle {
     /// A checkbox.
     pub const CHECKBOX: Self = Self {
         look: ToggleLook::Checkbox,
-        off_variant: ButtonVariant::Default,
-        on_variant: ButtonVariant::Default,
+        off_variant: Variant::Default,
+        on_variant: Variant::Default,
+        on_color: None,
         size: None,
         compact: false,
     };
@@ -85,16 +87,18 @@ impl ToggleStyle {
     /// A compact extra-small chip, ghost while off, primary while on (mute, solo, arm).
     pub const CHIP: Self = Self {
         look: ToggleLook::Button,
-        off_variant: ButtonVariant::Ghost,
-        on_variant: ButtonVariant::Primary,
+        off_variant: Variant::Subtle,
+        on_variant: Variant::Filled,
+        on_color: None,
         size: Some(ControlSize::XSmall),
         compact: true,
     };
     /// A latched button (Record, Arm): default while off, `on_variant` while on.
     pub const LATCHED: Self = Self {
         look: ToggleLook::Button,
-        off_variant: ButtonVariant::Default,
-        on_variant: ButtonVariant::Default,
+        off_variant: Variant::Default,
+        on_variant: Variant::Default,
+        on_color: None,
         size: None,
         compact: false,
     };
@@ -110,7 +114,7 @@ impl ToggleStyle {
     }
 
     /// The button variant for state `on`, before the theme's selection colour.
-    pub fn variant(&self, on: bool) -> ButtonVariant {
+    pub fn variant(&self, on: bool) -> Variant {
         if on {
             self.on_variant
         } else {
@@ -375,16 +379,17 @@ impl Render for ToggleControl {
                 switch.on_click(set).into_any_element()
             }
             ToggleLook::Button => {
-                let variant = if self.checked {
-                    selected_variant(style.on_variant, cx)
-                } else {
-                    style.off_variant
-                };
+                let variant = style.variant(self.checked);
                 let mut button = Button::new(self.identity.element())
-                    .with_variant(variant)
+                    .variant(variant)
                     .with_size(style.size.unwrap_or_default().kit())
                     .selected(self.checked)
                     .disabled(self.disabled);
+                if self.checked
+                    && let Some(color) = style.on_color
+                {
+                    button = button.color(color);
+                }
                 if style.compact {
                     button = button.compact();
                 }
@@ -458,15 +463,16 @@ mod tests {
         // The chip: extra small, compact, ghost while off, primary while on.
         assert_eq!(ToggleStyle::CHIP.size, Some(ControlSize::XSmall));
         const { assert!(ToggleStyle::CHIP.compact) };
-        assert_eq!(ToggleStyle::CHIP.variant(false), ButtonVariant::Ghost);
-        assert_eq!(ToggleStyle::CHIP.variant(true), ButtonVariant::Primary);
+        assert_eq!(ToggleStyle::CHIP.variant(false), Variant::Subtle);
+        assert_eq!(ToggleStyle::CHIP.variant(true), Variant::Filled);
         // A latched button is default while off; a host overrides the on variant.
         let record = ToggleStyle {
-            on_variant: ButtonVariant::Danger,
+            on_variant: Variant::Filled,
+            on_color: Some(guiraffe_core::ColorName::Red),
             ..ToggleStyle::LATCHED
         };
-        assert_eq!(record.variant(false), ButtonVariant::Default);
-        assert_eq!(record.variant(true), ButtonVariant::Danger);
+        assert_eq!(record.variant(false), Variant::Default);
+        assert_eq!(record.variant(true), Variant::Filled);
         assert_eq!(record.kind(), "button");
     }
 

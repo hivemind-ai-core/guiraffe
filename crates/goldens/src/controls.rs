@@ -29,7 +29,7 @@ pub mod paths {
     pub const MODE: &str = "goldens/mode";
     /// `ValueControl` (slider): `set_value`, `increment`, `decrement` (steps of 25%).
     pub const ZOOM: &str = "goldens/zoom";
-    /// `ButtonControl`s: `activate`.
+    /// `Button` elements: `activate`.
     pub const ACCEPT: &str = "goldens/accept";
     pub const REJECT: &str = "goldens/reject";
     pub const EXPORT: &str = "goldens/export";
