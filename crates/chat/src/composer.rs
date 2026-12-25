@@ -23,14 +23,18 @@ actions!(
 );
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("enter", AcceptCompletion, Some("GrChatCompletion > Input")),
-        KeyBinding::new("tab", AcceptCompletion, Some("GrChatCompletion > Input")),
-        KeyBinding::new("down", NextCompletion, Some("GrChatCompletion > Input")),
-        KeyBinding::new("up", PreviousCompletion, Some("GrChatCompletion > Input")),
+        KeyBinding::new(
+            "enter",
+            AcceptCompletion,
+            Some("GrChatCompletion > GrInput"),
+        ),
+        KeyBinding::new("tab", AcceptCompletion, Some("GrChatCompletion > GrInput")),
+        KeyBinding::new("down", NextCompletion, Some("GrChatCompletion > GrInput")),
+        KeyBinding::new("up", PreviousCompletion, Some("GrChatCompletion > GrInput")),
         KeyBinding::new(
             "escape",
             DismissCompletion,
-            Some("GrChatCompletion > Input"),
+            Some("GrChatCompletion > GrInput"),
         ),
     ]);
 }

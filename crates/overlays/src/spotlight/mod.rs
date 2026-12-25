@@ -83,7 +83,7 @@ guiraffe_gpui::actions!(
 pub const KEY_CONTEXT: &str = "GrSpotlight";
 
 pub(crate) fn init(cx: &mut App) {
-    for context in ["GrSpotlight", "GrSpotlight > Input"] {
+    for context in ["GrSpotlight", "GrSpotlight > GrInput"] {
         let context = Some(context);
         cx.bind_keys([
             guiraffe_gpui::KeyBinding::new("down", NextCommand, context),
