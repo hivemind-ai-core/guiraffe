@@ -362,6 +362,8 @@ impl<T: SelectValue> SelectState<T> {
         if open {
             let list = self.list(window, cx);
             list.update(cx, |list, cx| {
+                // Which decides what the list focuses below.
+                list.set_searchable(self.searchable, cx);
                 list.delegate_mut().sync(&self.options, self.selected);
                 let selected = list.delegate().selected_path();
                 list._set_selected_index(selected, window, cx);

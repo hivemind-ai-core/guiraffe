@@ -25,11 +25,9 @@ mod state;
 #[cfg(test)]
 mod tests;
 
-pub use caret::Caret;
+pub(crate) use caret::Caret;
 pub use element::{Select, SelectProps};
 pub use options::{SelectGroup, SelectOption, SelectValue};
-#[doc(hidden)]
-pub use row::SelectRow;
 pub use state::{SelectBuilder, SelectEvent, SelectState};
 
 pub(crate) use state::init;

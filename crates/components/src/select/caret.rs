@@ -5,14 +5,14 @@ use guiraffe_gpui::{
 
 /// The chevron at the end of a dropdown trigger.
 #[derive(IntoElement)]
-pub struct Caret {
+pub(crate) struct Caret {
     size: Size,
     color: Option<Hsla>,
 }
 
 impl Caret {
     /// A caret sized for its trigger.
-    pub fn new(size: Size) -> Self {
+    pub(crate) fn new(size: Size) -> Self {
         Self { size, color: None }
     }
 
