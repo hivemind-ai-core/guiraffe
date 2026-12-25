@@ -15,7 +15,7 @@ pub fn entries() -> Vec<Entry> {
         krate: "markdown",
         name: "Markdown viewer",
         summary: "GFM tables, task lists, highlighted code with copy, and mermaid fences drawn inline. MarkdownState streams appends incrementally; task checkboxes toggle the source.",
-        covers: &["MarkdownView", "MarkdownState"],
+        covers: &["MarkdownView", "MarkdownState", "text::TextViewState"],
         demo: markdown,
     }]
 }

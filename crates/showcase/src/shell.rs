@@ -325,8 +325,6 @@ impl Render for Showcase {
                                     .child(Text::new(e.summary).dimmed(true))
                                     .child(
                                         Text::new(match e.krate {
-                                            "kit" => "gpui-kit · GPUI Controls, themed by GUIraffe"
-                                                .to_string(),
                                             "recipes" => "DataUi screen document".to_string(),
                                             "charts" => "guiraffe-charts".to_string(),
                                             // The story names the themed presentation of Icon.

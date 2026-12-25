@@ -1,27 +1,34 @@
-//! GPUI Controls (gpui-kit's `component` layer), themed by GUIraffe's bridge
-//! (`guiraffe_core::apply`). These are Kit types, so the coverage scanner skips `kit` entries.
+//! Component controls and their live playgrounds.
 
 use guiraffe_components::AvatarGroup;
 use guiraffe_components::avatar::Avatar;
 use guiraffe_components::badge::Badge;
 use guiraffe_components::button::{Button, ButtonGroup, DropdownButton};
 use guiraffe_components::checkbox::Checkbox;
+use guiraffe_components::hover_card::HoverCard;
 use guiraffe_components::icon::Icon;
 use guiraffe_components::input::{
     Editor, EditorState, Input, InputGroup, InputGroupAddon, InputGroupButton, InputGroupText,
     InputState, Textarea, TextareaState,
 };
 use guiraffe_components::kbd::Kbd;
+use guiraffe_components::list::{List, ListDelegate, ListItem, ListSeparatorItem, ListState};
 use guiraffe_components::menu::{DropdownMenu, PopupMenuItem};
+use guiraffe_components::popover::Popover;
 use guiraffe_components::progress::Progress;
 use guiraffe_components::select::{Select, SelectState};
 use guiraffe_components::switch::Switch;
+use guiraffe_components::tooltip::Tooltip;
+use guiraffe_core::IndexPath;
 use guiraffe_core::props::{Disableable, Selectable, Sizable};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Keystroke, ParentElement,
     Styled, Window, div, px,
 };
+use guiraffe_gpui::{InteractiveElement, Render, RenderOnce, StatefulInteractiveElement};
 use guiraffe_icons::IconName;
+use guiraffe_layout::scroll::ScrollableElement;
+use guiraffe_text::description_list::DescriptionList;
 
 use super::{column, example};
 use crate::{
@@ -35,7 +42,7 @@ fn entry(
     demo: fn(&mut Window, &mut App) -> AnyView,
 ) -> Entry {
     Entry {
-        krate: "kit",
+        krate: "components",
         name,
         summary,
         covers: &[],
@@ -46,84 +53,98 @@ fn entry(
 pub fn entries() -> Vec<Entry> {
     vec![
         Entry {
-            covers: &[
-                "components::Button",
-                "components::ButtonGroup",
-                "components::ButtonIcon",
-                "components::DropdownButton",
-            ],
+            covers: &["Button", "ButtonGroup", "ButtonIcon", "DropdownButton"],
             ..entry(
-                "Kit Button",
-                "Controls' Button: variants, sizes, icons, loading, disabled, groups and dropdowns. The primary color and radius come from the GUIraffe theme.",
+                "Button",
+                "Variants, sizes, icons, loading, disabled, groups and dropdowns. The primary color and radius come from the GUIraffe theme.",
                 buttons,
             )
         },
         Entry {
             covers: &[
-                "components::Input",
-                "components::Textarea",
-                "components::InputGroup",
-                "components::InputGroupAddon",
-                "components::InputGroupText",
-                "components::InputGroupButton",
-                "components::Editor",
+                "Input",
+                "Textarea",
+                "InputGroup",
+                "InputGroupAddon",
+                "InputGroupText",
+                "InputGroupButton",
+                "Editor",
+                "text::InputBase",
+                "text::InputBaseState",
+                "text::Input",
+                "text::Editor",
+                "text::Textarea",
             ],
             ..entry(
-                "Kit Text input",
+                "Text input",
                 "Input, password with reveal toggle and textarea.",
                 inputs,
             )
         },
         Entry {
-            covers: &["components::Select", "components::SelectState"],
+            covers: &["Select", "SelectState"],
             ..entry(
-                "Kit Select",
+                "Select",
                 "Single choice from a list, optionally searchable and clearable.",
                 select,
             )
         },
         Entry {
             covers: &[
-                "components::Checkbox",
-                "components::Switch",
-                "components::CheckboxIndicator",
-                "components::SwitchTrack",
-                "components::SwitchThumb",
+                "Checkbox",
+                "Switch",
+                "CheckboxIndicator",
+                "SwitchTrack",
+                "SwitchThumb",
             ],
             ..entry(
-                "Kit Checkbox & Switch",
+                "Checkbox & Switch",
                 "Boolean controls; click to toggle.",
                 toggles,
             )
         },
         Entry {
-            covers: &["components::PopupMenu", "components::DropdownMenuPopover"],
+            covers: &["PopupMenu", "DropdownMenuPopover"],
+            ..entry("Dropdown menu", "A button that opens a popup menu.", menu)
+        },
+        Entry {
+            covers: &["Badge"],
+            ..entry("Badge", "Count, dot and icon badges.", badges)
+        },
+        Entry {
+            covers: &["Progress"],
+            ..entry("Progress & loading", "Progress bars.", progress)
+        },
+        Entry {
+            covers: &["Avatar", "AvatarImage", "AvatarFallback", "Kbd"],
             ..entry(
-                "Kit Dropdown menu",
-                "A button that opens a popup menu.",
-                menu,
-            )
-        },
-        Entry {
-            covers: &["components::Badge"],
-            ..entry("Kit Badge", "Count, dot and icon badges.", badges)
-        },
-        Entry {
-            covers: &["components::Progress"],
-            ..entry("Kit Progress & loading", "Progress bars.", progress)
-        },
-        Entry {
-            covers: &[
-                "components::Avatar",
-                "components::AvatarImage",
-                "components::AvatarFallback",
-                "components::Kbd",
-            ],
-            ..entry(
-                "Kit Avatar & Kbd",
+                "Avatar & Kbd",
                 "Initials avatars, groups and keyboard shortcuts.",
                 avatars,
             )
+        },
+        Entry {
+            covers: &["Popover", "PopoverState", "HoverCard", "Tooltip"],
+            ..entry(
+                "Popover, HoverCard & Tooltip",
+                "Click for actions or hover for a preview and a short hint.",
+                floating,
+            )
+        },
+        Entry {
+            covers: &["List", "ListState", "ListItem", "ListSeparatorItem"],
+            ..entry(
+                "List",
+                "Choose a destination with the mouse or arrow keys.",
+                list,
+            )
+        },
+        Entry {
+            krate: "text",
+            name: "Description list",
+            summary: "Label and value pairs in a scrollable region.",
+            covers: &["DescriptionList", "layout::Scrollable"],
+            demo: details,
         },
     ]
 }
@@ -263,8 +284,55 @@ struct InputDemo {
     email: Entity<InputState>,
 }
 
+struct InputExamples {
+    playground: AnyView,
+    title: Entity<InputState>,
+    notes: Entity<TextareaState>,
+    code: Entity<EditorState>,
+}
+
+impl Render for InputExamples {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let frame = |name: &'static str, height, field: AnyElement| {
+            guiraffe_text::InputBase::new(name)
+                .accessibility_label(name)
+                .w_full()
+                .h(px(height))
+                .p_2()
+                .bg(guiraffe_gpui::rgba(0x80808018))
+                .rounded_md()
+                .child(field)
+        };
+        column([
+            self.playground.clone().into_any_element(),
+            example(
+                "Custom frames · unstyled input, textarea and editor",
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(frame(
+                        "Title",
+                        40.,
+                        guiraffe_text::Input::new(&self.title).into_any_element(),
+                    ))
+                    .child(frame(
+                        "Notes",
+                        76.,
+                        guiraffe_text::Textarea::new(&self.notes).into_any_element(),
+                    ))
+                    .child(frame(
+                        "Code",
+                        88.,
+                        guiraffe_text::Editor::new(&self.code).into_any_element(),
+                    )),
+            ),
+        ])
+    }
+}
+
 fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
-    playground_with(
+    let playground = playground_with(
         "Inputs",
         &[
             Knob::new("Size", &["xs", "sm", "md", "lg"]).default(2),
@@ -385,7 +453,22 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
         },
         window,
         cx,
-    )
+    );
+    cx.new(|cx| InputExamples {
+        playground,
+        title: cx.new(|cx| InputState::new(window, cx).default_value("Project overview")),
+        notes: cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(2)
+                .default_value("Write a summary here.")
+        }),
+        code: cx.new(|cx| {
+            EditorState::new(window, cx)
+                .language("json")
+                .default_value(r#"{"version": 3}"#)
+        }),
+    })
+    .into()
 }
 
 // ---- Select -----------------------------------------------------------------------------
@@ -527,14 +610,6 @@ fn toggles(window: &mut Window, cx: &mut App) -> AnyView {
     )
 }
 
-// ---- Sliders ----------------------------------------------------------------------------
-
-// ---- Dates ------------------------------------------------------------------------------
-
-// ---- Tabs -------------------------------------------------------------------------------
-
-// ---- Accordion --------------------------------------------------------------------------
-
 // ---- Stateless families -----------------------------------------------------------------
 
 fn menu(_: &mut Window, cx: &mut App) -> AnyView {
@@ -668,4 +743,179 @@ fn avatars(_: &mut Window, cx: &mut App) -> AnyView {
         },
         cx,
     )
+}
+
+fn floating(_: &mut Window, cx: &mut App) -> AnyView {
+    stateless(
+        |_, _| {
+            column([
+                example(
+                    "Popover · click to open",
+                    row().child(
+                        Popover::new("share")
+                            .trigger(Button::new("share-trigger").label("Sharing"))
+                            .content(|_, _, cx| {
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_2()
+                                    .child("Only invited people have access.")
+                                    .child(Button::new("done").label("Done").on_click(cx.listener(
+                                        |state, _, window, cx| state.dismiss(window, cx),
+                                    )))
+                            }),
+                    ),
+                ),
+                example(
+                    "HoverCard · hover over the author",
+                    row().child(
+                        HoverCard::new("author")
+                            .trigger(Button::new("author-trigger").label("Ada Lovelace"))
+                            .content(|_, _, _| {
+                                row()
+                                    .child(Avatar::new().name("Ada Lovelace"))
+                                    .child("Ada Lovelace · Editor")
+                            }),
+                    ),
+                ),
+                example(
+                    "Tooltip · hover over the status",
+                    row().child(div().id("status").child("Saved").tooltip(|window, cx| {
+                        Tooltip::new("All changes are synced").build(window, cx)
+                    })),
+                ),
+            ])
+        },
+        cx,
+    )
+}
+
+const DESTINATIONS: [(&str, [&str; 3]); 2] = [
+    ("Workspace", ["Overview", "Projects", "Reports"]),
+    ("Personal", ["Inbox", "Bookmarks", "Settings"]),
+];
+
+struct Destinations(Option<IndexPath>);
+
+impl ListDelegate for Destinations {
+    type Item = ListItem;
+
+    fn sections_count(&self, _: &App) -> usize {
+        DESTINATIONS.len()
+    }
+
+    fn items_count(&self, section: usize, _: &App) -> usize {
+        DESTINATIONS[section].1.len()
+    }
+
+    fn render_section_header(
+        &mut self,
+        section: usize,
+        window: &mut Window,
+        cx: &mut Context<ListState<Self>>,
+    ) -> Option<impl IntoElement> {
+        Some(
+            ListSeparatorItem::new()
+                .child(DESTINATIONS[section].0)
+                .render(window, cx),
+        )
+    }
+
+    fn render_item(
+        &mut self,
+        ix: IndexPath,
+        _: &mut Window,
+        _: &mut Context<ListState<Self>>,
+    ) -> Option<ListItem> {
+        let name = DESTINATIONS[ix.section].1[ix.row];
+        Some(
+            ListItem::new(name)
+                .child(name)
+                .check_icon(IconName::Check)
+                .confirmed(self.0 == Some(ix)),
+        )
+    }
+
+    fn set_selected_index(
+        &mut self,
+        ix: Option<IndexPath>,
+        _: &mut Window,
+        _: &mut Context<ListState<Self>>,
+    ) {
+        self.0 = ix;
+    }
+}
+
+struct ListDemo(Entity<ListState<Destinations>>);
+
+impl Render for ListDemo {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        example(
+            "Two sections with a shared selection",
+            List::new(&self.0).h(px(320.)),
+        )
+    }
+}
+
+fn list(window: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|cx| list_demo(window, cx)).into()
+}
+
+fn list_demo(window: &mut Window, cx: &mut App) -> ListDemo {
+    let state = cx.new(|cx| {
+        let mut state = ListState::new(Destinations(None), window, cx).searchable(false);
+        state.set_selected_index(Some(IndexPath::new(0)), window, cx);
+        state
+    });
+    ListDemo(state)
+}
+
+fn details(_: &mut Window, cx: &mut App) -> AnyView {
+    stateless(
+        |_, _| {
+            example(
+                "Document properties",
+                div()
+                    .h(px(180.))
+                    .child(
+                        DescriptionList::new()
+                            .columns(1)
+                            .item("Title", "Project overview", 1)
+                            .item("Author", "Ada Lovelace", 1)
+                            .item("Status", "In review", 1)
+                            .item("Version", "3", 1)
+                            .item("Language", "English", 1)
+                            .item("Access", "Invite only", 1)
+                            .item("Format", "Markdown", 1),
+                    )
+                    .overflow_y_scrollbar(),
+            )
+        },
+        cx,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use guiraffe_gpui::{TestAppContext, test::TestWindowExt};
+
+    #[guiraffe_gpui::test]
+    fn list_selection_crosses_the_section_header(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (demo, cx) = cx.add_window_view(|window, cx| list_demo(window, cx));
+        let state = demo.read_with(cx, |demo, _| demo.0.clone());
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            state.update(cx, |list, cx| list.focus(window, cx));
+            for _ in 0..3 {
+                window.press("down", cx);
+            }
+            assert_eq!(
+                state.read(cx).selected_index(),
+                Some(IndexPath::new(0).section(1))
+            );
+            assert_eq!(state.read(cx).delegate().0, state.read(cx).selected_index());
+        });
+    }
 }

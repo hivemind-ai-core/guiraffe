@@ -1,27 +1,24 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 use syn::{
     GenericArgument, ImplItem, Item, PathArguments, ReturnType, TraitItem, Type, TypeParamBound,
-    UseTree, Visibility,
+    Visibility,
 };
 
 /// Crates outside GUIraffe's public surface: tools.
 const TOOL_CRATES: &[&str] = &["bench", "cli", "mocket", "showcase", "test", "guiraffe"];
 
-/// The forked GPUI, Kit, Taffy and Mermaid crates (docs/gpui-fork.md): not GUIraffe's own surface.
-/// `text` holds Kit's text engine as it moved in #299; Phase 2 classifies its surface.
+/// The forked GPUI, Taffy and Mermaid crates (docs/gpui-fork.md): not GUIraffe's own surface.
 pub fn is_forked_crate(name: &str) -> bool {
-    name.starts_with("gpui") || matches!(name, "taffy" | "mermaid-renderer" | "text")
+    name.starts_with("gpui") || matches!(name, "taffy" | "mermaid-renderer")
 }
 
 pub fn public_surface(crates: &Path) -> BTreeSet<String> {
     let mut result = BTreeSet::new();
-    let kit_components = crates.join("components/src/kit");
-    let mut kit_modules = BTreeMap::new();
     for dir in fs::read_dir(crates).expect("workspace crates") {
         let dir = dir.expect("crate directory entry");
         let name = dir.file_name();
@@ -33,35 +30,6 @@ pub fn public_surface(crates: &Path) -> BTreeSet<String> {
         let mut inventory = Inventory::default();
         inventory.scan_files(&src);
         result.extend(inventory.surface(name));
-        for (module, source, exported) in &inventory.kit_imports {
-            let kit = kit_modules.entry(module.clone()).or_insert_with(|| {
-                let mut kit = Inventory::default();
-                let path = kit_components.join(module);
-                if path.is_dir() {
-                    kit.scan_files(&path);
-                } else {
-                    let file = path.with_extension("rs");
-                    if file.is_file() {
-                        kit.scan_file(&file);
-                    }
-                }
-                kit
-            });
-            if kit.renders.contains(source)
-                || matches!(
-                    source.as_str(),
-                    "ContextMenu" | "ContextMenuExt" | "DropdownMenu"
-                )
-            {
-                result.insert(format!("{name}::{exported}"));
-                result.extend(
-                    kit.methods
-                        .iter()
-                        .filter(|(owner, _)| owner == source)
-                        .map(|(_, method)| format!("{name}::{exported}::{method}")),
-                );
-            }
-        }
     }
     result
 }
@@ -77,12 +45,8 @@ fn rust_files(dir: &Path) -> Vec<std::path::PathBuf> {
         {
             continue;
         }
-        // #299 WP5 keeps the moved Kit engines separate from document authoring.
-        // WP15 classifies whatever is still public once each package has merged its controls.
-        if path.ends_with("components/src/kit")
-            || path.ends_with("dnd/src/dock/engine")
-            || path.ends_with("dnd/src/dock/skin")
-        {
+        // Dock implementation modules are private to guiraffe-dnd.
+        if path.ends_with("dnd/src/dock/engine") || path.ends_with("dnd/src/dock/skin") {
             continue;
         }
         if path.is_dir() {
@@ -104,7 +68,6 @@ struct Inventory {
     factories: Vec<(String, Type)>,
     event_types: BTreeMap<String, Vec<String>>,
     emitters: BTreeSet<(String, String)>,
-    kit_imports: BTreeSet<(PathBuf, String, String)>,
 }
 
 impl Inventory {
@@ -218,15 +181,6 @@ impl Inventory {
                         self.scan(items);
                     }
                 }
-                Item::Use(item) if matches!(item.vis, Visibility::Public(_)) => {
-                    if let UseTree::Path(root) = &item.tree
-                        && (root.ident == "guiraffe_components" || root.ident == "crate")
-                        && let UseTree::Path(kit) = root.tree.as_ref()
-                        && kit.ident == "kit"
-                    {
-                        collect_imports(&kit.tree, Path::new(""), &mut self.kit_imports);
-                    }
-                }
                 Item::Trait(item) if matches!(item.vis, Visibility::Public(_)) => {
                     let owner = item.ident.to_string();
                     self.methods.extend(item.items.iter().filter_map(|item| {
@@ -310,35 +264,6 @@ impl Inventory {
                 _ => {}
             }
         }
-    }
-}
-
-fn collect_imports(
-    tree: &UseTree,
-    module: &Path,
-    imports: &mut BTreeSet<(PathBuf, String, String)>,
-) {
-    match tree {
-        UseTree::Path(path) => {
-            collect_imports(&path.tree, &module.join(path.ident.to_string()), imports)
-        }
-        UseTree::Group(group) => {
-            for child in &group.items {
-                collect_imports(child, module, imports);
-            }
-        }
-        UseTree::Name(name) => {
-            let name = name.ident.to_string();
-            imports.insert((module.to_owned(), name.clone(), name));
-        }
-        UseTree::Rename(rename) => {
-            imports.insert((
-                module.to_owned(),
-                rename.ident.to_string(),
-                rename.rename.to_string(),
-            ));
-        }
-        UseTree::Glob(_) => {}
     }
 }
 

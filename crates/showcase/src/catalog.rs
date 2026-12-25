@@ -24,28 +24,13 @@ pub struct Entry {
 pub const INTERNAL: &[(&str, &str, &str)] = &[
     (
         "components",
+        "WindowBorder",
+        "WindowState decorates every showcase root with this frame and its native resize edges",
+    ),
+    (
+        "components",
         "AppMenuBar",
         "Needs the application's native menus, which the showcase does not install",
-    ),
-    (
-        "components",
-        "HoverCard",
-        "showcase entry pending (#299 WP15)",
-    ),
-    (
-        "components",
-        "Popover",
-        "showcase entry pending (#299 WP15)",
-    ),
-    (
-        "components",
-        "Tooltip",
-        "showcase entry pending (#299 WP15)",
-    ),
-    (
-        "components",
-        "PopoverState",
-        "State handed to a popover's content builder; draws nothing",
     ),
     (
         "components",
@@ -86,21 +71,6 @@ pub const INTERNAL: &[(&str, &str, &str)] = &[
         "core",
         "Popup",
         "Unstyled anchored layer behind the select, menu and popover demos",
-    ),
-    (
-        "layout",
-        "ResizablePanel",
-        "Kit engine block moved into layout (#299 WP2); shown through Splitter and ScrollArea",
-    ),
-    (
-        "layout",
-        "ResizablePanelGroup",
-        "Kit engine block moved into layout (#299 WP2); shown through Splitter and ScrollArea",
-    ),
-    (
-        "layout",
-        "Scrollable",
-        "Kit engine block moved into layout (#299 WP2); shown through Splitter and ScrollArea",
     ),
     (
         "timeline",
@@ -186,6 +156,7 @@ pub fn entries() -> Vec<Entry> {
     v.extend(crate::demos::layout::entries());
     v.extend(crate::demos::components::entries());
     v.extend(crate::demos::components_more::entries());
+    v.extend(crate::demos::controls::entries());
     v.extend(crate::demos::inputs::entries());
     v.extend(crate::demos::dates::entries());
     v.extend(crate::demos::overlays::entries());
@@ -203,7 +174,6 @@ pub fn entries() -> Vec<Entry> {
     v.extend(crate::demos::sheet::entries());
     v.extend(crate::demos::dnd::entries());
     v.extend(crate::demos::ui::entries());
-    v.extend(crate::demos::kit::entries());
     v.extend(crate::recipes::entries());
     v.extend(crate::demos::composed_charts::entries());
     v.extend(crate::demos::flame_tree::entries());
