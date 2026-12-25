@@ -3,7 +3,7 @@ use gpui::Context;
 use guiraffe_core::{
     protocol::{
         Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome,
-        Source, names,
+        Source, names, with_source,
     },
     widget_value::Value,
 };
@@ -14,7 +14,17 @@ type Handler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 struct Mount {
     dispatch: Handler,
     binding: RefCell<Binding>,
-    click: Rc<Cell<Option<ClickEvent>>>,
+    click: Rc<Cell<Click>>,
+}
+
+// Physical events must run synchronously for propagation, but the callback
+// must be free to query or activate this same button after dispatch releases it.
+#[derive(Default)]
+enum Click {
+    #[default]
+    Idle,
+    Pending,
+    Approved(Handler),
 }
 
 #[derive(Default)]
@@ -54,21 +64,26 @@ impl Button {
         let mount = window.use_keyed_state(path.clone(), cx, |w, cx: &mut Context<Mount>| {
             let id =
                 ActionBus::register(&path, &cx.entity(), "button", Capabilities::ACTIVATE, w, cx);
-            let pending = Rc::new(Cell::new(None));
+            let pending = Rc::new(Cell::new(Click::Idle));
             let click = pending.clone();
             let dispatch: Handler = Rc::new(move |event, w, cx| {
-                click.set(Some(event.clone()));
-                let _ = ActionBus::dispatch(
+                let source = source(event);
+                click.set(Click::Pending);
+                let result = ActionBus::dispatch(
                     id,
                     &Action {
                         name: names::ACTIVATE.into(),
                         payload: Value::Null,
                     },
-                    source(event),
+                    source,
                     w,
                     cx,
                 );
-                click.set(None);
+                if let Click::Approved(handler) = click.take()
+                    && result.is_ok()
+                {
+                    with_source(source, || handler(event, w, cx));
+                }
             });
             Mount {
                 dispatch,
@@ -120,7 +135,14 @@ impl Drive for Mount {
             return Err(ActionError::Disabled);
         }
         if let Some(handler) = &binding.handler {
-            handler(&self.click.take().unwrap_or_default(), w, cx);
+            let handler = handler.clone();
+            if matches!(self.click.take(), Click::Pending) {
+                self.click.set(Click::Approved(handler));
+            } else if let Some(source) = ActionBus::current_source(cx) {
+                w.defer(cx, move |w, cx| {
+                    with_source(source, || handler(&ClickEvent::default(), w, cx));
+                });
+            }
         }
         Ok(Outcome::EMPTY)
     }

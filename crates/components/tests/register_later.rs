@@ -385,3 +385,40 @@ fn an_unrelated_update_does_not_render_the_button_host(cx: &mut TestAppContext) 
     vcx.run_until_parked();
     assert!(renders.get() > before);
 }
+
+#[guiraffe_gpui::test]
+fn button_handler_can_query_its_own_path(cx: &mut TestAppContext) {
+    use guiraffe_core::protocol::{Action, Source};
+    use std::{cell::RefCell, rc::Rc};
+
+    struct Inspector(Rc<RefCell<Vec<Source>>>);
+    impl Render for Inspector {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let seen = self.0.clone();
+            guiraffe_components::Button::new("inspect")
+                .label("Inspect")
+                .path(PATH)
+                .on_activate(move |source, w, cx| {
+                    let snapshot = ActionBus::query(id(cx), w, cx).expect("live button");
+                    assert_eq!(snapshot.label.as_deref(), Some("Inspect"));
+                    seen.borrow_mut().push(source);
+                })
+        }
+    }
+
+    cx.update(guiraffe_components::init);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let inspector = cx.update(|cx| cx.new(|_| Inspector(seen.clone())));
+    let (_, vcx) = host(cx, inspector, true);
+    vcx.update(|w, cx| w.click("inspect", cx));
+    assert_eq!(*seen.borrow(), [Source::Pointer]);
+    vcx.update(|w, cx| {
+        let action = Action {
+            name: names::ACTIVATE.into(),
+            payload: guiraffe_core::widget_value::Value::Null,
+        };
+        ActionBus::dispatch(id(cx), &action, Source::Mcp, w, cx).expect("activate");
+    });
+    vcx.run_until_parked();
+    assert_eq!(*seen.borrow(), [Source::Pointer, Source::Mcp]);
+}

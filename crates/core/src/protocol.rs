@@ -959,15 +959,17 @@ impl Drop for RestoreSource {
     }
 }
 
-fn with_source<R>(source: Source, apply: impl FnOnce() -> R) -> R {
+/// Restore the originating action source around a callback delivered after dispatch.
+#[doc(hidden)]
+pub fn with_source<R>(source: Source, apply: impl FnOnce() -> R) -> R {
     let _restore = RestoreSource(CURRENT_SOURCE.with(|current| current.replace(Some(source))));
     apply()
 }
 
 impl ActionBus {
     /// The source of the action being applied, while a control's `Drive::apply` runs
-    /// under [`ActionBus::dispatch`] or [`ActionBus::dispatch_batch`]. `None` outside a
-    /// dispatch. Nested dispatches see their own source and restore the outer one.
+    /// under [`ActionBus::dispatch`] or [`ActionBus::dispatch_batch`], or while delivering its deferred callback.
+    /// Otherwise `None`. Nested dispatches see their own source and restore the outer one.
     pub fn current_source(_cx: &App) -> Option<Source> {
         CURRENT_SOURCE.with(std::cell::Cell::get)
     }

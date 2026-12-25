@@ -633,7 +633,7 @@ fn inbox(
 
 #[guiraffe_gpui::test]
 fn ui_built_controls_expose_handles_and_focus(cx: &mut TestAppContext) {
-    let (store, note, vcx) = inbox(cx);
+    let (_store, note, vcx) = inbox(cx);
     vcx.update(|window, cx| {
         let control = note.entity().expect("the handle fills on mount");
         // Both the path and the element id name the control.
@@ -646,7 +646,11 @@ fn ui_built_controls_expose_handles_and_focus(cx: &mut TestAppContext) {
         window.focus(&focus, cx);
         assert!(focus.is_focused(window));
     });
-    // `on_click => Event` on a button control dispatches with the activation's source.
+}
+
+#[guiraffe_gpui::test]
+fn ui_button_preserves_each_bus_source_after_dispatch(cx: &mut TestAppContext) {
+    let (store, _, vcx) = inbox(cx);
     let sources = Rc::new(RefCell::new(Vec::new()));
     vcx.update(|_, cx| store.add_interceptor(InboxSources(sources.clone()), cx));
     vcx.update(|window, cx| {
@@ -655,11 +659,14 @@ fn ui_built_controls_expose_handles_and_focus(cx: &mut TestAppContext) {
             name: names::ACTIVATE.into(),
             payload: Value::Null,
         };
-        assert!(ActionBus::dispatch(bump, &activate, Source::Shortcut, window, cx).is_ok());
+        for source in [Source::Shortcut, Source::Mcp] {
+            assert!(ActionBus::dispatch(bump, &activate, source, window, cx).is_ok());
+            assert_eq!(ActionBus::current_source(cx), None);
+        }
     });
     vcx.run_until_parked();
-    vcx.update(|_, cx| assert_eq!(store.state(cx).count, 1));
-    assert_eq!(*sources.borrow(), [Source::Shortcut]);
+    vcx.update(|_, cx| assert_eq!(store.state(cx).count, 2));
+    assert_eq!(*sources.borrow(), [Source::Shortcut, Source::Mcp]);
 }
 
 struct InboxSources(Rc<RefCell<Vec<Source>>>);
