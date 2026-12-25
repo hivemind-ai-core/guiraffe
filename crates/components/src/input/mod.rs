@@ -74,3 +74,18 @@ type ContextMenuBuilder = std::rc::Rc<
 
 type PasteHandler =
     std::rc::Rc<dyn Fn(&gpui::ClipboardItem, &mut gpui::Window, &mut gpui::App) -> bool>;
+
+/// A single line of search status or completion detail.
+fn plain_caption(
+    text: impl Into<gpui::SharedString>,
+    cx: &gpui::App,
+) -> impl gpui::IntoElement + gpui::Styled {
+    use crate::kit::{ActiveTheme as _, base::TestSupportExt as _};
+    use gpui::{ParentElement as _, Styled as _};
+    let text = text.into();
+    gpui::div()
+        .line_height(gpui::rems(1.25))
+        .text_color(cx.theme().foreground)
+        .child(gpui::StyledText::new(&text))
+        .test_text(text)
+}

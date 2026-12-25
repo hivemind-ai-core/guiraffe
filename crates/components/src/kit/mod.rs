@@ -34,18 +34,9 @@ pub use guiraffe_text::highlighter;
 pub mod history;
 pub mod resizable;
 pub mod scroll;
-// Private: the loading row of `list`.
-#[allow(dead_code)]
-mod skeleton;
-// Private: the colour picker separators.
-#[allow(dead_code)]
-pub(crate) mod separator;
 // Hidden: the dock's tab bar and the colour picker's panel switch (the public Tabs are deleted, #299 D4).
 #[doc(hidden)]
 pub mod tab;
-// Hidden: text labels of the completion menu and search bar.
-#[doc(hidden)]
-pub mod label;
 // Hidden: the colour picker's channel sliders and guiraffe-tree's property slider
 // still draw it; they move to `ValueControl` in #299 Phase 2 (D4).
 #[doc(hidden)]

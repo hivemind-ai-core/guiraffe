@@ -25,6 +25,16 @@ impl ListItemMode {
     }
 }
 
+/// Presentation of a row. Its identity, children and handlers stay on the element.
+#[derive(Clone, Debug, Default)]
+pub struct ListItemProps {
+    pub disabled: bool,
+    pub selected: bool,
+    pub secondary_selected: bool,
+    pub confirmed: bool,
+    pub accessibility_label: Option<SharedString>,
+}
+
 #[derive(IntoElement)]
 pub struct ListItem {
     base: Stateful<Div>,
@@ -45,6 +55,15 @@ pub struct ListItem {
 }
 
 impl ListItem {
+    pub fn props(mut self, props: ListItemProps) -> Self {
+        self.disabled = props.disabled;
+        self.selected = props.selected;
+        self.secondary_selected = props.secondary_selected;
+        self.confirmed = props.confirmed;
+        self.accessibility_label = props.accessibility_label;
+        self
+    }
+
     pub fn new(id: impl Into<ElementId>) -> Self {
         let id: ElementId = id.into();
         Self {

@@ -15,9 +15,7 @@ use crate::{
     },
     {
         icon::IconName,
-        kit::{
-            ActiveTheme, Disableable, ElementExt, Selectable, Sizable, h_flex, label::Label, v_flex,
-        },
+        kit::{ActiveTheme, Disableable, ElementExt, Selectable, Sizable, h_flex, v_flex},
     },
 };
 
@@ -415,7 +413,7 @@ impl<M: crate::input::overlay::OverlayMode> Render for SearchPanel<M> {
                             })),
                     )
                     .child(
-                        Label::new(self.session.matcher.label())
+                        crate::input::plain_caption(self.session.matcher.label(), cx)
                             .when(!has_matches, |this| {
                                 this.text_color(cx.theme().muted_foreground)
                             })

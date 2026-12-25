@@ -10,7 +10,7 @@ use gpui::{
 use super::handle::SurfaceHandler;
 use crate::button::Button;
 use crate::kit::base::TestSupportExt as _;
-use crate::kit::{ActiveTheme as _, Sizable as _, ThemeStyled as _, h_flex, separator::Separator};
+use crate::kit::{ActiveTheme as _, Sizable as _, ThemeStyled as _, h_flex};
 
 /// The height of a menu row.
 const ROW_HEIGHT: Pixels = px(32.);
@@ -117,7 +117,16 @@ impl RenderOnce for EditMenu {
             // A rule between neighbours, none before the first, the full
             // height of the bar.
             (ix > 0)
-                .then(|| Separator::vertical().into_any_element())
+                .then(|| {
+                    div()
+                        .h_full()
+                        .flex()
+                        .flex_shrink_0()
+                        .items_center()
+                        .justify_center()
+                        .child(div().absolute().w(px(1.)).h_full().bg(cx.theme().border))
+                        .into_any_element()
+                })
                 .into_iter()
                 .chain([button])
         });

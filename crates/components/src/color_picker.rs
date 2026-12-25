@@ -18,7 +18,6 @@ use crate::{
         kit::{
             ActiveTheme as _, Colorize as _, Selectable, Sizable, Size, StyleSized, StyledExt as _,
             ThemeStyled as _, h_flex,
-            separator::Separator,
             slider::Slider,
             tab::{Tab, TabBar},
             v_flex,
@@ -231,7 +230,7 @@ impl ColorPicker {
                 .gap_3()
                 .child(self.render_featured(window, cx).flex_wrap())
                 .when_some(hovered_color, |this, hovered_color| {
-                    this.child(Separator::horizontal()).child(
+                    this.child(palette_rule(cx)).child(
                         h_flex()
                             .gap_2()
                             .items_center()
@@ -270,7 +269,7 @@ impl ColorPicker {
                     .into_any_element(),
             })
             .when_some(hovered_color, |this, hovered_color| {
-                this.child(Separator::horizontal()).child(
+                this.child(palette_rule(cx)).child(
                     h_flex()
                         .gap_2()
                         .items_center()
@@ -317,7 +316,7 @@ impl ColorPicker {
         v_flex()
             .gap_3()
             .child(self.render_featured(window, cx))
-            .child(Separator::horizontal())
+            .child(palette_rule(cx))
             .child(
                 v_flex()
                     .gap_1()
@@ -883,3 +882,18 @@ impl RenderOnce for ColorPickerButton {
 
 #[doc(hidden)]
 pub mod base;
+
+fn palette_rule(cx: &App) -> gpui::Div {
+    div()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .absolute()
+                .h(gpui::px(1.))
+                .w_full()
+                .bg(cx.theme().border),
+        )
+}

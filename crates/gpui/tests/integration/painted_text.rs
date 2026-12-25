@@ -5,7 +5,7 @@ use guiraffe_components::kit::base::test_support::texts;
 use guiraffe_components::{
     avatar::Avatar,
     kbd::Kbd,
-    kit::{label::Label, text::TextView},
+    kit::{base::TestSupportExt as _, text::TextView},
 };
 use guiraffe_gpui::test::TestWindowExt;
 use guiraffe_gpui::{
@@ -19,7 +19,7 @@ impl Render for Painted {
             .id("painted")
             .flex()
             .flex_col()
-            .child(Label::new("Hello"))
+            .child(div().child("Hello").test_text("Hello"))
             .child(Kbd::new(Keystroke::parse("ctrl-s").unwrap()))
             .child(Avatar::new().name("Jane Doe"))
             .child(
