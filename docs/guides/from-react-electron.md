@@ -145,18 +145,21 @@ impl Render for Counter {
                         div {
                             flex gap_2
                             Button("decrement") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "−1"
                                 disabled: count == 0
                                 on_click: cx.listener(|this, _, _, cx| this.change(-1, cx))
                             }
                             Button("increment") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "+1";
-                                .primary()
+                                .variant(guiraffe_components::button::Variant::Filled)
                                 on_click: cx.listener(|this, _, _, cx| this.change(1, cx))
                             }
                             Button("reset") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "Reset";
-                                .ghost()
+                                .variant(guiraffe_components::button::Variant::Subtle)
                                 on_click: cx.listener(|this, _, _, cx| {
                                     this.count = 0;
                                     cx.notify();
@@ -179,7 +182,7 @@ The differences:
   re-renders automatically after `setCount`.
 - Event handlers are `cx.listener(|this, event, window, cx| …)` closures. They get mutable
   access to the view, so there's no stale-closure problem and no functional `setState`.
-- Styling is element methods (`flex gap_2`) and widget props (`.primary()`, `dimmed: true`)
+- Styling is element methods (`flex gap_2`) and widget props (`.variant(Variant::Filled)`, `dimmed: true`)
   resolved against the theme, not class names and a stylesheet.
 
 ## Compared with Electron

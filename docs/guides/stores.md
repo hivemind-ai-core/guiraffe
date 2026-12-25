@@ -177,7 +177,7 @@ ui! {
         ValueControl { value <=> volume  .style(ValueStyle::SLIDER)  .path("prefs/volume")  .range(0., 1.) }
         SelectControl { value <=> theme  .values([(Theme::Light, "Light"), (Theme::Dark, "Dark")]) }
         TextInputControl { value <=> reason  .path("review/reason")  handle: reason }
-        ButtonControl { .label("Accept")  .path("review/accept")  on_click => Decide(Accept) }
+        Button("accept") { .label("Accept")  .path("review/accept")  on_click => Decide(Accept) }
     }
 }
 ```
@@ -186,7 +186,7 @@ ui! {
   constructor) with the control when it mounts. `h.entity()` is the control entity, and
   `h.focus_handle(cx)` is the handle that takes keyboard focus, for controls that take it
   (text inputs).
-- `on_click => Event` on a `ButtonControl` dispatches the event with the activation's source
+- `on_click => Event` on a `Button` dispatches the event with the activation's source
   (pointer, keyboard, shortcut, bus).
 - `.path(p)` registers the control on the bus. `.element_id(name)` names the element, and
   with both, the element id wins, so a test can find it by either.

@@ -52,7 +52,7 @@ struct Hello;
 
 impl Render for Hello {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().child(Button::new("ok").primary().label("Let's Go!"))
+        div().child(Button::new("ok").variant(Variant::Filled).label("Let's Go!"))
     }
 }
 

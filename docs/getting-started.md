@@ -293,18 +293,21 @@ impl Render for Counter {
                         div {
                             flex gap_2
                             Button("decrement") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "−1"
                                 disabled: count == 0
                                 on_click: cx.listener(|this, _, _, cx| this.change(-1, cx))
                             }
                             Button("increment") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "+1";
-                                .primary()
+                                .variant(guiraffe_components::button::Variant::Filled)
                                 on_click: cx.listener(|this, _, _, cx| this.change(1, cx))
                             }
                             Button("reset") {
+                                .with_size(guiraffe_components::kit::Size::Medium)
                                 label: "Reset";
-                                .ghost()
+                                .variant(guiraffe_components::button::Variant::Subtle)
                                 on_click: cx.listener(|this, _, _, cx| {
                                     this.count = 0;
                                     cx.notify();
@@ -322,7 +325,7 @@ impl Render for Counter {
 - `cx.listener(|this, event, window, cx| …)` turns a closure into a handler with mutable
   access to the view (`this`).
 - **Nothing redraws until you call `cx.notify()`.** It schedules a render of this view.
-- `.primary()` and `.ghost()` are button variants from GPUI Controls. To call a builder
+- Use `.variant(Variant::Filled)` or `.variant(Variant::Subtle)` to style a button. To call a builder
   method after a `name: value` prop, end the prop with `;`, as in `label: "+1";`. Otherwise
   the method would apply to the value.
 
@@ -468,12 +471,13 @@ impl Render for SignupForm {
                 }
                 FieldError(errors.terms)
 
-                ScopedButton(
-                    Button::new("submit")
-                        .label("Sign up")
-                        .primary()
-                        .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
-                )
+                Button("submit") {
+                    .with_size(guiraffe_components::kit::Size::Medium)
+                    .inherit_focus_scope()
+                    .label("Sign up")
+                    .variant(guiraffe_components::button::Variant::Filled)
+                    .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
+                }
                 if let Some(message) = submitted { Text(message) { color: ColorName::Teal } }
             }
         };
@@ -481,7 +485,7 @@ impl Render for SignupForm {
         ui! {
             div {
                 size_full flex items_center justify_center
-                // Inside a focus scope, GUIraffe's opt-in controls such as ScopedButton
+                // Inside a focus scope, GUIraffe's opt-in controls such as Button
                 // become Tab stops. (Kit inputs and checkboxes are Tab stops anyway.)
                 Card { {focus_scope(form)} }
             }
@@ -494,7 +498,7 @@ impl Render for SignupForm {
   both schemes. `FieldError` is a small `#[component]` that renders nothing for a valid
   field.
 - `focus_scope(..)` sets `keyboard_nav` in the inherited style context. GUIraffe's opt-in
-  controls, like `ScopedButton` here, become Tab stops inside it and never take focus on a
+  controls, like `Button::inherit_focus_scope` here, become Tab stops inside it and never take focus on a
   pointer click outside one.
 
 The unit tests at the bottom of the file run with `cargo test -p getting-started-examples`.
@@ -755,7 +759,7 @@ impl RenderOnce for SaveButton {
         let ctx = StyleContext::current();
         Button::new("save")
             .label(format!("Save ({:?})", ctx.control_size))
-            .primary()
+            .variant(guiraffe_components::button::Variant::Filled)
             .with_size(guiraffe_components::kit::Size::from(ctx.control_size))
     }
 }
@@ -964,57 +968,64 @@ impl Shell {
 Dispatch events and navigate from handlers:
 
 ```rust
-fn todos_page(&self, cx: &mut Context<Self>) -> guiraffe_gpui::AnyElement {
-    let rows = self.todos.get(cx).iter().map(|todo| {
-        let (id, store, router) = (todo.id, self.store.clone(), self.router.clone());
-        let toggle = self.store.clone();
+    fn todos_page(&self, cx: &mut Context<Self>) -> guiraffe_gpui::AnyElement {
+        let rows = self.todos.get(cx).iter().map(|todo| {
+            let (id, store, router) = (todo.id, self.store.clone(), self.router.clone());
+            let toggle = self.store.clone();
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(12.))
+                .child(
+                    Checkbox::new(("done", id))
+                        .label(todo.title.clone())
+                        .checked(todo.done)
+                        .on_click(move |_, _, cx| toggle.dispatch(ToggleTodo(id), cx)),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(4.))
+                        .child(
+                            Button::new(("open", id))
+                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .label("Open")
+                                .variant(guiraffe_components::button::Variant::Subtle)
+                                .on_click(move |_, _, cx| {
+                                    router.navigate(Page::Todo { id }, cx);
+                                }),
+                        )
+                        .child(
+                            Button::new(("remove", id))
+                                .with_size(guiraffe_components::kit::Size::Medium)
+                                .label("Remove")
+                                .variant(guiraffe_components::button::Variant::Filled)
+                                .color(guiraffe_components::button::ColorName::Red)
+                                .on_click(move |_, _, cx| store.dispatch(RemoveTodo(id), cx)),
+                        ),
+                )
+        });
+        let undo = self.store.clone();
         div()
             .flex()
-            .items_center()
-            .justify_between()
+            .flex_col()
             .gap(px(12.))
+            .child(Title::new("Todos").order(2))
+            .child(Text::new(format!("{} open", self.open_count.get(cx))).dimmed(true))
+            .child(Input::new(&self.new_todo))
+            .child(Card::new().child(div().flex().flex_col().gap(px(8.)).children(rows)))
             .child(
-                Checkbox::new(("done", id))
-                    .label(todo.title.clone())
-                    .checked(todo.done)
-                    .on_click(move |_, _, cx| toggle.dispatch(ToggleTodo(id), cx)),
+                div().flex().child(
+                    Button::new("undo")
+                        .with_size(guiraffe_components::kit::Size::Medium)
+                        .label("Undo")
+                        .disabled(!self.store.can_undo(cx))
+                        .on_click(move |_, _, cx| undo.dispatch(UndoEvent, cx)),
+                ),
             )
-            .child(
-                div()
-                    .flex()
-                    .gap(px(4.))
-                    .child(Button::new(("open", id)).label("Open").ghost().on_click(
-                        move |_, _, cx| {
-                            router.navigate(Page::Todo { id }, cx);
-                        },
-                    ))
-                    .child(
-                        Button::new(("remove", id))
-                            .label("Remove")
-                            .danger()
-                            .on_click(move |_, _, cx| store.dispatch(RemoveTodo(id), cx)),
-                    ),
-            )
-    });
-    let undo = self.store.clone();
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(12.))
-        .child(Title::new("Todos").order(2))
-        .child(Text::new(format!("{} open", self.open_count.get(cx))).dimmed(true))
-        .child(Input::new(&self.new_todo))
-        .child(Card::new().child(div().flex().flex_col().gap(px(8.)).children(rows)))
-        .child(
-            div().flex().child(
-                Button::new("undo")
-                    .label("Undo")
-                    .disabled(!self.store.can_undo(cx))
-                    .on_click(move |_, _, cx| undo.dispatch(UndoEvent, cx)),
-            ),
-        )
-        .into_any_element()
-}
+            .into_any_element()
+    }
 ```
 
 Render the current page by matching on the route:

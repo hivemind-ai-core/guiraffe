@@ -6,10 +6,11 @@
 field:
 
 ```rust
-use guiraffe_components::controls::{ButtonVariant, ControlSize, ToggleControl, ToggleStyle};
+use guiraffe_core::{Variant, ColorName};
+use guiraffe_components::controls::{ControlSize, ToggleControl, ToggleStyle};
 
 let dark = ToggleControl::new(ToggleStyle::SWITCH).label("Dark").build(window, cx);
-let record = ToggleStyle { on_variant: ButtonVariant::Danger, ..ToggleStyle::LATCHED };
+let record = ToggleStyle { on_variant: Variant::Filled, on_color: Some(ColorName::Red), ..ToggleStyle::LATCHED };
 let rec = ToggleControl::new(record).label("Rec").path("transport/rec").build(window, cx);
 rec.update(cx, |c, cx| c.update_style(|s| s.size = Some(ControlSize::Small), cx));
 ```
@@ -26,7 +27,7 @@ as before. A compact button is named by its tooltip; a full button by its label,
 tooltip; a checkbox or switch by its label. Every look takes `toggle` and `set_value` (bool)
 on the bus and emits `ToggleEvent::Changed(bool, Source)`.
 
-There are no deprecated aliases: the old names are gone. A plain `ButtonControl` stays and
+There are no deprecated aliases: the old names are gone. A stateless `Button`
 is `activate` only.
 
 ## Old call → new call
@@ -50,8 +51,7 @@ is `activate` only.
 | `Entity<CheckboxControl>` etc. | `Entity<ToggleControl>` |
 | `ui! { SwitchControl { checked <=> x .label(..) } }` | `ui! { ToggleControl { checked <=> x .style(ToggleStyle::SWITCH) .label(..) } }` (`ui!` starts from `CHECKBOX`) |
 
-`ButtonControl` no longer emits `ToggleEvent` and has no `toggled`/`set_toggled`; a
-subscription to `ToggleEvent` on a latched button moves to the `ToggleControl`.
+A subscription to `ToggleEvent` on a latched button moves to the `ToggleControl`.
 
 ## Documents
 

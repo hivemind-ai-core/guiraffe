@@ -14,7 +14,7 @@ GUIraffe carries its own [fork and platform backends](../gpui-fork.md). Check th
 dependency graph for a second GPUI before mixing entities, windows or actions across crates.
 
 The facade exposes GPUI, extensions and test helpers. Split out imports that used to come
-through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone. Button, Input,
+through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone. Input,
 Select, PopupMenu, Tooltip, ColorPicker and the other remaining styled controls are in
 `guiraffe_components::kit`, and their headless halves in `guiraffe_components::kit::base`.
 Those paths are transitional: Phase 2 replaces each control in place.
@@ -122,7 +122,54 @@ Check the intended orientation and range with `ValueStyle::SLIDER` or `FADER`.
 Test a complete pointer drag, keyboard edit and undo. Do not assume a one-to-one
 mapping from Kit's release event to `ValueEvent::Changed`.
 
-## Planned per-control API changes (WP6–WP14)
+## WP6 Button
+
+Import `Button`, `ButtonProps`, `ButtonGroup` and `DropdownButton` from
+`guiraffe_components`. Build a fresh element in the host's render method. Replace
+`ButtonControl` entities, setters and event subscriptions with host fields, a stable
+element id and a callback. For example, a destructive action can use the following builder.
+
+```rust
+use guiraffe_components::{Button, ButtonProps};
+use guiraffe_core::{ColorName, Size, Variant};
+
+let remove = Button::new("remove")
+    .props(ButtonProps {
+        label: Some("Remove".into()),
+        variant: Variant::Filled,
+        color: Some(ColorName::Red),
+        size: Some(Size::Sm),
+        ..Default::default()
+    })
+    .path("edit/remove")
+    .on_activate(move |source, window, cx| remove_selection(source, window, cx));
+```
+
+| Former Button style | Builder |
+|---|---|
+| Primary | `.variant(Variant::Filled)` |
+| Secondary or default | `.variant(Variant::Default)` |
+| Danger, success, warning, info | Filled with `.color(ColorName::Red)`, Green, Orange or Blue respectively |
+| Ghost | `.variant(Variant::Subtle)` |
+| Text | `.variant(Variant::Transparent)` |
+| Link | Transparent with `.role(guiraffe_gpui::Role::Link)` |
+| Custom | Use `Styled` for background and text, plus `.hover_bg(...)` and `.active_bg(...)` |
+| ButtonRounded | `.radius(Size::Sm)`, `Md` or `Lg`, or `Styled::rounded` for pixels |
+
+Use `.selected(true)` directly. The theme selection token applies to neutral, subtle and
+primary buttons. Explicit colors retain their own selection styling. Keep
+`ToggleControl` with `ToggleStyle::LATCHED` for persistent toggles, using `on_variant`
+and `on_color` for their active appearance. Replace `ScopedButton` with
+`.inherit_focus_scope()` and use `.focus_policy(...)` for per-button overrides.
+
+A path registers at first draw. Before that, and immediately after removal, the path is
+unknown in that window. There is no Button `build_later`. The same handler receives
+clicks, keyboard activation and the bus action `activate`. Use `on_activate` to read
+`Source` or `on_click` for the click event. In a `ui!` store block use
+`Button("remove") { .path("edit/remove") on_click => Remove }`. Disabled and loading
+buttons reject activation.
+
+## Planned per-control API changes (WP7–WP14)
 
 These packages are pending. Keep the current imports and event handling until the
 corresponding package lands. The source split under `guiraffe_components::controls`
@@ -130,7 +177,6 @@ preserves the existing public paths.
 
 | Package | Passage work to revisit |
 |---|---|
-| WP6 Button | Variants, custom styling, latched buttons and protocol actions |
 | WP7 Input | Change events, programmatic writes and typed entry |
 | WP8 Select | Typed selection and protocol bindings |
 | WP9 Menus | Popup menus, context menus, key context and focus return |
