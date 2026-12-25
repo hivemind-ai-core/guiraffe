@@ -1,0 +1,128 @@
+# Passage migration for GUIraffe #299
+
+This note describes the integration branch at `6fb5783b`. It covers the GPUI fold and the
+first part of [Kit consolidation](../plans/299-kit-consolidation.md). Wait for the tested
+release revision before updating Passage's production pin. The control changes at the end
+of this note are still planned.
+
+## Use one GPUI across Passage
+
+Pin all GUIraffe dependencies in the Passage workspace to the same git revision. Replace
+the `gpui-kit` dependency with `guiraffe-gpui` and change GPUI imports from `gpui_kit` to
+`guiraffe_gpui`. Remove the old Kit and GPUI patches once their consumers have migrated.
+GUIraffe carries its own [fork and platform backends](../gpui-fork.md). Check the resolved
+dependency graph for a second GPUI before mixing entities, windows or actions across crates.
+
+The facade exposes GPUI, extensions and test helpers. Split out imports that used to come
+through `gpui_kit::base` or `gpui_kit::component`. At this revision, remaining Kit controls
+such as Button, Input, Select, PopupMenu, Tooltip and ColorPicker still live in package
+`guiraffe-gpui-component` (Rust import `gpui_component`). The remaining foundation crate
+is `guiraffe-gpui-base` (Rust import `gpui_base`). Both are transitional.
+
+GUIraffe is now Apache-2.0. Update the dependency and attribution inventory using the
+[licence](../../LICENSE), [NOTICE](../../NOTICE) and [third-party licences](../../THIRD_PARTY_LICENSES.md).
+These include the separate Lucide ISC and Feather notices.
+
+For example, change `gpui_kit::component::menu::PopupMenu` to
+`gpui_component::menu::PopupMenu` at this revision. The key context is still
+`PopupMenu` and input subscriptions still match `gpui_component::input::InputEvent::Change`.
+Keep the proposed `GrMenu` and `Changed(source)` changes out of this migration.
+Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
+`guiraffe_core::GuiraffeTheme`.
+
+## Startup and windows
+
+- Use `guiraffe_gpui::application()`. Install the icon source before opening windows.
+- Initialize the controls Passage uses. **Date and time field key bindings require
+  `guiraffe_inputs::init(cx)`**. This also initializes components. Initializing only
+  `gpui_component` no longer installs those bindings.
+- Call `guiraffe_dnd::init(cx)` for docking and drag handling. Register panel factories
+  before restoring saved layouts.
+- Import `open_window`, `Root`, `RootPlugin`, `GlobalState`, `OverlayNode`, `OverlaySurface`,
+  `FocusTrapElement`, `Popup`, `Positioner` and `ResolvedPosition` from `guiraffe_core`.
+  `guiraffe_core::open_window(options, cx, build)` returns the window and content entity.
+  Positioning alignment is `guiraffe_core::root::Align`. Core initialization installs
+  root and focus-trap support.
+
+## Import changes already available
+
+| Previous use | Path at this revision |
+|---|---|
+| Kit test helpers and text observation | Enable `guiraffe-gpui/test-support`. Use `guiraffe_gpui::test_support` and `guiraffe_gpui::{TestSupportExt, TestTextExt}`. |
+| Base geometry, styling and placement | `guiraffe_gpui::{Placement, Side, StyledExt, KitEdges}` |
+| Control sizing and state traits | `guiraffe_core::props::{Sizable, Size, Disableable, Selectable, FocusableExt}` |
+| Text engine, editor state, selection and highlighting | `guiraffe_text::{text, input, text_selection, selectable_text, highlighter, styled, description_list}`. The styled input control still lives in `gpui_component::input`. |
+| Scrollbar, scrolling, virtual list and resizable panels | `guiraffe_layout::scroll::{Scrollbar, ScrollableElement, ScrollbarMode}`, `guiraffe_layout::virtual_list` and `guiraffe_layout::splitter_engine` |
+| Kit easing, springs and animation helpers | `guiraffe_motion::kit::motion::{Easing, Spring}` and `guiraffe_motion::kit::animation`. The crate-root motion types have a separate API. |
+| Kit dock types and panel traits | `guiraffe_dnd::dock::{DockArea, DockLayout, DockSkin, BasePanel, Panel, PanelEvent, panel_handle}`. Use `new_dock` for the managed drag overlay. |
+| Kit date picker and time field | `guiraffe_inputs::{DatePicker, DateRangePicker, DateTimePicker, DateTimeRangePicker, TimePicker, PickerProps, PickerEvent}` |
+| Shared icon names and path resolution | `guiraffe_icons::{IconName, IconNamed, resolve_icon_path, set_icon_resolver}` |
+
+Keep the two size scales distinct. Kit builders still take `guiraffe_core::props::Size::Small`.
+Convert a theme size with `guiraffe_core::props::Size::from(guiraffe_core::Size::Sm)`.
+Both `Lg` and `Xl` currently map to `Large`.
+
+### Dates and times
+
+Create the picker entity once, for example
+`let date = guiraffe_inputs::DatePicker::new(window, cx, |props| props.placeholder("Choose"));`.
+Use `TimePicker` for a time alone. Review focus, controlled values, formatting and range
+presets when porting a Kit state. The document widgets `date-picker` and `time-field` still
+use their original private engine. Their document properties and events stay unchanged.
+
+### Icons
+
+Replace `guiraffe-gpui-assets` with `guiraffe-icons`. Use
+`guiraffe_icons::GuiraffeAssets::default()` for the full catalogue, or
+`guiraffe_icons::GuiraffeAssets::COMPONENT` for the original 106 component SVGs.
+The full catalogue prefers GUIraffe's Lucide artwork where the collections overlap.
+Use the compact bundle for comparisons against the old component bundle.
+
+There is one generated `IconName`. Check exhaustive matches against the expanded enum.
+The `Icon` element is still `gpui_component::Icon`. Import `gpui_component::IconNameExt`
+for `name.view(cx)`. For custom names implement `guiraffe_icons::IconNamed`.
+The directory-scanning `icon_named!` macro is gone. The separate
+`guiraffe_icons::icon_assets!` macro still embeds a selection of named SVGs.
+
+## Removed Kit controls
+
+Remove imports of the retired Kit chart and plot, table, tree, combobox, radio, accordion,
+collapsible, pagination, clipboard, tag, toolbar, native context menu and title bar.
+Use GUIraffe's charts, data grid and tree crates for their respective views. For copy
+actions use `guiraffe_components::CopyButton`. For loading indicators use
+`guiraffe_components::Loader`. The [WP4 inventory](../plans/299-kit-consolidation.md)
+also lists the retired app-specific demo controls. Kit's internal tabs and sliders
+still support a few built-in controls. Avoid adding Passage dependencies on them.
+
+For the meter tab strip, use `guiraffe_components::SegmentedControl` with
+`SegmentedStyle::TABS`. Keep existing protocol-based segmented controls, value controls
+and XY pads on their current paths.
+
+For the mixer, knob, device controls and piano HUD, audit each Kit slider's value,
+drag completion and undo handling before migrating. GUIraffe already provides
+`guiraffe_components::controls::{ValueControl, ValueStyle, ValueEvent}`.
+Check the intended orientation and range with `ValueStyle::SLIDER` or `FADER`.
+Test a complete pointer drag, keyboard edit and undo. Do not assume a one-to-one
+mapping from Kit's release event to `ValueEvent::Changed`.
+
+## Planned per-control API changes (WP6–WP14)
+
+These packages are pending. Keep the current imports and event handling until the
+corresponding package lands. The source split under `guiraffe_components::controls`
+preserves the existing public paths.
+
+| Package | Passage work to revisit |
+|---|---|
+| WP6 Button | Variants, custom styling, latched buttons and protocol actions |
+| WP7 Input | Change events, programmatic writes and typed entry |
+| WP8 Select | Typed selection and protocol bindings |
+| WP9 Menus | Popup menus, context menus, key context and focus return |
+| WP10 Floating | Tooltip, popover and hover-card open state |
+| WP11 Display | Icon element, switches, checkboxes, progress, badges and color picker |
+| WP12 Overlays | Dialog slots, modal and drawer services, notifications and root plugins |
+| WP13 Dates | Document picker parity, time precision, hour cycle and range presets |
+| WP14 Dock | Final dock API and saved-layout round trips |
+
+Verify the final imports against the release revision before changing Passage. The
+[planning table](../plans/299-kit-consolidation.md#6-passage-migration-impact) records
+the proposed endpoints.
