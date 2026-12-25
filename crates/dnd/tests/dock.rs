@@ -1,9 +1,43 @@
-use crate::common;
-use gpui_component::dock::{
+#![allow(clippy::unwrap_used, clippy::let_and_return)]
+mod common {
+    //! Fixtures use the production window entry point with deterministic test bounds.
+    use gpui_base::Root;
+    use guiraffe_gpui::{
+        App, Bounds, Entity, Pixels, Point, Render, Size, TestAppContext, Window, WindowBounds,
+        WindowHandle, WindowOptions,
+    };
+
+    pub fn open_window<V: Render>(
+        cx: &mut TestAppContext,
+        size: Option<Size<Pixels>>,
+        build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+    ) -> (WindowHandle<Root>, Entity<V>) {
+        cx.update(|cx| {
+            let bounds = size
+                .map(|size| Bounds {
+                    origin: Point::default(),
+                    size,
+                })
+                .unwrap_or_else(|| Bounds::maximized(None, cx));
+            let (window, content) = gpui_base::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    ..Default::default()
+                },
+                cx,
+                build,
+            )
+            .expect("open test window");
+            (window.downcast::<Root>().expect("Base Root"), content)
+        })
+    }
+}
+
+use gpui_component::input::{Input, InputState};
+use guiraffe_dnd::dock::{
     BasePanel, DockArea, DockLayout, DockSkin, Panel, PanelControl, PanelEvent, PanelStyle,
     panel_handle,
 };
-use gpui_component::input::{Input, InputState};
 use guiraffe_gpui::test::{TestAppContextExt, TestSupportExt, TestWindowExt};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, TestAppContext, Window,
@@ -76,7 +110,7 @@ impl Render for Editor {
 }
 #[guiraffe_gpui::test]
 async fn dock_switches_and_reorders_real_tabs(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_dnd::init);
     let (handle, _) = common::open_window(cx, Some(size(px(900.), px(600.))), |window, cx| {
         let (area, skin) = DockSkin::dock_area("editor", None, window, cx);
         skin.set_panel_style(PanelStyle::TabBar, cx);
@@ -116,7 +150,7 @@ async fn dock_switches_and_reorders_real_tabs(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 async fn dock_moves_a_tab_between_groups_and_zooms_the_result(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_dnd::init);
     let (handle, _) = common::open_window(cx, Some(size(px(900.), px(600.))), |window, cx| {
         let (area, _) = DockSkin::dock_area("editor", None, window, cx);
         let a = cx.new(|cx| Document::new("alpha", window, cx));
@@ -198,7 +232,7 @@ impl Render for TwoTabs {
 }
 
 fn two_tabs(cx: &mut TestAppContext) -> (guiraffe_gpui::AnyWindowHandle, Entity<TwoTabs>) {
-    cx.update(gpui_component::init);
+    cx.update(guiraffe_dnd::init);
     let (handle, view) = common::open_window(cx, Some(size(px(900.), px(600.))), |window, cx| {
         let (area, skin) = DockSkin::dock_area("editor", None, window, cx);
         skin.set_panel_style(PanelStyle::TabBar, cx);

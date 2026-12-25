@@ -1,8 +1,11 @@
+#![allow(clippy::style, clippy::complexity, clippy::perf)]
+#![allow(clippy::unwrap_used)]
+
 //! The gpui-component appearance for the dock.
 //!
 //! The layout tree, the persisted schema, the drag geometry, the active-panel
 //! state machine and the container entities all live in
-//! [`gpui_base::dock`]. This module is the skin over them: it re-exports the
+//! [`crate::dock::kit::base`]. This module is the skin over them: it re-exports the
 //! types a consumer needs, adds the presentation half of the panel traits
 //! (see [`panel`]), and implements base's two renderer traits.
 //!
@@ -15,6 +18,7 @@
 //! A [`DockArea`] built without [`DockSkin`] still docks, drags and persists —
 //! it simply draws no chrome at all.
 
+mod base;
 mod dock;
 mod invalid_panel;
 mod panel;
@@ -24,17 +28,17 @@ mod test_support;
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui::{
+use guiraffe_gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, SharedString, WeakEntity, Window, actions,
 };
 
 /// The behavior half of the panel traits, which every panel implements
 /// alongside [`Panel`]. Exported under this name because `Panel` in this
 /// module is the presentation half that extends it.
-pub use gpui_base::dock::Panel as BasePanel;
+pub use crate::dock::kit::base::Panel as BasePanel;
 /// The object-safe counterpart of [`BasePanel`], for the same reason.
-pub use gpui_base::dock::PanelView as BasePanelView;
-/// Everything [`gpui_base::dock`] exports, so a consumer never has to depend
+pub use crate::dock::kit::base::PanelView as BasePanelView;
+/// Everything [`crate::dock::kit::base`] exports, so a consumer never has to depend
 /// on the foundation crate directly to write a skin or read a container's
 /// state. Kept in step with base's own list by
 /// `every_base_dock_export_is_reachable_from_here`.
@@ -47,7 +51,7 @@ pub use gpui_base::dock::PanelView as BasePanelView;
 /// because the name meant a panel container in every released version of this
 /// crate and handing it back with a different meaning is worse than dropping
 /// it. A skin reads a dock through [`DockContext`].
-pub use gpui_base::dock::{
+pub use crate::dock::kit::base::{
     AnyDrag, DockArea, DockAreaRenderer, DockAreaState, DockContext, DockEvent, DockLayout,
     DockPlacement, DockSizing, DockState, DragPanel, DropIndicator, DropPlaceholderBounds,
     DropTarget, EditResult, InsertTarget, NodeId, PaneNode, PaneRef, PaneTree, PanelBuildContext,
@@ -114,13 +118,13 @@ pub(crate) fn report_user_toggle(
 }
 
 pub(crate) fn init(cx: &mut App) {
-    // `gpui_base::dock::PanelRegistry::init` is crate-private, but the global
-    // it installs is not: `DockArea::new` and `register_panel` both create it
-    // on demand, and this keeps the old guarantee that it exists as soon as
-    // `gpui_component::init` has run.
-    if cx.try_global::<PanelRegistry>().is_none() {
-        cx.set_global(PanelRegistry::new());
-    }
+    PanelRegistry::init(cx);
+}
+
+#[cfg(test)]
+fn test_redraw(window: &mut guiraffe_gpui::Window, cx: &mut App) {
+    window.refresh();
+    window.draw(cx).clear(cx);
 }
 
 /// What every part of the skin reads, and the dock area it belongs to.
@@ -259,8 +263,8 @@ impl DockSkin {
 
 #[cfg(test)]
 mod tests {
-    /// Every name `gpui_base::dock` exports has to be reachable from
-    /// `gpui_component::dock`, or an application cannot write its own skin
+    /// Every name `crate::dock::kit::base` exports has to be reachable from
+    /// `guiraffe_dnd::dock`, or an application cannot write its own skin
     /// without depending on the foundation crate directly.
     ///
     /// This reads both export lists rather than naming them, because the way
@@ -300,7 +304,7 @@ mod tests {
 
     #[test]
     fn every_base_dock_export_is_reachable_from_here() {
-        let base = include_str!("../../../gpui-base/src/dock/mod.rs");
+        let base = include_str!("base/mod.rs");
         let skin = include_str!("mod.rs");
 
         let exported = exported_names(base, "pub use ");
@@ -311,7 +315,7 @@ mod tests {
             exported.len()
         );
 
-        let reachable = exported_names(skin, "pub use gpui_base::dock::");
+        let reachable = exported_names(skin, "pub use crate::dock::kit::base::");
         // `Panel` and `PanelView` are re-exported under other names because
         // this module's own `Panel`/`PanelView` extend them; `Dock` is a
         // documented omission. See the doc on the re-export block.
@@ -329,7 +333,7 @@ mod tests {
 
         assert!(
             missing.is_empty(),
-            "gpui_base::dock exports these, and gpui_component::dock does not \
+            "crate::dock::kit::base exports these, and guiraffe_dnd::dock does not \
              re-export them: {missing:?}. Add them to the list, or add the \
              name to `omitted` with the reason on the re-export block."
         );

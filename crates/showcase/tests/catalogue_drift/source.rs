@@ -77,6 +77,11 @@ fn rust_files(dir: &Path) -> Vec<std::path::PathBuf> {
         {
             continue;
         }
+        // #299 WP5 keeps the moved Kit engines separate from document authoring.
+        // WP14 classifies the dock surface when it merges with the host API.
+        if path.ends_with("dnd/src/dock/kit") {
+            continue;
+        }
         if path.is_dir() {
             files.extend(rust_files(&path));
         } else if path.extension().is_some_and(|suffix| suffix == "rs") {

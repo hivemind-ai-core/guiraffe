@@ -711,14 +711,16 @@ impl Tab {
     }
 
     /// Set index to the tab.
-    pub(crate) fn ix(mut self, ix: usize) -> Self {
+    #[doc(hidden)]
+    pub fn ix(mut self, ix: usize) -> Self {
         self.ix = ix;
         self.base = self.base.id(ix);
         self
     }
 
     /// Set if the tab bar has a prefix.
-    pub(crate) fn tab_bar_prefix(mut self, tab_bar_prefix: bool) -> Self {
+    #[doc(hidden)]
+    pub fn tab_bar_prefix(mut self, tab_bar_prefix: bool) -> Self {
         self.tab_bar_prefix = Some(tab_bar_prefix);
         self
     }

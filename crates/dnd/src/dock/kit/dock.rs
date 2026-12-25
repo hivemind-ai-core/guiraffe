@@ -3,28 +3,22 @@
 
 use std::{rc::Rc, sync::Arc};
 
-use gpui::{
+use crate::dock::kit::base::{
+    DockAreaRenderer, DockContext, DockEvent, DockPlacement, NodeId, PanelState, PanelView,
+    TabGroupRenderer,
+};
+use gpui_base::{HandleEdge, ResizeHandleContext};
+use guiraffe_gpui::{
     AnyElement, App, AppContext as _, Axis, Context, Div, Element, Empty, InteractiveElement as _,
     IntoElement, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Render, Stateful, Style,
     Styled as _, Window, div,
 };
-use gpui_base::{
-    HandleEdge, ResizeHandleContext,
-    dock::{
-        DockAreaRenderer, DockContext, DockEvent, DockPlacement, NodeId, PanelState, PanelView,
-        TabGroupRenderer,
-    },
-};
 
-use crate::{
-    ActiveTheme as _,
-    dock::{
-        DockSkin, SkinShared, invalid_panel::InvalidPanel, panel_handle, report_user_toggle,
-        tab_panel::TabGroupSkin,
-    },
-    resizable::render_resize_handle,
-    resize_handle,
+use crate::dock::kit::{
+    DockSkin, SkinShared, invalid_panel::InvalidPanel, panel_handle, report_user_toggle,
+    tab_panel::TabGroupSkin,
 };
+use gpui_component::{ActiveTheme as _, resizable::render_resize_handle, resize_handle};
 
 /// The payload a dock's resize handle drags. It draws nothing: the handle
 /// itself is the affordance.
@@ -176,7 +170,7 @@ impl Element for DockResizeTracker {
     type RequestLayoutState = ();
     type PrepaintState = ();
 
-    fn id(&self) -> Option<gpui::ElementId> {
+    fn id(&self) -> Option<guiraffe_gpui::ElementId> {
         None
     }
 
@@ -186,19 +180,19 @@ impl Element for DockResizeTracker {
 
     fn request_layout(
         &mut self,
-        _: Option<&gpui::GlobalElementId>,
-        _: Option<&gpui::InspectorElementId>,
+        _: Option<&guiraffe_gpui::GlobalElementId>,
+        _: Option<&guiraffe_gpui::InspectorElementId>,
         window: &mut Window,
         cx: &mut App,
-    ) -> (gpui::LayoutId, Self::RequestLayoutState) {
+    ) -> (guiraffe_gpui::LayoutId, Self::RequestLayoutState) {
         (window.request_layout(Style::default(), None, cx), ())
     }
 
     fn prepaint(
         &mut self,
-        _: Option<&gpui::GlobalElementId>,
-        _: Option<&gpui::InspectorElementId>,
-        _: gpui::Bounds<Pixels>,
+        _: Option<&guiraffe_gpui::GlobalElementId>,
+        _: Option<&guiraffe_gpui::InspectorElementId>,
+        _: guiraffe_gpui::Bounds<Pixels>,
         _: &mut Self::RequestLayoutState,
         _: &mut Window,
         _: &mut App,
@@ -207,9 +201,9 @@ impl Element for DockResizeTracker {
 
     fn paint(
         &mut self,
-        _: Option<&gpui::GlobalElementId>,
-        _: Option<&gpui::InspectorElementId>,
-        _: gpui::Bounds<Pixels>,
+        _: Option<&guiraffe_gpui::GlobalElementId>,
+        _: Option<&guiraffe_gpui::InspectorElementId>,
+        _: guiraffe_gpui::Bounds<Pixels>,
         _: &mut Self::RequestLayoutState,
         _: &mut Self::PrepaintState,
         window: &mut Window,
@@ -255,18 +249,18 @@ impl Element for DockResizeTracker {
 mod tests {
     use std::rc::Rc;
 
-    use gpui::{
+    use guiraffe_gpui::{
         App, Entity, IntoElement as _, Modifiers, MouseButton, TestAppContext, VisualTestContext,
         Window, point, px, size,
     };
 
     use std::cell::Cell;
 
-    use gpui_base::dock::DockAreaRenderer;
+    use crate::dock::kit::base::DockAreaRenderer;
 
     use gpui_base::PANEL_MIN_SIZE;
 
-    use crate::dock::{
+    use crate::dock::kit::{
         DockArea, DockLayout, DockPlacement, DockSkin,
         test_support::{MeasuredProbe, SizedProbe},
     };
@@ -279,23 +273,23 @@ mod tests {
     struct ChromelessDockSkin;
 
     impl DockAreaRenderer for ChromelessDockSkin {
-        fn tab_group_renderer(&self) -> Rc<dyn gpui_base::dock::TabGroupRenderer> {
+        fn tab_group_renderer(&self) -> Rc<dyn crate::dock::kit::base::TabGroupRenderer> {
             Rc::new(ChromelessTabs)
         }
     }
 
     struct ChromelessTabs;
-    impl gpui_base::dock::TabGroupRenderer for ChromelessTabs {
+    impl crate::dock::kit::base::TabGroupRenderer for ChromelessTabs {
         // The one hook with no default, because a group with no tab bar has no
         // way to choose between its panels. Drawn as nothing, so the height it
         // leaves the content is the whole group.
         fn render_tab_bar(
             &self,
-            _: &gpui_base::dock::TabGroupContext,
+            _: &crate::dock::kit::base::TabGroupContext,
             _: &mut Window,
             _: &mut App,
-        ) -> gpui::AnyElement {
-            gpui::Empty.into_any_element()
+        ) -> guiraffe_gpui::AnyElement {
+            guiraffe_gpui::Empty.into_any_element()
         }
     }
 
@@ -307,12 +301,12 @@ mod tests {
     /// its extent is not a column beside the centre: it takes whatever the row
     /// gives it and the panes inside shrink to their content. Nothing failed,
     /// and nothing said why.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_dock_is_its_own_width_under_a_renderer_that_draws_no_chrome(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
-        let measured = Rc::new(Cell::new(gpui::Size::default()));
+        let measured = Rc::new(Cell::new(guiraffe_gpui::Size::default()));
         let probe = measured.clone();
-        let centre = Rc::new(Cell::new(gpui::Size::default()));
+        let centre = Rc::new(Cell::new(guiraffe_gpui::Size::default()));
         let centre_probe = centre.clone();
         let (area, cx) = cx.add_window_view(|window, cx| {
             DockArea::new("test", None, window, cx).with_renderer(Rc::new(ChromelessDockSkin))
@@ -410,7 +404,7 @@ mod tests {
     /// handle then let the right dock's drag listener (painted later, so
     /// dispatched first) claim the drag, and one pixel of movement threw the
     /// right dock to nearly the full area width.
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn dragging_the_left_handle_resizes_only_the_left_dock(cx: &mut TestAppContext) {
         let (area, cx) = area_with_side_docks(cx);
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -454,7 +448,7 @@ mod tests {
         );
         assert_eq!(left, Some(px(240.)), "the left dock follows the pointer");
     }
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn dragging_the_bottom_dock_closed_and_open_reports_each_toggle(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let (area, cx) = cx.add_window_view(|window, cx| {
@@ -478,11 +472,14 @@ mod tests {
                 area.set_dock_size(DockPlacement::Bottom, px(200.), window, cx);
             });
             let events = events.clone();
-            cx.subscribe(&area, move |_, event: &crate::dock::DockToggleEvent, _| {
-                events
-                    .borrow_mut()
-                    .push((event.placement(), event.is_open()));
-            })
+            cx.subscribe(
+                &area,
+                move |_, event: &crate::dock::kit::DockToggleEvent, _| {
+                    events
+                        .borrow_mut()
+                        .push((event.placement(), event.is_open()));
+                },
+            )
             .detach();
         });
         cx.run_until_parked();
@@ -526,7 +523,7 @@ mod tests {
         );
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn dragging_the_bottom_handle_below_the_minimum_snaps_to_the_nearer_end(
         cx: &mut TestAppContext,
     ) {

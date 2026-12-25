@@ -2910,7 +2910,10 @@ dependencies = [
  "guiraffe-gpui-component",
  "guiraffe-layout",
  "guiraffe-windows",
+ "serde",
  "serde_json",
+ "smallvec",
+ "tracing",
 ]
 
 [[package]]

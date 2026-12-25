@@ -67,7 +67,8 @@ fn indicator(state: ResizeHandleState) -> (Pixels, f32) {
 }
 
 /// The hairline, and the indicator riding on it.
-pub(crate) fn render_resize_handle(
+#[doc(hidden)]
+pub fn render_resize_handle(
     handle: &ResizeHandleContext,
     window: &mut Window,
     cx: &mut App,

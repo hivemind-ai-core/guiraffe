@@ -25,7 +25,6 @@ pub mod checkbox;
 pub mod color_picker;
 pub use guiraffe_text::description_list;
 pub mod dialog;
-pub mod dock;
 pub use guiraffe_text::highlighter;
 pub mod history;
 pub mod hover_card;
@@ -120,7 +119,6 @@ pub fn init(cx: &mut App) {
     gpui_base::init(cx);
     input::init(cx);
     date_picker::init(cx);
-    dock::init(cx);
     sheet::init(cx);
     list::init(cx);
     notification::init(cx);

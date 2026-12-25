@@ -11,7 +11,7 @@ use crate::{
         Decide, Decision, Export, LoadRequest, Loaded, LoadedGolden, Mode, Review, Row, Shared,
     },
 };
-use gpui_component::{button::Button, dock::BasePanel};
+use gpui_component::button::Button;
 use guiraffe_commands::{
     Command, CommandId, CommandScope, Commands, Handler, Keybinding,
     ribbon::{
@@ -28,6 +28,7 @@ use guiraffe_core::{
     protocol::{Action, names},
     widget_value::Value,
 };
+use guiraffe_dnd::dock::BasePanel;
 use guiraffe_dnd::dock::{
     DockArea, DockDragOverlay, DockPlacement, DockablePanel, Panel, PanelEvent, panel_handle,
 };
@@ -714,7 +715,7 @@ impl ReviewApp {
                 cx,
             );
             dock.set_center(
-                gpui_component::dock::DockLayout::tabs()
+                guiraffe_dnd::dock::DockLayout::tabs()
                     .panel_view(panel_handle(compare.clone()), cx),
                 window,
                 cx,

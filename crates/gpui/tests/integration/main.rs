@@ -31,8 +31,6 @@ mod controls;
 #[cfg(feature = "test-support")]
 mod date_picker;
 #[cfg(feature = "test-support")]
-mod dock;
-#[cfg(feature = "test-support")]
 mod environment;
 #[cfg(feature = "test-support")]
 mod event_helpers;

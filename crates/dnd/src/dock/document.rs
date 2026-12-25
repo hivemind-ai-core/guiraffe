@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gpui_base::dock::{DockLayout, Panel as BasePanel, PanelInfo};
+use crate::dock::{BasePanel, DockLayout, PanelInfo};
 use guiraffe_core::{
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
     widget_value::Value,

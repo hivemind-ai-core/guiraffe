@@ -25,7 +25,6 @@ pub mod component_traits {
 #[doc(hidden)]
 pub mod date_picker;
 mod dialog;
-pub mod dock;
 mod focus_trap;
 mod hover_card;
 mod index_path;

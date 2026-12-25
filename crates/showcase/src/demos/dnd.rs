@@ -1,6 +1,6 @@
 use crate::catalog::Entry;
-use gpui_component::dock::{BasePanel, DockLayout};
 use guiraffe_core::GuiraffeTheme;
+use guiraffe_dnd::dock::{BasePanel, DockLayout};
 use guiraffe_dnd::{
     Card, SortableBoard,
     dock::{self, DockEvent, DockPlacement, Panel, PanelEvent},

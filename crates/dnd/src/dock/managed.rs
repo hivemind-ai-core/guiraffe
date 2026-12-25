@@ -1,9 +1,9 @@
 use crate::chrome::{DropOutline, IndicatorStyle, Preview, set_indicators};
-use gpui_base::{ElementExt, Placement, TestSupportExt};
-use gpui_component::dock::{
+use crate::dock::{
     DockArea, DockAreaRenderer, DockContext, DockPlacement, DropPlaceholderBounds, InsertTarget,
     NodeId, PaneNode, PaneRef, PanelHandle, PanelId, TabGroupContext, TabGroupRenderer,
 };
+use gpui_base::{ElementExt, Placement, TestSupportExt};
 use guiraffe_components::ActionIcon;
 use guiraffe_components::gesture::{Drag as GestureDrag, GestureExt, GestureStep, Gestures};
 use guiraffe_core::{
@@ -1016,7 +1016,7 @@ pub(super) fn new(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_component::dock::{BasePanel, DockLayout, Panel, PanelEvent, panel_handle};
+    use crate::dock::{BasePanel, DockLayout, Panel, PanelEvent, panel_handle};
     use guiraffe_gpui::{
         EventEmitter, FocusHandle, Focusable, StyleRefinement, TestAppContext, test::TestWindowExt,
     };

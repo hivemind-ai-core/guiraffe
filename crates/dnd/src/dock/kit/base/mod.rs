@@ -69,7 +69,7 @@
 //! It simply draws nothing but the panels themselves.
 //!
 //! [`Panel`] splits at the same seam: this trait covers behavior, and a
-//! presentation layer — `gpui_component::dock::Panel` — extends it with
+//! presentation layer — `guiraffe_dnd::dock::Panel` — extends it with
 //! titles, toolbars, and menus. A panel type implements both.
 //!
 //! Every hook is optional in the same way: a renderer that declines one gets
@@ -124,12 +124,10 @@
 //! nothing at all. A renderer returns elements and base attaches the drag
 //! sources, drop hit-testing, focus and keyboard handling to the elements it
 //! got back, so appearance is not a set of overrides on top of a default look —
-//! there is no default look. `crates/component/src/dock` and
-//! `crates/base/examples/showcase/components/dock.rs` are two unrelated
-//! appearances over one behavior.
+//! there is no default look. [`crate::dock::DockSkin`] supplies the standard appearance.
 //!
 //! The naming follows the same neighborhood where it can. A tab group here is
-//! what Zed calls a `Pane` and `dockview` calls a group; a [`Dock`] is Zed's
+//! what Zed calls a `Pane` and `dockview` calls a group; a [`dock_placement::Dock`] is Zed's
 //! dock; a [`Panel`] is the dockable content, as in `dockview` — note that
 //! VS Code uses "panel" for the bottom *region* instead, and `rc-dock` uses it
 //! for the tab container.
@@ -138,8 +136,8 @@
 //!
 //! ```ignore
 //! use std::rc::Rc;
-//! use gpui::{px, Context, Window};
-//! use gpui_base::dock::{DockArea, DockLayout, DockPlacement};
+//! use guiraffe_gpui::{px, Context, Window};
+//! use guiraffe_dnd::dock::{DockArea, DockLayout, DockPlacement};
 //!
 //! let area = cx.new(|cx| {
 //!     DockArea::new("workspace", Some(1), window, cx).with_renderer(Rc::new(MySkin))
@@ -162,9 +160,7 @@
 //! });
 //! ```
 //!
-//! `crates/base/examples/showcase/components/dock.rs` is that program in full,
-//! renderers included — run it with `cargo run -p gpui-base dock`.
-//! `crates/component/src/dock` is the production skin over the same seam.
+//! See `crates/showcase/src/demos/dnd.rs` for a working dock.
 
 mod active;
 mod dock_area;
@@ -180,7 +176,7 @@ mod tab_group;
 pub(crate) mod test_support;
 
 pub use dock_area::{DockArea, DockAreaRenderer, DockContext, DockEvent};
-pub use dock_placement::{Dock, DockSizing};
+pub use dock_placement::DockSizing;
 pub use drag::{AnyDrag, DragPanel, DropIndicator, DropPlaceholderBounds, DropTarget};
 // `split_placement_at` stays internal for the same reason: where a drop lands
 // is base's decision, and a renderer is told the result through

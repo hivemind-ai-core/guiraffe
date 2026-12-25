@@ -1,6 +1,6 @@
 use std::{any::Any, collections::HashMap, sync::Arc};
 
-use gpui::{
+use guiraffe_gpui::{
     AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, Render, WeakEntity, Window,
 };
 
@@ -16,7 +16,7 @@ pub enum PanelEvent {
 }
 
 /// Behavior a dockable panel provides. Presentation lives in the layer above:
-/// `gpui_component::dock::Panel` extends this with titles, toolbars, and menus.
+/// `guiraffe_dnd::dock::Panel` extends this with titles, toolbars, and menus.
 #[allow(unused_variables)]
 pub trait Panel: EventEmitter<PanelEvent> + Render + Focusable {
     /// Identifies the panel in persisted layouts. Once chosen, never change it.
@@ -83,7 +83,7 @@ pub trait Panel: EventEmitter<PanelEvent> + Render + Focusable {
 
     /// The panel's own persisted state, written into the layout under its
     /// [`panel_name`](Panel::panel_name) and handed back to the
-    /// [`PanelRegistry`](crate::dock::PanelRegistry) builder on the next load.
+    /// [`PanelRegistry`](crate::dock::kit::base::PanelRegistry) builder on the next load.
     ///
     /// The default records the name and nothing else, which is enough for a
     /// panel whose builder can reconstruct it from the name alone.
@@ -248,7 +248,7 @@ impl PanelSource for LivePanels<'_> {
 mod tests {
     use super::super::state::PanelInfo;
     use super::*;
-    use gpui::{
+    use guiraffe_gpui::{
         AppContext as _, Context, Empty, EventEmitter, FocusHandle, Focusable, IntoElement, Render,
         TestAppContext, Window,
     };
@@ -280,7 +280,7 @@ mod tests {
         }
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn a_panel_entity_answers_through_the_object_safe_view(cx: &mut TestAppContext) {
         let panel = cx.new(|cx| Probe {
             focus_handle: cx.focus_handle(),
@@ -295,7 +295,7 @@ mod tests {
         });
     }
 
-    #[gpui::test]
+    #[guiraffe_gpui::test]
     fn the_default_dump_records_only_the_panel_name(cx: &mut TestAppContext) {
         let panel = cx.new(|cx| Probe {
             focus_handle: cx.focus_handle(),

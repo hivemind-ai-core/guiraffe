@@ -561,5 +561,6 @@ pub fn init(cx: &mut guiraffe_gpui::App) {
     }
     cancel_drags_on_escape(cx);
     board::document::register(cx);
+    dock::kit::init(cx);
     dock::document::register(cx);
 }

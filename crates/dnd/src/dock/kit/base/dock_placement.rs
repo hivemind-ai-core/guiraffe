@@ -5,9 +5,9 @@
 //! the resize-handle chrome and collapsed/expanded presentation live in
 //! `crates/component`.
 
-use gpui::{Bounds, Pixels, Point, px};
+use guiraffe_gpui::{Bounds, Pixels, Point, px};
 
-use crate::PANEL_MIN_SIZE;
+use gpui_base::PANEL_MIN_SIZE;
 
 use super::state::DockPlacement;
 
@@ -170,10 +170,12 @@ impl Dock {
         self.live_size = size;
     }
 
+    #[allow(dead_code)] // Private Kit state until the dock API merge (#299 WP14).
     pub fn is_resizing(&self) -> bool {
         self.resizing
     }
 
+    #[allow(dead_code)] // Private Kit state until the dock API merge (#299 WP14).
     pub fn set_resizing(&mut self, resizing: bool) {
         self.resizing = resizing;
     }
@@ -182,7 +184,7 @@ impl Dock {
 #[cfg(test)]
 mod dock_tests {
     use super::*;
-    use gpui::{point, size};
+    use guiraffe_gpui::{point, size};
 
     #[test]
     fn a_left_dock_cannot_squeeze_past_the_right_dock() {
