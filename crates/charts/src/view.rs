@@ -36,6 +36,9 @@ pub enum ChartEvent {
 pub struct ChartOptions {
     pub height: f32,
     pub legend: bool,
+    /// Show the View data toggle so keyboard and screen reader users can access
+    /// the chart values. Turn this off only when the host presents the values itself.
+    pub data_table: bool,
     pub crosshair: bool,
     pub tooltip: bool,
     pub navigation: bool,
@@ -48,6 +51,7 @@ impl Default for ChartOptions {
         Self {
             height: 290.,
             legend: true,
+            data_table: true,
             crosshair: true,
             tooltip: true,
             navigation: true,
@@ -526,22 +530,26 @@ impl Render for ChartView {
                 );
             }
         }
-        controls = controls.child(
-            Button::new("chart-table-toggle")
-                .label(if table_page.is_some() {
-                    "Show chart"
-                } else {
-                    "View data"
-                })
-                .small()
-                .tab_stop(self.options.keyboard)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.table = if this.table.is_some() { None } else { Some(0) };
-                    this.clear_hover(cx);
-                    cx.notify();
-                })),
-        );
-        if self.options.navigation && plot.domain != plot.chart.x_domain() && table_page.is_none() {
+        if self.options.data_table {
+            controls = controls.child(
+                Button::new("chart-table-toggle")
+                    .label(if table_page.is_some() {
+                        "Show chart"
+                    } else {
+                        "View data"
+                    })
+                    .small()
+                    .tab_stop(self.options.keyboard)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.table = if this.table.is_some() { None } else { Some(0) };
+                        this.clear_hover(cx);
+                        cx.notify();
+                    })),
+            );
+        }
+        let show_reset =
+            self.options.navigation && plot.domain != plot.chart.x_domain() && table_page.is_none();
+        if show_reset {
             controls = controls.child(
                 Button::new("chart-reset")
                     .label("Reset view")
@@ -550,6 +558,9 @@ impl Render for ChartView {
                     .on_click(cx.listener(|this, _, _, cx| this.reset(cx))),
             );
         }
+        let show_controls = self.options.data_table
+            || show_reset
+            || (self.options.legend && !plot.chart.legend().is_empty());
         drop(plot);
         let body = if let Some(page) = table_page {
             let page_button = |id, text, disabled, target| {
@@ -633,7 +644,7 @@ impl Render for ChartView {
             .w_full()
             .gap(px(6.))
             .text_color(surfaces.text.to_hsla())
-            .child(controls)
+            .children(show_controls.then_some(controls))
             .children(
                 self.preparing
                     .as_ref()
