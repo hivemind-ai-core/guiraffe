@@ -8,7 +8,11 @@ use guiraffe_gpui::{
     App, AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _,
     TestAppContext, Window, WindowOptions, div, px, size,
 };
-use guiraffe_overlays::kit::{WindowExt as _, notification::Notification};
+use guiraffe_overlays::{
+    Drawer, OverlayHost,
+    stack::Policy,
+    toast::{Toast, ToastId},
+};
 
 /// A view that never mentions the layers.
 struct PlainView;
@@ -19,9 +23,20 @@ impl Render for PlainView {
     }
 }
 
+const MODAL: (&str, u64) = ("managed-dialog-surface", 1);
+
+fn notify(window: &mut Window, cx: &mut App) {
+    let mut toast = Toast::new(ToastId(1), "Saved");
+    toast.auto_close = None;
+    OverlayHost::notify(window, cx, toast).expect("toast");
+}
+
 fn open_and_notify(window: &mut Window, cx: &mut App) {
-    window.open_dialog(cx, |dialog, _, _| dialog.title("Hello"));
-    window.push_notification(Notification::new().message("Saved").autohide(false), cx);
+    OverlayHost::open(window, cx, Policy::default(), |modal, _, _| {
+        modal.title("Hello")
+    })
+    .expect("modal");
+    notify(window, cx);
 }
 
 #[guiraffe_gpui::test]
@@ -37,14 +52,14 @@ fn a_root_renders_the_layers_a_plain_view_leaves_out(cx: &mut TestAppContext) {
     });
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        assert!(window.try_find("dialog").is_none());
+        assert!(window.try_find(MODAL).is_none());
         open_and_notify(window, cx);
     })
     .unwrap();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(
-            window.find("dialog").visible(),
+            window.find(MODAL).visible(),
             "the dialog must reach the screen without the view rendering the layer"
         );
         assert!(window.find("notification").visible());
@@ -76,7 +91,7 @@ fn open_window_wraps_the_view_in_a_root_and_returns_the_view(cx: &mut TestAppCon
     .unwrap();
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
-        assert!(window.find("dialog").visible());
+        assert!(window.find(MODAL).visible());
         assert!(window.find("notification").visible());
     })
     .unwrap();
@@ -93,7 +108,7 @@ fn automatic_notifications_are_positioned_inside_the_window(cx: &mut TestAppCont
         view
     });
     cx.update_window(handle.into(), |_, window, cx| {
-        window.push_notification(Notification::new().message("Saved").autohide(false), cx);
+        notify(window, cx);
         window.render_frame(cx);
         let bounds = window.find("notification").bounds();
         let viewport = window.viewport_size();
@@ -158,10 +173,12 @@ fn cached_content_does_not_duplicate_automatic_layers(cx: &mut TestAppContext) {
         view
     });
     cx.update_window(handle.into(), |_, window, cx| {
-        window.open_sheet(cx, |sheet, _, _| sheet.title("Sheet"));
+        Drawer::new()
+            .open(window, cx, |panel, _, _| panel.title("Drawer"))
+            .expect("drawer");
         open_and_notify(window, cx);
         window.render_frame(cx);
-        assert!(window.find("dialog").visible());
+        assert!(window.find(("managed-dialog-surface", 2_u64)).visible());
         assert!(window.find("sheet-content").visible());
         assert!(window.find("notification").visible());
     })
@@ -171,7 +188,7 @@ fn cached_content_does_not_duplicate_automatic_layers(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, window, cx| {
         // Unlike render_frame, draw does not force a refresh of cached views.
         window.draw(cx).clear(cx);
-        assert!(window.find("dialog").visible());
+        assert!(window.find(("managed-dialog-surface", 2_u64)).visible());
         assert!(window.find("sheet-content").visible());
         assert!(window.find("notification").visible());
     })

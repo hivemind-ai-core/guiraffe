@@ -32,7 +32,6 @@ fn scan(dir: &Path, krate: &str, out: &mut BTreeSet<(String, String)>) {
         if p.ends_with("components/src/kit")
             || p.ends_with("dnd/src/dock/engine")
             || p.ends_with("dnd/src/dock/skin")
-            || p.ends_with("overlays/src/kit")
         {
             continue;
         }

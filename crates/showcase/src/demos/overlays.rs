@@ -33,7 +33,7 @@ pub fn entries() -> Vec<Entry> {
             krate: "overlays",
             name: "Toasts & confirm",
             summary: "OverlayHost owns a window's layers: positioned, timed toasts; modals, awaitable confirmations and drawers with close policies.",
-            covers: &["OverlayHost"],
+            covers: &["OverlayHost", "DrawerPanel", "ModalAction", "ModalClose"],
             demo: host,
         },
         Entry {

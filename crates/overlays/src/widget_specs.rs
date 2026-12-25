@@ -312,7 +312,6 @@ pub static DRAWER: WidgetSpec = WidgetSpec {
         service_property("close-on-escape", "boolean", "true"),
         service_property("close-on-click-outside", "boolean", "true"),
         service_property("overlay", "boolean", "true"),
-        service_property("resizable", "boolean", "true"),
     ],
     accepts_children: false,
     events: &[

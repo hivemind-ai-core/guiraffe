@@ -1,42 +1,30 @@
-//! Window-local Controls bridge. Register before creating a Root.
-use crate::kit::{
-    WindowExt,
-    notification::{Notification, NotificationType},
-};
-use crate::modal::{ManagedModal, Modal as Dialog};
+//! Window-local overlay state: open modals, the drawer and the toasts.
+use crate::modal::{ManagedModal, Modal, ModalAction, ModalClose, ModalFooter};
 use crate::{
     ConfirmResult,
     confirm::{self, ConfirmSender},
+    drawer::ActiveDrawer,
+    position::Side,
     stack::{Dismiss, OverlayId, OverlayKind, OverlayStack, Policy},
-    toast::{Toast, ToastId, ToastPosition, ToastQueue},
+    toast::{Toast, ToastCard, ToastId, ToastList, ToastQueue},
 };
-use guiraffe_components::kit::base::{Root, RootPlugin, TestSupportExt};
-use guiraffe_components::kit::progress::Progress;
-use guiraffe_core::{GuiraffeTheme, Severity, Size};
-use guiraffe_gpui::StatefulInteractiveElement;
+use guiraffe_components::kit::base::{
+    ElementExt as _, Root, RootPlugin, TextSelection, TextSelectionScopeId,
+};
+use guiraffe_components::kit::{
+    input::forget_focused_input, theme::NotificationSettings, window_safe_insets,
+};
+use guiraffe_core::GuiraffeTheme;
 use guiraffe_gpui::prelude::FluentBuilder;
 use guiraffe_gpui::{
-    Anchor, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
-    Render, Styled, Task, Window, div, px,
+    App, AppContext, Context, DefiniteLength, Entity, EntityId, InteractiveElement, IntoElement,
+    ParentElement, Render, RenderOnce, Styled, Task, Window, div,
 };
-use std::{
-    collections::{HashMap, HashSet},
-    rc::Rc,
-    time::Duration,
-};
+use std::{collections::HashMap, rc::Rc, time::Duration};
 
-struct ToastCard {
-    entity: Entity<Notification>,
-    message: String,
-    position: ToastPosition,
-    severity: Severity,
-    elapsed: Duration,
-    auto_close: Option<Duration>,
-    generation: u64,
-}
 guiraffe_gpui::actions!(guiraffe_overlays, [IgnoreEscape]);
 /// Prefer WeakEntity captures. Window-close cleanup releases even accidentally strong Root captures.
-pub type ContextBuilder = Rc<dyn Fn(Dialog, &mut Window, &mut App) -> Dialog>;
+pub type ContextBuilder = Rc<dyn Fn(Modal, &mut Window, &mut App) -> Modal>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OverlayError {
     MissingRoot,
@@ -57,8 +45,9 @@ pub struct OverlayHost {
     confirms: HashMap<OverlayId, ConfirmSender>,
     dialogs: HashMap<OverlayId, Entity<ManagedModal>>,
     dialog_order: Vec<OverlayId>,
-    native_restore_pending: bool,
-    native_restore_previous: Option<guiraffe_gpui::WeakFocusHandle>,
+    drawer: Option<ActiveDrawer>,
+    /// The drawn drawer's size, which toasts stay clear of.
+    drawer_size: Option<DefiniteLength>,
     root_scope: Option<guiraffe_gpui::FocusHandle>,
     root_focus: Option<guiraffe_gpui::FocusHandle>,
     focus_chain: HashMap<
@@ -70,18 +59,23 @@ pub struct OverlayHost {
     >,
     contexts: HashMap<String, ContextBuilder>,
     toasts: ToastQueue,
-    cards: HashMap<ToastId, ToastCard>,
+    cards: HashMap<ToastId, Entity<ToastCard>>,
+    toast_list: Option<Entity<ToastList>>,
     timer: Option<Task<()>>,
-    next_generation: u64,
     next_document_toast: u64,
     requested_toast_limit: Option<usize>,
-    owned_notes: HashSet<guiraffe_gpui::EntityId>,
-    native_snapshot: Vec<guiraffe_gpui::EntityId>,
-    native_cap: usize,
-    reconcile_pending: bool,
+    /// The theme's limit when the toasts were last placed.
+    toast_cap: usize,
     _window_closed: Option<guiraffe_gpui::Subscription>,
 }
 impl RootPlugin for OverlayHost {
+    // Under the controls' own layer, so tooltips and input menus opened from an overlay cover it.
+    const ORDER: i32 = -1;
+
+    fn prepare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        TextSelection::activate_scope(self.selection_scope(cx), window, cx);
+    }
+
     fn decorate(
         &self,
         surface: guiraffe_gpui::AnyElement,
@@ -119,6 +113,7 @@ impl OverlayHost {
                     host.contexts.clear();
                     host.dialogs.clear();
                     host.dialog_order.clear();
+                    host.drawer = None;
                     host.focus_chain.clear();
                     host.confirms.clear();
                     host.cards.clear();
@@ -127,7 +122,9 @@ impl OverlayHost {
                 });
             }
         });
+        let toasts = cx.weak_entity();
         Self {
+            toast_list: Some(cx.new(|_| ToastList::new(toasts))),
             root_scope: Some(cx.focus_handle()),
             root_focus: Some(cx.focus_handle()),
             _window_closed: Some(subscription),
@@ -178,24 +175,22 @@ impl OverlayHost {
     pub fn toasts(&self) -> &ToastQueue {
         &self.toasts
     }
-    fn settled(window: &mut Window, cx: &mut App, id: OverlayId, result: bool) {
+    /// The scope of the topmost overlay, which confines text selection to it.
+    fn selection_scope(&self, cx: &App) -> TextSelectionScopeId {
+        let Some(top) = self.stack.top() else {
+            return TextSelectionScopeId::default();
+        };
+        let modal = self.dialogs.get(&top.id);
+        let drawer = self.drawer.as_ref().filter(|drawer| drawer.id == top.id);
+        modal
+            .map(|modal| modal.read(cx).selection_scope)
+            .or(drawer.map(|drawer| drawer.selection_scope))
+            .unwrap_or_default()
+    }
+    pub(crate) fn settled(window: &mut Window, cx: &mut App, id: OverlayId, result: bool) {
         if let Ok(host) = Self::entity(window, cx) {
             Self::settle_entity(&host, window, cx, id, result);
         }
-    }
-    fn native_blocks_managed(&self, window: &mut Window, cx: &mut App) -> bool {
-        window.has_active_dialog(cx)
-            && !self
-                .stack
-                .entries()
-                .iter()
-                .filter(|entry| entry.kind != OverlayKind::Drawer)
-                .any(|entry| {
-                    self.focus_chain.get(&entry.id).is_some_and(|(focus, _)| {
-                        window.focused(cx).as_ref() == Some(focus)
-                            || focus.contains_focused(window, cx)
-                    })
-                })
     }
     pub(crate) fn settle_entity(
         entity: &Entity<Self>,
@@ -205,7 +200,6 @@ impl OverlayHost {
         result: bool,
     ) {
         entity.update(cx, |host, cx| {
-            let native_hidden = host.native_blocks_managed(window, cx);
             if !host.stack.dismiss(id, Dismiss::Programmatic) {
                 return;
             }
@@ -224,32 +218,21 @@ impl OverlayHost {
                         *prior = previous.clone();
                     }
                 }
-                if host
-                    .native_restore_previous
-                    .as_ref()
-                    .and_then(|previous| previous.upgrade())
-                    .is_some_and(|prior| prior == focus || focus.contains(&prior, window))
-                {
-                    host.native_restore_previous = previous.clone();
-                }
-                if native_hidden {
-                    host.native_restore_pending = true;
-                    if host.native_restore_previous.is_none() {
-                        host.native_restore_previous = previous.clone();
-                    }
-                }
                 if owns_focus {
+                    forget_focused_input(window, cx);
                     let restore = host.restore_target(previous, window);
                     if let Some(restore) = restore {
                         window.focus(&restore, cx);
                     }
                 }
             }
-            if native_hidden {
-                host.release_modal(id, cx);
+            if host.drawer.as_ref().is_some_and(|drawer| drawer.id == id) {
+                host.drawer = None;
+                host.drawer_size = None;
             } else if let Some(dialog) = host.dialogs.get(&id) {
                 dialog.update(cx, |dialog, cx| dialog.close(cx));
             }
+            TextSelection::clear(window, cx);
             cx.notify();
         });
     }
@@ -276,28 +259,13 @@ impl OverlayHost {
             cx.notify();
         }
     }
-    /// Remove a managed layer by ID, without touching unrelated native dialogs.
+    /// Close an overlay by ID, whatever is above it.
     pub fn close(window: &mut Window, cx: &mut App, id: OverlayId) -> Result<(), OverlayError> {
         let host = Self::entity(window, cx)?;
-        let kind = host
-            .read(cx)
-            .stack
-            .entries()
-            .iter()
-            .find(|entry| entry.id == id)
-            .map(|entry| entry.kind)
-            .ok_or(OverlayError::NotTopmost)?;
-        let focus = window.focused(cx);
-        if kind == OverlayKind::Drawer {
-            window.close_sheet(cx);
+        if !host.read(cx).stack.entries().iter().any(|e| e.id == id) {
+            return Err(OverlayError::NotTopmost);
         }
         Self::settle_entity(&host, window, cx, id, false);
-        if kind == OverlayKind::Drawer
-            && !host.read(cx).stack.entries().is_empty()
-            && let Some(focus) = focus
-        {
-            window.focus(&focus, cx);
-        }
         Ok(())
     }
     pub fn close_all(window: &mut Window, cx: &mut App) -> Result<(), OverlayError> {
@@ -312,7 +280,7 @@ impl OverlayHost {
         window: &mut Window,
         cx: &mut App,
         policy: Policy,
-        build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
+        build: impl Fn(Modal, &mut Window, &mut App) -> Modal + 'static,
     ) -> Result<OverlayId, OverlayError> {
         Self::open_inner(window, cx, policy, OverlayKind::Modal, None, build)
     }
@@ -322,7 +290,7 @@ impl OverlayHost {
         policy: Policy,
         kind: OverlayKind,
         sender: Option<ConfirmSender>,
-        build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
+        build: impl Fn(Modal, &mut Window, &mut App) -> Modal + 'static,
     ) -> Result<OverlayId, OverlayError> {
         Self::open_layer(
             window,
@@ -342,7 +310,7 @@ impl OverlayHost {
         kind: OverlayKind,
         sender: Option<ConfirmSender>,
         transition: guiraffe_motion::TransitionKind,
-        build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
+        build: impl Fn(Modal, &mut Window, &mut App) -> Modal + 'static,
     ) -> Result<OverlayId, OverlayError> {
         let host = Self::entity(window, cx)?;
         let id = host.update(cx, |host, cx| {
@@ -354,7 +322,7 @@ impl OverlayHost {
             id
         });
         let previous = window.focused(cx).map(|focus| focus.downgrade());
-        let builder = Rc::new(move |dialog: Dialog, window: &mut Window, cx: &mut App| {
+        let builder = Rc::new(move |dialog: Modal, window: &mut Window, cx: &mut App| {
             build(dialog, window, cx)
                 .keyboard(policy.escape)
                 .overlay_closable(policy.outside)
@@ -368,6 +336,31 @@ impl OverlayHost {
             host.dialog_order.push(id);
             cx.notify();
         });
+        // What was selected behind the modal must not stay selected under it.
+        TextSelection::clear(window, cx);
+        Ok(id)
+    }
+    pub(crate) fn open_drawer(
+        window: &mut Window,
+        cx: &mut App,
+        policy: Policy,
+        drawer: impl FnOnce(OverlayId, guiraffe_gpui::FocusHandle) -> ActiveDrawer,
+    ) -> Result<OverlayId, OverlayError> {
+        let host = Self::entity(window, cx)?;
+        if !host.read(cx).stack.entries().is_empty() {
+            return Err(OverlayError::DrawerRequiresEmptyStack);
+        }
+        let previous = window.focused(cx).map(|focus| focus.downgrade());
+        let focus = cx.focus_handle();
+        let id = host.update(cx, |host, cx| {
+            let id = host.stack.push(OverlayKind::Drawer, policy);
+            host.drawer = Some(drawer(id, focus.clone()));
+            host.focus_chain.insert(id, (focus.clone(), previous));
+            cx.notify();
+            id
+        });
+        focus.focus(window, cx);
+        TextSelection::clear(window, cx);
         Ok(id)
     }
     pub fn confirm(
@@ -392,18 +385,16 @@ impl OverlayHost {
             Some(sender),
             move |dialog, _, _| {
                 dialog
+                    .alert()
                     .title(title.clone())
                     .content({
                         let message = message.clone();
                         move |content, _, _| content.child(message.clone())
                     })
                     .footer(
-                        crate::kit::dialog::DialogFooter::new()
-                            .child(
-                                crate::kit::dialog::DialogClose::new()
-                                    .trigger(|button| button.label("Cancel")),
-                            )
-                            .child(crate::kit::dialog::DialogAction::new().child(
+                        ModalFooter::new()
+                            .child(ModalClose::new().trigger(|button| button.label("Cancel")))
+                            .child(ModalAction::new().child(
                                 guiraffe_components::kit::button::Button::new("ok").label("OK"),
                             )),
                     )
@@ -497,12 +488,8 @@ impl OverlayHost {
     }
     pub fn clear_toasts(window: &mut Window, cx: &mut App) -> Result<(), OverlayError> {
         Self::entity(window, cx)?.update(cx, |host, cx| {
-            for id in host.cards.keys() {
-                window.remove_notification1::<ManagedToast>(id.0, cx);
-            }
             host.toasts.clear();
-            host.cards.clear();
-            host.timer = None;
+            host.sync_cards(window, cx);
             cx.notify();
         });
         Ok(())
@@ -530,7 +517,10 @@ impl OverlayHost {
                 let delta = now.saturating_duration_since(last);
                 last = now;
                 let Ok(active) = weak.update_in(cx, |host, window, cx| {
-                    host.toasts.advance(delta);
+                    // A reader inside the stack keeps the toasts from leaving.
+                    if !host.toast_list(|list| list.is_focused(), cx) {
+                        host.toasts.advance(delta);
+                    }
                     host.sync_cards(window, cx);
                     host.toasts
                         .visible()
@@ -546,313 +536,123 @@ impl OverlayHost {
             }
         }));
     }
-    fn finish_admission_failures(
+    fn toast_list(&self, read: impl FnOnce(&ToastList) -> bool, cx: &App) -> bool {
+        self.toast_list
+            .as_ref()
+            .is_some_and(|list| read(list.read(cx)))
+    }
+    pub(crate) fn pause_toast(
         &mut self,
-        failed: Vec<ToastId>,
+        id: ToastId,
+        paused: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if failed.is_empty() {
-            return;
-        }
-        for id in failed {
-            self.toasts.remove(id);
-        }
-        if !self.reconcile_pending {
-            self.reconcile_pending = true;
-            cx.defer_in(window, |host, window, cx| {
-                host.reconcile_pending = false;
-                host.sync_cards(window, cx);
-            });
-        }
-    }
-    fn sync_cards(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let notes = window.notifications(cx);
-        self.owned_notes
-            .retain(|id| notes.iter().any(|n| n.entity_id() == *id));
-        let unmanaged = notes
-            .iter()
-            .filter(|n| !self.owned_notes.contains(&n.entity_id()))
-            .count();
-        let cap = guiraffe_components::kit::theme::Theme::global(cx)
-            .notification
-            .max_items;
-        self.toasts.set_limit(
-            self.requested_toast_limit
-                .unwrap_or(5)
-                .min(cap.saturating_sub(unmanaged)),
-        );
-        self.cards.retain(|id, _| {
-            if self.toasts.visible().iter().any(|t| t.id == *id) {
-                true
-            } else {
-                window.remove_notification1::<ManagedToast>(id.0, cx);
-                false
-            }
-        });
-        let mut failed = Vec::new();
-        for toast in self.toasts.visible() {
-            if let Some(card) = self.cards.get_mut(&toast.id) {
-                let content_changed = card.message != toast.message
-                    || card.position != toast.position
-                    || card.severity != toast.severity;
-                let progress_changed =
-                    card.elapsed != toast.elapsed || card.auto_close != toast.auto_close;
-                if content_changed || progress_changed {
-                    let host = cx.weak_entity();
-                    let generation = card.generation;
-                    card.entity.update(cx, |note, cx| {
-                        if content_changed {
-                            *note = notification(toast, host, generation);
-                        }
-                        cx.notify();
-                    });
-                    card.message = toast.message.clone();
-                    card.position = toast.position;
-                    card.severity = toast.severity;
-                    card.elapsed = toast.elapsed;
-                    card.auto_close = toast.auto_close;
-                }
-                continue;
-            }
-            self.next_generation += 1;
-            let generation = self.next_generation;
-            let before = window.notifications(cx);
-            let host = cx.weak_entity();
-            window.push_notification(notification(toast, host, generation), cx);
-            let after = window.notifications(cx);
-            if let Some(entity) = after.iter().find(|entity| {
-                !before
-                    .iter()
-                    .any(|old| old.entity_id() == entity.entity_id())
-            }) {
-                self.owned_notes.insert(entity.entity_id());
-                self.cards.insert(
-                    toast.id,
-                    ToastCard {
-                        entity: entity.clone(),
-                        message: toast.message.clone(),
-                        position: toast.position,
-                        severity: toast.severity,
-                        elapsed: toast.elapsed,
-                        auto_close: toast.auto_close,
-                        generation,
-                    },
-                );
-            } else {
-                eprintln!(
-                    "GUIraffe: native toast admission failed for {:?}; dropping it",
-                    toast.id
-                );
-                failed.push(toast.id);
-            }
-        }
-        self.finish_admission_failures(failed, window, cx);
-        self.native_snapshot = window
-            .notifications(cx)
-            .iter()
-            .map(|n| n.entity_id())
-            .collect();
-        self.native_cap = cap;
+        self.toasts.pause(id, paused);
         self.ensure_timer(window, cx);
     }
-}
-struct ManagedToast;
-fn notification(
-    toast: &Toast,
-    host: guiraffe_gpui::WeakEntity<OverlayHost>,
-    generation: u64,
-) -> Notification {
-    let id = toast.id;
-    let message: guiraffe_gpui::SharedString = toast.message.clone().into();
-    let action = toast.action.clone().map(std::rc::Rc::new);
-    let closed = host.clone();
-    let pressed = host.clone();
-    let severity = toast.severity;
-    Notification::new()
-        .id1::<ManagedToast>(id.0)
-        .autohide(false)
-        // Pass-through (#236): only the card's own buttons take the pointer, so a toast never
-        // blocks the UI underneath. Hover-to-pause below uses a non-occluding hitbox.
-        .occlude(false)
-        .when_some(notification_type(severity), |note, kind| {
-            note.with_type(kind)
-        })
-        .delivery(guiraffe_components::kit::theme::NotificationDelivery::InApp)
-        .placement(anchor(toast.position))
-        .on_close(move |window, cx| {
-            let closed = closed.clone();
-            window.defer(cx, move |window, cx| {
-                let _ = closed.update(cx, |host, cx| {
-                    if host
-                        .cards
-                        .get(&id)
-                        .is_some_and(|card| card.generation == generation)
-                    {
-                        host.toasts.remove(id);
-                        host.sync_cards(window, cx);
-                    }
-                });
-            });
-        })
-        .content(move |_, _, cx| {
-            let progress = host.upgrade().and_then(|host| {
-                host.read(cx)
-                    .toasts
-                    .visible()
-                    .iter()
-                    .find(|t| t.id == id)
-                    .and_then(Toast::progress)
-            });
-            let color = GuiraffeTheme::global(cx).primary_color().to_hsla();
-            let hover = host.clone();
-            div()
-                .id(("guiraffe-toast", id.0))
-                .test_support()
-                .w_full()
-                .role(severity.role())
-                .aria_label(guiraffe_gpui::SharedString::from(format!(
-                    "{}: {}",
-                    severity.label(),
-                    message
-                )))
-                .on_hover(move |paused, window, cx| {
-                    let _ = hover.update(cx, |host, cx| {
-                        host.toasts.pause(id, *paused);
-                        host.ensure_timer(window, cx);
-                    });
-                })
-                .child(message.clone())
-                .children(action.clone().map(|toast_action| {
-                    let pressed = pressed.clone();
-                    // The card body passes the pointer through; its button keeps the press.
-                    // Stopping mouse-down (not occluding) keeps the card hovered, so the
-                    // countdown stays paused over the button. The flex row sizes the wrapper
-                    // to the button.
-                    div().flex().child(
-                        div()
-                            .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
-                            .child(
-                                guiraffe_components::kit::button::Button::new((
-                                    "guiraffe-toast-action",
-                                    id.0,
-                                ))
-                                .label(toast_action.label.clone())
-                                .on_click(move |_, window, cx| {
-                                    run_toast_action(
-                                        &toast_action,
-                                        &pressed,
-                                        id,
-                                        generation,
-                                        window,
-                                        cx,
-                                    );
-                                }),
-                            ),
-                    )
-                }))
-                .children(progress.map(|value| {
-                    Progress::new("toast-progress")
-                        .value(value * 100.)
-                        .color(color)
-                }))
-                .into_any_element()
-        })
-}
-/// Dispatch a toast's action on the bus, then dismiss the toast (it did its job).
-fn run_toast_action(
-    toast_action: &crate::toast::ToastAction,
-    host: &guiraffe_gpui::WeakEntity<OverlayHost>,
-    id: ToastId,
-    generation: u64,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    use guiraffe_core::protocol::{ActionBus, ControlId, Source};
-    if let Some(control) = ControlId::lookup(&toast_action.control, cx) {
-        let _ = ActionBus::dispatch(control, &toast_action.action, Source::Pointer, window, cx);
+    /// The user dismissed a toast on its card. An exiting card no longer speaks for its id.
+    pub(crate) fn toast_dismissed(
+        &mut self,
+        id: ToastId,
+        card: EntityId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.cards.get(&id).is_some_and(|c| c.entity_id() == card) {
+            self.toasts.remove(id);
+            self.sync_cards(window, cx);
+        }
     }
-    let host = host.clone();
-    window.defer(cx, move |window, cx| {
-        let _ = host.update(cx, |host, cx| {
-            if host
-                .cards
-                .get(&id)
-                .is_some_and(|card| card.generation == generation)
-            {
-                host.toasts.remove(id);
-                host.sync_cards(window, cx);
+    /// Make the mounted cards match the queue.
+    fn sync_cards(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(list) = self.toast_list.clone() else {
+            return;
+        };
+        self.toast_cap = NotificationSettings::global(cx).max_items;
+        self.toasts
+            .set_limit(self.requested_toast_limit.unwrap_or(5).min(self.toast_cap));
+        let visible = self.toasts.visible();
+        self.cards.retain(|id, _| {
+            let keep = visible.iter().any(|toast| toast.id == *id);
+            if !keep {
+                list.update(cx, |list, cx| list.close(*id, window, cx));
             }
+            keep
         });
-    });
-}
-/// The kit's notification type paints the severity's icon in the theme's semantic colour
-/// (info, success, warning, danger tokens).
-fn notification_type(severity: Severity) -> Option<NotificationType> {
-    match severity {
-        Severity::Neutral => None,
-        Severity::Info => Some(NotificationType::Info),
-        Severity::Success => Some(NotificationType::Success),
-        Severity::Warning => Some(NotificationType::Warning),
-        Severity::Error => Some(NotificationType::Error),
-    }
-}
-fn anchor(position: ToastPosition) -> Anchor {
-    match position {
-        ToastPosition::TopLeft => Anchor::TopLeft,
-        ToastPosition::TopCenter => Anchor::TopCenter,
-        ToastPosition::TopRight => Anchor::TopRight,
-        ToastPosition::BottomLeft => Anchor::BottomLeft,
-        ToastPosition::BottomCenter => Anchor::BottomCenter,
-        ToastPosition::BottomRight => Anchor::BottomRight,
+        for toast in visible {
+            if let Some(card) = self.cards.get(&toast.id) {
+                card.update(cx, |card, cx| card.sync(toast, cx));
+            } else {
+                let card = list.update(cx, |list, cx| list.push(toast.clone(), window, cx));
+                self.cards.insert(toast.id, card);
+            }
+        }
+        self.ensure_timer(window, cx);
     }
 }
 impl Render for OverlayHost {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let notes = window.notifications(cx);
-        let changed = notes.len() != self.native_snapshot.len()
-            || notes
-                .iter()
-                .zip(&self.native_snapshot)
-                .any(|(n, id)| n.entity_id() != *id)
-            || self.native_cap
-                != guiraffe_components::kit::theme::Theme::global(cx)
-                    .notification
-                    .max_items;
-        if changed && !self.reconcile_pending {
-            self.reconcile_pending = true;
-            cx.defer_in(window, |host, window, cx| {
-                host.reconcile_pending = false;
-                host.sync_cards(window, cx);
-            });
-        }
-        let native = self.native_blocks_managed(window, cx);
-        if self.native_restore_pending
-            && (!window.has_active_dialog(cx) || window.focused(cx).is_none())
-        {
-            self.native_restore_pending = false;
-            let previous = self.native_restore_previous.take();
-            let restore = self.restore_target(previous, window);
-            if let Some(focus) = restore {
-                window.defer(cx, move |window, cx| window.focus(&focus, cx));
-            }
+        if self.toast_cap != NotificationSettings::global(cx).max_items {
+            cx.defer_in(window, Self::sync_cards);
         }
         div()
             .absolute()
             .inset_0()
-            // The fallback is inside Kit's Root so its Tab actions still apply.
+            // The fallback is inside the Root so its Tab actions still apply.
             .children(
                 self.root_focus
                     .as_ref()
                     .map(|focus| div().absolute().size_0().track_focus(focus)),
             )
-            .children(self.dialog_order.iter().filter_map(|id| {
-                if native && self.stack.z_index(*id).is_some() {
-                    None
-                } else {
-                    self.dialogs.get(id).cloned()
-                }
-            }))
+            .child(EdgeLayers { host: cx.entity() })
+            .children(
+                self.dialog_order
+                    .iter()
+                    .filter_map(|id| self.dialogs.get(id).cloned()),
+            )
+    }
+}
+/// The drawer and the toasts. An element of its own, so the drawer's builder runs while the
+/// host is free to read.
+#[derive(IntoElement)]
+struct EdgeLayers {
+    host: Entity<OverlayHost>,
+}
+impl RenderOnce for EdgeLayers {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let host = self.host.read(cx);
+        let (drawer, list) = (host.drawer.clone(), host.toast_list.clone());
+        let covered = drawer.as_ref().map(|d| d.side).zip(host.drawer_size);
+        let drawer = drawer.map(|drawer| {
+            let panel = drawer.panel(window, cx);
+            let size = panel.size;
+            div().relative().child(panel).on_prepaint(move |_, _, cx| {
+                self.host
+                    .update(cx, |host, _| host.drawer_size = Some(size));
+            })
+        });
+        // Toasts keep out from under the system bars and the on-screen keyboard.
+        let safe = window_safe_insets(window);
+        let toasts = div()
+            .absolute()
+            .top(safe.top)
+            .right(safe.right)
+            .bottom(safe.bottom)
+            .left(safe.left)
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .when_some(covered, |this, (side, size)| match side {
+                        Side::Top => this.mt(size),
+                        Side::Right => this.mr(size),
+                        Side::Bottom => this.mb(size),
+                        Side::Left => this.ml(size),
+                    })
+                    .children(list),
+            );
+        div().absolute().inset_0().children(drawer).child(toasts)
     }
 }
 /// Initialize Kit, theme and the window-local overlay plugin before opening windows.
@@ -869,7 +669,8 @@ pub fn init(cx: &mut App) {
     } else {
         guiraffe_components::kit::init(cx);
     }
-    crate::kit::init(cx);
+    crate::modal::init(cx);
+    crate::drawer::init(cx);
     Root::register_plugin::<OverlayHost>(cx, OverlayHost::new);
     cx.bind_keys([guiraffe_gpui::KeyBinding::new(
         "escape",
@@ -907,106 +708,6 @@ impl Render for CachedContent {
         self.view
             .clone()
             .cached(guiraffe_gpui::StyleRefinement::default().size_full())
-    }
-}
-/// Four-sided Controls sheet with GUIraffe sizing. Controls permits one sheet per window.
-pub struct Drawer {
-    pub side: crate::position::Side,
-    pub size: Size,
-    pub policy: Policy,
-}
-impl Default for Drawer {
-    fn default() -> Self {
-        Self {
-            side: crate::position::Side::Right,
-            size: Size::Md,
-            policy: Policy::default(),
-        }
-    }
-}
-impl Drawer {
-    pub fn new() -> Self {
-        Self::default()
-    }
-    pub fn position(mut self, side: crate::position::Side) -> Self {
-        self.side = side;
-        self
-    }
-    pub fn size(mut self, size: Size) -> Self {
-        self.size = size;
-        self
-    }
-    pub fn close_on_escape(mut self, enabled: bool) -> Self {
-        self.policy.escape = enabled;
-        self
-    }
-    pub fn close_on_click_outside(mut self, enabled: bool) -> Self {
-        self.policy.outside = enabled;
-        self
-    }
-
-    pub fn open(
-        self,
-        window: &mut Window,
-        cx: &mut App,
-        build: impl Fn(crate::kit::sheet::Sheet, &mut Window, &mut App) -> crate::kit::sheet::Sheet
-        + 'static,
-    ) -> Result<OverlayId, OverlayError> {
-        self.open_with_close(window, cx, build, |_, _| {})
-    }
-
-    pub(crate) fn open_with_close(
-        self,
-        window: &mut Window,
-        cx: &mut App,
-        build: impl Fn(crate::kit::sheet::Sheet, &mut Window, &mut App) -> crate::kit::sheet::Sheet
-        + 'static,
-        close: impl Fn(&mut Window, &mut App) + 'static,
-    ) -> Result<OverlayId, OverlayError> {
-        let host = OverlayHost::entity(window, cx)?;
-        if !host.read(cx).stack.entries().is_empty() {
-            return Err(OverlayError::DrawerRequiresEmptyStack);
-        }
-        let id = host.update(cx, |host, cx| {
-            let id = host.stack.push(OverlayKind::Drawer, self.policy);
-            cx.notify();
-            id
-        });
-        let placement = match self.side {
-            crate::position::Side::Top => guiraffe_components::kit::Placement::Top,
-            crate::position::Side::Bottom => guiraffe_components::kit::Placement::Bottom,
-            crate::position::Side::Left => guiraffe_components::kit::Placement::Left,
-            crate::position::Side::Right => guiraffe_components::kit::Placement::Right,
-        };
-        let previous = window.focused(cx).map(|focus| focus.downgrade());
-        let close = std::rc::Rc::new(close);
-        window.open_sheet_at(placement, cx, move |sheet, window, cx| {
-            let theme = GuiraffeTheme::global(cx);
-            let surface = theme.surfaces();
-            build(
-                sheet
-                    .size(px(self.size.container_width() / 2.))
-                    .p(px(self.size.spacing()))
-                    .bg(surface.surface.to_hsla())
-                    .text_color(surface.text.to_hsla()),
-                window,
-                cx,
-            )
-            .overlay_closable(self.policy.outside)
-            .on_close({
-                let close = std::rc::Rc::clone(&close);
-                move |_, window, cx| {
-                    OverlayHost::settled(window, cx, id, false);
-                    close(window, cx);
-                }
-            })
-        });
-        if let Some(focus) = window.focused(cx) {
-            host.update(cx, |host, _| {
-                host.focus_chain.insert(id, (focus, previous));
-            });
-        }
-        Ok(id)
     }
 }
 #[cfg(test)]
@@ -1055,6 +756,30 @@ mod review_tests {
             "clean must notify interested overlay observers"
         );
         drop(subscription);
+    }
+    #[guiraffe_gpui::test]
+    fn an_update_keeps_the_toast_card(cx: &mut TestAppContext) {
+        cx.update(init);
+        let handle = crate::gpui_tests::open(cx);
+        cx.update_window(handle.into(), |_, window, cx| {
+            for id in [1, 2] {
+                OverlayHost::notify(window, cx, Toast::new(ToastId(id), "old")).expect("toast");
+            }
+            let host = OverlayHost::entity(window, cx).expect("host");
+            let card = host.read(cx).cards[&ToastId(1)].clone();
+            OverlayHost::notify(window, cx, Toast::new(ToastId(1), "new")).expect("update");
+            let host = host.read(cx);
+            assert_eq!(host.cards[&ToastId(1)], card);
+            assert_eq!(card.read(cx).toast.message, "new");
+            let order: Vec<_> = host
+                .toasts
+                .visible()
+                .iter()
+                .map(|toast| toast.id.0)
+                .collect();
+            assert_eq!(order, [1, 2]);
+        })
+        .expect("window");
     }
     #[guiraffe_gpui::test]
     fn removed_contexts_release_builders_under_churn(cx: &mut TestAppContext) {
@@ -1134,41 +859,5 @@ mod review_tests {
             weak.upgrade().is_none(),
             "window close must release a strongly captured Root"
         );
-    }
-}
-
-#[cfg(test)]
-mod admission_failure_tests {
-    use super::*;
-    #[guiraffe_gpui::test]
-    fn review_1_failed_admission_promotes_persistent_successor(
-        cx: &mut guiraffe_gpui::TestAppContext,
-    ) {
-        cx.update(init);
-        let handle = crate::gpui_tests::open(cx);
-        cx.update_window(handle.into(), |_, window, cx| {
-            OverlayHost::entity(window, cx)
-                .expect("host")
-                .update(cx, |host, cx| {
-                    host.toasts = ToastQueue::new(1);
-                    host.requested_toast_limit = Some(1);
-                    for id in [1, 2] {
-                        let mut note = Toast::new(ToastId(id), "persistent");
-                        note.auto_close = None;
-                        host.toasts.push(note);
-                    }
-                    host.finish_admission_failures(vec![ToastId(1)], window, cx);
-                });
-        })
-        .expect("failed admission");
-        cx.run_until_parked();
-        cx.update_window(handle.into(), |_, window, cx| {
-            let host = OverlayHost::entity(window, cx).expect("host");
-            assert!(
-                host.read(cx).cards.contains_key(&ToastId(2)),
-                "persistent successors require reconciliation without an active timer"
-            );
-        })
-        .expect("successor");
     }
 }

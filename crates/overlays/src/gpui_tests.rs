@@ -669,117 +669,60 @@ fn affix_anchors_all_six_positions(cx: &mut TestAppContext) {
 }
 
 #[guiraffe_gpui::test]
-fn review_1_system_delivery_still_stores_managed_toast(cx: &mut TestAppContext) {
-    use crate::kit::WindowExt;
-    use guiraffe_components::kit::theme::{NotificationDelivery, Theme};
-    cx.update(init);
-    let handle = open(cx);
-    cx.update(|cx| Theme::global_mut(cx).notification.delivery = NotificationDelivery::System);
-    cx.update_window(handle.into(), |_, window, cx| {
-        OverlayHost::notify(window, cx, Toast::new(ToastId(99), "managed")).expect("toast");
-        assert_eq!(
-            window.notifications(cx).len(),
-            1,
-            "managed delivery must be InApp"
-        );
-    })
-    .expect("window");
-}
-#[guiraffe_gpui::test]
-fn review_1_unmanaged_notifications_do_not_hide_admitted_toasts(cx: &mut TestAppContext) {
-    use crate::kit::{WindowExt, notification::Notification};
+fn the_theme_caps_visible_toasts_and_a_dismissal_promotes_the_next(cx: &mut TestAppContext) {
     use guiraffe_components::kit::theme::Theme;
     cx.update(init);
     let handle = open(cx);
-    cx.update(|cx| Theme::global_mut(cx).notification.max_items = 1);
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.push_notification(Notification::new().message("unmanaged").autohide(false), cx);
-        OverlayHost::notify(window, cx, Toast::new(ToastId(1), "managed")).expect("toast");
-        let host = OverlayHost::entity(window, cx).expect("host");
-        assert!(
-            host.read(cx).toasts().visible().is_empty(),
-            "occupied native capacity must queue managed work"
-        );
-        assert_eq!(host.read(cx).toasts().queued().len(), 1);
-    })
-    .expect("window");
-}
-#[guiraffe_gpui::test]
-fn review_2_update_retains_native_entity_and_order(cx: &mut TestAppContext) {
-    use crate::kit::WindowExt;
-    cx.update(init);
-    let handle = open(cx);
+    cx.update(|cx| {
+        Theme::global_mut(cx).notification.max_items = 1;
+        Theme::sync_base(cx);
+    });
     cx.update_window(handle.into(), |_, window, cx| {
         for id in [1, 2] {
-            OverlayHost::notify(window, cx, Toast::new(ToastId(id), "old")).expect("toast");
+            OverlayHost::notify(window, cx, Toast::new(ToastId(id), "saved")).expect("toast");
         }
-        let before: Vec<_> = window
-            .notifications(cx)
-            .iter()
-            .map(|n| n.entity_id())
-            .collect();
-        OverlayHost::notify(window, cx, Toast::new(ToastId(1), "new")).expect("update");
-        let after: Vec<_> = window
-            .notifications(cx)
-            .iter()
-            .map(|n| n.entity_id())
-            .collect();
-        assert_eq!(
-            before, after,
-            "updating must not reinsert native notifications"
-        );
+        let host = OverlayHost::entity(window, cx).expect("host");
+        let visible = |cx: &guiraffe_gpui::App| -> Vec<u64> {
+            let toasts = host.read(cx).toasts().visible();
+            toasts.iter().map(|toast| toast.id.0).collect()
+        };
+        assert_eq!(visible(cx), [1]);
+        assert_eq!(host.read(cx).toasts().queued().len(), 1);
+        OverlayHost::dismiss_toast(window, cx, ToastId(1)).expect("dismiss");
+        assert_eq!(visible(cx), [2]);
     })
     .expect("window");
 }
 #[guiraffe_gpui::test]
-fn review_1_later_unmanaged_arrival_requeues_and_releases_capacity(cx: &mut TestAppContext) {
-    use crate::kit::{WindowExt, notification::Notification};
-    use guiraffe_components::kit::theme::Theme;
-    struct Other;
+fn a_modal_answers_once(cx: &mut TestAppContext) {
+    use guiraffe_components::kit::base::actions::Confirm;
     cx.update(init);
     let handle = open(cx);
-    cx.update(|cx| Theme::global_mut(cx).notification.max_items = 1);
+    let answers = Rc::new(Cell::new(0));
+    let closes = Rc::new(Cell::new(0));
     cx.update_window(handle.into(), |_, window, cx| {
-        OverlayHost::notify(window, cx, Toast::new(ToastId(1), "managed")).expect("toast");
-        window.push_notification(
-            Notification::new()
-                .id::<Other>()
-                .message("unmanaged")
-                .autohide(false),
-            cx,
-        );
+        let (answered, closed) = (answers.clone(), closes.clone());
+        OverlayHost::open(window, cx, Policy::default(), move |modal, _, _| {
+            let (answered, closed) = (answered.clone(), closed.clone());
+            modal
+                .on_ok(move |_, _, _| {
+                    answered.set(answered.get() + 1);
+                    true
+                })
+                .on_close(move |_, _, _| closed.set(closed.get() + 1))
+        })
+        .expect("open");
         window.render_frame(cx);
-    })
-    .expect("show");
-    cx.run_until_parked();
-    cx.update_window(handle.into(), |_, window, cx| {
-        let host = OverlayHost::entity(window, cx).expect("host");
-        assert!(host.read(cx).toasts().visible().is_empty());
-        assert_eq!(host.read(cx).toasts().queued().len(), 1);
-        window.remove_notification::<Other>(cx);
-    })
-    .expect("requeue");
-    cx.run_until_parked();
-    cx.background_executor
-        .advance_clock(std::time::Duration::from_millis(500));
-    cx.run_until_parked();
-    cx.update_window(handle.into(), |_, window, cx| {
+        let modal = window.focused(cx).expect("modal focus");
+        let confirm = Confirm { secondary: false };
+        // Before the next redraw, and again while the exit transition draws the modal.
+        modal.dispatch_action(&confirm, window, cx);
+        modal.dispatch_action(&confirm, window, cx);
         window.render_frame(cx);
+        modal.dispatch_action(&confirm, window, cx);
     })
-    .expect("frame");
-    cx.run_until_parked();
-    cx.update_window(handle.into(), |_, window, cx| {
-        assert_eq!(
-            OverlayHost::entity(window, cx)
-                .expect("host")
-                .read(cx)
-                .toasts()
-                .visible()
-                .len(),
-            1
-        )
-    })
-    .expect("promoted");
+    .expect("window");
+    assert_eq!((answers.get(), closes.get()), (1, 1));
 }
 #[guiraffe_gpui::test]
 fn review_4_stacked_confirm_resolves_its_own_id(cx: &mut TestAppContext) {
@@ -853,35 +796,6 @@ fn review_8_tooltip_ui_uses_cross_axis_solver(cx: &mut TestAppContext) {
         );
     })
     .expect("position");
-}
-#[guiraffe_gpui::test]
-fn review_5_remove_managed_id_below_unmanaged_without_closing_it(cx: &mut TestAppContext) {
-    use crate::kit::WindowExt;
-    cx.update(init);
-    let handle = open(cx);
-    cx.update_window(handle.into(), |_, window, cx| {
-        let id = OverlayHost::open(window, cx, Policy::default(), |d, _, _| d.title("managed"))
-            .expect("managed");
-        window.open_dialog(cx, |d, _, _| {
-            d.title("native")
-                .child(div().id("unmanaged-marker").test_support().child("keep"))
-        });
-        OverlayHost::close(window, cx, id).expect("close owned");
-        window.render_frame(cx);
-        assert!(
-            window.try_find("unmanaged-marker").is_some(),
-            "closing by managed id must preserve the native top dialog"
-        );
-        assert!(
-            OverlayHost::entity(window, cx)
-                .expect("host")
-                .read(cx)
-                .stack()
-                .entries()
-                .is_empty()
-        );
-    })
-    .expect("window");
 }
 #[guiraffe_gpui::test]
 fn review_5_remove_middle_of_three_mixed_policy_modals(cx: &mut TestAppContext) {
@@ -982,56 +896,6 @@ fn review_13_loading_blocks_keyboard_then_restores_input(cx: &mut TestAppContext
         assert_eq!(view.read(cx).input.read(cx).value(), "y");
     })
     .expect("input");
-}
-#[guiraffe_gpui::test]
-fn review_5_native_close_restores_focus_after_managed_removal(cx: &mut TestAppContext) {
-    use crate::kit::WindowExt;
-    cx.update(init);
-    let handle = open(cx);
-    let original = cx
-        .update_window(handle.into(), |_, window, cx| {
-            let original = window.focused(cx);
-            let id = OverlayHost::open(window, cx, Policy::default(), |d, _, _| d.title("owned"))
-                .expect("owned");
-            window.open_dialog(cx, |d, _, _| d.title("external"));
-            window.render_frame(cx);
-            OverlayHost::close(window, cx, id).expect("remove owned");
-            window.close_dialog(cx);
-            window.render_frame(cx);
-            original
-        })
-        .expect("close");
-    cx.run_until_parked();
-    cx.update_window(handle.into(), |_, window, cx| {
-        assert_eq!(window.focused(cx), original)
-    })
-    .expect("restored");
-}
-#[guiraffe_gpui::test]
-fn review_5_managed_dialog_can_open_above_existing_native(cx: &mut TestAppContext) {
-    use crate::kit::WindowExt;
-    cx.update(init);
-    let handle = open(cx);
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.open_dialog(cx, |dialog, _, _| dialog.title("external"));
-        let id = OverlayHost::open(window, cx, Policy::default(), |dialog, _, _| {
-            dialog.child(
-                div()
-                    .id("managed-over-native")
-                    .test_support()
-                    .child("visible"),
-            )
-        })
-        .expect("managed");
-        window.render_frame(cx);
-        assert!(
-            window.try_find("managed-over-native").is_some(),
-            "opening a managed modal must not queue it invisibly behind a native dialog"
-        );
-        OverlayHost::close(window, cx, id).expect("close managed");
-        assert!(window.has_active_dialog(cx));
-    })
-    .expect("window");
 }
 #[guiraffe_gpui::test]
 fn review_5_drawer_and_modals_rechain_focus_on_middle_removal(cx: &mut TestAppContext) {
@@ -1191,7 +1055,6 @@ fn escape_closes_popover_before_its_modal_and_restores_focus(cx: &mut TestAppCon
 
 #[guiraffe_gpui::test]
 fn validation_failure_keeps_modal_and_focus_inside(cx: &mut TestAppContext) {
-    use crate::kit::dialog::DialogAction;
     use guiraffe_components::kit::button::Button;
 
     cx.update(init);
@@ -1201,7 +1064,7 @@ fn validation_failure_keeps_modal_and_focus_inside(cx: &mut TestAppContext) {
         let recorded = attempts.clone();
         let id = OverlayHost::open(window, cx, Policy::default(), move |d, _, _| {
             let recorded = recorded.clone();
-            d.footer(DialogAction::new().child(Button::new("validate").label("Save")))
+            d.footer(ModalAction::new().child(Button::new("validate").label("Save")))
                 .on_ok(move |_, _, _| {
                     recorded.set(recorded.get() + 1);
                     false

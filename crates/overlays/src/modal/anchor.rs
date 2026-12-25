@@ -2,7 +2,7 @@ use guiraffe_gpui::{
     Action, App, FocusHandle, InteractiveElement as _, IntoElement, Styled, Window, div,
 };
 
-/// A focus node of a dialog control's own, so the control can dispatch its
+/// A focus node of a modal control's own, so the control can dispatch its
 /// action on the dialog it sits in rather than on whatever holds focus when
 /// it is clicked.
 ///
@@ -16,11 +16,11 @@ use guiraffe_gpui::{
 /// Create it where the control renders, so the keyed state lives in that
 /// control's scope, and place [`Self::element`] inside the control.
 #[derive(Clone)]
-pub(crate) struct DialogDispatchAnchor {
+pub(crate) struct DispatchAnchor {
     handle: FocusHandle,
 }
 
-impl DialogDispatchAnchor {
+impl DispatchAnchor {
     pub(crate) fn new(key: &'static str, window: &mut Window, cx: &mut App) -> Self {
         let handle = window
             .use_keyed_state(key, cx, |_, cx| cx.focus_handle())

@@ -2,7 +2,7 @@
 
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Duration};
 
-use crate::kit::dialog::{DialogAction, DialogClose, DialogFooter};
+use crate::modal::{ModalAction, ModalClose, ModalFooter};
 use guiraffe_components::kit::button::Button;
 use guiraffe_core::{
     Severity, Size,
@@ -67,7 +67,6 @@ struct ModalContent {
     label: Option<SharedString>,
     overlay: bool,
     close_button: bool,
-    resizable: bool,
 }
 
 type SharedModalContent = Rc<RefCell<(ModalContent, [Option<EventHandler>; 3])>>;
@@ -134,7 +133,6 @@ impl DocumentModal {
                     label: None,
                     close_button: false,
                     overlay: node.prop(7).as_bool().unwrap_or(true),
-                    resizable: node.prop(8).as_bool().unwrap_or(true),
                 },
                 handlers: [None, None, node.handler(0)],
                 error: node.handler(1),
@@ -161,7 +159,6 @@ impl DocumentModal {
                 cancel: text(4),
                 overlay: node.prop(7).as_bool().unwrap_or(true),
                 close_button: node.prop(8).as_bool().unwrap_or(true),
-                resizable: false,
                 width: node.prop(9).as_f64().map(|width| width as f32),
                 offset_top: node
                     .prop(11)
@@ -197,14 +194,14 @@ fn modal_contents(mut modal: Modal, content: &ModalContent, latest: SharedModalC
         modal = modal.accessibility_label(label);
     }
     if content.ok.is_some() || content.cancel.is_some() {
-        let mut footer = DialogFooter::new();
+        let mut footer = ModalFooter::new();
         if let Some(label) = content.cancel.clone() {
             footer =
-                footer.child(DialogClose::new().trigger(move |button| button.label(label.clone())));
+                footer.child(ModalClose::new().trigger(move |button| button.label(label.clone())));
         }
         if let Some(label) = content.ok.clone() {
             footer = footer
-                .child(DialogAction::new().child(Button::new("document-modal-ok").label(label)));
+                .child(ModalAction::new().child(Button::new("document-modal-ok").label(label)));
         }
         modal = modal.footer(footer);
     }
@@ -298,7 +295,6 @@ impl RenderOnce for DocumentModal {
                                             .title(config.title.clone())
                                             .child(config.message.clone())
                                             .overlay(config.overlay)
-                                            .resizable(config.resizable)
                                     },
                                     move |window, cx| invoke(&close, 2, window, cx),
                                 )

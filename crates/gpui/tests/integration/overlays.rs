@@ -9,12 +9,16 @@ use guiraffe_gpui::{
     AppContext, Bounds, Context, Entity, Focusable, TestAppContext, Window, div, point, prelude::*,
     px, size,
 };
-use guiraffe_overlays::kit::{
-    WindowExt,
-    dialog::{DialogAction, DialogClose, DialogFooter},
-    notification::Notification,
+use guiraffe_overlays::{
+    Drawer, ModalAction, ModalClose, ModalFooter, OverlayHost,
+    stack::Policy,
+    toast::{Toast, ToastId},
 };
 use std::time::Duration;
+
+/// The first modal a window opens: its host, and the surface inside.
+const DIALOG: (&str, u64) = ("dialog", 1);
+const SURFACE: (&str, u64) = ("managed-dialog-surface", 1);
 
 struct Workspace {
     saved: Entity<InputState>,
@@ -37,14 +41,14 @@ impl Render for Workspace {
                     .on_click(move |_, window, cx| {
                         let draft = draft.clone();
                         let saved = saved.clone();
-                        window.open_dialog(cx, move |dialog, _, _| {
+                        OverlayHost::open(window, cx, Policy::default(), move |dialog, _, _| {
                             let draft = draft.clone();
                             let saved = saved.clone();
                             dialog
                                 .title("Edit profile")
                                 .child(Input::new(&draft).id("name"))
-                                .footer(DialogFooter::new().child(
-                                    DialogAction::new().child(Button::new("ok").label("Save")),
+                                .footer(ModalFooter::new().child(
+                                    ModalAction::new().child(Button::new("ok").label("Save")),
                                 ))
                                 .on_ok(move |_, window, cx| {
                                     if draft.read(cx).value().is_empty() {
@@ -53,34 +57,33 @@ impl Render for Workspace {
                                     let value = draft.read(cx).value();
                                     saved
                                         .update(cx, |input, cx| input.set_value(value, window, cx));
-                                    window.push_notification(
-                                        Notification::new()
-                                            .message("Profile saved")
-                                            .autohide(false),
-                                        cx,
-                                    );
+                                    let mut toast = Toast::new(ToastId(1), "Profile saved");
+                                    toast.auto_close = None;
+                                    OverlayHost::notify(window, cx, toast).expect("toast");
                                     true
                                 })
-                        });
+                        })
+                        .expect("modal");
                     }),
             )
             .child(
                 Button::new("inspect")
                     .label("Inspect…")
                     .on_click(|_, window, cx| {
-                        window.open_sheet(cx, |sheet, _, _| {
-                            sheet.title("Inspector").child("Details")
-                        });
+                        Drawer::new()
+                            .open(window, cx, |panel, _, _| {
+                                panel.title("Inspector").child("Details")
+                            })
+                            .expect("drawer");
                     }),
             )
             .child(
                 Button::new("notify")
                     .label("Notify")
                     .on_click(|_, window, cx| {
-                        window.push_notification(
-                            Notification::new().message("Updated").autohide(true),
-                            cx,
-                        );
+                        let host = OverlayHost::entity(window, cx).expect("host");
+                        let id = ToastId(host.read(cx).toasts().visible().len() as u64);
+                        OverlayHost::notify(window, cx, Toast::new(id, "Updated")).expect("toast");
                     }),
             )
     }
@@ -107,14 +110,14 @@ async fn dialog_validates_scoped_input_saves_and_dismisses_notification(cx: &mut
     })
     .unwrap();
     cx.wait_for(handle.into(), Duration::from_secs(1), |window, _| {
-        window.try_find("dialog").is_some()
+        window.try_find(DIALOG).is_some()
     })
     .await;
     cx.update_window(handle.into(), |_, window, cx| {
-        let dialog = window.within("dialog").find("surface").bounds();
+        let dialog = window.find(SURFACE).bounds();
         assert!(dialog.left() >= px(0.) && dialog.right() <= window.viewport_size().width);
         assert!(dialog.top() >= px(0.) && dialog.bottom() <= window.viewport_size().height);
-        window.within("dialog").click("ok", cx);
+        window.within(DIALOG).click("ok", cx);
     })
     .unwrap();
     cx.run_until_parked();
@@ -122,20 +125,17 @@ async fn dialog_validates_scoped_input_saves_and_dismisses_notification(cx: &mut
         window.render_frame(cx);
         assert!(window.try_find("notification").is_none());
         assert!(
-            window.find("dialog").visible(),
+            window.find(DIALOG).visible(),
             "empty input must prevent confirmation"
         );
-        window.within("dialog").click("name", cx);
-        window.within("dialog").input("Ada 中文", cx);
-        assert_eq!(
-            window.within("dialog").find("name").value(),
-            Some("Ada 中文")
-        );
-        window.within("dialog").click("ok", cx);
+        window.within(DIALOG).click("name", cx);
+        window.within(DIALOG).input("Ada 中文", cx);
+        assert_eq!(window.within(DIALOG).find("name").value(), Some("Ada 中文"));
+        window.within(DIALOG).click("ok", cx);
     })
     .unwrap();
     cx.wait_for(handle.into(), Duration::from_secs(1), |window, _| {
-        window.try_find("dialog").is_none() && window.try_find("notification").is_some()
+        window.try_find(DIALOG).is_none() && window.try_find("notification").is_some()
     })
     .await;
     // Toast entrance (400 ms) runs on the test clock.
@@ -196,7 +196,7 @@ async fn escape_dismisses_dialog_and_sheet_and_restores_focus(cx: &mut TestAppCo
     })
     .unwrap();
     cx.wait_for(handle.into(), Duration::from_secs(1), |window, _| {
-        window.try_find("dialog").is_some()
+        window.try_find(DIALOG).is_some()
     })
     .await;
     cx.update_window(handle.into(), |_, window, cx| {
@@ -204,7 +204,7 @@ async fn escape_dismisses_dialog_and_sheet_and_restores_focus(cx: &mut TestAppCo
     })
     .unwrap();
     cx.wait_for(handle.into(), Duration::from_secs(1), |window, _| {
-        window.try_find("dialog").is_none() && window.find("name").focused() == Some(true)
+        window.try_find(DIALOG).is_none() && window.find("name").focused() == Some(true)
     })
     .await;
     cx.update_window(handle.into(), |_, window, cx| {
@@ -318,7 +318,7 @@ async fn notification_auto_dismisses_after_its_timer(cx: &mut TestAppContext) {
 }
 
 /// A view with one focusable control behind a dialog whose footer carries
-/// both the confirm action and a `DialogClose` trigger.
+/// both the confirm action and a `ModalClose` trigger.
 struct Stealer {
     outside: Entity<InputState>,
 }
@@ -332,26 +332,24 @@ impl Render for Stealer {
                 Button::new("open")
                     .label("Open…")
                     .on_click(|_, window, cx| {
-                        window.open_dialog(cx, |dialog, _, _| {
+                        OverlayHost::open(window, cx, Policy::default(), |dialog, _, _| {
                             dialog.title("Stolen focus").footer(
-                                DialogFooter::new()
+                                ModalFooter::new()
                                     .child(div().id("footer-close").child(
-                                        DialogClose::new().trigger(|button| button.label("Cancel")),
+                                        ModalClose::new().trigger(|button| button.label("Cancel")),
                                     ))
-                                    .child(
-                                        DialogAction::new().child(Button::new("ok").label("OK")),
-                                    ),
+                                    .child(ModalAction::new().child(Button::new("ok").label("OK"))),
                             )
-                        });
+                        })
+                        .expect("modal");
                     }),
             )
             .child(
                 Button::new("open-alert")
                     .label("Alert…")
                     .on_click(|_, window, cx| {
-                        window.open_alert_dialog(cx, |dialog, _, _| {
-                            dialog.title("Stolen focus").confirm()
-                        });
+                        OverlayHost::confirm(window, cx, "Stolen focus", "Continue?")
+                            .expect("confirm");
                     }),
             )
     }
@@ -376,7 +374,7 @@ async fn open_dialog_and_steal_focus(
     })
     .unwrap();
     cx.wait_for(handle.into(), Duration::from_secs(1), |window, _| {
-        window.try_find("dialog").is_some()
+        window.try_find(DIALOG).is_some()
     })
     .await;
     cx.update_window(handle.into(), |root, window, cx| {
@@ -398,11 +396,11 @@ async fn open_dialog_and_steal_focus(
 async fn dialog_action_confirms_its_dialog_when_focus_was_stolen(cx: &mut TestAppContext) {
     let handle = open_dialog_and_steal_focus(cx, "open").await;
     cx.update_window(handle, |_, window, cx| {
-        window.within("dialog").click("ok", cx);
+        window.within(DIALOG).click("ok", cx);
     })
     .unwrap();
     cx.wait_for(handle, Duration::from_secs(1), |window, _| {
-        window.try_find("dialog").is_none()
+        window.try_find(DIALOG).is_none()
     })
     .await;
 }
@@ -412,13 +410,13 @@ async fn dialog_close_trigger_cancels_its_dialog_when_focus_was_stolen(cx: &mut 
     let handle = open_dialog_and_steal_focus(cx, "open").await;
     cx.update_window(handle, |_, window, cx| {
         window
-            .within("dialog")
+            .within(DIALOG)
             .within("footer-close")
             .click("close", cx);
     })
     .unwrap();
     cx.wait_for(handle, Duration::from_secs(1), |window, _| {
-        window.try_find("dialog").is_none()
+        window.try_find(DIALOG).is_none()
     })
     .await;
 }
@@ -429,11 +427,11 @@ async fn alert_dialog_default_buttons_reach_their_dialog_when_focus_was_stolen(
 ) {
     let handle = open_dialog_and_steal_focus(cx, "open-alert").await;
     cx.update_window(handle, |_, window, cx| {
-        window.within("dialog").click("ok", cx);
+        window.within(DIALOG).click("ok", cx);
     })
     .unwrap();
     cx.wait_for(handle, Duration::from_secs(1), |window, _| {
-        window.try_find("dialog").is_none()
+        window.try_find(DIALOG).is_none()
     })
     .await;
 }

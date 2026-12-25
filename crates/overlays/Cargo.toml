@@ -20,10 +20,7 @@ guiraffe-icons.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-motion.workspace = true
-serde.workspace = true
-smallvec.workspace = true
 futures = { version = "0.3", optional = true, default-features = false, features = ["std", "async-await"] }
-uuid = "1.10"
 web-time = "1"
 thiserror = { version = "2", optional = true }
 

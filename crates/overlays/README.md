@@ -5,19 +5,18 @@ For managed windows, return the idempotent `root(content, window, cx)` helper fr
 `WindowManager::open`; it also caches application content during leaf updates.
 
 - `modals::{open, confirm, close, close_all, register_context, open_context}`:
-  independently identified modal layers, context factories and awaitable confirms.
-  `close` removes any owned ID and re-chains focus, without popping native dialogs.
-- `Modal` is the managed builder. Existing repository builder call sites compile through inference; explicit
-  `guiraffe_overlays::kit::dialog::Dialog` annotations must become `Modal`. The adapter
-  uses Base Dialog focus/actions and Controls title/content/footer/close parts.
-  GUIraffe owns IDs, focus restoration and guiraffe-motion Presence transitions.
-- `Drawer`: four-sided Controls Sheet. One Sheet per window; open it before modals.
-  It can subsequently be removed by ID from beneath those modal layers.
-- `notifications::{show, update, hide, clean, set_limit}`: pure FIFO scheduling,
-  six positions, progress and hover pause, with native notification presentation.
-  Managed delivery is always InApp. Unmanaged notes reduce available admission
-  capacity; hidden work queues without consuming its lifetime. Updates preserve
-  native entity/order and hover state. Timers stop when all timed notes pause.
+  stacked modals, context factories and awaitable confirms. `close` removes any layer by ID,
+  whatever is above it, and focus goes back to where it was.
+- `Modal` is the builder: title, content, footer, `alert` for a message that needs an answer.
+  Build the surface from `ModalHeader`, `ModalTitle`, `ModalDescription`, `ModalContent` and
+  `ModalFooter`; `ModalAction` confirms and `ModalClose` cancels the modal they sit in, even
+  when focus is elsewhere. A modal answers once.
+- `Drawer`: a modal panel on any of the four sides. One per window; open it before modals.
+  It can then be removed by ID from beneath them.
+- `notifications::{show, update, hide, clean, set_limit}`: toasts in six positions, with
+  severity, an action button, progress and hover pause. Toasts over the limit (and over the
+  theme's `NotificationSettings::max_items`) queue without using up their time. An update
+  keeps the card and its place. Timers stop when every timed toast is paused.
 - `spotlight::{SpotlightState, Spotlight, SpotlightPresentation}`: the command bar. `SpotlightState` (Control)
   holds `SpotlightAction`s (title, description, group, keywords, icon, shortcut chips,
   disabled), pinned ids and recents, an optional filter override and labels; it emits
@@ -47,12 +46,8 @@ For managed windows, return the idempotent `root(content, window, cx)` helper fr
 Key contexts: `GrModalEscapeDisabled > Sheet`, `GrSpotlight`, and
 `GrSpotlight > Input`. Applications may override their bindings.
 
-Native and managed modal storage is independent. A focused native dialog covers
-managed layers; opening a managed modal focuses and presents it above an existing
-native one. ID-based managed operations never close an unrelated native dialog.
-Direct native Sheet operations bypass Drawer IDs, so use the managed service for
-owned sheets. Prefer WeakEntity captures in context factories; window-close
-cleanup also breaks accidental strong Root/host cycles.
+Text selection stays inside the topmost modal or drawer. Prefer WeakEntity captures in context
+factories; closing the window also breaks accidental strong Root/host cycles.
 
 ```sh
 cargo run -p guiraffe-overlays --example overlays

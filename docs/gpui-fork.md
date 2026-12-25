@@ -87,8 +87,8 @@ built on it.
 
 The Kit crates are absorbed. The remaining styled controls are `guiraffe_components::kit`, their
 headless halves `guiraffe_components::kit::base`; the dock is in `guiraffe-dnd`, the calendar and
-time field in `guiraffe-inputs`, the icons in `guiraffe-icons`, and the dialogs, sheets and
-notifications in `guiraffe_overlays::kit`. Their code is unchanged apart from paths, with its lint
+time field in `guiraffe-inputs` and the icons in `guiraffe-icons`. The dialogs, sheets and
+notifications are gone: `guiraffe-overlays` has one modal, drawer and toast. The remaining code is unchanged apart from paths, with its lint
 debt allowed per module (plan R3); Phase 2 of #299 turns each into the one GUIraffe control.
 
 Core knows nothing of these controls: they register their colour table as a `ThemeLayer`

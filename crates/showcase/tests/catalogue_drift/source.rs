@@ -82,7 +82,6 @@ fn rust_files(dir: &Path) -> Vec<std::path::PathBuf> {
         if path.ends_with("components/src/kit")
             || path.ends_with("dnd/src/dock/engine")
             || path.ends_with("dnd/src/dock/skin")
-            || path.ends_with("overlays/src/kit")
         {
             continue;
         }

@@ -80,8 +80,11 @@ fn kind(surface: &str) -> Option<&'static str> {
         "layout::Stack" => "stack",
         "markdown::MarkdownView" | "markdown::MarkdownState" => "markdown",
         "mermaid::Host" | "mermaid::MermaidView" | "mermaid::MermaidViewState" => "mermaid",
-        "overlays::Modals" | "overlays::Modal" => "modal",
-        "overlays::Drawer" => "drawer",
+        "overlays::Modals"
+        | "overlays::Modal"
+        | "overlays::ModalAction"
+        | "overlays::ModalClose" => "modal",
+        "overlays::Drawer" | "overlays::DrawerPanel" => "drawer",
         "overlays::OverlayHost" => "toast-tray",
         "overlays::Popover" => "popover",
         "overlays::HoverCard" => "hover-card",
@@ -1734,6 +1737,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "layout::AppShellState::toggle_aside",
         "Imperative toggle of local state. Documents drive aside-collapsed.",
+    ),
+    (
+        "overlays::DrawerPanel::footer",
+        "Arbitrary elements under the scrolling body. Documents give a title and a message.",
+    ),
+    (
+        "overlays::Modal::alert",
+        "Accessible role for a modal whose content the Rust host writes itself.",
     ),
     (
         "overlays::OverlayHost::close_all",
@@ -4213,6 +4224,7 @@ fn covered(surface: &str) -> bool {
                 ("overlays::Modal", "content") => "message".into(),
                 ("overlays::Modal", "footer") => "ok-label".into(),
                 ("overlays::Modal", "w") => "width".into(),
+                ("overlays::ModalClose", "trigger") => "cancel-label".into(),
                 ("layout::AppShellState", "collapse_navbar" | "expand_navbar") => {
                     "navbar-collapsed".into()
                 }

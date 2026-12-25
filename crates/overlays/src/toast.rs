@@ -1,4 +1,11 @@
 //! Deterministic toast admission and timekeeping; queued toasts start their clock on promotion.
+mod card;
+mod lifecycle;
+mod list;
+mod stack;
+pub(crate) use card::ToastCard;
+pub(crate) use list::ToastList;
+
 use guiraffe_core::Severity;
 use std::{collections::VecDeque, time::Duration};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -22,6 +29,20 @@ impl ToastPosition {
         Self::BottomCenter,
         Self::BottomRight,
     ];
+    fn is_top(self) -> bool {
+        matches!(self, Self::TopLeft | Self::TopCenter | Self::TopRight)
+    }
+    fn anchor(self) -> guiraffe_gpui::Anchor {
+        use guiraffe_gpui::Anchor;
+        match self {
+            Self::TopLeft => Anchor::TopLeft,
+            Self::TopCenter => Anchor::TopCenter,
+            Self::TopRight => Anchor::TopRight,
+            Self::BottomLeft => Anchor::BottomLeft,
+            Self::BottomCenter => Anchor::BottomCenter,
+            Self::BottomRight => Anchor::BottomRight,
+        }
+    }
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Toast {

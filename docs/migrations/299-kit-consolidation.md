@@ -64,17 +64,24 @@ Both `Lg` and `Xl` currently map to `Large`.
 
 ### Dialogs, sheets and notifications
 
-They live in `guiraffe-overlays`. Call `guiraffe_overlays::init(cx)` before opening a window;
-`guiraffe_components::init` alone no longer installs them, and opening a dialog in such a
-window panics with a message saying so.
+`guiraffe-overlays` has one of each, owned by the window's `OverlayHost`. Call
+`guiraffe_overlays::init(cx)` before opening a window; without it the calls below return
+`OverlayError::MissingRoot`.
 
-| Item | New path |
+| Removed | Use |
 |---|---|
-| `WindowExt` (dialogs, sheets, notifications) | `guiraffe_overlays::kit::WindowExt` |
-| `dialog::*`, `sheet::Sheet`, `notification::{Notification, NotificationType}` | `guiraffe_overlays::kit::{dialog, sheet, notification}` |
-| Headless `Dialog`, `AlertDialog`, `Sheet`, `Toast*` parts | `guiraffe_overlays::kit::base` |
-| `NotificationSettings`, `NotificationDelivery`, `SheetSettings` | `guiraffe_components::kit::theme` |
+| `window.open_dialog(cx, build)` | `OverlayHost::open(window, cx, Policy::default(), build)`, which returns the ID to close it with |
+| `window.open_alert_dialog` with `confirm()` | `OverlayHost::confirm(window, cx, title, message)`, or `Modal::alert` for your own content |
+| `window.close_dialog`, `close_all_dialogs` | `OverlayHost::close(window, cx, id)`, `close_all` |
+| `window.open_sheet`, `open_sheet_at` | `Drawer::new().position(Side::Left).open(window, cx, build)` |
+| `window.push_notification(note, cx)` | `OverlayHost::notify(window, cx, Toast::new(ToastId(1), message))`. A toast has a severity instead of a type, and `auto_close: None` instead of `autohide(false)`. |
+| `window.remove_notification`, `clear_notifications` | `OverlayHost::dismiss_toast`, `clear_toasts` |
+| `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogContent`, `DialogFooter`, `DialogAction`, `DialogClose` | The `Modal…` part of the same name in `guiraffe_overlays` |
+| Headless `Dialog`, `AlertDialog`, `Sheet`, `Toast*` parts | No replacement; build on `Modal`, `Drawer` and `Toast` |
+| `NotificationDelivery`, `NotificationSettings::{placement, delivery}` | `Toast::position`, and `desktop::DesktopNotification` for system notifications |
 | `window.focused_input(cx)`, `window.has_focused_input(cx)` | `guiraffe_components::kit::input::InputWindowExt` |
+
+The document widget `drawer` no longer has `resizable`, which never did anything.
 
 A `RootPlugin` can set `const ORDER: i32` to place itself under (negative) or over (positive)
 the plugins that use the default of 0. Equal orders keep registration order.

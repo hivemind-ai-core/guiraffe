@@ -1,7 +1,7 @@
-//! Text selection stays inside the topmost dialog or sheet.
-use crate::kit::window_layers::WindowLayers;
+//! Text selection stays inside the topmost modal or drawer.
+use crate::{Drawer, OverlayHost, stack::Policy};
 use guiraffe_components::kit::{
-    Placement, Root,
+    Root,
     base::TextSelection,
     text::{TextView, TextViewState},
 };
@@ -26,7 +26,7 @@ fn drag_through(
 ) {
     assert!(points.len() >= 2);
     let from = points[0];
-    let to = *points.last().unwrap();
+    let to = points[points.len() - 1];
 
     cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
     cx.update(|window, cx| {
@@ -47,11 +47,11 @@ fn drag_through(
 }
 
 fn window_selected_text(cx: &mut VisualTestContext) -> String {
-    cx.update(|window, cx| TextSelection::selected_text(window, cx))
+    cx.update(TextSelection::selected_text)
 }
 
 /// A view with a selectable TextView used as Root content. Root mounts the
-/// Dialog/Sheet layers automatically, so a real modal can be opened above it.
+/// overlay layers automatically, so a real modal can be opened above it.
 struct ModalScopeTestView {
     focus_handle: FocusHandle,
     base: Entity<TextViewState>,
@@ -86,7 +86,7 @@ fn setup_modal(cx: &mut TestAppContext) -> (Entity<ModalScopeTestView>, &mut Vis
         root.view()
             .clone()
             .downcast::<ModalScopeTestView>()
-            .unwrap()
+            .expect("test view")
     });
     cx.run_until_parked();
     cx.update(|window, cx| {
@@ -112,15 +112,10 @@ fn open_dialog_with_text(cx: &mut VisualTestContext, text: &'static str) -> Enti
     let state = cx.update(|_, cx| cx.new(|cx| TextViewState::markdown(text, cx)));
     let state_for_builder = state.clone();
     cx.update(|window, cx| {
-        WindowLayers::update(window, cx, |root, window, cx| {
-            root.open_dialog(
-                move |dialog, _, _| {
-                    dialog.child(TextView::new(&state_for_builder).selectable(true))
-                },
-                window,
-                cx,
-            );
-        });
+        OverlayHost::open(window, cx, Policy::default(), move |modal, _, _| {
+            modal.child(TextView::new(&state_for_builder).selectable(true))
+        })
+        .expect("modal");
     });
     settle(cx);
     state
@@ -130,14 +125,11 @@ fn open_sheet_with_text(cx: &mut VisualTestContext, text: &'static str) -> Entit
     let state = cx.update(|_, cx| cx.new(|cx| TextViewState::markdown(text, cx)));
     let state_for_builder = state.clone();
     cx.update(|window, cx| {
-        WindowLayers::update(window, cx, |root, window, cx| {
-            root.open_sheet_at(
-                Placement::Right,
-                move |sheet, _, _| sheet.child(TextView::new(&state_for_builder).selectable(true)),
-                window,
-                cx,
-            );
-        });
+        Drawer::new()
+            .open(window, cx, move |panel, _, _| {
+                panel.child(TextView::new(&state_for_builder).selectable(true))
+            })
+            .expect("drawer");
     });
     settle(cx);
     state

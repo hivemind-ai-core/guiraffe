@@ -1,24 +1,36 @@
-//! Managed modal surfaces reuse Base focus/action handling and Controls content parts.
-use crate::kit::base::Dialog as BaseDialog;
-use crate::kit::dialog::{DialogClose, DialogContent, DialogTitle};
+//! Modals: the [`Modal`] builder, its parts, and the entity that keeps one open.
+mod anchor;
+mod parts;
+#[cfg(test)]
+mod selection_tests;
+mod surface;
+
+pub use parts::{
+    ModalAction, ModalClose, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle,
+};
+pub(crate) use surface::init;
+
 use crate::{OverlayHost, stack::OverlayId};
 use guiraffe_components::kit::StyledExt;
-use guiraffe_components::kit::base::TestSupportExt;
+use guiraffe_components::kit::base::{
+    TestSupportExt, TextSelectionScopeExt as _, TextSelectionScopeId,
+};
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,
-    ParentElement, Render, StyleRefinement, Styled, Window, div, prelude::FluentBuilder, px,
+    ParentElement, Render, Role, StyleRefinement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use guiraffe_motion::{
     MotionPrefs, Presence, Transition, TransitionKind, framed, sample_presence, set_presence,
 };
 use std::rc::Rc;
+use surface::ModalSurface;
 type Decision = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> bool>;
 type Closed = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
-type Content = Rc<dyn Fn(DialogContent, &mut Window, &mut App) -> DialogContent>;
+type Content = Rc<dyn Fn(ModalContent, &mut Window, &mut App) -> ModalContent>;
 pub(crate) type Builder = Rc<dyn Fn(Modal, &mut Window, &mut App) -> Modal>;
-/// Builder for independently identified managed dialogs. Controls' title/content/footer
-/// components and Base's focus trap/actions are retained; storage is owned by GUIraffe.
+/// Describes a modal opened with [`OverlayHost::open`]. The builder runs again whenever the
+/// modal redraws, so create entities before opening it, not inside the builder.
 pub struct Modal {
     title: Option<AnyElement>,
     content: Option<Content>,
@@ -32,6 +44,7 @@ pub struct Modal {
     width: guiraffe_gpui::Pixels,
     top: Option<guiraffe_gpui::Pixels>,
     label: Option<guiraffe_gpui::SharedString>,
+    alert: bool,
     on_ok: Decision,
     on_cancel: Decision,
     on_close: Closed,
@@ -57,6 +70,7 @@ impl Modal {
             width: px(Size::Xs.container_width()),
             top: None,
             label: None,
+            alert: false,
             on_ok: Rc::new(|_, _, _| true),
             on_cancel: Rc::new(|_, _, _| true),
             on_close: Rc::new(|_, _, _| {}),
@@ -68,7 +82,7 @@ impl Modal {
     }
     pub fn content(
         mut self,
-        build: impl Fn(DialogContent, &mut Window, &mut App) -> DialogContent + 'static,
+        build: impl Fn(ModalContent, &mut Window, &mut App) -> ModalContent + 'static,
     ) -> Self {
         self.content = Some(Rc::new(build));
         self
@@ -111,6 +125,11 @@ impl Modal {
         self.label = Some(label.into());
         self
     }
+    /// Announce the modal as an alert: a message that needs an answer before work goes on.
+    pub fn alert(mut self) -> Self {
+        self.alert = true;
+        self
+    }
     pub fn on_ok(
         mut self,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) -> bool + 'static,
@@ -145,6 +164,8 @@ impl Styled for Modal {
 }
 pub(crate) struct ManagedModal {
     pub focus: FocusHandle,
+    /// Text selection stays inside this scope while the modal is topmost.
+    pub selection_scope: TextSelectionScopeId,
     id: OverlayId,
     host: guiraffe_gpui::WeakEntity<OverlayHost>,
     build: Builder,
@@ -168,6 +189,7 @@ impl ManagedModal {
         set_presence(&mut presence, true, cx);
         Self {
             focus,
+            selection_scope: TextSelectionScopeId::new(),
             id,
             host,
             build,
@@ -208,9 +230,19 @@ impl Render for ManagedModal {
         let surface = theme.surfaces();
         let gap = px(Size::Md.spacing());
         let viewport = window.viewport_size();
-        let ok = modal.on_ok.clone();
-        let cancel = modal.on_cancel.clone();
-        let closed = modal.on_close.clone();
+        // The exit transition still draws the modal; it must not answer a second time.
+        let closing = self.closing;
+        // Read when the answer comes, since two can arrive before the next redraw.
+        let modal_entity = cx.weak_entity();
+        let once = |decision: Decision| -> Decision {
+            let modal = modal_entity.clone();
+            Rc::new(move |event, window, cx| {
+                modal
+                    .read_with(cx, |modal, _| !modal.closing)
+                    .unwrap_or(false)
+                    && decision(event, window, cx)
+            })
+        };
         let id = self.id;
         let host = self.host.clone();
         let body =
@@ -227,17 +259,17 @@ impl Render for ManagedModal {
                 .border_1()
                 .border_color(surface.border.to_hsla())
                 .refine_style(&modal.style)
-                .children(modal.title.map(|title| DialogTitle::new().child(title)))
+                .children(modal.title.map(|title| ModalTitle::new().child(title)))
                 .children(
                     modal
                         .content
-                        .map(|content| content(DialogContent::new(), window, cx)),
+                        .map(|content| content(ModalContent::new(), window, cx)),
                 )
                 .children(modal.children)
                 .children(modal.footer)
                 .when(modal.close_button, |body| {
                     body.child(div().absolute().top(gap).right(gap).child(
-                        DialogClose::new().trigger(|button| {
+                        ModalClose::new().trigger(|button| {
                             button
                                 .label("×")
                                 .accessibility_label("Close")
@@ -249,38 +281,34 @@ impl Render for ManagedModal {
             body,
             self.transition.kind.frame(visibility, Size::Md.spacing()),
         );
-        let dialog = BaseDialog::new(cx)
-            .open(true)
-            .layer(layer, topmost && !self.closing)
-            .focus_handle(self.focus.clone())
-            .close_on_escape(modal.keyboard && topmost && !self.closing)
-            .close_on_backdrop_press(modal.outside && !self.closing)
-            .when_some(modal.top, |dialog, top| dialog.items_start().pt(top))
-            .when_some(modal.label.clone(), |dialog, label| {
-                dialog.accessibility_label(label)
-            })
-            .when(modal.overlay, |dialog| {
-                dialog.backdrop(
+        let surface = ModalSurface::new(self.focus.clone())
+            .layer(layer)
+            .close_on_escape(modal.keyboard && topmost && !closing)
+            .close_on_backdrop_press(modal.outside && topmost && !closing)
+            .when(modal.alert, |surface| surface.role(Role::AlertDialog))
+            .when_some(modal.top, |surface, top| surface.items_start().pt(top))
+            .when_some(modal.label, |surface, label| surface.label(label))
+            .when(modal.overlay, |surface| {
+                surface.backdrop(
                     div()
                         .absolute()
                         .inset_0()
                         .bg(GuiraffeTheme::global(cx).scrim().to_hsla()),
                 )
             })
-            .on_ok(move |event, window, cx| ok(event, window, cx))
-            .on_cancel(move |event, window, cx| cancel(event, window, cx))
-            .on_close(move |event, window, cx| closed(event, window, cx))
+            .decisions(once(modal.on_ok), once(modal.on_cancel))
+            .on_close(modal.on_close)
             .request_close(move |confirmed, window, cx| {
                 if let Some(host) = host.upgrade() {
                     OverlayHost::settle_entity(&host, window, cx, id, confirmed);
                 }
             })
-            .popup(popup);
+            .popup(popup.text_selection_scope(self.selection_scope));
         div()
             .absolute()
             .inset_0()
             .occlude()
-            .child(dialog)
+            .child(surface)
             .into_any_element()
     }
 }
