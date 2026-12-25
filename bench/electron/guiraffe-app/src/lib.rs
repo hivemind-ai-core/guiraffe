@@ -10,6 +10,7 @@ pub mod validate;
 /// Initialize every crate the app uses (idempotent).
 pub fn init(cx: &mut guiraffe_gpui::App) {
     guiraffe_components::init(cx);
+    guiraffe_charts::init(cx);
     guiraffe_overlays::init(cx);
     guiraffe_chat::init(cx);
     guiraffe_datagrid::init(cx);

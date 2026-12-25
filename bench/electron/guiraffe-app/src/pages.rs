@@ -3,24 +3,29 @@
 
 use std::{sync::Arc, time::Duration};
 
-use guiraffe_gpui::{AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, prelude::*, px};
-use guiraffe_components::kit::{
-        ActiveTheme, Sizable,
-        button::{Button, ButtonVariants},
-        chart::{BarChart, LineChart},
-        checkbox::Checkbox,
-        form::{field as form_field, v_form},
-        input::{Input, InputEvent, InputState, Textarea, TextareaState},
-        select::{Select, SelectEvent, SelectState},
-    };
+use guiraffe_charts::{
+    Arrangement, Channels, ChartOptions, ChartSpec, ChartView, Layer, Mark, Orientation,
+    PreparedChart, Scale,
+};
 use guiraffe_chat::{
     Chat, ChatEvent, ChatProps, ChatState, Message, MessageId, Role, stream::PushError,
+};
+use guiraffe_components::kit::{
+    ActiveTheme, Sizable,
+    button::{Button, ButtonVariants},
+    checkbox::Checkbox,
+    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    select::{Select, SelectEvent, SelectState},
 };
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_core::{ColorName, Size};
 use guiraffe_datagrid::{
     Align, ArcSource, CellRef, ColumnDef, DataGrid, Filter, GridEvent, GridHandle, GridOptions,
     SelectionMode,
+};
+use guiraffe_gpui::{
+    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
+    Subscription, Task, Window, div, prelude::*, px,
 };
 use guiraffe_markdown::{MarkdownState, MarkdownView};
 use guiraffe_overlays::{
@@ -36,7 +41,47 @@ pub const CHAT_JSON: &str = include_str!("../../shared/chat.json");
 
 // ------------------------------------------------------------------ dashboard
 
+const CHART_HEIGHT: f32 = 280.;
+const THROUGHPUT: &str = "Throughput (req/s), last 60 s";
+const REGIONS: &str = "Load by region";
+
+fn charts(feed: &Feed) -> [PreparedChart; 2] {
+    let series = |title, mark, rows: Vec<(usize, u32)>| {
+        ChartSpec::new(title).layer(Layer::new(
+            mark,
+            rows,
+            Channels::new(|row: &(usize, u32)| row.0 as f64, |row| f64::from(row.1)),
+        ))
+    };
+    let mut line = series(
+        THROUGHPUT,
+        Mark::Line,
+        feed.throughput.iter().copied().enumerate().collect(),
+    );
+    // The comparison has no table toggle. Supply the values in the canvas
+    // accessibility labels without changing the visible dashboard.
+    line.summary = format!("{THROUGHPUT}, oldest first, {:?}", feed.throughput);
+    line.x.nice = false;
+    let mut bars = series(
+        REGIONS,
+        Mark::Bar(Arrangement::Group, Orientation::Vertical),
+        feed.regions.iter().copied().enumerate().collect(),
+    );
+    bars.summary = format!(
+        "{REGIONS}, R1 through R{}, {:?}",
+        feed.regions.len(),
+        feed.regions
+    );
+    bars.x.scale = Scale::Band {
+        labels: (1..=feed.regions.len()).map(|i| format!("R{i}")).collect(),
+        padding: 0.2,
+    };
+    bars.x.grid = false;
+    [line.prepare(), bars.prepare()]
+}
+
 pub struct Dashboard {
+    charts: [Entity<ChartView>; 2],
     feed: Feed,
     /// Ticks only while the dashboard is the current route (the shell flips this).
     pub active: bool,
@@ -51,6 +96,9 @@ impl Dashboard {
                 let alive = this.update(cx, |d, cx| {
                     if d.active {
                         d.feed.tick();
+                        for (view, chart) in d.charts.iter().zip(charts(&d.feed)) {
+                            view.update(cx, |view, cx| view.replace(chart, cx));
+                        }
                         cx.notify();
                     }
                 });
@@ -59,8 +107,19 @@ impl Dashboard {
                 }
             }
         });
+        let feed = Feed::new();
+        let options = ChartOptions {
+            height: CHART_HEIGHT,
+            legend: false,
+            data_table: false,
+            navigation: false,
+            keyboard: false,
+            ..Default::default()
+        };
+        let views = charts(&feed).map(|chart| ChartView::new(chart, options, cx));
         Self {
-            feed: Feed::new(),
+            charts: views,
+            feed,
             active: true,
             _ticker: ticker,
         }
@@ -79,26 +138,13 @@ fn panel(title: &'static str, chart: impl IntoElement) -> impl IntoElement {
     div().flex_1().min_w_0().child(
         Card::new()
             .child(Text::new(title).size(Size::Sm).dimmed(true))
-            .child(div().h(px(280.)).w_full().child(chart)),
+            .child(div().h(px(CHART_HEIGHT)).w_full().child(chart)),
     )
 }
 
 impl Render for Dashboard {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let feed = &self.feed;
-        let line: Vec<(usize, f64)> = feed
-            .throughput
-            .iter()
-            .enumerate()
-            .map(|(i, v)| (i, f64::from(*v)))
-            .collect();
-        let bars: Vec<(SharedString, f64)> = feed
-            .regions
-            .iter()
-            .enumerate()
-            .map(|(i, v)| (SharedString::from(format!("R{}", i + 1)), f64::from(*v)))
-            .collect();
-        let stroke = cx.theme().chart_1;
         div()
             .flex()
             .flex_col()
@@ -116,30 +162,8 @@ impl Render for Dashboard {
                 div()
                     .flex()
                     .gap(px(16.))
-                    .child(panel(
-                        "Throughput (req/s), last 60 s",
-                        LineChart::new(line)
-                            .appear(false)
-                            .x(|d| {
-                                // Label every 10th second only, like Recharts' auto ticks.
-                                SharedString::from(if d.0 % 10 == 0 {
-                                    d.0.to_string()
-                                } else {
-                                    String::new()
-                                })
-                            })
-                            .y(|d| d.1)
-                            .stroke(stroke)
-                            .linear()
-                            .grid(true),
-                    ))
-                    .child(panel(
-                        "Load by region",
-                        BarChart::new(bars)
-                            .appear(false)
-                            .band(|d| d.0.clone())
-                            .value(|d| d.1),
-                    )),
+                    .child(panel(THROUGHPUT, self.charts[0].clone()))
+                    .child(panel(REGIONS, self.charts[1].clone())),
             )
     }
 }
@@ -564,13 +588,21 @@ impl FormPage {
                 }))
                 .into_any_element(),
         };
-        let field = form_field()
-            .label(LABELS[i])
-            .required(required)
-            .child(control);
+        let label = div()
+            .flex()
+            .gap_1()
+            .text_sm()
+            .child(LABELS[i])
+            .when(required, |row| {
+                row.child(div().text_color(cx.theme().danger).child("*"))
+            });
         div()
             .w(px(if i == f::BIO { 632. } else { 300. }))
-            .child(v_form().child(field))
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .child(label)
+            .child(control)
             .when_some(self.errors[i], |el, e| {
                 el.child(Text::new(e).size(Size::Xs).color(ColorName::Red))
             })
@@ -606,5 +638,25 @@ impl Render for FormPage {
                         .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),
                 ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dashboard_keeps_the_rolling_window_and_all_regions() {
+        let mut feed = Feed::new();
+        for _ in 0..=data::POINTS {
+            let [line, bars] = charts(&feed);
+            assert_eq!(line.len(), data::POINTS);
+            assert_eq!(line.x_domain().min(), 0.);
+            assert_eq!(line.x_domain().max(), (data::POINTS - 1) as f64);
+            assert_eq!(bars.len(), data::REGIONS);
+            assert_eq!(bars.x_domain().min(), -0.5);
+            assert_eq!(bars.x_domain().max(), data::REGIONS as f64 - 0.5);
+            feed.tick();
+        }
     }
 }
