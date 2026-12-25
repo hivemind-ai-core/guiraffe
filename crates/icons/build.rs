@@ -1,57 +1,67 @@
-//! Embed every vendored Lucide SVG as a sorted `(path, bytes)` table.
-use std::{fmt::Write, path::Path};
+// GUIraffe adaptation of gpui-kit-assets 0.9.1 (see NOTICE-kit).
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env,
+    fmt::Write,
+    fs,
+    path::PathBuf,
+};
 
-fn main() {
-    // Read the manifest dir at run time: `env!` would bake in the path of whichever checkout
-    // first compiled this script, and a cached script from a deleted worktree then silently
-    // embedded zero icons.
-    let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".into());
-    let dir = Path::new(&manifest).join("assets/lucide");
-    println!("cargo:rerun-if-changed={}", dir.display());
-    let names: Vec<String> = match std::fs::read_dir(&dir) {
-        Ok(rd) => rd
-            .filter_map(|e| e.ok())
-            .filter_map(|e| e.file_name().into_string().ok())
-            .filter(|n| n.ends_with(".svg"))
-            .collect(),
-        Err(e) => panic!("guiraffe-icons: cannot read {}: {e}", dir.display()),
-    };
-    assert!(
-        names.len() > 1000,
-        "guiraffe-icons: only {} icons found in {}",
-        names.len(),
-        dir.display()
-    );
-    // GUIraffe's own icons (interpolation modes, ...) sit beside Lucide's under `icons/`.
-    let own = Path::new(&manifest).join("assets/guiraffe");
-    println!("cargo:rerun-if-changed={}", own.display());
-    let mut entries: Vec<(String, std::path::PathBuf)> =
-        names.iter().map(|n| (n.clone(), dir.join(n))).collect();
-    if let Ok(rd) = std::fs::read_dir(&own) {
-        for e in rd.filter_map(|e| e.ok()) {
-            if let Ok(n) = e.file_name().into_string()
-                && n.ends_with(".svg")
-            {
-                assert!(
-                    !names.contains(&n),
-                    "guiraffe-icons: {n} would shadow the Lucide icon of the same name"
-                );
-                entries.push((n, own.join(e.file_name())));
+mod catalogue;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let output = PathBuf::from(env::var("OUT_DIR")?);
+    let mut files = BTreeMap::new();
+    let mut kit = BTreeMap::new();
+    // GUIraffe has always preferred its Lucide revision over Kit's fallback.
+    for dir in ["assets/kit", "assets/lucide", "assets/guiraffe"] {
+        println!("cargo:rerun-if-changed={dir}");
+        for entry in fs::read_dir(dir)? {
+            let path = entry?.path();
+            if path.extension().is_none_or(|ext| ext != "svg") {
+                continue;
             }
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .ok_or("invalid SVG filename")?;
+            let key = format!("icons/{name}");
+            let source = format!("{dir}/{name}");
+            if dir == "assets/kit" {
+                kit.insert(key.clone(), source.clone());
+            }
+            let prior = files.insert(key, source);
+            assert!(
+                dir != "assets/guiraffe" || prior.is_none(),
+                "shadowed icon: {name}"
+            );
         }
     }
-    entries.sort();
-    let mut out = String::from("pub(crate) static ICONS: &[(&str, &[u8])] = &[\n");
-    for (n, path) in &entries {
-        let _ = writeln!(
-            out,
-            "    (\"icons/{n}\", include_bytes!(\"{}\")),",
-            path.display()
-        );
+    assert!(files.len() > 2000, "missing Lucide catalogue");
+    println!("cargo:rerun-if-changed=default-icons.txt");
+    let defaults = fs::read_to_string("default-icons.txt")?;
+    let paths: BTreeSet<_> = defaults.lines().filter(|s| !s.is_empty()).collect();
+    let compact: BTreeMap<_, _> = kit
+        .iter()
+        .filter(|(path, _)| paths.contains(path.as_str()))
+        .map(|(path, file)| (path.clone(), file.clone()))
+        .collect();
+    assert!(
+        !compact.is_empty() && compact.len() == paths.len(),
+        "missing component SVG"
+    );
+    let mut code = String::new();
+    for (name, table) in [("ICONS", &files), ("COMPONENT_ICONS", &compact)] {
+        writeln!(code, "static {name}: IconTable = &[")?;
+        for (path, file) in table {
+            writeln!(
+                code,
+                "({path:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/{file}\"))),"
+            )?;
+        }
+        code.push_str("];\n");
     }
-    out.push_str("];\n");
-    let dest = Path::new(&std::env::var("OUT_DIR").unwrap_or_else(|_| ".".into())).join("icons.rs");
-    if let Err(e) = std::fs::write(&dest, out) {
-        println!("cargo:warning=writing icon table: {e}");
-    }
+    fs::write(output.join("icons.rs"), code)?;
+    catalogue::generate(&files, &kit, &output)?;
+    Ok(())
 }

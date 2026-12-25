@@ -1,60 +1,12 @@
-use std::{rc::Rc, sync::Arc};
+use std::sync::Arc;
 
 use crate::{ActiveTheme, Sizable, Size};
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, Global, Hsla, IntoElement, Pixels, Radians,
-    Render, RenderOnce, SharedString, StyleRefinement, Styled, Svg, Transformation, Window,
+    AnyElement, App, AppContext, Context, Entity, Hsla, IntoElement, Pixels, Radians, Render,
+    RenderOnce, SharedString, StyleRefinement, Styled, Svg, Transformation, Window,
     prelude::FluentBuilder as _, svg,
 };
-pub use guiraffe_gpui_assets::IconNamed;
-
-// Preserve the original enum (including exhaustive matches and inherent view)
-// while the complete, shared catalog is owned by gpui-kit-assets.
-macro_rules! component_icon_names {
-    ($($name:ident => $path:literal,)*) => {
-        /// Default component icon names, retained for source compatibility.
-        /// For the complete Lucide catalog, use `guiraffe_gpui_assets::IconName`.
-        #[derive(Clone, IntoElement)]
-        pub enum IconName {
-            $($name,)*
-        }
-
-        impl From<IconName> for guiraffe_gpui_assets::IconName {
-            fn from(name: IconName) -> Self {
-                match name {
-                    $(IconName::$name => Self::$name,)*
-                }
-            }
-        }
-
-        impl IconNamed for IconName {
-            fn path(self) -> SharedString {
-                match self { $(Self::$name => $path,)* }.into()
-            }
-        }
-    };
-}
-
-guiraffe_gpui_assets::__component_icon_names!(component_icon_names);
-
-impl IconName {
-    /// Return the icon as an Entity<Icon>.
-    pub fn view(self, cx: &mut App) -> Entity<Icon> {
-        Icon::build(self).view(cx)
-    }
-}
-
-impl From<IconName> for AnyElement {
-    fn from(name: IconName) -> Self {
-        Icon::build(name).into_any_element()
-    }
-}
-
-impl RenderOnce for IconName {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        Icon::build(self)
-    }
-}
+pub use guiraffe_icons::{IconName, IconNamed, resolve_icon_path, set_icon_resolver};
 
 impl<T: IconNamed> From<T> for Icon {
     fn from(value: T) -> Self {
@@ -62,46 +14,14 @@ impl<T: IconNamed> From<T> for Icon {
     }
 }
 
-/// Component view construction for the shared `guiraffe_gpui_assets::IconName`.
-/// The legacy component `IconName` retains its inherent `view` method.
+/// Component view construction for the shared `guiraffe_icons::IconName`.
 pub trait IconNameExt {
     fn view(self, cx: &mut App) -> Entity<Icon>;
 }
 
-impl IconNameExt for guiraffe_gpui_assets::IconName {
+impl IconNameExt for IconName {
     fn view(self, cx: &mut App) -> Entity<Icon> {
         Icon::build(self).view(cx)
-    }
-}
-
-struct IconResolver(Rc<dyn Fn(&str, &App) -> Option<SharedString>>);
-
-impl Global for IconResolver {}
-
-/// Set the hook every [`Icon`] drawn from an asset path asks for the path to draw,
-/// including the icons components draw inside their own controls.
-///
-/// The resolver receives the icon's path (for example `icons/check.svg`) and returns
-/// the path to draw in its place, or `None` to keep it. GPUI caches a rendered SVG by
-/// its path, so returning a new path is how an application switches icon styles at
-/// runtime; the application's [`gpui::AssetSource`] must load the returned path.
-/// Icons created with [`Icon::data`] are not resolved.
-///
-/// The resolver runs every time an icon is drawn and should be cheap. Call
-/// [`App::refresh_windows`] after changing what it returns.
-pub fn set_icon_resolver(
-    cx: &mut App,
-    resolver: impl Fn(&str, &App) -> Option<SharedString> + 'static,
-) {
-    cx.set_global(IconResolver(Rc::new(resolver)));
-}
-
-/// Return the path to draw for the icon at `path`: the answer of the resolver set with
-/// [`set_icon_resolver`], or `path` itself.
-pub fn resolve_icon_path(path: SharedString, cx: &App) -> SharedString {
-    match cx.try_global::<IconResolver>() {
-        Some(resolver) if !path.is_empty() => (resolver.0)(&path, cx).unwrap_or(path),
-        _ => path,
     }
 }
 
@@ -278,8 +198,9 @@ impl Render for Icon {
 mod tests {
     use super::*;
     use gpui::{px, size};
+    use std::rc::Rc;
 
-    const SVG: &[u8] = include_bytes!("../../gpui-assets/assets/icons/arrow-up.svg");
+    const SVG: &[u8] = include_bytes!("../../icons/assets/kit/arrow-up.svg");
 
     #[test]
     fn test_icon_builder_preserves_owned_data_and_transform_on_clone() {

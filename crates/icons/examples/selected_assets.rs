@@ -1,5 +1,6 @@
-use gpui::AssetSource;
-guiraffe_gpui_assets::icon_assets!(AppAssets, [Search, Check]);
+#![allow(clippy::unwrap_used)]
+use guiraffe_gpui::AssetSource;
+guiraffe_icons::icon_assets!(AppAssets, [Search, Check]);
 fn main() {
     let path = std::env::args()
         .nth(1)

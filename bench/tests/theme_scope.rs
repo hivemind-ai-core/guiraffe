@@ -49,7 +49,7 @@ fn run(scoped: bool) -> Run {
     let text = guiraffe_gpui::platform::current_platform(true).text_system();
     let mut app = HeadlessAppContext::with_asset_source(
         text,
-        std::sync::Arc::new(guiraffe_gpui_assets::Assets),
+        std::sync::Arc::new(guiraffe_icons::GuiraffeAssets::COMPONENT),
     );
     app.update(guiraffe_components::init);
     let mut cell: Option<LiveCell<Option<f64>>> = None;

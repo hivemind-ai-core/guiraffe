@@ -6,7 +6,7 @@ use guiraffe_gpui::{
     Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div, point, px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 use guiraffe_test::render::RenderCounter;
 
 struct Host<T: Render> {

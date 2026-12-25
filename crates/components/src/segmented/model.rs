@@ -32,7 +32,7 @@ impl From<u64> for SegmentId {
 ///
 /// ```
 /// # use guiraffe_components::SegmentedItem;
-/// # use guiraffe_gpui_assets::IconName;
+/// # use guiraffe_icons::IconName;
 /// let draw = SegmentedItem::new("Draw").icon(IconName::Plus).icon_only().tooltip("Draw (P)");
 /// assert!(!draw.shows_label());
 /// assert_eq!(draw.tooltip_text(false).as_deref(), Some("Draw (P)"));
@@ -813,7 +813,7 @@ mod tests {
 
     #[test]
     fn items_tooltips_and_labels() {
-        use guiraffe_gpui_assets::IconName;
+        use guiraffe_icons::IconName;
         let text = SegmentedItem::from("Linear");
         assert!(text.shows_label());
         assert_eq!(text.tooltip_text(false), None);

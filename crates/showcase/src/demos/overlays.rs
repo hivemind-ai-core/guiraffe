@@ -11,7 +11,7 @@ use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Bounds, Context, Entity, InteractiveElement, IntoElement,
     ParentElement, Pixels, Render, StatefulInteractiveElement, Styled, Window, canvas, div, px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 use guiraffe_overlays::{
     Affix, Drawer, FloatingTooltip, LoadingOverlay, OverlayHost, Spotlight, SpotlightAction,
     SpotlightDrag, SpotlightEvent, SpotlightState,

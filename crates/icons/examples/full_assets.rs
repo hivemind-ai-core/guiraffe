@@ -1,6 +1,7 @@
-// Native-only binary size measurement: WASM assets are fetched from an endpoint.
+#![allow(clippy::unwrap_used)]
+// Native binary size measurement.
 #[cfg(not(target_family = "wasm"))]
-use gpui::AssetSource;
+use guiraffe_gpui::AssetSource;
 #[cfg(not(target_family = "wasm"))]
 fn main() {
     let path = std::env::args()
@@ -10,7 +11,7 @@ fn main() {
     println!(
         "{}",
         std::hint::black_box(
-            guiraffe_gpui_assets::AllAssets
+            guiraffe_icons::GuiraffeAssets::default()
                 .load(&path)
                 .unwrap()
                 .unwrap()

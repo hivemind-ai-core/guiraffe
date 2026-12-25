@@ -91,7 +91,7 @@ fn install(commands: &Commands, status: &Entity<Status>, cx: &mut App) -> Result
 }
 fn main() {
     guiraffe_gpui::application()
-        .with_assets(guiraffe_gpui_assets::Assets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT)
         .run(|cx| {
             guiraffe_commands::init(cx);
             if let Err(error) = cx.open_window(WindowOptions::default(), |window, cx| {

@@ -260,9 +260,9 @@ impl Render for Showcase {
                         ActionIcon::new(
                             "theme",
                             if dark {
-                                guiraffe_gpui_assets::IconName::Sun
+                                guiraffe_icons::IconName::Sun
                             } else {
-                                guiraffe_gpui_assets::IconName::Moon
+                                guiraffe_icons::IconName::Moon
                             },
                         )
                         .variant(Variant::Default)

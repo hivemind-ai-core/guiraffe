@@ -1,7 +1,7 @@
 use guiraffe_gpui::{AssetSource, IntoElement, ParentElement};
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
-guiraffe_gpui_assets::icon_assets!(AppAssets, [Search, Check]);
+guiraffe_icons::icon_assets!(AppAssets, [Search, Check]);
 
 #[test]
 fn assets_are_usable_through_kit_without_component() {
@@ -18,17 +18,17 @@ fn assets_are_usable_through_kit_without_component() {
 }
 
 #[test]
-fn component_accepts_shared_names_and_preserves_legacy_views() {
+fn component_uses_the_shared_names_for_elements_and_views() {
+    use gpui_component::IconName as ComponentIconName;
     use gpui_component::{Icon, IconNameExt};
-    use gpui_component::{IconName as LegacyIconName, IconNamed};
-    let _: fn(LegacyIconName, &mut guiraffe_gpui::App) -> guiraffe_gpui::Entity<Icon> =
-        LegacyIconName::view;
-    assert_eq!(LegacyIconName::Search.path(), "icons/search.svg");
-    let _: guiraffe_gpui::AnyElement = LegacyIconName::Search.into();
-    let shared: IconName = LegacyIconName::Search.into();
+    let _: fn(ComponentIconName, &mut guiraffe_gpui::App) -> guiraffe_gpui::Entity<Icon> =
+        ComponentIconName::view;
+    assert_eq!(ComponentIconName::Search.path(), "icons/search.svg");
+    let _: guiraffe_gpui::AnyElement = ComponentIconName::Search.into();
+    let shared: IconName = ComponentIconName::Search;
     assert_eq!(shared, IconName::Search);
     let _ = Icon::new(shared);
     let _ = Icon::new(IconName::Accessibility);
-    let _ = Icon::new(LegacyIconName::Search);
+    let _ = Icon::new(ComponentIconName::Search);
     let _: fn(IconName, &mut guiraffe_gpui::App) -> guiraffe_gpui::Entity<Icon> = IconNameExt::view;
 }

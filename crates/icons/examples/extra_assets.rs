@@ -1,8 +1,9 @@
-// Native-only binary size measurement: WASM assets are fetched from an endpoint.
+#![allow(clippy::unwrap_used)]
+// Native binary size measurement.
 #[cfg(not(target_family = "wasm"))]
-use gpui::AssetSource;
+use guiraffe_gpui::AssetSource;
 #[cfg(not(target_family = "wasm"))]
-guiraffe_gpui_assets::icon_assets!(
+guiraffe_icons::icon_assets!(
     ExtraIcons,
     [
         Accessibility,
@@ -21,14 +22,14 @@ guiraffe_gpui_assets::icon_assets!(
 struct AppAssets;
 #[cfg(not(target_family = "wasm"))]
 impl AssetSource for AppAssets {
-    fn load(&self, path: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
+    fn load(&self, path: &str) -> guiraffe_gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
         if let Some(bytes) = ExtraIcons.load(path)? {
             return Ok(Some(bytes));
         }
-        guiraffe_gpui_assets::Assets.load(path)
+        guiraffe_icons::GuiraffeAssets::COMPONENT.load(path)
     }
-    fn list(&self, path: &str) -> gpui::Result<Vec<gpui::SharedString>> {
-        let mut paths = guiraffe_gpui_assets::Assets.list(path)?;
+    fn list(&self, path: &str) -> guiraffe_gpui::Result<Vec<guiraffe_gpui::SharedString>> {
+        let mut paths = guiraffe_icons::GuiraffeAssets::COMPONENT.list(path)?;
         paths.extend(ExtraIcons.list(path)?);
         paths.sort();
         paths.dedup();
@@ -38,11 +39,9 @@ impl AssetSource for AppAssets {
 
 #[cfg(not(target_family = "wasm"))]
 fn main() {
-    let path = std::env::args().nth(1).unwrap_or_else(|| {
-        guiraffe_gpui_assets::IconName::Accessibility
-            .path()
-            .to_string()
-    });
+    let path = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| guiraffe_icons::IconName::Accessibility.path().to_string());
     let source: &dyn AssetSource = std::hint::black_box(&AppAssets);
     let bytes = std::hint::black_box(source.load(&path).unwrap());
     println!("{:?}", bytes.map(|bytes| bytes.len()));

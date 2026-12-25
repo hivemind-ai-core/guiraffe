@@ -6,7 +6,7 @@ use std::{f32::consts::PI, time::Duration};
 use gpui_component::tooltip::Tooltip;
 use guiraffe_core::{A11yDisabledExt, GuiraffeTheme, Press, PressableExt, Variant, keyed_focus};
 use guiraffe_gpui::{prelude::*, *};
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 use guiraffe_motion::{Animated, MotionPrefs, Spring, Timing};
 
 use crate::style::radius;

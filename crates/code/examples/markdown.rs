@@ -17,7 +17,7 @@ impl Render for Demo {
     }
 }
 fn main() {
-    guiraffe_gpui::application().with_assets(guiraffe_gpui_assets::Assets).run(|cx: &mut App| {
+    guiraffe_gpui::application().with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT).run(|cx: &mut App| {
         guiraffe_code::init(cx);
         let opened = cx.open_window(Default::default(), |_, cx| {
             let text = cx.new(|cx| TextViewState::markdown(

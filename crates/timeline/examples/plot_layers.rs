@@ -4,7 +4,7 @@ use guiraffe_timeline::*;
 use std::rc::Rc;
 fn main() {
     guiraffe_gpui::application()
-        .with_assets(guiraffe_gpui_assets::Assets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT)
         .run(|cx| {
             gpui_component::init(cx);
             guiraffe_core::apply(Default::default(), cx);

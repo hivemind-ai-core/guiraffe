@@ -9,7 +9,7 @@ use guiraffe_gpui::{
     RenderOnce, SharedString, StyleRefinement, Styled, TestSupportExt, Window, div, prelude::*, px,
     svg,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 use crate::style::{hsla, radius, variant};
 

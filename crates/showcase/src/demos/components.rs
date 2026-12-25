@@ -6,7 +6,7 @@ use guiraffe_gpui::{
     AnyView, App, AppContext, Entity, FontWeight, IntoElement, ParentElement, Styled, Window, div,
     px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 use super::{column, example};
 use crate::catalog::{Entry, stateless};

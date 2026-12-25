@@ -11,7 +11,7 @@ use guiraffe_gpui::{
     App, AppContext, Context, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
     RenderOnce, SharedString, Subscription, Window, div, px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 use super::{Spotlight, SpotlightAction, SpotlightEvent, SpotlightLabels, SpotlightState};
 use crate::widget_specs;

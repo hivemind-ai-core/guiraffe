@@ -910,7 +910,7 @@ impl<const DECLARATIVE: bool> UiTreeFrame<DECLARATIVE> {
         let text = guiraffe_gpui::platform::current_platform(true).text_system();
         let mut app = HeadlessAppContext::with_platform(
             text,
-            std::sync::Arc::new(guiraffe_gpui_assets::Assets),
+            std::sync::Arc::new(guiraffe_icons::GuiraffeAssets::COMPONENT),
             || Ok(None),
         );
         let root = app.open_window(size(px(400.), px(600.)), |_, cx| cx.new(|_| UiTree))?;

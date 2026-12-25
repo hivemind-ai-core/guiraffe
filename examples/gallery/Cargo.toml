@@ -10,7 +10,6 @@ publish = false
 workspace = true
 
 [dependencies]
-guiraffe-gpui-assets.workspace = true
 gpui-component.workspace = true
 guiraffe-chat.workspace = true
 guiraffe-gpui.workspace = true

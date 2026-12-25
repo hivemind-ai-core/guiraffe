@@ -46,8 +46,8 @@ impl Page {
         }
     }
 
-    pub fn icon(self) -> guiraffe_gpui_assets::IconName {
-        use guiraffe_gpui_assets::IconName as I;
+    pub fn icon(self) -> guiraffe_icons::IconName {
+        use guiraffe_icons::IconName as I;
         match self {
             Page::Overview => I::LayoutDashboard,
             Page::Components => I::Palette,

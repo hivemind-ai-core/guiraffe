@@ -832,9 +832,9 @@ impl Render for GanttHeader {
                         i,
                         gpui_component::button::Button::new(("task-lock", i))
                             .icon(gpui_component::Icon::new(if locked {
-                                guiraffe_gpui_assets::IconName::Lock
+                                guiraffe_icons::IconName::Lock
                             } else {
-                                guiraffe_gpui_assets::IconName::LockOpen
+                                guiraffe_icons::IconName::LockOpen
                             }))
                             .tab_stop(false)
                             .tooltip("Toggle task lock")

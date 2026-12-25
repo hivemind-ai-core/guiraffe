@@ -11,7 +11,7 @@
 //!
 //! ```no_run
 //! use guiraffe_gpui::{AppContext, Window, App};
-//! use guiraffe_gpui_assets::IconName;
+//! use guiraffe_icons::IconName;
 //! use guiraffe_overlays::spotlight::{SpotlightAction, SpotlightState};
 //!
 //! fn open_palette(window: &mut Window, cx: &mut App) {
@@ -62,7 +62,7 @@ use guiraffe_gpui::{
     RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
     StyledText, Subscription, Task, Window, div, point, px, svg,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 use guiraffe_motion::TransitionKind;
 use std::rc::Rc;
 

@@ -16,7 +16,7 @@ use guiraffe_gpui::{
     Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, WeakEntity, Window,
     canvas, div, point, px, size,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,

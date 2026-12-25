@@ -13,7 +13,7 @@ use guiraffe_gpui::{
     InteractiveElement, IntoElement, ParentElement, Render, SharedString, Styled, TestSupportExt,
     Window, div, prelude::*, px,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 
 use crate::style::{metrics, radius, theme};
 

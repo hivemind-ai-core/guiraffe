@@ -53,7 +53,7 @@ fn main() {
         .join()
         .unwrap_or_else(|_| panic!("document worker failed"));
     guiraffe_gpui::application()
-        .with_assets(guiraffe_gpui_assets::Assets)
+        .with_assets(guiraffe_icons::GuiraffeAssets::COMPONENT)
         .run(move |cx: &mut App| {
             guiraffe_code::init(cx);
             if dark {

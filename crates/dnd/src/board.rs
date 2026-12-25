@@ -18,7 +18,7 @@ use guiraffe_gpui::{
     Role, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window,
     canvas, div, point, prelude::FluentBuilder, px, size,
 };
-use guiraffe_gpui_assets::IconName;
+use guiraffe_icons::IconName;
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
