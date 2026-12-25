@@ -2285,6 +2285,7 @@ dependencies = [
  "guiraffe-gpui-component",
  "guiraffe-motion",
  "guiraffe-overlays",
+ "guiraffe-text",
  "schemars",
  "serde",
 ]
@@ -2339,8 +2340,10 @@ dependencies = [
  "guiraffe-gpui-assets",
  "guiraffe-motion",
  "imbl",
+ "schemars",
  "serde",
  "serde_json",
+ "serde_repr",
  "smallvec",
 ]
 
@@ -2483,6 +2486,7 @@ dependencies = [
  "guiraffe-gpui-component-macros",
  "guiraffe-gpui-core",
  "guiraffe-layout",
+ "guiraffe-text",
  "instant",
  "itertools 0.13.0",
  "log",
@@ -2506,9 +2510,7 @@ dependencies = [
  "similar",
  "smallvec",
  "smol",
- "syntect",
  "tracing",
- "two-face",
  "unicode-segmentation",
  "unicode-width",
  "uuid",
@@ -2793,6 +2795,7 @@ dependencies = [
  "guiraffe-gpui",
  "guiraffe-gpui-base",
  "guiraffe-gpui-component",
+ "guiraffe-text",
  "markdown",
 ]
 
@@ -2868,6 +2871,7 @@ dependencies = [
  "async-channel",
  "chrono",
  "data-url",
+ "enum-iterator",
  "futures",
  "gpui-pre-sum-tree",
  "guiraffe-core",
@@ -2895,7 +2899,9 @@ dependencies = [
  "serde_json",
  "smallvec",
  "smol",
+ "syntect",
  "tracing",
+ "two-face",
  "unicode-linebreak",
  "unicode-segmentation",
  "web-time",
