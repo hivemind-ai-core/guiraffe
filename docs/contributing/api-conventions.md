@@ -7,7 +7,7 @@ When a rule doesn't fit, change this file first, then the code.
 
 | Kind | What it is | GPUI shape | Example |
 |---|---|---|---|
-| **Component** | stateless, cheap, built every render | `#[derive(IntoElement)] struct X` + `impl RenderOnce` | `Badge`, `Card`, `Stack`, `ThemeIcon` |
+| **Component** | stateless, cheap, built every render | `#[derive(IntoElement)] struct X` + `impl RenderOnce` | `Badge`, `Card`, `Stack`, `Icon` |
 | **Control** | holds interaction state that outlives a frame | `Entity<XState>` (owns state, `EventEmitter<XEvent>`) + `X::new(&state)` element | `SegmentedControl`, `TagsInput`, `Splitter`, `FlowCanvas` |
 | **Service** | app- or window-wide manager | `Global` for configuration + `Entity` for changing state, reached through free functions | `WindowManager`, `modals`, `notifications`, `Spotlight` |
 
