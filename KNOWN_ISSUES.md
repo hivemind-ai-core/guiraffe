@@ -12,9 +12,9 @@
 
 ## Sizes
 
-- `Size::Xl` maps to the same Kit control size as `Size::Lg` (`guiraffe_core::props`), so Kit
-  controls draw `Xl` as `Lg`. Giving it its own step needs a new size across Kit's size matches
-  and changes the showcase goldens that use `Xl` (#299).
+- Controls that came from Kit take their dimensions from a four-step size
+  (`guiraffe_core::props::Size`), so most of them draw `Size::Xl` as `Lg`. `Button` has its own
+  `Xl` step.
 
 ## Leftovers from upstream GPUI
 
@@ -28,12 +28,6 @@ The fold made the forked crates workspace members, so their own tests run in `ca
 --workspace` for the first time. These fail and are `#[ignore]`d with a reason, not yet
 investigated (`cargo test -p <crate> -- --ignored` runs them):
 
-- 21 tests that came with GPUI Kit: `guiraffe-text` 8 (text selection, text view),
-  `guiraffe-layout` 7 (scrollbar, scroll bounce, virtual list), and 2 each in `guiraffe-core`
-  (popup), `guiraffe-components` (tooltip, context menu), `guiraffe-dnd` (dock tab group) and
-  `guiraffe-gpui` (integration). Upstream already recorded five
-  of them failing on GPUI Fast 0.1.15 (docs/gpui-fork.md). Phase 2 of #299 goes through them as it
-  merges each control.
 - `guiraffe-gpui-core`: `a_cached_view_inside_a_deferred_draw_repaints_alone` (the host renders
   twice).
 - `guiraffe-gpui-wgpu`: `gpu_written_textures_are_owned_clipped_and_context_local` (two contexts
@@ -44,7 +38,7 @@ investigated (`cargo test -p <crate> -- --ignored` runs them):
 
 ## Relaxed clippy in the forked crates
 
-The forked GPUI, Kit, Taffy and Mermaid crates allow the clippy style, complexity and perf groups
+The forked GPUI, Taffy and Mermaid crates allow the clippy style, complexity and perf groups
 (docs/gpui-fork.md, Lints and tests). Tightening them is #129.
 
 ## Dependency advisories

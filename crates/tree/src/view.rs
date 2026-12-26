@@ -167,7 +167,7 @@ pub enum EditButtons {
     Labels,
 }
 
-/// The largest Kit control size whose height (plus a little breathing room) fits `height`.
+/// The largest control size whose height (plus a little breathing room) fits `height`.
 fn row_control_size(height: f32) -> ControlSize {
     if height <= 28. {
         ControlSize::XSmall

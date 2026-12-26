@@ -1,5 +1,5 @@
 //! Scrolling blocks: the scrollbar, overscroll bounce, the scrollable edge mask, auto-scroll
-//! and the `overflow_scrollbar` element extension. Moved from Kit (#299 WP2).
+//! and the `overflow_scrollbar` element extension. Originally from Kit.
 mod auto_scroll;
 #[doc(hidden)]
 pub mod overscroll;

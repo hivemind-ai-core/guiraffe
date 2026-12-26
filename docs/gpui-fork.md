@@ -6,8 +6,8 @@ GUIraffe names; there is no `[patch.crates-io]` and no `vendor/` directory. Crat
 unmodified stay normal crates.io dependencies, pinned to exact versions.
 
 GUIraffe code depends on `guiraffe-gpui` (`use guiraffe_gpui::...`): GPUI, its platform, the
-element extensions and UI test observation. The Kit layers are their own dependencies
-(`gpui-base`, `gpui-component`, `guiraffe-icons`) above it.
+element extensions and UI test observation. GPUI Kit's own layers were merged into
+GUIraffe's crates (`guiraffe-text`, `guiraffe-layout`, `guiraffe-components` and others, #299).
 Applications can take everything through the `guiraffe` umbrella crate instead
 (`guiraffe::gpui`, `guiraffe::components`, ...; larger blocks behind features).
 
@@ -30,8 +30,8 @@ the Metal shaders only when the build host is macOS.
 | `crates/gpui-macos` | `guiraffe-gpui-macos` (`gpui_macos`) | `gpui-fast-macos` 0.1.15 | Depends on the forked core |
 | `crates/gpui-apple` | `guiraffe-gpui-apple` (`gpui_apple`) | `gpui-fast-apple` 0.1.15 | Depends on the forked core |
 | `crates/gpui-windows` | `guiraffe-gpui-windows` (`gpui_windows`) | `gpui-fast-windows` 0.1.15 | Depends on the forked core |
-| `crates/gpui-base` | `guiraffe-gpui-base` (`gpui_base`) | `gpui-base` 0.9.1 | Local changes below; built on the forked core only |
-| `crates/gpui-component` | `guiraffe-gpui-component` (`gpui_component`) | `gpui-component` 0.9.1 | Local changes below; built on the forked core only |
+| Text, layout, motion, core, dnd and others | `guiraffe-text`, `guiraffe-layout`, ... | `gpui-base` 0.9.1 | Merged into GUIraffe's own crates (#299); the crate is gone |
+| Components, overlays and others | `guiraffe-components`, `guiraffe-overlays`, ... | `gpui-component` 0.9.1 | Merged into GUIraffe's own controls (#299); the crate is gone |
 | `crates/icons` | `guiraffe-icons` (`guiraffe_icons`) | `gpui-kit-assets` 0.9.1 | Absorbed into guiraffe-icons with a generated IconName and a compact component bundle (#299) |
 | `crates/taffy` | `guiraffe-taffy` (`taffy`) | `taffy` 0.15.1 | Scratch reuse (below) |
 | `crates/mermaid-renderer` | `guiraffe-mermaid-renderer` (`mermaid_rs_renderer`) | `mermaid-rs-renderer` 0.3.1 | Layout and routing changes ([proposal](gpui-fork/upstream-mermaid.md)) |
@@ -254,6 +254,7 @@ Fast 0.1.15. They cover two long-press selection interactions, ordered-list
 markers, table row corner radius, and an unsuccessful range reveal. The
 standalone `gpui-component` text suite passes all 78 checks on both stock
 and patched Kit. The GUIraffe workspace gate passes.
+These are results for the published crates; the tests now run in `guiraffe-text` (#299).
 
 ## Taffy 0.15.1 changes
 

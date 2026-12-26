@@ -1,9 +1,8 @@
 # Getting started with GUIraffe
 
 GUIraffe is a Rust toolkit for native desktop apps. It's built on GPUI (the GPU-rendered UI
-framework from Zed) and GPUI Kit, which bundles GPUI with GPUI Controls, a widget library
-with Button, Input, Checkbox, Select and more. GUIraffe adds a theme system, Mantine-style
-components, a data grid, typed routing, an event-driven store and much more.
+framework from Zed) and includes GPUI Kit's widgets, reworked as its own: Button, Input,
+Checkbox, Select and more. On top of GPUI it has a theme system, Mantine-style components, a data grid, typed routing, an event-driven store and much more.
 
 This guide takes you from an empty machine to a multi-page app in six small examples. Each
 one is a runnable file in [examples/getting-started](../examples/getting-started/examples).

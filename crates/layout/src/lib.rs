@@ -62,7 +62,7 @@ pub mod scroll;
 pub mod splitter_engine {
     pub use crate::splitter::engine::*;
 }
-/// Kit's virtual list (variable item sizes, one axis). Phase 2 merges it with
+/// The variable-size list along one axis, with an entity's own row renderer. See also
 /// [`VirtualList`](crate::VirtualList).
 pub mod virtual_list {
     pub use crate::virtualised::list::*;
@@ -72,7 +72,7 @@ pub use chrome::{
     init as init_chrome,
 };
 
-// Paths the moved Kit code was written against.
+// Short paths used throughout the crate.
 pub(crate) use chrome::ChromeTheme as Theme;
 pub(crate) use guiraffe_gpui::{
     AxisExt, ElementExt, InteractiveElementExt, OngoingScrollExt, StyledExt, TestSupportExt,
