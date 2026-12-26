@@ -501,7 +501,7 @@ impl OldGap {
             && paint.start.fast == paint.end.fast
             && frame.scene.paint_operations[paint.start.scene_index..paint.end.scene_index]
                 .iter()
-                .all(|op| patchable(op, !frame.deferred_draws.is_empty()));
+                .all(patchable);
         if !can {
             return None;
         }
@@ -520,12 +520,9 @@ impl OldGap {
     }
 }
 
-/// Operations a scene rebuild can replay. Paths get a fresh id from
-/// Scene::insert_primitive and cannot be written into a slot directly.
-fn patchable(operation: &PaintOperation, deferred: bool) -> bool {
+/// Operations a scene rebuild can replay.
+fn patchable(operation: &PaintOperation) -> bool {
     match operation {
-        // Preserve the splice path for ordinary path-heavy canvases.
-        PaintOperation::Primitive(Primitive::Path(_)) => deferred,
         PaintOperation::Primitive(primitive) => patchable_primitive(primitive),
         // A layer drawn at the bounds it had keeps its draw order, which the
         // primitives in it share.
@@ -535,9 +532,9 @@ fn patchable(operation: &PaintOperation, deferred: bool) -> bool {
     }
 }
 
-/// Only primitives whose identity is independent of their scene slot.
+/// Surfaces require composition outside the primitive slots.
 fn patchable_primitive(primitive: &Primitive) -> bool {
-    !matches!(primitive, Primitive::Path(_) | Primitive::Surface(_))
+    !matches!(primitive, Primitive::Surface(_))
 }
 
 /// Builds the view of last frame's record `gap` again into the window's next
@@ -1012,6 +1009,11 @@ fn commit_primitives(window: &mut Window, old: &OldGap) {
         let PaintOperation::Primitive(old_primitive) = &frame.scene.paint_operations[at] else {
             continue;
         };
+        // The scratch scene numbers paths from zero. A slot replacement
+        // must keep the original scene ID, including after draw-order sorting.
+        if let (Primitive::Path(new), Primitive::Path(old)) = (&mut primitive, old_primitive) {
+            new.id = old.id;
+        }
         set_order(&mut primitive, order(old_primitive));
         place(&mut frame.scene, slots[offset] as usize, &primitive);
         frame.scene.paint_operations[at] = PaintOperation::Primitive(primitive);
