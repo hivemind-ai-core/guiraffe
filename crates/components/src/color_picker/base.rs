@@ -23,9 +23,10 @@ const CONTEXT: &str = "GrColorPicker";
 const HEX_PATTERN: &str = r"^#[0-9a-fA-F]{0,8}$";
 
 pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("enter", Confirm { secondary: false }, Some(CONTEXT)),
-        KeyBinding::new("escape", Cancel, Some(CONTEXT)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("enter", Confirm { secondary: false }, Some(CONTEXT), os),
+        KeyBinding::new("escape", Cancel, Some(CONTEXT), os),
     ]);
 }
 

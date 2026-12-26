@@ -12,16 +12,17 @@ pub(super) const CONTEXT: &str = "GrPopover";
 pub(super) const CONTENT_CONTEXT: &str = "GrPopoverContent";
 
 pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("escape", Cancel, Some(CONTEXT)),
-        KeyBinding::new("enter", Confirm { secondary: false }, Some(CONTEXT)),
-        KeyBinding::new("space", Confirm { secondary: false }, Some(CONTEXT)),
-        KeyBinding::new("escape", Cancel, Some(CONTENT_CONTEXT)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("escape", Cancel, Some(CONTEXT), os),
+        KeyBinding::new("enter", Confirm { secondary: false }, Some(CONTEXT), os),
+        KeyBinding::new("space", Confirm { secondary: false }, Some(CONTEXT), os),
+        KeyBinding::new("escape", Cancel, Some(CONTENT_CONTEXT), os),
         // The content is still a descendant of the trigger's dispatch node.
         // Leave activation to its controls, not the trigger or an outer dialog.
         // More deeply scoped input bindings retain precedence.
-        KeyBinding::new("enter", gpui::NoAction, Some(CONTENT_CONTEXT)),
-        KeyBinding::new("space", gpui::NoAction, Some(CONTENT_CONTEXT)),
+        KeyBinding::new("enter", gpui::NoAction, Some(CONTENT_CONTEXT), os),
+        KeyBinding::new("space", gpui::NoAction, Some(CONTENT_CONTEXT), os),
     ]);
 }
 

@@ -41,13 +41,14 @@ const CONTEXT: &str = "GrMenu";
 const SCROLL_TO_CHECKED_FRAMES: u8 = 4;
 
 pub fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("enter", Confirm { secondary: false }, Some(CONTEXT)),
-        KeyBinding::new("escape", Cancel, Some(CONTEXT)),
-        KeyBinding::new("up", SelectUp, Some(CONTEXT)),
-        KeyBinding::new("down", SelectDown, Some(CONTEXT)),
-        KeyBinding::new("left", SelectLeft, Some(CONTEXT)),
-        KeyBinding::new("right", SelectRight, Some(CONTEXT)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("enter", Confirm { secondary: false }, Some(CONTEXT), os),
+        KeyBinding::new("escape", Cancel, Some(CONTEXT), os),
+        KeyBinding::new("up", SelectUp, Some(CONTEXT), os),
+        KeyBinding::new("down", SelectDown, Some(CONTEXT), os),
+        KeyBinding::new("left", SelectLeft, Some(CONTEXT), os),
+        KeyBinding::new("right", SelectRight, Some(CONTEXT), os),
     ]);
 }
 

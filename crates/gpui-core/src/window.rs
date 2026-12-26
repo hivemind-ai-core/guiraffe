@@ -10925,10 +10925,12 @@ mod tests {
         use crate::{KeyBinding, Modifiers};
 
         cx.update(|cx| {
-            cx.bind_keys([KeyBinding::new(
+            let os = cx.platform_info().os;
+            cx.bind_default_keys([KeyBinding::new(
                 "shift shift",
                 StandaloneModifierAction,
                 Some("StandaloneModifier"),
+                os,
             )]);
         });
         let (view, cx) = cx.add_window_view(|window, cx| {
@@ -10978,10 +10980,12 @@ mod tests {
         use crate::{KeyBinding, Modifiers};
 
         cx.update(|cx| {
-            cx.bind_keys([KeyBinding::new(
+            let os = cx.platform_info().os;
+            cx.bind_default_keys([KeyBinding::new(
                 "shift shift",
                 StandaloneModifierAction,
                 Some("StandaloneModifier"),
+                os,
             )]);
         });
         let (view, cx) = cx.add_window_view(|window, cx| {

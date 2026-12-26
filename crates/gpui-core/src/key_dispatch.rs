@@ -31,9 +31,10 @@
 //!  assets/keymaps/default-{platform}.json).
 //!
 //! ```ignore
-//! cx.bind_keys([
-//!   KeyBinding::new("cmd-z", Editor::undo, Some("Editor")),
-//!   KeyBinding::new("cmd-shift-z", Editor::redo, Some("Editor")),
+//! let os = cx.platform_info().os;
+//! cx.bind_default_keys([
+//!   KeyBinding::new("cmd-z", Editor::undo, Some("Editor"), os),
+//!   KeyBinding::new("cmd-shift-z", Editor::redo, Some("Editor"), os),
 //! ])
 //! ```
 //!
@@ -48,7 +49,7 @@
 //! In GPUI, keybindings are not limited to just single keystrokes, you can define
 //! sequences by separating the keys with a space:
 //!
-//!  KeyBinding::new("cmd-k left", pane::SplitLeft, Some("Pane"))
+//!  KeyBinding::new("cmd-k left", pane::SplitLeft, Some("Pane"), os)?
 
 use crate::{
     Action, ActionRegistry, App, DispatchPhase, EntityId, FocusId, KeyBinding, KeyContext, Keymap,
@@ -867,9 +868,9 @@ mod tests {
         setup_pending_input_test(
             cx,
             [
-                KeyBinding::new("ctrl-b", TestAction, Some("Terminal")),
-                KeyBinding::new("ctrl-b h", SecondaryTestAction, Some("Terminal")),
-                KeyBinding::new("ctrl-b h j", TestAction, Some("Terminal")),
+                crate::keymap::test_binding("ctrl-b", TestAction, Some("Terminal")),
+                crate::keymap::test_binding("ctrl-b h", SecondaryTestAction, Some("Terminal")),
+                crate::keymap::test_binding("ctrl-b h j", TestAction, Some("Terminal")),
             ],
         )
     }
@@ -889,7 +890,11 @@ mod tests {
         test.update_in(cx, |test, window, cx| {
             window.focus(&test.focus_handle, cx);
             window.activate_window();
-            cx.bind_keys([KeyBinding::new("ctrl-alt-a", TestAction, Some("Terminal"))]);
+            cx.bind_keys([crate::keymap::test_binding(
+                "ctrl-alt-a",
+                TestAction,
+                Some("Terminal"),
+            )]);
         });
         (test, cx)
     }
@@ -921,7 +926,7 @@ mod tests {
 
     #[test]
     fn test_keybinding_for_action_bounds() {
-        let tree = test_dispatch_tree(vec![KeyBinding::new(
+        let tree = test_dispatch_tree(vec![crate::keymap::test_binding(
             "cmd-n",
             TestAction,
             Some("ProjectPanel"),
@@ -940,13 +945,13 @@ mod tests {
     #[test]
     fn test_bindings_for_action_hides_targeted_unbind_in_active_context() {
         let tree = test_dispatch_tree(vec![
-            KeyBinding::new("tab", TestAction, Some("Editor")),
-            KeyBinding::new(
+            crate::keymap::test_binding("tab", TestAction, Some("Editor")),
+            crate::keymap::test_binding(
                 "tab",
                 Unbind("dispatch_test::TestAction".into()),
                 Some("Editor && edit_prediction"),
             ),
-            KeyBinding::new(
+            crate::keymap::test_binding(
                 "tab",
                 SecondaryTestAction,
                 Some("Editor && showing_completions"),
@@ -972,13 +977,13 @@ mod tests {
     #[test]
     fn test_bindings_for_action_keeps_targeted_binding_outside_unbind_context() {
         let tree = test_dispatch_tree(vec![
-            KeyBinding::new("tab", TestAction, Some("Editor")),
-            KeyBinding::new(
+            crate::keymap::test_binding("tab", TestAction, Some("Editor")),
+            crate::keymap::test_binding(
                 "tab",
                 Unbind("dispatch_test::TestAction".into()),
                 Some("Editor && edit_prediction"),
             ),
-            KeyBinding::new(
+            crate::keymap::test_binding(
                 "tab",
                 SecondaryTestAction,
                 Some("Editor && showing_completions"),
@@ -1019,8 +1024,8 @@ mod tests {
         // the same chord to an editor action: the base binding wins and the
         // picker action is shadowed, so its footer tooltip renders no shortcut.
         let shadowed = test_dispatch_tree(vec![
-            KeyBinding::new("ctrl-alt-down", TestAction, Some("Picker > Editor")),
-            KeyBinding::new("ctrl-alt-down", SecondaryTestAction, Some("Editor")),
+            crate::keymap::test_binding("ctrl-alt-down", TestAction, Some("Picker > Editor")),
+            crate::keymap::test_binding("ctrl-alt-down", SecondaryTestAction, Some("Editor")),
         ]);
         let highest = shadowed.highest_precedence_binding_for_action(&TestAction, &contexts);
         assert!(
@@ -1031,10 +1036,10 @@ mod tests {
         // Re-binding the picker action in an overlay loaded after the base keymap
         // restores it as the resolved binding.
         let fixed = test_dispatch_tree(vec![
-            KeyBinding::new("ctrl-alt-down", TestAction, Some("Picker > Editor")),
-            KeyBinding::new("ctrl-alt-down", SecondaryTestAction, Some("Editor")),
+            crate::keymap::test_binding("ctrl-alt-down", TestAction, Some("Picker > Editor")),
+            crate::keymap::test_binding("ctrl-alt-down", SecondaryTestAction, Some("Editor")),
             // overlay loaded last:
-            KeyBinding::new("ctrl-alt-down", TestAction, Some("Picker > Editor")),
+            crate::keymap::test_binding("ctrl-alt-down", TestAction, Some("Picker > Editor")),
         ]);
         let highest = fixed.highest_precedence_binding_for_action(&TestAction, &contexts);
         assert!(
@@ -1046,9 +1051,9 @@ mod tests {
         // base keymap) does NOT help: the later base binding still wins at equal
         // depth. This is why the overlay must be loaded after the base keymap.
         let override_before_base = test_dispatch_tree(vec![
-            KeyBinding::new("ctrl-alt-down", TestAction, Some("Picker > Editor")),
-            KeyBinding::new("ctrl-alt-down", TestAction, Some("Picker > Editor")),
-            KeyBinding::new("ctrl-alt-down", SecondaryTestAction, Some("Editor")),
+            crate::keymap::test_binding("ctrl-alt-down", TestAction, Some("Picker > Editor")),
+            crate::keymap::test_binding("ctrl-alt-down", TestAction, Some("Picker > Editor")),
+            crate::keymap::test_binding("ctrl-alt-down", SecondaryTestAction, Some("Editor")),
         ]);
         let highest =
             override_before_base.highest_precedence_binding_for_action(&TestAction, &contexts);
@@ -1061,9 +1066,9 @@ mod tests {
     #[test]
     fn test_pending_has_binding_state() {
         let bindings = vec![
-            KeyBinding::new("ctrl-b h", TestAction, None),
-            KeyBinding::new("space", TestAction, Some("ContextA")),
-            KeyBinding::new("space f g", TestAction, Some("ContextB")),
+            crate::keymap::test_binding("ctrl-b h", TestAction, None),
+            crate::keymap::test_binding("space", TestAction, Some("ContextA")),
+            crate::keymap::test_binding("space f g", TestAction, Some("ContextB")),
         ];
         let mut tree = test_dispatch_tree(bindings);
 
@@ -1255,10 +1260,18 @@ mod tests {
         }
 
         cx.update(|cx| {
-            cx.bind_keys([KeyBinding::new("ctrl-b", TestAction, Some("Terminal"))]);
-            cx.bind_keys([KeyBinding::new("ctrl-b h", TestAction, Some("Terminal"))]);
-            cx.bind_keys([KeyBinding::new("ctrl-d", TestAction, None)]);
-            cx.bind_keys([KeyBinding::new("ctrl-d h", TestAction, None)]);
+            cx.bind_keys([crate::keymap::test_binding(
+                "ctrl-b",
+                TestAction,
+                Some("Terminal"),
+            )]);
+            cx.bind_keys([crate::keymap::test_binding(
+                "ctrl-b h",
+                TestAction,
+                Some("Terminal"),
+            )]);
+            cx.bind_keys([crate::keymap::test_binding("ctrl-d", TestAction, None)]);
+            cx.bind_keys([crate::keymap::test_binding("ctrl-d h", TestAction, None)]);
         });
 
         let (test, cx) = cx.add_window_view(|_, cx| CustomElement::new(cx));
@@ -1353,8 +1366,14 @@ mod tests {
 
     #[crate::test]
     fn test_standalone_modifier_dispatch(cx: &mut TestAppContext) {
-        let (cx, action_count, _) =
-            setup_pending_input_test(cx, [KeyBinding::new("shift", TestAction, Some("Terminal"))]);
+        let (cx, action_count, _) = setup_pending_input_test(
+            cx,
+            [crate::keymap::test_binding(
+                "shift",
+                TestAction,
+                Some("Terminal"),
+            )],
+        );
         let intercepted_keystrokes = Rc::new(RefCell::new(Vec::new()));
         let should_consume = Rc::new(Cell::new(true));
         let terminal_context = terminal_context();
@@ -1472,7 +1491,11 @@ mod tests {
         }
 
         cx.update(|cx| {
-            cx.bind_keys([KeyBinding::new("shift", TestAction, Some("Terminal"))]);
+            cx.bind_keys([crate::keymap::test_binding(
+                "shift",
+                TestAction,
+                Some("Terminal"),
+            )]);
         });
         let consume = Rc::new(Cell::new(true));
         let releases = Rc::new(Cell::new(0));
@@ -1510,8 +1533,8 @@ mod tests {
         let (cx, action_count, secondary_action_count) = setup_pending_input_test(
             cx,
             [
-                KeyBinding::new("shift", TestAction, Some("Terminal")),
-                KeyBinding::new("shift f1", SecondaryTestAction, Some("Terminal")),
+                crate::keymap::test_binding("shift", TestAction, Some("Terminal")),
+                crate::keymap::test_binding("shift f1", SecondaryTestAction, Some("Terminal")),
             ],
         );
         let (observed_keystrokes, _observer) = capture_observed_keystrokes(cx);
@@ -1553,8 +1576,8 @@ mod tests {
         let (cx, action_count, _) = setup_pending_input_test(
             cx,
             [
-                KeyBinding::new("shift", TestAction, Some("Terminal")),
-                KeyBinding::new("shift-f1", TestAction, Some("Terminal")),
+                crate::keymap::test_binding("shift", TestAction, Some("Terminal")),
+                crate::keymap::test_binding("shift-f1", TestAction, Some("Terminal")),
             ],
         );
         let intercepted_keystrokes = Rc::new(RefCell::new(Vec::new()));
@@ -1743,7 +1766,11 @@ mod tests {
         for binding in ["j shift", "j k"] {
             cx.update(|_, cx| {
                 cx.clear_key_bindings();
-                cx.bind_keys([KeyBinding::new(binding, TestAction, Some("Terminal"))]);
+                cx.bind_keys([crate::keymap::test_binding(
+                    binding,
+                    TestAction,
+                    Some("Terminal"),
+                )]);
             });
             test.update(cx, |test, _| test.text.borrow_mut().clear());
             cx.simulate_keystrokes("j");
@@ -1786,7 +1813,11 @@ mod tests {
     #[crate::test]
     fn test_printable_pending_input_replays_on_timeout(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            cx.bind_keys([KeyBinding::new("j k", TestAction, Some("Terminal"))]);
+            cx.bind_keys([crate::keymap::test_binding(
+                "j k",
+                TestAction,
+                Some("Terminal"),
+            )]);
         });
         let (test, cx) = cx.add_window_view(|_, cx| PendingTextInputTestView::new(cx));
         let focus_handle = test.update(cx, |test, _| test.focus_handle.clone());
@@ -1890,8 +1921,8 @@ mod tests {
         let (cx, action_count, secondary_action_count) = setup_pending_input_test(
             cx,
             [
-                KeyBinding::new("ctrl-b h", SecondaryTestAction, Some("Terminal")),
-                KeyBinding::new("ctrl-b h j", TestAction, Some("Terminal")),
+                crate::keymap::test_binding("ctrl-b h", SecondaryTestAction, Some("Terminal")),
+                crate::keymap::test_binding("ctrl-b h j", TestAction, Some("Terminal")),
             ],
         );
         simulate_pending_binding(cx);
@@ -1925,9 +1956,9 @@ mod tests {
         let (cx, action_count, secondary_action_count) = setup_pending_input_test(
             cx,
             [
-                KeyBinding::new("ctrl-b", TestAction, Some("Terminal")),
-                KeyBinding::new("ctrl-b h", SecondaryTestAction, Some("Terminal")),
-                KeyBinding::new("x", SecondaryTestAction, Some("Terminal")),
+                crate::keymap::test_binding("ctrl-b", TestAction, Some("Terminal")),
+                crate::keymap::test_binding("ctrl-b h", SecondaryTestAction, Some("Terminal")),
+                crate::keymap::test_binding("x", SecondaryTestAction, Some("Terminal")),
             ],
         );
         simulate_pending_binding(cx);
@@ -2119,9 +2150,21 @@ mod tests {
     #[crate::test]
     fn test_input_handler_pending(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            cx.bind_keys([KeyBinding::new("ctrl-b", TestAction, Some("Terminal"))]);
-            cx.bind_keys([KeyBinding::new("ctrl-b h", TestAction, Some("Terminal"))]);
-            cx.bind_keys([KeyBinding::new("ctrl-x k", TestAction, Some("Terminal"))]);
+            cx.bind_keys([crate::keymap::test_binding(
+                "ctrl-b",
+                TestAction,
+                Some("Terminal"),
+            )]);
+            cx.bind_keys([crate::keymap::test_binding(
+                "ctrl-b h",
+                TestAction,
+                Some("Terminal"),
+            )]);
+            cx.bind_keys([crate::keymap::test_binding(
+                "ctrl-x k",
+                TestAction,
+                Some("Terminal"),
+            )]);
         });
         let (test, cx) = cx.add_window_view(|_, cx| PendingTextInputTestView::new(cx));
         let focus_handle = test.update(cx, |test, _| test.focus_handle.clone());

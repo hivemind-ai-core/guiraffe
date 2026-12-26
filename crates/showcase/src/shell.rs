@@ -30,9 +30,10 @@ const NAV_CONTEXT: &str = "GrShowcaseNav";
 
 /// Key bindings of the catalog list (called from [`crate::init`]).
 pub fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("up", NavPrev, Some(NAV_CONTEXT)),
-        KeyBinding::new("down", NavNext, Some(NAV_CONTEXT)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("up", NavPrev, Some(NAV_CONTEXT), os),
+        KeyBinding::new("down", NavNext, Some(NAV_CONTEXT), os),
     ]);
 }
 

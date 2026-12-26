@@ -18,15 +18,16 @@ use guiraffe_text::{Decrement, Increment};
 const CONTEXT: &str = "TimeField";
 
 pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("up", Increment, Some(CONTEXT)),
-        KeyBinding::new("down", Decrement, Some(CONTEXT)),
-        KeyBinding::new("left", SelectLeft, Some(CONTEXT)),
-        KeyBinding::new("right", SelectRight, Some(CONTEXT)),
-        KeyBinding::new("tab", SelectNextColumn, Some(CONTEXT)),
-        KeyBinding::new("shift-tab", SelectPrevColumn, Some(CONTEXT)),
-        KeyBinding::new("backspace", Delete, Some(CONTEXT)),
-        KeyBinding::new("delete", Delete, Some(CONTEXT)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("up", Increment, Some(CONTEXT), os),
+        KeyBinding::new("down", Decrement, Some(CONTEXT), os),
+        KeyBinding::new("left", SelectLeft, Some(CONTEXT), os),
+        KeyBinding::new("right", SelectRight, Some(CONTEXT), os),
+        KeyBinding::new("tab", SelectNextColumn, Some(CONTEXT), os),
+        KeyBinding::new("shift-tab", SelectPrevColumn, Some(CONTEXT), os),
+        KeyBinding::new("backspace", Delete, Some(CONTEXT), os),
+        KeyBinding::new("delete", Delete, Some(CONTEXT), os),
     ]);
 }
 

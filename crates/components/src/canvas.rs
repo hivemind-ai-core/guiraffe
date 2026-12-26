@@ -831,16 +831,19 @@ pub const KEEPS_TAB: &str = "GrKeepsTab";
 
 /// Unbind the root's Tab and Shift-Tab inside [`KEEPS_TAB`].
 pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys([
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
         guiraffe_gpui::KeyBinding::new(
             "tab",
             guiraffe_gpui::Unbind("root::Tab".into()),
             Some(KEEPS_TAB),
+            os,
         ),
         guiraffe_gpui::KeyBinding::new(
             "shift-tab",
             guiraffe_gpui::Unbind("root::TabPrev".into()),
             Some(KEEPS_TAB),
+            os,
         ),
     ]);
 }

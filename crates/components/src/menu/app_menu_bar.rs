@@ -14,10 +14,11 @@ use guiraffe_text::actions::{Cancel, SelectLeft, SelectRight};
 
 const CONTEXT: &str = "GrMenuBar";
 pub fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("escape", Cancel, Some(CONTEXT)),
-        KeyBinding::new("left", SelectLeft, Some(CONTEXT)),
-        KeyBinding::new("right", SelectRight, Some(CONTEXT)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("escape", Cancel, Some(CONTEXT), os),
+        KeyBinding::new("left", SelectLeft, Some(CONTEXT), os),
+        KeyBinding::new("right", SelectRight, Some(CONTEXT), os),
     ]);
 }
 

@@ -426,10 +426,12 @@ fn manual_completion_has_no_default_shortcut_and_host_bindings_are_editor_scoped
     fixture.press("ctrl-space", cx);
     assert!(fixture.provider.requests.borrow().is_empty());
     cx.update(|cx| {
-        cx.bind_keys([guiraffe_gpui::KeyBinding::new(
+        let os = cx.platform_info().os;
+        cx.bind_default_keys([guiraffe_gpui::KeyBinding::new(
             "ctrl-alt-j",
             ShowCompletions,
             Some("GrInput && mode == editor"),
+            os,
         )])
     });
     cx.update_window(fixture.handle.into(), |_, window, cx| {
@@ -1611,10 +1613,12 @@ fn definition_fixture(
     // GoToDefinition is public but has no default shortcut. Hosts can bind it;
     // exercise that supported action path through a real key event.
     cx.update(|cx| {
-        cx.bind_keys([guiraffe_gpui::KeyBinding::new(
+        let os = cx.platform_info().os;
+        cx.bind_default_keys([guiraffe_gpui::KeyBinding::new(
             "f12",
             guiraffe_components::input::GoToDefinition,
             Some("GrInput"),
+            os,
         )])
     });
     let provider = Rc::new(Definitions {

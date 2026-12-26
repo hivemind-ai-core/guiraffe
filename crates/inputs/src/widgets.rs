@@ -384,19 +384,20 @@ const RANGE_CONTEXT_V: &str = "GrRangeSliderV";
 
 pub fn init(cx: &mut App) {
     document::register(cx);
-    cx.bind_keys([
-        KeyBinding::new("left", LowDown, Some(RANGE_CONTEXT)),
-        KeyBinding::new("right", LowUp, Some(RANGE_CONTEXT)),
-        KeyBinding::new("shift-left", HighDown, Some(RANGE_CONTEXT)),
-        KeyBinding::new("shift-right", HighUp, Some(RANGE_CONTEXT)),
-        KeyBinding::new("home", LowMin, Some(RANGE_CONTEXT)),
-        KeyBinding::new("end", HighMax, Some(RANGE_CONTEXT)),
-        KeyBinding::new("down", LowDown, Some(RANGE_CONTEXT_V)),
-        KeyBinding::new("up", LowUp, Some(RANGE_CONTEXT_V)),
-        KeyBinding::new("shift-down", HighDown, Some(RANGE_CONTEXT_V)),
-        KeyBinding::new("shift-up", HighUp, Some(RANGE_CONTEXT_V)),
-        KeyBinding::new("home", LowMin, Some(RANGE_CONTEXT_V)),
-        KeyBinding::new("end", HighMax, Some(RANGE_CONTEXT_V)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("left", LowDown, Some(RANGE_CONTEXT), os),
+        KeyBinding::new("right", LowUp, Some(RANGE_CONTEXT), os),
+        KeyBinding::new("shift-left", HighDown, Some(RANGE_CONTEXT), os),
+        KeyBinding::new("shift-right", HighUp, Some(RANGE_CONTEXT), os),
+        KeyBinding::new("home", LowMin, Some(RANGE_CONTEXT), os),
+        KeyBinding::new("end", HighMax, Some(RANGE_CONTEXT), os),
+        KeyBinding::new("down", LowDown, Some(RANGE_CONTEXT_V), os),
+        KeyBinding::new("up", LowUp, Some(RANGE_CONTEXT_V), os),
+        KeyBinding::new("shift-down", HighDown, Some(RANGE_CONTEXT_V), os),
+        KeyBinding::new("shift-up", HighUp, Some(RANGE_CONTEXT_V), os),
+        KeyBinding::new("home", LowMin, Some(RANGE_CONTEXT_V), os),
+        KeyBinding::new("end", HighMax, Some(RANGE_CONTEXT_V), os),
     ]);
 }
 

@@ -102,18 +102,19 @@ const CONTEXT: &str = "GrSegmentedControl";
 
 /// Register keyboard bindings (called from [`crate::init`]).
 pub fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("left", SelectPrev, Some(CONTEXT)),
-        KeyBinding::new("right", SelectNext, Some(CONTEXT)),
-        KeyBinding::new("up", SelectUp, Some(CONTEXT)),
-        KeyBinding::new("down", SelectDown, Some(CONTEXT)),
-        KeyBinding::new("home", SelectFirst, Some(CONTEXT)),
-        KeyBinding::new("end", SelectLast, Some(CONTEXT)),
-        KeyBinding::new("enter", Activate, Some(CONTEXT)),
-        KeyBinding::new("space", Activate, Some(CONTEXT)),
-        KeyBinding::new("delete", CloseItem, Some(CONTEXT)),
-        KeyBinding::new("ctrl-w", CloseItem, Some(CONTEXT)),
-        KeyBinding::new("cmd-w", CloseItem, Some(CONTEXT)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("left", SelectPrev, Some(CONTEXT), os),
+        KeyBinding::new("right", SelectNext, Some(CONTEXT), os),
+        KeyBinding::new("up", SelectUp, Some(CONTEXT), os),
+        KeyBinding::new("down", SelectDown, Some(CONTEXT), os),
+        KeyBinding::new("home", SelectFirst, Some(CONTEXT), os),
+        KeyBinding::new("end", SelectLast, Some(CONTEXT), os),
+        KeyBinding::new("enter", Activate, Some(CONTEXT), os),
+        KeyBinding::new("space", Activate, Some(CONTEXT), os),
+        KeyBinding::new("delete", CloseItem, Some(CONTEXT), os),
+        KeyBinding::new("ctrl-w", CloseItem, Some(CONTEXT), os),
+        KeyBinding::new("cmd-w", CloseItem, Some(CONTEXT), os),
     ]);
 }
 

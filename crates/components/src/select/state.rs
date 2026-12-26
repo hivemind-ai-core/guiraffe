@@ -45,17 +45,19 @@ pub(crate) fn init(cx: &mut App) {
     } else {
         "ctrl-enter"
     };
-    cx.bind_keys([
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
         KeyBinding::new(
             "space",
             Confirm { secondary: false },
             Some("GrSelect && !GrInput"),
+            os,
         ),
-        KeyBinding::new("up", SelectUp, context),
-        KeyBinding::new("down", SelectDown, context),
-        KeyBinding::new("enter", Confirm { secondary: false }, context),
-        KeyBinding::new(secondary, Confirm { secondary: true }, context),
-        KeyBinding::new("escape", Cancel, context),
+        KeyBinding::new("up", SelectUp, context, os),
+        KeyBinding::new("down", SelectDown, context, os),
+        KeyBinding::new("enter", Confirm { secondary: false }, context, os),
+        KeyBinding::new(secondary, Confirm { secondary: true }, context, os),
+        KeyBinding::new("escape", Cancel, context, os),
     ]);
 }
 

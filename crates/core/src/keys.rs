@@ -1,30 +1,7 @@
-//! Fallible key bindings.
-//!
-//! GPUI's `KeyBinding::new` panics on an invalid keystroke string and does not understand the
-//! cross-platform `secondary-` modifier (⌘ on macOS, Ctrl elsewhere). [`binding`] and
-//! [`bind_keys`] parse with the host OS and report bad specs instead of crashing the app.
+//! Fallible key bindings for the host operating system.
 
+pub use guiraffe_gpui::InvalidBinding;
 use guiraffe_gpui::{Action, App, KeyBinding};
-
-/// A key binding spec that could not be parsed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InvalidBinding {
-    pub keys: String,
-    pub context: Option<String>,
-    pub reason: String,
-}
-
-impl std::fmt::Display for InvalidBinding {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "invalid key binding {:?}", self.keys)?;
-        if let Some(c) = &self.context {
-            write!(f, " (context {c:?})")?;
-        }
-        write!(f, ": {}", self.reason)
-    }
-}
-
-impl std::error::Error for InvalidBinding {}
 
 /// Parse one binding for the host OS (`secondary-` resolves to ⌘ or Ctrl).
 pub fn binding<A: Action>(
@@ -33,22 +10,7 @@ pub fn binding<A: Action>(
     context: Option<&str>,
     cx: &App,
 ) -> Result<KeyBinding, InvalidBinding> {
-    let bad = |reason: String| InvalidBinding {
-        keys: keys.to_owned(),
-        context: context.map(str::to_owned),
-        reason,
-    };
-    if keys.trim().is_empty() {
-        return Err(bad("empty keystroke".into()));
-    }
-    let predicate = match context {
-        Some(c) => Some(std::rc::Rc::new(
-            guiraffe_gpui::KeyBindingContextPredicate::parse(c).map_err(|e| bad(e.to_string()))?,
-        )),
-        None => None,
-    };
-    KeyBinding::load(keys, Box::new(action), predicate, false, None, cx)
-        .map_err(|e| bad(e.to_string()))
+    KeyBinding::new(keys, action, context, cx.platform_info().os)
 }
 
 /// Register bindings, skipping (and returning) any that fail to parse, so one typo can't take

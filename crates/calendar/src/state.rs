@@ -37,21 +37,22 @@ pub const KEY_CONTEXT: &str = "GrCalendar";
 pub fn register_keys(cx: &mut App) {
     use guiraffe_gpui::KeyBinding;
     let context = Some(KEY_CONTEXT);
-    cx.bind_keys([
-        KeyBinding::new("shift-left", CalendarShiftLeft, context),
-        KeyBinding::new("shift-right", CalendarShiftRight, context),
-        KeyBinding::new("shift-up", CalendarShiftUp, context),
-        KeyBinding::new("shift-down", CalendarShiftDown, context),
-        KeyBinding::new("home", CalendarToday, context),
-        KeyBinding::new("left", CalendarLeft, context),
-        KeyBinding::new("right", CalendarRight, context),
-        KeyBinding::new("up", CalendarUp, context),
-        KeyBinding::new("down", CalendarDown, context),
-        KeyBinding::new("pageup", CalendarPageUp, context),
-        KeyBinding::new("pagedown", CalendarPageDown, context),
-        KeyBinding::new("enter", CalendarActivate, context),
-        KeyBinding::new("space", CalendarPickUp, context),
-        KeyBinding::new("escape", CalendarCancel, context),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("shift-left", CalendarShiftLeft, context, os),
+        KeyBinding::new("shift-right", CalendarShiftRight, context, os),
+        KeyBinding::new("shift-up", CalendarShiftUp, context, os),
+        KeyBinding::new("shift-down", CalendarShiftDown, context, os),
+        KeyBinding::new("home", CalendarToday, context, os),
+        KeyBinding::new("left", CalendarLeft, context, os),
+        KeyBinding::new("right", CalendarRight, context, os),
+        KeyBinding::new("up", CalendarUp, context, os),
+        KeyBinding::new("down", CalendarDown, context, os),
+        KeyBinding::new("pageup", CalendarPageUp, context, os),
+        KeyBinding::new("pagedown", CalendarPageDown, context, os),
+        KeyBinding::new("enter", CalendarActivate, context, os),
+        KeyBinding::new("space", CalendarPickUp, context, os),
+        KeyBinding::new("escape", CalendarCancel, context, os),
     ]);
 }
 

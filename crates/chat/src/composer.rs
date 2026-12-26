@@ -20,19 +20,37 @@ actions!(
     ]
 );
 pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys([
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
         KeyBinding::new(
             "enter",
             AcceptCompletion,
             Some("GrChatCompletion > GrInput"),
+            os,
         ),
-        KeyBinding::new("tab", AcceptCompletion, Some("GrChatCompletion > GrInput")),
-        KeyBinding::new("down", NextCompletion, Some("GrChatCompletion > GrInput")),
-        KeyBinding::new("up", PreviousCompletion, Some("GrChatCompletion > GrInput")),
+        KeyBinding::new(
+            "tab",
+            AcceptCompletion,
+            Some("GrChatCompletion > GrInput"),
+            os,
+        ),
+        KeyBinding::new(
+            "down",
+            NextCompletion,
+            Some("GrChatCompletion > GrInput"),
+            os,
+        ),
+        KeyBinding::new(
+            "up",
+            PreviousCompletion,
+            Some("GrChatCompletion > GrInput"),
+            os,
+        ),
         KeyBinding::new(
             "escape",
             DismissCompletion,
             Some("GrChatCompletion > GrInput"),
+            os,
         ),
     ]);
 }

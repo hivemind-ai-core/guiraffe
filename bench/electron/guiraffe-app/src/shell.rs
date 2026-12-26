@@ -33,7 +33,8 @@ pub const PAGES: [(Page, &str); 5] = [
 actions!(compare, [OpenPalette]);
 
 pub fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new(
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([KeyBinding::new(
         if cfg!(target_os = "macos") {
             "cmd-k"
         } else {
@@ -41,6 +42,7 @@ pub fn init(cx: &mut App) {
         },
         OpenPalette,
         None,
+        os,
     )]);
 }
 
