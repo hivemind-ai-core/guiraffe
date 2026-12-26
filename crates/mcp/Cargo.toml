@@ -1,0 +1,33 @@
+[package]
+name = "guiraffe-mcp"
+description = "Let MCP clients and scripts drive a GUIraffe app: its controls, stores and commands."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[features]
+default = ["commands"]
+# List and run the app's registered commands.
+commands = ["dep:guiraffe-commands"]
+
+[dependencies]
+guiraffe-gpui.workspace = true
+guiraffe-core.workspace = true
+guiraffe-commands = { workspace = true, optional = true }
+futures = "0.3"
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
+guiraffe-state = { path = "../state" }
+tempfile = "3"

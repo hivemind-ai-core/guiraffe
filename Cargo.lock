@@ -2686,6 +2686,7 @@ dependencies = [
  "guiraffe-inputs",
  "guiraffe-layout",
  "guiraffe-markdown",
+ "guiraffe-mcp",
  "guiraffe-mermaid",
  "guiraffe-mocket",
  "guiraffe-overlays",
@@ -3299,6 +3300,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "guiraffe-mcp"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "guiraffe-commands",
+ "guiraffe-core",
+ "guiraffe-gpui",
+ "guiraffe-state",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "guiraffe-mermaid"
 version = "0.1.0"
 dependencies = [
@@ -3476,6 +3491,7 @@ dependencies = [
  "guiraffe-core",
  "guiraffe-gpui",
  "guiraffe-icons",
+ "guiraffe-mcp",
  "image",
  "serde",
  "serde_json",

@@ -22,6 +22,8 @@ charts = ["dep:guiraffe-charts"]
 chat = ["dep:guiraffe-chat"]
 code = ["dep:guiraffe-code"]
 commands = ["dep:guiraffe-commands"]
+# An MCP server and script transport over the app. Not in `full`: an app opts in.
+mcp = ["commands", "dep:guiraffe-mcp", "guiraffe-mcp/commands"]
 datagrid = ["dep:guiraffe-datagrid"]
 dnd = ["dep:guiraffe-dnd"]
 flamegraph = ["dep:guiraffe-flamegraph"]
@@ -53,6 +55,7 @@ guiraffe-charts = { workspace = true, optional = true }
 guiraffe-chat = { workspace = true, optional = true }
 guiraffe-code = { workspace = true, optional = true }
 guiraffe-commands = { workspace = true, optional = true }
+guiraffe-mcp = { workspace = true, optional = true }
 guiraffe-datagrid = { workspace = true, optional = true }
 guiraffe-dnd = { workspace = true, optional = true }
 guiraffe-flamegraph = { workspace = true, optional = true }

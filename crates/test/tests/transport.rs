@@ -170,14 +170,3 @@ fn the_tools_cover_the_api() {
         );
     }
 }
-
-#[test]
-fn request_reader_bounds_an_unterminated_line() {
-    let mut oversized = std::io::repeat(b'x');
-    let mut reader = std::io::BufReader::new(&mut oversized);
-    let mut line = String::new();
-    let error = guiraffe_test::transport::read_request(&mut reader, &mut line)
-        .expect_err("oversized request");
-    assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
-    assert_eq!(line.len(), 1024 * 1024 + 1);
-}

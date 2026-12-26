@@ -18,6 +18,8 @@ pub use guiraffe_chat as chat;
 pub use guiraffe_code as code;
 #[cfg(feature = "commands")]
 pub use guiraffe_commands as commands;
+#[cfg(feature = "mcp")]
+pub use guiraffe_mcp as mcp;
 pub use guiraffe_components as components;
 pub use guiraffe_core as core;
 #[cfg(feature = "datagrid")]
