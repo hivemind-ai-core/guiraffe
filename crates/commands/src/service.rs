@@ -2,7 +2,7 @@ use crate::{
     Command, CommandAvailability, CommandId, ContextStack, Error, Keybinding, Platform, model,
 };
 use guiraffe_core::keys;
-use guiraffe_core::protocol::{Action, Source};
+use guiraffe_core::protocol::{Action, Source, transaction::transact};
 use guiraffe_gpui::{App, AppContext, BorrowAppContext, Entity, Global, KeyBinding, Window};
 use std::{cell::OnceCell, collections::HashMap, rc::Rc};
 
@@ -591,6 +591,9 @@ impl Commands {
     /// As [`Self::execute`] with arguments, revalidated against the command's parameters and
     /// `choices` immediately before the handler runs. A command with parameters cannot run
     /// without complete, valid arguments from any entry point.
+    ///
+    /// The handler runs as one unit: if it panics, the stores it wrote go back to their state
+    /// and history before it, and the result is [`Error::HandlerPanicked`].
     #[allow(clippy::too_many_arguments)]
     pub fn execute_with(
         &self,
@@ -623,15 +626,15 @@ impl Commands {
                 .map_err(|reason| Error::InvalidArguments(format!("{id}: {reason}")))?;
             command.run.clone()
         };
-        handler.invoke(
-            &Payload {
-                id: id.clone(),
-                source,
-                args,
-            },
-            window,
-            cx,
-        )
+        let payload = Payload {
+            id: id.clone(),
+            source,
+            args,
+        };
+        transact(cx, |cx| handler.invoke(&payload, window, cx)).unwrap_or_else(|panic| {
+            cx.report_panic("command", panic);
+            Err(Error::HandlerPanicked(id.to_string()))
+        })
     }
     pub(crate) fn dispatch_binding(
         &self,
@@ -658,8 +661,12 @@ impl Commands {
             .resolve_native(binding, &contexts)
             .map(|command| command.id.clone());
         id.is_some_and(|id| {
-            self.execute(&id, &contexts, InvocationSource::Keyboard, window, cx)
-                .is_ok()
+            // A command that panicked was the one the shortcut meant: no other handler of the
+            // key may act instead.
+            matches!(
+                self.execute(&id, &contexts, InvocationSource::Keyboard, window, cx),
+                Ok(()) | Err(Error::HandlerPanicked(_))
+            )
         })
     }
     /// Reuse the focused window's actual GPUI contexts, plus explicit host contexts.

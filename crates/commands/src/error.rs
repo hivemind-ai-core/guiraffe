@@ -25,6 +25,9 @@ pub enum Error {
     InvalidArguments(String),
     #[error("control action rejected: {0}")]
     Action(String),
+    /// The command's handler panicked. Stores are back to what they held before it ran.
+    #[error("command handler panicked: {0}")]
+    HandlerPanicked(String),
     #[error("commands service is not initialized")]
     NotInitialized,
 }

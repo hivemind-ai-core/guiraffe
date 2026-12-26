@@ -15,8 +15,8 @@ use std::{
 };
 
 use guiraffe_gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
-    Window, div, px, uniform_list,
+    AnyElement, App, AppContext, Context, Entity, IntoElement, PanicPayload, ParentElement, Render,
+    Styled, Window, catch_panic, div, px, uniform_list,
 };
 
 use crate::{
@@ -33,6 +33,10 @@ use crate::{
 
 /// Application logic behind a document: events in, slot patches out.
 /// Native Rust today; the same message-shaped boundary can later be a wasm component.
+///
+/// If an event handler panics, the document keeps the values it had before the event: the
+/// patches so far are dropped and an optimistic input value is put back. The logic's own
+/// fields stay as the handler left them.
 pub trait Logic: 'static {
     /// Called after every (re)compile: cache slot/event ids by name, and push data for any
     /// slots that need it (a hot reload may add slots).
@@ -149,19 +153,47 @@ impl Shared {
             return;
         };
         self.events_handled.set(self.events_handled.get() + 1);
-        self.logic
-            .borrow_mut()
-            .on_payload(event, &payload, &mut self.buf.borrow_mut());
+        let result = self.respond(event, &payload);
         if self.buf.borrow_mut().take_veto() {
             self.buf.borrow_mut().clear();
         }
         self.flush(cx);
+        if let Err(payload) = result {
+            Self::report(payload, cx);
+        }
+    }
+
+    /// Ask the logic for patches. If it panics there are none.
+    fn respond(&self, event: EventId, payload: &Payload) -> Result<(), PanicPayload> {
+        self.fill(|buf| self.logic.borrow_mut().on_payload(event, payload, buf))
+    }
+
+    /// Let app code fill the patch buffer, or leave it empty if that panics.
+    fn fill(&self, f: impl FnOnce(&mut PatchBuf)) -> Result<(), PanicPayload> {
+        let result = catch_panic(|| f(&mut self.buf.borrow_mut()));
+        if result.is_err() {
+            self.buf.borrow_mut().clear();
+        }
+        result
+    }
+
+    /// Report a handler's panic, or let the action it is part of fail with it.
+    #[cold]
+    fn report(payload: PanicPayload, cx: &mut App) {
+        if guiraffe_core::protocol::transaction::depth() > 0 {
+            payload.resume();
+        }
+        cx.report_panic("document event", payload);
     }
 
     fn patch(&self, f: impl FnOnce(&Names, &mut PatchBuf), cx: &mut App) {
         let template = self.template.borrow().clone();
-        f(template.names(), &mut self.buf.borrow_mut());
+        let result = self.fill(|buf| f(template.names(), buf));
         self.flush(cx);
+        // `f` belongs to the caller, and so does its panic.
+        if let Err(payload) = result {
+            payload.resume();
+        }
     }
 
     fn dispatch_input(&self, request: InputRequest, cx: &mut App) {
@@ -219,21 +251,24 @@ impl Shared {
             self.buf.borrow_mut().push(optimistic);
             self.flush(cx);
         }
+        let mut failed = None;
         if let Some(event) = event {
             self.events_handled.set(self.events_handled.get() + 1);
-            self.logic
-                .borrow_mut()
-                .on_payload(event, &payload, &mut self.buf.borrow_mut());
+            failed = self.respond(event, &payload).err();
         }
         // Veto rejects the whole event response, including any normalization patches.
         // Optimism and rollback happen synchronously before deferred control sync/draw.
-        if self.buf.borrow_mut().take_veto() {
+        let vetoed = self.buf.borrow_mut().take_veto();
+        if vetoed || failed.is_some() {
             self.buf.borrow_mut().clear();
             if let Some(rollback) = rollback {
                 self.buf.borrow_mut().push(rollback);
             }
         }
         self.flush(cx);
+        if let Some(payload) = failed {
+            Self::report(payload, cx);
+        }
     }
 
     /// Process patches in order, resolving scoped identities against the current model
