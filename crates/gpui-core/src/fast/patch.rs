@@ -262,11 +262,19 @@ fn eligible(window: &mut Window, cx: &App, last: LastFrame) -> bool {
         && !cx.has_active_drag()
         && !window.is_inspector_picking(cx)
         && !window.has_prompt()
-        && window.fast_layers.layers.is_empty()
+        && window.fast_layers.layers.values().all(|layer| {
+            // A plain scroll panel with no independently updated rows or
+            // child views can keep its tiles while a later sibling changes.
+            !layer.rows.list
+                && layer.record.as_ref().is_some_and(|record| {
+                    record.views.is_empty()
+                        && !cx.dependencies_changed(&record.dependencies, true)
+                        && window.hovers_unchanged(&record.hovers)
+                })
+        })
         && !window.fast_layers.scrolls.any_scrolled()
         && window.retained_state.dirty_subtrees.is_empty()
         && window.retained_state.prebuilt.is_empty()
-        && frame.scene.layers.frames.is_empty()
         && crate::fast::composition::no_surfaces(window, frame, false)
         && frame.focus == window.focus
         && frame.window_active == window.active.get()
@@ -534,6 +542,22 @@ impl OldGap {
         let record = &frame.retained.records[gap];
         let (prepaint, paint) = (&record.prepaint_range, &record.paint_range);
         let index = &window.retained_state.patch.index;
+        // Earlier paint can contribute to the opaque background baked into
+        // a scroll tile. Only patch content above the last composite.
+        if !frame.scene.layers.frames.is_empty()
+            && frame.scene.paint_operations[paint.start.scene_index..]
+                .iter()
+                .any(|op| {
+                    let PaintOperation::Primitive(Primitive::PolychromeSprite(sprite)) = op else {
+                        return false;
+                    };
+                    let tile = &sprite.tile;
+                    crate::fast::layers::scene::decode_layer_tile(tile.texture_id, tile.tile_id)
+                        .is_some()
+                })
+        {
+            return None;
+        }
         let can = record
             .rebuild
             .as_ref()
@@ -672,7 +696,8 @@ fn same_shape_but_primitives(window: &mut Window, gap: usize, old: &OldGap) -> b
     let frame = &window.rendered_frame;
     let records = &new.retained.records;
     let old_records = &frame.retained.records[gap..];
-    if records.len() != old.nested + 1
+    if !new.scene.layers.frames.is_empty()
+        || records.len() != old.nested + 1
         || records.iter().zip(old_records).any(|(new, old)| {
             new.id != old.id
                 || !matches!(new.paint, PaintStatus::Painted { .. })
@@ -1067,7 +1092,9 @@ fn rebuild_scene(window: &mut Window, old: &OldGap) {
     let mut operations = std::mem::take(&mut window.retained_state.patch.operations);
     operations.clear();
     std::mem::swap(&mut operations, &mut scene.paint_operations);
+    let layers = std::mem::take(&mut scene.layers.frames);
     scene.clear();
+    scene.layers.frames = layers;
     let mut new = window.next_frame.scene.paint_operations.drain(..);
     let mut last = operations.drain(..);
     let insert = |scene: &mut crate::Scene, operation: PaintOperation| match operation {

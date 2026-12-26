@@ -4006,7 +4006,7 @@ impl Window {
         crate::fast::layout_key::WindowLayout::end_frame(&mut self.fast_layout);
         self.text_system().finish_frame();
         crate::fast::global_id::GlobalIdCache::finish_frame(&mut self.global_ids);
-        crate::fast::retained::finish_retained_frame(self);
+        crate::fast::retained::finish_retained_frame(self, false);
         self.next_frame.finish(&mut self.rendered_frame);
 
         self.invalidator.set_phase(DrawPhase::Focus);
@@ -4128,7 +4128,7 @@ impl Window {
                 });
         }
         crate::fast::layout_key::WindowLayout::end_frame(&mut self.fast_layout);
-        crate::fast::retained::finish_retained_frame(self);
+        crate::fast::retained::finish_retained_frame(self, true);
         #[cfg(any(test, feature = "test-support"))]
         if let Some(observe) = &self.test_frame_observer {
             observe(self);
