@@ -53,6 +53,8 @@ pub(crate) struct PatchState {
     /// frame.
     pub(crate) enabled: bool,
     last: Option<LastFrame>,
+    // Isolate speculative node construction from the published tree.
+    accessibility: Option<Box<crate::window::a11y::A11y>>,
     /// Whether `index` stands for the rendered frame's records.
     indexed: bool,
     /// Whether the rendered frame holds any view a patch could build again:
@@ -100,6 +102,7 @@ impl PatchState {
         PatchState {
             enabled: std::env::var("GPUI_FRAME_PATCH").map_or(true, |value| value != "0"),
             last: None,
+            accessibility: None,
             indexed: false,
             patchable: false,
             index: PatchIndex::default(),
@@ -125,6 +128,7 @@ struct LastFrame {
     scale_factor: f32,
     focus: Option<FocusId>,
     active: bool,
+    accessible: bool,
 }
 
 impl LastFrame {
@@ -137,6 +141,7 @@ impl LastFrame {
             scale_factor: window.scale_factor(),
             focus: window.focus,
             active: window.active.get(),
+            accessible: window.a11y.is_active(),
         }
     }
 }
@@ -255,7 +260,6 @@ fn eligible(window: &mut Window, cx: &App, last: LastFrame) -> bool {
     !window.refreshing
         && window.retained_state.view_retention
         && !cx.has_active_drag()
-        && !window.a11y.is_active()
         && !window.is_inspector_picking(cx)
         && !window.has_prompt()
         && window.fast_layers.layers.is_empty()
@@ -390,6 +394,26 @@ fn patch_gaps(window: &mut Window, gaps: &[usize], cx: &mut App) -> bool {
     swap_render_maps(window);
     window.layout_engine.as_mut().unwrap().begin_patched_frame();
     let claims = window.record_claimed_layout_keys();
+    // A changed leaf can gain semantics even if it had none last frame.
+    // Collect them separately and let the normal draw publish any change.
+    let mut accessibility = window.a11y.is_active().then(|| {
+        let mut scratch = window
+            .retained_state
+            .patch
+            .accessibility
+            .take()
+            .unwrap_or_else(|| {
+                Box::new(crate::window::a11y::A11y::new(
+                    window.a11y.active_flag.clone(),
+                    false,
+                    None,
+                ))
+            });
+        scratch.sync_active_flag();
+        scratch.begin_frame();
+        std::mem::swap(&mut window.a11y, &mut *scratch);
+        scratch
+    });
     let patched = gaps.iter().zip(&mut scratch).all(|(&gap, (frame, old))| {
         let Some(old) = old else {
             return false;
@@ -413,6 +437,16 @@ fn patch_gaps(window: &mut Window, gaps: &[usize], cx: &mut App) -> bool {
         std::mem::swap(&mut window.next_frame, frame);
         valid
     });
+    let patched = if let Some(mut original) = accessibility.take() {
+        let visual_only = crate::fast::a11y::ops_index(window) == 0
+            && crate::fast::a11y::actions_index(window) == 0
+            && window.a11y.is_active();
+        std::mem::swap(&mut window.a11y, &mut *original);
+        window.retained_state.patch.accessibility = Some(original);
+        patched && visual_only
+    } else {
+        patched
+    };
     let claimed = window.finish_recording_claimed_layout_keys(claims);
     let mut lines = LineSlots::new();
     for (&gap, (frame, old)) in gaps.iter().zip(&mut scratch) {

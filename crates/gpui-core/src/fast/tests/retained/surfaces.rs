@@ -1,4 +1,5 @@
 use super::*;
+use crate::prelude::*;
 use crate::{Path, canvas, point};
 
 #[derive(Default, Clone)]
@@ -12,11 +13,13 @@ struct Surface {
     counts: Counts,
     paths: usize,
     bright: bool,
+    semantic: bool,
 }
 impl Render for Surface {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let Counts(r, p, clicked) = self.counts.clone();
         let bright = self.bright;
+        let semantic = self.semantic;
         r.set(r.get() + 1);
         let n = self.paths;
         let color = if self.bright {
@@ -26,6 +29,16 @@ impl Render for Surface {
         };
         div()
             .size_full()
+            .when(semantic, |element| {
+                element.child(
+                    div()
+                        .id("status")
+                        .role(accesskit::Role::Label)
+                        .aria_label(if bright { "On" } else { "Off" })
+                        .absolute()
+                        .size(px(5.)),
+                )
+            })
             .on_mouse_down(crate::MouseButton::Left, move |_, _, _| {
                 clicked.set(Some(bright))
             })
@@ -73,6 +86,7 @@ fn path_slots_match_a_full_draw() {
                     counts,
                     paths: 512,
                     bright: false,
+                    semantic: false,
                 })
             });
             let live = surfaces[1].clone();
@@ -124,6 +138,7 @@ fn disjoint_live_surfaces_patch_together() {
             counts,
             paths: 2,
             bright: false,
+            semantic: false,
         })
     });
     let live = surfaces.clone();
@@ -164,6 +179,7 @@ fn a_refused_second_gap_keeps_the_first_listener_working() {
             counts,
             paths: 2,
             bright: false,
+            semantic: false,
         })
     });
     let live = surfaces.clone();
@@ -210,4 +226,60 @@ fn a_refused_second_gap_keeps_the_first_listener_working() {
     cx.update_window(window.into(), |_, w, _| w.set_view_retention(false))
         .unwrap();
     assert_eq!(changed, draw_shell(&mut cx, window));
+}
+
+#[test]
+fn active_tree_keeps_visual_patches_and_publishes_new_labels() {
+    let mut cx = TestAppContext::single();
+    let counts: [Counts; 2] = Default::default();
+    let surfaces = counts.clone().map(|counts| {
+        cx.new(|_| Surface {
+            counts,
+            paths: 2,
+            bright: false,
+            semantic: false,
+        })
+    });
+    let live = surfaces[1].clone();
+    let (window, _) = shell(&mut cx, move |cx| cx.new(|_| Stack(surfaces.into())).into());
+    cx.update_window(window.into(), |_, w, _| w.set_a11y_active_for_tests(true))
+        .unwrap();
+    draw_shell(&mut cx, window);
+    draw_shell(&mut cx, window);
+    let read = |cx: &mut TestAppContext| {
+        cx.update_window(window.into(), |_, w, _| {
+            (
+                w.frame_patch_stats().patched,
+                format!("{:?}", crate::fast::tests::a11y::a11y_snapshot(w)),
+            )
+        })
+        .unwrap()
+    };
+    let (base, tree) = read(&mut cx);
+    let before = counts.each_ref().map(Counts::get);
+    for (bright, semantic) in [(true, false), (true, true), (false, true), (false, false)] {
+        cx.update(|cx| {
+            live.update(cx, |v, cx| {
+                v.bright = bright;
+                v.semantic = semantic;
+                cx.notify()
+            })
+        });
+        let (patches, next) = read(&mut cx);
+        assert_eq!(patches, base + 1);
+        if semantic {
+            assert!(next.contains(if bright { "On" } else { "Off" }));
+        } else {
+            assert_eq!(next, tree);
+        }
+        if bright && !semantic {
+            assert_eq!(before[0], counts[0].get());
+            assert_eq!((before[1].0 + 1, before[1].1 + 1), counts[1].get());
+        }
+    }
+    let changed = describe_shell(&mut cx, window);
+    cx.update_window(window.into(), |_, w, _| w.set_view_retention(false))
+        .unwrap();
+    assert_eq!(changed, draw_shell(&mut cx, window));
+    assert_eq!(read(&mut cx).1, tree);
 }
