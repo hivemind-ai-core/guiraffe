@@ -2,8 +2,12 @@
 //! memoized [`Selected`] values that notify *only* the views whose selection changed.
 //!
 //! Robustness rules:
-//! - `processing`/`scheduled` live outside the entity and are reset by a drop guard, so a
-//!   panic in a handler, selector or effect never leaves the store wedged.
+//! - A panic in a handler, selector or effect is contained where it is called: a failed event
+//!   changes nothing, a failed selection keeps its last value, and the rest of the flush goes
+//!   on. `processing`/`scheduled` live outside the entity and are reset by a drop guard, so
+//!   the store is never left wedged either.
+//! - Writes made during a bus action or a command belong to it: they join its transaction and
+//!   are taken back if it panics.
 //! - One cascade budget is shared by a whole flush, so loops that go through effect handlers
 //!   and back are reported instead of hanging the UI.
 //! - Timers hold a weak handle; a dropped store's pending events are discarded.
@@ -17,14 +21,19 @@ use std::{
     sync::Arc,
 };
 
-use guiraffe_gpui::{App, AppContext, Context, Entity, Subscription, Task, WeakEntity};
+use guiraffe_gpui::{
+    App, AppContext, Context, Entity, Subscription, Task, WeakEntity, catch_panic,
+};
 
 use crate::engine::{
-    Coeffects, DirtyKeys, DispatchLater, Effect, Engine, EngineError, Event, Interceptor, Queued,
-    UndoEvent,
+    Caught, Coeffects, DirtyKeys, DispatchLater, Effect, Engine, EngineError, Event, Interceptor,
+    Queued, UndoEvent,
 };
 use crate::history::HistoryLimits;
-use guiraffe_core::protocol::ActionBus;
+use guiraffe_core::protocol::{
+    ActionBus,
+    transaction::{self, Participant},
+};
 
 type EffectHandler<S> = Rc<dyn Fn(Box<dyn std::any::Any>, &Store<S>, &mut App)>;
 type ErrorHandler = Rc<dyn Fn(&EngineError, &mut App)>;
@@ -128,6 +137,25 @@ struct Inner<S: Clone + PartialEq + 'static> {
     stats: StoreStats,
     /// The `ActionBus::dispatch_batch` whose undo group the engine has open.
     batch: Option<u64>,
+    /// This store in bus transactions, built on the first.
+    participant: Option<Rc<dyn Participant>>,
+}
+
+/// Takes a store's writes back when the bus action that made them panics.
+struct StoreWrites<S: Clone + PartialEq + 'static>(WeakStore<S>);
+
+impl<S: Clone + PartialEq + 'static> Participant for StoreWrites<S> {
+    fn commit(&self, depth: u32, cx: &mut App) {
+        if let Some(store) = self.0.upgrade() {
+            store.inner.update(cx, |i, _| i.engine.commit_action(depth));
+        }
+    }
+
+    fn roll_back(&self, depth: u32, cx: &mut App) {
+        if let Some(store) = self.0.upgrade() {
+            store.roll_back(depth, cx);
+        }
+    }
 }
 
 /// An event-driven state container. Cheap to clone (it is a handle).
@@ -231,6 +259,7 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
             next_timer: 0,
             stats: StoreStats::default(),
             batch: None,
+            participant: None,
         });
         Self {
             inner,
@@ -335,12 +364,14 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
     /// Start an undo group (see [`Engine::begin_undo_group`]). Events dispatched before the
     /// matching [`Store::end_undo_group`] are flushed first, so they stay in this group.
     pub fn begin_undo_group(&self, cx: &mut App) {
+        self.join_action(cx);
         self.flush(cx);
         self.inner.update(cx, |i, _| i.engine.begin_undo_group());
     }
 
     /// End the undo group, flushing its pending events into it first.
     pub fn end_undo_group(&self, cx: &mut App) {
+        self.join_action(cx);
         self.flush(cx);
         self.inner.update(cx, |i, _| i.engine.end_undo_group());
     }
@@ -387,13 +418,18 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
         });
     }
 
-    /// Called when a flush reports an error (e.g. a dispatch loop).
+    /// Called when a flush reports an error, such as a dispatch loop or a panic in a handler,
+    /// selection or effect ([`EngineError::Panicked`]).
     pub fn on_error(&self, cx: &mut App, f: impl Fn(&EngineError, &mut App) + 'static) {
         self.inner.update(cx, |i, _| i.on_error = Some(Rc::new(f)));
     }
 
     /// Queue an event. All events dispatched in the same tick are processed together
     /// (one refresh of selections, so views re-render at most once).
+    ///
+    /// An event whose handler panics changes nothing, and the others are still processed. To
+    /// make a bus action or command fail with its events, use [`Store::dispatch_now`]: events
+    /// queued here run after it has finished.
     pub fn dispatch(&self, event: impl Event<S>, cx: &mut App) {
         self.sync_batch(cx);
         self.inner.update(cx, |i, _| i.engine.dispatch(event));
@@ -404,6 +440,8 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
     ///
     /// When the store already has a scheduled batch or is processing effects,
     /// the event enters that batch in FIFO order.
+    ///
+    /// If the handler panics during a bus action or command, the action fails as a whole.
     pub fn dispatch_now(&self, event: impl Event<S>, cx: &mut App) {
         self.sync_batch(cx);
         if self.scheduled.get() || self.processing.get() || self.inner.read(cx).engine.has_pending()
@@ -419,6 +457,7 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
     /// opens; the next write or flush after the batch processes the batch's events, then
     /// closes it. Outside batches this is a global lookup and a compare.
     fn sync_batch(&self, cx: &mut App) {
+        self.join_action(cx);
         if self.processing.get() {
             return; // joins the running flush, and whatever group it is in
         }
@@ -436,6 +475,85 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
                 i.engine.begin_undo_group();
                 i.batch = Some(serial);
             });
+        }
+    }
+
+    /// Join the running bus action, if there is one and this store has not yet: what it writes
+    /// from here on is taken back if the action panics.
+    fn join_action(&self, cx: &mut App) {
+        let depth = transaction::depth();
+        if depth > 0 && self.inner.read(cx).engine.action() < depth {
+            self.join_transactions(depth, cx);
+        }
+    }
+
+    fn join_transactions(&self, depth: u32, cx: &mut App) {
+        let weak = self.downgrade();
+        self.inner.update(cx, |i, _| {
+            let participant = i
+                .participant
+                .get_or_insert_with(|| Rc::new(StoreWrites(weak)));
+            for depth in i.engine.action() + 1..=depth {
+                transaction::join(depth, participant.clone());
+                i.engine.begin_action(depth, i.batch);
+            }
+        });
+    }
+
+    /// The bus action at `depth` panicked: go back to where it found the store.
+    fn roll_back(&self, depth: u32, cx: &mut App) {
+        // Give the shared state up first, so taking writes back does not copy it.
+        self.snapshot.borrow_mut().take();
+        let (changed, state, pending) = self.inner.update(cx, |i, _| {
+            let mut changed = false;
+            if let Some((state_changed, batch)) = i.engine.roll_back_action(depth) {
+                changed = state_changed;
+                i.batch = batch;
+            }
+            (changed, i.engine.state().clone(), i.engine.has_pending())
+        });
+        let mut panics = Vec::new();
+        if changed {
+            self.refresh(&DirtyKeys::everything(), &state, &mut panics, cx);
+        }
+        if !self.processing.get() {
+            *self.snapshot.borrow_mut() = Some(state);
+        }
+        if pending {
+            self.schedule(cx);
+        }
+        let Some(error) = panics.last().map(Caught::error) else {
+            return;
+        };
+        self.inner
+            .update(cx, |i, _| i.stats.last_error = Some(error));
+        // The action's own panic is about to be reported and, in a test, to go on unwinding.
+        // These would unwind past the other stores still to be rolled back.
+        cx.defer(move |cx| {
+            for caught in panics {
+                cx.report_panic(caught.boundary, caught.payload);
+            }
+        });
+    }
+
+    /// Recompute the selections `dirty` names, containing each one's panic.
+    fn refresh(&self, dirty: &DirtyKeys, state: &S, panics: &mut Vec<Caught>, cx: &mut App) {
+        Self::refresh_group(&self.slots, state, panics, cx);
+        if dirty.all {
+            // Callbacks may add or remove subscriptions during a refresh.
+            let groups: Vec<_> = self
+                .keyed
+                .borrow()
+                .values()
+                .map(|node| node.slots.clone())
+                .collect();
+            for group in groups {
+                Self::refresh_group(&group, state, panics, cx);
+            }
+        } else {
+            for (key, subtree) in dirty.iter() {
+                Self::refresh_key(&self.keyed, key, subtree, state, panics, cx);
+            }
         }
     }
 
@@ -482,6 +600,7 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
         self.snapshot.borrow_mut().take();
         let mut budget = self.inner.read(cx).engine.cascade_limit;
         let mut error = None;
+        let mut panics = Vec::new();
         loop {
             let mut dirty = DirtyKeys::default();
             let (outcome, state) = self.inner.update(cx, |i, cx| {
@@ -494,33 +613,27 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
                 i.stats.events_processed += out.processed as u64;
                 (out, i.engine.state().clone())
             });
+            panics.extend(outcome.panics);
             if outcome.changed {
-                let inner = self.inner.read(cx);
-                let generic = inner.slots.clone();
-                let keyed = inner.keyed.clone();
-                Self::refresh_group(&generic, &state, cx);
-                if dirty.all {
-                    // Callbacks may add or remove subscriptions during a refresh.
-                    let groups: Vec<_> = keyed
-                        .borrow()
-                        .values()
-                        .map(|node| node.slots.clone())
-                        .collect();
-                    for group in groups {
-                        Self::refresh_group(&group, &state, cx);
-                    }
-                } else {
-                    for (key, subtree) in dirty.iter() {
-                        Self::refresh_key(&keyed, key, subtree, &state, cx);
-                    }
-                }
+                self.refresh(&dirty, &state, &mut panics, cx);
             }
-            if outcome.error.is_some() {
+            if matches!(outcome.error, Some(EngineError::CascadeLimit { .. })) {
                 error = outcome.error;
                 break;
             }
+            // The bus takes everything back when an event of the running action failed, so
+            // there is no point in going on.
+            if panics.iter().any(|caught| caught.action > 0) {
+                break;
+            }
             for effect in outcome.effects {
-                self.run_effect(effect, cx);
+                if let Err(payload) = catch_panic(|| self.run_effect(effect, cx)) {
+                    panics.push(Caught {
+                        boundary: "effect handler",
+                        action: 0,
+                        payload,
+                    });
+                }
             }
             if !self.inner.read(cx).engine.has_pending() {
                 break;
@@ -528,13 +641,36 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
         }
         self.close_finished_batch(cx);
         *self.snapshot.borrow_mut() = Some(self.inner.read(cx).engine.state().clone());
-        let handler = self.inner.update(cx, |i, _| {
+        self.inner.update(cx, |i, _| {
             i.stats.flushes += 1;
-            i.stats.last_error = error.clone();
-            i.on_error.clone()
+            i.stats.last_error = error.clone().or_else(|| panics.last().map(Caught::error));
         });
-        if let (Some(e), Some(h)) = (error, handler) {
-            h(&e, cx);
+        if error.is_some() || !panics.is_empty() {
+            self.report_errors(error, panics, cx);
+        }
+    }
+
+    /// Tell `on_error` and the app what went wrong in a flush, once the store is usable again.
+    #[cold]
+    fn report_errors(&self, error: Option<EngineError>, panics: Vec<Caught>, cx: &mut App) {
+        let handler = self.inner.read(cx).on_error.clone();
+        let mut failed_action = None;
+        for caught in panics {
+            if let Some(handler) = &handler {
+                cx.contain("store error handler", |cx| handler(&caught.error(), cx));
+            }
+            if caught.action > 0 {
+                failed_action.get_or_insert(caught.payload);
+            } else {
+                cx.report_panic(caught.boundary, caught.payload);
+            }
+        }
+        if let (Some(error), Some(handler)) = (error, handler) {
+            cx.contain("store error handler", |cx| handler(&error, cx));
+        }
+        // The action fails with its event: the bus rolls it back and reports it.
+        if let Some(payload) = failed_action {
+            payload.resume();
         }
     }
 
@@ -543,6 +679,7 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
         key: u64,
         subtree: bool,
         state: &S,
+        panics: &mut Vec<Caught>,
         cx: &mut App,
     ) {
         let (group, children) = {
@@ -553,16 +690,22 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
                 .then(|| node.children.iter().copied().collect::<Vec<_>>());
             (node.slots.clone(), children)
         };
-        Self::refresh_group(&group, state, cx);
+        Self::refresh_group(&group, state, panics, cx);
         for child in children.into_iter().flatten() {
-            Self::refresh_key(keyed, child, true, state, cx);
+            Self::refresh_key(keyed, child, true, state, panics, cx);
         }
     }
 
-    fn refresh_group(group: &SlotGroup<S>, state: &S, cx: &mut App) {
+    fn refresh_group(group: &SlotGroup<S>, state: &S, panics: &mut Vec<Caught>, cx: &mut App) {
         let slots = group.borrow().entries.clone();
         for slot in slots.iter().filter_map(Weak::upgrade) {
-            slot.refresh(state, cx);
+            if let Err(payload) = catch_panic(|| slot.refresh(state, cx)) {
+                panics.push(Caught {
+                    boundary: "selection",
+                    action: 0,
+                    payload,
+                });
+            }
         }
     }
 

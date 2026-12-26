@@ -143,19 +143,38 @@ impl<K: Clone + Hash + Eq, T: Clone> KeyedList<K, T> {
     /// Insert at `index` (clamped). An existing item with the same key is replaced in place
     /// and keeps its position.
     pub fn insert(&mut self, index: usize, key: K, item: T) {
-        if self.items.insert(key.clone(), item).is_none() {
+        self.insert_replacing(index, key, item);
+    }
+
+    /// [`KeyedList::insert`], returning the item it replaced.
+    pub(crate) fn insert_replacing(&mut self, index: usize, key: K, item: T) -> Option<T> {
+        let replaced = self.items.insert(key.clone(), item);
+        if replaced.is_none() {
             self.order.insert(index.min(self.order.len()), key);
             self.stamp = stamp();
         }
+        replaced
     }
 
     pub fn remove(&mut self, key: &K) -> Option<T> {
+        self.remove_at(key).map(|(_, item)| item)
+    }
+
+    /// [`KeyedList::remove`], returning also where the item was.
+    pub(crate) fn remove_at(&mut self, key: &K) -> Option<(usize, T)> {
         let item = self.items.remove(key)?;
-        if let Some(index) = self.order.index_of(key) {
+        let index = self.order.index_of(key);
+        if let Some(index) = index {
             self.order.remove(index);
         }
         self.stamp = stamp();
-        Some(item)
+        Some((index.unwrap_or(self.order.len()), item))
+    }
+
+    /// Set the order's stamp back after an edit was undone, since the order is the one the
+    /// stamp named.
+    pub(crate) fn restore_stamp(&mut self, stamp: u64) {
+        self.stamp = stamp;
     }
 
     /// Move an item to `index` (clamped). Returns whether the key exists.

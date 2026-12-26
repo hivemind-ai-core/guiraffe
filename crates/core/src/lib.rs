@@ -19,6 +19,7 @@ pub mod color;
 pub mod color_theme;
 pub mod context;
 pub mod control;
+pub mod crash;
 pub mod cursor;
 pub mod fill_paint;
 pub mod focus_policy;
