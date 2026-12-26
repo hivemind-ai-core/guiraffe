@@ -389,6 +389,7 @@ impl Render for SplitterView {
 }
 
 struct CounterHarness {
+    cached: bool,
     splitter: Entity<SplitterView>,
     counter: Entity<Counter>,
     /// The renders of the harness. The harness is the tree that holds the
@@ -405,7 +406,18 @@ impl Render for CounterHarness {
             .h(px(200.))
             .flex()
             .flex_row()
-            .child(self.splitter.clone())
+            .child(if self.cached {
+                self.splitter
+                    .clone()
+                    .cached(
+                        guiraffe_gpui::StyleRefinement::default()
+                            .w(px(400.))
+                            .h(px(200.)),
+                    )
+                    .into_any_element()
+            } else {
+                self.splitter.clone().into_any_element()
+            })
             .child(self.counter.clone())
     }
 }
@@ -414,6 +426,17 @@ impl Render for CounterHarness {
 fn a_drag_that_changes_nothing_reports_no_resize_and_leaves_the_siblings_alone(
     cx: &mut TestAppContext,
 ) {
+    check_splitter(cx, false, false);
+}
+
+#[guiraffe_gpui::test]
+fn pressing_and_releasing_only_repaints_the_splitter(cx: &mut TestAppContext) {
+    for cached in [false, true] {
+        check_splitter(cx, cached, true);
+    }
+}
+
+fn check_splitter(cx: &mut TestAppContext, cached: bool, press_only: bool) {
     cx.update(guiraffe_layout::init);
     let state = cx.update(SplitterState::new);
     let resizes = Rc::new(Cell::new(0));
@@ -434,6 +457,7 @@ fn a_drag_that_changes_nothing_reports_no_resize_and_leaves_the_siblings_alone(
     let cx = harness!(
         cx,
         CounterHarness {
+            cached,
             splitter,
             counter,
             renders: harness_renders.clone(),
@@ -456,6 +480,20 @@ fn a_drag_that_changes_nothing_reports_no_resize_and_leaves_the_siblings_alone(
         None,
         Modifiers::default(),
     );
+    if press_only {
+        let at = point(boundary - px(2.), px(100.));
+        let before = (renders.get(), harness_renders.get());
+        let splitter_before = splitter_renders.get();
+        cx.simulate_mouse_down(at, MouseButton::Left, Default::default());
+        let pressed = splitter_renders.get();
+        assert!(pressed > splitter_before);
+        assert_eq!(before, (renders.get(), harness_renders.get()));
+        cx.simulate_mouse_up(at, MouseButton::Left, Default::default());
+        assert!(splitter_renders.get() > pressed);
+        assert_eq!(before, (renders.get(), harness_renders.get()));
+        assert_eq!((resizes.get(), reports.get()), (0, 0));
+        return;
+    }
     cx.simulate_mouse_down(
         point(boundary - px(2.), px(100.)),
         MouseButton::Left,
@@ -484,8 +522,12 @@ fn a_drag_that_changes_nothing_reports_no_resize_and_leaves_the_siblings_alone(
     );
     assert_eq!(reports.get(), 0, "the splitter reports nothing");
     assert_eq!(
-        renders.get() - sibling_before,
-        splitter_renders.get() - splitter_before,
+        renders.get(),
+        sibling_before,
+        "no observer redraw for unchanged sizes"
+    );
+    assert!(
+        renders.get() - sibling_before < splitter_renders.get() - splitter_before,
         "the sibling is not rendered again by the splitter"
     );
     assert_eq!(
