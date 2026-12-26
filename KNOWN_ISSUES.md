@@ -16,6 +16,13 @@
   (`guiraffe_core::props::Size`), so most of them draw `Size::Xl` as `Lg`. `Button` has its own
   `Xl` step.
 
+## Two virtual lists
+
+`guiraffe_layout` has two types called `VirtualList`: its own, which scrolls through `ScrollSync`,
+and the one from Kit in `guiraffe_layout::virtual_list`, which scrolls through GPUI's
+`ScrollHandle`. Only the List control uses the second. Moving List over changes its scrollbar,
+bounce and public `scroll_handle()`, so it was left out of #299.
+
 ## Leftovers from upstream GPUI
 
 `guiraffe_flamegraph::init` and the chart's and flame graph's root-overlay paths
