@@ -226,11 +226,9 @@ impl Keystroke {
             }
         });
 
-        let key = key
-            .filter(|key| !key.is_empty())
-            .ok_or_else(|| InvalidKeystrokeError {
-                keystroke: source.to_owned(),
-            })?;
+        let key = key.ok_or_else(|| InvalidKeystrokeError {
+            keystroke: source.to_owned(),
+        })?;
 
         Ok(Keystroke {
             modifiers,

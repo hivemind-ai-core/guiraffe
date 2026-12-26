@@ -119,6 +119,11 @@ impl KeyBinding {
             .split_whitespace()
             .map(|source| {
                 let keystroke = parse_keystroke(source)?;
+                if keystroke.key.is_empty() {
+                    return Err(InvalidKeystrokeError {
+                        keystroke: source.to_owned(),
+                    });
+                }
                 Ok(KeybindingKeystroke::new_with_mapper(
                     keystroke,
                     use_key_equivalents,
