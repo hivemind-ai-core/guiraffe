@@ -36,6 +36,11 @@ A Component never hides an `Entity` inside itself. When something needs state, i
   with the signature `impl Fn(&Payload, &mut Window, &mut App) + 'static`.
 - Controls emit typed events (`cx.emit(XEvent::Changed(..))`) that callers subscribe to,
   and also offer the same closures for convenience.
+- Bus functions need no window: `ActionBus::dispatch(id, .., cx)`. The variant for code that holds
+  the window ends in `_in` and takes `window, cx` last.
+- `Drive::apply` and command handlers ask for a window (`cx.require_window()?`) only for what
+  lives in one, such as focus. A state change works without.
+- Types that can grow have private fields or are `#[non_exhaustive]`.
 - Names match across crates: `open` / `on_open_change` for every popover-like widget,
   `value` / `on_change` for every input.
 - Keyboard: each crate registers its actions and key bindings in `init(cx)` under a documented

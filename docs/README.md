@@ -6,7 +6,8 @@
    [known issues](../KNOWN_ISSUES.md)
 4. **How to use it:**
    - Tutorial: [getting started](getting-started.md)
-   - Guides: [`ui!`](guides/ui-macro.md), [DataUi](guides/dataui.md),
+   - Guides: [`ui!`](guides/ui-macro.md), [DataUi](guides/dataui.md), [stores and binding](guides/stores.md),
+     [commands, scripting and MCP](guides/scripting.md),
      [from React or Electron](guides/from-react-electron.md), [scoped themes](guides/theme-scope.md), [popovers with menus inside](guides/popover-stack.md), [custom cursors](guides/custom-cursors.md)
    - Reference: [crates, examples and commands](reference.md)
 

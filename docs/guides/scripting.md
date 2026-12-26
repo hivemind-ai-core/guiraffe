@@ -1,0 +1,184 @@
+# Commands, scripting and MCP
+
+Everything a user can do in your app can also be done by a command, a script, a test or an MCP
+client. They all use the same path: the **action bus**. A control or a store registered on it
+has a path, a state to read and named actions. Nothing here needs an open window.
+
+| You want | Use |
+|---|---|
+| A control others can drive | `.path("mixer/gain")` on its builder, or `ActionBus::register_in` |
+| App state others can read and change | `store.expose(path, actions, cx)` |
+| A titled action with a shortcut, menu entry and arguments | [`guiraffe-commands`](../../crates/commands/README.md) |
+| Any of these from another process | [`guiraffe-mcp`](../../crates/mcp/README.md) |
+
+## Drive a target
+
+```rust
+use guiraffe_core::protocol::{Action, ActionBus, ControlId, Source};
+
+let gain = ControlId::lookup("mixer/gain", cx).ok_or("no such control")?;
+let action = Action { name: "set_value".into(), payload: (-6.0).into() };
+
+ActionBus::dispatch(gain, &action, Source::Script, cx)?;
+let state = ActionBus::query(gain, cx)?; // value, checked, selected, open, …
+```
+
+- `ActionBus::controls(cx)` lists every target. `ActionBus::actions(id, cx)` lists the actions a
+  target has of its own, with their payload fields.
+- `dispatch_batch` applies several actions as one undo step and stops at the first refused one.
+- When two windows hold the same path, name one: `dispatch(gain.at(window), …)`. Without a
+  window the answer is `ActionError::Ambiguous`.
+- Code that already holds a `Window` uses the `_in` functions (`dispatch_in`, `query_in`, …).
+  They look in that window first, then in the app. The plain `dispatch` works there too, but a
+  window can't be entered twice, so an action that needs it answers `NeedsWindow`.
+
+## Put a store on the bus
+
+Mark what you want to offer. Everything else stays private.
+
+```rust
+store! {
+    pub Song {
+        title: String = "Untitled".into()  #[bus],
+        gain: f32 = 0.0 where -60.0..=6.0  #[bus],
+        bars: u32 = 4                      #[bus(read)],
+        cache: Peaks = Peaks::default(),
+    }
+    events {
+        #[bus]
+        InsertBars(count: u32) => |s| s.bars += count,
+    }
+}
+
+let song = Song::store(cx);
+song.expose("song", Song::bus(), cx);
+```
+
+A client now sees `{"title": "Untitled", "gain": 0, "bars": 4}` at `song`, and can send:
+
+| Action | Payload |
+|---|---|
+| `insert_bars` | `{"count": 8}` |
+| `set` | `{"title": "Dawn", "gain": -3}`: validated together, one undo step |
+| `undo`, `redo` | none; there when the store keeps history |
+
+The rules are the ones your own events follow: `where` checks, `#[no_undo]`, interceptors and
+the event's `Source`. An action renders only the views whose selected value changed. A store
+that isn't exposed pays nothing.
+
+Without the macro, or to add to it, build the offer yourself:
+
+```rust
+let actions = Song::bus()
+    .query("clip_count", |song| song.clips.len())
+    .field_as("reverb.mix", Song::reverb.then(Reverb::mix))
+    .event("rename_clip", ["id", "name"], |args| {
+        Ok(RenameClip(args.get("id")?, args.get("name")?))
+    });
+song.expose("song", actions, cx);
+```
+
+Arguments and fields can be `bool`, any integer or float, `String`, `SharedString`, and `Option`
+and `Vec` of them. Implement `ToValue` and `FromValue` (in `guiraffe_core::widget_value`) for
+your own types, or use `Value::from_serialize` and `Value::deserialize` for serde types.
+
+## Write a command
+
+```rust
+let command = Command::new(
+    CommandId::parse("song.insert-bars")?,
+    "Insert bars",
+    move |payload: &Payload, cx: &mut CommandContext<'_>| -> Result<Value, Error> {
+        let bars = payload.integer("bars")?;
+        song.dispatch_now(InsertBars(bars as u32), cx);
+        Ok(Value::from(bars))
+    },
+)
+.param(Param::integer("bars", "Bars", 1..=64))
+.keybinding(Keybinding::parse("secondary+shift+b")?);
+commands.register(command, cx)?;
+```
+
+A handler may return nothing, a `Value`, or a `Result` of either. `CommandContext` derefs to
+`App`. Ask it for a window with `cx.require_window()?` only when the command needs one; then it
+answers `Error::NeedsWindow` when there is none. For a command that always needs one, such as
+one that moves focus, register `Handler::in_window(|payload, window, cx| …)` with
+`register_handler`.
+
+Run it from anywhere:
+
+```rust
+commands.execute(&id, Source::Host, cx)?;                // no arguments
+let result = commands.invoke(&id).arg("bars", 8i64).source(Source::Script).run(cx)?;
+```
+
+Spotlight and the ribbon ask for the same arguments with a prompt. Out-of-range or missing
+arguments never reach the handler.
+
+## Serve MCP clients and scripts
+
+Nothing listens until you start a server:
+
+```rust
+use guiraffe_mcp::{AppServer, AppTools};
+
+// The client starts the app and talks over stdin and stdout.
+self.mcp = Some(AppServer::stdio(AppTools::new(), |cx| cx.quit(), cx)?);
+// Or: a running app on a Unix socket that only this user can open.
+self.mcp = Some(AppServer::socket(&path, AppTools::new(), cx)?);
+```
+
+Keep the `AppServer`: dropping it stops the server. The tools are `list_targets`, `query`,
+`apply`, `apply_batch`, `list_commands` and `run_command`. To limit a client:
+
+- `AppTools::new().read_only()` offers only the tools that look.
+- An `Interceptor` sees every action with its `Source` and can refuse it:
+
+```rust
+struct NoScriptedDeletes;
+impl Interceptor for NoScriptedDeletes {
+    fn before(&self, call: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
+        match (call.source(), call.action().name.as_ref()) {
+            (Source::Mcp, "delete") => Err(ActionError::ReadOnly),
+            _ => Ok(()),
+        }
+    }
+}
+ActionBus::add_interceptor(Rc::new(NoScriptedDeletes), cx);
+```
+
+Commands don't pass through bus interceptors. A command handler checks `payload.source()`
+itself, and what it dispatches is intercepted as usual.
+
+For tools of your own, implement `guiraffe_mcp::Host` and answer requests with `respond`, over
+a `Socket` or `serve_stdio`.
+
+## Record and replay
+
+`Recorder` is an interceptor that keeps every action. `replay(&log, cx)` applies the log again,
+with batches still grouped. Together they make a macro recorder or a regression test:
+
+```rust
+let recorder = Rc::new(Recorder::default());
+ActionBus::add_interceptor(recorder.clone(), cx);
+// … the user works …
+replay(&recorder.take(), cx)?;
+```
+
+## Write a control of your own
+
+Implement `Observe` for its state and `Drive` for its actions. `apply` gets an `ActionContext`,
+which derefs to the control's `Context` and carries the action's source:
+
+```rust
+fn apply(&mut self, on: bool, cx: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
+    self.on = on;
+    cx.emit(Changed(on, cx.source()));
+    cx.notify();
+    Ok(())
+}
+```
+
+Change state without asking for a window. Use `cx.require_window()?` only for what lives in one,
+such as focus. Override `Drive::actions` to list actions beyond the shared ones, so clients can
+discover them.

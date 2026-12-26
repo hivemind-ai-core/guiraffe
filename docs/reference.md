@@ -29,6 +29,7 @@ Generate the API documentation with `cargo doc --workspace --no-deps --open`.
 | [`guiraffe-state`](../crates/state) | Event-driven store, effects, undo, selections |
 | [`guiraffe-router`](../crates/router) | Typed routes, history, guards |
 | [`guiraffe-commands`](../crates/commands/README.md) | Commands, keybindings, menus, Spotlight adapter |
+| [`guiraffe-mcp`](../crates/mcp/README.md) | MCP server and script transport over the app's controls, stores and commands |
 | [`guiraffe-windows`](../crates/windows) | Window registry, persistence, notification windows |
 | [`guiraffe-tray`](../crates/tray) | System tray |
 | [`guiraffe-dnd`](../crates/dnd) | Drag and drop, sortable boards, docking |
