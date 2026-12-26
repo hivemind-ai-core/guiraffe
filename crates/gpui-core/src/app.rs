@@ -3364,6 +3364,26 @@ impl App {
         });
     }
 
+    /// [`AppContext::update_entity`] handing the closure the [`Context`] itself, for a
+    /// caller that wraps it in a type of its own.
+    #[inline(always)]
+    pub fn update_entity_owned<T: 'static, R>(
+        &mut self,
+        handle: &Entity<T>,
+        update: impl FnOnce(&mut T, Context<'_, T>) -> R,
+    ) -> R {
+        let mut update = Some(update);
+        let mut result = None;
+        self.update_entity_erased(handle, type_name::<T>(), &mut |entity, cx| {
+            let value = update.take().unwrap()(
+                entity.downcast_mut::<T>().unwrap(),
+                Context::new_context(cx, handle.downgrade()),
+            );
+            result = Some(value);
+        });
+        result.unwrap()
+    }
+
     #[inline(never)]
     fn update_entity_erased(
         &mut self,
@@ -3433,16 +3453,7 @@ impl AppContext for App {
         handle: &Entity<T>,
         update: impl FnOnce(&mut T, &mut Context<T>) -> R,
     ) -> R {
-        let mut update = Some(update);
-        let mut result = None;
-        self.update_entity_erased(handle, type_name::<T>(), &mut |entity, cx| {
-            let value = update.take().unwrap()(
-                entity.downcast_mut::<T>().unwrap(),
-                &mut Context::new_context(cx, handle.downgrade()),
-            );
-            result = Some(value);
-        });
-        result.unwrap()
+        self.update_entity_owned(handle, |entity, mut cx| update(entity, &mut cx))
     }
 
     fn as_mut<'a, T>(&'a mut self, handle: &Entity<T>) -> GpuiBorrow<'a, T>

@@ -107,17 +107,17 @@ impl<'a, T: 'static> ActionContext<'a, T> {
     /// the bus.
     pub fn new(source: Source, window: Option<&'a mut Window>, cx: &'a mut Context<'_, T>) -> Self {
         let handle = window.as_ref().map(|window| window.window_handle());
-        Self::with_handle(source, window, handle, cx)
+        Self::with_handle(source, window, handle, cx.reborrow())
     }
 
     pub(crate) fn with_handle(
         source: Source,
         window: Option<&'a mut Window>,
         handle: Option<AnyWindowHandle>,
-        cx: &'a mut Context<'_, T>,
+        cx: Context<'a, T>,
     ) -> Self {
         Self {
-            cx: cx.reborrow(),
+            cx,
             window,
             handle,
             source,

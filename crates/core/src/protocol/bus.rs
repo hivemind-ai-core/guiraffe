@@ -5,7 +5,8 @@ use super::{
     Source, Target, report_gesture,
 };
 use guiraffe_gpui::{AnyWindowHandle, App, AppContext, Entity, Global, Window, WindowId};
-use std::{cell::Cell, collections::HashMap, panic::Location, rc::Rc};
+use rustc_hash::FxHashMap;
+use std::{cell::Cell, panic::Location, rc::Rc};
 
 /// Where an action runs: from whom, and in which window.
 struct Place<'a> {
@@ -59,14 +60,12 @@ impl<T: Observe + Drive> Endpoint for guiraffe_gpui::WeakEntity<T> {
         cx: &mut App,
     ) -> Result<Outcome, ActionError> {
         let entity = self.upgrade().ok_or(ActionError::UnknownTarget)?;
-        entity
-            .update(cx, |state, cx| {
-                let typed = state.decode_for(action)?;
-                let mut cx =
-                    ActionContext::with_handle(place.source, place.window, place.handle, cx);
-                state.apply(typed, &mut cx)
-            })
-            .map(Into::into)
+        cx.update_entity_owned(&entity, |state, cx| {
+            let typed = state.decode_for(action)?;
+            let mut cx = ActionContext::with_handle(place.source, place.window, place.handle, cx);
+            state.apply(typed, &mut cx)
+        })
+        .map(Into::into)
     }
     fn snapshot(&self, cx: &App) -> Result<ControlSnapshot, ActionError> {
         let entity = self.upgrade().ok_or(ActionError::UnknownTarget)?;
@@ -96,7 +95,7 @@ type Hooks = Rc<Vec<Rc<dyn Interceptor>>>;
 /// The targets and hooks of one window, or of the app.
 #[derive(Default)]
 struct Bus {
-    entries: HashMap<ControlId, Entry>,
+    entries: FxHashMap<ControlId, Entry>,
     hooks: Hooks,
 }
 
@@ -108,7 +107,7 @@ struct WindowBus {
 #[derive(Default)]
 struct Buses {
     app: Bus,
-    windows: HashMap<WindowId, WindowBus>,
+    windows: FxHashMap<WindowId, WindowBus>,
 }
 impl Global for Buses {}
 
@@ -261,7 +260,7 @@ impl Found {
 /// Paths reserved by controls built without a window, which register in the window they
 /// first render in. See [`ActionBus::reserve`].
 #[derive(Default)]
-struct Reserved(HashMap<ControlId, Reservation>);
+struct Reserved(FxHashMap<ControlId, Reservation>);
 impl Global for Reserved {}
 
 struct Reservation {

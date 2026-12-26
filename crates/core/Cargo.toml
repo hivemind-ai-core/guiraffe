@@ -21,6 +21,7 @@ bitflags = "2"
 guiraffe-gpui.workspace = true
 guiraffe-icons.workspace = true
 guiraffe-motion.workspace = true
+rustc-hash = "2"
 schemars = "1"
 serde.workspace = true
 serde_repr = "0.1"
