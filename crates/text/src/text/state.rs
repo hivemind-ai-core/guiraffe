@@ -1339,7 +1339,7 @@ impl Render for TextViewState {
         if let Some(block_ix) = reveal_block {
             self.list_state.scroll_to_reveal_item(block_ix);
         }
-        content
+        super::text_view::TextViewContent(cx.entity(), content)
     }
 }
 
@@ -3694,12 +3694,15 @@ mod tests {
         }
 
         #[gpui::test]
-        #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
         fn a_reveal_that_cannot_be_shown_gives_up(cx: &mut TestAppContext) {
             let (state, cx) = window(&words(4000), Container::Fixed, cx);
             reveal(&state, "w3990", cx);
             assert!(is_pending(&state, cx));
             for _ in 0..10 {
+                // Deliver the animation frame requested by the previous reveal attempt.
+                cx.update(|window, cx| {
+                    window.simulate_next_frame(cx);
+                });
                 draw(cx);
             }
             assert!(!is_pending(&state, cx));
