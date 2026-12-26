@@ -1097,6 +1097,7 @@ impl Window {
             [range.start.deferred_draws_index..range.end.deferred_draws_index]
         {
             self.next_frame.deferred_draws.push(DeferredDraw {
+                retained_records: deferred_draw.retained_records.clone(),
                 current_view: deferred_draw.current_view,
                 parent_node: dispatch.refresh(deferred_draw.parent_node),
                 element_id_stack: deferred_draw.element_id_stack.clone(),
@@ -1114,6 +1115,54 @@ impl Window {
             });
         }
         removed_states
+    }
+
+    /// Replayed deferred content has no enclosing retained record to carry
+    /// its descendants. Copy them in prepaint order, keeping their layouts.
+    pub(crate) fn replay_deferred_records(
+        &mut self,
+        records: Range<usize>,
+        source: &Range<PrepaintStateIndex>,
+        start: &PrepaintStateIndex,
+    ) {
+        if self.prepaint_index() != source.end.shifted(&source.start, start) {
+            return;
+        }
+        crate::fast::layers::reuse::follow_prepaint(self, source, start);
+        let mut next_root = records.start;
+        for index in records {
+            if index == next_root {
+                let root = &self.rendered_frame.retained.records[index];
+                next_root += root.nested + 1;
+                self.keep_retained_layout(&root.layout_keys.clone());
+            }
+            let record = &self.rendered_frame.retained.records[index];
+            let range = record.prepaint_range.start.shifted(&source.start, start)
+                ..record.prepaint_range.end.shifted(&source.start, start);
+            let target = &mut self.next_frame.retained;
+            let mut copy = copy_record(record, range, target.records.len());
+            if !matches!(record.paint, PaintStatus::Painted { .. }) {
+                copy.paint = PaintStatus::Unpainted;
+            }
+            target.push(copy);
+        }
+    }
+
+    /// Priority order can differ from prepaint order. Relocate each draw's
+    /// records only once the destination of its paint is known.
+    pub(crate) fn replay_deferred_paint(&mut self, draw: &DeferredDraw, start: &PaintIndex) {
+        let source = &draw.paint_range;
+        if self.paint_index() != source.end.shifted(&source.start, start) {
+            return;
+        }
+        crate::fast::layers::reuse::follow_paint(self, source, start);
+        for record in &mut self.next_frame.retained.records[draw.retained_records.clone()] {
+            if matches!(record.paint, PaintStatus::Pending { .. }) {
+                record.paint_range = record.paint_range.start.shifted(&source.start, start)
+                    ..record.paint_range.end.shifted(&source.start, start);
+                record.paint = PaintStatus::Painted { source: None };
+            }
+        }
     }
 
     /// Copies last frame's records `records`, whose prepaint was copied from

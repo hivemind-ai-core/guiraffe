@@ -2965,6 +2965,7 @@ fn a_cached_view_is_built_again_unless_only_cached_views_in_it_changed() {
 }
 
 struct CountedDeferredHost {
+    nested: bool,
     cached: bool,
     flow: Entity<Tinted>,
     overlay: Entity<Tinted>,
@@ -2974,21 +2975,26 @@ struct CountedDeferredHost {
 impl Render for CountedDeferredHost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         self.renders.set(self.renders.get() + 1);
+        let overlay = crate::deferred(
+            crate::anchored()
+                .position(crate::point(px(10.), px(10.)))
+                .child(div().w(px(200.)).h(px(40.)).child(if self.cached {
+                    self.overlay
+                        .clone()
+                        .cached(StyleRefinement::default().w(px(50.)).h(px(20.)))
+                        .into_any_element()
+                } else {
+                    self.overlay.clone().into_any_element()
+                })),
+        );
         div()
             .size_full()
             .child(div().w(px(200.)).h(px(20.)).child(self.flow.clone()))
-            .child(crate::deferred(
-                crate::anchored()
-                    .position(crate::point(px(10.), px(10.)))
-                    .child(div().w(px(200.)).h(px(40.)).child(if self.cached {
-                        self.overlay
-                            .clone()
-                            .cached(StyleRefinement::default().w(px(50.)).h(px(20.)))
-                            .into_any_element()
-                    } else {
-                        self.overlay.clone().into_any_element()
-                    })),
-            ))
+            .child(if self.nested {
+                crate::deferred(overlay).into_any_element()
+            } else {
+                overlay.into_any_element()
+            })
     }
 }
 
@@ -2997,16 +3003,20 @@ impl Render for CountedDeferredHost {
 /// copied, and the frame matches a full render (#214).
 #[test]
 fn a_notified_view_beside_an_unchanged_deferred_draw_does_not_rebuild_its_host() {
-    check_deferred_repaint(false);
+    check_deferred_repaint(false, false);
 }
 
 #[test]
-#[ignore = "replaying a deferred draw drops its retained record, so the host renders twice; KNOWN_ISSUES.md"]
 fn a_cached_view_inside_a_deferred_draw_repaints_alone() {
-    check_deferred_repaint(true);
+    check_deferred_repaint(true, false);
 }
 
-fn check_deferred_repaint(cached: bool) {
+#[test]
+fn nested_deferred_cached_view_repaints_after_idle_replay() {
+    check_deferred_repaint(true, true);
+}
+
+fn check_deferred_repaint(cached: bool, nested: bool) {
     let mut cx = TestAppContext::single();
     let renders = Rc::new(Cell::new(0));
     let flow_builds = Rc::new(Cell::new(0));
@@ -3025,6 +3035,7 @@ fn check_deferred_repaint(cached: bool) {
         let (flow, overlay, renders) = (flow.clone(), overlay.clone(), renders.clone());
         move |cx| {
             cx.new(|_| CountedDeferredHost {
+                nested,
                 cached,
                 flow,
                 overlay,

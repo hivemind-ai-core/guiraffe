@@ -1058,6 +1058,9 @@ impl std::ops::Deref for ElementIdStack {
 }
 
 pub(crate) struct DeferredDraw {
+    /// Views prepainted in this draw, outside the host subtree. Nested
+    /// deferred draws have their own ranges in later prepaint rounds.
+    pub(crate) retained_records: Range<usize>,
     pub(crate) current_view: EntityId,
     pub(crate) priority: usize,
     pub(crate) parent_node: DispatchNodeId,
@@ -4507,6 +4510,7 @@ impl Window {
                 };
                 self.next_frame.dispatch_tree.set_active_node(parent_node);
 
+                let records_start = self.next_frame.retained.records.len();
                 let prepaint_start = self.prepaint_index();
                 if let Some(mut element) = element {
                     let recording =
@@ -4532,9 +4536,18 @@ impl Window {
                             .iter()
                             .copied(),
                     );
-                    self.reuse_prepaint(prepaint_range);
+                    self.reuse_prepaint(prepaint_range.clone());
+                    self.replay_deferred_records(
+                        self.next_frame.deferred_draws[deferred_draw_ix]
+                            .retained_records
+                            .clone(),
+                        &prepaint_range,
+                        &prepaint_start,
+                    );
                 }
                 let prepaint_end = self.prepaint_index();
+                self.next_frame.deferred_draws[deferred_draw_ix].retained_records =
+                    records_start..self.next_frame.retained.records.len();
                 self.next_frame.deferred_draws[deferred_draw_ix].prepaint_range =
                     prepaint_start..prepaint_end;
             }
@@ -4584,6 +4597,7 @@ impl Window {
                 deferred_draw.accessed_entities.extend(accessed_entities);
             } else {
                 self.reuse_paint(deferred_draw.paint_range.clone());
+                self.replay_deferred_paint(deferred_draw, &paint_start);
             }
             let paint_end = self.paint_index();
             deferred_draw.paint_range = paint_start..paint_end;
@@ -4648,6 +4662,7 @@ impl Window {
                 [range.start.deferred_draws_index..range.end.deferred_draws_index]
                 .iter()
                 .map(|deferred_draw| DeferredDraw {
+                    retained_records: deferred_draw.retained_records.clone(),
                     current_view: deferred_draw.current_view,
                     parent_node: reused_subtree.refresh_node_id(deferred_draw.parent_node),
                     element_id_stack: deferred_draw.element_id_stack.clone(),
@@ -5181,6 +5196,7 @@ impl Window {
         self.invalidator.debug_assert_prepaint();
         let parent_node = self.next_frame.dispatch_tree.active_node_id().unwrap();
         self.next_frame.deferred_draws.push(DeferredDraw {
+            retained_records: 0..0,
             current_view: self.current_view(),
             parent_node,
             element_id_stack: self.element_id_stack.clone(),
