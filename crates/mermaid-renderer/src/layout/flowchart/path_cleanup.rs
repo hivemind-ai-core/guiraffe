@@ -11,7 +11,7 @@ use super::super::geometry::{
 };
 use super::super::routing::{
     IndexedSegments, Obstacle, Segment, compress_path, edge_crossings_with_existing,
-    path_bend_count, path_length, segment_intersects_rect,
+    path_bend_count, path_length, route_self_loop_candidates, segment_intersects_rect,
 };
 use super::super::types::SubgraphLayout;
 
@@ -1063,7 +1063,15 @@ fn repair_endpoint_reentry_once(
                 candidate_clearance,
                 is_source,
             ));
-            for candidate in candidates {
+            // A self-loop can double back through its own node after port
+            // enforcement. Local detours keep that reversal, and the general
+            // rerouter skips loops. Try a fresh loop on the same ports too.
+            let loops = (edge.from == edge.to)
+                .then(|| route_self_loop_candidates(node, candidate_clearance))
+                .into_iter()
+                .flatten()
+                .filter(|route| route.first() == points.first() && route.last() == points.last());
+            for candidate in candidates.chain(loops) {
                 let violations =
                     flowchart_endpoint_direction_violation_count(&candidate, edge, nodes);
                 let hits_non_endpoint =
