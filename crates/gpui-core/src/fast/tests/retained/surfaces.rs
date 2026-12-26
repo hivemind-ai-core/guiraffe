@@ -371,3 +371,124 @@ fn a_live_sibling_preserves_a_composited_panel() {
     repaint(&mut cx);
     assert_eq!(scene, read(&mut cx).1);
 }
+
+#[derive(Clone, Copy)]
+enum Part {
+    Underlay,
+    Clip,
+    Playhead,
+    Meter,
+    Curve,
+    Popover,
+}
+struct TrackSurface(Part, Counts, usize);
+impl Render for TrackSurface {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let Counts(r, p, _) = self.1.clone();
+        r.set(r.get() + 1);
+        let part = self.0;
+        let value = self.2 as f32;
+        canvas(
+            |_, _, _| (),
+            move |mut bounds, _, w, _| {
+                p.set(p.get() + 1);
+                let color = match part {
+                    Part::Underlay => crate::black(),
+                    Part::Clip => crate::blue(),
+                    Part::Popover => crate::white(),
+                    Part::Playhead => {
+                        bounds.origin.x += px(value);
+                        bounds.size.width = px(2.);
+                        crate::red()
+                    }
+                    Part::Meter => {
+                        bounds.size.height = px(value);
+                        crate::green()
+                    }
+                    Part::Curve => {
+                        let a = bounds.origin;
+                        let mut path = Path::new(a);
+                        path.line_to(a + point(px(40.), px(value)));
+                        path.line_to(a + point(px(90.), px(10.)));
+                        path.line_to(a);
+                        w.paint_path(path, crate::red());
+                        return;
+                    }
+                };
+                w.paint_quad(crate::fill(bounds, color));
+            },
+        )
+        .size_full()
+    }
+}
+struct Arrangement([Entity<TrackSurface>; 9]);
+impl Render for Arrangement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let surface = |i: usize, x: f32, y: f32, width: f32, height: f32| {
+            div().absolute().left(px(x)).top(px(y)).child(
+                self.0[i]
+                    .clone()
+                    .cached(StyleRefinement::default().w(px(width)).h(px(height))),
+            )
+        };
+        div()
+            .size_full()
+            .child(surface(0, 0., 0., 450., 200.))
+            .child(surface(1, 10., 10., 140., 60.))
+            .child(surface(2, 80., 30., 140., 60.))
+            .child(surface(3, 0., 0., 230., 180.))
+            .children((0..3).map(|i| surface(4 + i, 260. + 20. * i as f32, 10., 15., 150.)))
+            .child(surface(7, 5., 90., 180., 80.))
+            .child(crate::deferred(
+                crate::anchored().position(point(px(120.), px(50.))).child(
+                    self.0[8]
+                        .clone()
+                        .cached(StyleRefinement::default().w(px(90.)).h(px(50.))),
+                ),
+            ))
+    }
+}
+
+#[test]
+fn arrangement_patches_live_values_under_an_open_popover() {
+    use Part::*;
+    let mut cx = TestAppContext::single();
+    let parts = [
+        Underlay, Clip, Clip, Playhead, Meter, Meter, Meter, Curve, Popover,
+    ];
+    let counts: [Counts; 9] = Default::default();
+    let surfaces =
+        std::array::from_fn(|i| cx.new(|_| TrackSurface(parts[i], counts[i].clone(), 10)));
+    let live = surfaces.clone();
+    let (window, host) = shell(&mut cx, move |cx| cx.new(|_| Arrangement(surfaces)).into());
+    draw_shell(&mut cx, window);
+    draw_shell(&mut cx, window);
+    let before = counts.each_ref().map(Counts::get);
+    let renders = host.get();
+    let patches = |cx: &mut TestAppContext| {
+        cx.update_window(window.into(), |_, w, _| w.frame_patch_stats().patched)
+            .unwrap()
+    };
+    let base = patches(&mut cx);
+    for value in [26, 35, 47] {
+        cx.update(|cx| {
+            for view in &live[3..8] {
+                view.update(cx, |v, cx| {
+                    v.2 = value;
+                    cx.notify()
+                });
+            }
+        });
+    }
+    assert_eq!(patches(&mut cx), base + 3);
+    assert_eq!(host.get(), renders);
+    for (i, c) in counts.iter().enumerate() {
+        let n = if (3..8).contains(&i) { 3 } else { 0 };
+        assert!(before[i].1 > 0);
+        assert_eq!(c.get(), (before[i].0 + n, before[i].1 + n), "surface {i}");
+    }
+    let changed = describe_shell(&mut cx, window);
+    cx.update_window(window.into(), |_, w, _| w.set_view_retention(false))
+        .unwrap();
+    assert_eq!(changed, draw_shell(&mut cx, window));
+}
